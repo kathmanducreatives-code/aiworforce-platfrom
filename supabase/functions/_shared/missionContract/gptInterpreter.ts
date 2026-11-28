@@ -34,6 +34,23 @@ export type ContractInterpretation =
   | { ok: true; contract: MissionContract; mission: CompiledContractMission; hash: string; rejected: { item: string; reason: string }[] }
   | { ok: false; error: string };
 
+/**
+ * Request → validated contract, NOT yet compiled. For a caller that adds requirements before
+ * freezing (lead-pipeline applies the Company Brain first): "Find 5 companies we should sell
+ * to" states no requirement of its own and is only complete once the Brain's ICP is applied,
+ * so the empty-mission check must run on the contract AFTER that, not on the request alone.
+ */
+export async function readContract(query: string, generate: ContractGenerate): Promise<{ ok: true; contract: MissionContract; rejected: { item: string; reason: string }[] } | { ok: false; error: string }> {
+  const g = await generate(query);
+  if (!g.ok) return { ok: false, error: g.code };
+  try {
+    const { contract, rejected } = contractFromProposal(query, g.value as ContractProposalV4, { model: g.model });
+    return { ok: true, contract, rejected };
+  } catch (e) {
+    return { ok: false, error: e instanceof ContractInvalidError ? e.message : `the model's reading could not be validated: ${(e as Error).message}` };
+  }
+}
+
 /** Request → validated contract → frozen mission. Never falls back to another reading. */
 export async function interpretContract(query: string, generate: ContractGenerate): Promise<ContractInterpretation> {
   const g = await generate(query);

@@ -143,6 +143,12 @@ export interface PipelineApprovals {
 export interface PipelineInput {
   workspaceId: string;
   walkId: string;
+  /**
+   * The ledger's mission id. The strategy executor passes one bound to the APPROVED plan, so a
+   * second run of the same approval shares its budget (multiProvider.ts). Absent: one per
+   * purchase position, as the ICP walk has always used.
+   */
+  missionId?: string;
   icp: IcpConfig;
   /**
    * Requirements compiled from an interpreted request (the strategy planner,
@@ -228,7 +234,7 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
     : compileIcp(input.icp, extra);
   const plan = planDiscovery({ requirements: compiled.requirements, connections: input.connections, selection: ["leadocean"], limits: input.limits });
   // One mission id per purchase position: a crashed run re-run before its checkpoint saved replays from the ledger.
-  const missionId = `lp:${input.walkId}:r${cp.recordsBought}`;
+  const missionId = input.missionId ?? `lp:${input.walkId}:r${cp.recordsBought}`;
   const base = (status: PipelineRun["status"], reason: string | null): PipelineRun => ({
     version: PIPELINE_VERSION, status, reason, plan, discovery: null, canonical: null, signals: null, phones: null,
     queue: [], review: [], excluded: [], funnel: { ...EMPTY_FUNNEL }, estimates: [], contactValues: [],

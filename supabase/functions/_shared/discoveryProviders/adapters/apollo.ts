@@ -55,9 +55,11 @@ export function apolloQuery(params: Record<string, unknown>): string {
 
 export function buildApolloSearch(step: PlanStep, req: DiscoveryRequirements, page: number) {
   const params: Record<string, unknown> = { page, per_page: Math.max(1, Math.min(100, step.pageSize)) };
-  const native = new Set(step.requirements.filter((r) => r.handling === "native").map((r) => r.key));
+  // By REQUIREMENT, not by key: two exclusions share the key excluded_company_types, and one may
+  // be a native label while the other is checked after the search (routing.ts post_verify).
+  const native = new Set(step.requirements.filter((r) => r.handling === "native").map((r) => r.criterionId));
   for (const h of req.hard) {
-    if (!native.has(h.key)) continue;
+    if (!native.has(h.criterionId)) continue;
     const t = translate("apollo", step.kind, h);
     // The router only marks a requirement native when it translates; a miss here is a bug, not a broadening.
     if (!t.ok) throw new ProviderError("apollo", "invalid_request", `planned filter no longer translates: ${t.reason}`);

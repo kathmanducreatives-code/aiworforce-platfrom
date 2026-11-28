@@ -138,9 +138,11 @@ export function buildLeadOceanSearch(step: PlanStep, req: DiscoveryRequirements,
   // it carries the employer's headcount; slim's dropped parts are not
   // documented field by field. Pictures are removed by redactLeadOceanRow.
   body.slim = false;
-  const native = new Set(step.requirements.filter((r) => r.handling === "native").map((r) => r.key));
+  // By REQUIREMENT, not by key: two exclusions share the key excluded_company_types, and one may
+  // be a native label while the other is checked after the search (routing.ts post_verify).
+  const native = new Set(step.requirements.filter((r) => r.handling === "native").map((r) => r.criterionId));
   for (const h of req.hard) {
-    if (!native.has(h.key)) continue;
+    if (!native.has(h.criterionId)) continue;
     const t = translate("leadocean", step.kind, h);
     // The router marks a requirement native only when it translates; a miss is a bug, never a broadening.
     if (!t.ok) throw new ProviderError("leadocean", "invalid_request", `planned filter no longer translates: ${t.reason}`);

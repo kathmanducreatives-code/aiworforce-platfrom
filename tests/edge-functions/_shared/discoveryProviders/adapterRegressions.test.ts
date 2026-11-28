@@ -2,7 +2,7 @@
 // API reference, LeadOcean's OpenAPI 1.0.0 and the live (free) behaviour of the
 // configured Apollo key. Each test names the defect it pins. ZERO network.
 
-import { assert, assertEquals, assertFalse, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals, assertFalse, assertRejects, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { apolloAdapter, apolloQuery, buildApolloSearch, normalizeApolloPage, ALLOWED_PATHS } from "../../../../supabase/functions/_shared/discoveryProviders/adapters/apollo.ts";
 import { buildLeadOceanSearch, leadOceanAdapter } from "../../../../supabase/functions/_shared/discoveryProviders/adapters/leadocean.ts";
 import { callProvider, planRestricted } from "../../../../supabase/functions/_shared/discoveryProviders/http.ts";
@@ -160,12 +160,19 @@ Deno.test("LO3 LeadOcean: a company-type exclusion on PEOPLE search needs an exa
     { ok: true, params: { excludeIndustry: ["Staffing and Recruiting"] } });
   assertEquals(translate("leadocean", "company_search", hard("excluded_company_types", ["staffing agencies"])),
     { ok: true, params: { excludeKeywords: ["staffing agencies"] } });
-  // The old fixture's free-text exclusion now refuses LeadOcean's people search instead of widening it.
+  // A free-text exclusion is never sent as a people-search filter (it would match the person's
+  // own text). Since 2026-11-28 it no longer refuses LeadOcean either: it is checked on every
+  // returned company instead (routing.ts post_verify → verify.ts excluded_company_types, whole
+  // words), so a workspace's Brain exclusions cannot block LeadOcean-only discovery.
   const r = req();
   const freeText = { ...r, hard: r.hard.map((h) => h.key === "excluded_company_types" ? { ...h, values: ["staffing agencies"] } : h) };
-  const plan = planDiscovery({ requirements: freeText, connections: ALL_CONNECTED, selection: "auto" });
-  assertFalse(plan.steps.some((s) => s.provider === "leadocean"));
-  assert(plan.refused.find((x) => x.provider === "leadocean")!.reason.includes("only by label"));
+  const plan = planDiscovery({ requirements: freeText, connections: ALL_CONNECTED, selection: ["leadocean"] });
+  const lo = plan.steps.find((s) => s.provider === "leadocean");
+  assert(lo, JSON.stringify(plan.refused));
+  const route = lo!.requirements.find((x) => x.key === "excluded_company_types")!;
+  assertEquals(route.handling, "post_verify");
+  assertStringIncludes(route.note ?? "", "only by label");
+  assertFalse(JSON.stringify(buildLeadOceanSearch(lo!, freeText, null, 10).body).includes("staffing agencies"), "never sent to the provider");
 });
 
 Deno.test("LO4 LeadOcean: exact identity by LinkedIn — companies use `linkedin`, people `companyLinkedin`; anything else refuses", () => {

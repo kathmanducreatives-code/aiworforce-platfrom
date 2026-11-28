@@ -145,7 +145,17 @@ function routeRequirement(h: HardRequirement, p: ProviderId, kind: SearchKind, v
     // provider's vocabulary. Otherwise the provider would ignore or reject it
     // and the search would run wider than asked — refused, never post-verified.
     const t = translate(p, kind, h);
-    return t.ok ? { ...base, handling: "native" } : { ...base, handling: "unsupported", note: t.reason };
+    if (t.ok) return { ...base, handling: "native" };
+    // An EXCLUSION the provider cannot express by label is still enforced: a search without it
+    // only returns MORE records (bounded by the approved record cap), and the shared engine
+    // rejects each one whose returned industry / keywords / name names the excluded type, by
+    // whole words (verify.ts excluded_company_types). A record with nothing to rule it out stays
+    // pending, never eligible. Refusing the whole provider here made every Brain exclusion that
+    // is not a LeadOcean label ("Consumer retail", "Cryptocurrency") block LeadOcean-only runs.
+    if (h.key === "excluded_company_types" && d.returnsFields[kind]?.includes(h.key)) {
+      return { ...base, handling: "post_verify", note: `${t.reason}; checked on each returned company instead` };
+    }
+    return { ...base, handling: "unsupported", note: t.reason };
   }
   if (d.returnsFields[kind]?.includes(h.key)) return { ...base, handling: "post_verify" };
   if (verifier && verifier !== p) {

@@ -277,7 +277,9 @@ export function resolveWorkspaceExclusions(i: {
     if (!x.sources.some((src) => src !== "request")) continue; // the request's own exclusion: already a requirement
     const memoryOnly = !x.sources.includes("brain_profile") && !x.sources.includes("request");
     const id = `${memoryOnly ? "memory" : "brain"}:exclusion:industry:${slug(x.value)}`;
-    if (x.sources.length > 1) out.merged.push({ requirementId: x.sources.includes("request") ? null : id, value: x.value, sources: x.sources, memoryIds: x.memoryIds });
+    // Shown as one combined exclusion whenever more than one statement named it: two sources,
+    // or two memories ("Crypto" and "Cryptocurrency", exclusionPhrase.ts aliases).
+    if (x.sources.length > 1 || x.memoryIds.length > 1) out.merged.push({ requirementId: x.sources.includes("request") ? null : id, value: x.value, sources: x.sources, memoryIds: x.memoryIds });
     if (x.sources.includes("request")) continue; // the user already excludes it; provenance recorded above
     const who = memoryOnly ? "approved memory" : x.memoryIds.length ? "workspace rule and approved memory" : "workspace rule";
     const claimed = claimOf(x.value);

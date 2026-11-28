@@ -202,13 +202,19 @@ async function runLeadOceanLed(input: StrategyRunInput, cap: { leadoceanRecords:
     ledger: input.ledger, checkpoints: input.checkpoints, existing: input.existing, now, actorTimeoutMs: input.actorTimeoutMs,
     evidenceCache: input.evidenceCache ?? null,
   };
-  const dry = await runLeadPipeline({ ...base, dryRun: true });
+  const missionId = `lp:${input.walkId}:p${plan.planHash.slice(0, 24)}`;
+  const dry = await runLeadPipeline({ ...base, missionId, dryRun: true });
   if (dry.status === "blocked") return { ...emptyRun(input, `LeadOcean plan blocked: ${dry.reason}`), status: "blocked" };
   const est = dry.plan.estimatedCredits.leadocean ?? 0;
   if (est > cap.leadoceanRecords) return { ...emptyRun(input, `LeadOcean plan needs ${est} records; ${cap.leadoceanRecords} approved`), status: "blocked" };
-  const discovery: DiscoveryApproval = { kind: "discovery", workspaceId: input.workspaceId, missionId: `lp:${input.walkId}:r${dry.checkpoint.recordsBought}`,
+  // ONE APPROVAL, ONE BUDGET: the ledger caps spend per mission id, so the id is the APPROVED
+  // PLAN, not the walk's running total. Running the same approval again (a retry, a second
+  // click) can never spend past what was approved in total; asking for more means a new plan
+  // (new limits → new hash) and a new approval. (It was `r${recordsBought}`: a new id, and a
+  // fresh cap, on every run of the same approval.)
+  const discovery: DiscoveryApproval = { kind: "discovery", workspaceId: input.workspaceId, missionId,
     planHash: dry.plan.planHash, maxCredits: { leadocean: est }, approvedBy: input.approval!.approvedBy, approvedAt: input.approval!.approvedAt };
-  const run = await runLeadPipeline({ ...base, approvals: { discovery, canonicalMaxUsd: withApify ? Math.min(cap.apifyUsd, verifyStep?.estimate.apifyUsd ?? cap.apifyUsd) : null, signals: null, phoneLookups: null } });
+  const run = await runLeadPipeline({ ...base, missionId, approvals: { discovery, canonicalMaxUsd: withApify ? Math.min(cap.apifyUsd, verifyStep?.estimate.apifyUsd ?? cap.apifyUsd) : null, signals: null, phoneLookups: null } });
   const steps: ProviderStepOutcome[] = [{
     capability: lo.capability, provider: "leadocean",
     status: run.discovery?.status === "completed" ? "completed" : run.discovery?.status === "partial" ? "partial" : run.discovery ? "failed" : "not_run",

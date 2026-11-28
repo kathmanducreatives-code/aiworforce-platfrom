@@ -11,26 +11,41 @@
 //
 // `db` is a Supabase client (service role in the edge function; a fake offline).
 
-import { interpretContract, type ContractGenerate } from "../missionContract/gptInterpreter.ts";
+import { readContract, type ContractGenerate } from "../missionContract/gptInterpreter.ts";
 import { applyCompanyBrain, workspaceRulesFingerprint } from "../missionContract/brain.ts";
-import { compileContract } from "../missionContract/compile.ts";
-import { contractHash, type MissionContract } from "../missionContract/contract.ts";
+import { compileContract, ContractInvalidError } from "../missionContract/compile.ts";
+import { contractHash, isExecutable, type MissionContract } from "../missionContract/contract.ts";
+import { isNothingToCheckQuestion } from "../missionContract/interpret.ts";
 import { loadBrainPlanningContext } from "./brainContext.ts";
 import type { StrategyDeps } from "./service.ts";
 
 export function contractModeDeps(db: unknown, generate: ContractGenerate, o: { now?: () => Date } = {}): Pick<StrategyDeps, "interpret" | "recompile" | "brainFingerprint"> {
   return {
     interpret: async (query, ws) => {
-      const r = await interpretContract(query, generate);
+      // Read, apply the Brain, THEN freeze: an open request ("companies we should sell to") is
+      // complete only once the Brain's ICP is on the contract (readContract's note).
+      const r = await readContract(query, generate);
       if (!r.ok) return { error: r.error };
       const brain = await loadBrainPlanningContext(db as never, ws);
-      const { contract, report } = applyCompanyBrain(r.contract, brain.contractInput ?? null, { workspaceId: ws, ...(o.now ? { now: o.now() } : {}) });
+      // "What should a company match?" is premature while the Brain may still answer it: hold it
+      // back, apply the Brain, and ask it again only if the contract is still not checkable.
+      const held = r.contract.ambiguities.filter(isNothingToCheckQuestion);
+      const read = held.length ? { ...r.contract, ambiguities: r.contract.ambiguities.filter((a) => !isNothingToCheckQuestion(a)) } : r.contract;
+      const applied = applyCompanyBrain(read, brain.contractInput ?? null, { workspaceId: ws, ...(o.now ? { now: o.now() } : {}) });
+      const report = applied.report;
+      const contract = held.length && !applied.contract.requirements.some(isExecutable)
+        ? { ...applied.contract, ambiguities: [...applied.contract.ambiguities, ...held] } : applied.contract;
       if (contract.ambiguities.length) {
         return { error: "needs_clarification", clarification: { questions: contract.ambiguities.map((a) => a.question), message: contract.ambiguities.map((a) => a.question).join(" ") } };
       }
+      let mission: Awaited<ReturnType<typeof compileContract>>;
+      try { mission = await compileContract(contract); } catch (e) {
+        if (e instanceof ContractInvalidError) return { error: e.message };
+        throw e;
+      }
       const hash = await contractHash(contract);
       return {
-        mission: await compileContract(contract), contract,
+        mission, contract,
         brain: { status: brain.status, fields: brain.fields, applied: report.applied, rejected: report.notApplied,
           ...(report.merged ? { merged: report.merged } : {}), ...(report.refusedMemory ? { refusedMemory: report.refusedMemory } : {}) },
         replay: { proposal: { contract, contractHash: hash }, brain: { status: brain.status, fields: brain.fields, context: null,

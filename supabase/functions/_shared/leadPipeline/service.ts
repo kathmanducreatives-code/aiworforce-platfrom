@@ -528,6 +528,10 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   if (req.approval.planHash !== plan.planHash) return { status: 409, body: { error: "plan changed since it was approved (re-interpretation or new limits); review the new plan", plan, stage: "approval", code: "plan_changed" } };
 
   const key = plan.steps.some((s) => s.provider === "leadocean") ? await d.store.secret(req.workspaceId, "leadocean") : null;
+  // A LeadOcean step with no stored key cannot run: say so before anything, and how to fix it.
+  if (plan.steps.some((s) => s.provider === "leadocean") && !key) {
+    return { status: 409, body: { error: "LeadOcean is connected but its API key is missing for this workspace; nothing ran — reconnect LeadOcean in Settings → Integrations, then approve again", plan, stage: "execution", code: "provider_key_missing" } };
+  }
   const usesApify = plan.steps.some((s) => s.provider === "apify");
   const connections: ProviderConnectionState[] = [{
     provider: "leadocean", connected: lo?.status === "connected", enabled: !!ctx.providers.leadocean?.enabled,

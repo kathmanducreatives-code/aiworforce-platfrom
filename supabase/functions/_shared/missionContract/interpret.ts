@@ -447,6 +447,15 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
   return { contract, rejected };
 }
 
+/**
+ * The "nothing left to check" question above. A caller that adds requirements before freezing
+ * (lead-pipeline applies the Company Brain) withdraws it when those requirements make the
+ * contract checkable, and asks it again if they do not (contractModeDeps.ts).
+ */
+export const isNothingToCheckQuestion = (a: { question: string }) =>
+  a.question === "What should a company match — industry, location, size, or a signal such as hiring?"
+  || (a.question.startsWith("I can't check ") && a.question.endsWith("What else should a company match — industry, location, size, or a signal such as hiring?"));
+
 const DURATION_RE = /\d|\b(?:days?|weeks?|fortnights?|months?|quarters?|years?|yr|wk|mo)\b/i;
 
 /** Do the request's words touching this quoted span make it hard ("must be | B2B", "B2B | only")? */
