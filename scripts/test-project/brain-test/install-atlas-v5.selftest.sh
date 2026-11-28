@@ -77,6 +77,9 @@ done
 echo "$set_line" | grep -Eq "APIFY|APOLLO|PHONES|SIGNALS|EVIDENCE_CACHE|COMPANY_SEARCH" && ko "sets no Apify/Apollo/phones/signals/cache flag" || ok "sets no Apify/Apollo/phones/signals/cache flag"
 echo "$set_line" | grep -q LEADOCEAN_COMMERCIAL_TERMS_CONFIRMED && ko "terms flag only on the owner's statement" || ok "terms flag only on the owner's statement"
 echo "$set_line" | grep -q "=enabled .*_ENABLED=enabled\|LEAD_PIPELINE_ENABLED=enabled\|PROVIDER_DISCOVERY_ENABLED=enabled" && ko "boolean switches use a value they read as on" || ok "boolean switches use a value they read as on"
+[ "$(grep -c '^pg_dump' "$LOG")" = 2 ] && grep -q "^pg_dump .*--data-only.*-t public.company_brain_memory.*-t public.lead_candidates" "$LOG" \
+  && ok "backup covers workspace DATA (Brain, memory, leads), not only the schema" || ko "data backup"
+grep -q "supabase_vault" "$LOG" && ok "preflight checks Supabase Vault (provider key storage)" || ko "vault preflight"
 order="$(grep -Eo '^(pg_dump|psql .*-f [^ ]*\.sql|supabase functions deploy [a-z-]*|supabase functions deploy \(stub\)|supabase secrets set)' "$LOG" | sed -E 's#psql .*/##; s#^(supabase functions deploy).*#\1#' | uniq | tr '\n' ',')"
 [ "$order" = "pg_dump,20261027120000_provider_connections.sql,20261031120000_lead_pipeline_checkpoints.sql,20261108120000_lead_pipeline_one_lead_per_company.sql,supabase functions deploy,supabase secrets set," ] \
   && ok "order: backup → migrations → functions → flags" || ko "order was: $order"

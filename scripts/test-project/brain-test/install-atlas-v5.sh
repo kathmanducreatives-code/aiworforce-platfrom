@@ -38,8 +38,11 @@
 #      Plan tokens are signed with a key derived from the service-role key (lead-pipeline
 #      planSigner): no new secret.
 #
-# Backup: before step 2, the names (never values) of every secret, and a schema-only dump of
-#   public, are written to a local folder printed at the start (nothing else is changed first).
+# Backup: before step 2 (nothing is changed first), into a local 0700 folder that is printed:
+#   the names (never values) of every secret; the public schema; and the DATA of the workspace
+#   tables (workspaces, company_brain, company_brain_memory, company_brain_revisions, accounts,
+#   contacts, lead_candidates, task_plans, outreach_drafts). Restore one table with
+#   psql "$TEST_DB_URL" -c 'truncate …' then psql -f workspace-data.sql (Brain TEST only).
 # Rollback (Brain TEST only), in this order:
 #   supabase secrets unset --project-ref jekgwafobrzamoupehnn LEAD_PIPELINE_ENABLED LEAD_PIPELINE_WORKSPACES \
 #     PROVIDER_DISCOVERY_ENABLED PROVIDER_DISCOVERY_WORKSPACES PROVIDER_LEADOCEAN_ENABLED \
@@ -86,15 +89,26 @@ q() { psql -w "$TEST_DB_URL" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
 echo "== 1. preflight"
 [ "$(q "select count(*) from pg_proc where proname = 'company_brain_provenanced_write'")" -ge 1 ] || refuse "Brain V2 schema missing (run: brain-test build)"
 [ "$(q "select count(*) from public.workspaces where id = '$ws'")" = 1 ] || refuse "workspace $ws does not exist on Brain TEST"
+# provider-connections stores each workspace's LeadOcean key in Supabase Vault (vault.create_secret).
+[ "$(q "select count(*) from pg_extension where extname = 'supabase_vault'")" -ge 1 ] || refuse "Supabase Vault is not enabled on Brain TEST (provider keys are stored there)"
 names="$(supabase secrets list --project-ref "$REF" | awk -F'|' 'NR>2 {gsub(/ /,"",$1); if ($1!="") print $1}')"
 bad="$(echo "$names" | grep -E "$FORBIDDEN_SECRETS" || true)"
 [ -z "$bad" ] || { echo "refusing: these must not be set on Brain TEST for this install:"; echo "$bad" | sed 's/^/  /'; exit 1; }
 echo "  ok: Brain V2 present, workspace exists, no Apify token or forbidden flag"
 echo "$names" | grep -qx OPENAI_API_KEY || echo "  WARNING: no OPENAI_API_KEY secret: planning (request interpretation) will fail until the owner sets one"
-backup="$(mktemp -d "${TMPDIR:-/tmp}/brain-test-atlas-v5-backup.XXXXXX")"
+backup="$(mktemp -d "${TMPDIR:-/tmp}/brain-test-atlas-v5-backup.XXXXXX")"; chmod 700 "$backup"
 echo "$names" > "$backup/secret-names.txt"
 pg_dump -w "$TEST_DB_URL" --schema-only --schema=public --no-owner -f "$backup/public-schema.sql"
-echo "  backup: $backup (secret names + public schema)"
+# DATA, not only structure: every table this install or its first runs can write to, and the
+# Company Brain the workspace's ATLAS plans read (Northwind's Brain and memory included). The
+# migrations only add tables, one index and one function; this is the restore point if a later
+# run writes leads that must be undone. Kept locally (0700), never uploaded.
+pg_dump -w "$TEST_DB_URL" --data-only --no-owner \
+  -t public.workspaces -t public.company_brain -t public.company_brain_memory -t public.company_brain_revisions \
+  -t public.accounts -t public.contacts -t public.lead_candidates -t public.task_plans -t public.outreach_drafts \
+  -f "$backup/workspace-data.sql"
+[ -s "$backup/workspace-data.sql" ] || refuse "the data backup is empty; nothing was changed"
+echo "  backup: $backup (secret names, public schema, workspace data)"
 
 echo "== 2. migrations"
 for m in $MIGRATIONS; do
