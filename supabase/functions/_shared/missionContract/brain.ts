@@ -55,8 +55,14 @@ export interface MemoryIndustryExclusion {
   value: string;
   /** company_brain_memory.id — the provenance the plan shows and the requirement carries. */
   memory_id: string;
-  /** Must be "approved". Anything else (pending, rejected…) is never applied. */
+  /**
+   * "approved" (a reviewed agent proposal) or "not_required" (a person's own entry — the DB constraint
+   * cbm_agent_needs_approval lets only agent proposals carry "approved"). Anything else (pending,
+   * rejected…) is never applied, and "not_required" acts only when `created_by_kind` says a person wrote it.
+   */
   approval_status: string;
+  /** Who wrote the memory ("user", "agent", …). Required for a "not_required" memory to act. */
+  created_by_kind?: string | null;
   /** Must be "active". stale, disputed, retracted or redacted memory is never applied. */
   lifecycle_status: string;
   /** "workspace" (or absent). A memory scoped to one lead or client is not a workspace rule. */
@@ -65,6 +71,13 @@ export interface MemoryIndustryExclusion {
   workspace_id?: string | null;
   /** When present and past, the memory has expired. */
   expires_at?: string | null;
+}
+
+/** Same rule as the canonical Brain model (brainMemoryModel.isServable): agents need approval; a person's own entry does not. */
+function approvedOrHumanAuthored(m: MemoryIndustryExclusion): boolean {
+  if (m.approval_status === "approved") return true;
+  const by = String(m.created_by_kind ?? "").trim().toLowerCase();
+  return m.approval_status === "not_required" && by !== "" && by !== "agent";
 }
 
 /** Why a memory exclusion was not applied (shown, never silently dropped). */
@@ -81,7 +94,7 @@ export function servableMemoryExclusions(items: readonly MemoryIndustryExclusion
   for (const m of items ?? []) {
     const value = String(m?.value ?? "").trim(), id = String(m?.memory_id ?? "").trim();
     const why = !value || !id ? "missing value or memory id"
-      : m.approval_status !== "approved" ? `memory is ${m.approval_status || "not approved"}`
+      : !approvedOrHumanAuthored(m) ? (m.approval_status === "not_required" ? "memory has no approval and is not a person's own entry" : `memory is ${m.approval_status || "not approved"}`)
       : m.lifecycle_status !== "active" ? `memory is ${m.lifecycle_status || "not active"}`
       : m.scope && m.scope !== "workspace" ? `memory is scoped to one ${m.scope}, not the workspace`
       : o.workspaceId && m.workspace_id && m.workspace_id !== o.workspaceId ? "memory belongs to another workspace"

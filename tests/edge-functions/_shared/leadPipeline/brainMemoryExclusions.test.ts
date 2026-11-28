@@ -129,15 +129,25 @@ Deno.test("G1 legacy mode: approved memory exclusions become REQUIRED criteria w
   assertEquals([crit!.kind, crit!.memory_ids], ["hard", [brain.contractInput!.excluded_industries_memory![0].memory_id]]);
 });
 
-Deno.test("G1 KNOWN GAP (pending ATLAS): a person's own exclusion (approval_status not_required) is REFUSED with a visible reason", async () => {
-  // DB constraint cbm_agent_needs_approval: only agent proposals carry `approved`; a person's own
-  // entry is `not_required` and is authoritative in Company Brain. servableMemoryExclusions accepts
-  // only "approved", so today it is refused (listed on the plan, never silently dropped).
-  // When ATLAS accepts not_required for human-authored memory, flip this test.
+Deno.test("G1 manual durable memory: a person's own exclusion (approval_status not_required) is applied with its memory id", async () => {
+  // DB constraint cbm_agent_needs_approval: only agent proposals carry `approved`; a person's own entry
+  // is `not_required` and is authoritative in Company Brain, so ATLAS applies it like an approved one.
   const brain = await loadBrainPlanningContext(ws([exclusion("Gambling")]), A);
   const { contract: c, report } = applyCompanyBrain(contract("Find five US companies actively hiring Account Executives."), brain.contractInput ?? null, { workspaceId: A });
-  assertEquals((report.refusedMemory ?? []).map((r) => [r.value, r.reason]), [["Gambling", "memory is not_required"]]);
-  assert(!c.requirements.some((r) => r.id === "memory:exclusion:industry:gambling"));
+  assertEquals(report.refusedMemory ?? [], []);
+  const req = c.requirements.find((r) => r.id === "memory:exclusion:industry:gambling");
+  assert(req, JSON.stringify(c.requirements.map((r) => r.id)));
+});
+
+Deno.test("G1 manual durable memory: not_required from an agent, or with no author recorded, is still refused with a reason", async () => {
+  const brain = await loadBrainPlanningContext(ws([exclusion("Gambling")]), A);
+  const entry = brain.contractInput!.excluded_industries_memory![0];
+  for (const created_by_kind of ["agent", null, ""]) {
+    const input = { ...brain.contractInput!, excluded_industries_memory: [{ ...entry, created_by_kind }] };
+    const { contract: c, report } = applyCompanyBrain(contract("Find five US companies actively hiring Account Executives."), input, { workspaceId: A });
+    assertEquals((report.refusedMemory ?? []).map((r) => r.reason), ["memory has no approval and is not a person's own entry"], String(created_by_kind));
+    assert(!c.requirements.some((r) => r.id === "memory:exclusion:industry:gambling"));
+  }
 });
 
 Deno.test("G1: retracted, expired, unapproved or another workspace's memory never reaches the contract", async () => {
