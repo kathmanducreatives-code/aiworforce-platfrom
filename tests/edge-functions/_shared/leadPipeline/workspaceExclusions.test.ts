@@ -175,3 +175,26 @@ Deno.test("G4 FINGERPRINT: an approved memory or a changed rule changes it; orde
   assert(await f({ excluded_industries_explicit: ["Crypto"], industries: ["SaaS"] }) !== base, "a removed exclusion is a change");
   assertEquals(await f(null), await f({}), "no Brain and an empty Brain are the same rules");
 });
+
+// ── Industry aliases (exact, reviewed list; never fuzzy) ─────────────────────
+
+Deno.test("aliases: Crypto and Cryptocurrency name one industry, both ways, still whole-word", () => {
+  assertEquals(normalizePhrase("Cryptocurrency"), normalizePhrase("Crypto"));
+  assertEquals(normalizePhrase("Cryptocurrencies"), "crypto");
+  assert(exclusionMatches("Cryptocurrency exchange", "crypto"));
+  assert(exclusionMatches("Crypto trading desk", "Cryptocurrency companies"));
+  assertEquals(exclusionMatches("Cryptography and security", "crypto"), false, "cryptography is not crypto");
+  assertEquals(exclusionMatches("Cryptographic hardware", "Cryptocurrency"), false);
+  assertEquals(exclusionMatches("Encrypto Labs", "crypto"), false, "never a substring");
+  assertEquals(exclusionMatches("Cryptos", "crypto"), true, "plural of the canonical word");
+});
+
+Deno.test("aliases: a memory saying Cryptocurrency and a profile saying Crypto merge into one exclusion with both sources", () => {
+  const merged = mergeExclusions([
+    { value: "Crypto", source: "brain_profile" },
+    { value: "Cryptocurrency", source: "brain_memory", memoryId: "m-1" },
+  ]);
+  assertEquals(merged.length, 1);
+  assertEquals(merged[0].sources, ["brain_profile", "brain_memory"]);
+  assertEquals(merged[0].memoryIds, ["m-1"]);
+});

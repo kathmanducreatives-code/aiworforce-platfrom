@@ -14,7 +14,18 @@
 //     "estate planning"; it does match "commercial real estate services").
 // Pure. No model, no network.
 
-export const EXCLUSION_MATCH_VERSION = "phrase-v1" as const;
+//   * a fixed, reviewed alias list maps one word to its canonical form ("cryptocurrency" =
+//     "crypto"). Exact word-for-word lookup after normalization: never fuzzy, never a prefix,
+//     and the alias still has to stand as a whole word ("cryptography" is not "crypto").
+export const EXCLUSION_MATCH_VERSION = "phrase-v2" as const;
+
+/**
+ * Industry word aliases (singular, lowercase) → canonical word. Add an entry only when two
+ * words name the same industry everywhere; each pair is covered by a test.
+ */
+export const INDUSTRY_WORD_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  cryptocurrency: "crypto",
+});
 
 /** One word, singular: agencies → agency, services → service, glass → glass. */
 function singular(w: string): string {
@@ -28,7 +39,8 @@ function singular(w: string): string {
 
 /** The words of a phrase, normalized: lowercase, "&" → and, singular. */
 export function phraseTokens(s: unknown): string[] {
-  return String(s ?? "").toLowerCase().replace(/&/g, " and ").split(/[^a-z0-9]+/).filter(Boolean).map(singular);
+  return String(s ?? "").toLowerCase().replace(/&/g, " and ").split(/[^a-z0-9]+/).filter(Boolean).map(singular)
+    .map((w) => Object.hasOwn(INDUSTRY_WORD_ALIASES, w) ? INDUSTRY_WORD_ALIASES[w] : w);
 }
 
 /** The normalized form two exclusions are compared by ("Staffing Agencies" → "staffing agency"). */
