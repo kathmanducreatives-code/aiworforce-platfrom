@@ -52,13 +52,16 @@ export const simServerUrl = (env: Record<string, unknown> = (import.meta as { en
   typeof env.VITE_ATLAS_SIM_URL === 'string' && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(env.VITE_ATLAS_SIM_URL) ? env.VITE_ATLAS_SIM_URL : 'http://127.0.0.1:8787';
 
 /** An `Invoke` that answers from the local simulator backend, shaped as supabase-js answers. */
-export function serverInvoke(base = simServerUrl()): Invoke {
+export function serverInvoke(base = simServerUrl(), accessToken: (() => Promise<string | null>) | null = null): Invoke {
   return (async <T,>(name: string, body: unknown) => {
     if (name !== 'lead-pipeline') return respond<T>({ status: 404, body: { error: 'not simulated' } });
     let res: Response;
+    // The integrated local backend (scripts/dev/atlas-local) reads the Company Brain as YOU, under
+    // RLS: it needs your session. Sent only to a loopback URL (simServerUrl refuses anything else).
+    const token = accessToken ? await accessToken().catch(() => null) : null;
     try {
       res = await fetch(`${base}/lead-pipeline`, { method: 'POST', body: JSON.stringify(body), headers: {
-        'content-type': 'application/json', ...(simControls.scenario ? { 'x-atlas-scenario': simControls.scenario } : {}),
+        'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(simControls.scenario ? { 'x-atlas-scenario': simControls.scenario } : {}),
         // Only the RUN is moved later: the plan's token is issued now, so it can expire.
         ...(simControls.clockHours && (body as { action?: string })?.action === 'strategy_run' ? { 'x-atlas-clock-hours': String(simControls.clockHours) } : {}),
         ...(simControls.otherWorkspace ? { 'x-atlas-workspace': 'other' } : {}) } });

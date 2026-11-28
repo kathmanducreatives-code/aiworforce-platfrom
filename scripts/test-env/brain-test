@@ -8,8 +8,8 @@
 #   scripts/test-env/brain-test diagnose                     # read-only: Brain rows, writes, deployed versions, HTTP statuses, errors
 #   scripts/test-env/brain-test build                        # schema: baseline + migrations + Brain V2 chain
 #   scripts/test-env/brain-test deploy                       # 7 functions + $0.25 spend ceiling, delegation off
-#   scripts/test-env/brain-test ui [--discovery]             # local frontend against Brain TEST only
-#                                                            # (--discovery shows Strategy Discovery: after atlas-v5)
+#   scripts/test-env/brain-test ui [--discovery|--atlas-local] # local frontend against Brain TEST only
+#                                                            # (--discovery: after atlas-v5; --atlas-local: simulated ATLAS now)
 #   scripts/test-env/brain-test atlas-v5 --workspace <uuid> [--execute --confirm <ref> [--leadocean-terms-confirmed]]
 #                                                            # ATLAS V5, LeadOcean-only profile (dry run by default;
 #                                                            # Apify stays off; refuses if any Apify secret is set)
@@ -85,6 +85,20 @@ case "$cmd" in
     fi
     cd "$root"
     echo "Frontend → $URL (Brain TEST). The app shows a 'Non-production Supabase target' banner."
+    if [ "${1:-}" = --atlas-local ]; then
+      # ATLAS is not installed on Brain TEST yet: the discovery panel talks to the LOCAL integrated
+      # backend (scripts/dev/atlas-local/server.ts) — real ATLAS handler, your Brain read as you
+      # (read only), SIMULATED LeadOcean, recorded readings, results kept locally. Nothing is
+      # installed or written on Brain TEST; no paid call is possible.
+      echo "ATLAS: local integrated backend on http://127.0.0.1:8787 (SIMULATED LeadOcean; Brain read-only as you)."
+      BRAIN_TEST_PUBLISHABLE_KEY="$key" deno run --allow-read --allow-env --no-check \
+        --allow-net=127.0.0.1,"$REF".supabase.co,esm.sh "$root/scripts/dev/atlas-local/server.ts" &
+      atlas_pid=$!
+      trap 'kill "$atlas_pid" 2>/dev/null' EXIT INT TERM
+      VITE_SUPABASE_URL="$URL" VITE_SUPABASE_PUBLISHABLE_KEY="$key" VITE_SUPABASE_PROJECT_ID="$REF" \
+        VITE_STRATEGY_DISCOVERY=true VITE_STRATEGY_DISCOVERY_MOCK=server VITE_ATLAS_SIM_URL=http://127.0.0.1:8787 npx vite --port "${ATLAS_UI_PORT:-8088}" --strictPort
+      exit $?
+    fi
     VITE_SUPABASE_URL="$URL" VITE_SUPABASE_PUBLISHABLE_KEY="$key" VITE_SUPABASE_PROJECT_ID="$REF" \
       VITE_STRATEGY_DISCOVERY="$( [ "${1:-}" = --discovery ] && echo true || echo false )" exec npx vite ;;
   atlas-v5)

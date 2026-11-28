@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { invokeFunction } from '@/lib/agentoryApi';
+import { supabase } from '@/integrations/supabase/client';
 import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { PROVIDER_LABEL, usd } from '@/lib/providerRunSummary';
 import {
@@ -31,7 +32,7 @@ const MOCK = strategyDiscoveryMockMode();
 // A scenario from `npm run dev:atlas -- <scenario> --preview` replaces the committed simulation.
 // `import.meta.env.DEV` is a build-time constant: in a production build both simulations are dead
 // code and Vite drops them (no simulator URL, header or fixture reaches the bundle).
-const invoke: Invoke = !import.meta.env.DEV || MOCK === 'off' ? invokeFunction as unknown as Invoke : MOCK === 'server' ? serverInvoke()
+const invoke: Invoke = !import.meta.env.DEV || MOCK === 'off' ? invokeFunction as unknown as Invoke : MOCK === 'server' ? serverInvoke(undefined, async () => (await supabase.auth.getSession()).data.session?.access_token ?? null)
   : simulatedInvoke(MOCK, (localSimulation ?? simulation) as unknown as Simulation);
 const nameOf = (p: string) => PROVIDER_LABEL[p] ?? p;
 const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-[#8B8F96]' } as const;
