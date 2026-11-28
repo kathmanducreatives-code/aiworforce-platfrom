@@ -65,7 +65,9 @@ Deno.test("B2.1: resolutions are ordinary authorized updates; applying them conv
   // ATLAS now reads the AUTHORITATIVE ICP, not the stale mirror (Manufacturing / Japan before).
   const atlas = compilerBrainContext(profile);
   assertEquals(atlas.industries, ["Retail"]);
-  assertEquals(atlas.locations, ["France"]);
+  // ATLAS reads the canonical list (2026-11-28, integration/brain-v2-atlas-v5): the legacy
+  // icp.geography copy is a single string ("France") and dropped Spain and Brazil.
+  assertEquals(atlas.locations, ["France", "Spain", "Brazil"]);
   assertEquals([atlas.employee_min, atlas.employee_max], [10, 50]);
 });
 

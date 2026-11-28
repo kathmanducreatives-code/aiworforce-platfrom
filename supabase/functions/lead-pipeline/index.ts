@@ -20,13 +20,13 @@ import { leadOceanAdapter } from "../_shared/discoveryProviders/adapters/leadoce
 import { handleLeadPipeline, handleStrategyRequest, parsePipelineRequest, parseStrategyRequest, readPipelineFlags } from "../_shared/leadPipeline/service.ts";
 import { buildMissionCompilerBinding } from "../_shared/leadMissionCompilerBinding.ts";
 import { MissionNeedsClarificationError } from "../_shared/leadMissionCompiler.ts";
-import { gptContractGenerate, interpretContract } from "../_shared/missionContract/gptInterpreter.ts";
-import { applyCompanyBrain, workspaceExclusionsOf, workspaceRulesFingerprint } from "../_shared/missionContract/brain.ts";
-import { compileContract, ContractInvalidError } from "../_shared/missionContract/compile.ts";
-import { contractHash, type MissionContract } from "../_shared/missionContract/contract.ts";
+import { gptContractGenerate } from "../_shared/missionContract/gptInterpreter.ts";
+import { workspaceExclusionsOf, workspaceRulesFingerprint } from "../_shared/missionContract/brain.ts";
+import { ContractInvalidError } from "../_shared/missionContract/compile.ts";
 import { createStrategyAdvisorGenerateJson } from "../_shared/leadPipeline/strategyAdvisorModel.ts";
 import { compileWithBrain, loadBrainPlanningContext } from "../_shared/leadPipeline/brainContext.ts";
 import { planSigner } from "../_shared/leadPipeline/planToken.ts";
+import { contractModeDeps } from "../_shared/leadPipeline/contractModeDeps.ts";
 import { supabaseEvidenceCache } from "../_shared/leadPipeline/evidenceCache.ts";
 import { supabaseCheckpointStore } from "../_shared/leadPipeline/checkpoint.ts";
 import { loadExistingRecords } from "../_shared/leadPipeline/history.ts";
@@ -83,6 +83,8 @@ Deno.serve(withBuildStamp(async (req) => {
     // Off unless DISCOVERY_EVIDENCE_CACHE_ENABLED and the held cache migration is applied.
     evidenceCache: ["1", "true", "yes", "on"].includes((env("DISCOVERY_EVIDENCE_CACHE_ENABLED") ?? "").trim().toLowerCase()) ? supabaseEvidenceCache(admin) : null,
   };
+  // MISSION CONTRACT v4: the shared wiring (contractModeDeps.ts) the offline acceptance runs too.
+  const contract = contractModeDeps(admin, gptContractGenerate());
   try {
     if (strategyReq) {
       const r = await handleStrategyRequest(strategyReq, {
@@ -94,30 +96,7 @@ Deno.serve(withBuildStamp(async (req) => {
             return { model: route.model, reasoningEffort: route.reasoning_effort, tier: route.tier, purpose: route.stage, reason: route.reason }; })()), strategyReq.query)
           : null,
         // GPT reads the request (the mission compiler); no deterministic fallback stands in for it.
-        interpret: contractMode ? async (query, ws) => {
-          // MISSION CONTRACT v4 (TEST, opt-in): one structured reading, validated, compiled.
-          // The workspace's Company Brain is applied to the CONTRACT before approval
-          // (missionContract/brain.ts): the user's words outrank it, its preferences only
-          // rank, its enforced size rule is a visible, attributed requirement — and all of
-          // it is inside the approved hash.
-          const r = await interpretContract(query, gptContractGenerate());
-          if (!r.ok) return { error: r.error };
-          const brain = await loadBrainPlanningContext(admin as never, ws);
-          const { contract, report } = applyCompanyBrain(r.contract, brain.contractInput ?? null, { workspaceId: ws });
-          if (contract.ambiguities.length) {
-            // A Brain rule that conflicts with the request is a question, never a silent winner.
-            return { error: "needs_clarification", clarification: { questions: contract.ambiguities.map((a) => a.question), message: contract.ambiguities.map((a) => a.question).join(" ") } };
-          }
-          const hash = await contractHash(contract);
-          return {
-            mission: await compileContract(contract), contract,
-            brain: { status: brain.status, fields: brain.fields, applied: report.applied, rejected: report.notApplied,
-              ...(report.merged ? { merged: report.merged } : {}), ...(report.refusedMemory ? { refusedMemory: report.refusedMemory } : {}) },
-            // The approval token replays THE CONTRACT ITSELF: a run executes exactly what was approved.
-            replay: { proposal: { contract, contractHash: hash }, brain: { status: brain.status, fields: brain.fields, context: null,
-              fingerprint: await workspaceRulesFingerprint(brain.contractInput ?? null, { workspaceId: ws }) } },
-          };
-        } : async (query, ws, requestedCount) => {
+        interpret: contractMode ? contract.interpret! : async (query, ws, requestedCount) => {
           // The workspace's own Company Brain as context (read-only, this workspace only,
           // after the membership check in handleStrategyRequest): same path as the chat agent.
           const brain = await loadBrainPlanningContext(admin as never, ws);
@@ -145,12 +124,7 @@ Deno.serve(withBuildStamp(async (req) => {
           };
         },
         // strategy_run: the signed proposal and Brain context, compiled again (deterministic).
-        recompile: contractMode ? async (_query, _count, replay) => {
-          const approved = (replay.proposal as { contract?: MissionContract; contractHash?: string } | null);
-          if (!approved?.contract) return { error: "the approval carries no mission contract; plan again" };
-          if (await contractHash(approved.contract) !== approved.contractHash) return { error: "the approved contract does not match its hash; plan again" };
-          return { mission: await compileContract(approved.contract), contract: approved.contract };
-        } : (query, requestedCount, replay) => {
+        recompile: contractMode ? contract.recompile! : (query, requestedCount, replay) => {
           const brain = { status: replay.brain.status as never, fields: replay.brain.fields, context: replay.brain.context as never };
           const c = compileWithBrain({ query, proposal: replay.proposal, requestedCount, brain });
           return Promise.resolve({ mission: c.mission, brain: { status: brain.status, fields: brain.fields, applied: c.brainApplied, rejected: c.brainRejected },
@@ -160,10 +134,7 @@ Deno.serve(withBuildStamp(async (req) => {
         signer: await planSigner(env("SUPABASE_SERVICE_ROLE_KEY") ?? ""),
         advisor: createStrategyAdvisorGenerateJson(),
         // G4: the workspace's Brain rules now, for a run to compare with what its approval assumed.
-        brainFingerprint: async (ws) => {
-          const b = await loadBrainPlanningContext(admin as never, ws);
-          return b.status === "unreadable" ? null : workspaceRulesFingerprint(b.contractInput ?? null, { workspaceId: ws });
-        },
+        brainFingerprint: contract.brainFingerprint,
         // The run's Workbench plan: one task_plans row in THIS workspace (the same shape
         // continue-workflow writes). Its id is what the saved leads carry.
         recordRunPlan: async (p) => {

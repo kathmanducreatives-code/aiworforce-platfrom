@@ -7,7 +7,11 @@
       ],
       "stages": [],
       "locations": [
-        "United States"
+        "United States",
+        "Canada"
+      ],
+      "business_models": [
+        "B2B SaaS"
       ],
       "employee_min": 2,
       "employee_max": 2,
@@ -20,11 +24,22 @@
       ],
       "stages": [],
       "locations": [
-        "United States"
+        "United States",
+        "Canada"
+      ],
+      "business_models": [
+        "B2B SaaS"
       ],
       "employee_min": 2,
       "employee_max": 2,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "Founder",
+          "Head of Sales",
+          "RevOps lead"
+        ]
+      },
       "excluded_industries_explicit": [
         "Gambling"
       ],
@@ -63,7 +78,11 @@
         ],
         "stages": [],
         "locations": [
-          "United States"
+          "United States",
+          "Canada"
+        ],
+        "business_models": [
+          "B2B SaaS"
         ],
         "employee_min": 2,
         "employee_max": 2,
@@ -73,6 +92,7 @@
       "fields": [
         "industries",
         "locations",
+        "business_models",
         "size_policy"
       ],
       "contractInput": {
@@ -82,11 +102,22 @@
         ],
         "stages": [],
         "locations": [
-          "United States"
+          "United States",
+          "Canada"
+        ],
+        "business_models": [
+          "B2B SaaS"
         ],
         "employee_min": 2,
         "employee_max": 2,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "Founder",
+            "Head of Sales",
+            "RevOps lead"
+          ]
+        },
         "excluded_industries_explicit": [
           "Gambling"
         ],
@@ -673,7 +704,8 @@
   "profile:legacy_only": {
     "compilerBrainContext": {
       "industries": [
-        "Fintech, Insurance"
+        "Fintech",
+        "Insurance"
       ],
       "stages": [
         "Seed"
@@ -687,7 +719,8 @@
     },
     "contractBrainInput": {
       "industries": [
-        "Fintech, Insurance"
+        "Fintech",
+        "Insurance"
       ],
       "stages": [
         "Seed"
@@ -698,6 +731,11 @@
       "employee_min": 11,
       "employee_max": 50,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "CFO"
+        ]
+      },
       "excluded_industries_explicit": [
         "Government"
       ],
@@ -706,7 +744,8 @@
     "planning_onboarded": {
       "context": {
         "industries": [
-          "Fintech, Insurance"
+          "Fintech",
+          "Insurance"
         ],
         "stages": [
           "Seed"
@@ -727,7 +766,8 @@
       ],
       "contractInput": {
         "industries": [
-          "Fintech, Insurance"
+          "Fintech",
+          "Insurance"
         ],
         "stages": [
           "Seed"
@@ -738,6 +778,11 @@
         "employee_min": 11,
         "employee_max": 50,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "CFO"
+          ]
+        },
         "excluded_industries_explicit": [
           "Government"
         ],
@@ -894,20 +939,37 @@
   },
   "profile:v2_only": {
     "compilerBrainContext": {
-      "industries": [],
-      "stages": [],
-      "locations": [],
+      "industries": [
+        "Healthcare"
+      ],
+      "stages": [
+        "Series A"
+      ],
+      "locations": [
+        "Germany"
+      ],
       "employee_min": 51,
       "employee_max": 200,
       "employee_policy": true
     },
     "contractBrainInput": {
-      "industries": [],
-      "stages": [],
-      "locations": [],
+      "industries": [
+        "Healthcare"
+      ],
+      "stages": [
+        "Series A"
+      ],
+      "locations": [
+        "Germany"
+      ],
       "employee_min": 51,
       "employee_max": 200,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "COO"
+        ]
+      },
       "excluded_industries_explicit": [
         "Tobacco"
       ],
@@ -915,24 +977,44 @@
     },
     "planning_onboarded": {
       "context": {
-        "industries": [],
-        "stages": [],
-        "locations": [],
+        "industries": [
+          "Healthcare"
+        ],
+        "stages": [
+          "Series A"
+        ],
+        "locations": [
+          "Germany"
+        ],
         "employee_min": 51,
         "employee_max": 200,
         "employee_policy": true
       },
       "status": "used",
       "fields": [
+        "industries",
+        "stages",
+        "locations",
         "size_policy"
       ],
       "contractInput": {
-        "industries": [],
-        "stages": [],
-        "locations": [],
+        "industries": [
+          "Healthcare"
+        ],
+        "stages": [
+          "Series A"
+        ],
+        "locations": [
+          "Germany"
+        ],
         "employee_min": 51,
         "employee_max": 200,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "COO"
+          ]
+        },
         "excluded_industries_explicit": [
           "Tobacco"
         ],
@@ -1472,11 +1554,12 @@
   "profile:contradictory_copies": {
     "compilerBrainContext": {
       "industries": [
-        "Manufacturing"
+        "Retail"
       ],
       "stages": [],
       "locations": [
-        "Japan"
+        "France",
+        "Spain"
       ],
       "employee_min": 10,
       "employee_max": 50,
@@ -1484,15 +1567,21 @@
     },
     "contractBrainInput": {
       "industries": [
-        "Manufacturing"
+        "Retail"
       ],
       "stages": [],
       "locations": [
-        "Japan"
+        "France",
+        "Spain"
       ],
       "employee_min": 10,
       "employee_max": 50,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "VP Operations"
+        ]
+      },
       "excluded_industries_explicit": [
         "Retail"
       ],
@@ -1501,11 +1590,12 @@
     "planning_onboarded": {
       "context": {
         "industries": [
-          "Manufacturing"
+          "Retail"
         ],
         "stages": [],
         "locations": [
-          "Japan"
+          "France",
+          "Spain"
         ],
         "employee_min": 10,
         "employee_max": 50,
@@ -1519,15 +1609,21 @@
       ],
       "contractInput": {
         "industries": [
-          "Manufacturing"
+          "Retail"
         ],
         "stages": [],
         "locations": [
-          "Japan"
+          "France",
+          "Spain"
         ],
         "employee_min": 10,
         "employee_max": 50,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "VP Operations"
+          ]
+        },
         "excluded_industries_explicit": [
           "Retail"
         ],
@@ -1983,7 +2079,11 @@
       ],
       "stages": [],
       "locations": [
-        "United States"
+        "United States",
+        "Canada"
+      ],
+      "business_models": [
+        "B2B SaaS"
       ],
       "employee_min": 2,
       "employee_max": 2,
@@ -1995,11 +2095,22 @@
       ],
       "stages": [],
       "locations": [
-        "United States"
+        "United States",
+        "Canada"
+      ],
+      "business_models": [
+        "B2B SaaS"
       ],
       "employee_min": 2,
       "employee_max": 2,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "Founder",
+          "Head of Sales",
+          "RevOps lead"
+        ]
+      },
       "excluded_industries_explicit": [
         "Gambling"
       ],
@@ -2037,7 +2148,11 @@
         ],
         "stages": [],
         "locations": [
-          "United States"
+          "United States",
+          "Canada"
+        ],
+        "business_models": [
+          "B2B SaaS"
         ],
         "employee_min": 2,
         "employee_max": 2,
@@ -2047,6 +2162,7 @@
       "fields": [
         "industries",
         "locations",
+        "business_models",
         "size_policy"
       ],
       "contractInput": {
@@ -2055,11 +2171,22 @@
         ],
         "stages": [],
         "locations": [
-          "United States"
+          "United States",
+          "Canada"
+        ],
+        "business_models": [
+          "B2B SaaS"
         ],
         "employee_min": 2,
         "employee_max": 2,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "Founder",
+            "Head of Sales",
+            "RevOps lead"
+          ]
+        },
         "excluded_industries_explicit": [
           "Gambling"
         ],
@@ -2645,6 +2772,9 @@
       ],
       "stages": [],
       "locations": [],
+      "business_models": [
+        "B2B SaaS"
+      ],
       "employee_min": 2,
       "employee_max": 2,
       "employee_policy": true
@@ -2656,9 +2786,19 @@
       ],
       "stages": [],
       "locations": [],
+      "business_models": [
+        "B2B SaaS"
+      ],
       "employee_min": 2,
       "employee_max": 2,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "Founder",
+          "Head of Sales",
+          "RevOps lead"
+        ]
+      },
       "excluded_industries_explicit": [
         "Gambling"
       ],
@@ -2697,6 +2837,9 @@
         ],
         "stages": [],
         "locations": [],
+        "business_models": [
+          "B2B SaaS"
+        ],
         "employee_min": 2,
         "employee_max": 2,
         "employee_policy": true
@@ -2704,6 +2847,7 @@
       "status": "used",
       "fields": [
         "industries",
+        "business_models",
         "size_policy"
       ],
       "contractInput": {
@@ -2713,9 +2857,19 @@
         ],
         "stages": [],
         "locations": [],
+        "business_models": [
+          "B2B SaaS"
+        ],
         "employee_min": 2,
         "employee_max": 2,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "Founder",
+            "Head of Sales",
+            "RevOps lead"
+          ]
+        },
         "excluded_industries_explicit": [
           "Gambling"
         ],
@@ -3304,7 +3458,11 @@
       ],
       "stages": [],
       "locations": [
-        "United States"
+        "United States",
+        "Canada"
+      ],
+      "business_models": [
+        "B2B SaaS"
       ],
       "employee_min": 11,
       "employee_max": 50,
@@ -3317,11 +3475,22 @@
       ],
       "stages": [],
       "locations": [
-        "United States"
+        "United States",
+        "Canada"
+      ],
+      "business_models": [
+        "B2B SaaS"
       ],
       "employee_min": 11,
       "employee_max": 50,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "Founder",
+          "Head of Sales",
+          "RevOps lead"
+        ]
+      },
       "excluded_industries_explicit": [
         "Gambling"
       ],
@@ -3360,7 +3529,11 @@
         ],
         "stages": [],
         "locations": [
-          "United States"
+          "United States",
+          "Canada"
+        ],
+        "business_models": [
+          "B2B SaaS"
         ],
         "employee_min": 11,
         "employee_max": 50,
@@ -3370,6 +3543,7 @@
       "fields": [
         "industries",
         "locations",
+        "business_models",
         "size_policy"
       ],
       "contractInput": {
@@ -3379,11 +3553,22 @@
         ],
         "stages": [],
         "locations": [
-          "United States"
+          "United States",
+          "Canada"
+        ],
+        "business_models": [
+          "B2B SaaS"
         ],
         "employee_min": 11,
         "employee_max": 50,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "Founder",
+            "Head of Sales",
+            "RevOps lead"
+          ]
+        },
         "excluded_industries_explicit": [
           "Gambling"
         ],
@@ -3972,7 +4157,9 @@
       "industries": [
         "Healthcare"
       ],
-      "stages": [],
+      "stages": [
+        "Series A"
+      ],
       "locations": [
         "Germany"
       ],
@@ -3984,13 +4171,21 @@
       "industries": [
         "Healthcare"
       ],
-      "stages": [],
+      "stages": [
+        "Series A"
+      ],
       "locations": [
         "Germany"
       ],
       "employee_min": 51,
       "employee_max": 200,
       "employee_policy": true,
+      "disclosed_only": {
+        "buyer_personas": [
+          "COO",
+          "Head of Finance"
+        ]
+      },
       "excluded_industries_explicit": [
         "Tobacco"
       ],
@@ -4001,7 +4196,9 @@
         "industries": [
           "Healthcare"
         ],
-        "stages": [],
+        "stages": [
+          "Series A"
+        ],
         "locations": [
           "Germany"
         ],
@@ -4012,6 +4209,7 @@
       "status": "used",
       "fields": [
         "industries",
+        "stages",
         "locations",
         "size_policy"
       ],
@@ -4019,13 +4217,21 @@
         "industries": [
           "Healthcare"
         ],
-        "stages": [],
+        "stages": [
+          "Series A"
+        ],
         "locations": [
           "Germany"
         ],
         "employee_min": 51,
         "employee_max": 200,
         "employee_policy": true,
+        "disclosed_only": {
+          "buyer_personas": [
+            "COO",
+            "Head of Finance"
+          ]
+        },
         "excluded_industries_explicit": [
           "Tobacco"
         ],

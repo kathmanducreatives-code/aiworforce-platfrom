@@ -36,6 +36,12 @@ import { mergeExclusions, normalizePhrase, phrasesOverlap, type ExclusionSource 
  * (`resolveIndustryExclusions`), applied here, before approval, against the contract.
  */
 export type ContractBrainInput = BrainMergeInput & {
+  /**
+   * Brain values company discovery cannot use as a filter (buyer personas name PEOPLE;
+   * qualification rules are free text no check is wired to). Never applied; shown on the plan
+   * as "not applied" with the reason, so the card never implies they were enforced.
+   */
+  disclosed_only?: { buyer_personas?: string[]; qualification_rules?: string[] };
   excluded_industries_explicit?: string[];
   excluded_industries_generic?: string[];
   /**
@@ -163,7 +169,7 @@ export function applyCompanyBrain(contract: MissionContract, brain: ContractBrai
     }
   }
   // 3. Preferences: fill only what the user left open, never required.
-  const prefer = (dimension: "geography" | "industry" | "company_stage", values: readonly string[] | undefined, closed: boolean, make: (v: string) => Requirement) => {
+  const prefer = (dimension: "geography" | "industry" | "business_model" | "company_stage", values: readonly string[] | undefined, closed: boolean, make: (v: string) => Requirement) => {
     const vs = [...new Set((values ?? []).map((v) => v.trim()).filter(Boolean))];
     if (!vs.length) return;
     if (closed) {
@@ -180,6 +186,17 @@ export function applyCompanyBrain(contract: MissionContract, brain: ContractBrai
     ...base(`brain:industry:${slug(v)}`, "preferred", "company_brain_preference", null, `Industry preference: ${v}`, "from your Company Brain; ranks, never rejects"),
     dimension: "industry", facet: "industry", polarity: "include", value: v,
   }));
+  prefer("business_model", brain.business_models, userStates((r) => r.dimension === "industry" && r.facet === "business_model" && r.polarity === "include"), (v) => ({
+    ...base(`brain:business_model:${slug(v)}`, "preferred", "company_brain_preference", null, `Business model preference: ${v}`, "from your Company Brain; ranks, never rejects"),
+    dimension: "industry", facet: "business_model", polarity: "include", value: v,
+  }));
+  for (const [dimension, values, reason] of [
+    ["buyer_personas", brain.disclosed_only?.buyer_personas, "buyer personas describe the people to contact, not which companies qualify; company discovery does not filter on them"],
+    ["qualification_rules", brain.disclosed_only?.qualification_rules, "no automated check is wired to these rules yet; review them on each lead"],
+  ] as const) {
+    const vs = [...new Set((values ?? []).map((v) => v.trim()).filter(Boolean))];
+    if (vs.length) report.notApplied.push({ dimension, values: vs, authority: "preference", reason });
+  }
   prefer("company_stage", brain.stages, userStates((r) => r.dimension === "company_stage"), (v) => ({
     ...base(`brain:company_stage:${slug(v)}`, "preferred", "company_brain_preference", null, `Stage preference: ${v}`, "from your Company Brain; ranks, never rejects"),
     dimension: "company_stage", stage: v,

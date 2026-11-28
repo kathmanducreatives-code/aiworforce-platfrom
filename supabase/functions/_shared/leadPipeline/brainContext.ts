@@ -26,6 +26,7 @@
 //     A memory read failure leaves planning exactly as before.
 
 import { compileCompanyBrainContext } from "../companyBrainCompiler.ts";
+import { normalizeCompanyBrain } from "../normalizeCompanyBrain.ts";
 import { hasUsableBrain } from "../companyBrainContext.ts";
 import { compileLeadMission } from "../leadMissionCompiler.ts";
 import type { BrainMergeInput } from "../leadMission.ts";
@@ -48,8 +49,13 @@ export interface BrainPlanningContext {
 export function contractBrainInput(profile: Record<string, unknown> | null): ContractBrainInput | null {
   if (!profile || typeof profile !== "object") return null;
   const d = compileCompanyBrainContext({ workspace_id: "", profile }).disqualifiers;
+  // Buyer personas are shown on the plan as "not applied" (they name people, not companies).
+  // Qualification rules are deliberately NOT read here: the Company Brain session pins that
+  // completing them never changes what ATLAS reads (companyBrainCompletion.test.ts B2.0).
+  const personas = normalizeCompanyBrain(profile).buyer_personas;
   return {
     ...compilerBrainContext(profile),
+    ...(personas.length ? { disclosed_only: { buyer_personas: [...personas] } } : {}),
     excluded_industries_explicit: [...(d.industries_explicit ?? [])],
     excluded_industries_generic: [...(d.industries_generic ?? [])],
   };
@@ -59,13 +65,21 @@ const arr = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean)
   : (typeof v === "string" && v.trim() ? [v.trim()] : []);
 
-/** pilot-chat's mapping, shared: the Brain ICP the compiler may use. */
+/**
+ * pilot-chat's mapping, shared: the Brain ICP the compiler may use. The CANONICAL target
+ * customer (`target_customer.*`, Company Brain V2) is read first; the legacy `icp.*` copy only
+ * where the structured field is empty (a legacy-only profile). Reading `icp.*` alone left a V2
+ * Brain whose legacy mirror was absent with no targeting at all — and business models unread.
+ */
 export function compilerBrainContext(profile: Record<string, unknown> | null): BrainMergeInput {
   const icp = ((profile?.icp ?? {}) as Record<string, unknown>);
+  const tc = normalizeCompanyBrain(profile ?? {}).target_customer;
+  const pick = (canonical: string[], legacy: unknown) => canonical.length ? [...canonical] : arr(legacy);
   const out: BrainMergeInput = {
-    industries: arr(icp.industries ?? icp.industry ?? icp.target_industry),
-    stages: arr(icp.company_stage ?? icp.stages ?? icp.funding_stage),
-    locations: arr(icp.geography ?? icp.locations ?? icp.location),
+    industries: pick(tc.industries, icp.industries ?? icp.industry ?? icp.target_industry),
+    stages: pick(tc.funding_stage, icp.company_stage ?? icp.stages ?? icp.funding_stage),
+    locations: pick(tc.geography, icp.geography ?? icp.locations ?? icp.location),
+    ...(tc.business_models.length ? { business_models: [...tc.business_models] } : {}),
   };
   if (profile && typeof profile === "object") {
     const { company_size_min: min, company_size_max: max } = compileCompanyBrainContext({ workspace_id: "", profile }).icp;
@@ -82,7 +96,7 @@ export function brainPlanningContext(row: { profile?: unknown; onboarding_comple
   const context = compilerBrainContext(profile);
   const fields = [
     ...(context.industries?.length ? ["industries"] : []), ...(context.stages?.length ? ["stages"] : []),
-    ...(context.locations?.length ? ["locations"] : []), ...(context.employee_policy ? ["size_policy"] : []),
+    ...(context.locations?.length ? ["locations"] : []), ...(context.business_models?.length ? ["business_models"] : []), ...(context.employee_policy ? ["size_policy"] : []),
   ];
   return { context, status: "used", fields, contractInput: contractBrainInput(profile) };
 }
