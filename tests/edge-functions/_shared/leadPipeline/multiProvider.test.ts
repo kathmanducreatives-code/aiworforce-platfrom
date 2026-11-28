@@ -1532,3 +1532,39 @@ Deno.test("v4 TEST run script: the failed live reading (SDR/BDR clause ALSO file
   void CAP_USD;
   assertEquals(m.ap.calls.length + m.lo.calls.length, 0, "nothing bought");
 });
+
+// ── Brain TEST profile: LeadOcean only, Apify switched off ──────────────────
+// The hosted Brain TEST environment runs with PROVIDER_APIFY_DISCOVERY_ENABLED off. Every
+// request either plans LeadOcean-only (labelled as unverified) or is refused with a reason;
+// no plan names an Apify step and no run calls Apify, whatever the request asks for.
+
+const LO_ONLY: StrategyContext = { providers: { leadocean: ACCESS.leadocean, apify: { enabled: false, connected: false, authorized: false } }, budget: { maxLeadoceanRecords: 50, maxApifyUsd: 0 } };
+
+Deno.test("Brain TEST (LeadOcean only): no request plans an Apify step; runnable ones call LeadOcean only, within the cap", async () => {
+  for (const [name, spec] of Object.entries({ founders: Q.founders(4), foundersIcpA: Q.foundersIcpA(4), hiringAE: Q.hiringAE(), foundersAtHiring: Q.foundersAtHiring(), funded: Q.fundedFounders() })) {
+    const plan = planStrategy(spec, { ...LO_ONLY, user: { allowReviewOnly: true } });
+    assertFalse(plan.steps.some((s) => s.provider === "apify" || s.capability.startsWith("apify.")), `${name}: plan names no Apify step`);
+    assertEquals(plan.estimate.apifyUsd, 0, `${name}: no Apify spend estimated`);
+    if (plan.status !== "ready") { assert(plan.blockedReason, `${name}: a refusal says why`); continue; }
+    assertEquals(plan.strategy, "leadocean_only", name);
+    assert(plan.limitations.some((l) => l.code === "unverified_claim" && l.detail.includes("no Apify company record")), `${name}: LeadOcean claims are labelled unverified`);
+    if (name === "hiringAE" || name === "foundersAtHiring") assert(plan.limitations.some((l) => l.code === "unverifiable_requirement" && l.detail.startsWith("hiring signal")), `${name}: the hiring signal is labelled as not checkable`);
+    if (name === "funded") assert(plan.limitations.some((l) => l.detail.startsWith("funding signal")), "funding is labelled as not checkable");
+    const ap = apifyMock();
+    const { r, lo } = await execute(spec, plan, { ap });
+    assertEquals(ap.calls.length, 0, `${name}: Apify is never called`);
+    assert(lo.calls.every((c) => new URL(c.url).hostname.includes("leadocean") || new URL(c.url).pathname === "/v1/search"), `${name}: LeadOcean only`);
+    assertEquals(r.spend.apifyUsd, 0);
+    assert(r.spend.leadoceanRecords <= plan.estimate.leadoceanRecords, `${name}: within the approved LeadOcean cap`);
+    for (const l of all(r)) assertFalse(l.statuses.qualification === "eligible", `${name}: a LeadOcean claim alone never qualifies`);
+  }
+});
+
+Deno.test("Brain TEST (LeadOcean only): an approval naming more records than the plan never raises the cap", async () => {
+  const spec = Q.founders(4);
+  const plan = planStrategy(spec, { ...LO_ONLY, user: { strategy: "leadocean_only", allowReviewOnly: true } });
+  assertEquals(plan.status, "ready");
+  const { r } = await execute(spec, plan, { approval: { ...approve(plan), leadoceanRecords: 10_000, apifyUsd: 99 } });
+  assert(r.spend.leadoceanRecords <= plan.estimate.leadoceanRecords);
+  assertEquals(r.spend.apifyUsd, 0);
+});
