@@ -181,6 +181,7 @@ Deno.test("an approved plan runs once in fixture mode and records signals throug
   assertEquals(body.mode, "fixture");
   assert(x.a.rpcs.some((r) => r.fn === "lisa_claim_scan_run" && String(r.args.p_run_key).startsWith("plan:33333333-3333-4333-8333-333333333333:")));
   assert(x.a.rpcs.some((r) => r.fn === "lisa_record_signal"), "the fixture expansion event reached the store");
+  assertEquals(x.a.rpcs.filter((r) => r.fn === "credits_reserve").length, 0, "synthetic data is never charged");
 });
 
 Deno.test("LISA_V2_WORKSPACES scopes LISA to the listed workspaces; others read as disabled", async () => {

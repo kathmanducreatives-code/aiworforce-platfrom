@@ -16,15 +16,16 @@ import {
 const REVIEW_COLS = "id, signal_id, signal_event_id, lead_candidate_id, status, note, reviewed_at, ignored_at, saved_at, updated_at";
 const LEGACY_REVIEW_COLS = "id, signal_id, lead_candidate_id, status, note, reviewed_at, ignored_at, saved_at, updated_at";
 let canonicalReviewsAvailable: boolean | null = null;
-const asFeedKeyed = (r: any): SignalReviewRow => ({ ...r, signal_id: r?.signal_event_id ?? r?.signal_id ?? null });
+type ReviewDbRow = SignalReviewRow & { signal_event_id?: string | null };
+const asFeedKeyed = (r: ReviewDbRow): SignalReviewRow => ({ ...r, signal_id: r?.signal_event_id ?? r?.signal_id ?? null });
 
 /** Which of these ids are canonical signal_events of this workspace. */
 async function canonicalIdsOf(workspaceId: string, ids: string[]): Promise<Set<string>> {
   if (!ids.length || canonicalReviewsAvailable === false) return new Set();
-  const { data, error } = await supabase.from("signal_events" as any).select("id")
+  const { data, error } = await supabase.from("signal_events" as never).select("id")
     .eq("workspace_id", workspaceId).in("id", ids);
   if (error) return new Set();
-  return new Set(((data ?? []) as any[]).map((r) => String(r.id)));
+  return new Set(((data ?? []) as Array<{ id: string }>).map((r) => String(r.id)));
 }
 
 /** Fetch the current user's review rows for a workspace. */
@@ -46,7 +47,7 @@ export async function fetchSignalReviews(
     canonicalReviewsAvailable = canonicalReviewsAvailable ?? true;
   }
   if (error) { console.error("fetchSignalReviews", error); throw error; }
-  return ((data ?? []) as any[]).map(asFeedKeyed);
+  return ((data ?? []) as unknown as ReviewDbRow[]).map(asFeedKeyed);
 }
 
 /** Resolve the current authenticated user's id (for user_id pinning). */
@@ -104,7 +105,7 @@ export async function upsertSignalReview(args: {
       .select(cols)
       .single();
     if (error) { console.error("upsertSignalReview update", error); throw error; }
-    return asFeedKeyed(data);
+    return asFeedKeyed(data as unknown as ReviewDbRow);
   }
 
   const { data, error } = await supabase
@@ -113,7 +114,7 @@ export async function upsertSignalReview(args: {
     .select(cols)
     .single();
   if (error) { console.error("upsertSignalReview insert", error); throw error; }
-  return asFeedKeyed(data);
+  return asFeedKeyed(data as unknown as ReviewDbRow);
 }
 
 /**
@@ -143,7 +144,7 @@ export async function bulkUpdateSignalReviews(args: {
       .eq("user_id", userId)
       .in(column, group);
     if (selErr) { console.error("bulkUpdateSignalReviews select", selErr); throw selErr; }
-    for (const r of (existingRows ?? []) as any[]) if (r[column]) existingBySignal.set(r[column], r.id);
+    for (const r of (existingRows ?? []) as unknown as Array<Record<string, string>>) if (r[column]) existingBySignal.set(r[column], r.id);
   }
 
   const now = new Date().toISOString();

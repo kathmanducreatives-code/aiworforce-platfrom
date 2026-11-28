@@ -1,6 +1,7 @@
 // SignalsFilters — search, category, review status and verification, all of which FILTER
 // (Signals recovery): categories and review statuses come from the shared presenter
-// (lib/signalCardView.ts), the same one the tabs and counters use. No placeholder controls.
+// (lib/signalCardView.ts), the same one the tabs and counters use. No placeholder controls: a
+// category is offered only when something collects it (tests/edge-functions/_shared/uiFilterCoverage.test.ts).
 
 import { useState } from 'react';
 import { Search, SlidersHorizontal, ChevronDown, Check, Eye } from 'lucide-react';
@@ -17,8 +18,6 @@ const CATEGORY_OPTIONS: { id: SignalCategoryFilter; label: string }[] = [
   { id: 'hiring', label: 'Hiring' },
   { id: 'expansion', label: 'Expansion' },
   { id: 'funding', label: 'Funding' },
-  { id: 'leadership', label: 'Leadership changes' },
-  { id: 'technology', label: 'Technology adoption' },
   { id: 'launch', label: 'Product launches' },
   { id: 'competitor', label: 'Competitor moves' },
   { id: 'linkedin', label: 'LinkedIn activity' },

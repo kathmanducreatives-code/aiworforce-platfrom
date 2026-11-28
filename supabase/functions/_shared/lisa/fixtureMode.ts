@@ -31,7 +31,8 @@ export function fixtureModeAllowed(env: (k: string) => string | undefined, works
 }
 
 export function selectLisaSource(env: (k: string) => string | undefined, workspaceId: string, injected?: SearchSource): SourceChoice {
-  if (injected) return { ok: true, mode: injected.provider === FIXTURE_PROVIDER ? "fixture" : "provider", source: () => injected };
+  // An injected source is a test seam standing in for a real provider: it takes the provider path (credits included).
+  if (injected) return { ok: true, mode: "provider", source: () => injected };
   if (fixtureModeAllowed(env, workspaceId)) {
     return { ok: true, mode: "fixture", source: (w, b, now) => syntheticFixtureSource(w, b, now) };
   }

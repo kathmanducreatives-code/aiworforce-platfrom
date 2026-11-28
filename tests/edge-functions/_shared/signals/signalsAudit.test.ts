@@ -191,7 +191,7 @@ const canonicalRow = { id: "ev-1", workspace_id: WORKSPACE, signal_type: "expans
   subject_key: "kestrel-fixture.example.test",
   normalized_value: { lisa: { company: { name: "[TEST FIXTURE] Kestrel Fabrication", domain: "kestrel-fixture.example.test" },
     title: "[TEST FIXTURE] opens a second plant", event_date: "2026-11-26", verification: { level: "corroborated" } } } };
-Deno.test("FINDING: a radar signal stored only in legacy `signals` is invisible to ORION's evidence; a canonical one is visible", async () => {
+Deno.test("BY DESIGN: ORION reads only canonical rows (a legacy-only row is invisible) — so every collector now writes canonical rows by default", async () => {
   const onlyLegacy = await retrieveEvidence(fakeDb({ ...seed(), signals: [legacyRadarRow] }) as never, { workspaceId: WORKSPACE, userId: "user-1", now: NOW, limit: 20 });
   assert(onlyLegacy.ok);
   assertFalse(JSON.stringify(onlyLegacy.items).includes("Rival launches"), "legacy radar row not retrieved");
@@ -202,14 +202,12 @@ Deno.test("FINDING: a radar signal stored only in legacy `signals` is invisible 
 
 // ═══ SIGNALS PAGE · rendering and controls (static: the page is React, not importable here) ══
 const read = (p: string) => Deno.readTextFileSync(new URL(`../../../../${p}`, import.meta.url));
-Deno.test("FINDING: LISA's signal types have no card on the Signals page, which passes no fallback (counted, never shown)", () => {
-  const router = read("src/components/signals/SignalCardRouter.tsx");
-  for (const t of ["expansion", "product_launch", "leadership_change", "technology", "partnership", "acquisition", "pricing"]) {
-    assertFalse(router.includes(`"${t}"`), `${t} has a card`);
-  }
-  assertStringIncludes(router, "default: return <>{fallback ?? null}</>;");
+Deno.test("FIXED: every signal type has a card — the page renders every row through CanonicalSignalCard", () => {
   const list = read("src/components/signals/workspace/SignalsFeedList.tsx");
-  assertFalse(list.includes("fallback="), "the page renders no fallback for unknown types");
+  assertStringIncludes(list, "CanonicalSignalCard");
+  assertFalse(list.includes("SignalCardRouter"), "no type router that drops unknown types");
+  const view = read("src/lib/signalCardView.ts");
+  for (const t of ["expansion", "funding", "launch", "competitor", "hiring"]) assertStringIncludes(view, t);
 });
 Deno.test("FIXED: the Signals page is LISA's — name, status, copy and panel; the panel sends LISA's mode", () => {
   const page = read("src/pages/Signals.tsx");
@@ -224,8 +222,11 @@ Deno.test("FIXED: the Signals page is LISA's — name, status, copy and panel; t
   assertFalse(/Lyra/.test(brief));
   assertStringIncludes(brief, "Monitoring is not active");
 });
-Deno.test("FINDING: the review filter on the Signals page is wired to a no-op", () => {
-  assertStringIncludes(read("src/pages/Signals.tsx"), "onReviewFilterChange={() => {}}");
+Deno.test("FIXED: the review filter on the Signals page filters (no no-op handler)", () => {
+  const page = read("src/pages/Signals.tsx");
+  assertFalse(page.includes("onReviewFilterChange={() => {}}"));
+  assertStringIncludes(page, "onReviewFilterChange={setReviewFilter}");
+  assertStringIncludes(page, "matchesReview(");
 });
 
 // ── SIGNALS RECOVERY · the radar plan carries the full Brain targeting ───────────────────────

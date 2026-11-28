@@ -33,11 +33,13 @@ import {
   effectiveWatchlist, onDemandRunKey, runWatch, tickWorkspace, watchKey, type MonitoringSubjectRow, type WatchRunResult,
 } from "../_shared/lisa/orchestrator.ts";
 import { rpcSignalStore } from "../_shared/lisa/persistence.ts";
-import { firecrawlSource, ledgerBudget } from "../_shared/lisa/providers.ts";
+import { countingBudget, firecrawlSource, ledgerBudget } from "../_shared/lisa/providers.ts";
 import { toAgentSignal, weeklyDigest } from "../_shared/lisa/weekly.ts";
 import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import type { SearchSource } from "../_shared/lisa/types.ts";
 import { selectLisaSource, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
+// Fixture mode answers from synthetic data: no credit is reserved or charged, and the run is capped.
+const FIXTURE_QUERY_CAP = 30;
 
 export const MAX_ON_DEMAND_WATCHES = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -224,7 +226,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       const res = await runWatch({
         db: admin, workspace_id: r.workspace_id, watch: w.watch, brain, source: choice.source(w.watch, brain, now),
         store: rpcSignalStore(admin), now, trigger: "on_demand", run_key,
-        budget: ledgerBudget({ db: admin as unknown as CreditDb, workspace_id: r.workspace_id, run_key,
+        budget: choice.mode === "fixture" ? countingBudget(FIXTURE_QUERY_CAP) : ledgerBudget({ db: admin as unknown as CreditDb, workspace_id: r.workspace_id, run_key,
           mode: resolveCreditEnforcement((k) => deps.env(k)), scheduled: false, remainingPeriodCredits: null, price }),
       });
       return json({ ok: true, mode: choice.mode, plan_id: plan.id, result: summarize(res), not_collected: w.not_collected });
@@ -240,7 +242,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       const run_key = onDemandRunKey(w, r.request_id);
       const res = await runWatch({
         db: admin, workspace_id: r.workspace_id, watch: w, brain, source: choice.source(w, brain, now), store: rpcSignalStore(admin), now, trigger: "on_demand", run_key,
-        budget: ledgerBudget({ db: admin as unknown as CreditDb, workspace_id: r.workspace_id, run_key,
+        budget: choice.mode === "fixture" ? countingBudget(FIXTURE_QUERY_CAP) : ledgerBudget({ db: admin as unknown as CreditDb, workspace_id: r.workspace_id, run_key,
           mode: resolveCreditEnforcement((k) => deps.env(k)), scheduled: false, remainingPeriodCredits: null, price }),
       });
       results.push(res);

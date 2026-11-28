@@ -36,8 +36,8 @@ const FILTERS_SRC = await Deno.readTextFile(
 /** The filter ids the UI actually offers, read from the UI. */
 function uiFilters(): string[] {
   const block = FILTERS_SRC.slice(
-    FILTERS_SRC.indexOf("const SECONDARY_OPTIONS"),
-    FILTERS_SRC.indexOf("interface Props"),
+    FILTERS_SRC.indexOf("const CATEGORY_OPTIONS"),
+    FILTERS_SRC.indexOf("const REVIEW_OPTIONS"),
   );
   return [...block.matchAll(/id:\s*'([a-z_]+)'/g)].map((m) => m[1]);
 }
@@ -110,6 +110,21 @@ const ADAPTER_FOR_FILTER: Readonly<Record<string, string>> = Object.freeze({
   people: "peopleAdapterStatus",
 });
 
+/**
+ * Filters collected by LISA (Signals recovery): its categories, and competitor watches built from
+ * the Brain's approved competitors. Read from LISA's own modules so a removed category fails here.
+ */
+const LISA_CATEGORY_FOR_FILTER: Readonly<Record<string, string>> = Object.freeze({
+  hiring: "hiring", funding: "funding", expansion: "expansion", launch: "product_launch",
+});
+const { LISA_CATEGORIES } = await import("../../../supabase/functions/_shared/lisa/types.ts");
+const LISA_ORCHESTRATOR_SRC = await Deno.readTextFile(
+  new URL("../../../supabase/functions/_shared/lisa/orchestrator.ts", import.meta.url),
+);
+const lisaCollects = (f: string) =>
+  (LISA_CATEGORY_FOR_FILTER[f] !== undefined && (LISA_CATEGORIES as readonly string[]).includes(LISA_CATEGORY_FOR_FILTER[f]))
+  || (f === "competitor" && LISA_ORCHESTRATOR_SRC.includes('kind: "competitor"'));
+
 const RADAR_SCAN_SRC = await Deno.readTextFile(
   new URL("../../../supabase/functions/run-radar-scan/index.ts", import.meta.url),
 );
@@ -130,7 +145,7 @@ Deno.test("1. every UI filter is a view, or something collects it", () => {
     const byMonitoring = (["icp", "tracked_company", "competitor"] as const)
       .some((k) => signalCollectability(f, k).collectible);
 
-    if (!byRadar && !byAdapter && !byMonitoring) missing.push(f);
+    if (!byRadar && !byAdapter && !byMonitoring && !lisaCollects(f)) missing.push(f);
   }
 
   assertEquals(
