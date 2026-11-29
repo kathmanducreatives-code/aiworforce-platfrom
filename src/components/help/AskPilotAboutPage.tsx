@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { HelpCircle, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
-import { pilotChat } from '@/lib/pilotChat';
+import { sendAgentCommand } from '@/lib/agentCommand';
 import { getPagePrompt } from './pagePromptRegistry';
 
 interface AskPilotAboutPageProps {
@@ -17,7 +16,6 @@ interface AskPilotAboutPageProps {
  * Company Brain context propagates automatically.
  */
 export default function AskPilotAboutPage({ className, variant = 'chip' }: AskPilotAboutPageProps) {
-  const navigate = useNavigate();
   const location = useLocation();
   const { workspaceId } = useWorkspace();
   const [busy, setBusy] = useState(false);
@@ -28,15 +26,8 @@ export default function AskPilotAboutPage({ className, variant = 'chip' }: AskPi
     if (!workspaceId || busy) return;
     setBusy(true);
     try {
-      const result = await pilotChat({
-        message: prompt,
-        workspace_id: workspaceId,
-        action_source: 'ask_pilot_help',
-        metadata: { page: location.pathname },
-      });
-      navigate('/dashboard', { state: { conversationId: result.conversation_id } });
-    } catch (e) {
-      toast.error('Could not open Pilot', { description: e instanceof Error ? e.message : String(e) });
+      // A page entry: starts its own conversation and opens the chat on it (no conversation needed).
+      await sendAgentCommand(prompt, { action_source: 'ask_pilot_help', metadata: { page: location.pathname } });
     } finally {
       setBusy(false);
     }

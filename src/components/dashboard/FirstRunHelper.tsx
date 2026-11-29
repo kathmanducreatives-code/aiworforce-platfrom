@@ -8,33 +8,21 @@ import { restartProductTour } from '@/components/tour/ProductTour';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { WORKFLOWS } from '@/lib/workflows/registry';
 import { recordRun, summarizeInputs } from '@/lib/workflows/recentRuns';
-import { pilotChat } from '@/lib/pilotChat';
+import { sendAgentCommand } from '@/lib/agentCommand';
+import { workflowLaunchCommand } from '@/lib/workflows/launch';
+import { workflowBrainValues } from '@/lib/workflows/brainTargetingDefaults';
 import { AGENT_BY_ID } from '@/data/agentProfiles';
 import { toast } from 'sonner';
 
 function getDefaultWorkflowValues(workflowId: string, profile: any) {
   const company = profile?.company || {};
-  const icp = profile?.icp || {};
   const competitors = profile?.competitors || {};
 
   switch (workflowId) {
     case 'find_hiring_signal_accounts':
-      return {
-        role: 'GTM',
-        industry: company.industry || 'B2B SaaS',
-        location: company.location || 'USA',
-        stage: company.stage || 'early-stage 1–50',
-        count: 5,
-        strictness: 'flexible',
-      };
+      return { role: 'GTM', count: 5, strictness: 'flexible', ...workflowBrainValues(workflowId, profile) };
     case 'find_icp_accounts':
-      return {
-        category: company.category || 'B2B SaaS',
-        persona: icp.buyer_roles?.[0] || 'Founder, CEO',
-        industry: company.industry || 'B2B',
-        location: company.location || 'USA',
-        count: 5,
-      };
+      return { count: 5, ...workflowBrainValues(workflowId, profile) };
     case 'draft_outreach':
       return {
         source: 'workbench',
@@ -105,10 +93,10 @@ export default function FirstRunHelper() {
       return;
     }
     setRunning(true);
-    const prompt = wf.buildPrompt(values);
-    const metadata = wf.buildMetadata?.(values) ?? { workflow_id: wf.id, workflow_inputs: values };
     const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
+    // A PAGE ENTRY: starts its own conversation (a new workspace has none) and opens the chat on
+    // it. Not an approval — discovery shows its costed Start card first (lib/workflows/launch.ts).
+    const cmd = workflowLaunchCommand(wf, values, 'first_run_helper', runId);
     recordRun({
       id: runId,
       workflowId: wf.id,
@@ -119,18 +107,13 @@ export default function FirstRunHelper() {
       status: 'running',
       createdAt: Date.now(),
     });
-
     try {
-      await pilotChat({
-        message: prompt,
-        workspace_id: workspaceId,
-        action_source: 'first_run_helper',
-        metadata: { ...metadata, workflow_run_id: runId, workflow_title: wf.title, agents_used: wf.agents, confirmed: true },
+      const ok = await sendAgentCommand(cmd.text, {
+        success: `${wf.title} sent to ${AGENT_BY_ID[wf.primaryAgent]?.name || 'Pilot'} — review and start it in the chat`,
+        action_source: cmd.action_source,
+        metadata: cmd.metadata,
       });
-      toast.success(`${wf.title} dispatched`, { description: `${AGENT_BY_ID[wf.primaryAgent]?.name || 'Pilot'} is on it.` });
-      dismissFirstRunHelper();
-    } catch (e) {
-      toast.error('Could not start workflow', { description: e instanceof Error ? e.message : String(e) });
+      if (ok) dismissFirstRunHelper();
     } finally {
       setRunning(false);
     }

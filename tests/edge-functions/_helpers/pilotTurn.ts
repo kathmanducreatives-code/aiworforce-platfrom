@@ -48,7 +48,7 @@ export async function sendTurn(
    * Through `servePilotChat`, the real entry point: its `finally` writes the
    * turn's model calls to the spend ledger. `handlePilotChat` alone does not.
    */
-  opts: { served?: boolean } = {},
+  opts: { served?: boolean; conversation?: string | null; entry?: "page" | "card" } = {},
 ): Promise<TurnResult> {
   const before = (tables.messages ?? []).length;
   const entry = opts.served
@@ -59,7 +59,10 @@ export async function sendTurn(
       method: "POST",
       headers: { Authorization: "Bearer test-jwt", "content-type": "application/json" },
       body: JSON.stringify({
-        message, workspace_id: WORKSPACE, conversation_id: CONVERSATION,
+        message, workspace_id: WORKSPACE,
+        // `conversation: null` = a request that starts outside any conversation (a page entry).
+        ...(opts.conversation === null ? {} : { conversation_id: opts.conversation ?? CONVERSATION }),
+        ...(opts.entry ? { entry: opts.entry } : {}),
         ...(action
           ? { action_source: action.action_source, metadata: action.metadata }
           : {}),

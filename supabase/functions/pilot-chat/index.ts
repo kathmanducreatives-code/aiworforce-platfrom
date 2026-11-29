@@ -1533,7 +1533,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       !Array.isArray(actionMetadata.workflow_inputs)
       ? actionMetadata.workflow_inputs as Record<string, any>
       : null;
-  const isPreConfirmed = !!actionMetadata?.confirmed;
+  // A Start approves a card IN A CONVERSATION. A request with no conversation (a page entry, e.g.
+  // a dashboard workflow) has approved nothing yet, whatever it claims: it gets the costed preview
+  // and Start card like a typed request. Nothing paid runs from a form's Run button.
+  const isPreConfirmed = !!actionMetadata?.confirmed && !!conversationId;
 
   if (!message || !workspaceId) {
     return json({ error: "message and workspace_id are required" }, 400);

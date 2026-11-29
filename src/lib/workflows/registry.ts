@@ -62,6 +62,11 @@ export interface WorkflowDefinition {
   recommended?: boolean;
 }
 
+/** A value the user (or the Company Brain) actually supplied. */
+const has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && String(v).trim() !== '');
+/** Anything the form leaves unsaid comes from the Company Brain (including its exclusions). */
+const BRAIN_SUFFIX = ' Use our Company Brain targeting and exclusions for everything else.';
+
 const COUNT_OPTIONS = [
   { value: '5', label: '5' },
   { value: '10', label: '10' },
@@ -86,8 +91,8 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     fields: [
       { id: 'role', label: 'Role type', type: 'select', required: true, defaultValue: 'GTM',
         options: ['GTM', 'SDR', 'Growth', 'Marketing', 'Sales'].map((v) => ({ value: v, label: v })) },
-      { id: 'industry', label: 'Industry', type: 'text', defaultValue: 'B2B SaaS', placeholder: 'B2B SaaS' },
-      { id: 'location', label: 'Location', type: 'text', defaultValue: 'USA', placeholder: 'USA' },
+      { id: 'industry', label: 'Industry', type: 'text', placeholder: 'From your Company Brain' },
+      { id: 'location', label: 'Location', type: 'text', placeholder: 'From your Company Brain' },
       { id: 'stage', label: 'Company stage / size', type: 'select', defaultValue: 'early-stage 1–50',
         options: [
           { value: 'early-stage 1–50', label: 'Early-stage (1–50)' },
@@ -98,8 +103,10 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'strictness', label: 'Strictness', type: 'select', defaultValue: 'flexible',
         options: [{ value: 'flexible', label: 'Flexible' }, { value: 'strict', label: 'Strict' }] },
     ],
-    buildPrompt: (v) =>
-      `Find ${v.count} companies hiring ${v.role} roles in ${v.industry} in ${v.location} (${v.stage}). Match strictness: ${v.strictness}.`,
+    buildPrompt: (v) => {
+      const where = [has(v.industry) ? `in ${v.industry}` : '', has(v.location) ? `in ${v.location}` : ''].filter(Boolean).join(' ');
+      return `Find ${v.count} companies hiring ${v.role} roles${where ? ` ${where}` : ''}${has(v.stage) ? ` (${v.stage})` : ''}. Match strictness: ${v.strictness}.${BRAIN_SUFFIX}`;
+    },
     buildMetadata: (v) => ({ workflow_id: 'find_hiring_signal_accounts', workflow_inputs: v }),
   },
   {
@@ -119,15 +126,22 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     safety: 'Nothing will be sent. Results open in Workbench.',
     recommended: true,
     fields: [
-      { id: 'category', label: 'Target category', type: 'text', required: true, placeholder: 'Recruiting agencies' },
-      { id: 'persona', label: 'Target persona', type: 'text', required: true, placeholder: 'Founder, CEO' },
-      { id: 'industry', label: 'Industry', type: 'text', defaultValue: 'B2B' },
-      { id: 'location', label: 'Location', type: 'text', defaultValue: 'USA' },
-      { id: 'size', label: 'Company size', type: 'text', defaultValue: '1–50' },
+      // Prefilled from the Company Brain's TARGET market (brainTargetingDefaults.ts). No guessed
+      // defaults: an empty field means "use the Company Brain"; a guess would override it.
+      { id: 'category', label: 'Target category', type: 'text', required: true, placeholder: 'e.g. Manufacturing' },
+      { id: 'persona', label: 'Target persona', type: 'text', placeholder: 'From your Company Brain' },
+      { id: 'industry', label: 'Industry', type: 'text', placeholder: 'From your Company Brain' },
+      { id: 'location', label: 'Location', type: 'text', placeholder: 'From your Company Brain' },
+      { id: 'size', label: 'Company size', type: 'text', placeholder: 'From your Company Brain' },
       { id: 'count', label: 'Count', type: 'select', defaultValue: '5', options: COUNT_OPTIONS },
     ],
-    buildPrompt: (v) =>
-      `Find ${v.count} ${v.category} companies matching our ICP — persona: ${v.persona}, industry: ${v.industry}, location: ${v.location}, size: ${v.size}. Use ICP search, not hiring signals.`,
+    // Says what to DO. The old "…, not hiring signals" was read as a negated hiring requirement
+    // ("not hiring") and stopped every run at a clarification question.
+    buildPrompt: (v) => {
+      const parts = [['persona', v.persona], ['industry', v.industry], ['location', v.location], ['size', v.size]]
+        .filter(([, x]) => has(x)).map(([k, x]) => `${k}: ${x}`);
+      return `Find ${v.count} ${v.category} companies matching our ICP${parts.length ? ` — ${parts.join(', ')}` : ''}. Search by ICP fit (company search).${BRAIN_SUFFIX}`;
+    },
     buildMetadata: (v) => ({ workflow_id: 'find_icp_accounts', workflow_inputs: v, force_source: 'icp_company_search' }),
   },
   {

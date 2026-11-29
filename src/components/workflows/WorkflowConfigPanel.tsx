@@ -12,6 +12,7 @@ import { useToolAvailability } from '@/lib/workflows/useToolAvailability';
 import { TOOL_LABELS, type ToolKey } from '@/lib/workflows/tools';
 import { AGENT_BY_ID } from '@/data/agentProfiles';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
+import { workflowBrainValues } from '@/lib/workflows/brainTargetingDefaults';
 
 interface Props {
   workflow: WorkflowDefinition | null;
@@ -30,21 +31,15 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
     if (!workflow) return;
     const initial: Record<string, string | number | string[]> = {};
     const company = (brain?.profile?.company || {}) as any;
-    const icp = (brain?.profile?.icp || {}) as any;
     const competitors = (brain?.profile?.competitors || {}) as any;
 
+    const fromBrain = workflowBrainValues(workflow.id, brain?.profile);
     workflow.fields.forEach((f) => {
       // Best-effort pre-fill from Company Brain
       let val = f.defaultValue;
-      if (workflow.id === 'find_hiring_signal_accounts') {
-        if (f.id === 'industry' && company.industry) val = company.industry;
-        if (f.id === 'location' && company.location) val = company.location;
-        if (f.id === 'stage' && company.stage) val = company.stage;
-      } else if (workflow.id === 'find_icp_accounts') {
-        if (f.id === 'category' && company.category) val = company.category;
-        if (f.id === 'persona' && icp.buyer_roles?.[0]) val = icp.buyer_roles[0];
-        if (f.id === 'industry' && company.industry) val = company.industry;
-        if (f.id === 'location' && company.location) val = company.location;
+      // Discovery workflows: the Company Brain's TARGET market (never the seller's own industry).
+      if (fromBrain[f.id] !== undefined) {
+        val = fromBrain[f.id];
       } else if (workflow.id === 'website_audit') {
         if (f.id === 'url' && company.website_url) val = company.website_url;
       } else if (workflow.id === 'research_company') {

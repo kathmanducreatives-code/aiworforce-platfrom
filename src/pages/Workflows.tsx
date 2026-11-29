@@ -13,7 +13,8 @@ import { useToolAvailability } from '@/lib/workflows/useToolAvailability';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
 import { recommendWorkflows } from '@/lib/workflows/recommend';
-import { pilotChat } from '@/lib/pilotChat';
+import { sendAgentCommand } from '@/lib/agentCommand';
+import { workflowLaunchCommand } from '@/lib/workflows/launch';
 import { listRecentRuns, recordRun, summarizeInputs, type RecentRun } from '@/lib/workflows/recentRuns';
 import { AGENT_BY_ID } from '@/data/agentProfiles';
 import WorkflowCard from '@/components/workflows/WorkflowCard';
@@ -173,9 +174,10 @@ export default function Workflows() {
       toast.error('No workspace selected');
       return;
     }
-    const prompt = workflow.buildPrompt(values);
-    const metadata = workflow.buildMetadata?.(values) ?? { workflow_id: workflow.id, workflow_inputs: values };
     const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    // A PAGE ENTRY: starts its own conversation (a new workspace has none) and opens the chat on
+    // it. Not an approval — discovery shows its costed Start card first (lib/workflows/launch.ts).
+    const cmd = workflowLaunchCommand(workflow, values, 'workflow_center', runId);
 
     recordRun({
       id: runId,
@@ -188,19 +190,12 @@ export default function Workflows() {
       createdAt: Date.now(),
     });
 
-    try {
-      const result = await pilotChat({
-        message: prompt,
-        workspace_id: workspaceId,
-        action_source: 'workflow_center',
-        metadata: { ...metadata, workflow_run_id: runId, workflow_title: workflow.title, agents_used: workflow.agents, confirmed: true },
-      });
-      setSelected(null);
-      toast.success(`${workflow.title} dispatched`, { description: `${AGENT_BY_ID[workflow.primaryAgent]?.name || 'Pilot'} is on it.` });
-      navigate('/dashboard', { state: { conversationId: result.conversation_id } });
-    } catch (e) {
-      toast.error('Could not start workflow', { description: e instanceof Error ? e.message : String(e) });
-    }
+    const ok = await sendAgentCommand(cmd.text, {
+      success: `${workflow.title} sent to ${AGENT_BY_ID[workflow.primaryAgent]?.name || 'Pilot'} — review and start it in the chat`,
+      action_source: cmd.action_source,
+      metadata: cmd.metadata,
+    });
+    if (ok) setSelected(null);
   };
 
   const clearFilters = () => {
