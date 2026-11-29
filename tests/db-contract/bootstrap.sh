@@ -146,6 +146,8 @@ done
 held_signals=(
   20261128140000_signals_monitoring_plans.sql
   20261128150000_signals_canonical_reviews.sql
+  # Monitoring plans: approve/activate refused when the target contradicts its own exclusions.
+  20261129120000_monitoring_plan_target_guard.sql
 )
 for f in "${held_signals[@]}"; do
   if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi

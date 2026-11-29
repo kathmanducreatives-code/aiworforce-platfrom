@@ -192,7 +192,8 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                     style={{ maxWidth: 'min(720px, 86%)' }}
                   >
                     <div className="absolute top-2.5 right-2.5"><CopyButton text={m.content} /></div>
-                    {m.content}
+                    {/* Lists and multi-paragraph replies (monitoring plans, briefs) are Markdown too. */}
+                    <MarkdownText text={m.content} />
                   </div>
                 ) : (
                   <div

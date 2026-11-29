@@ -17,6 +17,8 @@ import type { RequestPart, RequestV1 } from "./requestV1.ts";
 import type { RadarTargeting } from "./radarScanPlanner.ts";
 import { priceFor } from "./creditPricing.ts";
 import { MAX_SEARCHES_PER_SCAN } from "./signalScanBudget.ts";
+import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap } from "./monitorTargetGuard.ts";
+export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
 
 export const MONITORING_PLAN_VERSION = "monitoring-plan-v1" as const;
 
@@ -76,12 +78,54 @@ export interface MonitoringPlanDraft {
   sources: PlanSource[];
   frequency: "once" | "daily" | "weekly";
   estimated_usage: { scans_per_week: number; max_searches_per_scan: number; credits_per_search: number;
-    max_credits_per_scan: number; max_credits_per_week: number; note: string };
+    max_credits_per_scan: number; max_credits_per_week: number; note: string; fixture_mode?: boolean };
   constraints: { requires_approval: true; provider_calls_before_approval: 0; respects_exclusions: string[];
     evidence_requirements: string[]; execution: string };
 }
 
-export type PlanRefusal = "not_a_monitor_request" | "no_target";
+export type PlanRefusal = "not_a_monitor_request" | "no_target" | "target_excluded" | "unresolved_company";
+
+// ── TARGET vs EXCLUSION: structurally separate (Brain TEST acceptance, 2026-11-29) ─────────────
+// "…US manufacturing and distribution companies… Follow our Company Brain qualification rules and
+// exclusions" produced "Watch Consumer retail": the Brain's EXCLUDED industry became the plan's
+// named-company TARGET, because the monitor reader took the request's first reference — whatever
+// it was — as a company, and stored its raw text as the identifier. Now:
+//   • a named-company plan needs a real company identity (a domain or a LinkedIn company URL from
+//     the resolver, or typed by the user) that is not an industry term;
+//   • industries in the request are ICP targeting (positive filters) or exclusions ("not" filters,
+//     the Brain's disqualifiers, approved memory) — never a company;
+//   • a plan whose target overlaps its own exclusions is refused (and the database refuses to
+//     approve or activate one: migration 20261129120000).
+/** Positive and negative targeting stated in the request itself (filters and references). */
+function requestTargeting(part: RequestPart, targeting: RadarTargeting | null) {
+  const vals = (v: unknown) => (Array.isArray(v) ? v : [v]).map((x) => String(x ?? "").trim()).filter(Boolean);
+  const industries: string[] = [], excluded: string[] = [], locations: string[] = [];
+  let size: { min: number | null; max: number | null } | null = null;
+  for (const f of part.subject.filters ?? []) {
+    const field = String(f.field);
+    if (field === "industry") {
+      (f.op === "not" ? excluded : industries).push(...vals(f.value));
+    } else if (field === "geography" && f.op !== "not") {
+      locations.push(...vals(f.value));
+    } else if (field === "employee_count" && f.op !== "not") {
+      const v = f.value as Record<string, unknown> | number[] | null;
+      const lo = Array.isArray(v) ? Number(v[0]) : Number((v as Record<string, unknown> | null)?.min ?? (v as Record<string, unknown> | null)?.gte);
+      const hi = Array.isArray(v) ? Number(v[1]) : Number((v as Record<string, unknown> | null)?.max ?? (v as Record<string, unknown> | null)?.lte);
+      size = { min: Number.isFinite(lo) ? lo : null, max: Number.isFinite(hi) ? hi : null };
+    }
+  }
+  // A "reference" that is really an industry: a target industry narrows the ICP; an excluded one
+  // is an exclusion. Neither is ever a company.
+  const known = [...(targeting?.industries ?? [])];
+  const knownExcluded = [...(targeting?.excluded_industries ?? [])];
+  const industryRefs: string[] = [];
+  for (const r of part.subject.references ?? []) {
+    const v = String(r.value ?? "");
+    if (knownExcluded.some((e) => termsOverlap(v, e))) { industryRefs.push(v); excluded.push(v); }
+    else if (known.some((k) => termsOverlap(v, k))) { industryRefs.push(v); industries.push(v); }
+  }
+  return { industries, excluded, locations, size, industryRefs };
+}
 
 /**
  * Build the draft from the understood request, the resolver's binding for a named company (the
@@ -114,35 +158,55 @@ export function buildMonitoringPlan(input: {
   const estimated_usage = {
     scans_per_week, max_searches_per_scan: searches, credits_per_search: credits,
     max_credits_per_scan: searches * credits, max_credits_per_week: searches * credits * scans_per_week,
-    note: "Upper bound from the price table and the scan cap; the workspace's monitoring budget ceiling still applies.",
+    note: input.readiness.fixture_mode
+      ? "Upper bound for a REAL provider. In fixture mode runs use synthetic test data and charge 0 credits."
+      : "Upper bound from the price table and the scan cap; the workspace's monitoring budget ceiling still applies.",
+    fixture_mode: !!input.readiness.fixture_mode,
   };
 
   const targeting = input.targeting;
   const constraints = {
     requires_approval: true as const,
     provider_calls_before_approval: 0 as const,
-    respects_exclusions: [...(targeting?.excluded_industries ?? [])],
+    respects_exclusions: [...(targeting?.excluded_industries ?? [])] as string[],
     evidence_requirements: [...(targeting?.evidence_requirements ?? ["source_url", "event_date"])],
     execution: "Nothing runs until an owner, admin or editor approves AND activates this plan. Activation is the only step that starts monitoring.",
   };
 
-  if (input.company?.identifier) {
+  const said = requestTargeting(part, targeting);
+  constraints.respects_exclusions = [...new Set([...constraints.respects_exclusions, ...said.excluded])];
+  const excludedAll = constraints.respects_exclusions;
+
+  // A named company only with a real identity, and never an industry (target or excluded).
+  const company = input.company?.identifier ? input.company : null;
+  const companyIsIndustry = !!company && (said.industryRefs.some((v) => termsOverlap(v, company.label) || termsOverlap(v, company.identifier))
+    || [...(targeting?.industries ?? []), ...excludedAll].some((t) => termsOverlap(t, company.label) || termsOverlap(t, company.identifier)));
+  if (company && !companyIsIndustry) {
+    const hit = excludedAll.find((e) => termsOverlap(company.label, e) || termsOverlap(company.identifier, e));
+    if (hit) return { ok: false, refusal: "target_excluded" };
+    if (!looksLikeCompanyIdentity(company.identifier)) return { ok: false, refusal: "unresolved_company" };
     return { ok: true, plan: {
-      version: MONITORING_PLAN_VERSION, kind: "company", title: `Watch ${input.company.label}`,
-      target: { label: input.company.label, identifier: input.company.identifier },
+      version: MONITORING_PLAN_VERSION, kind: "company", title: `Watch ${company.label}`,
+      target: { label: company.label, identifier: company.identifier },
       signal_categories, sources: sourcesFor(signal_categories, input.readiness), frequency, estimated_usage, constraints,
     } };
   }
-  // ICP-wide: the Brain's targeting is the market; the request may only narrow categories.
-  if (!targeting || (!targeting.industries.length && !targeting.locations.length)) return { ok: false, refusal: "no_target" };
-  const size = targeting.company_size;
+  // ICP-wide: the Brain's targeting is the market; industries, regions and size the request states
+  // narrow it (several industries are still ONE ICP-wide plan, never a named-company watch).
+  const tIndustries = said.industries.length ? [...new Set(said.industries)] : [...(targeting?.industries ?? [])];
+  const tLocations = said.locations.length ? said.locations : [...(targeting?.locations ?? [])];
+  if (!tIndustries.length && !tLocations.length) return { ok: false, refusal: "no_target" };
+  if (tIndustries.some((i) => excludedAll.some((e) => termsOverlap(i, e)))) return { ok: false, refusal: "target_excluded" };
+  const size = said.size ?? targeting?.company_size ?? { min: null, max: null };
   const sizeText = size.min != null || size.max != null ? ` with ${size.min ?? "?"}–${size.max ?? "?"} employees` : "";
-  const label = `${targeting.locations.join(", ") || "Any region"} ${targeting.industries.join(", ") || "companies"}${sizeText}`.trim();
+  const label = `${tLocations.join(", ") || "Any region"} ${tIndustries.join(", ") || "companies"}${sizeText}`.trim();
   return { ok: true, plan: {
     version: MONITORING_PLAN_VERSION, kind: "icp", title: `Monitor ${label}`,
-    target: { label, industries: targeting.industries, locations: targeting.locations, company_size: size,
-      business_models: targeting.business_models, buyer_personas: targeting.buyer_personas, job_titles: targeting.job_titles,
-      qualification: targeting.qualification, excluded_industries: targeting.excluded_industries },
+    target: { label, industries: tIndustries, locations: tLocations, company_size: size,
+      business_models: targeting?.business_models ?? [], buyer_personas: targeting?.buyer_personas ?? [], job_titles: targeting?.job_titles ?? [],
+      qualification: targeting?.qualification ?? { required_evidence: [], reject_if: [], manual_review_if: [] },
+      // NEGATIVE criteria, kept apart from the positive target above.
+      excluded_industries: excludedAll },
     signal_categories, sources: sourcesFor(signal_categories, input.readiness), frequency, estimated_usage, constraints,
   } };
 }
@@ -160,13 +224,18 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
     `Draft monitoring plan saved — nothing is running. **${p.title}**`,
     "",
     `- Watching for: ${p.signal_categories.map(categoryLabel).join(", ")}`,
-    `- Frequency once activated: ${p.frequency}`,
+    p.frequency === "once" ? "- Frequency: a one-time scan" : `- Frequency once activated: ${p.frequency}`,
     `- Sources: ${p.sources.map((s) => `${categoryLabel(s.category)} → ${s.source}${s.ready ? "" : ` (not available: ${s.why})`}`).join("; ")}`,
-    `- Estimated usage: up to ${p.estimated_usage.max_searches_per_scan} searches (${p.estimated_usage.max_credits_per_scan} credits) per scan, ${p.estimated_usage.max_credits_per_week} credits per week at most`,
+    p.estimated_usage.fixture_mode
+      ? `- Estimated usage: 0 credits here — fixture mode uses synthetic test data and is never charged (with a real provider: up to ${p.estimated_usage.max_searches_per_scan} searches, ${p.estimated_usage.max_credits_per_scan} credits per scan)`
+      : `- Estimated usage: up to ${p.estimated_usage.max_searches_per_scan} searches (${p.estimated_usage.max_credits_per_scan} credits) per scan${p.frequency === "once" ? "" : `, ${p.estimated_usage.max_credits_per_week} credits per week at most`}`,
+    ...(p.kind === "icp" ? [`- Target: ${p.target.label}`] : [`- Company: ${p.target.label}`]),
     ...(p.constraints.respects_exclusions.length ? [`- Excludes: ${p.constraints.respects_exclusions.join(", ")}`] : []),
     `- Evidence required for every signal: ${p.constraints.evidence_requirements.join(", ")}`,
     "",
-    "Approve it, then activate it, from the Signals page (owner, admin or editor). No provider is called before that.",
+    p.frequency === "once"
+      ? "Review it on the Signals page: **Approve**, then **Run once** for a single scan (owner, admin or editor). Recurring monitoring is not needed for this plan. Nothing runs before that."
+      : `Review it on the Signals page: **Approve**, then **Run once** to try it, or **Activate** to start ${p.frequency} monitoring (owner, admin or editor). Nothing runs before that.`,
   ];
   if (p.sources.some((s) => !s.ready)) lines.push("", "Some sources are not configured yet, so activation would not collect those categories until they are.");
   return lines.join("\n");

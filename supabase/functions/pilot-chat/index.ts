@@ -2981,9 +2981,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           },
         });
         if (!draft.ok) {
-          return await replyMonitor(
-            "I couldn't tell what to watch: name a company, or complete your Company Brain's target market and I'll draft an ICP-wide plan. Nothing was created.",
-            { monitoring_plan: { status: "refused", reason: draft.refusal } });
+          const why = draft.refusal === "target_excluded"
+            ? "That target is excluded by your Company Brain, so I won't watch it. Nothing was created. Name the market or company you want monitored (your exclusions still apply)."
+            : draft.refusal === "unresolved_company"
+            ? "I couldn't identify that company — give me its website or LinkedIn page and I'll draft a plan for it. Nothing was created."
+            : "I couldn't tell what to watch: name a company, or complete your Company Brain's target market and I'll draft an ICP-wide plan. Nothing was created.";
+          return await replyMonitor(why, { monitoring_plan: { status: "refused", reason: draft.refusal } });
         }
         const p = draft.plan;
         const { data: row, error: planErr } = await admin.from("monitoring_plans").insert({

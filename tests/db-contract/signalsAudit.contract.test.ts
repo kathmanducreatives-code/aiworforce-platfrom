@@ -132,3 +132,34 @@ Deno.test("Monitoring plan: browser roles cannot write plans directly (only the 
     target: { label: "x", identifier: "x.example" }, signal_categories: ["hiring"] });
   assert(error, "direct insert refused");
 });
+
+// ── Brain TEST acceptance 2026-11-29: the stored "Watch Consumer retail" draft ───────────────
+Deno.test("Monitoring plan guard: a plan whose target is its own exclusion can be REJECTED but never approved or activated", opts, async () => {
+  const t = await team(PROFILE);
+  const [bad] = await sql`insert into public.monitoring_plans (workspace_id, kind, status, title, target, signal_categories, frequency, constraints)
+    values (${t.ws}, 'company', 'draft', 'Watch Consumer retail',
+            ${sql.json({ label: "Consumer retail", identifier: "Consumer retail" } as never)}, ${["expansion", "hiring"]}, 'once',
+            ${sql.json({ respects_exclusions: ["Consumer retail", "Cryptocurrency"] } as never)}) returning id`;
+  assertEquals((await decide(t.owner.id, bad.id, "approve")).outcome, "target_excluded");
+  assertEquals((await sql`select status from public.monitoring_plans where id = ${bad.id}`)[0].status, "draft", "unchanged");
+  // Even if it had been approved before the guard existed, it cannot be activated.
+  await sql`update public.monitoring_plans set status = 'approved', approved_by = ${t.owner.id}, approved_at = now() where id = ${bad.id}`;
+  assertEquals((await decide(t.owner.id, bad.id, "activate")).outcome, "target_excluded");
+  assertEquals((await subjects(t.ws)).length, 0, "no monitoring subject was created");
+  await sql`update public.monitoring_plans set status = 'draft', approved_by = null, approved_at = null where id = ${bad.id}`;
+  assertEquals((await decide(t.owner.id, bad.id, "reject")).status, "rejected", "it can still be cleared");
+
+  const [noId] = await sql`insert into public.monitoring_plans (workspace_id, kind, status, title, target, signal_categories)
+    values (${t.ws}, 'company', 'draft', 'Watch Acme', ${sql.json({ label: "Acme", identifier: "Acme" } as never)}, ${["hiring"]}) returning id`;
+  assertEquals((await decide(t.owner.id, noId.id, "approve")).outcome, "target_not_a_company");
+
+  const [icpBad] = await sql`insert into public.monitoring_plans (workspace_id, kind, status, title, target, signal_categories)
+    values (${t.ws}, 'icp', 'draft', 'Monitor retail', ${sql.json({ label: "Retail", industries: ["Retail"], excluded_industries: ["Consumer retail"] } as never)}, ${["hiring"]}) returning id`;
+  assertEquals((await decide(t.owner.id, icpBad.id, "approve")).outcome, "target_excluded");
+
+  const [good] = await sql`insert into public.monitoring_plans (workspace_id, kind, status, title, target, signal_categories, constraints)
+    values (${t.ws}, 'icp', 'draft', 'Monitor United States Manufacturing, Distribution',
+            ${sql.json({ label: "US", industries: ["Manufacturing", "Distribution"], excluded_industries: ["Consumer retail", "Cryptocurrency"] } as never)},
+            ${["expansion", "hiring"]}, ${sql.json({ respects_exclusions: ["Consumer retail", "Cryptocurrency"] } as never)}) returning id`;
+  assertEquals((await decide(t.owner.id, good.id, "approve")).status, "approved", "a consistent plan is approved as before");
+});

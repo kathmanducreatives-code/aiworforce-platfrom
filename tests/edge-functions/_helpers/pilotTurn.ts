@@ -95,6 +95,7 @@ export function modelRequest(parts: Array<{
   count?: number | null;
   completeness?: "sample" | "all";
   requirements?: Array<Record<string, unknown>>;
+  filters?: Array<{ field: string; op: string; value: unknown }>;
 }>, confidence = 0.99) {
   return {
     parts: parts.map((p, i) => ({
@@ -105,7 +106,7 @@ export function modelRequest(parts: Array<{
         references: (p.references ?? []).map((r) => ({
           kind: r.kind, value: r.value, cardinality: r.cardinality ?? "one",
         })),
-        filters: [],
+        filters: p.filters ?? [],
       },
       requirements: (p.requirements ?? []).map((q) => ({
         event: q.event ?? "hiring",

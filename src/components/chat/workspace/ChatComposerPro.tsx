@@ -247,7 +247,11 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
       mentioned = AGENT_PROFILES.find((a) => a.name.toLowerCase() === name);
     }
     let agentSlug: string;
+    // A command from a department's own panel addresses that department's agent (the Signals
+    // panel → LISA), not the composer's fallback.
+    const department = typeof opts?.metadata?.department === 'string' ? (opts.metadata.department as string) : null;
     if (mentioned) agentSlug = mentioned.id;
+    else if (department) agentSlug = department;
     else if (view.kind === 'chat') agentSlug = view.agentSlug;
     else if (view.kind === 'agent') agentSlug = view.slug;
     else if (view.kind === 'channel') agentSlug = CHANNEL_DEFAULT_AGENT[view.dept];
@@ -291,8 +295,12 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
         ...(opts?.pageEntry ? { entry: 'page' as const } : {}),
       });
       const newConvId = result?.conversation_id;
+      // The composer names whoever ANSWERED (LISA, ORION…), not the agent it guessed before sending.
+      const repliedAs = typeof result?.message?.agent_slug === 'string' && result.message.agent_slug ? result.message.agent_slug : null;
       if (!isCardAction && !conversationId && typeof newConvId === 'string' && newConvId) {
-        setView({ kind: 'chat', conversationId: newConvId, agentSlug });
+        setView({ kind: 'chat', conversationId: newConvId, agentSlug: repliedAs ?? agentSlug });
+      } else if (repliedAs && view.kind === 'chat' && view.conversationId === newConvId && view.agentSlug !== repliedAs) {
+        setView({ kind: 'chat', conversationId: newConvId, agentSlug: repliedAs });
       }
       setPending(null);
     } catch (e) {

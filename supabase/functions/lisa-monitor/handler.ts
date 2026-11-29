@@ -38,6 +38,7 @@ import { toAgentSignal, weeklyDigest } from "../_shared/lisa/weekly.ts";
 import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import type { SearchSource } from "../_shared/lisa/types.ts";
 import { selectLisaSource, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
+import { planTargetProblem } from "../_shared/monitorTargetGuard.ts";
 // Fixture mode answers from synthetic data: no credit is reserved or charged, and the run is capped.
 const FIXTURE_QUERY_CAP = 30;
 
@@ -214,11 +215,14 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     if (r.action === "run_plan") {
       // ONE-TIME execution of an APPROVED (or active) monitoring plan. Drafts never run.
       const { data: planRow } = await admin.from("monitoring_plans")
-        .select("id, workspace_id, kind, status, title, target, signal_categories")
+        .select("id, workspace_id, kind, status, title, target, signal_categories, constraints")
         .eq("id", r.plan_id).eq("workspace_id", r.workspace_id).maybeSingle();
       if (!planRow) return json({ ok: false, error: "plan_not_found" }, 404);
       const plan = planRow as PlanRow;
       if (plan.status !== "approved" && plan.status !== "active") return json({ ok: false, error: "plan_not_approved", status: plan.status }, 409);
+      // A plan whose target contradicts its own exclusions (or is not a company) never runs.
+      const problem = planTargetProblem(planRow as { kind: string; target: Record<string, unknown>; constraints?: Record<string, unknown> | null });
+      if (problem) return json({ ok: false, error: "plan_target_invalid", reason: problem.code, detail: problem.detail }, 409);
       const w = watchFromPlan(plan);
       if (!w.ok) return json({ ok: false, error: "plan_not_collectable", detail: w.reason }, 409);
       const brain = await loadBrain(admin, r.workspace_id, now);

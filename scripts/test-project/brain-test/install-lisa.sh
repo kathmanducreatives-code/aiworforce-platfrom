@@ -4,6 +4,7 @@
 #
 #   scripts/test-env/brain-test lisa --workspace <fixture-workspace-uuid>             # dry run: plan + read-only preflight
 #   scripts/test-env/brain-test lisa --workspace <uuid> --postflight                  # read-only checks after an install
+#   scripts/test-env/brain-test lisa --workspace <uuid> --plans                       # read-only: stored plans + what the reader understood
 #   scripts/test-env/brain-test lisa --workspace <uuid> --execute --confirm jekgwafobrzamoupehnn
 #
 # Target FIXED: jekgwafobrzamoupehnn (Brain TEST). Production, ATLAS TEST and every other ref are
@@ -18,6 +19,8 @@
 #        20261111120000_lisa_signal_engine       (scan-run ledger, record/transition RPCs)
 #        20261128140000_signals_monitoring_plans (plans + monitoring_plan_decide)
 #        20261128150000_signals_canonical_reviews (signal_reviews.signal_event_id)
+#        20261129120000_monitoring_plan_target_guard (approve/activate refused when a plan's target
+#                                                    contradicts its own exclusions or is not a company)
 #      Additive only. Rollbacks: supabase/migrations-held/rollback/*.down.sql, reverse order.
 #   3. Functions (no Docker; one-file bundles via --use-api): lisa-monitor, pilot-chat,
 #      run-radar-scan, run-monitoring-scan.
@@ -32,18 +35,19 @@
 # pilot-chat / run-radar-scan / run-monitoring-scan bundle; delete lisa-monitor (Brain TEST only).
 set -euo pipefail
 REF=jekgwafobrzamoupehnn
-ws=""; execute=0; confirm=""; postflight_only=0
+ws=""; execute=0; confirm=""; postflight_only=0; plans_only=0
 while [ $# -gt 0 ]; do case "$1" in
   --workspace) ws="${2:-}"; shift 2 ;;
   --execute) execute=1; shift ;;
   --confirm) confirm="${2:-}"; shift 2 ;;
   --postflight) postflight_only=1; shift ;;
+  --plans) plans_only=1; shift ;;
   *) echo "unknown argument: $1" >&2; exit 2 ;;
 esac; done
 refuse() { echo "refusing: $*" >&2; exit 1; }
 echo "$ws" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' || refuse "--workspace must be the Brain TEST fixture workspace UUID"
 root="$(cd "$(dirname "$0")/../../.." && pwd)"; held="$root/supabase/migrations-held"
-MIGRATIONS="20261111120000_lisa_signal_engine 20261128140000_signals_monitoring_plans 20261128150000_signals_canonical_reviews"
+MIGRATIONS="20261111120000_lisa_signal_engine 20261128140000_signals_monitoring_plans 20261128150000_signals_canonical_reviews 20261129120000_monitoring_plan_target_guard"
 FUNCTIONS="lisa-monitor pilot-chat run-radar-scan run-monitoring-scan"
 for m in $MIGRATIONS; do [ -f "$held/$m.sql" ] && [ -f "$held/rollback/$m.down.sql" ] || refuse "missing $m (or its rollback)"; done
 FORBIDDEN_SECRETS='^(LISA_V2_SCHEDULE_ENABLED|FIRECRAWL_API_KEY)$'
@@ -110,6 +114,7 @@ postflight() {
   [ "$(has_table lisa_scan_runs)" = 1 ] && [ "$(has_table monitoring_plans)" = 1 ] || refuse "verification: LISA tables missing"
   [ "$(has_fn monitoring_plan_decide)" -ge 1 ] || refuse "verification: monitoring_plan_decide missing"
   [ "$(has_col signal_reviews signal_event_id)" = 1 ] || refuse "verification: signal_reviews.signal_event_id missing"
+  [ "$(has_fn monitoring_plan_target_problem)" -ge 1 ] || refuse "verification: monitoring plan target guard missing"
   [ "$(q "select count(*) from pg_class where relname in ('monitoring_plans','lisa_scan_runs') and relrowsecurity")" = 2 ] || refuse "verification: RLS off on a new table"
   [ "$(q "select count(*) from information_schema.routine_privileges where routine_schema='public' and routine_name='lisa_record_signal' and grantee in ('anon','authenticated')")" = 0 ] \
     || refuse "verification: lisa_record_signal is callable by browser roles"
@@ -120,6 +125,29 @@ postflight() {
   echo "  ok: schema, grants, RLS and cron verified"
 }
 
+plans_report() {
+  echo "== monitoring plans in $ws (read-only)"
+  psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "
+    select id, kind, status, title, frequency,
+           target->>'label' as target_label, target->>'identifier' as target_identifier,
+           target->'industries' as target_industries, target->'excluded_industries' as target_excluded,
+           constraints->'respects_exclusions' as exclusions, estimated_usage->>'max_credits_per_scan' as credits_per_scan,
+           source_ref, created_at,
+           $( [ "$(has_fn monitoring_plan_target_problem)" -ge 1 ] && echo "public.monitoring_plan_target_problem(p) as target_problem," || echo "null as target_problem," )
+           monitoring_subject_id
+      from public.monitoring_plans p where workspace_id = '$ws' order by created_at desc limit 10"
+  echo "== what the request reader returned for the turns that created them (read-only)"
+  psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "
+    select l.created_at, l.objective, l.category, l.confidence, l.metadata
+      from public.request_understanding_log l
+      join public.monitoring_plans p on p.source_ref = 'conversation:' || l.conversation_id::text
+     where p.workspace_id = '$ws' order by l.created_at desc limit 10"
+  echo "== monitoring subjects in $ws (read-only; none should be enabled)"
+  psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "
+    select subject_kind, identifier, label, enabled, created_at from public.monitoring_subjects where workspace_id = '$ws' order by created_at desc limit 10"
+}
+
+if [ $plans_only = 1 ]; then plans_report; exit 0; fi
 if [ $postflight_only = 1 ]; then postflight; exit 0; fi
 preflight
 [ $execute = 1 ] || { echo "dry run only. Add --execute --confirm $REF after the owner approves."; exit 0; }
@@ -134,6 +162,7 @@ for m in $MIGRATIONS; do
     *lisa_signal_engine) present="$(has_fn lisa_record_signal)" ;;
     *monitoring_plans)   present="$(has_table monitoring_plans)" ;;
     *canonical_reviews)  present="$(has_col signal_reviews signal_event_id)" ;;
+    *target_guard)       present="$(has_fn monitoring_plan_target_problem)" ;;
   esac
   if [ "$present" -ge 1 ]; then echo "  $m already present — skipped"; continue; fi
   echo "  applying $m"; psql -w "$TEST_DB_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$held/$m.sql" >/dev/null

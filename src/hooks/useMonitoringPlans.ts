@@ -27,6 +27,8 @@ export function decisionText(outcome: string): string {
     case 'not_member': return 'You are not a member of this workspace.';
     case 'invalid_transition': return 'That step is not available for this plan right now.';
     case 'not_found': return 'That plan no longer exists.';
+    case 'target_excluded': return 'This plan targets something your Company Brain excludes, so it cannot be approved or run. Reject it and ask LISA again.';
+    case 'target_not_a_company': return 'This plan does not name a company LISA can identify (no website or LinkedIn page). Reject it and ask again with the website.';
     default: return 'That did not go through. Nothing was changed.';
   }
 }

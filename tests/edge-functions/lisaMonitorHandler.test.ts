@@ -191,3 +191,16 @@ Deno.test("LISA_V2_WORKSPACES scopes LISA to the listed workspaces; others read 
   assertEquals((await res.json()).error, "lisa_v2_disabled");
   assertEquals(x.a.rpcs.length, 0);
 });
+
+Deno.test("run_plan refuses an APPROVED plan whose target is one of its own exclusions ('Watch Consumer retail')", async () => {
+  const env = { ...ON, LISA_FIXTURE_MODE: "true", LISA_FIXTURE_WORKSPACES: WS };
+  const bad = { id: "33333333-3333-4333-8333-333333333333", workspace_id: WS, kind: "company", status: "approved", title: "Watch Consumer retail",
+    target: { label: "Consumer retail", identifier: "Consumer retail" }, signal_categories: ["expansion", "hiring"],
+    constraints: { respects_exclusions: ["Consumer retail", "Cryptocurrency"] } };
+  const x = deps(env, { u1: "owner" }, "u1", { monitoring_plans: [bad] });
+  const d = { ...x.d } as Record<string, unknown>; delete d.source;
+  const res = await handleLisa(req({ action: "run_plan", workspace_id: WS, plan_id: bad.id, request_id: "req-00000009" }), d as typeof x.d);
+  const body = await res.json();
+  assertEquals([res.status, body.error, body.reason], [409, "plan_target_invalid", "target_excluded"]);
+  assertEquals(x.a.rpcs.filter((r) => r.fn === "lisa_claim_scan_run").length, 0, "no run claimed");
+});

@@ -95,3 +95,24 @@ Deno.test("a verified canonical expansion card suggests ATLAS / ORION / content 
   const u = viewOf(normalizeSignalEventRow({ ...row, verification_status: "unverified", normalized_value: { company_name: "Kestrel" } }));
   assertEquals(u.actions.length, 0);
 });
+
+// ── Brain TEST acceptance 2026-11-29: LISA's plan reply in the full chat view; composer identity ──
+import { renderMonitoringPlan as renderPlan } from "../../supabase/functions/_shared/monitoringPlan.ts";
+Deno.test("A LISA monitoring-plan reply (a bulleted, multi-line 'structured' message) renders without raw ** markers", async () => {
+  const text = renderPlan({ version: "monitoring-plan-v1", kind: "icp", title: "Monitor United States Manufacturing, Distribution with 10–200 employees",
+    target: { label: "United States Manufacturing, Distribution with 10–200 employees" }, signal_categories: ["expansion", "hiring"], sources: [], frequency: "once",
+    estimated_usage: { scans_per_week: 1, max_searches_per_scan: 6, credits_per_search: 1, max_credits_per_scan: 6, max_credits_per_week: 6, note: "", fixture_mode: true },
+    constraints: { requires_approval: true, provider_calls_before_approval: 0, respects_exclusions: ["Consumer retail", "Cryptocurrency"], evidence_requirements: ["source_url"], execution: "" } } as never);
+  assert(looksLikeMarkdown(text));
+  assertFalse(JSON.stringify(parseMarkdown(text)).includes("**"));
+  const view = await Deno.readTextFile(new URL("../../src/components/chat/workspace/ChatView.tsx", import.meta.url));
+  const assistantPart = view.slice(view.indexOf("const structured = isStructured"));
+  assertFalse(/\n\s*\{m\.content\}\n/.test(assistantPart), "no assistant branch renders m.content raw");
+});
+Deno.test("The composer addresses the panel's department agent and then names whoever replied (LISA, not the Atlas fallback)", async () => {
+  const src = await Deno.readTextFile(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
+  assertStringIncludes(src, "else if (department) agentSlug = department;");
+  assertStringIncludes(src, "agentSlug: repliedAs ?? agentSlug");
+  const lisa = await Deno.readTextFile(new URL("../../src/components/signals/workspace/LisaCopilot.tsx", import.meta.url));
+  assertStringIncludes(lisa, "department: 'lisa'");
+});

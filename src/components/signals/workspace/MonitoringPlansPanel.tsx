@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { useMonitoringPlans, MonitoringPlanRow, PlanDecision } from '@/hooks/useMonitoringPlans';
 import { categoryLabel } from '@/lib/monitoringPlanView';
+import { planTargetProblem } from '../../../../supabase/functions/_shared/monitorTargetGuard';
 
 interface Props {
   workspaceId: string | null;
@@ -25,6 +26,7 @@ const RUN_ERRORS: Record<string, string> = {
   plan_not_approved: 'Approve the plan first. Nothing ran.',
   plan_not_collectable: 'LISA cannot collect these categories yet. Nothing ran.',
   lisa_role_forbidden: 'Only an owner, admin or editor can run a plan.',
+  plan_target_invalid: 'This plan targets something your Company Brain excludes (or no identifiable company). Nothing ran. Reject it and ask LISA again.',
 };
 
 export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHex, agentName }: Props) {
@@ -68,7 +70,7 @@ export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHe
       const res = (body.result ?? {}) as { status?: string; counts?: Record<string, number> };
       const stored = Number(res.counts?.stored ?? res.counts?.events ?? 0);
       toast.success(`${agentName} ran "${plan.title}"`, {
-        description: `${body.mode === 'fixture' ? 'Fixture mode — test data, not market evidence. ' : ''}${stored} signal${stored === 1 ? '' : 's'} stored (status: ${res.status ?? 'unknown'}).`,
+        description: `${body.mode === 'fixture' ? 'Fixture mode — synthetic test data, not market evidence; 0 credits charged. ' : ''}${stored} signal${stored === 1 ? '' : 's'} stored (status: ${res.status ?? 'unknown'}).`,
       });
       await loadRuns();
     } finally { setBusy(null); }
@@ -87,33 +89,52 @@ export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHe
     <section className="mb-5 space-y-2" aria-label="Monitoring plans" data-testid="monitoring-plans">
       <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em]" style={{ color: `${accentHex}CC` }}>Monitoring plans</p>
       {plans.filter((p) => p.status !== 'rejected').map((p) => {
-        const usage = p.estimated_usage as { max_credits_per_scan?: number; max_credits_per_week?: number };
+        const usage = p.estimated_usage as { max_credits_per_scan?: number; max_credits_per_week?: number; fixture_mode?: boolean };
+        // Fixture mode: older drafts carry it only in their source notes.
+        const fixture = usage?.fixture_mode === true || (p.sources ?? []).some((x) => /fixture/i.test(String(x)));
+        // The same check the database and lisa-monitor apply: a target that contradicts its own
+        // exclusions (or is not a company) is never approved or run.
+        const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> });
+        const recurring = p.frequency !== 'once';
+        const excluded = ((p.constraints?.respects_exclusions as string[] | undefined) ?? []);
         return (
-          <article key={p.id} className="rounded-xl border bg-card/30 p-3" style={{ borderColor: `${accentHex}22` }} data-plan-status={p.status}>
+          <article key={p.id} className="rounded-xl border bg-card/30 p-3" style={{ borderColor: problem ? '#f59e0b55' : `${accentHex}22` }} data-plan-status={p.status} data-plan-problem={problem?.code ?? undefined}>
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-[13.5px] font-semibold text-foreground">{p.title}</h4>
               <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-muted-foreground">{p.status}</span>
-              <span className="text-[11.5px] text-muted-foreground">{p.kind === 'icp' ? 'ICP-wide' : 'Named company'} · {p.frequency}</span>
+              <span className="text-[11.5px] text-muted-foreground">{p.kind === 'icp' ? 'ICP-wide' : 'Named company'} · {recurring ? p.frequency : 'one-time scan'}</span>
             </div>
             <p className="mt-1 text-[12px] text-muted-foreground">
               {p.signal_categories.map(categoryLabel).join(', ')}
-              {usage?.max_credits_per_scan != null ? ` · up to ${usage.max_credits_per_scan} credits per scan, ${usage.max_credits_per_week ?? '?'} per week` : ''}
+              {fixture
+                ? ' · fixture mode: synthetic test data, 0 credits charged'
+                : usage?.max_credits_per_scan != null ? ` · up to ${usage.max_credits_per_scan} credits per scan${recurring ? `, ${usage.max_credits_per_week ?? '?'} per week` : ''}` : ''}
             </p>
+            {excluded.length > 0 && <p className="mt-0.5 text-[11.5px] text-muted-foreground">Excludes: {excluded.join(', ')}</p>}
+            {problem && (
+              <p className="mt-1.5 rounded-md border border-amber-500/30 bg-amber-500/[0.07] px-2 py-1 text-[12px] text-amber-200" role="alert" data-testid="plan-problem">
+                {problem.detail} This plan cannot be approved or run — reject it and ask {agentName} again.
+              </p>
+            )}
             <div className="mt-2 flex flex-wrap gap-1.5 text-[12px]">
               {p.status === 'draft' && <>
-                <button disabled={!!busy} onClick={() => void act(p, 'approve')} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 hover:bg-white/5 disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>
+                <button disabled={!!busy || !!problem} onClick={() => void act(p, 'approve')} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 hover:bg-white/5 disabled:opacity-50"><CheckCircle2 className="h-3.5 w-3.5" /> Approve</button>
                 <button disabled={!!busy} onClick={() => void act(p, 'reject')} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 text-muted-foreground hover:bg-white/5 disabled:opacity-50"><CircleSlash className="h-3.5 w-3.5" /> Reject</button>
               </>}
-              {(p.status === 'approved' || p.status === 'paused') && (
-                <button disabled={!!busy} onClick={() => void act(p, 'activate')} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 hover:bg-white/5 disabled:opacity-50"><CalendarClock className="h-3.5 w-3.5" /> Activate recurring monitoring</button>
+              {/* One-time scan first: it is what a plan is for unless recurring monitoring was asked for. */}
+              {(p.status === 'approved' || p.status === 'active') && (
+                <button disabled={!!busy || !!problem} onClick={() => void runOnce(p)} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 hover:bg-white/5 disabled:opacity-50" title="Runs this plan one time now. Does not start recurring monitoring."><Play className="h-3.5 w-3.5" /> {busy === `${p.id}:run` ? 'Running…' : 'Run once'}</button>
+              )}
+              {recurring && (p.status === 'approved' || p.status === 'paused') && (
+                <button disabled={!!busy || !!problem} onClick={() => void act(p, 'activate')} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 hover:bg-white/5 disabled:opacity-50" title={`Starts ${p.frequency} monitoring until paused.`}><CalendarClock className="h-3.5 w-3.5" /> Activate {p.frequency} monitoring</button>
               )}
               {p.status === 'active' && (
                 <button disabled={!!busy} onClick={() => void act(p, 'pause')} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 hover:bg-white/5 disabled:opacity-50"><Pause className="h-3.5 w-3.5" /> Pause</button>
               )}
-              {(p.status === 'approved' || p.status === 'active') && (
-                <button disabled={!!busy} onClick={() => void runOnce(p)} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 hover:bg-white/5 disabled:opacity-50"><Play className="h-3.5 w-3.5" /> {busy === `${p.id}:run` ? 'Running…' : 'Run once'}</button>
-              )}
             </div>
+            {p.status === 'approved' && !recurring && !problem && (
+              <p className="mt-1 text-[11.5px] text-muted-foreground">Approved for a one-time scan. Use Run once — recurring monitoring is not needed.</p>
+            )}
           </article>
         );
       })}

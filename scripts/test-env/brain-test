@@ -13,7 +13,7 @@
 #   scripts/test-env/brain-test atlas-v5 --workspace <uuid> [--execute --confirm <ref>]
 #                                                            # ATLAS V5 for the integrated test (dry run by default;
 #                                                            # never sets an Apify token)
-#   scripts/test-env/brain-test lisa --workspace <fixture-ws-uuid> [--postflight | --execute --confirm <ref>]
+#   scripts/test-env/brain-test lisa --workspace <fixture-ws-uuid> [--plans | --postflight | --execute --confirm <ref>]
 #                                                            # LISA signals engine, fixture mode, one workspace
 #
 # The target is FIXED here: jekgwafobrzamoupehnn. It is not taken from the
