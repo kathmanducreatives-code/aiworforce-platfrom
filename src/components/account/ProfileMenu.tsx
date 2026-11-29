@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CreditCard, History, Settings as SettingsIcon, LogOut, TrendingUp } from 'lucide-react';
+import { Check, CreditCard, History, Settings as SettingsIcon, LogOut, TrendingUp } from 'lucide-react';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -24,6 +25,10 @@ export default function ProfileMenu({ collapsed }: Props) {
   const { profile, user, signOut } = useAuth();
   const { state, loading } = useCreditBalance();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const { workspaceId, workspaces, selectWorkspace } = useWorkspace();
+  const active = workspaces.find((w) => w.workspace_id === workspaceId) ?? null;
+  // The UUID is shown outside production only (it identifies the workspace in diagnostics).
+  const showIds = import.meta.env.DEV || !/ohsdatpvfdjdemstoiuj/.test(String(import.meta.env.VITE_SUPABASE_URL ?? 'ohsdatpvfdjdemstoiuj'));
 
   const planId = state?.plan_id ?? 'free_trial';
   const plan = getPlan(planId);
@@ -70,6 +75,29 @@ export default function ProfileMenu({ collapsed }: Props) {
               {profile?.full_name || 'Agentory'}
             </p>
             <p className="text-[11.5px] text-neutral-500 truncate">{user?.email ?? '—'}</p>
+          </div>
+
+          {/* Workspace: which one is active, and a switcher when the account has several. */}
+          <div className="px-3 py-2.5 border-b border-white/[0.05]" data-testid="workspace-section">
+            <p className="text-[11px] uppercase tracking-[0.12em] font-mono text-neutral-500">Workspace</p>
+            <p className="text-[12.5px] text-[#F0F6FC] truncate" data-testid="active-workspace">
+              {active?.name ?? 'Workspace'}{active?.onboarding_completed === false ? ' · setup not finished' : ''}
+            </p>
+            {showIds && workspaceId && <p className="text-[10.5px] font-mono text-neutral-500 break-all" data-testid="active-workspace-id">{workspaceId}</p>}
+            {workspaces.length > 1 && (
+              <div className="mt-1.5 space-y-0.5" role="group" aria-label="Switch workspace">
+                {workspaces.map((w) => (
+                  <DropdownMenuItem key={w.workspace_id} onSelect={() => selectWorkspace(w.workspace_id)}
+                    className="text-[12px] cursor-pointer focus:bg-white/[0.05] flex items-center gap-1.5">
+                    <Check className={`h-3.5 w-3.5 ${w.workspace_id === workspaceId ? 'text-emerald-300' : 'opacity-0'}`} />
+                    <span className="truncate">{w.name ?? 'Workspace'}</span>
+                    <span className="ml-auto text-[10.5px] text-neutral-500">
+                      {w.onboarding_completed ? 'set up' : 'not set up'}{showIds ? ` · ${w.workspace_id.slice(0, 8)}` : ''}
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Subscription summary */}

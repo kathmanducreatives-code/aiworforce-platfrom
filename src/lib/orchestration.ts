@@ -1,6 +1,8 @@
 // Centralized data layer for the orchestration backend (workspaces, agents,
 // task plans, activity feed, approvals). All queries are workspace-scoped.
 
+import { resolveWorkspace } from './workspaceResolve';
+import { readStoredWorkspace } from './workspaceSelection';
 import { supabase } from '@/integrations/supabase/client';
 import { invokeFunction } from '@/lib/agentoryApi';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -74,18 +76,10 @@ export async function getCurrentWorkspaceId(): Promise<string | null> {
   }
   if (!userId) return null;
 
-  const { data, error } = await supabase
-    .from('workspace_members' as any)
-    .select('workspace_id')
-    .eq('user_id', userId)
-    .limit(1)
-    .maybeSingle();
-
-  if (error || !data) {
-    const { data: rpc } = await supabase.rpc('provision_workspace_for_user' as any, { _user_id: userId });
-    return (rpc as unknown as string) ?? null;
-  }
-  return (data as any).workspace_id as string;
+  // The same resolution the app uses (lib/workspaceResolve.ts): the stored choice, else the
+  // onboarded workspace, deterministic; a failed read THROWS — it never provisions a new workspace.
+  const r = await resolveWorkspace(supabase as never, userId, readStoredWorkspace(typeof localStorage === 'undefined' ? null : localStorage, userId));
+  return r.workspace_id;
 }
 
 // ---------------- Fetchers ----------------

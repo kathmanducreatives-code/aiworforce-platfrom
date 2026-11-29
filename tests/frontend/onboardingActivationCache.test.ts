@@ -78,10 +78,13 @@ Deno.test("3. the caching that made this possible is intentional, and stays", ()
   );
 });
 
-Deno.test("4. the gate still refuses an incomplete brain", () => {
+Deno.test("4. the gate still refuses an incomplete brain", async () => {
   // The fix must not have been "let everyone through". The redirect is correct
   // behaviour for a user who genuinely has not onboarded.
-  assert(/onboarding_completed/.test(GATE));
+  // The decision lives in lib/onboardingGateDecision.ts; it still redirects a genuinely
+  // un-onboarded workspace (and only a successful read can say so).
+  const DECISION = await read("src/lib/onboardingGateDecision.ts");
+  assert(/onboarding_completed/.test(DECISION) && /redirect_onboarding/.test(GATE));
   assert(/Navigate to="\/onboarding\/company-brain"/.test(GATE));
   // And the onboarding route itself must stay reachable, or a real
   // pre-onboarding user is redirected to a page that redirects them again.

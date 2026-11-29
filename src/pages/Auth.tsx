@@ -13,19 +13,26 @@ import { ArrowLeft, MailCheck } from 'lucide-react';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 
-async function destinationForUser(userId: string): Promise<string> {
+/**
+ * Where a sign-in lands. This used to read `company_brain` with NO workspace filter and
+ * `.limit(1)`: with several workspaces RLS returned several Brains, and an arbitrary one — often an
+ * empty duplicate — sent an onboarded user to Step 1; any error did the same. Now: the dashboard
+ * when ANY of this user's workspaces is onboarded (the workspace resolver then selects it), else
+ * onboarding. A failed read goes to the dashboard, where the gates decide from the active
+ * workspace and never redirect on an error.
+ */
+async function destinationForUser(_userId: string): Promise<string> {
+  if (allowDashboardWithoutBrain(import.meta.env)) return '/dashboard';
   try {
-    // Wait briefly for the workspace provision trigger to land.
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('company_brain')
-      .select('onboarding_completed')
-      .limit(1)
-      .maybeSingle();
-    // TEST only: the isolated TEST project forbids a Brain (testOnboardingBypass.ts).
-    if (data?.onboarding_completed || allowDashboardWithoutBrain(import.meta.env)) return '/dashboard';
-    return '/onboarding/company-brain';
+      .select('workspace_id')
+      .eq('onboarding_completed', true)
+      .limit(1);
+    if (error) return '/dashboard';
+    return (data ?? []).length ? '/dashboard' : '/onboarding/company-brain';
   } catch {
-    return '/onboarding/company-brain';
+    return '/dashboard';
   }
 }
 

@@ -39,12 +39,16 @@ Deno.test("anything else stays closed", () => {
 Deno.test("the onboarding gate, the route guard and the post-login destination use the rule; nothing else changed in the gate", () => {
   const gate = read("src/components/OnboardingGate.tsx");
   assert(gate.includes("const TEST_WITHOUT_BRAIN = allowDashboardWithoutBrain(import.meta.env);"));
-  assert(gate.includes("if (!completed && !TEST_WITHOUT_BRAIN && !ALLOWED_PRE_ONBOARDING.has(location.pathname)) {"));
-  assert(gate.includes("if (!user) return <Navigate to=\"/auth\" replace />;"), "signed-out users are still sent to sign in");
+  // The gate's decision moved to lib/onboardingGateDecision.ts (2026-11-29: a failed Brain read no
+  // longer redirects). The bypass still lifts only the onboarding requirement.
+  assert(gate.includes("allowedPreOnboarding: ALLOWED_PRE_ONBOARDING, bypass: TEST_WITHOUT_BRAIN,"));
+  const decision = read("src/lib/onboardingGateDecision.ts");
+  assert(decision.includes("if (i.brain.onboarding_completed || i.bypass || i.allowedPreOnboarding.has(i.path)) return \"allow\";"));
+  assert(gate.includes("if (decision === 'signed_out') return <Navigate to=\"/auth\" replace />;"), "signed-out users are still sent to sign in");
   const route = read("src/components/ProtectedRoute.tsx");
   assert(route.includes("const TEST_WITHOUT_BRAIN = allowDashboardWithoutBrain(import.meta.env);"));
   assert(route.includes("requireOnboarding: requireOnboarding && !TEST_WITHOUT_BRAIN,"), "only the onboarding requirement is lifted");
   const auth = read("src/pages/Auth.tsx");
-  assert(auth.includes("if (data?.onboarding_completed || allowDashboardWithoutBrain(import.meta.env)) return '/dashboard';"));
+  assert(auth.includes("if (allowDashboardWithoutBrain(import.meta.env)) return '/dashboard';"));
   assertEquals((auth.match(/allowDashboardWithoutBrain\(/g) ?? []).length, 1);
 });

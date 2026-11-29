@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GuidedSetup } from '@/components/onboarding/GuidedSetup';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
@@ -289,6 +289,13 @@ export default function OnboardingCompanyBrain() {
   }
 
   // --------------------------------------------------------------- render ---
+
+  // An ALREADY-ONBOARDED workspace never re-enters setup at Step 1 (Brain TEST acceptance,
+  // 2026-11-29). Restarting is explicit (?restart=1 from the Company Brain page); finishing setup in
+  // this visit (activated) shows its own completion.
+  if (brainRow?.onboarding_completed && !activated && searchParams.get('restart') !== '1') {
+    return <Navigate to={returnPath} replace />;
+  }
 
   return <GuidedSetup
     step={setupStep} onStep={step => { setError(null); setSetupStep(step); window.scrollTo({ top: 0, behavior: 'instant' }); }}
