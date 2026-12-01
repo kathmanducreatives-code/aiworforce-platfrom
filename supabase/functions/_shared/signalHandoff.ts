@@ -272,6 +272,11 @@ export interface SignalBrief {
   relevance: { score: number | null; band: string | null; contributions: ScoreContribution[]; contributions_total: number;
     other_reasons: string[]; why_now: string | null; why_it_matters: string | null };
   qualification_gaps: string[];
+  /**
+   * Industry EVIDENCE recorded for the company: the provider's label and LISA's own industry
+   * match ("Matches your target industry: Manufacturing" → "Manufacturing"). Empty = none recorded.
+   */
+  industry_evidence: string[];
   allowed_actions: string[];
   prohibited_actions: string[];
 }
@@ -340,6 +345,8 @@ export function signalBrief(r: CanonicalSignalRow, scope: { size?: { min: number
       contributions_total: contributions.reduce((a, x) => a + x.points, 0), other_reasons: other,
       why_now: s(rel.why_now), why_it_matters: s(rel.why_it_matters) },
     qualification_gaps: gapsFor(r, scope),
+    industry_evidence: [...new Set([s(nv.company_industry), s(nv.industry), s(obj(obj(nv.lisa).company).industry),
+      ...contributions.map((c) => /target industry:\s*(.+)$/i.exec(c.label)?.[1]?.trim() ?? null)].filter((x): x is string => !!x))],
     allowed_actions: allowed,
     prohibited_actions: prohibited,
   };

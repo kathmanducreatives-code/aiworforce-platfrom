@@ -4,11 +4,12 @@
 // and the reply and its metadata say so (`executed: false`). Execution stays where it is
 // approval-gated: the ATLAS mission flow (preview → Start card → ATLAS V5). PURE.
 import type { AtlasBrainContract, LyraBrainView } from "./companyBrainAgentViews.ts";
-import { exclusionMatches } from "./exclusionPhrase.ts";
+import { screenExclusions, type ExclusionRef } from "./atlasExclusionScreen.ts";
 import { buildSignalAtlasHandoff, FIXTURE_RULES, renderSignalBriefs, type CanonicalSignalRow, type SignalAtlasHandoffV1, type SignalBrief } from "./signalHandoff.ts";
 import { renderScans, type WorkforceIntelligence } from "./workforceIntelligence.ts";
 
-export type CheckStatus = "met" | "not_met" | "unknown";
+/** `not_applicable` and `needs_verification` (exclusion screening) are distinct from "met" and "unknown". */
+export type CheckStatus = "met" | "not_met" | "unknown" | "not_applicable" | "needs_verification";
 export interface QualificationCheck { criterion: string; target: string; status: CheckStatus; evidence: string }
 export interface QualificationAssessment {
   signal_id: string; company: string; is_fixture: boolean;
@@ -31,23 +32,42 @@ export function assessQualification(b: SignalBrief, c: AtlasBrainContract | null
   const size = c?.company_size;
   checks.push({ criterion: "Company size (employees)", target: size && (size.min != null || size.max != null) ? `${size.min ?? "?"}–${size.max ?? "?"}` : "not set",
     status: "unknown", evidence: "employee count is not in the recorded evidence (jobs added at a new site are not a headcount)" });
-  // The shared exclusion rule (exclusionPhrase.ts): whole words and reviewed aliases, never a substring.
-  const excluded = (c?.exclusions.industries ?? []).find((e) => exclusionMatches(b.title, e) || exclusionMatches(b.company ?? "", e));
-  checks.push({ criterion: "Exclusions", target: [...(c?.exclusions.industries ?? []), ...(c?.exclusions.companies ?? [])].join(", ") || "none",
-    status: excluded ? "not_met" : "met", evidence: excluded ? `matches exclusion ${excluded}` : "no exclusion matched" });
+  // EXCLUSIONS (atlasExclusionScreen.ts): every canonical exclusion with its provenance (profile ICP
+  // and approved memory), the shared whole-word matcher, and five distinct outcomes — never "met"
+  // merely because nothing matched or the context was missing.
+  const screen = screenExclusions({
+    exclusions: c ? (c.exclusion_refs ?? legacyRefs(c)) : null, rejectedAccountRefs: c?.rejected_account_refs ?? [],
+    company: { name: b.company, domain: b.domain, account_id: null }, industryEvidence: b.industry_evidence ?? [], contextText: [b.title],
+  });
+  const excluded = screen.status === "rejected" ? (screen.matched?.value ?? "a rejected account") : null;
+  checks.push({ criterion: "Exclusions", target: screen.checked.map((r) => `${r.value} (${r.source === "memory" ? "approved memory" : "profile"})`).join(", ") || "none",
+    status: ({ rejected: "not_met", passed: "met", not_applicable: "not_applicable", needs_verification: "needs_verification", unknown: "unknown" } as const)[screen.status],
+    evidence: screen.evidence });
   checks.push({ criterion: "Buying trigger", target: "a recorded, current event", status: has(b, /expansion|hiring|funding|launch/i) ? "met" : "unknown",
     evidence: b.title });
   checks.push({ criterion: "Decision-maker", target: "a named buyer", status: "unknown", evidence: "no buyer identified" });
-  const verdict = excluded ? "disqualified" : checks.some((x) => x.status === "unknown") ? "insufficient_evidence" : "ready_for_review";
-  const unknown = checks.filter((x) => x.status === "unknown").map((x) => x.criterion.toLowerCase());
+  const open = (x: QualificationCheck) => x.status === "unknown" || x.status === "needs_verification";
+  const verdict = excluded ? "disqualified" : checks.some(open) ? "insufficient_evidence" : "ready_for_review";
+  const unknown = checks.filter(open).map((x) => x.criterion.toLowerCase());
   const verdict_text = verdict === "disqualified" ? `Not a fit: ${excluded} is excluded by your Company Brain.`
     : verdict === "insufficient_evidence" ? `Not qualified yet — unknown: ${unknown.join(", ")}.`
     : "Every recorded criterion is met; ready for your review (still not contacted).";
   return { signal_id: b.id, company: b.company ?? "unknown company", is_fixture: b.is_fixture, checks, verdict, verdict_text };
 }
 
+/** A contract from before `exclusion_refs` (2026-12-01): its exclusions are approved-memory ones (atlasView). */
+function legacyRefs(c: AtlasBrainContract): ExclusionRef[] {
+  const e = c.exclusions ?? { industries: [], companies: [], geographies: [], keywords: [] };
+  return [
+    ...e.industries.map((value) => ({ kind: "industry" as const, value, source: "memory" as const, memory_id: null })),
+    ...e.companies.map((value) => ({ kind: (/\./.test(value) ? "domain" : "company") as "domain" | "company", value, source: "memory" as const, memory_id: null })),
+    ...e.keywords.map((value) => ({ kind: "keyword" as const, value, source: "memory" as const, memory_id: null })),
+  ];
+}
+
 export function renderAssessment(a: QualificationAssessment): string {
-  const mark = (s: CheckStatus) => (s === "met" ? "✓ met" : s === "not_met" ? "✗ not met" : "? unknown");
+  const mark = (s: CheckStatus) => (s === "met" ? "✓ met" : s === "not_met" ? "✗ not met" : s === "not_applicable" ? "– not applicable"
+    : s === "needs_verification" ? "? needs verification" : "? unknown");
   return [
     `**Qualification check — ${a.company}${a.is_fixture ? " (synthetic test fixture)" : ""}**`,
     ...a.checks.map((c) => `- ${c.criterion} (target: ${c.target}): ${mark(c.status)} — ${c.evidence}`),

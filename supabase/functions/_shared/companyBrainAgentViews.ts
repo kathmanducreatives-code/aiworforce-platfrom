@@ -14,6 +14,8 @@
 
 import type { SharedBrainContext } from "./companyBrainContextLoader.ts";
 import { decidedAgainst, provenanceTag, type MemoryItem } from "./brainMemoryModel.ts";
+import type { ExclusionKind, ExclusionRef } from "./atlasExclusionScreen.ts";
+import { normalizePhrase } from "./exclusionPhrase.ts";
 
 export type BrainAgent = "orion" | "atlas" | "lyra" | "lisa";
 
@@ -46,6 +48,12 @@ export interface AtlasBrainContract {
   company_size: { min: number | null; max: number | null };
   geography: string[];
   exclusions: { industries: string[]; companies: string[]; geographies: string[]; keywords: string[] };
+  /**
+   * EVERY exclusion ATLAS screens against, with its provenance: the canonical profile's ICP
+   * disqualifiers and the approved, servable memory exclusions (memory_id). Additive (2026-12-01):
+   * `exclusions` above carried memory only, so a profile exclusion never reached qualification.
+   */
+  exclusion_refs: ExclusionRef[];
   /** Lead / account refs a person rejected. Scoped: NOT an industry or company rule. */
   rejected_lead_refs: string[];
   rejected_account_refs: string[];
@@ -71,6 +79,7 @@ export function atlasView(ctx: SharedBrainContext, now: Date = new Date()): Atla
       industries: ctx.exclusions.industries, companies: ctx.exclusions.companies,
       geographies: ctx.exclusions.geographies, keywords: ctx.exclusions.keywords,
     },
+    exclusion_refs: exclusionRefsOf(ctx),
     rejected_lead_refs: [...decidedAgainst(all, "lead", now)],
     rejected_account_refs: [...decidedAgainst(all, "account", now)],
     icp_changed_at: icpChanges[0]?.at ?? null,
@@ -286,4 +295,34 @@ export function lisaRadarPreferences<T extends RadarPreferences>(ctx: SharedBrai
     industries: applied.has("target industries") ? [...ctx.canonical.target_customer.industries] : base.industries,
     geographies: applied.has("target geography") ? [...ctx.canonical.target_customer.geography] : base.geographies,
   };
+}
+
+/** The canonical exclusions with their source (profile ICP or approved memory), de-duplicated. */
+function exclusionRefsOf(ctx: SharedBrainContext): ExclusionRef[] {
+  const byMemory = new Map<string, string>();
+  for (const item of ctx.exclusions.items ?? []) {
+    const v = item.value as { value?: unknown; values?: unknown } | null;
+    const vals = typeof v?.value === "string" ? [v.value] : Array.isArray(v?.values) ? v!.values.filter((x): x is string => typeof x === "string") : [];
+    for (const x of vals) if (!byMemory.has(normalizePhrase(x))) byMemory.set(normalizePhrase(x), item.id);
+  }
+  const d = (ctx.canonical.target_customer as { disqualifiers?: Record<string, unknown> }).disqualifiers ?? {};
+  const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
+  const out: ExclusionRef[] = [];
+  const seen = new Set<string>();
+  const add = (kind: ExclusionKind, value: string) => {
+    const key = `${kind}:${normalizePhrase(value)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const memory_id = byMemory.get(normalizePhrase(value)) ?? null;
+    out.push({ kind, value: value.trim(), source: memory_id ? "memory" : "profile", memory_id });
+  };
+  for (const v of list("industries")) add("industry", v);
+  for (const v of list("company_types")) add("company_type", v);
+  for (const v of list("domains")) add("domain", v);
+  for (const v of list("keywords")) add("keyword", v);
+  // Approved memory the canonical fold did not carry (defensive: the loader unions them already).
+  for (const v of ctx.exclusions.industries ?? []) add("industry", v);
+  for (const v of ctx.exclusions.companies ?? []) add(/\./.test(v) ? "domain" : "company", v);
+  for (const v of ctx.exclusions.keywords ?? []) add("keyword", v);
+  return out;
 }
