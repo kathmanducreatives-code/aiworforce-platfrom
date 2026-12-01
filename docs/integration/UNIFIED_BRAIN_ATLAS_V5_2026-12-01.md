@@ -173,3 +173,45 @@ No test is HF or HR yet: ATLAS isn't installed on Brain TEST.
 ```
 
 The app is at **http://localhost:8088**, and you sign in to Brain TEST yourself.
+
+## 9. Read-only hosted preflight: INCOMPLETE (2026-12-01)
+
+I made three attempts, all read-only (the environment tool enforces read-only transactions, and the installer's queries set `default_transaction_read_only=on`).
+
+**Attempt 1 got partway.** These values were read from Brain TEST:
+
+| Item | Value |
+|---|---|
+| Project | `jekgwafobrzamoupehnn`, database `postgres`, PostgreSQL 17.12 |
+| Northwind (`b808bdab-…`) | "Northwind Test Owner's Workspace": 1 member (owner/admin), 1 Brain row, 1 approved memory; the signal count read **failed** |
+| LISA Fixture Lab (`88def1a7-…`) | "LISA Fixture Owner's Workspace": 1 member (owner/admin), 1 signal (1 fixture), 1 Brain row, 0 approved memories |
+| `20261027120000_provider_connections` | **missing** |
+| `20261031120000_lead_pipeline_checkpoints` | **unknown**: the read timed out. Version 1 of the script misreported this as "partial"; that's fixed, and a failed read is now reported as unreadable |
+
+**Attempts 2 and 3:** the pooler `aws-1-ap-northeast-1.pooler.supabase.com` couldn't be reached on port 5432 or 6543. The environment tool's read-only probe refused to continue, as designed.
+
+**Not yet read:** the third migration; the provisioning-fix state; function versions; secret names; credits; active schedules; backup readiness. These need a preflight run from a network that can reach the Brain TEST pooler.
+
+## 10. Remaining blockers
+
+1. **The preflight must be completed** from a network that can reach the Brain TEST pooler. Nothing is installed until it reports READY.
+2. **The Company Brain session** must agree to bring `integration/unified-brain-atlas-v5` into `claude/brain-v2-integration`. It owns the Brain TEST tooling, plus the G1 loader change (`excluded_industries_memory`).
+3. **LeadOcean decisions for you:**
+   - commercial-terms confirmation;
+   - a workspace key;
+   - whether a non-label industry should be searched by company keyword. Today it's checked after discovery, so searches are broad.
+4. **Hosted UI acceptance** needs you to sign in to Brain TEST at http://localhost:8088. I can't enter credentials.
+5. **The 16-section specification** wasn't available to this session. The 30-test matrix above is built from the ATLAS V5 brief.
+
+## 11. Hosted installation approval request
+
+When the preflight reports READY, the installation is one guarded command. It installs the missing migrations from the list above, deploys `lead-pipeline` and `provider-connections`, and sets the ATLAS flags:
+- **Northwind:** LeadOcean planning; a real run still needs your terms confirmation, a key and a plan approval.
+- **LISA Fixture Lab:** synthetic only.
+- Apify and Apollo stay off.
+
+It first takes a verified data backup and keeps LISA's flags and records unchanged:
+
+```bash
+/Users/prasidha/Projects/agentory-unified/scripts/test-env/brain-test atlas-v5 --discovery-workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --synthetic-workspace 88def1a7-a9b8-4445-9ea1-f42aece359bb --execute --confirm jekgwafobrzamoupehnn
+```
