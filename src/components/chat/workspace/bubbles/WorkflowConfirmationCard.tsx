@@ -554,7 +554,8 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
       )}
 
       {/* Optional: search the workspace's own data providers (flagged off). */}
-      {mission && messageId && <ProviderDiscoveryPanel messageId={messageId} />}
+      {/* Not while the discovery plan owns execution: one plan, one approval, one way to run. */}
+      {mission && messageId && !discoveryOwnsRun && <ProviderDiscoveryPanel messageId={messageId} />}
       {/* Optional: Apify / LeadOcean / concurrent strategy discovery (flagged off). */}
       {mission && messageId && <StrategyDiscoveryPanel messageId={messageId} query={originalRequest} requestedCount={mission.requested_count ?? null} conversationId={conversationId ?? null} />}
 
@@ -567,7 +568,10 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
         {/* A price is shown only when a compiled plan produced one. The
             conversational categories used to print a hardcoded "5" that no
             executable object backed. */}
-        {payload.estimated_credits != null ? (
+        {discoveryOwnsRun ? (
+          // The discovery plan below states the real limits and allocation; a second figure here would contradict it.
+          <span className="shrink-0 text-[11.5px]" data-testid="spend-in-plan">Spend: set and approved in the plan below</span>
+        ) : payload.estimated_credits != null ? (
           <span className="shrink-0">~<span className="font-mono text-[#ECE9E4]">{payload.estimated_credits}</span> credits</span>
         ) : (
           <span className="shrink-0 text-[11.5px]" data-testid="no-planned-spend">No planned provider spend</span>

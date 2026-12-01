@@ -18,4 +18,6 @@ Deno.test("the mission card withdraws Start while the panel owns execution, and 
   assert(/if \(discoveryOwnsRun\) return;/.test(src), "handleStart refuses while the panel owns execution");
   assert(/\{!discoveryOwnsRun && <Button/.test(src), "the Start button is not rendered");
   assert(/data-testid="planning-only"/.test(src), "the planning-only state is shown");
+  assert(/!discoveryOwnsRun && <ProviderDiscoveryPanel/.test(src), "no competing provider panel");
+  assert(/data-testid="spend-in-plan"/.test(src), "spend is stated once, by the plan");
 });
