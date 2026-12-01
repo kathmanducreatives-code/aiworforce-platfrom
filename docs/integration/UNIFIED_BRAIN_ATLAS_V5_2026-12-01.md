@@ -219,3 +219,57 @@ It first takes a verified data backup and keeps LISA's flags and records unchang
 ```bash
 /Users/prasidha/Projects/agentory-unified/scripts/test-env/brain-test atlas-v5 --discovery-workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --synthetic-workspace 88def1a7-a9b8-4445-9ea1-f42aece359bb --execute --confirm jekgwafobrzamoupehnn
 ```
+
+## 12. Hosted installation: DONE (owner-approved, 2026-12-01 15:59 UTC)
+
+- **Backup:** verified (15 tables, row counts matched). A private copy is at `~/agentory-backups/brain-test-atlas-v5-2026-12-01/` (mode 0700).
+  - `company_brain_memory` has circular foreign keys, so a data-only restore needs `SET session_replication_role = replica` for the session.
+- **Applied:** the three migrations (listed in `applied.txt`).
+- **Deployed:** `lead-pipeline` v2 and `provider-connections` v2.
+- **Protected records re-counted after the install, unchanged:**
+
+| Table | Rows |
+|---|---|
+| workspaces | 5 |
+| memberships | 5 |
+| Brain | 5 |
+| memory | 1 |
+| revisions | 20 |
+| signals | 1 |
+| scan runs | 1 |
+| monitoring plans | 3 |
+
+**Post-install read-only preflight:**
+- all migrations installed;
+- the ATLAS flags `AGENTORY_MISSION_CONTRACT_V4`, `ATLAS_SYNTHETIC_ONLY_WORKSPACES`, `LEAD_PIPELINE_ENABLED`, `LEAD_PIPELINE_WORKSPACES`, `PROVIDER_DISCOVERY_ENABLED`, `PROVIDER_DISCOVERY_WORKSPACES` and `PROVIDER_LEADOCEAN_ENABLED` are set;
+- the four LISA flags are kept;
+- no forbidden secrets and no cron jobs;
+- `lead-pipeline` answers 401 without auth and with the publishable key alone.
+
+**Not deployed:** pilot-chat; the Company Brain session owns it. Other functions' version numbers went up only because Supabase restarted them after the secrets were set.
+
+## 13. Activation round (2026-12-01, after the install)
+
+| Item | Root cause | Change | Evidence |
+|---|---|---|---|
+| "isn't switched on" for sourcing | The card's Start sends the confirmed request to orchestrate; `AGENTORY_DELEGATION_ENABLED=false` refuses it. | Approval-gated runs go through the card's embedded discovery plan (`lead-pipeline`), which withdraws Start (`3b577adb`). The preview is saved under ATLAS, planning only (`74f12d21`). **Delegation stays off.** | `atlasDiscoveryActivation.test.ts` (delegation OFF: ATLAS card, nothing delegated; a forged Start is still refused) |
+| Exclusions "met" without evidence | `atlasView` carried memory exclusions only; `assessQualification` marked "met" whenever nothing matched. | `exclusion_refs` with provenance; `atlasExclusionScreen.ts` with five outcomes and the shared matcher (`1ed06792`) | `atlasExclusionScreen.test.ts` (6) |
+| Raw pipes and underscores in chat | The chat Markdown subset had no tables or italics. | Tables and word-bounded italics (`ecdbdc07`) | `miniMarkdownTables.test.ts` |
+| Conflicting plan-card states | The legacy spend line and provider panel sat beside the plan. | One spend statement and no competing panel while the plan owns execution (`ecdbdc07`) | `oneExecutionPath.test.ts` |
+| Dashboard context and defaults | Already fixed on the shared branch | None needed | `dashboardWorkflowEntry.test.ts` |
+| First Northwind request | — | End to end with mocked LeadOcean (`a53abb20`) | integrated Q1/Q2 |
+
+**ATLAS execution authorization, independent of delegation.** Only `lead-pipeline` (`strategy_plan` / `strategy_run`) executes discovery. It enforces:
+- the workspace allowlist;
+- membership, with owner/admin required for runs;
+- a signed, expiring, walk-bound approval token bound to the plan hash (meaning, limits, provider choice, Brain fingerprint, signal);
+- provider isolation, which passes no client for a provider the plan doesn't use;
+- server-side limits and the ledger;
+- the synthetic boundary.
+
+Specialist chat turns and ORION can't call it. They produce plans only (`executed: false`). The browser calls it as the signed-in user.
+
+**Deployment state:**
+- `lead-pipeline` v2 on Brain TEST runs the code before `fe44b66b`… `5ffda067`. It includes the handoff consumer and the synthetic boundary.
+- **The pilot-chat changes** (ATLAS attribution, exclusion screening) reach Brain TEST only when the Company Brain session deploys pilot-chat from this branch.
+- **The frontend changes** (renderer, card) are live in the local app.
