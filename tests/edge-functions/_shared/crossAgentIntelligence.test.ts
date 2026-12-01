@@ -18,7 +18,7 @@ const BRAIN_TEST_ENV: Record<string, string> = { AGENTORY_ORION_EVIDENCE_CONTEXT
 function withBrainTestEnv<T>(fn: () => Promise<T>): Promise<T> {
   const before = Object.fromEntries(Object.keys(BRAIN_TEST_ENV).map((k) => [k, Deno.env.get(k)]));
   for (const [k, v] of Object.entries(BRAIN_TEST_ENV)) Deno.env.set(k, v);
-  return fn().finally(() => { for (const [k, v] of Object.entries(before)) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v); });
+  return fn().finally(() => { for (const [k, v] of Object.entries(before)) { if (v === undefined) Deno.env.delete(k); else Deno.env.set(k, v); } });
 }
 
 const BUG1 = "Analyze Kestrel Fixture Fabrication's expansion signal. Explain its evidence, confidence, relevance score and why it matches our Company Brain. What should we do next?";

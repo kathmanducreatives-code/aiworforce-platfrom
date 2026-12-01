@@ -40,7 +40,7 @@ function singular(w: string): string {
 /** The words of a phrase, normalized: lowercase, "&" → and, singular. */
 export function phraseTokens(s: unknown): string[] {
   return String(s ?? "").toLowerCase().replace(/&/g, " and ").split(/[^a-z0-9]+/).filter(Boolean).map(singular)
-    .map((w) => Object.hasOwn(INDUSTRY_WORD_ALIASES, w) ? INDUSTRY_WORD_ALIASES[w] : w);
+    .map((w) => Object.prototype.hasOwnProperty.call(INDUSTRY_WORD_ALIASES, w) ? INDUSTRY_WORD_ALIASES[w] : w);
 }
 
 /** The normalized form two exclusions are compared by ("Staffing Agencies" → "staffing agency"). */

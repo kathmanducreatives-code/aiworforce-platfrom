@@ -19,6 +19,7 @@ const TABLES: Record<string, Row[]> = {
 function fakeDb(): unknown {
   return { from(t: string) { let rows = [...(TABLES[t] ?? [])];
     // deno-lint-ignore no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a chainable fake query builder
     const q: any = { select() { return q; }, order() { return q; }, eq(c: string, v: unknown) { rows = rows.filter((r) => r[c] === v); return q; },
       in(c: string, vs: unknown[]) { rows = rows.filter((r) => vs.includes(r[c])); return q; }, limit(n: number) { rows = rows.slice(0, n); return q; },
       maybeSingle() { return Promise.resolve({ data: rows[0] ?? null, error: null }); }, then(res: (v: unknown) => unknown) { return Promise.resolve({ data: rows, error: null }).then(res); } };

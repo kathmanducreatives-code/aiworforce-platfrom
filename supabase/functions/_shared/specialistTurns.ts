@@ -4,6 +4,7 @@
 // and the reply and its metadata say so (`executed: false`). Execution stays where it is
 // approval-gated: the ATLAS mission flow (preview → Start card → ATLAS V5). PURE.
 import type { AtlasBrainContract, LyraBrainView } from "./companyBrainAgentViews.ts";
+import { exclusionMatches } from "./exclusionPhrase.ts";
 import { buildSignalAtlasHandoff, FIXTURE_RULES, renderSignalBriefs, type CanonicalSignalRow, type SignalAtlasHandoffV1, type SignalBrief } from "./signalHandoff.ts";
 import { renderScans, type WorkforceIntelligence } from "./workforceIntelligence.ts";
 
@@ -30,7 +31,8 @@ export function assessQualification(b: SignalBrief, c: AtlasBrainContract | null
   const size = c?.company_size;
   checks.push({ criterion: "Company size (employees)", target: size && (size.min != null || size.max != null) ? `${size.min ?? "?"}–${size.max ?? "?"}` : "not set",
     status: "unknown", evidence: "employee count is not in the recorded evidence (jobs added at a new site are not a headcount)" });
-  const excluded = (c?.exclusions.industries ?? []).find((e) => b.title.toLowerCase().includes(e.toLowerCase()) || (b.company ?? "").toLowerCase().includes(e.toLowerCase()));
+  // The shared exclusion rule (exclusionPhrase.ts): whole words and reviewed aliases, never a substring.
+  const excluded = (c?.exclusions.industries ?? []).find((e) => exclusionMatches(b.title, e) || exclusionMatches(b.company ?? "", e));
   checks.push({ criterion: "Exclusions", target: [...(c?.exclusions.industries ?? []), ...(c?.exclusions.companies ?? [])].join(", ") || "none",
     status: excluded ? "not_met" : "met", evidence: excluded ? `matches exclusion ${excluded}` : "no exclusion matched" });
   checks.push({ criterion: "Buying trigger", target: "a recorded, current event", status: has(b, /expansion|hiring|funding|launch/i) ? "met" : "unknown",

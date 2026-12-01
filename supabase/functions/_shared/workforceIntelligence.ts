@@ -12,6 +12,7 @@
 import { signalBrief, renderSignalBriefs, FIXTURE_RULES, type SignalBrief, type CanonicalSignalRow } from "./signalHandoff.ts";
 
 // deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the minimal Supabase query-builder shape this module reads through
 export type IntelDb = { from(t: string): any };
 
 export interface ScanBrief {

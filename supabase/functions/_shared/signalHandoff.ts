@@ -19,6 +19,8 @@
 //
 // PURE and import-free, so the web app and the edge functions share it.
 
+import { exclusionMatches } from "./exclusionPhrase.ts";
+
 export const SIGNAL_ATLAS_HANDOFF_VERSION = "signal-atlas-handoff-v1" as const;
 
 /** The canonical row as stored (signal_events) plus optional evidence rows. */
@@ -116,7 +118,9 @@ export function exclusionMatch(r: CanonicalSignalRow, scope: HandoffBrainScope |
   if (c.domain && (scope.excluded_domains ?? []).map(lc).includes(lc(c.domain))) return `excluded domain ${c.domain}`;
   if (c.name && (scope.excluded_company_names ?? []).map(lc).includes(lc(c.name))) return `excluded company ${c.name}`;
   if (c.account_id && (scope.rejected_account_ids ?? []).includes(c.account_id)) return "an account you rejected";
-  const ind = (scope.excluded_industries ?? []).find((x) => industry && (industry.includes(lc(x)) || lc(x).includes(industry)));
+  // ONE exclusion rule for every agent (exclusionPhrase.ts, the matcher ATLAS discovery uses): whole
+  // words plus the reviewed aliases — "oil" never excludes a toilet maker, "crypto" excludes "Cryptocurrency".
+  const ind = (scope.excluded_industries ?? []).find((x) => industry && exclusionMatches(industry, x));
   if (ind) return `excluded industry ${ind}`;
   return null;
 }

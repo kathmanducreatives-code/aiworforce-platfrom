@@ -148,6 +148,7 @@ Deno.test("FIXED: a VIEWER cannot create monitoring through chat — refused, no
 function fakeDb(tables: Record<string, Row[]>) {
   return { from(t: string) { let rows = [...(tables[t] ?? [])];
     // deno-lint-ignore no-explicit-any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a chainable fake query builder
     const q: any = { select() { return q; }, eq(c: string, v: unknown) { rows = rows.filter((r) => r[c] === v); return q; },
       in(c: string, vs: unknown[]) { rows = rows.filter((r) => vs.includes(r[c])); return q; }, order() { return q; },
       limit(n: number) { rows = rows.slice(0, n); return q; }, gte() { return q; }, lte() { return q; }, gt() { return q; }, not() { return q; }, is() { return q; }, or() { return q; },

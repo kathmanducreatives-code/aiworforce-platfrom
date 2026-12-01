@@ -18,6 +18,7 @@
 // vault and usage ledger. Company Brain is neither read nor written.
 
 import { classifyConstraints, REQUIREMENT_VOCABULARY_VERSION } from "../requirementVocabulary.ts";
+import { buildSignalAtlasHandoff, type CanonicalSignalRow, type SignalAtlasHandoffV1 } from "../signalHandoff.ts";
 import type { PlanReplay, PlanSigner, PlanTokenPayload } from "./planToken.ts";
 import { expandIndustries, flexibleMatches, flexibleOutcome, readIndustryMap, relaxForFlexible, requestedIndustries, type DiscoveryMode, type IndustryMap } from "./flexibleDiscovery.ts";
 import { activeMissionContract } from "../missionInterpretationContract.ts";
@@ -249,6 +250,12 @@ export interface StrategyRequest {
   approval: { planHash: string; leadoceanRecords: number; apifyUsd: number; token: string | null } | null;
   /** FLEXIBLE DISCOVERY (flexibleDiscovery.ts): the user's choice; absent = strict, unchanged. */
   mode?: DiscoveryMode;
+  /**
+   * SIGNAL HANDOFF (SignalAtlasHandoffV1): the canonical signal_events id this plan is for. Only the
+   * id is accepted — the server loads the row itself, in this workspace, and rebuilds the handoff,
+   * so a client can never supply (or strip) its fixture status or evidence.
+   */
+  signalId?: string;
 }
 
 const PROVIDER_NAMES: readonly ProviderId[] = ["leadocean", "apify", "apollo"];
@@ -268,6 +275,7 @@ export function parseStrategyRequest(b: Record<string, unknown>): StrategyReques
   const total = b.max_total_usd === undefined || b.max_total_usd === null ? null : num(b.max_total_usd, 5);
   if (b.max_total_usd !== undefined && b.max_total_usd !== null && total === null) return null;
   if (b.discovery_mode !== undefined && b.discovery_mode !== "strict" && b.discovery_mode !== "flexible") return null;
+  if (b.signal_id !== undefined && (typeof b.signal_id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.signal_id))) return null;
   const a = b.approval as Record<string, unknown> | null | undefined;
   let approval: StrategyRequest["approval"] = null;
   if (a) {
@@ -283,6 +291,7 @@ export function parseStrategyRequest(b: Record<string, unknown>): StrategyReques
     budget: { maxLeadoceanRecords: maxLo, maxApifyUsd: maxUsd }, approval,
     ...(total !== null ? { totalUsd: total } : {}),
     ...(b.discovery_mode === "flexible" ? { mode: "flexible" as const } : {}),
+    ...(typeof b.signal_id === "string" ? { signalId: b.signal_id.toLowerCase() } : {}),
   };
 }
 
@@ -345,7 +354,14 @@ export interface StrategyDeps extends PipelineDeps {
    * id, which the saved leads carry so the Workbench Leads table shows them. Absent or
    * failing: the leads are still saved, and the response says there is no Workbench view.
    */
-  recordRunPlan?(p: { workspaceId: string; userId: string; query: string; planHash: string; status: "completed" | "partial" | "failed"; summary: string }): Promise<string | null>;
+  recordRunPlan?(p: { workspaceId: string; userId: string; query: string; planHash: string; status: "completed" | "partial" | "failed"; summary: string; signal?: { id: string; kind: string } | null }): Promise<string | null>;
+  /** SIGNAL HANDOFF: one canonical signal_events row of THIS workspace (service read after the membership check), or null. */
+  loadSignal?(workspaceId: string, signalId: string): Promise<CanonicalSignalRow | null>;
+  /**
+   * Workspaces where discovery may only ever be SYNTHETIC (LISA Fixture Lab): plans are shown, runs
+   * never reach a provider. Read from the deployment (LISA_FIXTURE_WORKSPACES, ATLAS_SYNTHETIC_ONLY_WORKSPACES).
+   */
+  syntheticOnlyWorkspaces?: ReadonlySet<string>;
   /** Asynchronous Apify runs with recorded run ids and receipts (V5 Phase C); null/absent = run-sync. */
   apifyRuns?: StrategyRunInput["apifyRuns"];
 }
@@ -361,6 +377,16 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   const role = await d.store.memberRole(d.userId, req.workspaceId);
   if (!role) return { status: 403, body: { error: "not a member of this workspace" } };
   if (req.action === "strategy_run" && !ADMIN.has(role)) return { status: 403, body: { error: "only a workspace owner or admin can approve a paid run", stage: "approval", code: "not_authorized" } };
+  // SIGNAL HANDOFF: rebuilt here from the canonical row, never taken from the client.
+  let handoff: SignalAtlasHandoffV1 | null = null;
+  if (req.signalId) {
+    if (!d.loadSignal) return { status: 503, body: { error: "signal handoffs are not available on this deployment; nothing ran", stage: "plan", code: "handoff_unavailable" } };
+    const row = await d.loadSignal(req.workspaceId, req.signalId).catch(() => null);
+    if (!row) return { status: 404, body: { error: "no such signal in this workspace", stage: "plan", code: "signal_not_found" } };
+    const built = buildSignalAtlasHandoff(row, req.workspaceId, null);
+    if (!built.ok) return { status: 409, body: { error: built.detail, stage: "plan", code: `handoff_${built.reason}` } };
+    handoff = built.handoff;
+  }
   // AN EXPLICIT "VERIFIED" IS NEVER SILENTLY WEAKENED: counting likely matches is refused when
   // the request itself asks for verified / confirmed companies.
   if (req.user?.acceptLikely && VERIFIED_WORDS.test(req.query)) {
@@ -474,7 +500,8 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     budget: effectiveBudget(req), user: req.user, businessModelGrounding: !!d.groundBusinessModel, companySearch: !!d.flags.companySearch,
     // The plan hash binds the workspace and the interpretation contract it was read under.
     // Contract mode: the plan hash binds the contract's own hash, so an approval names one exact meaning.
-    binding: { workspaceId: req.workspaceId, contractVersion: mc ? `${MISSION_CONTRACT_VERSION}:${mcHash}` : d.contractVersion ?? activeMissionContract() },
+    binding: { workspaceId: req.workspaceId, contractVersion: mc ? `${MISSION_CONTRACT_VERSION}:${mcHash}` : d.contractVersion ?? activeMissionContract(),
+      ...(handoff ? { signal: { id: handoff.signal.id, fixture: handoff.is_fixture } } : {}) },
   };
   const base = planStrategy(spec, ctx);
   // A run reuses the advisor pick the plan signed; a plan asks the advisor (unless the user chose).
@@ -502,6 +529,9 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   // the planner does not switch an explicit choice, and this refuses any plan that would.
   const isolation = providerIsolation(req.user?.strategy, plan);
   if (isolation) return { status: 409, body: { error: isolation, stage: req.action === "strategy_run" ? "approval" : "plan", code: "provider_isolation", plan } };
+  // SYNTHETIC (dry-run only): decided by the server from the canonical row, the deployment and the
+  // plan's own companies — never by the client.
+  const synthetic = syntheticReason({ handoff, syntheticOnly: (d.syntheticOnlyWorkspaces ?? new Set()).has(req.workspaceId), spec });
   // G2: where every requirement of this plan came from (a view; not in the plan hash).
   const brainReport = "brain" in interpreted ? interpreted.brain ?? null : null;
   const reqOf = new Map((mc?.requirements ?? []).map((r) => [r.id, r]));
@@ -521,12 +551,19 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
       : null;
     // A run whose re-plan is blocked never executed: that is the APPROVAL being refused, not a run failure.
     const stage = req.action === "strategy_run" ? "approval" : "plan";
-    return { status: plan.status === "blocked" ? 409 : 200, body: { status: plan.status, plan, worstCase: plan.estimate, interpretation, budget: budgetView, provenance, discoveryMode: flexibleView ? "flexible" : "strict", ...(flexibleView ? { flexible: flexibleView } : {}), ...(approval_token ? { approval_token } : {}),
+    return { status: plan.status === "blocked" ? 409 : 200, body: { status: plan.status, plan, worstCase: plan.estimate, interpretation, budget: budgetView, provenance, ...(handoff ? { handoff: handoffView(handoff, synthetic) } : {}), ...(synthetic ? { dryRunOnly: synthetic } : {}), discoveryMode: flexibleView ? "flexible" : "strict", ...(flexibleView ? { flexible: flexibleView } : {}), ...(approval_token ? { approval_token } : {}),
       stage, code: plan.status === "blocked" ? "plan_blocked" : "plan_ready" } };
   }
   if (!req.approval) return { status: 400, body: { error: "a run needs an approval", plan, stage: "approval", code: "approval_missing" } };
   if (req.approval.planHash !== plan.planHash) return { status: 409, body: { error: "plan changed since it was approved (re-interpretation or new limits); review the new plan", plan, stage: "approval", code: "plan_changed" } };
 
+  // EXECUTION BOUNDARY — SYNTHETIC IS DRY-RUN ONLY. A fixture signal, a synthetic-only workspace or a
+  // fictional (.example / .test / .invalid) company never reaches a provider: refused here, before any
+  // provider client is used. The approval was valid; the execution is what is refused.
+  if (synthetic) {
+    return { status: 409, body: { error: `dry run only: ${synthetic.reason}; no provider was called and nothing was bought`, plan, stage: "execution", code: "synthetic_dry_run",
+      dryRunOnly: synthetic, ...(handoff ? { handoff: handoffView(handoff, synthetic) } : {}) } };
+  }
   const key = plan.steps.some((s) => s.provider === "leadocean") ? await d.store.secret(req.workspaceId, "leadocean") : null;
   // A LeadOcean step with no stored key cannot run: say so before anything, and how to fix it.
   if (plan.steps.some((s) => s.provider === "leadocean") && !key) {
@@ -580,7 +617,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   let runPlanId: string | null = null;
   try {
     runPlanId = d.recordRunPlan && d.userId ? await d.recordRunPlan({ workspaceId: req.workspaceId, userId: d.userId, query: token?.query ?? req.query,
-      planHash: plan.planHash, status: run.status === "partial" ? "partial" : "completed", summary }) : null;
+      planHash: plan.planHash, status: run.status === "partial" ? "partial" : "completed", summary, signal: handoff ? { id: handoff.signal.id, kind: handoff.signal.kind } : null }) : null;
   } catch (e) { console.error("[lead-pipeline] run plan not recorded", { name: (e as Error)?.name }); runPlanId = null; }
   const projected = [...run.queue, ...run.review].map((l) => projectPipelineLead(l, { workspaceId: req.workspaceId, values: [], planId: runPlanId })).filter((x): x is PipelineRow => !!x);
   const persisted = await d.persist(projected, 0);
@@ -693,4 +730,27 @@ export function approvalCode(reason: string): "approval_expired" | "approval_oth
   if (/another walk/.test(reason)) return "approval_other_walk";
   if (/different plan/.test(reason)) return "approval_other_plan";
   return "approval_invalid";
+}
+
+// ── SIGNAL HANDOFF consumer (SignalAtlasHandoffV1 → ATLAS execution boundary) ─────────────────
+
+const FICTIONAL_TLD = /\.(example|test|invalid|localhost)$/i;
+
+/** Why this plan may only ever be a dry run, or null. */
+export function syntheticReason(i: { handoff: SignalAtlasHandoffV1 | null; syntheticOnly: boolean; spec: { requirements: { hard: { key: string; values: unknown }[] } } }): { reason: string; source: "fixture_signal" | "synthetic_workspace" | "fictional_company" } | null {
+  if (i.handoff?.is_fixture) return { reason: `the signal ${i.handoff.signal.id} is a synthetic test fixture`, source: "fixture_signal" };
+  if (i.syntheticOnly) return { reason: "this workspace permits synthetic qualification only", source: "synthetic_workspace" };
+  const domains = [i.handoff?.company.domain ?? null, ...i.spec.requirements.hard.filter((h) => h.key === "known_companies")
+    .flatMap((h) => (Array.isArray(h.values) ? h.values : [])).map(String)].filter((x): x is string => !!x);
+  const fictional = domains.find((x) => FICTIONAL_TLD.test(x.trim().replace(/\/.*$/, "")));
+  return fictional ? { reason: `${fictional} is not a real company domain`, source: "fictional_company" } : null;
+}
+
+/** What the plan and run report about the handoff: ids bound, evidence and relevance carried, mode stated. */
+export function handoffView(h: SignalAtlasHandoffV1, synthetic: ReturnType<typeof syntheticReason>) {
+  return {
+    version: h.version, workspace_id: h.workspace_id, signal_id: h.signal.id, signal_kind: h.signal.kind, is_fixture: h.is_fixture,
+    company: h.company, evidence: h.evidence, verification: h.verification, icp_relevance: h.icp_relevance,
+    mode: synthetic ? "dry_run_only" as const : h.recommended_discovery_action.mode, requires_approval: true as const, guardrails: h.guardrails,
+  };
 }

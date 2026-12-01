@@ -11,6 +11,8 @@
 // This is OFFLINE verification. It says nothing about the hosted Brain TEST project.
 
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { KESTREL_ID, KESTREL_ROW } from "../../_helpers/kestrelFixture.ts";
+import { syntheticReason } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
 import { handleStrategyRequest, parseStrategyRequest, readPipelineFlags, type StrategyDeps } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
 import { contractModeDeps } from "../../../../supabase/functions/_shared/leadPipeline/contractModeDeps.ts";
 import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
@@ -75,6 +77,7 @@ function brainDb(t: Record<string, Row[]>) {
     from(table: string) {
       let rows = [...(t[table] ?? [])];
       // deno-lint-ignore no-explicit-any
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a chainable fake query builder
       const q: any = {
         select() { return q; }, order() { return q; },
         eq(c: string, v: unknown) { rows = rows.filter((r) => r[c] === v); return q; },
@@ -434,3 +437,84 @@ Deno.test("M. safeguards: a member cannot approve; a forged or stale approval bu
   assert(total <= p!.estimate.leadoceanRecords, `cumulative LeadOcean records ${total} ≤ approved ${p!.estimate.leadoceanRecords}`);
 });
 
+
+// ── N. Signal → ATLAS handoff at the EXECUTION boundary (SignalAtlasHandoffV1) ──────────────
+
+
+/** The canonical Kestrel row as stored, in the planning workspace (the hosted row lives in LISA Fixture Lab). */
+type Obj = Record<string, unknown>;
+const kestrelIn = (ws: string) => ({ ...KESTREL_ROW, workspace_id: ws });
+const withSignals = (h: H, rows: Record<string, unknown>[], syntheticOnly: string[] = []) => {
+  const loads: string[] = [];
+  h.d.loadSignal = (ws, id) => { loads.push(`${ws}:${id}`); return Promise.resolve((rows.find((r) => r.workspace_id === ws && r.id === id) ?? null) as never); };
+  h.d.syntheticOnlyWorkspaces = new Set(syntheticOnly);
+  return loads;
+};
+
+Deno.test("N1. handoff: the canonical Kestrel row is loaded by id in THIS workspace; ids, evidence and all five relevance contributions are carried; fixture → dry run only", async () => {
+  const h = harness(reading());
+  const loads = withSignals(h, [kestrelIn(NW)]);
+  const { body } = await plan(h, OPEN_QUERY, { signal_id: KESTREL_ID });
+  const ho = body.handoff as { workspace_id: string; signal_id: string; is_fixture: boolean; mode: string; requires_approval: boolean; evidence: unknown[]; icp_relevance: { reasons: unknown[] } };
+  assertEquals(loads, [`${NW}:${KESTREL_ID}`]);
+  assertEquals([ho.workspace_id, ho.signal_id, ho.is_fixture, ho.mode, ho.requires_approval], [NW, KESTREL_ID, true, "dry_run_only", true]);
+  assertEquals(ho.evidence.length, 3, "every recorded evidence row is carried");
+  assertEquals(ho.icp_relevance.reasons.length, 5, "all five relevance contributions are carried");
+  assertEquals((body.dryRunOnly as { source: string }).source, "fixture_signal");
+});
+
+Deno.test("N2. handoff: a fixture plan never reaches a provider — the run is refused at the execution boundary, zero LeadOcean and zero Apify calls", async () => {
+  const h = harness(reading());
+  withSignals(h, [kestrelIn(NW)]);
+  const { plan: p, body } = await plan(h, OPEN_QUERY, { signal_id: KESTREL_ID });
+  const r = await run(h, OPEN_QUERY, p!, body.approval_token, { signal_id: KESTREL_ID });
+  assertEquals([r.status, (r.body as Obj).stage, (r.body as Obj).code], [409, "execution", "synthetic_dry_run"]);
+  assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0], "no provider call, nothing persisted");
+});
+
+Deno.test("N3. handoff: fixture status cannot be stripped — the client sends only an id; dropping it at run time is a different plan (409 plan_changed)", async () => {
+  const h = harness(reading());
+  withSignals(h, [kestrelIn(NW)]);
+  const { plan: p, body } = await plan(h, OPEN_QUERY, { signal_id: KESTREL_ID });
+  const stripped = await run(h, OPEN_QUERY, p!, body.approval_token);
+  assertEquals([stripped.status, (stripped.body as Obj).code], [409, "plan_changed"]);
+  assertEquals(h.lo.calls.length, 0);
+  assertEquals(parseStrategyRequest({ action: "strategy_plan", workspace_id: NW, walk_id: "w", query: "q", signal_id: "kestrel; is_fixture=false" }), null, "only a uuid is accepted");
+});
+
+Deno.test("N4. handoff: workspace and signal stay bound — another workspace's signal is not found; a synthetic-only workspace never runs", async () => {
+  const h = harness(reading());
+  withSignals(h, [kestrelIn(OTHER)]);
+  const { body } = await plan(h, OPEN_QUERY, { signal_id: KESTREL_ID });
+  assertEquals((body as Obj).code, "signal_not_found");
+  const lab = harness(reading());
+  withSignals(lab, [], [NW]);
+  const { plan: p, body: b2 } = await plan(lab, OPEN_QUERY);
+  assertEquals((b2.dryRunOnly as { source: string }).source, "synthetic_workspace");
+  const r = await run(lab, OPEN_QUERY, p!, b2.approval_token);
+  assertEquals([r.status, (r.body as Obj).code, lab.lo.calls.length], [409, "synthetic_dry_run", 0]);
+});
+
+Deno.test("N5. handoff: a REAL signal proposes, runs within its approval, and the run plan records the source signal", async () => {
+  const h = harness(reading());
+  const real = { ...kestrelIn(NW), id: "5c0ffee0-0000-4000-8000-000000000001", provider: "lisa", source_url: "https://news.northwind-real.com/a",
+    subject_key: "acme-industrial.com", normalized_value: { ...KESTREL_ROW.normalized_value, company_name: "Acme Industrial", company_domain: "acme-industrial.com",
+      summary: "Acme Industrial opens a plant", lisa: { ...KESTREL_ROW.normalized_value.lisa, company: { name: "Acme Industrial", domain: "acme-industrial.com" },
+        description: "Acme Industrial opens a plant", evidence: [{ url: "https://news.northwind-real.com/a", excerpt: "Acme opens a plant", source_type: "news" }] } } };
+  withSignals(h, [real]);
+  const recorded: unknown[] = [];
+  const rec = h.d.recordRunPlan!; h.d.recordRunPlan = (p) => { recorded.push(p.signal); return rec(p); };
+  const { plan: p, body } = await plan(h, OPEN_QUERY, { signal_id: real.id });
+  assertEquals([(body.handoff as Obj).is_fixture, (body.handoff as Obj).mode, "dryRunOnly" in body], [false, "proposal", false]);
+  const r = await run(h, OPEN_QUERY, p!, body.approval_token, { signal_id: real.id });
+  assertEquals(r.status, 200);
+  assertEquals(recorded, [{ id: real.id, kind: "expansion" }]);
+  assertEquals(h.apifyCalls, 0);
+});
+
+Deno.test("N6. fictional companies never reach a provider: .example / .test / .invalid domains are dry run only", () => {
+  const spec = (v: string[]) => ({ requirements: { hard: [{ key: "known_companies", values: v }] } });
+  assertEquals(syntheticReason({ handoff: null, syntheticOnly: false, spec: spec(["kestrel-fixture.example.test"]) })?.source, "fictional_company");
+  assertEquals(syntheticReason({ handoff: null, syntheticOnly: false, spec: spec(["acme.invalid/careers"]) })?.source, "fictional_company");
+  assertEquals(syntheticReason({ handoff: null, syntheticOnly: false, spec: spec(["acme-industrial.com"]) }), null);
+});

@@ -126,7 +126,7 @@ export function detectMemoryOffer(message: string): MemoryOffer | null {
   // 6. A business fact about the company's OWN subject, keyed by that subject so a correction
   //    replaces it: "our sales cycle has changed from 45 days to 60 days", "our sales cycle is
   //    about 45 days", "our average deal size is now $12k".
-  const changed = text.match(/\b(?:our|the)\s+([a-z][a-z \-]{2,40}?)\s+(?:has\s+|have\s+)?changed\s+from\s+((?:[^.;!\n]|\.(?=\d))+?)\s+to\s+((?:[^.;!\n]|\.(?=\d))+)/i);
+  const changed = text.match(/\b(?:our|the)\s+([a-z][a-z -]{2,40}?)\s+(?:has\s+|have\s+)?changed\s+from\s+((?:[^.;!\n]|\.(?=\d))+?)\s+to\s+((?:[^.;!\n]|\.(?=\d))+)/i);
   if (changed) {
     const [, subject, from, to] = changed;
     const value = tidy(to);
@@ -134,7 +134,7 @@ export function detectMemoryOffer(message: string): MemoryOffer | null {
       return { kind: "lasting", what: "fact", item: subjectFactItem(subject, value, tidy(from)), summary: `${sentence(tidy(subject))}: ${value} (was ${tidy(from)})` };
     }
   }
-  const stated = text.match(/\b(?:our|the)\s+([a-z][a-z \-]{2,40}?)\s+(?:is|are)\s+(?:now\s+)?((?:[^.;!\n]|\.(?=\d))+)/i);
+  const stated = text.match(/\b(?:our|the)\s+([a-z][a-z -]{2,40}?)\s+(?:is|are)\s+(?:now\s+)?((?:[^.;!\n]|\.(?=\d))+)/i);
   if (stated && explicit) {
     const value = tidy(stated[2]);
     if (value && value.length <= 120 && !VAGUE.test(value)) {

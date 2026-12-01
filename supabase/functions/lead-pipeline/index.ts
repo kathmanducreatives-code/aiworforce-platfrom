@@ -39,6 +39,9 @@ import { createGptStrategistGenerateJson } from "../_shared/gptStrategistModel.t
 import { routeModel } from "../_shared/gptModelRouter.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+/** The canonical signal columns the handoff needs (workforceIntelligence.ts reads the same). */
+const SIGNAL_ROW_COLUMNS = "id, workspace_id, signal_type, signal_category, origin, subject_type, subject_key, account_id, occurred_at, occurred_at_basis, observed_at, verification_status, confidence, provider, source_url, lifecycle_status, dedupe_key, normalized_value";
+
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -137,12 +140,20 @@ Deno.serve(withBuildStamp(async (req) => {
         brainFingerprint: contract.brainFingerprint,
         // The run's Workbench plan: one task_plans row in THIS workspace (the same shape
         // continue-workflow writes). Its id is what the saved leads carry.
+        // SIGNAL HANDOFF: the canonical row, read in THIS workspace only (after the membership check).
+        loadSignal: async (ws, id) => {
+          const { data, error } = await admin.from("signal_events").select(SIGNAL_ROW_COLUMNS).eq("workspace_id", ws).eq("id", id).maybeSingle();
+          return error ? null : (data as never);
+        },
+        // LISA Fixture Lab and any other synthetic-only workspace: plans yes, provider runs never.
+        syntheticOnlyWorkspaces: new Set([...(env("LISA_FIXTURE_WORKSPACES") ?? "").split(","), ...(env("ATLAS_SYNTHETIC_ONLY_WORKSPACES") ?? "").split(",")]
+          .map((x) => x.trim().toLowerCase()).filter(Boolean)),
         recordRunPlan: async (p) => {
           const { data, error } = await admin.from("task_plans").insert({
             workspace_id: p.workspaceId, user_id: p.userId, created_by: p.userId,
             user_instruction: p.query, goal: p.query, plan_summary: `Lead discovery: ${p.summary}`,
             status: p.status, current_step: 0, steps: [],
-            plan: { lead_pipeline: { plan_hash: p.planHash } }, completed_at: new Date().toISOString(),
+            plan: { lead_pipeline: { plan_hash: p.planHash, ...(p.signal ? { source_signal: p.signal } : {}) } }, completed_at: new Date().toISOString(),
           }).select("id").single();
           if (error) throw new Error(`task_plans insert: ${error.message}`);
           return (data as { id: string }).id;

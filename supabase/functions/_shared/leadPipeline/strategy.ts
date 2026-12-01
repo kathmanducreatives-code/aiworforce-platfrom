@@ -426,7 +426,8 @@ export interface StrategyContext {
   /** LEAD_PIPELINE_COMPANY_SEARCH: company-first discovery may seed a chain with no signal. Off by default. */
   companySearch?: boolean;
   /** Who the plan is for and under which interpretation contract: bound into the plan hash. */
-  binding?: { workspaceId: string; contractVersion: string };
+  /** `signal`: the canonical signal a handoff plan is for, and whether it is a synthetic fixture (absent = no handoff; same hash as before). */
+  binding?: { workspaceId: string; contractVersion: string; signal?: { id: string; fixture: boolean } | null };
 }
 
 // ── The plan ────────────────────────────────────────────────────────────────
@@ -904,6 +905,8 @@ export function planStrategy(spec: DiscoverySpec, ctx: StrategyContext, advice?:
     // FLEXIBLE DISCOVERY: the mode, what it relaxed and GPT's related industries are part of
     // what is approved. Absent in strict mode, so every strict plan keeps its hash.
     ...(spec.flexible ? { flexible: { v: spec.flexible.version, relaxed: spec.flexible.relaxed.map((r) => r.criterionId).sort(), related: spec.flexible.industries.related } } : {}),
+    // SIGNAL HANDOFF: the canonical signal and its fixture status are part of what is approved.
+    ...(ctx.binding?.signal ? { signal: { id: ctx.binding.signal.id, fixture: ctx.binding.signal.fixture } } : {}),
   };
   return {
     version: STRATEGY_PLANNER_VERSION,
