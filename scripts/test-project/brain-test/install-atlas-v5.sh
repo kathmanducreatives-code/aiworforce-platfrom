@@ -84,7 +84,19 @@ for t in psql pg_dump supabase node; do command -v "$t" >/dev/null || refuse "$t
 [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || refuse "no Brain TEST CLI token (brain-test store-keys)"
 supabase projects list 2>/dev/null | grep -q "$REF" || refuse "the CLI token cannot see $REF"
 # Reads run in READ ONLY transactions; only the migration step writes.
-q() { PGOPTIONS="-c default_transaction_read_only=on" psql -w "$TEST_DB_URL" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
+# A failed read is NEVER a value: it is retried (the Brain TEST pooler drops connections under load),
+# then reported as UNREADABLE ("?"), and any decision that needs it refuses.
+q() {
+  local out i
+  for i in 1 2 3; do
+    if out="$(PGCONNECT_TIMEOUT=20 PGOPTIONS="-c default_transaction_read_only=on" psql -w "$TEST_DB_URL" -X -At -v ON_ERROR_STOP=1 -c "$1" 2>/dev/null)"; then
+      printf '%s\n' "$out"; return 0
+    fi
+    sleep $((i * 3))
+  done
+  echo "?"; echo "  WARNING: could not read Brain TEST after 3 attempts: ${1:0:90}" >&2; return 0
+}
+num() { case "$1" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
 has_table() { q "select count(*) from information_schema.tables where table_schema='public' and table_name='$1'"; }
 has_fn() { q "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='$1'"; }
 has_index() { q "select count(*) from pg_indexes where schemaname='public' and indexname='$1'"; }
@@ -96,13 +108,14 @@ mig_state() {
     20261031120000_lead_pipeline_checkpoints) a=$(has_table lead_pipeline_checkpoints); b=$a; c=$a ;;
     20261108120000_lead_pipeline_one_lead_per_company) a=$(has_index lead_candidates_pipeline_account_uniq); b=$(has_fn lead_pipeline_persist_lead); c=$b ;;
   esac
+  for v in "$a" "$b" "$c"; do case "$v" in 0|1) ;; *) echo unreadable; return ;; esac; done
   [ "$a$b$c" = 111 ] && { echo installed; return; }
   [ "$a$b$c" = 000 ] && { echo missing; return; }
   echo partial
 }
 PROTECT_TABLES="workspaces workspace_members company_brain company_brain_memory company_brain_revisions signal_events lisa_scan_runs monitoring_plans"
 BACKUP_TABLES="$PROTECT_TABLES accounts contacts lead_candidates task_plans outreach_drafts workspace_credit_balances credit_transactions"
-counts() { for t in $1; do [ "$(has_table "$t")" = 1 ] && echo "$t=$(q "select count(*) from public.$t")"; done; return 0; }
+counts() { local t n; for t in $1; do [ "$(has_table "$t")" = 1 ] || continue; n=$(q "select count(*) from public.$t"); num "$n" || refuse "could not count $t; nothing more was changed"; echo "$t=$n"; done; return 0; }
 cron_active() {
   [ "$(q "select count(*) from information_schema.tables where table_schema='cron' and table_name='job'")" = 1 ] || { echo 0; return; }
   local active="true"
@@ -114,10 +127,13 @@ inlist() { echo "'$(echo "$ALL_WS" | sed "s/,/','/g")'"; }
 
 echo "== preflight (read-only)"
 echo "  project: $REF  database: $(q 'select current_database()')  server: $(q 'show server_version')"
-[ "$(has_fn company_brain_provenanced_write)" -ge 1 ] || refuse "Brain V2 schema missing (run: brain-test build)"
-[ "$(q "select count(*) from pg_extension where extname = 'supabase_vault'")" -ge 1 ] || refuse "Supabase Vault is not enabled (provider keys are stored there)"
+v=$(has_fn company_brain_provenanced_write); num "$v" || refuse "could not read the Brain V2 schema state; nothing was changed"
+[ "$v" -ge 1 ] || refuse "Brain V2 schema missing (run: brain-test build)"
+v=$(q "select count(*) from pg_extension where extname = 'supabase_vault'"); num "$v" || refuse "could not read the Vault extension state; nothing was changed"
+[ "$v" -ge 1 ] || refuse "Supabase Vault is not enabled (provider keys are stored there)"
 for w in $disc $synth; do
-  [ "$(q "select count(*) from public.workspaces where id = '$w'")" = 1 ] || refuse "workspace $w does not exist on Brain TEST"
+  v=$(q "select count(*) from public.workspaces where id = '$w'"); num "$v" || refuse "could not read workspace $w; nothing was changed"
+  [ "$v" = 1 ] || refuse "workspace $w does not exist on Brain TEST"
   echo "  workspace $w: $(q "select name from public.workspaces where id='$w'") — members $(q "select count(*) from public.workspace_members where workspace_id='$w'"), owners/admins $(q "select count(*) from public.workspace_members where workspace_id='$w' and role in ('owner','admin')"), signals $(q "select count(*) from public.signal_events where workspace_id='$w'") (fixture $(q "select count(*) from public.signal_events where workspace_id='$w' and provider='fixture'")), Brain rows $(q "select count(*) from public.company_brain where workspace_id='$w'"), approved memories $(q "select count(*) from public.company_brain_memory where workspace_id='$w' and approval_status='approved'")"
 done
 if [ -n "$synth" ] && [ "$(q "select count(*) from public.signal_events where workspace_id='$synth' and provider <> 'fixture'")" != 0 ]; then
@@ -127,6 +143,7 @@ echo "  migrations:"
 todo=""
 for m in $MIGRATIONS; do
   s=$(mig_state "$m"); echo "    $m: $s"
+  [ "$s" = unreadable ] && refuse "could not read whether $m is installed (connection failures); nothing was changed — retry the preflight"
   [ "$s" = partial ] && refuse "$m is partially installed; stop and inspect"
   if [ "$s" = missing ]; then todo="$todo $m"; fi
 done
@@ -143,10 +160,11 @@ if [ "$(has_table workspace_credit_balances)" = 1 ]; then
   echo "  execution credits: $(q "select coalesce(string_agg(workspace_id::text || '=' || balance_credits || ' (reserved ' || reserved_credits || ')', ', '), 'none') from public.workspace_credit_balances where workspace_id::text in ($(inlist))")"
 else echo "  execution credits: no credit table"; fi
 cr=$(cron_active); echo "  active LISA/monitoring/discovery cron jobs: $cr"
+num "$cr" || problems_read=" (schedules unreadable)"
 echo "  backup readiness: pg_dump $(pg_dump --version | awk '{print $3}') vs server $(q 'show server_version' | awk '{print $1}'); TMPDIR $(df -h "${TMPDIR:-/tmp}" | awk 'NR==2{print $4}') free"
 problems=""
 [ -z "$bad" ] || problems="$problems; forbidden secrets set: $(echo "$bad" | tr '\n' ' ')"
-[ "$cr" = 0 ] || problems="$problems; an active LISA/monitoring/discovery schedule exists"
+[ "$cr" = 0 ] || problems="$problems; an active LISA/monitoring/discovery schedule exists${problems_read:-}"
 echo "$names" | grep -qx OPENAI_API_KEY || problems="$problems; no OPENAI_API_KEY (planning cannot interpret requests)"
 echo "  missing migrations to apply:${todo:- none}"
 if [ -z "$problems" ]; then echo "  preflight: READY"; else echo "  preflight: NOT READY${problems}"; fi

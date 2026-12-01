@@ -24,6 +24,9 @@ for a in "$@"; do case "$a" in
   *20261108120000_lead_pipeline_one_lead_per_company.sql) set_ i_lead_candidates_pipeline_account_uniq 1; set_ f_lead_pipeline_persist_lead 1; exit 0 ;;
 esac; done
 sql=""; while [ $# -gt 0 ]; do [ "$1" = -c ] && sql="$2"; shift; done
+# A simulated pooler timeout on reads that name a given object.
+fail="$(grep -E '^fail=' "$FAKE_STATE" | tail -1 | cut -d= -f2)"
+[ -n "$fail" ] && case "$sql" in *"$fail"*) echo "psql: error: timeout expired" >&2; exit 2 ;; esac
 val() { v="$(get "$1")"; echo "${v:-$2}"; }
 case "$sql" in
   *"table_schema='cron'"*) val cron_table 0 ;;
@@ -122,6 +125,10 @@ fresh $MISSING; run "SUPABASE_URL" "${BOTH[@]}" --execute --confirm $REF
 fresh t_workspace_provider_connections=1 t_provider_usage_ledger=0 f_provider_usage_reserve=1 t_lead_pipeline_checkpoints=0 i_lead_candidates_pipeline_account_uniq=0 f_lead_pipeline_persist_lead=0
 run "$GOOD" "${BOTH[@]}" --execute --confirm $REF
 [ $? != 0 ] && ! mutated && grep -q "partially installed" "$T/out" && ok "a half-installed migration stops the install" || ko "partial migration"
+
+fresh $MISSING fail=lead_pipeline_checkpoints; run "$GOOD" "${BOTH[@]}" --preflight
+[ $? != 0 ] && ! mutated && grep -q "could not read whether 20261031120000_lead_pipeline_checkpoints" "$T/out" && ! grep -q "partially installed" "$T/out" \
+  && ok "a read that times out is reported UNREADABLE (never 'partial' or 'missing'); nothing changed" || ko "unreadable read"
 
 # ── execute ──
 fresh $MISSING; run "$GOOD" "${BOTH[@]}" --execute --confirm $REF
