@@ -270,6 +270,6 @@ It first takes a verified data backup and keeps LISA's flags and records unchang
 Specialist chat turns and ORION can't call it. They produce plans only (`executed: false`). The browser calls it as the signed-in user.
 
 **Deployment state:**
-- `lead-pipeline` v2 on Brain TEST runs the code before `fe44b66b`… `5ffda067`. It includes the handoff consumer and the synthetic boundary.
+- `lead-pipeline` v2 on Brain TEST was deployed from `5ffda067`. That includes the handoff consumer and the synthetic boundary (`fe44b66b`). The only later `lead-pipeline` change is the system-default necessity label in provenance (`a53abb20`); it isn't deployed.
 - **The pilot-chat changes** (ATLAS attribution, exclusion screening) reach Brain TEST only when the Company Brain session deploys pilot-chat from this branch.
 - **The frontend changes** (renderer, card) are live in the local app.
