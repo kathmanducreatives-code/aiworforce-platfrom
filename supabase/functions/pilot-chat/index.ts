@@ -2218,6 +2218,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
 
   async function replyAndReturn(
     content: string, extraMeta: Record<string, unknown> = {},
+    // Who answered. Only the ATLAS mission preview passes "atlas"; everything else stays ORION's.
+    agentSlug: "pilot" | "atlas" = "pilot",
   ): Promise<Response> {
     const { data: saved } = await admin
       .from("messages")
@@ -2225,7 +2227,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         conversation_id: conversationId,
         role: "assistant",
         content,
-        agent_slug: "pilot",
+        agent_slug: agentSlug,
         model_used: actualModelUsed(),
         metadata: { ...replyMeta(), ...extraMeta },
       })
@@ -3980,7 +3982,11 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             ...(pausedRun ? { paused_run: pausedRun } : {}),
             chat_brain: { route: "lead_mission", previewed: true,
               paused_run_disclosed: pausedRun !== null },
-          });
+            // A sourcing plan is ATLAS's: shown under ATLAS, PLANNING ONLY. It runs only through the
+            // card's discovery plan (lead-pipeline: allowlist, owner/admin, signed approval, limits,
+            // provider isolation) — never through ORION delegation, which stays off.
+            specialist: { agent: "atlas", route: "lead_mission", mode: "planning", executed: false },
+          }, "atlas");
         }
 
         // ── START RUNS THE MISSION THAT WAS APPROVED ─────────────────────
