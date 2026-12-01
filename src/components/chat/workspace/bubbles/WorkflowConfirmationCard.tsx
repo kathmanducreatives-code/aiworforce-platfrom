@@ -23,6 +23,7 @@ import {
 } from '@/lib/leadMission/missionView';
 import { ProviderDiscoveryPanel } from '@/components/discovery/ProviderDiscoveryPanel';
 import { StrategyDiscoveryPanel } from '@/components/discovery/StrategyDiscoveryPanel';
+import { strategyDiscoveryActive } from '@/lib/strategyDiscoveryMock';
 
 interface WorkflowConfirmationPayload {
   workflow_id: string;
@@ -159,7 +160,14 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
   const impliesQualifiedLead = requestImpliesQualifiedLead({ mission, originalRequest });
   const routingMismatch = import.meta.env.DEV && impliesQualifiedLead && !qualifiedLead;
 
+  // ONE EXECUTION PATH. When the discovery panel is on this card, its plan (G1–G4: limits, provider
+  // isolation, signed approval) is the only way to run. The legacy Start would send the same request
+  // to orchestrate outside that plan, so it is withdrawn: the card stays PLANNING ONLY until the
+  // plan's own approval succeeds.
+  const discoveryOwnsRun = !!mission && !!messageId && strategyDiscoveryActive(originalRequest);
+
   const handleStart = () => {
+    if (discoveryOwnsRun) return;
     if (blocked || routingMismatch || submitted || alreadyStarted) return;
 
     // START SENDS THE ORIGINAL REQUEST.
@@ -569,8 +577,13 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
       {/* Actions — the same Start and Edit as always; only the words follow the situation.
           A plan the pre-spend check refuses cannot be started: the card says it
           can't run as written, so Start must not suggest otherwise. */}
+      {discoveryOwnsRun && (
+        <div className="mt-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[12px] text-[#A3A7AD]" data-testid="planning-only">
+          Planning only — nothing has run. Review the discovery plan below; it runs only after you approve its spend there.
+        </div>
+      )}
       <div className="mt-3 flex items-center gap-2">
-        <Button
+        {!discoveryOwnsRun && <Button
           size="sm"
           onClick={handleStart}
           disabled={blocked || refused || routingMismatch}
@@ -579,7 +592,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
           }`}
         >
           <Play className="h-3.5 w-3.5" /> {limited ? 'Continue anyway' : 'Start workflow'}
-        </Button>
+        </Button>}
         {!blocked && !isEditing && (
           <Button
             size="sm"

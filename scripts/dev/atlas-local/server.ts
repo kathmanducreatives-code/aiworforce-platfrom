@@ -26,7 +26,7 @@ import { memoryCheckpointStore } from "../../../supabase/functions/_shared/leadP
 import { leadOceanAdapter } from "../../../supabase/functions/_shared/discoveryProviders/adapters/leadocean.ts";
 import { planSigner } from "../../../supabase/functions/_shared/leadPipeline/planToken.ts";
 import { persistRows, type LeadStore } from "../../../supabase/functions/_shared/leadPipeline/persistRows.ts";
-import type { ContractGenerate } from "../../../supabase/functions/_shared/missionContract/gptInterpreter.ts";
+import { gptContractGenerate, type ContractGenerate } from "../../../supabase/functions/_shared/missionContract/gptInterpreter.ts";
 import { loPage, loPerson, mockFetch, noSleep, type Synthetic } from "../../../tests/edge-functions/_shared/discoveryProviders/fixtures.ts";
 
 export const REF = "jekgwafobrzamoupehnn";
@@ -77,7 +77,28 @@ export function promptFor(query: string, scenario: string | null): Prompt | null
 }
 const recorded = (p: Prompt | null): ContractGenerate => () => p
   ? Promise.resolve({ ok: true as const, value: p.answer, model: "recorded (no model call)" })
-  : Promise.resolve({ ok: false as const, code: `simulated backend: this prompt has no recorded reading (no model call is made). Use one of: ${PROMPTS.map((x) => `"${x.query}"`).join(" · ")}` });
+  : LIVE ? liveGenerate() : Promise.resolve({ ok: false as const, code: `simulated backend: this prompt has no recorded reading (no model call is made). Use one of: ${PROMPTS.map((x) => `"${x.query}"`).join(" · ")}` });
+
+// ── OPT-IN LIVE INTERPRETATION (any natural-language request) ───────────────
+// OFF unless BOTH are set at launch: ATLAS_LOCAL_INTERPRET=live and ATLAS_LOCAL_OPENAI_KEY (the
+// owner's own key, never printed). Recorded prompts still use their recorded reading. Each live
+// reading is ONE contract-interpretation call through the deployed interpreter (gptContractGenerate),
+// counted against a hard cap per process (ATLAS_LOCAL_MODEL_CALL_CAP, default 10, max 25); at the cap
+// it refuses. Only api.openai.com is added to the network allow-list; providers stay simulated.
+const LIVE = Deno.env.get("ATLAS_LOCAL_INTERPRET") === "live" && !!Deno.env.get("ATLAS_LOCAL_OPENAI_KEY");
+const CAP = Math.min(25, Math.max(1, Number(Deno.env.get("ATLAS_LOCAL_MODEL_CALL_CAP") ?? 10) || 10));
+export const liveUsage = { calls: 0, cap: CAP };
+function liveGenerate(): Promise<Awaited<ReturnType<ContractGenerate>>> {
+  return (async () => {
+    if (liveUsage.calls >= CAP) return { ok: false as const, code: `live interpretation cap reached (${CAP} model calls this session); restart to reset` };
+    liveUsage.calls++;
+    return await gptContractGenerate({
+      readEnv: (k) => (k === "OPENAI_API_KEY" ? Deno.env.get("ATLAS_LOCAL_OPENAI_KEY") : k === "OPENAI_BASE_URL" ? undefined : Deno.env.get(k)),
+      fetch: (url, init) => (new URL(url).origin === "https://api.openai.com" ? realFetch(url, init) : Promise.reject(new Error(`atlas-local: refused model call to ${url}`))) as never,
+    })(lastQuery.value);
+  })();
+}
+const lastQuery = { value: "" };
 
 // ── Simulated LeadOcean market ──────────────────────────────────────────────
 export const MARKET: Synthetic[] = [
@@ -171,9 +192,12 @@ export async function handle(req: Request, dbFor: DbFactory): Promise<{ status: 
     signer: SIGNER, advisor: null,
     ...(clockHours ? { now: () => new Date(Date.now() + clockHours * 3_600_000) } : {}),
   } as StrategyDeps;
+  lastQuery.value = parsed.query;
+  const before = liveUsage.calls;
   const r = await handleStrategyRequest(parsed, d);
   s.loCalls += lo.calls.length;
-  return { status: r.status, body: { ...r.body, simulated: { leadocean: "simulated answers (no real search, no credits)", model: prompt ? "recorded reading (no model call)" : "none", saved: "local backend only (not the hosted Lead Library)", leadoceanCalls: s.loCalls } } };
+  const model = prompt ? "recorded reading (no model call)" : liveUsage.calls > before ? `live GPT reading (${liveUsage.calls} of ${CAP} model calls this session)` : LIVE ? "live mode (no model call for this request)" : "none";
+  return { status: r.status, body: { ...r.body, simulated: { leadocean: "simulated answers (no real search, no credits)", model, saved: "local backend only (not the hosted Lead Library)", leadoceanCalls: s.loCalls } } };
 }
 
 const cors = (origin: string | null) => ({
@@ -186,7 +210,7 @@ if (import.meta.main) {
   const key = Deno.env.get("BRAIN_TEST_PUBLISHABLE_KEY") ?? "";
   if (!/^(sb_publishable_|eyJ)/.test(key)) { console.error("atlas-local: BRAIN_TEST_PUBLISHABLE_KEY is missing (run through: scripts/test-env/brain-test ui --atlas-local)"); Deno.exit(2); }
   const dbFor = brainTestDb(key);
-  console.log(`atlas-local: http://127.0.0.1:${PORT} — real ATLAS handler, your Brain TEST Brain (read only), SIMULATED LeadOcean, recorded readings, local results`);
+  console.log(`atlas-local: http://127.0.0.1:${PORT} — real ATLAS handler, your Brain TEST Brain (read only), SIMULATED LeadOcean, ${LIVE ? `LIVE interpretation for unrecorded requests (cap ${CAP} model calls)` : "recorded readings only (no model call)"}, local results`);
   Deno.serve({ hostname: "127.0.0.1", port: PORT }, async (req) => {
     const origin = req.headers.get("origin");
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });

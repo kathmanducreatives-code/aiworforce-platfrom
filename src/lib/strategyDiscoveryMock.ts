@@ -8,7 +8,7 @@
 // real lead-pipeline service with mocked providers (synthetic .example companies). The panel
 // labels everything from here "Simulated data". No network call is made.
 
-import type { Invoke } from './strategyDiscovery';
+import { strategyDiscoveryUiEnabled, type Invoke } from './strategyDiscovery';
 
 /** The generated simulation (src/lib/__fixtures__/strategyDiscoverySimulation.json). */
 export interface Simulation { simulated: true; plan: Canned; run: Canned; blockedPlan: Canned; reviewOnlyPlan: Canned }
@@ -71,4 +71,13 @@ export function serverInvoke(base = simServerUrl(), accessToken: (() => Promise<
     const json = await res.json().catch(() => ({ error: 'unreadable simulator answer' }));
     return respond<T>({ status: res.status, body: json });
   }) as Invoke;
+}
+
+/**
+ * True when the discovery panel renders for this request — and so OWNS execution: its plan, limits,
+ * provider isolation and signed approval are the only way to run (the mission card's legacy Start
+ * is withdrawn while this is true). Mirrors the panel's own render condition.
+ */
+export function strategyDiscoveryActive(query: string, env?: Record<string, unknown>): boolean {
+  return (strategyDiscoveryUiEnabled(env) || strategyDiscoveryMockMode(env) !== 'off') && !!query.trim();
 }
