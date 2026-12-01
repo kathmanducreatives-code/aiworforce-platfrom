@@ -22,7 +22,7 @@ import { persistRows, type LeadStore } from "../../../../supabase/functions/_sha
 import type { ContractGenerate } from "../../../../supabase/functions/_shared/missionContract/gptInterpreter.ts";
 import type { MissionContract } from "../../../../supabase/functions/_shared/missionContract/contract.ts";
 import { loPage, loPerson, mockFetch, noSleep, type Synthetic } from "../discoveryProviders/fixtures.ts";
-import { brainWorkflowDefaults } from "../../../../src/lib/workflows/brainDefaults.ts";
+import { workflowBrainValues } from "../../../../src/lib/workflows/brainTargetingDefaults.ts";
 import { contactIsVerified } from "../../../../src/lib/leadLibrary/contactVerification.ts";
 
 // ── The installer's flag profile, read from the installer ───────────────────
@@ -404,7 +404,8 @@ Deno.test("K. workspace isolation: another workspace's memory never applies here
 // ── L. Dashboard workflow initiation inherits the same Brain ────────────────
 
 Deno.test("L. dashboard: the first workflow's inputs come from the same canonical Brain the planner reads", () => {
-  const d = brainWorkflowDefaults(PROFILE);
+  // The shared branch's own Brain-targeting defaults (brainTargetingDefaults.ts), which the Dashboard and Workflows use.
+  const d = workflowBrainValues("find_icp_accounts", PROFILE);
   assertEquals([d.industry, d.location, d.size, d.persona], ["Manufacturing, Distribution", "United States", "10–200", "Operations Director, VP Operations"]);
 });
 
