@@ -17,6 +17,8 @@ interface Props {
   monitoring: ReturnType<typeof useMonitoringPlans>;
   accentHex: string;
   agentName: string;
+  /** Called after a successful run so the signal list and plans show what was just stored. */
+  onRunComplete?: () => void;
 }
 interface ScanRun { run_key: string; subject_key: string; trigger: string; status: string; counts: Record<string, unknown>; credits: number; error: string | null; started_at: string; finished_at: string | null }
 
@@ -29,7 +31,7 @@ const RUN_ERRORS: Record<string, string> = {
   plan_target_invalid: 'This plan targets something your Company Brain excludes (or no identifiable company). Nothing ran. Reject it and ask LISA again.',
 };
 
-export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHex, agentName }: Props) {
+export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHex, agentName, onRunComplete }: Props) {
   const { plans, available, decide } = monitoring;
   const [busy, setBusy] = useState<string | null>(null);
   const [runs, setRuns] = useState<ScanRun[] | null>(null);
@@ -73,6 +75,8 @@ export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHe
         description: `${body.mode === 'fixture' ? 'Fixture mode — synthetic test data, not market evidence; 0 credits charged. ' : ''}${stored} signal${stored === 1 ? '' : 's'} stored (status: ${res.status ?? 'unknown'}).`,
       });
       await loadRuns();
+      // The new events are in the canonical store now: refresh the list (it has no realtime feed).
+      onRunComplete?.();
     } finally { setBusy(null); }
   };
 

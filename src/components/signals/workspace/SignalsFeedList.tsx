@@ -35,7 +35,7 @@ export default function SignalsFeedList({ signals, loading, emptyLabel, emptyDes
         framed
         icon={Inbox}
         title={emptyLabel ?? 'No signals in this view yet.'}
-        description={emptyDescription ?? 'Run a scan, activate a monitoring plan, or widen the filters.'}
+        description={emptyDescription ?? 'Approve a monitoring plan and Run once, or widen the filters.'}
       />
     );
   }

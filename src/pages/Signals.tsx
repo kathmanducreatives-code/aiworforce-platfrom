@@ -44,7 +44,7 @@ function matchesPrimary(s: FeedSignal, tab: PrimaryTab): boolean {
 export default function Signals() {
   const { workspaceId } = useWorkspace();
   const { data: brainData, refresh: refreshBrain } = useCompanyBrain();
-  const { signals, clusters, relevance, loading, runRadarScan, scanning } = useSignalFeed(workspaceId);
+  const { signals, clusters, relevance, loading, runRadarScan, scanning, refresh: refreshFeed } = useSignalFeed(workspaceId);
   const { reviewsBySignal, setReview } = useSignalReviews(workspaceId);
   const monitoring = useMonitoringPlans(workspaceId);
   // LISA's live state — the Signals specialist (agentRegistry `lisa`), as on her dashboard card.
@@ -203,7 +203,7 @@ export default function Signals() {
           relevance={relevance}
           onFocus={(c) => setQuery(c.subject_key ?? '')}
         />
-        <MonitoringPlansPanel workspaceId={workspaceId} monitoring={monitoring} accentHex={accent} agentName={lisa.name} />
+        <MonitoringPlansPanel workspaceId={workspaceId} monitoring={monitoring} accentHex={accent} agentName={lisa.name} onRunComplete={() => { void refreshFeed(); void monitoring.refresh(); }} />
         <SignalsFeedList
           signals={filtered}
           loading={loading}

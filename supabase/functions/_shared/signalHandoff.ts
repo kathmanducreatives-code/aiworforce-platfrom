@@ -242,3 +242,129 @@ export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: str
       note: "A signal is a reason to research a company, not permission to contact anyone." },
   } };
 }
+
+// ══ SHARED SIGNAL INTELLIGENCE (cross-agent synchronization, 2026-12-01) ══════════════════════
+//
+// ONE serialization of a canonical signal for EVERY agent (LISA, ORION, ATLAS, LYRA) and for the
+// Signals card. Before this, LISA's prompt carried the band and the first two relevance reasons
+// only (so it explained +25 and +20 of five contributions), and no agent was told a row was
+// SYNTHETIC — the only hint was "[TEST FIXTURE]" buried in a description, and ORION's evidence
+// classifier labelled the fixture "observed fact, verified by 2+ independent sources".
+// Everything below reads only the stored row. PURE and import-free.
+
+export interface ScoreContribution { label: string; points: number }
+export interface SignalBrief {
+  id: string;
+  ref: string;                       // "signal_events:<id>"
+  company: string | null;
+  domain: string | null;
+  title: string;
+  kind: SignalKind;
+  event_date: string | null;
+  detected_at: string | null;
+  is_fixture: boolean;
+  provenance: { provider: string | null; origin: string | null; source_url: string | null; sources: string[] };
+  verification: { level: EvidenceLevel; verified: boolean; independent_sources: number | null; confidence: string | null };
+  relevance: { score: number | null; band: string | null; contributions: ScoreContribution[]; contributions_total: number;
+    other_reasons: string[]; why_now: string | null; why_it_matters: string | null };
+  qualification_gaps: string[];
+  allowed_actions: string[];
+  prohibited_actions: string[];
+}
+
+/** "Company expansion (+25)" → { label: "Company expansion", points: 25 }; also "(−15)". */
+export function scoreContributions(reasons: readonly unknown[]): { contributions: ScoreContribution[]; other: string[] } {
+  const contributions: ScoreContribution[] = []; const other: string[] = [];
+  for (const r of reasons) {
+    if (typeof r !== "string") continue;
+    const m = r.match(/^(.*?)\s*\(\s*([+\-−])\s*(\d+)\s*\)\s*$/);
+    if (m) contributions.push({ label: m[1].trim(), points: (m[2] === "+" ? 1 : -1) * Number(m[3]) });
+    else other.push(r);
+  }
+  return { contributions, other };
+}
+
+/** What the target market requires that this row cannot establish (never guessed). */
+function gapsFor(r: CanonicalSignalRow, scope: { size?: { min: number | null; max: number | null } | null; requiresDomain?: boolean } | null): string[] {
+  const nv = obj(r.normalized_value);
+  const lisa = obj(nv.lisa);
+  const gaps: string[] = [];
+  const employees = nv.employee_count ?? obj(lisa.company).employee_count ?? null;
+  if (typeof employees !== "number") {
+    const size = scope?.size;
+    gaps.push(size && (size.min != null || size.max != null)
+      ? `employee count unknown — cannot confirm the ${size.min ?? "?"}–${size.max ?? "?"} employee target`
+      : "employee count unknown");
+  }
+  const c = signalCompany(r);
+  if (!c.domain_verified) gaps.push("company domain not verified from the company's own site");
+  gaps.push("no buyer or decision-maker identified");
+  if (!s(r.occurred_at) && !s(lisa.event_date)) gaps.push("event date unknown");
+  return gaps;
+}
+
+export function signalBrief(r: CanonicalSignalRow, scope: { size?: { min: number | null; max: number | null } | null } | null = null): SignalBrief {
+  const nv = obj(r.normalized_value);
+  const lisa = obj(nv.lisa);
+  const rel = obj(lisa.relevance);
+  const ver = obj(lisa.verification);
+  const fixture = isFixtureRow(r);
+  const c = signalCompany(r);
+  const { contributions, other } = scoreContributions(Array.isArray(rel.reasons) ? rel.reasons as unknown[] : []);
+  const evidence = Array.isArray(lisa.evidence) ? lisa.evidence as Array<Record<string, unknown>> : [];
+  const sources = [...new Set([s(r.source_url), ...evidence.map((e) => s(e.url))].filter((x): x is string => !!x))];
+  const level = evidenceLevel(r);
+  const verified = isVerifiedSignal(r);
+  const allowed = fixture
+    ? ["explain the signal as a TEST FIXTURE", "use it to test or demonstrate the workflow", "prepare a planning-only qualification or content outline, labelled as fixture-based"]
+    : ["review the evidence", "include it in ORION's brief", ...(verified ? ["propose an ATLAS qualification (approval required)", "suggest a content topic that cites the source"] : ["confirm the source before acting"])];
+  const prohibited = fixture
+    ? ["present it as real market evidence", "research the company on the live web or with paid providers", "enrich contacts or start outreach", "publish content that cites it", "start paid discovery"]
+    : ["send outreach automatically", "state anything the sources do not say", ...(verified ? [] : ["call it verified"])];
+  return {
+    id: r.id, ref: `signal_events:${r.id}`,
+    company: c.name, domain: c.domain,
+    title: s(lisa.title) ?? s(nv.title) ?? r.signal_type.replace(/_/g, " "),
+    kind: signalKind(r),
+    event_date: s(r.occurred_at_basis) === "unknown" ? null : (s(lisa.event_date) ?? s(r.occurred_at)?.slice(0, 10) ?? null),
+    detected_at: s(r.observed_at),
+    is_fixture: fixture,
+    provenance: { provider: s(r.provider), origin: s(r.origin), source_url: s(r.source_url), sources },
+    verification: { level, verified, independent_sources: typeof ver.independent_sources === "number" ? ver.independent_sources : null,
+      confidence: s(r.confidence) ?? s(ver.confidence) },
+    relevance: { score: typeof rel.score === "number" ? rel.score : null, band: s(rel.band), contributions,
+      contributions_total: contributions.reduce((a, x) => a + x.points, 0), other_reasons: other,
+      why_now: s(rel.why_now), why_it_matters: s(rel.why_it_matters) },
+    qualification_gaps: gapsFor(r, scope),
+    allowed_actions: allowed,
+    prohibited_actions: prohibited,
+  };
+}
+
+export const FIXTURE_RULES = [
+  "SYNTHETIC TEST DATA: a signal marked TEST FIXTURE was produced by fixture mode to test the workflow. It is NOT market evidence.",
+  "- Always say so when you mention it (e.g. \"Kestrel Fixture Fabrication — a synthetic test fixture\"). Never describe it as real, \"reported\" or \"announced\".",
+  "- Never recommend live web research, paid discovery, contact enrichment, outreach or publishing for a fixture company.",
+  "- You may explain how the workflow WOULD treat such an event, and prepare planning-only outlines labelled as fixture-based.",
+].join("\n");
+
+/** The text every agent's prompt carries for recorded signals: citable as [S#], nothing dropped. */
+export function renderSignalBriefs(briefs: readonly SignalBrief[]): string {
+  if (!briefs.length) return "<recorded_signals count=\"0\">No signals are recorded for this workspace.</recorded_signals>";
+  const lines = briefs.map((b, i) => {
+    const contrib = b.relevance.contributions.length
+      ? `${b.relevance.contributions.map((x) => `${x.label} ${x.points >= 0 ? "+" : "−"}${Math.abs(x.points)}`).join("; ")} = ${b.relevance.contributions_total}`
+      : "no scoring breakdown recorded";
+    return [
+      `[S${i + 1}] ${b.is_fixture ? "TEST FIXTURE (synthetic — not market evidence) · " : ""}${b.company ?? "unknown company"}: ${b.title}`,
+      `  id ${b.id} · type ${b.kind} · event ${b.event_date ?? "date unknown"} · detected ${b.detected_at?.slice(0, 10) ?? "?"}`,
+      `  provenance: provider ${b.provenance.provider ?? "?"}${b.is_fixture ? " (fixture mode)" : ""}; origin ${b.provenance.origin ?? "?"}; sources ${b.provenance.sources.join(", ") || "none"}`,
+      `  verification: ${b.verification.level}${b.verification.independent_sources != null ? ` (${b.verification.independent_sources} independent sources)` : ""}${b.is_fixture ? " — within the fixture only" : ""}; confidence ${b.verification.confidence ?? "?"}`,
+      `  relevance: ${b.relevance.band ?? "?"} (score ${b.relevance.score ?? "?"}) — ${contrib}${b.relevance.other_reasons.length ? `; also: ${b.relevance.other_reasons.join("; ")}` : ""}`,
+      `  qualification gaps: ${b.qualification_gaps.join("; ") || "none recorded"}`,
+      `  allowed: ${b.allowed_actions.join("; ")}`,
+      `  prohibited: ${b.prohibited_actions.join("; ")}`,
+    ].join("\n");
+  });
+  return `<recorded_signals count="${briefs.length}">\n${lines.join("\n")}\n</recorded_signals>`;
+}

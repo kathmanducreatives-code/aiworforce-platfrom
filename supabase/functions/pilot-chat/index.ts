@@ -154,6 +154,11 @@ import { compileCompanyBrainContext } from "../_shared/companyBrainCompiler.ts";
 import { radarTargeting } from "../_shared/radarScanPlanner.ts";
 import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan } from "../_shared/monitoringPlan.ts";
 import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
+import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb, type WorkforceIntelligence } from "../_shared/workforceIntelligence.ts";
+import { normalizeAgent, routeSpecialist, type SpecialistRoute } from "../_shared/workforceRouting.ts";
+import { assessQualification, atlasPlanningPrompt, focusSignal, lyraContentPrompt, planningHandoff, renderAssessment, specialistHeader } from "../_shared/specialistTurns.ts";
+import { atlasView as atlasBrainView, lyraView as lyraBrainView } from "../_shared/companyBrainAgentViews.ts";
+import type { CanonicalSignalRow } from "../_shared/signalHandoff.ts";
 import { canRunPaidOperation } from "../_shared/paidOperationRole.ts";
 import {
   mergeCompanyBrainIntoMission, parseLeadMissionDeterministic, type LeadMissionV1,
@@ -1515,6 +1520,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
   const workspaceId = typeof body?.workspace_id === "string" ? body.workspace_id : "";
   let conversationId: string | null = typeof body?.conversation_id === "string" ? body.conversation_id : null;
   const actionSource: string | null = typeof body?.action_source === "string" ? body.action_source : null;
+  /**
+   * The agent the user ADDRESSED in the UI (an @mention, a department panel, an agent's own page).
+   * The composer always knew it and never sent it, so every message took ORION's route. A claim
+   * from the client: it only chooses which specialist ANSWERS — never what is executed or paid.
+   */
+  const requestedAgent: string | null = typeof body?.agent === "string" ? body.agent : null;
   const actionMetadata: Record<string, unknown> | null = body?.metadata && typeof body.metadata === "object" ? body.metadata as Record<string, unknown> : null;
   /**
    * `metadata.workflow_inputs`, accepted only if it is actually an object.
@@ -2367,24 +2378,50 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     // answered by LISA from the Company Brain (with approved memory), the workspace's CANONICAL
     // signal rows and its monitoring plans — no understanding call, no provider. Watch continues
     // below as a monitor request, so it is the same reviewable draft plan with the same role check.
-    const lisaTurn = actionSource === "signals_lisa" ? parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode) : null;
+    // ══ SHARED INTELLIGENCE + WHO ANSWERS (cross-agent synchronization) ══════════════════════
+    // One read of the recorded market intelligence (canonical signals, LISA scan history,
+    // monitoring plans) for whichever agent answers — in any conversation, new or old.
+    let intelMemo: Promise<WorkforceIntelligence> | null = null;
+    const loadIntel = () => (intelMemo ??= loadWorkforceIntelligence(admin as unknown as IntelDb, workspaceId, {
+      size: chatBrain.shared ? atlasBrainView(chatBrain.shared).company_size : null,
+    }).catch(() => ({ signals: [], scans: null, plans: null, has_fixtures: false })));
+    /** ORION reads the SAME recorded intelligence as LISA, independently of the conversation (not for small talk). */
+    const orionSharedIntel = (task: string) => task === "simple_chat" ? Promise.resolve(null) : loadIntel().then((i) =>
+      i.signals.length || (i.scans && i.scans.length) || (i.plans && i.plans.length) ? renderWorkforceIntelligence(i) : null);
+    const mayAddress = !actionSource && !isPreConfirmed &&
+      (!!normalizeAgent(requestedAgent) || /@?\b(lisa|atlas|lyra)\b|qualif|content (topic|idea|angle)|post (idea|topic)|topics? for/i.test(message));
+    const specialist: SpecialistRoute | null = mayAddress
+      ? routeSpecialist({ requested: requestedAgent, message, recordedCompanies: (await loadIntel()).signals.map((x) => x.company ?? "") })
+      : null;
+    const specialistMeta = (agent: string, extra: Record<string, unknown> = {}) => ({
+      agent, route: specialist?.reason ?? "panel", mode: "planning_only", executed: false, ...extra,
+    });
+
+    // ══ LISA · THE SIGNALS SPECIALIST (Signals page panel, or addressed) ═════════════════════
+    // A panel message carries { department: "lisa", lisa_mode }. Brief / Analyze / Ask are
+    // answered by LISA from the Company Brain (with approved memory) and the SHARED intelligence
+    // (canonical signals with fixture status and every scoring contribution, scan history, plans) —
+    // no understanding call, no provider. Watch continues below as a monitor request, so it is the
+    // same reviewable draft plan with the same role check.
+    const lisaTurn = actionSource === "signals_lisa"
+      ? parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode)
+      : specialist?.agent === "lisa"
+      ? (/\b(monitor|watch)\b[^.?!]*\bplan\b|\bcreate a monitoring\b/i.test(message) ? "watch"
+        : /\b(analy[sz]e|explain|evaluate|assess)\b/i.test(message) ? "analyze" : /\bbrief\b/i.test(message) ? "brief" : "ask")
+      : null;
     if (lisaTurn && lisaTurn !== "watch") {
-      const { data: sigRows } = await admin.from("signal_events")
-        .select("id, signal_type, verification_status, confidence, occurred_at, observed_at, source_url, subject_key, normalized_value")
-        .eq("workspace_id", workspaceId).eq("lifecycle_status", "active")
-        .order("observed_at", { ascending: false }).limit(20);
-      const plansRes = await admin.from("monitoring_plans").select("status, title, signal_categories")
-        .eq("workspace_id", workspaceId).limit(20);
-      const signals = (sigRows ?? []) as unknown as LisaSignalRow[];
+      const intel = await loadIntel();
+      const signals = [] as LisaSignalRow[];
       const ai = await generateText({
         onModelCall: fail.modelCalls?.sink,
         budget: fail.modelCalls,
         taskType: "pilot_chat",
         systemPrompt: lisaSystemPrompt({ mode: lisaTurn, workspaceContext: workspaceContextBlock, signals,
-          plans: plansRes.error ? null : (plansRes.data ?? []) as unknown as LisaPlanRow[] }),
+          plans: intel.plans === null ? null : intel.plans.map((p) => ({ status: p.status, title: p.title, signal_categories: [] })) as LisaPlanRow[],
+          intelligence: intel }),
         messages: [...priorTurns, { role: "user", content: message }],
         temperature: 0.4,
-        maxTokens: 900,
+        maxTokens: 1100,
         functionName: "pilot-chat-lisa",
         workspaceId,
         workforceTask: "complex_company_qa",
@@ -2394,11 +2431,73 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         conversation_id: conversationId, role: "assistant",
         content: ai.ok && ai.content?.trim() ? ai.content.trim() : CONVERSE_UNAVAILABLE,
         agent_slug: "lisa", model_used: actualModelUsed(),
-        metadata: { ...replyMeta(), department: "lisa", lisa: { mode: lisaTurn, signal_ids: signals.map((r) => r.id),
-          grounded: !!workspaceContextBlock, plans_available: !plansRes.error },
+        metadata: { ...replyMeta(), department: "lisa", lisa: { mode: lisaTurn, signal_ids: intel.signals.map((r) => r.id),
+          fixture_signal_ids: intel.signals.filter((r) => r.is_fixture).map((r) => r.id),
+          grounded: !!workspaceContextBlock, plans_available: intel.plans !== null },
+          ...(specialist ? { specialist: specialistMeta("lisa", { mode: lisaTurn }) } : {}),
           ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }) },
       }).select("*").single();
       return json({ type: "reply", conversation_id: conversationId, route: "lisa", message: saved });
+    }
+
+    // ══ ATLAS · QUALIFICATION PLANNING (addressed, or a qualification plan for a recorded company) ══
+    // ATLAS answers as itself from the SAME intelligence and its own Brain contract (atlasView):
+    // a deterministic qualification check (an unknown criterion stays unknown — the company is not
+    // qualified) and the canonical signal → ATLAS handoff (signal id + evidence), PLANNING ONLY.
+    // Sourcing requests keep the existing ATLAS mission flow (preview → Start → ATLAS V5).
+    if (specialist?.agent === "atlas" && !specialist.sourcing) {
+      const intel = await loadIntel();
+      const focus = focusSignal(intel, message) ?? (intel.signals.length === 1 ? intel.signals[0] : null);
+      const contract = chatBrain.shared ? atlasBrainView(chatBrain.shared) : null;
+      const assessment = focus ? assessQualification(focus, contract) : null;
+      let handoff = null as null | ReturnType<typeof planningHandoff>;
+      if (focus) {
+        const { data: row } = await admin.from("signal_events").select("*").eq("id", focus.id).eq("workspace_id", workspaceId).maybeSingle();
+        if (row) handoff = planningHandoff(row as CanonicalSignalRow, workspaceId, contract?.exclusions.industries ?? []);
+      }
+      const ai = await generateText({
+        onModelCall: fail.modelCalls?.sink, budget: fail.modelCalls, taskType: "pilot_chat",
+        systemPrompt: atlasPlanningPrompt({ contract, workspaceContext: workspaceContextBlock, intel, focus, assessment,
+          handoff: handoff && handoff.ok ? handoff.handoff : null, executionRequested: specialist.execution_requested }),
+        messages: [...priorTurns, { role: "user", content: message }],
+        temperature: 0.3, maxTokens: 1100, functionName: "pilot-chat-atlas-plan", workspaceId,
+        workforceTask: "complex_company_qa", terraLimiter: createTerraRunLimiter(),
+      });
+      const planText = ai.ok && ai.content?.trim() ? ai.content.trim() : CONVERSE_UNAVAILABLE;
+      const content = [specialistHeader("atlas", !!focus?.is_fixture), assessment ? renderAssessment(assessment) : "", planText].filter(Boolean).join("\n\n");
+      const { data: saved } = await admin.from("messages").insert({
+        conversation_id: conversationId, role: "assistant", content, agent_slug: "atlas", model_used: actualModelUsed(),
+        metadata: { ...replyMeta(), department: "atlas",
+          specialist: specialistMeta("atlas", { signal_id: focus?.id ?? null, fixture: !!focus?.is_fixture,
+            execution_requested: specialist.execution_requested }),
+          atlas: { mode: "planning_only", executed: false, assessment,
+            handoff: handoff && handoff.ok ? handoff.handoff : null,
+            handoff_refused: handoff && !handoff.ok ? { reason: handoff.reason, detail: handoff.detail } : null },
+          ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }) },
+      }).select("*").single();
+      return json({ type: "reply", conversation_id: conversationId, route: "atlas_plan", message: saved });
+    }
+
+    // ══ LYRA · CONTENT IDEAS (addressed, or content topics / ideas) ════════════════════════════
+    if (specialist?.agent === "lyra") {
+      const intel = await loadIntel();
+      const ai = await generateText({
+        onModelCall: fail.modelCalls?.sink, budget: fail.modelCalls, taskType: "pilot_chat",
+        systemPrompt: lyraContentPrompt({ view: chatBrain.shared ? lyraBrainView(chatBrain.shared) : null,
+          workspaceContext: workspaceContextBlock, intel, message }),
+        messages: [...priorTurns, { role: "user", content: message }],
+        temperature: 0.6, maxTokens: 1000, functionName: "pilot-chat-lyra-ideas", workspaceId,
+        workforceTask: "complex_company_qa", terraLimiter: createTerraRunLimiter(),
+      });
+      const ideasText = ai.ok && ai.content?.trim() ? ai.content.trim() : CONVERSE_UNAVAILABLE;
+      const { data: saved } = await admin.from("messages").insert({
+        conversation_id: conversationId, role: "assistant",
+        content: `${specialistHeader("lyra", intel.has_fixtures)}\n\n${ideasText}`, agent_slug: "lyra", model_used: actualModelUsed(),
+        metadata: { ...replyMeta(), department: "lyra",
+          specialist: specialistMeta("lyra", { signal_ids: intel.signals.map((x) => x.id), fixture_signal_ids: intel.signals.filter((x) => x.is_fixture).map((x) => x.id) }),
+          ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }) },
+      }).select("*").single();
+      return json({ type: "reply", conversation_id: conversationId, route: "lyra_ideas", message: saved });
     }
 
     const understood = await understandRequest(message, {
@@ -3171,6 +3270,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         const evidenceDigest = await orionEvidenceForTurn(admin as unknown as StoredEvidenceDb, { task: converseTask, workspaceId, userId, message });
         facts.push(...policyNoteFacts(turnRouting), ...(evidenceDigest ? digestFacts(evidenceDigest) : []));
         const parts = evidenceDigest ? subQuestions(message) : [];
+        const sharedIntel = await orionSharedIntel(converseTask);
         const ai = await generateText({
       onModelCall: fail.modelCalls?.sink,
       budget: fail.modelCalls,
@@ -3179,6 +3279,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             workspaceContext: workspaceContextBlock, facts,
             answerShape: evidenceDigest ? orionAnswerShapeFor(parts) : null,
             delegationEnabled: delegationEnabled(),
+            sharedIntelligence: sharedIntel,
           }),
           messages: [
             ...priorTurns,

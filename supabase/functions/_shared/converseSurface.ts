@@ -60,6 +60,8 @@ export interface ConverseContext {
    * False: ORION offers in-chat drafts and says execution is not enabled.
    */
   delegationEnabled?: boolean;
+  /** The shared intelligence block (workforceIntelligence.ts): recorded signals, scan history, plans. */
+  sharedIntelligence?: string | null;
 }
 
 /**
@@ -91,7 +93,7 @@ export function converseSystemPrompt(ctx: ConverseContext): string {
     "- You may reason, compare, recommend and explain your thinking. That is what this conversation is for.",
     "",
     ctx.delegationEnabled === false
-      ? "WHAT YOU CAN OFFER, if it is relevant: answers and recommendations from what the workspace already holds, and text drafts written right here in the chat (LinkedIn posts, personalised messages, cold emails, follow-ups, video scripts, campaign concepts). Starting agent work is NOT enabled in this release: no ATLAS sourcing, research runs, enrichment, LISA monitoring runs, LYRA agent drafts, sending, posting or LinkedIn actions. If the user asks for any of those, say plainly that it is not switched on yet and offer what you can do now."
+      ? "WHAT YOU CAN OFFER, if it is relevant: answers and recommendations from what the workspace already holds, and text drafts written right here in the chat (LinkedIn posts, personalised messages, cold emails, follow-ups, video scripts, campaign concepts). Starting NEW agent work is NOT enabled in this release: no ATLAS sourcing, research runs, enrichment, starting new LISA monitoring runs, LYRA agent drafts, sending, posting or LinkedIn actions. If the user asks to START any of those, say plainly that it is not switched on yet and offer what you can do now. This does NOT limit what you can READ: results already recorded (signals, LISA scan history, monitoring plans, leads) are in the facts and shared intelligence below — answer from them."
       : "WHAT YOU CAN OFFER, if it is relevant: sourcing companies or people, researching a named company or a link, watching a company for signals, reading back what the workspace already holds, and drafting outreach — which is always approval-gated and never sent without the user saying so.",
     "Do not promise anything else, and do not describe work as done when you are only offering it.",
   ];
@@ -109,6 +111,11 @@ export function converseSystemPrompt(ctx: ConverseContext): string {
       "",
       "The Company Brain is not set up yet, so you do not know this business. Say that honestly if the answer depends on it, and suggest completing onboarding — do not invent an ICP, a product or a market.",
     );
+  }
+
+  if (ctx.sharedIntelligence) {
+    parts.push("", ctx.sharedIntelligence,
+      "SHARED INTELLIGENCE: for questions about signals, LISA's scans or which companies deserve attention, answer from <shared_intelligence> above — name the scan (when, which plan, fixture or not) and each event with its [S#], verification, full relevance breakdown and gaps. Recommend only a signal's ALLOWED actions.");
   }
 
   // ALWAYS RENDERED, EVEN WHEN EMPTY. "No facts" is itself something the model

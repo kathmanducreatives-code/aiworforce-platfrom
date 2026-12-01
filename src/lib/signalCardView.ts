@@ -5,7 +5,7 @@
 // Canonical rows (signal_events) carry their provenance in `raw` (signalEventProjection.ts);
 // legacy rows show what they have and say what they lack. Nothing here invents a value.
 import type { FeedSignal } from "./signalFeedModel";
-import { recommendedSignalActions, type CanonicalSignalRow, type SignalAction } from "../../supabase/functions/_shared/signalHandoff";
+import { recommendedSignalActions, scoreContributions, type CanonicalSignalRow, type ScoreContribution, type SignalAction } from "../../supabase/functions/_shared/signalHandoff";
 
 export type SignalTab = "hiring" | "competitors" | "other";
 export type SignalCategoryFilter =
@@ -87,7 +87,8 @@ export interface SignalView {
   detectedAt: string | null;
   verification: { label: string; tone: "verified" | "caution" | "unknown" };
   confidence: string | null;
-  relevance: { band: string | null; reasons: string[] };
+  /** The SAME breakdown every agent receives (signalHandoff.scoreContributions): points and total. */
+  relevance: { band: string | null; reasons: string[]; score: number | null; contributions: ScoreContribution[]; total: number };
   excerpt: string | null;
   recommendedAction: string | null;
   /** A synthetic fixture row (fixture mode): never market evidence. */
@@ -127,7 +128,7 @@ export function signalView(s: FeedSignal): SignalView {
   const verification = level ? (VERIFICATION_TEXT[level] ?? { label: level.replace(/_/g, " "), tone: "unknown" as const })
     : s.store === "signal_events" ? { label: "Verification unknown", tone: "unknown" as const }
     : { label: "Legacy record · not verified", tone: "caution" as const };
-  const rel = (lisa?.relevance ?? {}) as { band?: unknown; reasons?: unknown; recommended_action?: unknown };
+  const rel = (lisa?.relevance ?? {}) as { band?: unknown; reasons?: unknown; recommended_action?: unknown; score?: unknown };
   const evidence = Array.isArray(lisa?.evidence) ? (lisa!.evidence as Array<Record<string, unknown>>) : [];
   const excerpt = str(evidence[0]?.excerpt) ?? str(raw.excerpt) ?? s.post_snippet ?? s.description;
   let host: string | null = null;
@@ -148,7 +149,12 @@ export function signalView(s: FeedSignal): SignalView {
     detectedAt: s.created_at,
     verification,
     confidence: str(raw.confidence) ?? (typeof s.competitor_confidence === "number" ? `${Math.round(s.competitor_confidence * 100)}%` : null),
-    relevance: { band: str(rel.band), reasons: Array.isArray(rel.reasons) ? (rel.reasons as unknown[]).filter((x): x is string => typeof x === "string") : s.matched_icp },
+    relevance: (() => {
+      const reasons = Array.isArray(rel.reasons) ? (rel.reasons as unknown[]).filter((x): x is string => typeof x === "string") : s.matched_icp;
+      const { contributions, other } = scoreContributions(reasons);
+      return { band: str(rel.band), reasons: other, score: typeof (rel as { score?: unknown }).score === "number" ? (rel as { score: number }).score : null,
+        contributions, total: contributions.reduce((a, x) => a + x.points, 0) };
+    })(),
     excerpt,
     recommendedAction: str(rel.recommended_action as unknown) ?? s.next_action ?? null,
     isFixture: (s.source ?? "").toLowerCase() === "fixture" || /\.example\.test\b/.test(s.source_url ?? ""),

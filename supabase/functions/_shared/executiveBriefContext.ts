@@ -22,6 +22,7 @@
 //   A FAILED READ IS REPORTED, NOT HIDDEN. It lands in `unavailable_sources`
 //   and the section is empty, so the brief can say what it could not see.
 
+import { isFixtureRow } from "./signalHandoff.ts";
 import { isStale } from "./lisa/verify.ts";
 import {
   brainCompanyName, brainCompetitors, brainDescription, brainICP, brainMissingFields, hasUsableBrain,
@@ -235,7 +236,7 @@ export async function collectExecutiveContext(
   })
     .catch(() => null);
   const signalQ = db.from("signal_events")
-    .select("id, account_id, lead_candidate_id, signal_type, signal_category, evidence_category, occurred_at, observed_at, confidence, freshness, verification_status, lifecycle_status, normalized_value, dedupe_key, source_url, created_at")
+    .select("id, account_id, lead_candidate_id, signal_type, signal_category, evidence_category, occurred_at, observed_at, confidence, freshness, verification_status, lifecycle_status, normalized_value, dedupe_key, source_url, provider, created_at")
     .eq("workspace_id", workspaceId).eq("lifecycle_status", "active").gte("created_at", since)
     .order("created_at", { ascending: false }).limit(BRIEF_LIMITS.signals);
   const leadQ = db.from("lead_candidates")
@@ -365,8 +366,14 @@ export async function collectExecutiveContext(
       influence(`Goal: ${clip(goal, 80)}`, "Company Brain goals", "ranked higher", `signal_events:${id}`);
     }
     const rel = obj(lisa.relevance);
+    // Fixture mode: synthetic test data. Kept in the brief (it is what the workspace recorded) but
+    // labelled in the title itself, so no renderer can drop it, and never elevated.
+    const synthetic = isFixtureRow({ id, workspace_id: workspaceId, signal_type: type, provider: s(r.provider),
+      source_url: s(r.source_url), normalized_value: nv });
+    if (synthetic) { lisaElevatable = false; reasons.push("SYNTHETIC test fixture — not market evidence"); }
     signals.push({
-      kind: "signal", table: "signal_events", id, title,
+      kind: "signal", table: "signal_events", id, title: synthetic ? `[TEST FIXTURE] ${title}` : title,
+      ...(synthetic ? { synthetic: true } : {}),
       occurred_at: when, route: "/signals",
       detail: clip(s(nv.description) ?? s(lisa.description), 160) ?? typeLabel,
       account_id: accountId, account_name: name, score: clamp(score), reasons,

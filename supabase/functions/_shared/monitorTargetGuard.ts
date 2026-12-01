@@ -41,3 +41,14 @@ export function planTargetProblem(plan: {
   return null;
 }
 
+
+/** Case- and spacing-insensitive de-duplication that keeps the first spelling ("Consumer retail" = "consumer  retail"). */
+export function uniqueTerms(xs: readonly string[]): string[] {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const x of xs) {
+    const k = normTerm(String(x ?? ""));
+    if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(String(x).trim());
+  }
+  return out;
+}

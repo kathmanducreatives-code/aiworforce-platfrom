@@ -103,11 +103,14 @@ function signalItem(r: Row, ws: string, now: Date): EvidenceItem {
   const title = s(lisa.title) ?? s(nv.title) ?? s(r.signal_type) ?? "signal";
   const desc = s(lisa.description) ?? s(nv.description);
   const conf = s(ver.confidence) ?? s(r.confidence);
+  // Fixture mode (provider "fixture", *.example.test sources): synthetic, never market evidence.
+  const synthetic = s(r.provider) === "fixture" || /\.example\.test\b/i.test(url ?? "");
   return {
     id: `lisa_signal:${r.id}`, workspace_id: ws, source_type: "lisa_signal",
     source_url: url, published_at: published, retrieved_at: retrieved,
     subject: { name: s(company.name) ?? s(nv.company_name) ?? s(r.subject_key), domain: s(company.domain) ?? domainOf(url) },
-    content: desc ? `${title} — ${desc}` : title,
+    content: `${synthetic ? "TEST FIXTURE (synthetic, not market evidence): " : ""}${desc ? `${title} — ${desc}` : title}`,
+    ...(synthetic ? { synthetic: true } : {}),
     verification: applyFreshness(cls, "lisa_signal", { published_at: published, retrieved_at: retrieved }, now),
     confidence: conf === "high" || conf === "low" ? conf : "medium",
     permissions: { scope: "workspace", workspace_id: ws },
@@ -171,7 +174,7 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
 
   try {
     const { data, error } = await db.from("signal_events")
-      .select("id, signal_type, lifecycle_status, verification_status, confidence, occurred_at, observed_at, source_url, subject_key, normalized_value")
+      .select("id, signal_type, lifecycle_status, verification_status, confidence, occurred_at, observed_at, source_url, subject_key, provider, normalized_value")
       .eq("workspace_id", i.workspaceId).order("observed_at", { ascending: false }).limit(100);
     if (!error) {
       const rows = (data ?? []) as Row[];

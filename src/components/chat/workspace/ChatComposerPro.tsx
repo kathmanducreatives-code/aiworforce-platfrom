@@ -256,6 +256,9 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     else if (view.kind === 'agent') agentSlug = view.slug;
     else if (view.kind === 'channel') agentSlug = CHANNEL_DEFAULT_AGENT[view.dept];
     else agentSlug = 'scout';
+    // Sent to pilot-chat only when the user CHOSE the agent; an ordinary thread is routed by the
+    // server (it used to be computed here and never sent, so ATLAS/LYRA requests reached ORION).
+    const addressedAgent = mentioned ? mentioned.id : department ? department : view.kind === 'agent' ? view.slug : undefined;
 
     // Card actions MUST carry their origin conversation_id. Never fall back to
     // the active view (which may have changed) and never silently create a
@@ -293,6 +296,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
         metadata: opts?.metadata,
         action_source: opts?.actionSource ?? undefined,
         ...(opts?.pageEntry ? { entry: 'page' as const } : {}),
+        ...(addressedAgent ? { agent: addressedAgent } : {}),
       });
       const newConvId = result?.conversation_id;
       // The composer names whoever ANSWERED (LISA, ORION…), not the agent it guessed before sending.

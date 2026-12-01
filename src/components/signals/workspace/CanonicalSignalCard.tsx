@@ -87,6 +87,15 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
       {open && (
         <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-3 text-[12.5px] text-foreground/80" data-testid="signal-detail">
           {v.excerpt && <p><span className="text-muted-foreground">Evidence: </span>“{v.excerpt}”</p>}
+          {v.relevance.contributions.length > 0 && (
+            <div data-testid="relevance-breakdown">
+              <p className="text-muted-foreground">Relevance score {v.relevance.score ?? v.relevance.total}{v.relevance.band ? ` (${v.relevance.band})` : ''}:</p>
+              <ul className="list-disc pl-5">
+                {v.relevance.contributions.map((c) => <li key={c.label}>{c.label} <span className="font-mono">{c.points >= 0 ? '+' : '−'}{Math.abs(c.points)}</span></li>)}
+                <li className="list-none -ml-5 text-muted-foreground">Total <span className="font-mono">{v.relevance.total}</span></li>
+              </ul>
+            </div>
+          )}
           {v.relevance.reasons.length > 0 && (
             <ul className="list-disc pl-5">{v.relevance.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
           )}

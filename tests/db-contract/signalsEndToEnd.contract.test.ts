@@ -218,3 +218,39 @@ Deno.test("Signals E2E 17: with no provider and no fixture mode, nothing runs an
   assertEquals((await sql`select count(*)::int n from public.lisa_scan_runs where workspace_id = ${t.ws}`)[0].n, 0, "no run was even claimed");
   assertEquals((await sql`select count(*)::int n from public.signal_events where workspace_id = ${t.ws}`)[0].n, 0);
 });
+
+// ── Cross-agent intelligence on the REAL stored event (2026-12-01) ─────────────────────────
+import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb } from "../../supabase/functions/_shared/workforceIntelligence.ts";
+
+Deno.test("Shared intelligence: the real fixture run's event reaches every agent with fixture status, full scoring and the scan; another workspace sees nothing", opts, async () => {
+  const t = await team(PROFILE);
+  const other = await team(PROFILE);
+  const e = env(t.ws);
+  const draft = await draftFromChat(t.ws, t.editor.id);
+  const editorDb = await as("authenticated", t.editor.id);
+  await editorDb.rpc("monitoring_plan_decide", { p_plan_id: draft.id, p_decision: "approve" });
+  const run = await lisa({ action: "run_plan", workspace_id: t.ws, plan_id: draft.id, request_id: "x-intel-0001" }, t.editor.id, t.editor.session, e);
+  assertEquals(run.status, 200, JSON.stringify(run.body));
+
+  const svc = await as("service_role");
+  const intel = await loadWorkforceIntelligence(svc as unknown as IntelDb, t.ws, { size: { min: 50, max: 1000 } });
+  const exp = intel.signals.find((s) => s.kind === "expansion")!;
+  assert(exp, "the expansion event is retrieved");
+  assertEquals(exp.is_fixture, true);
+  assert(exp.relevance.contributions.length >= 3, JSON.stringify(exp.relevance));
+  assertEquals(exp.relevance.contributions_total, exp.relevance.contributions.reduce((a, c) => a + c.points, 0));
+  assert(exp.qualification_gaps.some((g) => /employee count unknown/.test(g)));
+  assert(exp.prohibited_actions.includes("present it as real market evidence"));
+  assert(intel.scans && intel.scans.length >= 1 && intel.scans[0].credits === 0 && intel.scans[0].fixture, JSON.stringify(intel.scans));
+  assertEquals(intel.scans![0].plan_id, draft.id);
+  const block = renderWorkforceIntelligence(intel);
+  assert(block.includes(exp.id) && block.includes("TEST FIXTURE") && block.includes("one-time run of plan"));
+
+  // 12. An unauthorized workspace cannot see it: through RLS as another workspace's owner, and the
+  // service read scoped to the other workspace returns nothing of this one.
+  const outsider = await as("authenticated", other.owner.id);
+  const leaked = await loadWorkforceIntelligence(outsider as unknown as IntelDb, t.ws);
+  assertEquals([leaked.signals.length, (leaked.scans ?? []).length], [0, 0]);
+  const scoped = await loadWorkforceIntelligence(svc as unknown as IntelDb, other.ws);
+  assertFalse(scoped.signals.some((s) => s.id === exp.id));
+});

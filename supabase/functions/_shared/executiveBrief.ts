@@ -62,6 +62,8 @@ export interface ExecItem extends EvidenceRef {
    * state verification, lifecycle, Brain influence and the next step; it never
    * elevates an item whose `elevatable` is false.
    */
+  /** A SYNTHETIC fixture-mode signal: shown in the brief, labelled, never elevated as market evidence. */
+  synthetic?: boolean;
   lisa?: {
     verification: string; independent_sources: number; lifecycle: string; elevatable: boolean;
     why_now: string | null; why_it_matters: string | null; suggested_action: string | null;

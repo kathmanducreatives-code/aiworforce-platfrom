@@ -52,6 +52,8 @@ export interface EvidenceItem {
   permissions: { scope: "workspace"; workspace_id: string };
   /** The record this came from, for audit. */
   provenance: { table: string; record_id: string };
+  /** SYNTHETIC test fixture (fixture-mode signal): never market evidence, whatever its class. */
+  synthetic?: boolean;
 }
 
 const DAY = 86_400_000;

@@ -29,6 +29,7 @@
 // again, so a misconfigured client or join can never contribute another
 // workspace's row. Reads only; $0; no provider is reachable from here.
 
+import { isFixtureRow } from "./signalHandoff.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
 
 export const ORION_WORKSPACE_FACTS_VERSION = "orion-workspace-facts-v1" as const;
@@ -110,7 +111,9 @@ export function renderSignalTable(rows: readonly Row[], total: number, now: Date
     const url = s(r.source_url) ?? s(lisa.source_url);
     const level = s(o2(lisa.verification).level);
     const title = s(lisa.title) ?? s(nv.title);
-    return `  [S${n + 1}] ${s(r.signal_type) ?? "unknown type"} · ${who}` +
+    const fixture = isFixtureRow({ id: String(r.id ?? ""), workspace_id: "", signal_type: String(r.signal_type ?? ""),
+      provider: s(r.provider), source_url: url, normalized_value: nv });
+    return `  [S${n + 1}] ${fixture ? "TEST FIXTURE (synthetic, not market evidence) · " : ""}${s(r.signal_type) ?? "unknown type"} · ${who}` +
       ` · observed ${obs ? `${obs.slice(0, 10)} (${obsAge} day${obsAge === 1 ? "" : "s"} ago)` : "not recorded"}` +
       ` · event date: ${ev ? ev.slice(0, 10) : "not recorded"}` +
       ` · source URL: ${url ?? "not stored"}` +
@@ -313,7 +316,7 @@ export async function loadWorkspaceFacts(db: FactsDb, i: { workspaceId: string; 
     readAll(db, "accounts", "id, workspace_id, name, domain, stage, industry, location, employee_count, created_at", ws),
     readAll(db, "lead_candidates", "id, workspace_id, account_id, contact_id, status, fit_score, next_action", ws),
     readAll(db, "contacts", "id, workspace_id, account_id", ws),
-    readAll(db, "signal_events", "id, workspace_id, signal_type, observed_at, occurred_at, subject_key, source_url, verification_status, lifecycle_status, normalized_value", ws),
+    readAll(db, "signal_events", "id, workspace_id, signal_type, observed_at, occurred_at, subject_key, source_url, provider, verification_status, lifecycle_status, normalized_value", ws),
     readAll(db, "monitoring_subjects", "id, workspace_id, enabled", ws),
   ]);
   const totals = computeTotals({ accounts, leads, contacts, signals, monitoring, now });

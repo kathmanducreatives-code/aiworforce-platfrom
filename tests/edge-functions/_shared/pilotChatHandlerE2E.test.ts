@@ -221,8 +221,9 @@ Deno.test("14. converse answers with the conversation in front of it", () => {
   // conversation — and the reply contradicted the turn immediately above it.
   const i = BLOCK.indexOf('brainRoute.kind === "converse"');
   assert(i > 0);
-  const surface = BLOCK.slice(i, i + 2000);
-  assert(surface.includes("...priorTurns"),
+  // The converse MODEL CALL (up to its functionName), not a fixed character window.
+  const surface = BLOCK.slice(i, BLOCK.indexOf('functionName: "pilot-chat-converse"', i));
+  assert(surface.length > 0 && surface.includes("...priorTurns"),
     "the conversational answer must see the turns understanding saw");
 });
 

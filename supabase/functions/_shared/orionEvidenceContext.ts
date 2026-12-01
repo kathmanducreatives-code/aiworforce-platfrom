@@ -250,7 +250,7 @@ export function buildOrionEvidenceDigest(i: {
     const ageDays = ageInDays(e.published_at ?? e.retrieved_at, i.now);
     const historical = isHiring(e) && ageDays != null && ageDays > HIRING_CURRENT_DAYS;
     facts.push(workspaceFact(
-      `[E${n + 1}] ${who} (${SOURCE_KIND[e.source_type] ?? e.source_type}): ${e.content.slice(0, 200)} — ${EVIDENCE_CLASS[e.verification]}; ` +
+      `[E${n + 1}] ${who} (${SOURCE_KIND[e.source_type] ?? e.source_type}): ${e.content.slice(0, 200)} — ${e.synthetic ? "SYNTHETIC TEST FIXTURE — not market evidence (its verification is within the fixture only)" : EVIDENCE_CLASS[e.verification]}; ` +
         `${dateLabel(e, i.now)}; source ${src}` +
         (historical ? (e.source_type === "lead"
           ? `. HISTORICAL: this lead was saved ${ageDays} days ago and the hiring is at least that old; not proof the role is open today`

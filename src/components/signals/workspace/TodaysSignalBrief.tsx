@@ -20,7 +20,7 @@ export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview
   // Never claim monitoring that is not happening: only an ACTIVE plan is monitoring.
   const monitoringLine = activeMonitoring && activeMonitoring > 0
     ? `${agentName} is monitoring ${activeMonitoring} active ${activeMonitoring === 1 ? 'plan' : 'plans'}.`
-    : 'Monitoring is not active — results appear when you run a scan or activate a monitoring plan.';
+    : 'Monitoring is not active — results appear when an approved plan is run once, or a recurring plan is activated.';
   return (
     <section
       aria-label="Today's signal brief"

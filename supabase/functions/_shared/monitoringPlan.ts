@@ -17,7 +17,7 @@ import type { RequestPart, RequestV1 } from "./requestV1.ts";
 import type { RadarTargeting } from "./radarScanPlanner.ts";
 import { priceFor } from "./creditPricing.ts";
 import { MAX_SEARCHES_PER_SCAN } from "./signalScanBudget.ts";
-import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap } from "./monitorTargetGuard.ts";
+import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap, uniqueTerms } from "./monitorTargetGuard.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
 
 export const MONITORING_PLAN_VERSION = "monitoring-plan-v1" as const;
@@ -170,11 +170,13 @@ export function buildMonitoringPlan(input: {
     provider_calls_before_approval: 0 as const,
     respects_exclusions: [...(targeting?.excluded_industries ?? [])] as string[],
     evidence_requirements: [...(targeting?.evidence_requirements ?? ["source_url", "event_date"])],
-    execution: "Nothing runs until an owner, admin or editor approves AND activates this plan. Activation is the only step that starts monitoring.",
+    execution: frequency === "once"
+      ? "Nothing runs until an owner, admin or editor approves this plan and presses Run once (a single scan). It never repeats on its own."
+      : `Nothing runs until an owner, admin or editor approves this plan. Run once tries it; Activate starts ${frequency} monitoring, and is the only step that does.`,
   };
 
   const said = requestTargeting(part, targeting);
-  constraints.respects_exclusions = [...new Set([...constraints.respects_exclusions, ...said.excluded])];
+  constraints.respects_exclusions = uniqueTerms([...constraints.respects_exclusions, ...said.excluded]);
   const excludedAll = constraints.respects_exclusions;
 
   // A named company only with a real identity, and never an industry (target or excluded).
@@ -193,7 +195,7 @@ export function buildMonitoringPlan(input: {
   }
   // ICP-wide: the Brain's targeting is the market; industries, regions and size the request states
   // narrow it (several industries are still ONE ICP-wide plan, never a named-company watch).
-  const tIndustries = said.industries.length ? [...new Set(said.industries)] : [...(targeting?.industries ?? [])];
+  const tIndustries = uniqueTerms(said.industries.length ? said.industries : [...(targeting?.industries ?? [])]);
   const tLocations = said.locations.length ? said.locations : [...(targeting?.locations ?? [])];
   if (!tIndustries.length && !tLocations.length) return { ok: false, refusal: "no_target" };
   if (tIndustries.some((i) => excludedAll.some((e) => termsOverlap(i, e)))) return { ok: false, refusal: "target_excluded" };
@@ -237,7 +239,7 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
       ? "Review it on the Signals page: **Approve**, then **Run once** for a single scan (owner, admin or editor). Recurring monitoring is not needed for this plan. Nothing runs before that."
       : `Review it on the Signals page: **Approve**, then **Run once** to try it, or **Activate** to start ${p.frequency} monitoring (owner, admin or editor). Nothing runs before that.`,
   ];
-  if (p.sources.some((s) => !s.ready)) lines.push("", "Some sources are not configured yet, so activation would not collect those categories until they are.");
+  if (p.sources.some((s) => !s.ready)) lines.push("", `Some sources are not configured yet, so ${p.frequency === "once" ? "a run" : "a run or activated monitoring"} would not collect those categories until they are.`);
   return lines.join("\n");
 }
 

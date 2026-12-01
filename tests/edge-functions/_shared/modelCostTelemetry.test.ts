@@ -29,8 +29,7 @@ import { gptStructured } from "../../../supabase/functions/_shared/gptProvider.t
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   MODEL_PRICES, canonicalModelId, readModelUsage, priceModelCall,
-  buildModelTelemetry, summarizeModelSpend,
-} from "../../../supabase/functions/_shared/modelCostModel.ts";
+  buildModelTelemetry, summarizeModelSpend, priceExpired } from "../../../supabase/functions/_shared/modelCostModel.ts";
 
 // ═══ 1. THE ID IS NORMALISED BEFORE IT IS PRICED ═══════════════════════════
 
@@ -125,10 +124,14 @@ Deno.test("8. an unpriced model is UNKNOWN, never free", () => {
 Deno.test("9. a model call is NEVER provider_reported", () => {
   // OpenAI returns counts, not a charge. The counts are theirs, the prices are
   // ours, and `event_priced` says exactly that.
+  // A promotional entry EXPIRES by design (modelCostModel.ts: gpt-5.6-sol, valid_until 2026-11-30)
+  // and then prices as `unknown` until a person records the new rate — so this holds for every
+  // entry that is current, and an expired one must be `unknown`, never a stale price.
   for (const m of Object.keys(MODEL_PRICES)) {
     const c = priceModelCall({
       model: m, usage: { input_tokens: 100, cached_input_tokens: 0, output_tokens: 10 },
     });
+    if (priceExpired(MODEL_PRICES[m], new Date())) { assertEquals(c.source, "unknown"); continue; }
     assertEquals(c.source, "event_priced");
     assertEquals(c.actual_usd, null, "and actual_cost_usd stays null, as the database requires");
   }

@@ -116,3 +116,24 @@ Deno.test("The composer addresses the panel's department agent and then names wh
   const lisa = await Deno.readTextFile(new URL("../../src/components/signals/workspace/LisaCopilot.tsx", import.meta.url));
   assertStringIncludes(lisa, "department: 'lisa'");
 });
+
+// ── Cross-agent sync (2026-12-01): card and agents show the SAME scoring; list refresh; composer ──
+import { KESTREL_ROW } from "../edge-functions/_helpers/kestrelFixture.ts";
+import { signalBrief } from "../../supabase/functions/_shared/signalHandoff.ts";
+Deno.test("The Signals card shows the same five contributions and total the agents receive", () => {
+  const card = viewOf(normalizeSignalEventRow(KESTREL_ROW as never));
+  const agent = signalBrief(KESTREL_ROW as never);
+  assertEquals(card.relevance.contributions, agent.relevance.contributions);
+  assertEquals([card.relevance.total, card.relevance.score], [80, 80]);
+  assertEquals(card.relevance.contributions.length, 5);
+  assertEquals(card.isFixture, true);
+});
+Deno.test("After a successful Run once the signal list and plans refresh; the composer sends only an explicitly chosen agent", async () => {
+  const page = await Deno.readTextFile(new URL("../../src/pages/Signals.tsx", import.meta.url));
+  assertStringIncludes(page, "onRunComplete={() => { void refreshFeed(); void monitoring.refresh(); }}");
+  const panel = await Deno.readTextFile(new URL("../../src/components/signals/workspace/MonitoringPlansPanel.tsx", import.meta.url));
+  assertStringIncludes(panel, "onRunComplete?.();");
+  const composer = await Deno.readTextFile(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
+  assertStringIncludes(composer, "const addressedAgent = mentioned ? mentioned.id : department ? department : view.kind === 'agent' ? view.slug : undefined;");
+  assertStringIncludes(composer, "...(addressedAgent ? { agent: addressedAgent } : {}),");
+});

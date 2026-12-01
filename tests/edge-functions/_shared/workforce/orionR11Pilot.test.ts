@@ -61,7 +61,10 @@ Deno.test("the draft prompt forbids invented claims, prior relationships and inv
 Deno.test("converse prompt: with delegation off ORION offers drafts and says execution is not enabled", () => {
   const p = converseSystemPrompt({ workspaceContext: "profile", facts: [], delegationEnabled: false });
   assertStringIncludes(p, "text drafts written right here in the chat");
-  assertStringIncludes(p, "Starting agent work is NOT enabled in this release");
+  assertStringIncludes(p, "Starting NEW agent work is NOT enabled in this release");
+  // 2026-12-01: "not enabled" is about STARTING work; recorded results stay readable (ORION used to
+  // answer "LISA monitoring runs are not switched on" to a question about a completed scan).
+  assertStringIncludes(p, "This does NOT limit what you can READ");
   // Unchanged when the flag is not passed.
   assertFalse(converseSystemPrompt({ workspaceContext: "profile", facts: [] }).includes("NOT enabled in this release"));
 });

@@ -36,7 +36,7 @@ const MODES: { id: Mode; label: string; icon: typeof Radar; does: string; prompt
   },
   {
     id: 'watch', label: 'Watch', icon: Eye,
-    does: 'Drafts a monitoring plan from your Company Brain. Nothing runs until an owner, admin or editor approves and activates it.',
+    does: 'Drafts a monitoring plan from your Company Brain. Nothing runs until an owner, admin or editor approves it and presses Run once; recurring monitoring is a separate, explicit Activate.',
     prompts: [
       'Watch for US manufacturers and distributors that are expanding',
       'Watch for companies in our ICP hiring Account Executives',

@@ -4,6 +4,7 @@
 // generates queries that violate disqualifiers (those go in negative_terms), never
 // exceeds caps, and attaches a Brain-derived reason to every source.
 
+import { uniqueTerms } from "./monitorTargetGuard.ts";
 import type { CompanyBrainContext } from "./companyBrainCompiler.ts";
 import { effectiveIndustryExclusions } from "./brainIndustryExclusions.ts";
 
@@ -86,7 +87,7 @@ export function radarTargeting(brain: CompanyBrainContext): RadarTargeting {
       reject_if: [...brain.qualification_rules.reject_if],
       manual_review_if: [...brain.qualification_rules.manual_review_if],
     },
-    excluded_industries: [...brain.disqualifiers.industries_explicit],
+    excluded_industries: uniqueTerms(brain.disqualifiers.industries_explicit),
     evidence_requirements: uniq(["source_url", "event_date", ...brain.qualification_rules.required_evidence]),
   };
 }

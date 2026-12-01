@@ -275,9 +275,11 @@ Deno.test("LISA Brief with zero signals: LISA answers from the Brain, says nothi
 Deno.test("LISA Analyze with a canonical [TEST FIXTURE] signal: the row is cited as [S1] with its provenance", async () => {
   const { lisa } = await lisaTurn("Analyse the strongest recorded signal", "analyze", { signal_events: [canonicalRow] });
   assertStringIncludes(lisa!.system, "TASK (analyze)");
-  assertStringIncludes(lisa!.system, "[S1] [TEST FIXTURE] Kestrel Fabrication: [TEST FIXTURE] opens a second plant");
-  assertStringIncludes(lisa!.system, "verification corroborated");
-  assertStringIncludes(lisa!.system, "source https://news.example.test/expansion");
+  // Shared serializer (2026-12-01): the fixture is labelled as such, with provenance and actions.
+  assertStringIncludes(lisa!.system, "[S1] TEST FIXTURE (synthetic — not market evidence) · [TEST FIXTURE] Kestrel Fabrication: [TEST FIXTURE] opens a second plant");
+  assertStringIncludes(lisa!.system, "verification: corroborated");
+  assertStringIncludes(lisa!.system, "sources https://news.example.test/expansion");
+  assertStringIncludes(lisa!.system, "prohibited: present it as real market evidence");
 });
 Deno.test("LISA Watch: a monitoring DRAFT from the Brain — nothing enabled, LISA attributed", async () => {
   const { out, tables } = await lisaTurn("Watch for US manufacturers and distributors that are expanding", "watch", {},

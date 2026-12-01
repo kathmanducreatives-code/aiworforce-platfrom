@@ -141,3 +141,23 @@ Deno.test("Fixture mode: the reply says 0 credits are charged; a one-time plan p
   assert(real.ok);
   assertStringIncludes(renderMonitoringPlan(real.plan), "credits) per scan");
 });
+
+// ── 2026-12-01: case-insensitive exclusions; one-time plans never talk about activation ─────────
+import { uniqueTerms } from "../../../../supabase/functions/_shared/monitorTargetGuard.ts";
+Deno.test("Exclusions are de-duplicated case- and spacing-insensitively (first spelling kept)", () => {
+  assertEquals(uniqueTerms(["Consumer retail", "consumer retail", "Consumer  Retail", "Cryptocurrency", "cryptocurrency"]), ["Consumer retail", "Cryptocurrency"]);
+  const p = buildMonitoringPlan({ request: req([{ id: "p1", objective: "monitor", subject: { entity: "market", references: [],
+    filters: [{ field: "industry", op: "not", value: ["consumer retail", "CRYPTOCURRENCY"] }] }, requirements: REQS, output: {} }]),
+    message: PROMPT, targeting: TARGETING, readiness: R });
+  assert(p.ok);
+  assertEquals(p.plan.constraints.respects_exclusions, ["Consumer retail", "Cryptocurrency"]);
+});
+Deno.test("A one-time plan's stored and rendered text never asks for recurring activation", () => {
+  const p = buildMonitoringPlan({ request: req([{ id: "p1", objective: "monitor", subject: { entity: "market", references: [], filters: [] }, requirements: REQS, output: {} }]),
+    message: PROMPT, targeting: TARGETING, readiness: { ...R, jobs: false } });
+  assert(p.ok);
+  assertEquals(p.plan.frequency, "once");
+  const text = `${renderMonitoringPlan(p.plan)}\n${p.plan.constraints.execution}`;
+  assertFalse(/activat/i.test(text), text);
+  assertStringIncludes(p.plan.constraints.execution, "Run once");
+});

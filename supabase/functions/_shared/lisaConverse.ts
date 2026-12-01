@@ -12,6 +12,9 @@
 // (`signal_events`, newest first) and the monitoring plans. LISA never claims to have collected,
 // verified or monitored anything that is not in those rows. PURE.
 
+import { FIXTURE_RULES, renderSignalBriefs, signalBrief, type CanonicalSignalRow } from "./signalHandoff.ts";
+import { renderWorkforceIntelligence, type WorkforceIntelligence } from "./workforceIntelligence.ts";
+
 export const LISA_MODES = ["brief", "watch", "analyze", "ask"] as const;
 export type LisaMode = typeof LISA_MODES[number];
 export const parseLisaMode = (v: unknown): LisaMode =>
@@ -31,22 +34,19 @@ export interface LisaSignalRow {
 }
 export interface LisaPlanRow { status: string; title: string; signal_categories: string[] }
 
-const lisaOf = (r: LisaSignalRow) => ((r.normalized_value ?? {}) as { lisa?: Record<string, unknown> }).lisa ?? {};
-/** One line per signal, citable as [S1]…; only what the row holds. */
+/**
+ * The recorded signals as citable text ([S1]…), via the SHARED serializer (signalHandoff.ts):
+ * fixture status, provenance, verification, EVERY scoring contribution, gaps and allowed /
+ * prohibited actions. (It used to carry the band and the first two reasons only.)
+ */
 export function signalFacts(rows: readonly LisaSignalRow[]): string[] {
-  return rows.map((r, i) => {
-    const l = lisaOf(r) as { company?: { name?: string; domain?: string }; title?: string; relevance?: { band?: string; reasons?: string[] }; verification?: { level?: string } };
-    const who = l.company?.name ?? r.subject_key ?? "unknown company";
-    const what = l.title ?? r.signal_type.replace(/_/g, " ");
-    const verified = l.verification?.level ?? r.verification_status ?? "unverified";
-    const rel = l.relevance?.band ? `; relevance ${l.relevance.band}${l.relevance.reasons?.length ? ` (${l.relevance.reasons.slice(0, 2).join("; ")})` : ""}` : "";
-    return `[S${i + 1}] ${who}: ${what} — type ${r.signal_type}; event ${r.occurred_at ?? "date unknown"}; detected ${r.observed_at ?? "?"}; verification ${verified}; confidence ${r.confidence ?? "?"}${rel}; source ${r.source_url ?? "none"}`;
-  });
+  const block = renderSignalBriefs(rows.map((r) => signalBrief({ workspace_id: "", ...r } as unknown as CanonicalSignalRow)));
+  return block.split("\n").filter((l) => !l.startsWith("<"));
 }
 
 const MODE_TASK: Record<Exclude<LisaMode, "watch">, string> = {
   brief: "Give a short brief of the RECORDED signals below: what matters most and why, against the Company Brain. If there are none, say plainly that no signals are recorded yet, then recommend the 3 buying signals worth watching for this business and why (from its goals, target customers and declared buying signals).",
-  analyze: "Analyse the signals the user points at (or the strongest recorded ones): is the evidence verified, how relevant is it to the Company Brain's target market, what is missing, and one recommended next action (review it, ask ATLAS to research the company, suggest a content topic, or include it in ORION's brief). If there are no recorded signals, say so and explain what LISA would need to analyse.",
+  analyze: "Analyse the signals the user points at (or the strongest recorded ones): is the evidence verified, how relevant is it to the Company Brain's target market — explain EVERY scoring contribution listed and the total, not a selection — what is missing (the qualification gaps), and one recommended next action from that signal's ALLOWED actions. If there are no recorded signals, say so and explain what LISA would need to analyse.",
   ask: "Answer the question as LISA, the Signals specialist, using only the context below. Strategy questions (what to watch, which signals matter) are answered from the Company Brain even when no signals are recorded.",
 };
 
@@ -55,9 +55,12 @@ export function lisaSystemPrompt(i: {
   workspaceContext: string | null;
   signals: readonly LisaSignalRow[];
   plans: readonly LisaPlanRow[] | null;
+  /** The shared intelligence (signals + scan history + plans). Preferred over `signals` when given. */
+  intelligence?: WorkforceIntelligence | null;
 }): string {
   const active = (i.plans ?? []).filter((p) => p.status === "active");
-  const facts = signalFacts(i.signals);
+  const briefs = i.intelligence ? i.intelligence.signals : i.signals.map((r) => signalBrief({ workspace_id: "", ...r } as unknown as CanonicalSignalRow));
+  const hasFixtures = briefs.some((b) => b.is_fixture);
   return [
     "You are LISA, the Signals and market-intelligence specialist of an AI workforce (ORION coordinates; ATLAS finds and qualifies companies; LYRA writes content). You are talking with the owner of this workspace on the Signals page.",
     "",
@@ -68,11 +71,13 @@ export function lisaSystemPrompt(i: {
     "- Never claim you collected, verified, scanned or monitored anything that is not in the recorded signals. Nothing was fetched for this answer.",
     "- A signal is verified only if its row says so. Never present an unverified or AI-generated claim as market evidence.",
     `- Monitoring: ${i.plans === null ? "monitoring plans are not enabled on this project — nothing is being monitored." : active.length ? `${active.length} active monitoring plan(s): ${active.map((p) => p.title).join("; ")}.` : "no monitoring plan is active, so nothing is being monitored right now. Say so if it matters."}`,
-    "- Recommend actions only (review, research with ATLAS, a content idea, include in ORION's brief). Never send outreach or start work.",
+    "- Recommend actions only, and only from a signal's ALLOWED actions (review, research with ATLAS, a content idea, include in ORION's brief). Never one of its PROHIBITED actions. Never send outreach or start work.",
+    "- When you explain a relevance score, list every contribution with its points and the total, as recorded.",
+    ...(hasFixtures ? ["", FIXTURE_RULES] : []),
     "- Plain, specific, no emojis. Use short paragraphs or bullets.",
     "",
     i.workspaceContext ? `<company_brain>\n${i.workspaceContext}\n</company_brain>` : "The Company Brain is not set up, so relevance to this business cannot be judged. Say so.",
     "",
-    facts.length ? `<recorded_signals count="${facts.length}">\n${facts.join("\n")}\n</recorded_signals>` : "<recorded_signals count=\"0\">No signals are recorded for this workspace.</recorded_signals>",
+    i.intelligence ? renderWorkforceIntelligence(i.intelligence) : renderSignalBriefs(briefs),
   ].join("\n");
 }

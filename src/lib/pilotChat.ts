@@ -24,6 +24,12 @@ export interface PilotChatInput {
    */
   entry?: 'page' | 'card';
   /**
+   * The agent the user explicitly ADDRESSED (an @mention, a department panel, an agent's own page):
+   * lisa | atlas | lyra | orion. pilot-chat routes the turn to that specialist; it never changes
+   * what is executed or paid (specialist turns are planning-only).
+   */
+  agent?: string;
+  /**
    * The browser's IANA time zone. Pilot answers "what happened today?" from
    * real timestamps, and "today" is the user's day, not the server's. Filled in
    * by `pilotChat` when the caller leaves it out.
