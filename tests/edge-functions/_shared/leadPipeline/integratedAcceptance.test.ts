@@ -11,6 +11,7 @@
 // This is OFFLINE verification. It says nothing about the hosted Brain TEST project.
 
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { installerEnv as installerProfile } from "../../../../scripts/test-project/brain-test/installerProfile.ts";
 import { KESTREL_ID, KESTREL_ROW } from "../../_helpers/kestrelFixture.ts";
 import { syntheticReason } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
 import { handleStrategyRequest, parseStrategyRequest, readPipelineFlags, type StrategyDeps } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
@@ -32,17 +33,8 @@ import { contactIsVerified } from "../../../../src/lib/leadLibrary/contactVerifi
 const INSTALLER = await Deno.readTextFile(new URL("../../../../scripts/test-project/brain-test/install-atlas-v5.sh", import.meta.url));
 const NW = "7a3c51d2-0b6e-4f1a-9c8d-2e4f6a8b0c1d"; // the local Northwind workspace id (not the hosted one)
 const OTHER = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b";
-function installerEnv(ws: string, termsConfirmed: boolean): Record<string, string> {
-  const m = /FLAGS=\(([\s\S]*?)\)\n/.exec(INSTALLER);
-  if (!m) throw new Error("installer FLAGS=(...) not found");
-  const env: Record<string, string> = {};
-  for (const tok of m[1].match(/"[^"]*"|\S+/g) ?? []) {
-    const [k, v] = tok.replace(/^"|"$/g, "").split("=");
-    env[k] = v.replace("$ws", ws);
-  }
-  if (termsConfirmed) env.LEADOCEAN_COMMERCIAL_TERMS_CONFIRMED = "true";
-  return env;
-}
+// Northwind discovers (LeadOcean); the profile is read from the installer's own flag lines.
+const installerEnv = (ws: string, termsConfirmed: boolean) => installerProfile(INSTALLER, { discovery: ws, terms: termsConfirmed });
 const ENV = installerEnv(NW, true);
 
 // ── The canonical Company Brain (V2 only: no legacy icp mirror) ─────────────
@@ -517,4 +509,14 @@ Deno.test("N6. fictional companies never reach a provider: .example / .test / .i
   assertEquals(syntheticReason({ handoff: null, syntheticOnly: false, spec: spec(["kestrel-fixture.example.test"]) })?.source, "fictional_company");
   assertEquals(syntheticReason({ handoff: null, syntheticOnly: false, spec: spec(["acme.invalid/careers"]) })?.source, "fictional_company");
   assertEquals(syntheticReason({ handoff: null, syntheticOnly: false, spec: spec(["acme-industrial.com"]) }), null);
+});
+
+Deno.test("O. installer profile: Northwind may discover through LeadOcean; LISA Fixture Lab is synthetic-only and enables no provider", () => {
+  const NWH = "b808bdab-224a-4dff-84e1-35273cd2b2d7", LAB = "88def1a7-a9b8-4445-9ea1-f42aece359bb";
+  const both = installerProfile(INSTALLER, { discovery: NWH, synthetic: LAB });
+  assertEquals([both.LEAD_PIPELINE_WORKSPACES, both.PROVIDER_DISCOVERY_WORKSPACES, both.ATLAS_SYNTHETIC_ONLY_WORKSPACES, both.PROVIDER_LEADOCEAN_ENABLED], [`${NWH},${LAB}`, NWH, LAB, "true"]);
+  assertEquals(Object.keys(both).some((k) => /APIFY|APOLLO|LISA_/.test(k)), false, "no Apify, Apollo or LISA flag is written");
+  assertEquals("LEADOCEAN_COMMERCIAL_TERMS_CONFIRMED" in both, false, "terms only on the owner's statement");
+  const lab = installerProfile(INSTALLER, { synthetic: LAB });
+  assertEquals([lab.ATLAS_SYNTHETIC_ONLY_WORKSPACES, "PROVIDER_LEADOCEAN_ENABLED" in lab, "PROVIDER_DISCOVERY_WORKSPACES" in lab], [LAB, false, false]);
 });

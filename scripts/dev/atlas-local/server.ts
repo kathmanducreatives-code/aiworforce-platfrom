@@ -17,6 +17,7 @@
 //   (env: BRAIN_TEST_PUBLISHABLE_KEY — scripts/test-env/brain-test ui --atlas-local sets it)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { installerEnv as installerProfile } from "../../test-project/brain-test/installerProfile.ts";
 import { handleStrategyRequest, parseStrategyRequest, readPipelineFlags, type StrategyDeps } from "../../../supabase/functions/_shared/leadPipeline/service.ts";
 import { contractModeDeps } from "../../../supabase/functions/_shared/leadPipeline/contractModeDeps.ts";
 import { readFlags } from "../../../supabase/functions/_shared/discoveryProviders/flags.ts";
@@ -44,14 +45,9 @@ globalThis.fetch = (() => { throw new Error("atlas-local: no provider or model c
 // ── The installer's flag profile (the same file the hosted install uses) ────
 const INSTALLER = await Deno.readTextFile(new URL("../../test-project/brain-test/install-atlas-v5.sh", import.meta.url));
 export function installerEnv(ws: string): Record<string, string> {
-  const m = /FLAGS=\(([\s\S]*?)\)\n/.exec(INSTALLER);
-  if (!m) throw new Error("installer FLAGS=(...) not found");
-  const env: Record<string, string> = {};
-  for (const tok of m[1].match(/"[^"]*"|\S+/g) ?? []) { const [k, v] = tok.replace(/^"|"$/g, "").split("="); env[k] = v.replace("$ws", ws); }
-  // SIMULATED LeadOcean only: this flag lets the simulated connection be used. It is NOT a
+  // SIMULATED LeadOcean only: `terms` lets the simulated connection be used. It is NOT a
   // confirmation of LeadOcean's commercial terms, and is never set on Brain TEST by this tool.
-  env.LEADOCEAN_COMMERCIAL_TERMS_CONFIRMED = "true";
-  return env;
+  return installerProfile(INSTALLER, { discovery: ws, terms: true });
 }
 
 // ── Recorded readings of the walkthrough prompts (no model call) ────────────
