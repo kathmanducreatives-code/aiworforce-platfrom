@@ -1803,7 +1803,16 @@ export function mergeCompanyBrainIntoMission(
 
   // SIZE. The Brain fills an absent range; it may only TIGHTEN a present one,
   // mirroring companyBrainEffectivePolicy so the two cannot disagree.
-  const userRange = mission.company_profile.employee_range;
+  // A range the USER did not state (the model filled it — often by copying the Brain it was shown)
+  // is not the user's: it must not outrank the Brain, and the Brain's range is attributed to the
+  // Brain, never shown as "inferred" (Brain TEST 2026-12-01: 10–200 read as GPT-inferred).
+  const sizeProv = prov["company_profile.employee_range"];
+  const proposed = mission.company_profile.employee_range;
+  const inUserWords = (n: number | null | undefined) => n != null && new RegExp(`(^|[^0-9])${n}([^0-9]|$)`).test(String(mission.original_user_query ?? "").replace(/,/g, ""));
+  const userStatedSize = sizeProv === "explicit_user_request" || sizeProv === "workflow_edit"
+    // …or the user's own words carry its numbers ("under 50 people") even though the deterministic pass missed them.
+    || (!!proposed && (inUserWords(proposed.min) || inUserWords(proposed.max)));
+  const userRange = userStatedSize ? mission.company_profile.employee_range : undefined;
   const bMin = brain.employee_min ?? null, bMax = brain.employee_max ?? null;
   if (bMin != null || bMax != null) {
     if (!userRange) {

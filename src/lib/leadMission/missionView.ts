@@ -98,6 +98,7 @@ const PROVENANCE_LABEL: Record<string, string> = {
   explicit_user_request: 'you asked for this',
   workflow_edit: 'you edited this',
   company_brain: 'from your Company Brain',
+  company_brain_policy: 'Company Brain rule',
   system_default: 'default',
   gpt_inference: 'inferred',
 };

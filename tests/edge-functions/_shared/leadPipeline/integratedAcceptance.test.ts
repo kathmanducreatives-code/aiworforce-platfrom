@@ -520,3 +520,32 @@ Deno.test("O. installer profile: Northwind may discover through LeadOcean; LISA 
   const lab = installerProfile(INSTALLER, { synthetic: LAB });
   assertEquals([lab.ATLAS_SYNTHETIC_ONLY_WORKSPACES, "PROVIDER_LEADOCEAN_ENABLED" in lab, "PROVIDER_DISCOVERY_WORKSPACES" in lab], [LAB, false, false]);
 });
+
+Deno.test("P. provenance: the Company Brain's 10–200 size is attributed to the Brain, never to GPT; 'industrial distribution' stays one phrase", async () => {
+  const h = harness(reading());
+  const { body } = await plan(h, OPEN_QUERY);
+  const entries = ((body.provenance ?? {}) as { entries?: { group: string; label: string; value: string }[] }).entries ?? [];
+  const sized = entries.filter((e) => /size|employee/i.test(e.label));
+  assert(sized.length > 0, `a size requirement is listed: ${JSON.stringify(entries.map((e) => `${e.group}: ${e.label}`))}`);
+  assertEquals(sized.map((e) => e.group).filter((g) => g === "gpt_inferred"), [], `size from the Brain is not GPT-inferred: ${JSON.stringify(sized)}`);
+  const sf = ((body.provenance ?? {}) as { searchFor?: { required: string[]; preferred: string[] } }).searchFor;
+  assertFalse(JSON.stringify(sf ?? {}).match(/GPT/i) !== null);
+});
+
+Deno.test("P2. multiword industry: 'industrial distribution' stays ONE phrase in the plan; LeadOcean is never sent a split or invented industry label", async () => {
+  const q = "Find 5 industrial distribution companies in the United States.";
+  const h = harness(reading({ industries: [{ span: "industrial distribution", industry: "industrial distribution", necessity: "required" }],
+    places: [{ span: "United States", place: "united states", other_place: null, scope: "headquarters", necessity: "required" }] }));
+  const { plan: p, body } = await plan(h, q);
+  const labels = ((body.provenance ?? {}) as { entries?: { label: string; value: string }[] }).entries?.map((e) => `${e.label} | ${e.value}`) ?? [];
+  assert(labels.some((l) => /industrial distribution/i.test(l)), `the phrase is listed: ${JSON.stringify(labels)}`);
+  assertFalse(labels.some((l) => /\bindustrial\b/i.test(l) && !/industrial distribution/i.test(l)), `no split 'industrial': ${JSON.stringify(labels)}`);
+  assertEquals(p?.status, "ready", JSON.stringify(body).slice(0, 300));
+  await run(h, q, p!, body.approval_token);
+  assert(h.lo.calls.length > 0, "LeadOcean (mocked) was called");
+  const sent = JSON.stringify(h.lo.calls);
+  assertFalse(/"industrial"/i.test(sent), `LeadOcean was not sent a split industry: ${sent.slice(0, 400)}`);
+  // LeadOcean's industry filter is a CLOSED list of 534 labels and "industrial distribution" is not one:
+  // no industry filter is invented; the phrase is checked on every returned company instead.
+  assertFalse(/industrial distribution/i.test(sent), "no non-label industry is sent as if it were a LeadOcean label");
+});
