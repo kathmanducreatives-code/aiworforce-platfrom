@@ -97,7 +97,10 @@ export function planProvenance(i: {
   });
   for (const a of i.assumptions ?? []) {
     if (entries.some((e) => e.group === "system" && e.label === a.text)) continue;
-    entries.push({ id: `assumption:${a.requirementId}:${a.policy}`, label: a.text, value: a.policy, group: "system", necessity: "mandatory", relaxed: false, memoryIds: [], alsoFrom: [] });
+    // A default attached to a requirement is as binding as that requirement: a window on a PREFERRED
+    // signal is a preference too, never "mandatory".
+    const owner = entries.find((e) => e.id === a.requirementId);
+    entries.push({ id: `assumption:${a.requirementId}:${a.policy}`, label: a.text, value: a.policy, group: "system", necessity: owner?.necessity ?? "mandatory", relaxed: false, memoryIds: [], alsoFrom: [] });
   }
   const notApplied: NotAppliedEntry[] = (i.brain?.rejected ?? []).flatMap((r) => {
     const o = r as { dimension?: unknown; field?: unknown; values?: unknown; reason?: unknown };

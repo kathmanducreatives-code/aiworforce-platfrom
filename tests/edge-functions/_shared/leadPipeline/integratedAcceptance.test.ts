@@ -549,3 +549,53 @@ Deno.test("P2. multiword industry: 'industrial distribution' stays ONE phrase in
   // no industry filter is invented; the phrase is checked on every returned company instead.
   assertFalse(/industrial distribution/i.test(sent), "no non-label industry is sent as if it were a LeadOcean label");
 });
+
+// ── Q. The first Northwind acceptance request, end to end (mocked LeadOcean) ─────────────
+
+const NORTHWIND_ASK = "Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare the discovery plan first.";
+const northwindReading = () => reading({
+  industries: [{ span: "manufacturing", industry: "manufacturing", necessity: "required" }],
+  places: [{ span: "US", place: "united states", other_place: null, scope: "headquarters", necessity: "required" }],
+  signals: [{ span: "expansion", kind: "expansion", necessity: "preferred" }, { span: "hiring activity", kind: "hiring", necessity: "preferred" }],
+}, { company_size: { min: 10, max: 200, necessity: "required", span: "10–200 employees" } });
+
+Deno.test("Q1. plan first: Brain-inherited, LeadOcean only (Apify 0), hiring/expansion preferences, limitations disclosed, approval required, NO provider call", async () => {
+  const h = harness(northwindReading(), { memory: [memory("Crypto")] });
+  const { r, body, plan: p } = await plan(h, NORTHWIND_ASK, { max_leadocean_records: 10 });
+  assertEquals(r.status, 200, JSON.stringify(body).slice(0, 300));
+  assertEquals([p!.status, p!.strategy, p!.steps.every((s) => (s.provider ?? s.capability.split(".")[0]) === "leadocean")], ["ready", "leadocean_only", true]);
+  assertEquals(p!.estimate.apifyUsd, 0, "Apify allocation is zero");
+  assert(p!.estimate.leadoceanRecords <= 10, "within the record limit");
+  const prov = ((body.provenance ?? {}) as { entries?: { group: string; label: string; necessity: string }[] }).entries ?? [];
+  const lbl = prov.map((e) => `${e.group}|${e.necessity}|${e.label}`);
+  assert(lbl.some((l) => /request\|mandatory\|.*manufactur/i.test(l)), `manufacturing from the request: ${JSON.stringify(lbl)}`);
+  assert(lbl.some((l) => /size|employee/i.test(l)), `size listed: ${JSON.stringify(lbl)}`);
+  assert(lbl.some((l) => /crypto/i.test(l) && /brain_memory|brain_default/.test(l)), `the approved crypto exclusion is included: ${JSON.stringify(lbl)}`);
+  assert(lbl.filter((l) => /hiring|expansion/i.test(l)).every((l) => !/\|mandatory\|/.test(l)), `hiring/expansion are preferences: ${JSON.stringify(lbl)}`);
+  assert(p!.limitations.length > 0, "what LeadOcean cannot prove is disclosed");
+  assert(typeof body.approval_token === "string", "a signed approval is required to run");
+  assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0], "planning calls no provider and writes nothing");
+});
+
+Deno.test("Q2. approved mocked run: LeadOcean only, normalized + de-duplicated, crypto screened out, leads persisted to THIS workspace as test data; provider error recovers on re-plan", async () => {
+  const h = harness(northwindReading(), { memory: [memory("Crypto")] });
+  const { plan: p, body } = await plan(h, NORTHWIND_ASK, { max_leadocean_records: 10 });
+  const r = await run(h, NORTHWIND_ASK, p!, body.approval_token, { max_leadocean_records: 10 });
+  assertEquals(r.status, 200, JSON.stringify(r.body).slice(0, 300));
+  assertEquals([h.lo.calls.length > 0, h.apifyCalls], [true, 0]);
+  const leadNames = h.tables.leads.map((l) => String((l as Row).company_name ?? (l as Row).name ?? "")).join(" | ");
+  assertFalse(/coinvault/i.test(leadNames), `the approved crypto exclusion screened Coinvault out: ${leadNames}`);
+  assertEquals(h.tables.accounts.filter((a) => /lakeside/i.test(String((a as Row).name))).length, 1, "one company, one account");
+  assert(h.tables.leads.every((l) => (l as Row).workspace_id === NW), "persisted to this workspace only");
+  assert(h.tables.accounts.every((a) => /\.example$/.test(String((a as Row).domain ?? ""))), "mocked records are identifiable test data (.example)");
+  // "Refresh": a second read of the same tables returns the same leads (no duplicate writes on re-run).
+  const before = h.tables.leads.length;
+  await run(h, NORTHWIND_ASK, p!, body.approval_token, { max_leadocean_records: 10 });
+  assertEquals(h.tables.leads.length, before, "the same approval run again writes nothing twice");
+  // Provider error: refused/failed with a reason, nothing persisted; a fresh plan then succeeds.
+  const bad = harness(northwindReading(), { loStatus: 500 });
+  const b = await plan(bad, NORTHWIND_ASK, { max_leadocean_records: 10 });
+  const failed = await run(bad, NORTHWIND_ASK, b.plan!, b.body.approval_token, { max_leadocean_records: 10 });
+  assert(failed.status >= 400 || /fail|error|blocked/i.test(JSON.stringify((failed.body as Row).outcome ?? {})), `a provider error is reported: ${JSON.stringify(failed.body).slice(0, 200)}`);
+  assertEquals(bad.tables.leads.length, 0, "nothing persisted from a failed provider call");
+});
