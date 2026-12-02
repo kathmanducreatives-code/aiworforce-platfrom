@@ -177,7 +177,7 @@ before="$(northwind_counts)"
 # ── VERIFIED BACKUP before any change (same discipline as the ATLAS installer) ──
 # Schema of public + the DATA of every table this install's migrations or first runs can touch,
 # each table's dump row count checked against the live count; protected records re-counted after.
-LISA_BACKUP_TABLES="monitoring_plans monitoring_subjects lisa_scan_runs signal_events signal_event_evidence signal_reviews workspaces workspace_members company_brain"
+LISA_BACKUP_TABLES="monitoring_plans monitoring_subjects lisa_scan_runs signal_events signal_event_evidence signal_reviews workspaces workspace_members company_brain company_brain_memory company_brain_revisions"
 command -v pg_dump >/dev/null || refuse "pg_dump is required for the backup"
 pgd="$(pg_dump --version | grep -oE '[0-9]+' | head -1)"; srv="$(q "show server_version" | grep -oE '^[0-9]+')"
 [ "$pgd" = "$srv" ] || refuse "pg_dump major version $pgd does not match the server ($srv); install the matching client (nothing was changed)"
