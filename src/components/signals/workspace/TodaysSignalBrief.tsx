@@ -14,9 +14,11 @@ interface Props {
   agentName: string;
   /** Active monitoring plans; null when plans are not enabled on this project. */
   activeMonitoring: number | null;
+  /** Synthetic fixture rows on the page — excluded from the brief, said so. */
+  fixtureCount?: number;
 }
 
-export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview, accentHex, agentName, activeMonitoring }: Props) {
+export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview, accentHex, agentName, activeMonitoring, fixtureCount = 0 }: Props) {
   // Never claim monitoring that is not happening: only an ACTIVE plan is monitoring.
   const monitoringLine = activeMonitoring && activeMonitoring > 0
     ? `${agentName} is monitoring ${activeMonitoring} active ${activeMonitoring === 1 ? 'plan' : 'plans'}.`
@@ -44,6 +46,11 @@ export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview
             <p className="mt-1 max-w-[64ch] text-[13.5px] text-muted-foreground/85">
               {agentName} has no verified signals recorded for your ICP yet. Run a radar scan, or ask {agentName} which signals to watch.
             </p>
+            {fixtureCount > 0 && (
+              <p className="mt-1 text-[12.5px] text-fuchsia-200/85" data-testid="brief-fixture-note">
+                {fixtureCount} test fixture{fixtureCount === 1 ? ' is' : 's are'} listed below — synthetic data, not market evidence, so not part of this brief.
+              </p>
+            )}
             <p className="mt-1 text-[12px] text-muted-foreground/60" data-testid="monitoring-status">{monitoringLine}</p>
             {brief.missingSources.length > 0 && (
               <p className="mt-2 text-[12px] text-amber-300/80">

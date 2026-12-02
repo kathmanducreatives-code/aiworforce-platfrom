@@ -164,9 +164,16 @@ export function signalView(s: FeedSignal): SignalView {
 }
 
 /** Counters from the SAME classifier the tabs use. */
+/** A synthetic fixture row (fixture mode): never market evidence, never counted as a verified signal. */
+export function isFixtureFeedSignal(s: FeedSignal): boolean {
+  return (s.source ?? "").toLowerCase() === "fixture" || /\.example\.test\b/.test(s.source_url ?? "");
+}
+
 export function signalCounters(signals: readonly FeedSignal[], reviewStatus: (id: string) => string | null | undefined) {
   return {
-    verified: signals.filter((s) => s.show_by_default).length,
+    // 2026-12-02 hosted acceptance: a synthetic fixture is not a verified market signal.
+    verified: signals.filter((s) => s.show_by_default && !isFixtureFeedSignal(s)).length,
+    fixtures: signals.filter(isFixtureFeedSignal).length,
     hiring: signals.filter((s) => signalTab(s) === "hiring").length,
     competitor: signals.filter((s) => signalTab(s) === "competitors").length,
     reviewed: signals.filter((s) => { const st = reviewStatus(s.id); return !!st && st !== "new" && st !== "ignored"; }).length,

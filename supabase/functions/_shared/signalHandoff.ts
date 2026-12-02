@@ -268,6 +268,8 @@ export interface SignalBrief {
   detected_at: string | null;
   is_fixture: boolean;
   provenance: { provider: string | null; origin: string | null; source_url: string | null; sources: string[] };
+  /** Every evidence record (URL + source type), so an agent can cite each one, not just the primary. */
+  evidence_list: Array<{ url: string; source_type: string | null }>;
   verification: { level: EvidenceLevel; verified: boolean; independent_sources: number | null; confidence: string | null };
   relevance: { score: number | null; band: string | null; contributions: ScoreContribution[]; contributions_total: number;
     other_reasons: string[]; why_now: string | null; why_it_matters: string | null };
@@ -339,6 +341,13 @@ export function signalBrief(r: CanonicalSignalRow, scope: { size?: { min: number
     detected_at: s(r.observed_at),
     is_fixture: fixture,
     provenance: { provider: s(r.provider), origin: s(r.origin), source_url: s(r.source_url), sources },
+    evidence_list: (() => {
+      const seen = new Set<string>(); const out: Array<{ url: string; source_type: string | null }> = [];
+      for (const e of evidence) { const u = s(e.url); if (u && !seen.has(u)) { seen.add(u); out.push({ url: u, source_type: s(e.source_type) }); } }
+      const primary = s(r.source_url);
+      if (primary && !seen.has(primary)) out.unshift({ url: primary, source_type: null });
+      return out;
+    })(),
     verification: { level, verified, independent_sources: typeof ver.independent_sources === "number" ? ver.independent_sources : null,
       confidence: s(r.confidence) ?? s(ver.confidence) },
     relevance: { score: typeof rel.score === "number" ? rel.score : null, band: s(rel.band), contributions,
@@ -370,6 +379,7 @@ export function renderSignalBriefs(briefs: readonly SignalBrief[]): string {
       `[S${i + 1}] ${b.is_fixture ? "TEST FIXTURE (synthetic — not market evidence) · " : ""}${b.company ?? "unknown company"}: ${b.title}`,
       `  id ${b.id} · type ${b.kind} · event ${b.event_date ?? "date unknown"} · detected ${b.detected_at?.slice(0, 10) ?? "?"}`,
       `  provenance: provider ${b.provenance.provider ?? "?"}${b.is_fixture ? " (fixture mode)" : ""}; origin ${b.provenance.origin ?? "?"}; sources ${b.provenance.sources.join(", ") || "none"}`,
+      `  evidence (${b.evidence_list.length}): ${b.evidence_list.length ? b.evidence_list.map((e, k) => `[${k + 1}] ${e.url}${b.is_fixture ? " (synthetic fixture)" : e.source_type ? ` (${e.source_type.replace(/_/g, " ")})` : ""}`).join("  ") : "none recorded"}`,
       `  verification: ${b.verification.level}${b.verification.independent_sources != null ? ` (${b.verification.independent_sources} independent sources)` : ""}${b.is_fixture ? " — within the fixture only" : ""}; confidence ${b.verification.confidence ?? "?"}`,
       `  relevance: ${b.relevance.band ?? "?"} (score ${b.relevance.score ?? "?"}) — ${contrib}${b.relevance.other_reasons.length ? `; also: ${b.relevance.other_reasons.join("; ")}` : ""}`,
       `  qualification gaps: ${b.qualification_gaps.join("; ") || "none recorded"}`,

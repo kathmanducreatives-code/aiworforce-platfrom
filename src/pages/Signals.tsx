@@ -18,7 +18,7 @@ import { useSignalReviews } from '@/hooks/useSignalReviews';
 import { useMonitoringPlans } from '@/hooks/useMonitoringPlans';
 import { useDepartmentAgentStatus } from '@/hooks/useDepartmentAgentStatus';
 import { deriveRadarBrief, type BriefSignal } from '@/lib/radarBrief';
-import { matchesCategory, matchesReview, signalCounters, signalTab, type ReviewFilter } from '@/lib/signalCardView';
+import { isFixtureFeedSignal, matchesCategory, matchesReview, signalCounters, signalTab, type ReviewFilter } from '@/lib/signalCardView';
 import { radarScanOutcome } from '@/lib/radarScanOutcome';
 import MonitoringPlansPanel from '@/components/signals/workspace/MonitoringPlansPanel';
 import { resolveAgent } from '@/lib/agentResolver';
@@ -75,7 +75,8 @@ export default function Signals() {
 
   // Brief inputs
   const brief = useMemo(() => {
-    const briefSignals: BriefSignal[] = signals.map((s) => ({
+    // Synthetic fixtures are never a priority in the brief: they are not market evidence.
+    const briefSignals: BriefSignal[] = signals.filter((s) => !isFixtureFeedSignal(s)).map((s) => ({
       signal_type: s.signal_type,
       title: s.title,
       score: s.fit_score ?? 0,
@@ -192,6 +193,7 @@ export default function Signals() {
             accentHex={accent}
             agentName={lisa.name}
             activeMonitoring={monitoring.available ? monitoring.activeCount : null}
+            fixtureCount={signals.filter(isFixtureFeedSignal).length}
           />
         )}
         {/* ── SITUATIONS, ABOVE THE ROWS ──────────────────────────────────

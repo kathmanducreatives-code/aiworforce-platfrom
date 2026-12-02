@@ -144,3 +144,16 @@ export function providerLine(st: ProviderStatus | null): string {
   const caps = st.caps ? ` · per-run cap: ${st.caps.max_requests ?? '?'} requests${st.caps.max_usd != null ? `, ${usd(st.caps.max_usd)}` : ''}` : '';
   return `News & web search: ${s} · Job postings: ${j}${caps} · scheduled runs ${st.schedule_enabled ? 'ON' : 'off'}`;
 }
+
+/** "1 new signal · 1 already known (merged)" — new events kept apart from merged duplicates. */
+export function runOutcomeText(c: Record<string, number> | undefined): string {
+  const n = (k: string) => Number(c?.[k] ?? 0);
+  const fresh = n('new'), merged = n('duplicate') + n('updated');
+  if (!c || (c.new === undefined && c.duplicate === undefined && c.updated === undefined)) {
+    const events = n('stored') || n('events');
+    return `${events} signal${events === 1 ? '' : 's'} processed`;
+  }
+  if (fresh === 0 && merged === 0) return 'No signals found';
+  return [fresh ? `${fresh} new signal${fresh === 1 ? '' : 's'}` : 'No new signals',
+    merged ? `${merged} already known (merged, no duplicate created)` : null].filter(Boolean).join(' · ');
+}

@@ -46,7 +46,7 @@ export function signalFacts(rows: readonly LisaSignalRow[]): string[] {
 
 const MODE_TASK: Record<Exclude<LisaMode, "watch">, string> = {
   brief: "Give a short brief of the RECORDED signals below: what matters most and why, against the Company Brain. If there are none, say plainly that no signals are recorded yet, then recommend the 3 buying signals worth watching for this business and why (from its goals, target customers and declared buying signals).",
-  analyze: "Analyse the signals the user points at (or the strongest recorded ones): is the evidence verified, how relevant is it to the Company Brain's target market — explain EVERY scoring contribution listed and the total, not a selection — what is missing (the qualification gaps), and one recommended next action from that signal's ALLOWED actions. If there are no recorded signals, say so and explain what LISA would need to analyse.",
+  analyze: "Analyse the signals the user points at (or the strongest recorded ones): is the evidence verified, how relevant is it to the Company Brain's target market — explain EVERY scoring contribution listed and the total, not a selection — what is missing (the qualification gaps), and one recommended next action from that signal's ALLOWED actions. List EVERY evidence URL from the signal's 'evidence (N)' line with its source type (never just the primary). When scan history is relevant, report each run's new and merged event counts as recorded. If there are no recorded signals, say so and explain what LISA would need to analyse.",
   ask: "Answer the question as LISA, the Signals specialist, using only the context below. Strategy questions (what to watch, which signals matter) are answered from the Company Brain even when no signals are recorded.",
 };
 

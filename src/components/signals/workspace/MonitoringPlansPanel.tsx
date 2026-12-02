@@ -10,8 +10,8 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { useMonitoringPlans, MonitoringPlanRow, PlanDecision } from '@/hooks/useMonitoringPlans';
 import { categoryLabel } from '@/lib/monitoringPlanView';
-import { planTargetProblem } from '../../../../supabase/functions/_shared/monitorTargetGuard';
-import { planScheduleLine, providerLine, scanCostLine, type ProviderStatus } from '@/lib/lisaRealView';
+import { planTargetProblem, uniqueTerms } from '../../../../supabase/functions/_shared/monitorTargetGuard';
+import { planScheduleLine, providerLine, runOutcomeText, scanCostLine, type ProviderStatus } from '@/lib/lisaRealView';
 
 interface Props {
   workspaceId: string | null;
@@ -93,9 +93,8 @@ export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHe
         return;
       }
       const res = (body.result ?? {}) as { status?: string; counts?: Record<string, number> };
-      const stored = Number(res.counts?.stored ?? res.counts?.events ?? 0);
       toast.success(`${agentName} ran "${plan.title}"`, {
-        description: `${body.mode === 'fixture' ? 'Fixture mode — synthetic test data, not market evidence; 0 credits charged. ' : ''}${stored} signal${stored === 1 ? '' : 's'} stored (status: ${res.status ?? 'unknown'}).`,
+        description: `${body.mode === 'fixture' ? 'Fixture mode — synthetic test data, not market evidence; 0 credits charged. ' : ''}${runOutcomeText(res.counts)} (status: ${res.status ?? 'unknown'}).`,
       });
       await loadRuns();
       // The new events are in the canonical store now: refresh the list (it has no realtime feed).
@@ -124,7 +123,8 @@ export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHe
         // exclusions (or is not a company) is never approved or run.
         const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> });
         const recurring = p.frequency !== 'once';
-        const excluded = ((p.constraints?.respects_exclusions as string[] | undefined) ?? []);
+        // Older plans may hold the same exclusion twice in different case; show each once (no data rewrite).
+        const excluded = uniqueTerms(((p.constraints?.respects_exclusions as string[] | undefined) ?? []));
         return (
           <article key={p.id} className="rounded-xl border bg-card/30 p-3" style={{ borderColor: problem ? '#f59e0b55' : `${accentHex}22` }} data-plan-status={p.status} data-plan-problem={problem?.code ?? undefined}>
             <div className="flex flex-wrap items-center gap-2">

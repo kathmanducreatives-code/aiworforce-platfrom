@@ -18,6 +18,8 @@ export type IntelDb = { from(t: string): any };
 export interface ScanBrief {
   run_key: string; subject: string; trigger: string; status: string; started_at: string | null; finished_at: string | null;
   stored: number | null; credits: number; provider_calls: number; plan_id: string | null; fixture: boolean;
+  /** Of the events processed: created now, and merged into an existing event (no duplicate created). */
+  new_events?: number | null; merged?: number | null;
 }
 export interface PlanBrief { id: string; title: string; status: string; frequency: string | null; kind: string | null }
 export interface WorkforceIntelligence {
@@ -55,6 +57,8 @@ export async function loadWorkforceIntelligence(db: IntelDb, workspaceId: string
     return { run_key: key, subject: String(r.subject_key ?? ""), trigger: String(r.trigger ?? ""), status: String(r.status ?? ""),
       started_at: (r.started_at as string) ?? null, finished_at: (r.finished_at as string) ?? null,
       stored: typeof counts.stored === "number" ? counts.stored : typeof counts.events === "number" ? counts.events : null,
+      new_events: typeof counts.new === "number" ? counts.new : null,
+      merged: typeof counts.duplicate === "number" || typeof counts.updated === "number" ? Number(counts.duplicate ?? 0) + Number(counts.updated ?? 0) : null,
       credits: Number(r.credits ?? 0), provider_calls: Number(r.provider_calls ?? 0), plan_id: planId,
       fixture: isFixtureRun(r, signals) };
   });
@@ -85,7 +89,7 @@ export function renderScans(scans: readonly ScanBrief[] | null, plans: readonly 
     lines.push("Scan history (LISA, newest first):");
     for (const s of scans) {
       const plan = s.plan_id && plans ? plans.find((p) => p.id === s.plan_id) : null;
-      lines.push(`- ${s.finished_at ?? s.started_at ?? "?"} · ${s.trigger === "on_demand" ? "one-time run" : "scheduled run"}${plan ? ` of plan "${plan.title}"` : s.plan_id ? " of an approved plan" : ""} · status ${s.status} · ${s.stored ?? "?"} event(s) stored · ${s.fixture ? `${s.provider_calls} quer${s.provider_calls === 1 ? "y" : "ies"} answered by the fixture source (no real provider)` : `${s.provider_calls} provider call(s)`} · ${s.credits} credit(s)${s.fixture ? " · FIXTURE MODE (synthetic test data)" : ""}`);
+      lines.push(`- ${s.finished_at ?? s.started_at ?? "?"} · ${s.trigger === "on_demand" ? "one-time run" : "scheduled run"}${plan ? ` of plan "${plan.title}"` : s.plan_id ? " of an approved plan" : ""} · status ${s.status} · ${s.stored ?? "?"} event(s) processed${s.new_events != null || s.merged != null ? ` (${s.new_events ?? 0} new, ${s.merged ?? 0} merged into existing events — no duplicate created)` : ""} · ${s.fixture ? `${s.provider_calls} quer${s.provider_calls === 1 ? "y" : "ies"} answered by the fixture source (no real provider)` : `${s.provider_calls} provider call(s)`} · ${s.credits} credit(s)${s.fixture ? " · FIXTURE MODE (synthetic test data)" : ""}`);
     }
   }
   if (plans === null) lines.push("Monitoring plans: not available on this project.");
