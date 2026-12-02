@@ -16,8 +16,11 @@ import { applyCompanyBrain, workspaceRulesFingerprint } from "../missionContract
 import { compileContract, ContractInvalidError } from "../missionContract/compile.ts";
 import { contractHash, isExecutable, type MissionContract } from "../missionContract/contract.ts";
 import { isNothingToCheckQuestion } from "../missionContract/interpret.ts";
+import { mentionsBrainReference } from "../missionContract/semanticClasses.ts";
 import { loadBrainPlanningContext } from "./brainContext.ts";
 import type { StrategyDeps } from "./service.ts";
+
+export const BRAIN_EMPTY_QUESTION = "You asked for companies matching your Company Brain, but it has no targeting rules I can apply yet. Which industry, location, size or signal should a company match?";
 
 export function contractModeDeps(db: unknown, generate: ContractGenerate, o: { now?: () => Date } = {}): Pick<StrategyDeps, "interpret" | "recompile" | "brainFingerprint"> {
   return {
@@ -33,8 +36,12 @@ export function contractModeDeps(db: unknown, generate: ContractGenerate, o: { n
       const read = held.length ? { ...r.contract, ambiguities: r.contract.ambiguities.filter((a) => !isNothingToCheckQuestion(a)) } : r.contract;
       const applied = applyCompanyBrain(read, brain.contractInput ?? null, { workspaceId: ws, ...(o.now ? { now: o.now() } : {}) });
       const report = applied.report;
-      const contract = held.length && !applied.contract.requirements.some(isExecutable)
+      const withHeld = held.length && !applied.contract.requirements.some(isExecutable)
         ? { ...applied.contract, ambiguities: [...applied.contract.ambiguities, ...held] } : applied.contract;
+      // "Matching our Company Brain" with a Brain that adds nothing: ask, never plan as if it had.
+      const brainAdded = withHeld.requirements.some((x) => x.origin.source === "company_brain_policy" || x.origin.source === "company_brain_preference");
+      const contract = mentionsBrainReference(query) && !brainAdded
+        ? { ...withHeld, ambiguities: [...withHeld.ambiguities, { span: query.trim(), question: BRAIN_EMPTY_QUESTION }] } : withHeld;
       if (contract.ambiguities.length) {
         return { error: "needs_clarification", clarification: { questions: contract.ambiguities.map((a) => a.question), message: contract.ambiguities.map((a) => a.question).join(" ") } };
       }

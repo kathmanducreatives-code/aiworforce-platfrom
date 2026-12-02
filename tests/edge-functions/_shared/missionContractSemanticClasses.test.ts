@@ -12,7 +12,7 @@ import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.t
 import { contractFromProposal, type ContractProposalV4 } from "../../../supabase/functions/_shared/missionContract/interpret.ts";
 import { approvability, contractProblems } from "../../../supabase/functions/_shared/missionContract/contract.ts";
 import { compileContract } from "../../../supabase/functions/_shared/missionContract/compile.ts";
-import { meaningUnits, OPERATION_APPLIED_BY } from "../../../supabase/functions/_shared/missionContract/semanticClasses.ts";
+import { brainReferenceOnly, meaningUnits, mentionsBrainReference, OPERATION_APPLIED_BY } from "../../../supabase/functions/_shared/missionContract/semanticClasses.ts";
 
 const PILOT = "Find up to 5 active B2B companies headquartered in the United States, preferably with 10–200 employees, operating in commercial contracting, industrial distribution, commercial field services or manufacturing, that are actively hiring Account Executives. Companies must be B2B. Exclude consumer-only businesses, companies headquartered outside the US and duplicates.";
 
@@ -156,4 +156,29 @@ Deno.test("the model's operations and statuses must quote the request: invented 
   const c = read(PILOT, p);
   assertEquals(c.operations, undefined);
   assertEquals(implied(PILOT, p), []);
+});
+
+// ── A reference to the Company Brain (hosted acceptance V6, 2026-12-02) ──
+
+Deno.test("Brain reference: only the reference itself is reclassified; any other word keeps the phrase unsupported", () => {
+  for (const s of ["matching our Company Brain", "that match our company brain", "fitting our ICP", "based on our Company Brain", "according to our ideal customer profile", "matching our Company Brain,", "in line with our ICP criteria"]) {
+    assertEquals(brainReferenceOnly(s), true, s);
+  }
+  for (const s of ["matching our Company Brain in Ohio", "matching our competitors", "our Company Brain", "matching their ICP", "not matching our Company Brain", "matching our brand", ""]) {
+    assertEquals(brainReferenceOnly(s), false, s);
+  }
+  assertEquals(mentionsBrainReference("Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees"), true);
+  assertEquals(mentionsBrainReference("Find 5 US manufacturing companies with 10–200 employees"), false);
+});
+
+// ── An instruction about the run is not a company exclusion (ATLAS acceptance, 2026-12-03) ──
+import { explicitCues } from "../../../supabase/functions/_shared/missionContract/coverage.ts";
+
+Deno.test("'Do not execute it yet' is a run instruction, never a company exclusion; real exclusions are kept", () => {
+  for (const q of ["Prepare a discovery plan using LeadOcean only. Do not execute it yet.", "Create a plan but don't run anything.", "Plan it, without starting the search."]) {
+    assertEquals(explicitCues(q).filter((c) => c.kind === "exclusion"), [], q);
+  }
+  for (const [q, object] of [["Find 5 companies, no start-ups.", "start-ups"], ["Find 5 companies, not post-IPO.", "post-IPO"], ["Find 5 SaaS companies, not crypto.", "crypto"], ["Find companies, no contact centres.", "contact centres"]]) {
+    assertEquals(explicitCues(q).filter((c) => c.kind === "exclusion").map((c) => c.object), [object], q);
+  }
 });

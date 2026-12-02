@@ -41,6 +41,13 @@ export interface ExplicitCue {
 
 const NEGATION_RE = /\b(excluding|exclude[sd]?|except(?:\s+for)?|other\s+than|apart\s+from|but\s+not|not|no|without|minus|avoid(?:ing)?|never)\s+([^.,;:!?()\n]+)/gi;
 /** Words after a negation that make it a bound on a number, not an exclusion. */
+/**
+ * An instruction about the RUN, not a company ("Do not execute it yet", "don't run anything", "without
+ * starting the search"): the verb, then only "it / this / anything / the plan…" (or nothing). Read as an
+ * exclusion it stopped a correct plan with "Which companies or roles should be excluded?" (ATLAS acceptance,
+ * 2026-12-03). "no start-ups", "not post-IPO" stay exclusions: the verb must stand alone.
+ */
+const RUN_INSTRUCTION_RE = /^(?:execute|run|start|launch|trigger|spend|send|buy|purchase|contact|email|message|reach\s+out)(?:ing)?(?:\s+(?:it|this|that|them|anything|any|yet|now|for\s+now|the\s+(?:plan|search|discovery|run|mission|sourcing|research)))*\s*$/i;
 const BOUND_RE = /^(?:more|less|fewer|larger|bigger|smaller|older|younger|later|earlier|longer|over|under|above|below|than)\b/i;
 /** Words after a negation that state no restriction ("not sure", "no preference", "not just…"). */
 const FILLER_RE = /^(?:just|only|necessarily|sure|matter|need(?:ed)?|necessary|required?|requirement|preference|limit|restrictions?|problem|worries|idea|rush|exceptions?|one|exactly|too)\b/i;
@@ -74,7 +81,7 @@ export function explicitCues(query: string): ExplicitCue[] {
     const whole = m[2].trim();
     const named = !contentTokens(cut).length ? titlesIn(whole) : new Set<string>();
     const rest = named.size ? whole : cut;
-    if (!rest || FILLER_RE.test(rest)) continue;
+    if (!rest || FILLER_RE.test(rest) || RUN_INSTRUCTION_RE.test(rest)) continue;
     const object = named.size ? rest : rest.split(/\s+/).slice(0, 6).join(" ");
     if (!contentTokens(object).length) continue;
     const kind = BOUND_RE.test(object) ? "bound" : "exclusion";

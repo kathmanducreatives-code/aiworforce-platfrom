@@ -305,8 +305,19 @@ function exclusionRefsOf(ctx: SharedBrainContext): ExclusionRef[] {
     const vals = typeof v?.value === "string" ? [v.value] : Array.isArray(v?.values) ? v!.values.filter((x): x is string => typeof x === "string") : [];
     for (const x of vals) if (!byMemory.has(normalizePhrase(x))) byMemory.set(normalizePhrase(x), item.id);
   }
-  const d = (ctx.canonical.target_customer as { disqualifiers?: Record<string, unknown> }).disqualifiers ?? {};
-  const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
+  // The canonical Brain keeps disqualifiers at the TOP level (`canonical.disqualifiers`,
+  // getCompiledCompanyBrainForWorkspace.ts) — never under `target_customer`. Reading only the latter
+  // dropped every profile exclusion (hosted Kestrel check, 2026-12-03: "Exclusions (target: none)"
+  // while the Fixture Lab Brain excludes Consumer retail and Cryptocurrency). Industries are the
+  // workspace-STATED ones (`industries_explicit`); inferred generic defaults are not the team's rule.
+  // The `target_customer` shape is still read, for any older context that carries it.
+  const top = ((ctx.canonical as { disqualifiers?: Record<string, unknown> }).disqualifiers ?? {}) as Record<string, unknown>;
+  const legacy = ((ctx.canonical.target_customer as { disqualifiers?: Record<string, unknown> }).disqualifiers ?? {}) as Record<string, unknown>;
+  const strs = (x: unknown) => (Array.isArray(x) ? (x as unknown[]).filter((v): v is string => typeof v === "string" && !!v.trim()) : []);
+  const list = (k: string) => [
+    ...strs(k === "industries" && Array.isArray(top.industries_explicit) ? top.industries_explicit : top[k]),
+    ...strs(legacy[k]),
+  ];
   const out: ExclusionRef[] = [];
   const seen = new Set<string>();
   const add = (kind: ExclusionKind, value: string) => {
