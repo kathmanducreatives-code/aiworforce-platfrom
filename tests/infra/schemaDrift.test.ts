@@ -141,7 +141,10 @@ Deno.test("the RPCs the frontend calls are defined by the schema", async () => {
   // `provision_workspace_for_user` was called by orchestration.ts on every page
   // load and defined nowhere, so every signed-up user had a profile and no
   // workspace — and RLS correctly hid the entire product from them.
-  const src = await Deno.readTextFile(new URL("src/lib/orchestration.ts", ROOT));
+  // 2026-11-29 (92403d65): workspace provisioning moved from orchestration.ts to workspaceResolve.ts;
+  // both are read so the guarantee keeps covering the RPC wherever it is called from.
+  const src = (await Promise.all(["src/lib/orchestration.ts", "src/lib/workspaceResolve.ts"]
+    .map((f) => Deno.readTextFile(new URL(f, ROOT))))).join("\n");
   const rpcs = [...src.matchAll(/\.rpc\(\s*['"`]([a-z_][a-z0-9_]*)['"`]/g)].map((m) => m[1]);
   assert(rpcs.length > 0, "expected at least one RPC call to check");
 
