@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 export interface MonitoringPlanRow {
   id: string;
   kind: 'company' | 'icp';
-  status: 'draft' | 'approved' | 'active' | 'rejected' | 'paused';
+  status: 'draft' | 'approved' | 'active' | 'rejected' | 'paused' | 'cancelled' | 'degraded';
   title: string;
   target: Record<string, unknown>;
   signal_categories: string[];
@@ -17,8 +17,15 @@ export interface MonitoringPlanRow {
   estimated_usage: Record<string, unknown>;
   constraints: Record<string, unknown>;
   created_at: string;
+  // Schedule bookkeeping (held migration 20261201120000; absent before it is applied).
+  next_run_at?: string | null;
+  last_run_at?: string | null;
+  last_success_at?: string | null;
+  last_failure_at?: string | null;
+  consecutive_failures?: number | null;
+  last_error?: string | null;
 }
-export type PlanDecision = 'approve' | 'reject' | 'activate' | 'pause';
+export type PlanDecision = 'approve' | 'reject' | 'activate' | 'pause' | 'resume' | 'cancel';
 
 export function decisionText(outcome: string): string {
   switch (outcome) {
@@ -28,6 +35,8 @@ export function decisionText(outcome: string): string {
     case 'invalid_transition': return 'That step is not available for this plan right now.';
     case 'not_found': return 'That plan no longer exists.';
     case 'target_excluded': return 'This plan targets something your Company Brain excludes, so it cannot be approved or run. Reject it and ask LISA again.';
+    case 'once_plan_not_recurring': return 'A one-time plan is run with Run once; it is never activated as recurring monitoring.';
+    case 'invalid_decision': return 'This project does not support that step yet (the lifecycle update is not installed). Nothing was changed.';
     case 'target_not_a_company': return 'This plan does not name a company LISA can identify (no website or LinkedIn page). Reject it and ask again with the website.';
     default: return 'That did not go through. Nothing was changed.';
   }
@@ -44,7 +53,9 @@ export function useMonitoringPlans(workspaceId: string | null) {
     try {
       const { data, error } = await supabase
         .from('monitoring_plans' as never)
-        .select('id, kind, status, title, target, signal_categories, sources, frequency, estimated_usage, constraints, created_at')
+        // '*': the schedule columns exist only once the held lifecycle migration is applied; naming
+        // them here would make the whole panel read as unavailable on a project without it.
+        .select('*')
         .eq('workspace_id', workspaceId)
         .order('created_at', { ascending: false })
         .limit(50);

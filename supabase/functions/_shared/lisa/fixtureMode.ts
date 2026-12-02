@@ -53,10 +53,12 @@ export function syntheticFixtureSource(watch: WatchSubject, brain: SharedBrainCo
   const host = watch.kind === "market" ? "kestrel-fixture.example.test" : `${(watch.domain ?? "company").replace(/\.[a-z]+$/, "")}.example.test`;
   const responses: Partial<Record<LisaCategory, SearchResult>> = {
     expansion: { error: null, credits: 0, hits: [
+      // Three DIFFERENT texts (independent reporting + the company's own release), so the
+      // syndication check does not fold them into one origin.
       { url: `https://business-journal.example.test/${host}/plant`, title: `${who} opens new ${industry} plant in ${geo}`,
-        description: `${who} opens new ${industry} plant in ${geo}, adding 120 jobs. [TEST FIXTURE]`, published_at: day(now, 3) },
+        description: `Local officials said the ${industry} site will add 120 jobs over two years; ${who} confirmed the opening this week. [TEST FIXTURE]`, published_at: day(now, 3) },
       { url: `https://trade-news.example.test/${host}/expansion`, title: `${who} opens ${industry} plant in ${geo}`,
-        description: `${who} opens a new ${industry} plant in ${geo}. [TEST FIXTURE]`, published_at: day(now, 3) },
+        description: `Trade press: the facility gives ${who} a second production line and shorter lead times for regional customers. [TEST FIXTURE]`, published_at: day(now, 3) },
       { url: `https://${host}/press/new-plant`, title: `${who} opens new ${industry} plant in ${geo}`,
         description: `${who} opens its new ${industry} plant in ${geo}. [TEST FIXTURE]`, published_at: day(now, 4) },
     ] },

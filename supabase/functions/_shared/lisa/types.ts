@@ -13,8 +13,13 @@
 //
 // PURE. No network, database or Deno APIs.
 
-/** The four categories V2 collects. Extension categories are declared in collectors.ts. */
-export const LISA_CATEGORIES = ["hiring", "funding", "expansion", "product_launch"] as const;
+/**
+ * The categories LISA collects (real-world engine, 2026-12-01): expansion, hiring (news AND job
+ * postings), funding, leadership changes, technology adoption, product launches. Competitor events
+ * are any category observed for a competitor subject. Remaining extension points are declared in
+ * collectors.ts and never send a query.
+ */
+export const LISA_CATEGORIES = ["hiring", "funding", "expansion", "product_launch", "leadership_change", "technology"] as const;
 export type LisaCategory = typeof LISA_CATEGORIES[number];
 
 /** One search hit as a provider returns it (Firecrawl /v2/search shape). */
@@ -25,6 +30,32 @@ export interface SearchHit {
   markdown?: string | null;
   /** Publication date when the provider reports one (ISO). */
   published_at?: string | null;
+  /** Which provider result list it came from (Firecrawl `news` vs `web`). */
+  kind?: "news" | "web" | null;
+  /** How exact `published_at` is: a provider date, or one derived from "3 months ago" (approximate). */
+  published_precision?: "exact" | "approximate" | null;
+}
+
+/** One job posting as a structured provider returns it (normalized; provider-neutral). */
+export interface JobPosting {
+  company: string | null;
+  company_domain: string | null;
+  company_linkedin: string | null;
+  title: string | null;
+  url: string | null;
+  posted_at: string | null;
+  location: string | null;
+  employment_type: string | null;
+  description: string | null;
+  provider_job_id: string | null;
+  /** Provider marks the posting closed / expired (only when the provider says so). */
+  closed: boolean;
+}
+export interface JobSearchResult { postings: JobPosting[]; error: string | null; results_billed: number }
+/** The job-posting seam (Apify LinkedIn jobs actor in production; recorded fixtures in tests). */
+export interface JobPostingSource {
+  readonly provider: string;
+  search(i: { keywords: string[]; location: string | null; max_results: number; posted_within_days: number; signal?: AbortSignal }): Promise<JobSearchResult>;
 }
 
 export interface SearchResult {
@@ -38,7 +69,7 @@ export interface SearchResult {
 /** The one provider seam. Firecrawl in production; recorded fixtures in tests. */
 export interface SearchSource {
   readonly provider: string;
-  search(query: string, opts: { limit: number; signal?: AbortSignal }): Promise<SearchResult>;
+  search(query: string, opts: { limit: number; signal?: AbortSignal; window_days?: number; country?: string | null }): Promise<SearchResult>;
 }
 
 /** What LISA watches: a named company (competitor / tracked) or the market (ICP). */
@@ -70,8 +101,14 @@ export interface Observation {
   event_date: string | null;
   source_url: string;
   source_domain: string;
-  /** "company_site" when the source is the subject's own domain; "news" otherwise. */
-  source_type: "company_site" | "news" | "job_board" | "other";
+  /**
+   * company_site      the subject's own domain
+   * press_release     an official release on a wire service (the company's own words)
+   * news              independent reporting
+   * syndicated        a reprint / near-identical copy of a source already counted (never independent)
+   * provider_structured  a structured record from a data provider (job posting)
+   */
+  source_type: "company_site" | "press_release" | "news" | "syndicated" | "job_board" | "provider_structured" | "other";
   excerpt: string;
   /** Denial / retraction / contradiction language found in the source. */
   negation: string | null;
@@ -82,6 +119,7 @@ export type VerificationLevel =
   | "self_reported"    // the company's own announcement only
   | "single_source"    // one independent source
   | "contradicted"     // sources disagree, or a source denies it
+  | "provider_structured" // a structured provider record (a live job posting): the posting exists; nothing more
   | "model_inference"; // reserved: an AI reading with no quotable source (never produced by V2's deterministic path)
 
 export interface Verification {
@@ -140,6 +178,8 @@ export interface LisaSignal {
   verification: Verification;
   relevance: Relevance | null;
   dedupe_key: string;
+  /** The same event's key in the previous format, when it differs (looked up before recording). */
+  legacy_dedupe_key?: string | null;
   event_instance: string;
   lifecycle_status: "active" | "stale" | "contradicted" | "retracted";
   collection_method: "lisa_v2_scheduled" | "lisa_v2_on_demand";
@@ -151,4 +191,12 @@ export interface LisaSignal {
 /** Why an observation or signal was not kept — every drop is counted, none is silent. */
 export type DropReason =
   | "missing_source" | "no_company" | "not_an_event" | "generic_page" | "stale"
-  | "excluded" | "below_significance" | "invalid_hit";
+  | "excluded" | "below_significance" | "invalid_hit"
+  // real-world engine (2026-12-01)
+  | "speculative"                 // "considering", "may open", "in talks": not a confirmed event
+  | "vacancy_not_appointment"     // an open executive role is hiring, not a leadership change
+  | "skill_mention_not_adoption"  // a skill in a job ad is not a technology purchase
+  | "expired_posting"             // closed, or older than the posting window
+  | "duplicate_posting"           // the same posting reached twice
+  | "undated"                     // a job posting with no posting date cannot be shown as current
+  | "out_of_window";              // dated before the scan window

@@ -27,7 +27,7 @@
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { canonicalDomain, matchExclusion } from "../brainMemoryModel.ts";
 import { slug } from "./extract.ts";
-import { runPass, type CallBudget, type PassResult, type SignalStore } from "./pipeline.ts";
+import { runPass, type CallBudget, type PassInput, type PassResult, type SignalStore } from "./pipeline.ts";
 import { LISA_CATEGORIES, type LisaCategory, type SearchSource, type WatchSubject } from "./types.ts";
 
 export const MAX_WATCHES = 10;
@@ -129,6 +129,8 @@ export async function runWatch(i: {
   db: RunStateDb; workspace_id: string; watch: WatchSubject; brain: SharedBrainContext | null;
   source: SearchSource; store: SignalStore; budget: CallBudget; now: Date;
   trigger: "scheduled" | "on_demand"; run_key: string; timeout_ms?: number;
+  /** Real-world engine (optional): structured jobs source, per-run cost meter, stop check, sizing. */
+  extras?: Pick<PassInput, "jobSource" | "job_max_results" | "meter" | "shouldStop" | "limit" | "sources_per_query" | "max_candidates">;
 }): Promise<WatchRunResult> {
   const key = watchKey(i.watch);
   const base = { watch: key, run_key: i.run_key };
@@ -149,6 +151,7 @@ export async function runWatch(i: {
   const pass = await runPass({
     workspace_id: i.workspace_id, subject: i.watch, brain: i.brain, source: i.source, store: i.store, budget: i.budget,
     now: i.now, method: i.trigger === "scheduled" ? "lisa_v2_scheduled" : "lisa_v2_on_demand", timeout_ms: i.timeout_ms,
+    ...(i.extras ?? {}),
   });
   let finish: string;
   try {

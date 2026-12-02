@@ -14,6 +14,7 @@
 
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { matchExclusion } from "../brainMemoryModel.ts";
+import { normalizeCompany } from "./sourceQuality.ts";
 import type { LisaCategory, LisaSignal, Relevance, WatchSubject } from "./types.ts";
 
 const lc = (s: string) => s.toLowerCase();
@@ -45,8 +46,8 @@ function industryMatch(text: string, industries: string[]): string | null {
 }
 
 const WEIGHT: Record<"competitor" | "company", Record<LisaCategory, number>> = {
-  competitor: { funding: 25, product_launch: 25, expansion: 20, hiring: 10 },
-  company: { expansion: 25, funding: 20, hiring: 15, product_launch: 10 },
+  competitor: { funding: 25, product_launch: 25, expansion: 20, hiring: 10, leadership_change: 15, technology: 10 },
+  company: { expansion: 25, funding: 20, hiring: 15, product_launch: 10, leadership_change: 15, technology: 15 },
 };
 
 function whyNow(s: LisaSignal, now: Date): string {
@@ -58,6 +59,8 @@ function whyNow(s: LisaSignal, now: Date): string {
     expansion: "a new site means new suppliers, equipment and hiring decisions are being made now",
     product_launch: "a new offering changes how they compete and what buyers compare",
     hiring: "a hiring push shows where they are investing right now",
+    leadership_change: "a new executive usually reviews suppliers, tools and priorities in their first months",
+    technology: "a new system changes processes and adjacent purchases around it",
   };
   return `Announced ${when}: ${what[s.category]}.`;
 }
@@ -69,6 +72,8 @@ function nextStep(s: LisaSignal): string {
       product_launch: `Compare ${s.company_name}'s new offering with yours and update your talking points.`,
       expansion: `Check whether ${s.company_name}'s new location overlaps your target accounts.`,
       hiring: `Watch which teams ${s.company_name} is building; it hints at their next move.`,
+      leadership_change: `Note ${s.company_name}'s new leadership; strategy and pricing may shift.`,
+      technology: `Note what ${s.company_name} adopted; check how it changes their offer against yours.`,
     }[s.category];
   }
   return {
@@ -76,6 +81,8 @@ function nextStep(s: LisaSignal): string {
     funding: `Consider ${s.company_name} as an account to research while budgets are being set.`,
     hiring: `Consider whether ${s.company_name}'s hiring creates a need you solve.`,
     product_launch: `Note ${s.company_name}'s launch; it may change what they buy.`,
+    leadership_change: `A new leader at ${s.company_name} may be reviewing priorities; ask ATLAS to qualify the company first (approval required).`,
+    technology: `${s.company_name} is changing systems; consider whether that creates a need you solve.`,
   }[s.category];
 }
 
@@ -89,7 +96,9 @@ export function evaluateRelevance(
 
   // 1. Exclusions end the evaluation.
   if (brain) {
-    const hit = matchExclusion(brain.exclusions, { name: s.company_name, domain: s.company_domain, industry: text, location });
+    // Company names compare as identities too ("Ostrava Metals, Inc." excludes "Ostrava Metals").
+    const byName = brain.exclusions.companies.find((c) => normalizeCompany(c) !== "" && normalizeCompany(c) === normalizeCompany(s.company_name));
+    const hit = byName ? `company ${byName}` : matchExclusion(brain.exclusions, { name: s.company_name, domain: s.company_domain, industry: text, location });
     if (hit) {
       return { ...base, score: 0, band: "excluded", reasons: [`Excluded by your Company Brain (${hit})`], excluded_by: hit,
         why_it_matters: `You asked LISA to skip ${hit}.` };

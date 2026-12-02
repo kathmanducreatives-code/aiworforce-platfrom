@@ -1,10 +1,9 @@
 // LISA V2 — PROVIDER ADAPTERS and the metered budget.
 //
-// ONE provider is wired for collection: Firecrawl /v2/search, the same endpoint
-// and response shape Radar uses (results at data.web). Apify actors are NOT
-// called by LISA V2: their IDs are recorded in providerInventory (see
-// docs/plans/lisa-v2/PROVIDERS.md) exactly as the codebase names them, and
-// adding one is a new SearchSource, not a change to the pipeline.
+// Search: Firecrawl /v2/search (news + web lists, date window via `tbs`, country).
+// Job postings: Apify curious_coder/linkedin-jobs-scraper (structured; capped at
+// the provider). Selection is EXPLICIT (providerReadiness): a missing key makes
+// that capability unavailable; there is no paid fallback provider.
 //
 // Every call is reserved BEFORE it is sent (authorizeProviderCall, capability
 // `signal_search`, ledger kind `monitoring_call` for scheduled scans) and
@@ -16,39 +15,190 @@ import {
   authorizeProviderCall, settleProviderCall, type CreditDb, type CreditEnforcementMode,
 } from "../creditAuthorization.ts";
 import type { CallBudget } from "./pipeline.ts";
-import type { SearchHit, SearchResult, SearchSource } from "./types.ts";
+import type { JobPosting, JobPostingSource, JobSearchResult, SearchHit, SearchResult, SearchSource } from "./types.ts";
+import { buildLinkedInJobsSearchUrls, JOBS_ACTOR_MAX_COUNT, JOBS_ACTOR_MIN_COUNT } from "../curiousCoderJobsInput.ts";
+import { normalizeApifyJobRow } from "../apifyJobsNormalizer.ts";
+
+/** Firecrawl `tbs` for a date window (days). Verified values: qdr:d / qdr:w / qdr:m / qdr:y. */
+export function tbsForWindow(days: number | undefined): string | null {
+  if (!days || !Number.isFinite(days) || days <= 0) return null;
+  if (days <= 1) return "qdr:d";
+  if (days <= 7) return "qdr:w";
+  if (days <= 31) return "qdr:m";
+  return "qdr:y";
+}
+
+/**
+ * Firecrawl news results carry a RELATIVE date ("3 months ago", "2 days ago"). Hours and days are
+ * converted to a date; weeks, months and years are approximate (the text's own date wins over them).
+ */
+export function parseRelativeDate(raw: unknown, now: Date): { date: string | null; precision: "exact" | "approximate" | null } {
+  if (typeof raw !== "string" || !raw.trim()) return { date: null, precision: null };
+  const t = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(t)) return { date: t.slice(0, 10), precision: "exact" };
+  const m = t.match(/^(\d+|an?|one)\s+(minute|hour|day|week|month|year)s?\s+ago$/i);
+  if (m) {
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : 1;
+    const unit = m[2].toLowerCase();
+    const days = unit === "minute" || unit === "hour" ? 0 : unit === "day" ? n : unit === "week" ? 7 * n : unit === "month" ? 30 * n : 365 * n;
+    const d = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+    return { date: d, precision: unit === "minute" || unit === "hour" || unit === "day" ? "exact" : "approximate" };
+  }
+  const parsed = Date.parse(t);
+  if (Number.isFinite(parsed)) return { date: new Date(parsed).toISOString().slice(0, 10), precision: "exact" };
+  return { date: null, precision: null };
+}
+
+export interface FirecrawlOptions {
+  /** Result lists to request. Each one is billed separately (2 credits / 10 results). Default news + web. */
+  sources?: Array<"news" | "web">;
+  /** ISO country for result localisation (Firecrawl default US). */
+  country?: string;
+  now?: () => Date;
+}
 
 /** Firecrawl /v2/search. `fetchImpl` is injectable so tests never reach the network. */
-export function firecrawlSource(apiKey: string | undefined, fetchImpl: typeof fetch = fetch): SearchSource {
+export function firecrawlSource(apiKey: string | undefined, fetchImpl: typeof fetch = fetch, opts: FirecrawlOptions = {}): SearchSource {
+  const sources = opts.sources?.length ? opts.sources : ["news", "web"];
   return {
     provider: "firecrawl",
-    async search(query, { limit, signal }): Promise<SearchResult> {
+    async search(query, { limit, signal, window_days, country }): Promise<SearchResult> {
       if (!apiKey) return { hits: [], error: "not_configured", credits: 0 };
+      const body: Record<string, unknown> = { query: query.slice(0, 500), limit, sources: sources.map((type) => ({ type })) };
+      const tbs = tbsForWindow(window_days);
+      if (tbs) body.tbs = tbs;
+      const c = country ?? opts.country;
+      if (c) body.country = c;
       try {
         const res = await fetchImpl("https://api.firecrawl.dev/v2/search", {
           method: "POST", signal,
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ query, limit }),
+          body: JSON.stringify(body),
         });
-        if (!res.ok) return { hits: [], error: `http_${res.status}`, credits: res.status === 429 ? 0 : 1 };
+        if (res.status === 429) return { hits: [], error: "http_429", credits: 0 };
+        if (res.status === 401 || res.status === 403) return { hits: [], error: "unauthorized", credits: 0 };
+        if (res.status === 402) return { hits: [], error: "payment_required", credits: 0 };
+        if (!res.ok) return { hits: [], error: `http_${res.status}`, credits: 0 };
         const data = await res.json().catch(() => null);
-        const raw = (Array.isArray(data?.data?.web) && data.data.web) || (Array.isArray(data?.web) && data.web) || null;
-        if (!raw) return { hits: [], error: "invalid_response", credits: 1 };
-        const hits: SearchHit[] = raw.map((h: Record<string, unknown>) => ({
-          url: typeof h.url === "string" ? h.url : null,
-          title: typeof h.title === "string" ? h.title : null,
-          description: typeof h.description === "string" ? h.description : null,
-          markdown: typeof h.markdown === "string" ? h.markdown : null,
-          published_at: typeof h.publishedDate === "string" ? h.publishedDate : typeof h.date === "string" ? h.date : null,
-        }));
+        const web = (Array.isArray(data?.data?.web) && data.data.web) || (Array.isArray(data?.web) && data.web) || null;
+        const news = (Array.isArray(data?.data?.news) && data.data.news) || null;
+        if (!web && !news) return { hits: [], error: "invalid_response", credits: Number(data?.creditsUsed) || 0 };
+        const now = opts.now?.() ?? new Date();
+        const str = (v: unknown) => (typeof v === "string" ? v : null);
+        const hits: SearchHit[] = [
+          ...(news ?? []).map((h: Record<string, unknown>) => {
+            const d = parseRelativeDate(h.date, now);
+            return { url: str(h.url), title: str(h.title), description: str(h.snippet) ?? str(h.description), markdown: str(h.markdown),
+              published_at: d.date, published_precision: d.precision, kind: "news" as const };
+          }),
+          ...(web ?? []).map((h: Record<string, unknown>) => {
+            const d = parseRelativeDate(h.publishedDate ?? h.date, now);
+            return { url: str(h.url), title: str(h.title), description: str(h.description), markdown: str(h.markdown),
+              published_at: d.date, published_precision: d.precision, kind: "web" as const };
+          }),
+        ];
         const used = Number(data?.creditsUsed);
-        return { hits, error: null, credits: Number.isFinite(used) && used > 0 ? used : 1 };
-      } catch (e) {
+        return { hits, error: null, credits: Number.isFinite(used) && used >= 0 ? used : sources.length * Math.ceil(limit / 10) * 2 };
+      } catch (_e) {
         if (signal?.aborted) return { hits: [], error: "timeout", credits: 0 };
-        return { hits: [], error: `transport_error`, credits: 0 };
+        return { hits: [], error: "transport_error", credits: 0 };
       }
     },
   };
+}
+
+/** The jobs actor LISA may call (the same one ATLAS's registry names; overridable by env). */
+export const LISA_JOBS_ACTOR_DEFAULT = "curious_coder/linkedin-jobs-scraper";
+/** LinkedIn search `f_TPR` (posted within, seconds). */
+const tprFor = (days: number) => `r${Math.max(1, Math.round(days)) * 86_400}`;
+
+/**
+ * Structured job postings through Apify (run-sync-get-dataset-items). Reuses ATLAS's URL builder and
+ * row normalizer read-only. The run is capped AT THE PROVIDER: `maxItems` and `maxTotalChargeUsd`,
+ * and the actor input carries both `count` (ATLAS's field) and `limitPerSource` (the field the actor's
+ * page documents) so either reading of the input stays bounded. One run, no retry.
+ */
+export function apifyJobsSource(token: string | undefined, fetchImpl: typeof fetch = fetch, opts: {
+  actorId?: string; usdPerResult?: number; timeoutS?: number; baseUrl?: string;
+} = {}): JobPostingSource {
+  const actor = opts.actorId || LISA_JOBS_ACTOR_DEFAULT;
+  const base = opts.baseUrl ?? "https://api.apify.com";
+  return {
+    provider: "apify_jobs",
+    async search(i): Promise<JobSearchResult> {
+      if (!token) return { postings: [], error: "not_configured", results_billed: 0 };
+      const keywords = i.keywords.filter((k) => k && k.trim()).slice(0, 3);
+      if (!keywords.length) return { postings: [], error: "no_keywords", results_billed: 0 };
+      const max = Math.max(JOBS_ACTOR_MIN_COUNT, Math.min(JOBS_ACTOR_MAX_COUNT, Math.floor(i.max_results)));
+      const urls = buildLinkedInJobsSearchUrls(keywords, i.location).map((u) => {
+        const x = new URL(u); x.searchParams.set("f_TPR", tprFor(i.posted_within_days)); return x.toString();
+      });
+      const input = { urls, count: max, limitPerSource: Math.max(1, Math.ceil(max / urls.length)), scrapeCompany: false };
+      const capUsd = Math.ceil(max * (opts.usdPerResult ?? 0.001) * 1e5 + 1e3) / 1e5; // results + a $0.01 start allowance
+      const q = new URLSearchParams({ maxItems: String(max), maxTotalChargeUsd: capUsd.toFixed(5), timeout: String(opts.timeoutS ?? 120) });
+      try {
+        const res = await fetchImpl(`${base}/v2/acts/${actor.replace("/", "~")}/run-sync-get-dataset-items?${q}`, {
+          method: "POST", signal: i.signal,
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        if (res.status === 429) return { postings: [], error: "http_429", results_billed: 0 };
+        if (res.status === 401 || res.status === 403) return { postings: [], error: "unauthorized", results_billed: 0 };
+        if (res.status === 402) return { postings: [], error: "payment_required", results_billed: 0 };
+        if (!res.ok) return { postings: [], error: `http_${res.status}`, results_billed: 0 };
+        const rows = await res.json().catch(() => null);
+        if (!Array.isArray(rows)) return { postings: [], error: "invalid_response", results_billed: 0 };
+        const list = rows.slice(0, max);
+        const postings: JobPosting[] = list.map((r) => {
+          const n = normalizeApifyJobRow(r);
+          const raw = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+          const state = String(raw.jobState ?? raw.state ?? raw.applicationStatus ?? "").toLowerCase();
+          return {
+            company: n.company, company_domain: n.domain, company_linkedin: n.linkedinUrl, title: n.jobTitle, url: n.jobUrl,
+            posted_at: n.postedAt, location: n.location, employment_type: n.employmentType, description: n.jobDescription,
+            provider_job_id: n.providerJobId,
+            closed: raw.closed === true || raw.isClosed === true || /closed|expired|no longer accepting/.test(state),
+          };
+        });
+        return { postings, error: null, results_billed: rows.length };
+      } catch (_e) {
+        if (i.signal?.aborted) return { postings: [], error: "timeout", results_billed: 0 };
+        return { postings: [], error: "transport_error", results_billed: 0 };
+      }
+    },
+  };
+}
+
+export type ProviderState = "available" | "missing_credentials" | "disabled" | "fixture";
+export interface ProviderReadiness {
+  search: { provider: "firecrawl" | "fixture" | null; state: ProviderState; detail: string };
+  jobs: { provider: "apify_jobs" | null; state: ProviderState; detail: string };
+}
+
+/**
+ * Explicit provider selection. Nothing falls back to another paid provider: a missing key means
+ * that capability is UNAVAILABLE and says so. Only secret NAMES are reported, never values.
+ */
+export function providerReadiness(env: Record<string, string | undefined>, fixture: boolean): ProviderReadiness {
+  if (fixture) {
+    return {
+      search: { provider: "fixture", state: "fixture", detail: "Fixture mode: synthetic test data, no provider is called." },
+      jobs: { provider: null, state: "fixture", detail: "Fixture mode: no job provider is called." },
+    };
+  }
+  const searchOn = (env.LISA_SEARCH_PROVIDER ?? "firecrawl").toLowerCase();
+  const search: ProviderReadiness["search"] = searchOn !== "firecrawl"
+    ? { provider: null, state: "disabled", detail: `LISA_SEARCH_PROVIDER=${searchOn} is not a supported provider; search is off.` }
+    : env.FIRECRAWL_API_KEY
+      ? { provider: "firecrawl", state: "available", detail: "Firecrawl /v2/search (news + web)." }
+      : { provider: "firecrawl", state: "missing_credentials", detail: "FIRECRAWL_API_KEY is not set; news and web collection is unavailable." };
+  const jobsOn = (env.LISA_JOBS_PROVIDER ?? "off").toLowerCase();
+  const jobs: ProviderReadiness["jobs"] = jobsOn !== "apify"
+    ? { provider: null, state: "disabled", detail: "LISA_JOBS_PROVIDER is not 'apify'; job-posting collection is off." }
+    : env.APIFY_API_TOKEN
+      ? { provider: "apify_jobs", state: "available", detail: `Apify ${env.APIFY_ACTOR_JOBS || LISA_JOBS_ACTOR_DEFAULT}.` }
+      : { provider: "apify_jobs", state: "missing_credentials", detail: "APIFY_API_TOKEN is not set; job-posting collection is unavailable." };
+  return { search, jobs };
 }
 
 /** Recorded responses, keyed by query (exact) or by a function. For tests and `dev:lisa`. */

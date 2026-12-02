@@ -8,7 +8,8 @@
 //
 // PURE.
 
-import type { DropReason, LisaCategory, Observation, SearchHit, WatchSubject } from "./types.ts";
+import type { DropReason, JobPosting, LisaCategory, Observation, SearchHit, WatchSubject } from "./types.ts";
+import { isWireService, normalizeUrl } from "./sourceQuality.ts";
 
 const JOB_BOARDS = ["linkedin.com", "indeed.com", "glassdoor.com", "greenhouse.io", "lever.co", "ashbyhq.com", "workable.com", "wellfound.com"];
 const MONTHS: Record<string, number> = {
@@ -48,8 +49,15 @@ function sentences(text: string): string[] {
 // ── category rules ──────────────────────────────────────────────────────────
 
 const FUNDING_VERB = /\b(raises?|raised|raising|secures?|secured|closes?|closed|lands?|landed|announces?|announced|completes?|completed)\b/i;
-const ROUND = /\b(pre[- ]seed|seed|series\s+[a-h])\b(?:\s+(?:round|funding|extension))?/i;
+const ROUND = /\b(pre[- ]seed|seed|series\s+[a-h]|growth (?:capital|equity|round|investment)|venture (?:round|debt)|debt financing|credit facility|private equity investment|strategic investment|(?:state|federal|economic development|expansion) grant|grant)\b(?:\s+(?:round|funding|extension))?/i;
 const AMOUNT = /(?:\$|€|£|usd\s?|eur\s?)\s?(\d+(?:\.\d+)?)\s?(million|mn|m|billion|bn|b)\b/i;
+// The amount WITH its currency, as stated. A non-USD amount is never converted.
+const AMOUNT_CCY = /(\$|US\$|USD\s?|€|EUR\s?|£|GBP\s?|C\$|CAD\s?)\s?(\d+(?:\.\d+)?)\s?(million|mn|m|billion|bn|b)\b/i;
+const UNDISCLOSED = /\b(undisclosed|did not disclose|(?:terms|amount) (?:were |was )?not disclosed)\b/i;
+function currencyOf(sym: string): string {
+  const s = sym.trim().toUpperCase();
+  return s === "$" || s.startsWith("US") ? "USD" : s === "€" || s.startsWith("EUR") ? "EUR" : s === "£" || s.startsWith("GBP") ? "GBP" : s.startsWith("C") ? "CAD" : s;
+}
 
 const HIRING_WORDS = /\b(is hiring|are hiring|hiring spree|plans? to hire|will hire|to hire|job openings|open roles|new jobs|recruiting|hiring)\b/i;
 const HIRING_SCALE = /\b(\d{2,5})\s+(?:new\s+)?(?:jobs|roles|positions|employees|people|engineers|hires|workers)\b|\bhire\s+(\d{2,5})\b/i;
@@ -63,15 +71,50 @@ const ROLE_FAMILIES: Array<[string, RegExp]> = [
   ["customer", /\b(customer success|support|service)\b/i],
 ];
 
-const EXPANSION_VERB = /\b(opens?|opened|opening|will open|to open|plans to open|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
+const EXPANSION_VERB = /\b(opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
 const FACILITY = /\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant|facility|office|headquarters|hq|warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
-const PLACE = /\bin\s+((?:[A-Z][a-zA-Z.'-]+)(?:[ ,]+(?:[A-Z][a-zA-Z.'-]+)){0,3})/;
+const PLACE = /\b(?:in|into)\s+(?:the\s+)?((?:[A-Z][a-zA-Z.'-]+)(?:[ ,]+(?:[A-Z][a-zA-Z.'-]+)){0,3})/;
+// Not a confirmed event: a company considering, exploring or rumoured to expand.
+const SPECULATION = /\b(considering|consider(?:s|ed)? (?:opening|building)|exploring|explores|may (?:open|build|expand)|might|could (?:open|build|expand)|rumou?red|reportedly|in talks|weighing|eyeing|seeking (?:tax )?incentives|potential(?:ly)? (?:new|open))\b/i;
+const MARKET_ENTRY = /\b(enters?|entered|entering|expands? into|expanded into|expanding into|launch(?:es|ed)? operations in|begins? (?:operations|serving) in)\b/i;
+const ACQUIRES = /\b(acquires?|acquired|completes? (?:the )?acquisition of|completed (?:the )?acquisition of)\b/i;
+const CAPACITY = /\b(adds?|added|adding|expands?|expanded|doubles?|doubled|increases?|increased)\b[^.]{0,40}\b(capacity|production lines?|square feet|sq\.? ft)\b/i;
+const STAGE_COMPLETED = /\b(opened|officially opens?|grand opening|ribbon[- ]cutting|began operations|begins operations|now (?:open|operational)|completed construction|has opened|cut the ribbon)\b/i;
+const STAGE_BUILDING = /\b(breaks? ground|broke ground|groundbreaking|under construction|construction (?:began|begins|is underway))\b/i;
+
+function facilityClass(text: string): string {
+  const t = text.toLowerCase();
+  if (/\b(warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|logistics (?:hub|center|centre))\b/.test(t)) return "distribution_center";
+  if (/\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant)\b/.test(t)) return "plant";
+  if (/\b(headquarters|hq|office|campus)\b/.test(t)) return "office";
+  if (/\br&d (?:center|centre)\b/.test(t)) return "r_and_d";
+  if (/\bstore\b/.test(t)) return "store";
+  return "site";
+}
+function stageOf(text: string): "completed" | "under_construction" | "announced" {
+  if (STAGE_COMPLETED.test(text)) return "completed";
+  if (STAGE_BUILDING.test(text)) return "under_construction";
+  return "announced";
+}
+
+// Leadership: a CONFIRMED appointment or departure of an executive — never an open role.
+const APPOINT = /\b(appoints?|appointed|names?|named|hires?|hired|promotes?|promoted|welcomes?|announces? (?:the )?appointment of|joins? (?:[A-Z][\w.'-]+ )*as|has joined as|taps|tapped)\b/i;
+const DEPART = /\b(steps? down|stepped down|resigns?|resigned|retires?|retired|departs?|departed|leaves? (?:the company|its role))\b/i;
+const EXEC_ROLE = /\b(chief [a-z]+ officer|ceo|coo|cfo|cto|cro|cmo|cio|ciso|president|(?:senior )?vice president(?: of)? [a-z]+(?: [a-z]+)?|svp(?: of)? [a-z]+|vp(?: of)? [a-z]+(?: [a-z]+)?|head of [a-z]+(?: [a-z]+)?|general manager|managing director|plant manager|director of operations)\b/i;
+const VACANCY = /\b(is hiring|are hiring|seeking|searching for|search for (?:a|its) (?:new|next)|job opening|apply now|we'?re looking for|recruiting (?:a|an|for))\b/i;
+const REVENUE_ROLE = /\b(sales|revenue|commercial|cro|business development|go-to-market)\b/i;
+
+// Technology adoption: EXPLICIT adoption language + a named system. A skill asked for in a job ad
+// ("experience with SAP") is never an adoption.
+const ADOPT = /\b(selects?|selected|deploys?|deployed|implements?|implemented|implementing|goes live (?:with|on)|went live (?:with|on)|migrat(?:es|ed|ing) to|adopts?|adopted|rolls? out|rolled out|chooses|chose|standardi[sz]es on|completes? (?:its )?(?:migration|implementation)|partners? with)\b/i;
+const TECH = /\b(ERP|CRM|MES|WMS|TMS|PLM|SAP(?: S\/4HANA)?|Oracle(?: NetSuite)?|NetSuite|Salesforce|HubSpot|Microsoft Dynamics(?: 365)?|Dynamics 365|Epicor|Infor|Plex|Odoo|Acumatica|Manhattan Associates|Blue Yonder|warehouse automation|robotic(?:s| automation)|automated (?:storage|picking)|AI platform|digital (?:twin|transformation)|IoT platform|cloud (?:platform|migration))\b/;
+const SKILL_CONTEXT = /\b(experience (?:with|in)|proficien(?:t|cy) (?:in|with)|knowledge of|familiarity with|skills?:|requirements?:|qualifications?:|years of)\b/i;
 
 const LAUNCH_VERB = /\b(launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|introduc(?:es|ed|ing)|debut(?:s|ed)?|rolls? out|rolled out|releas(?:es|ed)|announc(?:es|ed) (?:the )?(?:launch|release|availability|general availability)|now available|generally available)\b/i;
 const GENERIC_PAGE = /^(products?|our products|solutions|features|pricing|platform|about us|home)\b/i;
 
 const MARKET_SUBJECT = new RegExp(
-  String.raw`^(?:["“]?)([A-Z][A-Za-z0-9&.'\-]+(?:\s+[A-Z][A-Za-z0-9&.'\-]+){0,4})\s+(?:to open|opens|is opening|will open|plans to open|breaks ground|raises|raised|secures|closes|lands|launches|unveils|introduces|expands|announces|invests)\b`,
+  String.raw`^(?:["“]?)([A-Z][A-Za-z0-9&.'\-]+(?:\s+[A-Z][A-Za-z0-9&.'\-]+){0,4})\s+(?:to open|opens|opened|is opening|will open|plans to open|to build|will build|is hiring|are hiring|hiring|is searching for|is seeking|seeks|breaks ground|broke ground|raises|raised|secures|secured|receives|received|closes|lands|launches|unveils|introduces|expands|expanded|announces|announced|invests|enters|acquires|acquired|appoints|appointed|names|named|hires|hired|promotes|promoted|selects|selected|deploys|deployed|implements|goes live|migrates|adopts|partners)\b`,
 );
 
 /**
@@ -89,6 +132,8 @@ function sourceType(domain: string, subject: WatchSubject, companyName: string):
     if (label.length >= 4 && (label === compact || label === firstWord || compact.startsWith(label))) return "company_site";
   }
   if (JOB_BOARDS.some((j) => domain === j || domain.endsWith(`.${j}`))) return "job_board";
+  // A wire service carries the company's OWN release: official, never independent press.
+  if (isWireService(domain)) return "press_release";
   return "news";
 }
 
@@ -141,8 +186,9 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
 
   const sents = sentences(text);
   const find = (re: RegExp) => sents.find((s) => re.test(s)) ?? null;
-  const event_date = (typeof hit.published_at === "string" && /^\d{4}-\d{2}-\d{2}/.test(hit.published_at))
-    ? hit.published_at.slice(0, 10) : dateInText(text);
+  const provDate = (typeof hit.published_at === "string" && /^\d{4}-\d{2}-\d{2}/.test(hit.published_at)) ? hit.published_at.slice(0, 10) : null;
+  // An approximate provider date ("3 months ago") yields to a date stated in the text itself.
+  const event_date = hit.published_precision === "approximate" ? (dateInText(text) ?? provDate) : (provDate ?? dateInText(text));
   const negationSentence = find(NEGATION_RE);
   const negation = negationSentence ? (negationSentence.match(NEGATION_RE)?.[0] ?? null) : null;
   const base = {
@@ -154,10 +200,16 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const s = sents.find((x) => FUNDING_VERB.test(x) && (ROUND.test(x) || AMOUNT.test(x))) ?? null;
     if (!s) return drop("not_an_event");
     const round = s.match(ROUND)?.[1]?.toLowerCase().replace(/\s+/g, "-").replace("pre-seed", "pre-seed") ?? null;
-    const amt = s.match(AMOUNT);
-    const amount_usd_m = amt ? Number(amt[1]) * (/^b/i.test(amt[2]) ? 1000 : 1) : null;
+    // The amount as stated, in its own currency. `amount_usd_m` only when the source says USD —
+    // a euro amount is never relabelled as dollars; an undisclosed amount stays null.
+    const amt = s.match(AMOUNT_CCY);
+    const currency = amt ? currencyOf(amt[1]) : null;
+    const amount_m = amt ? Number(amt[2]) * (/^b/i.test(amt[3]) ? 1000 : 1) : null;
+    const amount_usd_m = currency === "USD" ? amount_m : null;
+    const amount_disclosed = amt ? true : UNDISCLOSED.test(s) || UNDISCLOSED.test(text) ? false : null;
     out.observations.push({ ...base, title: title || s.slice(0, 140), description: description || s,
-      attributes: { round, amount_usd_m }, excerpt: s.slice(0, 400) });
+      attributes: { round, amount_usd_m, amount_m, currency, amount_disclosed: amount_disclosed === null ? null : String(amount_disclosed) },
+      excerpt: s.slice(0, 400) });
     return out;
   }
 
@@ -177,14 +229,59 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   }
 
   if (category === "expansion") {
-    const s = sents.find((x) => EXPANSION_VERB.test(x) && FACILITY.test(x)) ?? null;
+    // Facility opening / building / capacity, market entry, or an acquisition of a facility.
+    const facilitySent = sents.find((x) => (EXPANSION_VERB.test(x) || ACQUIRES.test(x) || CAPACITY.test(x)) && FACILITY.test(x)) ?? null;
+    const entrySent = facilitySent ? null : (sents.find((x) => MARKET_ENTRY.test(x) && PLACE.test(x)) ?? null);
+    const s = facilitySent ?? entrySent;
     if (!s) return drop("not_an_event");
+    // Speculation is not an event: "considering a plant", "may open", "in talks".
+    if (SPECULATION.test(s)) return drop("speculative");
     const place = s.match(PLACE)?.[1]?.replace(/[,.]+$/, "") ?? null;
     if (!place) return drop("below_significance");
-    const facility = (s.match(FACILITY)?.[1] ?? "site").toLowerCase();
-    const inv = s.match(AMOUNT);
+    const kind = entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
+    const facility = entrySent ? "market" : facilityClass(s);
+    const inv = s.match(AMOUNT_CCY);
+    const invCcy = inv ? currencyOf(inv[1]) : null;
+    const invM = inv ? Number(inv[2]) * (/^b/i.test(inv[3]) ? 1000 : 1) : null;
     out.observations.push({ ...base, title: title || s.slice(0, 140), description: description || s,
-      attributes: { facility, location: place, investment_usd_m: inv ? Number(inv[1]) * (/^b/i.test(inv[2]) ? 1000 : 1) : null },
+      attributes: { facility, facility_phrase: entrySent ? "market" : (s.match(FACILITY)?.[1] ?? "site").toLowerCase(), expansion_kind: kind,
+        // Stage from every sentence about the facility: a headline "opens" + body "opened … this week" is completed.
+        stage: stageOf(sents.filter((x) => FACILITY.test(x) || MARKET_ENTRY.test(x)).join(" ")), location: place,
+        investment_m: invM, investment_currency: invCcy, investment_usd_m: invCcy === "USD" ? invM : null },
+      excerpt: s.slice(0, 400) });
+    return out;
+  }
+
+  if (category === "leadership_change") {
+    const s = sents.find((x) => EXEC_ROLE.test(x) && (APPOINT.test(x) || DEPART.test(x))) ?? null;
+    if (!s) {
+      // An open executive role is a hiring signal, not a leadership change.
+      return drop(sents.some((x) => EXEC_ROLE.test(x) && VACANCY.test(x)) ? "vacancy_not_appointment" : "not_an_event");
+    }
+    if (VACANCY.test(s) && !/\b(appointed|named|promoted|joined)\b/i.test(s)) return drop("vacancy_not_appointment");
+    if (SPECULATION.test(s)) return drop("speculative");
+    const role = (s.match(EXEC_ROLE)?.[1] ?? "").toLowerCase();
+    const change = DEPART.test(s) && !APPOINT.test(s) ? "departure" : "appointment";
+    // No personal contact data is stored: the role and the change; the person's name stays in the
+    // quoted excerpt as published.
+    out.observations.push({ ...base, title: title || s.slice(0, 140), description: description || s,
+      attributes: { role, role_key: slug(role.replace(/^(?:senior )?vice president(?: of)?|^svp(?: of)?/, "vp")), change,
+        revenue_role: REVENUE_ROLE.test(role) ? "true" : "false" },
+      excerpt: s.slice(0, 400) });
+    return out;
+  }
+
+  if (category === "technology") {
+    if (base.source_type === "job_board" || SKILL_CONTEXT.test(text.slice(0, 1200)) && !sents.some((x) => ADOPT.test(x) && TECH.test(x) && !SKILL_CONTEXT.test(x))) {
+      return drop("skill_mention_not_adoption");
+    }
+    const s = sents.find((x) => ADOPT.test(x) && TECH.test(x) && !SKILL_CONTEXT.test(x)) ?? null;
+    if (!s) return drop("not_an_event");
+    if (SPECULATION.test(s)) return drop("speculative");
+    const technology = s.match(TECH)?.[1] ?? "system";
+    const action = (s.match(ADOPT)?.[1] ?? "adopts").toLowerCase();
+    out.observations.push({ ...base, title: title || s.slice(0, 140), description: description || s,
+      attributes: { technology, action, stage: /\b(went live|goes live|completes?|completed|deployed|implemented)\b/i.test(s) ? "live" : "selected" },
       excerpt: s.slice(0, 400) });
     return out;
   }
@@ -197,8 +294,60 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   const product = after.match(/["“]([^"”]{2,60})["”]/)?.[1]
     ?? after.match(/\b(?:its\s+|the\s+|a\s+|new\s+)*([A-Z][A-Za-z0-9+]*(?:\s+[A-Z0-9][A-Za-z0-9+]*){0,4})/)?.[1]
     ?? null;
-  if (!product) return drop("not_an_event");
+  // A described product ("launches new maintenance platform") when no proper name is given.
+  const described = product ? null : after.match(/^\s*(?:its\s+|the\s+|a\s+|an\s+)?(?:new\s+)?([a-z][a-z0-9-]*(?:\s+[a-z0-9-]+){0,3}\s+(?:platform|product|app|application|system|software|service|module|suite|tool|line))\b/i)?.[1] ?? null;
+  if (!product && !described) return drop("not_an_event");
   out.observations.push({ ...base, title: title || s.slice(0, 140), description: description || s,
-    attributes: { product: product.trim() }, excerpt: s.slice(0, 400) });
+    attributes: { product: (product ?? described)!.trim() }, excerpt: s.slice(0, 400) });
   return out;
+}
+
+
+// ── JOB POSTINGS (structured provider records) ───────────────────────────────────────────────
+// A posting is evidence that a VACANCY exists — a hiring signal for the roles the Company Brain
+// says to watch (jobs_to_watch + hiring triggers), never for its buyer personas (a CEO may be the
+// buyer; an Account Executive vacancy is the signal). Closed, out-of-window, undated and duplicate
+// postings never become a current event.
+export interface JobExtractContext {
+  /** Titles whose hiring is a buying signal (jobs_to_watch ∪ hiring triggers). */
+  watchTitles: string[];
+  now: Date;
+  /** A posting older than this is not current hiring. */
+  windowDays: number;
+}
+const wordsOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 1);
+/** Does a job title match a watched title (all significant words of the watched title present)? */
+export function titleMatches(jobTitle: string, watched: string): boolean {
+  const j = new Set(wordsOf(jobTitle));
+  const stop = new Set(["of", "and", "the", "for", "senior", "sr", "junior", "jr", "lead"]);
+  const w = wordsOf(watched).filter((x) => !stop.has(x));
+  return w.length > 0 && w.every((x) => j.has(x) || j.has(x.replace(/s$/, "")) || j.has(`${x}s`));
+}
+export function extractJobPosting(p: JobPosting, ctx: JobExtractContext, seen: Set<string>):
+  { observation: Observation | null; dropped: DropReason | null } {
+  const url = normalizeUrl(p.url);
+  const company = (p.company ?? "").trim();
+  const title = (p.title ?? "").trim();
+  if (!url || !company || !title) return { observation: null, dropped: !url ? "missing_source" : "no_company" };
+  const id = p.provider_job_id ? `id:${p.provider_job_id}` : url;
+  if (seen.has(id)) return { observation: null, dropped: "duplicate_posting" };
+  seen.add(id);
+  if (p.closed) return { observation: null, dropped: "expired_posting" };
+  const posted = p.posted_at && /^\d{4}-\d{2}-\d{2}/.test(p.posted_at) ? p.posted_at.slice(0, 10) : null;
+  if (!posted) return { observation: null, dropped: "undated" };
+  const age = (ctx.now.getTime() - Date.parse(posted)) / 86_400_000;
+  if (!Number.isFinite(age) || age > ctx.windowDays || age < -2) return { observation: null, dropped: "expired_posting" };
+  const watched = ctx.watchTitles.find((w) => titleMatches(title, w));
+  if (!watched) return { observation: null, dropped: "below_significance" };
+  const role_family = ROLE_FAMILIES.find(([, re]) => re.test(title))?.[0] ?? "general";
+  const domain = domainOf(p.url) ?? "unknown";
+  const desc = (p.description ?? "").replace(/\s+/g, " ").trim();
+  return { dropped: null, observation: {
+    category: "hiring", company_name: company, company_domain: p.company_domain ?? null,
+    title: `${company} is hiring: ${title}`, description: `${company} posted a ${title} role${p.location ? ` in ${p.location}` : ""} on ${posted}.`,
+    attributes: { role_family, job_title: title, watched_title: watched, location: p.location ?? null,
+      employment_type: p.employment_type ?? null, posted_at: posted, provider_job_id: p.provider_job_id ?? null, source: "job_posting" },
+    event_date: posted, source_url: url, source_domain: domain, source_type: "provider_structured",
+    excerpt: (desc || `${title} — ${p.location ?? "location not stated"}`).slice(0, 400), negation: null,
+  } };
 }

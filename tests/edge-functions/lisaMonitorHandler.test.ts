@@ -204,3 +204,61 @@ Deno.test("run_plan refuses an APPROVED plan whose target is one of its own excl
   assertEquals([res.status, body.error, body.reason], [409, "plan_target_invalid", "target_excluded"]);
   assertEquals(x.a.rpcs.filter((r) => r.fn === "lisa_claim_scan_run").length, 0, "no run claimed");
 });
+
+// ── Real-world engine (2026-12-01): emergency stop, status, cost caps, explicit jobs provider ──
+const ICP_PLAN = { id: "33333333-3333-4333-8333-333333333333", workspace_id: WS, kind: "icp", status: "approved", title: "US Manufacturing",
+  target: { industries: ["Manufacturing"], locations: ["United States"] }, signal_categories: ["expansion", "hiring"], constraints: {} };
+
+Deno.test("emergency stop: scan_now, run_plan and tick are refused before any claim, credit or query; reads still answer", async () => {
+  const x = deps({ ...ON, LISA_EMERGENCY_STOP: "true" }, { u1: "owner" }, "u1", { monitoring_plans: [ICP_PLAN] });
+  for (const body of [{ action: "scan_now", request_id: "req-00000001" }, { action: "run_plan", plan_id: ICP_PLAN.id, request_id: "req-00000002" }]) {
+    const res = await handleLisa(req({ ...body, workspace_id: WS }), x.d);
+    assertEquals([res.status, (await res.json()).error], [409, "lisa_emergency_stop"]);
+  }
+  const tick = await handleLisa(req({ action: "tick", workspace_id: WS }, "svc"), x.d);
+  assertEquals((await tick.json()).error, "lisa_emergency_stop");
+  assertEquals(x.a.rpcs.filter((r) => r.fn === "lisa_claim_scan_run" || r.fn === "credits_reserve").length, 0);
+  assertEquals(x.sent.length, 0);
+  const st = await (await handleLisa(req({ action: "status", workspace_id: WS }), x.d)).json();
+  assertEquals([st.ok, st.emergency_stop], [true, true]);
+});
+
+Deno.test("status: readiness names, caps and verified prices — never a secret value; a viewer may read it", async () => {
+  const x = deps({ ...ON, FIRECRAWL_API_KEY: "fc-secret-value", LISA_JOBS_PROVIDER: "apify" }, { v: "viewer" }, "v");
+  const res = await handleLisa(req({ action: "status", workspace_id: WS }), x.d);
+  const raw = await res.text();
+  assertEquals(res.status, 200);
+  assert(!raw.includes("fc-secret-value"));
+  const st = JSON.parse(raw);
+  assertEquals([st.providers.search.state, st.providers.jobs.state], ["available", "missing_credentials"]);
+  assertEquals([st.caps.max_requests, st.caps.max_usd, st.schedule_enabled, st.model_usd_per_run], [15, 1, false, 0]);
+  assert(st.prices.every((p: { status: string; verified_on: string }) => p.status === "ok" && p.verified_on === "2026-12-01"));
+});
+
+Deno.test("cost cap: a run whose worst case exceeds the per-run USD cap is refused before anything is claimed or sent", async () => {
+  const x = deps({ ...ON, LISA_RUN_MAX_USD: "0.01" }, { u1: "owner" }, "u1", { monitoring_plans: [ICP_PLAN] });
+  const res = await handleLisa(req({ action: "run_plan", workspace_id: WS, plan_id: ICP_PLAN.id, request_id: "req-00000003" }), x.d);
+  const body = await res.json();
+  assertEquals([res.status, body.error], [409, "cost_cap"]);
+  assert(String(body.detail).includes("exceeds the per-run cap"));
+  assertEquals(x.a.rpcs.filter((r) => r.fn === "lisa_claim_scan_run").length, 0);
+  assertEquals(x.sent.length, 0);
+  // A malformed cap is the strictest value (0), never "no cap".
+  const y = deps({ ...ON, LISA_RUN_MAX_USD: "lots" }, { u1: "owner" }, "u1", { monitoring_plans: [ICP_PLAN] });
+  assertEquals((await (await handleLisa(req({ action: "run_plan", workspace_id: WS, plan_id: ICP_PLAN.id, request_id: "req-00000004" }), y.d)).json()).error, "cost_cap");
+});
+
+Deno.test("jobs: the structured jobs source runs only when explicitly selected; its cost is in the run's counts", async () => {
+  const x = deps(ON, { u1: "owner" }, "u1", { monitoring_plans: [ICP_PLAN] });
+  let jobCalls = 0;
+  const d = { ...x.d, jobSource: { provider: "apify_jobs", search: () => { jobCalls++; return Promise.resolve({ postings: [], error: null, results_billed: 12 }); } } };
+  const res = await (await handleLisa(req({ action: "run_plan", workspace_id: WS, plan_id: ICP_PLAN.id, request_id: "req-00000005" }), d)).json();
+  assertEquals(res.ok, true);
+  assertEquals(jobCalls, 0, "no watched job titles in this Brain → no job query is planned");
+  assert(res.result.counts.cost, "cost summary recorded with the run");
+  assertEquals(res.result.counts.cost.model_usd, 0);
+  // Without LISA_JOBS_PROVIDER=apify + APIFY_API_TOKEN nothing builds a jobs source on its own.
+  const y = deps(ON, { u1: "owner" }, "u1", { monitoring_plans: [ICP_PLAN] });
+  const r2 = await (await handleLisa(req({ action: "run_plan", workspace_id: WS, plan_id: ICP_PLAN.id, request_id: "req-00000006" }), y.d)).json();
+  assertEquals(r2.result.counts.job_results, 0);
+});

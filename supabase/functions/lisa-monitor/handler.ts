@@ -16,6 +16,15 @@
 //                                      (session + membership locked, role re-checked in the transaction)
 //   tick        service key only       one scheduled sweep for one workspace; ALSO needs
 //                                      LISA_V2_SCHEDULE_ENABLED=true. No cron is created anywhere.
+//   status      member (read)          provider readiness (secret NAMES only), fixture mode, per-run caps,
+//                                      verified prices, schedule flag and emergency stop — nothing runs
+//
+// EMERGENCY STOP: LISA_EMERGENCY_STOP=true refuses scan_now / run_plan / tick before anything is
+// claimed or charged, and a run already in progress stops before its next provider call.
+// COST CAPS (provider mode): every run has a hard request cap (LISA_RUN_MAX_REQUESTS, default 15) and
+// a USD cap (LISA_RUN_MAX_USD, default 1.00), checked on a worst-case estimate BEFORE the run and
+// reserved before every call. An unknown or expired price refuses the run (fail-closed).
+// JOB POSTINGS: only when LISA_JOBS_PROVIDER=apify and APIFY_API_TOKEN is set; never a fallback.
 //
 // Sources (fixtureMode.ts): Firecrawl when FIRECRAWL_API_KEY is set; synthetic fixtures ONLY when
 // LISA_FIXTURE_MODE=true AND the workspace is in LISA_FIXTURE_WORKSPACES; otherwise scan_now and
@@ -38,6 +47,12 @@ import { toAgentSignal, weeklyDigest } from "../_shared/lisa/weekly.ts";
 import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import type { SearchSource } from "../_shared/lisa/types.ts";
 import { selectLisaSource, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
+import { apifyJobsSource, providerReadiness } from "../_shared/lisa/providers.ts";
+import { estimateRun, PRICE_TABLE, priceFor as usdPriceFor, RunCostMeter, type RunCaps } from "../_shared/lisa/costModel.ts";
+import { planJobSearch, planQueries } from "../_shared/lisa/collectors.ts";
+import { collectContext, type PassInput } from "../_shared/lisa/pipeline.ts";
+import type { JobPostingSource, WatchSubject } from "../_shared/lisa/types.ts";
+import type { SharedBrainContext } from "../_shared/companyBrainContextLoader.ts";
 import { planTargetProblem } from "../_shared/monitorTargetGuard.ts";
 // Fixture mode answers from synthetic data: no credit is reserved or charged, and the run is capped.
 const FIXTURE_QUERY_CAP = 30;
@@ -56,11 +71,59 @@ export interface LisaDeps {
   userIdFor(token: string): Promise<string | null>;
   /** The collection provider; Firecrawl in production, recorded fixtures in tests. */
   source?: SearchSource;
+  /** Structured job-postings provider (test seam; production builds it from the env). */
+  jobSource?: JobPostingSource;
   now?: () => Date;
 }
 
+/** Search sources requested per Firecrawl query (news + web), each billed separately. */
+export const SOURCES_PER_QUERY = 2;
+export const SEARCH_LIMIT = 5;
+export const JOB_MAX_RESULTS = 25;
+
+export function runCaps(env: (k: string) => string | undefined): RunCaps {
+  const n = Number(env("LISA_RUN_MAX_REQUESTS"));
+  const usdRaw = env("LISA_RUN_MAX_USD");
+  const usd = usdRaw === undefined || usdRaw === "" ? 1 : Number(usdRaw);
+  return {
+    max_requests: Number.isInteger(n) && n > 0 && n <= 50 ? n : 15,
+    // A malformed USD cap is treated as the strictest safe value (0): nothing paid runs.
+    max_usd: Number.isFinite(usd) && usd >= 0 ? usd : 0,
+  };
+}
+/** Candidate cap per run (LISA_RUN_MAX_CANDIDATES, default 30, 1–200). */
+export function maxCandidates(env: (k: string) => string | undefined): number {
+  const n = Number(env("LISA_RUN_MAX_CANDIDATES"));
+  return Number.isInteger(n) && n >= 1 && n <= 200 ? n : 30;
+}
+export const emergencyStopped = (env: (k: string) => string | undefined) => env("LISA_EMERGENCY_STOP") === "true";
+
+/** The real-world extras for a run: jobs source (explicit), cost meter, stop check, sizing. */
+function providerExtras(deps: LisaDeps, watch: WatchSubject, brain: SharedBrainContext | null, now: Date, mode: "provider" | "fixture"):
+  { extras: Pick<PassInput, "jobSource" | "job_max_results" | "meter" | "shouldStop" | "limit" | "sources_per_query" | "max_candidates">; estimate: ReturnType<typeof estimateRun> | null } {
+  const env = (k: string) => deps.env(k);
+  const shouldStop = () => emergencyStopped(env);
+  if (mode === "fixture") return { extras: { shouldStop }, estimate: null };
+  const ready = providerReadiness({ LISA_JOBS_PROVIDER: env("LISA_JOBS_PROVIDER"), APIFY_API_TOKEN: env("APIFY_API_TOKEN"),
+    APIFY_ACTOR_JOBS: env("APIFY_ACTOR_JOBS"), FIRECRAWL_API_KEY: env("FIRECRAWL_API_KEY") }, false);
+  const wantsJobs = watch.categories.includes("hiring");
+  const jobSource = !wantsJobs ? null : deps.jobSource ?? (ready.jobs.state === "available"
+    ? apifyJobsSource(env("APIFY_API_TOKEN"), fetch, { actorId: env("APIFY_ACTOR_JOBS") || undefined }) : null);
+  const ctx = collectContext(brain, now, watch);
+  const jobPlanned = jobSource ? planJobSearch(watch, ctx, JOB_MAX_RESULTS) : null;
+  const caps = runCaps(env);
+  const priceEnv = { LISA_FIRECRAWL_USD_PER_CREDIT: env("LISA_FIRECRAWL_USD_PER_CREDIT") };
+  const estimate = estimateRun({ queries: planQueries(watch, ctx).length, limit: SEARCH_LIMIT, sources: SOURCES_PER_QUERY,
+    job_max_results: jobPlanned?.max_results ?? 0, now, caps, env: priceEnv });
+  return {
+    extras: { jobSource, job_max_results: JOB_MAX_RESULTS, meter: new RunCostMeter(caps, now, priceEnv), shouldStop,
+      limit: SEARCH_LIMIT, sources_per_query: SOURCES_PER_QUERY, max_candidates: maxCandidates(env) },
+    estimate,
+  };
+}
+
 export type LisaRequest =
-  | { action: "weekly" | "signals"; workspace_id: string }
+  | { action: "weekly" | "signals" | "status"; workspace_id: string }
   | { action: "scan_now"; workspace_id: string; request_id: string; subject_key?: string }
   | { action: "transition"; workspace_id: string; signal_event_id: string; transition: "dismiss" | "dispute" | "retract" | "restore"; reason?: string }
   | { action: "tick"; workspace_id: string }
@@ -71,7 +134,7 @@ export function parseLisaRequest(b: unknown): { ok: true; req: LisaRequest } | {
   const ws = typeof o.workspace_id === "string" && UUID.test(o.workspace_id) ? o.workspace_id : null;
   if (!ws) return { ok: false, error: "workspace_id must be a uuid" };
   switch (o.action) {
-    case "weekly": case "signals": case "tick":
+    case "weekly": case "signals": case "tick": case "status":
       return { ok: true, req: { action: o.action, workspace_id: ws } };
     case "scan_now": {
       const rid = typeof o.request_id === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(o.request_id) ? o.request_id : null;
@@ -99,7 +162,7 @@ export function parseLisaRequest(b: unknown): { ok: true; req: LisaRequest } | {
 }
 
 export function permissionFor(action: LisaRequest["action"]): BrainPermission {
-  return action === "weekly" || action === "signals" ? "read" : "edit";
+  return action === "weekly" || action === "signals" || action === "status" ? "read" : "edit";
 }
 
 const cors = {
@@ -155,6 +218,10 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
   // Which source this request may use — decided BEFORE anything runs (fixtureMode.ts).
   const choice = selectLisaSource((k) => deps.env(k), r.workspace_id, deps.source);
   const source = deps.source ?? firecrawlSource(deps.env("FIRECRAWL_API_KEY"));
+  // EMERGENCY STOP: nothing that could call a provider starts (reads and status still answer).
+  if ((r.action === "scan_now" || r.action === "run_plan" || r.action === "tick") && emergencyStopped((k) => deps.env(k))) {
+    return json({ ok: false, error: "lisa_emergency_stop", detail: "LISA_EMERGENCY_STOP is set: no scan starts and nothing is charged." }, 409);
+  }
   const price = priceFor("signal_search");
 
   // ── tick: an operator / future scheduler with the service key. Not a user path. ──
@@ -187,6 +254,21 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
   if (!canBrain(role, required)) return json({ error: "lisa_role_forbidden", role, required }, 403);
 
   try {
+    if (r.action === "status") {
+      const env = (k: string) => deps.env(k);
+      const fixture = choice.ok && choice.mode === "fixture";
+      const ready = providerReadiness({ FIRECRAWL_API_KEY: env("FIRECRAWL_API_KEY"), LISA_SEARCH_PROVIDER: env("LISA_SEARCH_PROVIDER"),
+        LISA_JOBS_PROVIDER: env("LISA_JOBS_PROVIDER"), APIFY_API_TOKEN: env("APIFY_API_TOKEN"), APIFY_ACTOR_JOBS: env("APIFY_ACTOR_JOBS") }, fixture);
+      const priceEnv = { LISA_FIRECRAWL_USD_PER_CREDIT: env("LISA_FIRECRAWL_USD_PER_CREDIT") };
+      return json({ ok: true, mode: choice.ok ? choice.mode : "unavailable", providers: ready,
+        caps: runCaps(env), emergency_stop: emergencyStopped(env), schedule_enabled: env("LISA_V2_SCHEDULE_ENABLED") === "true",
+        model_usd_per_run: 0,
+        prices: Object.values(PRICE_TABLE).map((e) => {
+          const p = usdPriceFor(e.key, now, priceEnv);
+          return { key: e.key, unit: e.unit, usd_per_unit: p.ok ? p.usd_per_unit : null, status: p.ok ? "ok" : p.reason,
+            verified_on: e.verified_on, expires_on: e.expires_on, source_url: e.source_url };
+        }) });
+    }
     if (r.action === "weekly" || r.action === "signals") {
       const brain = await loadBrain(admin, r.workspace_id, now);
       const { rows, evidence } = await storedLisaRows(admin, r.workspace_id, now);
@@ -227,7 +309,11 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       if (!w.ok) return json({ ok: false, error: "plan_not_collectable", detail: w.reason }, 409);
       const brain = await loadBrain(admin, r.workspace_id, now);
       const run_key = `plan:${plan.id}:${r.request_id}`;
+      const px = providerExtras(deps, w.watch, brain, now, choice.mode);
+      // Worst-case estimate BEFORE anything is claimed: over a cap, or a price unknown → refused.
+      if (px.estimate && !px.estimate.within_caps) return json({ ok: false, error: "cost_cap", detail: px.estimate.refusal, estimate: px.estimate }, 409);
       const res = await runWatch({
+        extras: px.extras,
         db: admin, workspace_id: r.workspace_id, watch: w.watch, brain, source: choice.source(w.watch, brain, now),
         store: rpcSignalStore(admin), now, trigger: "on_demand", run_key,
         budget: choice.mode === "fixture" ? countingBudget(FIXTURE_QUERY_CAP) : ledgerBudget({ db: admin as unknown as CreditDb, workspace_id: r.workspace_id, run_key,
@@ -244,7 +330,10 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     const results: WatchRunResult[] = [];
     for (const w of chosen) {
       const run_key = onDemandRunKey(w, r.request_id);
+      const px = providerExtras(deps, w, brain, now, choice.mode);
+      if (px.estimate && !px.estimate.within_caps) return json({ ok: false, error: "cost_cap", detail: px.estimate.refusal, estimate: px.estimate }, 409);
       const res = await runWatch({
+        extras: px.extras,
         db: admin, workspace_id: r.workspace_id, watch: w, brain, source: choice.source(w, brain, now), store: rpcSignalStore(admin), now, trigger: "on_demand", run_key,
         budget: choice.mode === "fixture" ? countingBudget(FIXTURE_QUERY_CAP) : ledgerBudget({ db: admin as unknown as CreditDb, workspace_id: r.workspace_id, run_key,
           mode: resolveCreditEnforcement((k) => deps.env(k)), scheduled: false, remainingPeriodCredits: null, price }),

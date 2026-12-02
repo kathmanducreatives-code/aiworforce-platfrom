@@ -7,6 +7,7 @@ import type { FeedSignal } from '@/lib/signalFeedModel';
 import CanonicalSignalCard, { type CardReview } from '@/components/signals/workspace/CanonicalSignalCard';
 import { Inbox } from 'lucide-react';
 import { GLASS_PANEL } from '@/components/layout/workspaceStyles';
+import { feedSummary } from '@/lib/lisaRealView';
 
 interface Props {
   signals: FeedSignal[];
@@ -40,8 +41,15 @@ export default function SignalsFeedList({ signals, loading, emptyLabel, emptyDes
     );
   }
 
+  const summary = feedSummary(signals);
   return (
     <div className="space-y-3" data-testid="signals-feed">
+      {summary.text && (
+        <p className={`rounded-lg border px-3 py-2 text-[12.5px] ${summary.fixtureOnly ? 'border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-100' : 'border-white/10 text-muted-foreground'}`}
+          role="status" data-testid="feed-fixture-summary" data-fixture-only={summary.fixtureOnly ? 'true' : 'false'}>
+          {summary.text}
+        </p>
+      )}
       <p className="text-[10.5px] font-semibold uppercase tracking-[0.22em]" style={{ color: `${accentHex}CC` }}>
         Signals ({signals.length})
       </p>
