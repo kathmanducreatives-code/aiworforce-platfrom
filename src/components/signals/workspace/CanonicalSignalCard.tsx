@@ -38,8 +38,7 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
 
   return (
     <article
-      className="rounded-xl border bg-card/30 p-4"
-      style={{ borderColor: `${accentHex}22` }}
+      className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 transition-colors hover:border-[var(--ag-border-strong,#3A3E47)]"
       data-testid="signal-card"
       data-signal-id={v.id}
       data-store={v.store}

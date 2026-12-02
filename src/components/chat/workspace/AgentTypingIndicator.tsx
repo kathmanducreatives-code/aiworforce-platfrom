@@ -66,20 +66,21 @@ export default function AgentTypingIndicator({ slug, verb, hint, className, comp
   const accent = profile.accentHex ?? '#10B981';
 
   return (
-    <div className={cn('flex items-center gap-3 animate-fade-in', className)} role="status" aria-live="polite">
+    <div className={cn('flex items-center gap-2.5', className)} role="status" aria-live="polite" data-testid="agent-typing">
       <AgentAvatar slug={profile.id} size={compact ? 'xs' : 'sm'} status="thinking" />
-      <div className="inline-flex items-center gap-2 text-[13px]">
-        <span className="relative flex h-1.5 w-1.5" aria-hidden>
+      <span className="text-[14px] font-semibold text-[var(--ag-text,#ECEDEF)]">{profile.name}</span>
+      <span className="text-[13px] text-[var(--ag-text-2,#9298A3)]">{state}</span>
+      <span className="inline-flex items-center gap-1 pl-0.5" aria-hidden>
+        {[0, 1, 2].map((i) => (
           <motion.span
-            className="absolute inset-0 rounded-full"
+            key={i}
+            className="h-1 w-1 rounded-full"
             style={{ backgroundColor: accent }}
-            animate={{ opacity: [0.35, 1, 0.35] }}
-            transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+            animate={{ opacity: [0.25, 1, 0.25] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut', delay: i * 0.18 }}
           />
-        </span>
-        <span className="font-medium text-[#F2EFEA]">{profile.name}</span>
-        <span className="text-[#8B8F96]">· {state}</span>
-      </div>
+        ))}
+      </span>
     </div>
   );
 }

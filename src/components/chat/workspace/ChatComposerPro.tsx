@@ -1,6 +1,7 @@
 import { subscribeChatDraft } from '@/lib/chatDraft';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowUp, Hash, Loader2, Slash, X, AtSign } from 'lucide-react';
+import { ArrowUp, Hash, Loader2, Slash, X, AtSign, ChevronDown, Check } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -78,6 +79,10 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   const [activeIdx, setActiveIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [focused, setFocused] = useState(false);
+  // The specialist the person CHOSE in the selector. 'auto' leaves routing to the server, exactly as
+  // before; a choice is sent as the existing explicit `agent` (the same field an @mention sends).
+  const [chosenAgent, setChosenAgent] = useState<'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra'>('auto');
   const taRef = useRef<HTMLTextAreaElement>(null);
   const composingRef = useRef(false); // IME composition guard
   const autosizeRafRef = useRef<number | null>(null);
@@ -258,7 +263,9 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     else agentSlug = 'scout';
     // Sent to pilot-chat only when the user CHOSE the agent; an ordinary thread is routed by the
     // server (it used to be computed here and never sent, so ATLAS/LYRA requests reached ORION).
-    const addressedAgent = mentioned ? mentioned.id : department ? department : view.kind === 'agent' ? view.slug : undefined;
+    const chosen = chosenAgent !== 'auto' ? chosenAgent : null;
+    const addressedAgent = mentioned ? mentioned.id : department ? department : chosen ? chosen : view.kind === 'agent' ? view.slug : undefined;
+    if (!mentioned && !department && chosen) agentSlug = chosen;
 
     // Card actions MUST carry their origin conversation_id. Never fall back to
     // the active view (which may have changed) and never silently create a
@@ -366,8 +373,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     if (pendingApprovalCount > 0) {
       return [
         "What's waiting for my approval?",
-        "Review Penn's outreach drafts",
-        "Show me Aria's latest shortlist",
+        "Review LYRA's latest drafts",
+        "Show me ATLAS's latest shortlist",
       ];
     }
     if (hour < 11) {
@@ -470,32 +477,31 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
         </Popup>
       )}
 
-      <div className={cn(
-        'flex items-end gap-2.5 rounded-[20px] bg-[#111214] border border-white/[0.07]',
-        'shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] min-h-[58px] px-3.5 py-3',
-        'transition-[border-color] duration-150 focus-within:border-white/[0.16]',
-      )}>
-        {!contextLabel && (
-          <span
-            className="hidden sm:inline-flex shrink-0 items-center h-7 px-2.5 rounded-lg bg-white/[0.04] text-[12.5px] text-[#A3A7AD] select-none"
-            title={`Messages go to ${recipientLabel}`}
-          >
-            {recipientLabel}
-          </span>
+      <div
+        className={cn(
+          'rounded-[22px] bg-[var(--ag-composer,#191B20)] border border-[var(--ag-border,#2B2E35)]',
+          'transition-[border-color,box-shadow] duration-150',
+          'focus-within:border-[var(--ag-border-strong,#3A3E47)] focus-within:shadow-[0_0_0_3px_rgb(117_200_177/0.12)]',
         )}
+        data-testid="chat-composer"
+      >
         {contextLabel && (
-          <div className="shrink-0 inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-white/[0.04] text-[12.5px] text-[#A3A7AD]">
-            <span>{contextLabel}</span>
-            <button
-              onClick={() => setView({ kind: 'empty' })}
-              className="ml-0.5 text-[#7D8590] hover:text-[#F0F6FC]"
-              aria-label="Clear context"
-              type="button"
-            ><X className="h-3 w-3" /></button>
+          <div className="flex items-center gap-1 px-4 pt-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)]">
+            <span className="inline-flex items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]">
+              <span>{contextLabel}</span>
+              <button
+                onClick={() => setView({ kind: 'empty' })}
+                className="ml-0.5 text-[var(--ag-text-3,#6B717C)] hover:text-[var(--ag-text,#ECEDEF)]"
+                aria-label="Clear context"
+                type="button"
+              ><X className="h-3 w-3" /></button>
+            </span>
           </div>
         )}
 
+        <label htmlFor="chat-composer-input" className="sr-only">Message {recipientLabel}</label>
         <textarea
+          id="chat-composer-input"
           ref={taRef}
           rows={1}
           value={value}
@@ -506,44 +512,101 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
           onFocus={() => {
             if (openOnFocus && mode === 'closed') open();
             setComposerFocused(true);
+            setFocused(true);
             if (!value) setShowSuggestions(true);
           }}
           onBlur={() => {
             setComposerFocused(false);
+            setFocused(false);
             setTimeout(() => setShowSuggestions(false), 100);
           }}
-          placeholder={placeholder ?? (view.kind === 'channel' ? `Message #${view.dept}…` : 'What should your team work on?')}
-          className="flex-1 resize-none bg-transparent outline-none text-[15.5px] leading-[1.55] text-[#F2EFEA] placeholder:text-[#6E7278] max-h-[240px] min-h-[28px] py-1 px-1"
+          placeholder={placeholder ?? (view.kind === 'channel' ? `Message #${view.dept}…` : 'Ask your AI workforce anything…')}
+          aria-describedby="chat-composer-hint"
+          className="block w-full resize-none bg-transparent outline-none text-[15.5px] leading-[1.6] text-[var(--ag-text,#ECEDEF)] placeholder:text-[var(--ag-text-3,#6B717C)] max-h-[240px] min-h-[26px] px-4 pt-3.5 pb-1"
         />
 
-
-        <AnimatePresence initial={false}>
-          {(hasText || submitting) && (
-            <motion.button
-              key="send"
-              type="button"
-              onClick={() => { void submit(); }}
-              disabled={!hasText || submitting}
-              initial={{ x: 8, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 8, opacity: 0 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              className="h-8 w-8 shrink-0 rounded-full bg-[#10B981] text-white flex items-center justify-center hover:bg-[#0EA372] transition-colors"
-              aria-label="Send"
-            >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
-            </motion.button>
-          )}
-        </AnimatePresence>
+        <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
+          {!contextLabel && <AgentSelector value={chosenAgent} onChange={setChosenAgent} replyingAs={view.kind === 'chat' ? view.agentSlug : null} />}
+          <span id="chat-composer-hint" className={cn('ml-auto hidden sm:inline text-[12px] text-[var(--ag-text-3,#6B717C)] transition-opacity', focused || hasText ? 'opacity-100' : 'opacity-0')}>
+            <span className="text-[var(--ag-text-2,#9298A3)]">Enter</span> to send · <span className="text-[var(--ag-text-2,#9298A3)]">Shift</span>+<span className="text-[var(--ag-text-2,#9298A3)]">Enter</span> new line
+          </span>
+          <button
+            type="button"
+            onClick={() => { void submit(); }}
+            disabled={!hasText || submitting}
+            className={cn(
+              'h-8 w-8 shrink-0 rounded-full flex items-center justify-center transition-colors sm:ml-0 ml-auto',
+              hasText && !submitting
+                ? 'bg-[var(--ag-accent,#75C8B1)] text-[var(--ag-accent-ink,#0B0C0E)] hover:brightness-110'
+                : 'bg-white/[0.06] text-[var(--ag-text-3,#6B717C)] cursor-not-allowed',
+            )}
+            aria-label={submitting ? 'Sending' : 'Send message'}
+            data-testid="composer-send"
+          >
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />}
+          </button>
+        </div>
       </div>
     </div>
+  );
+}
+
+const SELECTABLE: Array<{ id: 'orion' | 'atlas' | 'lisa' | 'lyra' }> = [{ id: 'orion' }, { id: 'atlas' }, { id: 'lisa' }, { id: 'lyra' }];
+
+/** Auto (server routing) or one specialist — sent as the existing explicit `agent`. */
+function AgentSelector({ value, onChange, replyingAs }: {
+  value: 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra';
+  onChange: (v: 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra') => void;
+  replyingAs: string | null;
+}) {
+  const current = value === 'auto' ? null : resolveAgent(value);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--ag-border,#2B2E35)] px-2.5 text-[12.5px] text-[var(--ag-text-2,#9298A3)] hover:text-[var(--ag-text,#ECEDEF)] hover:bg-white/[0.04] transition-colors"
+          aria-label={`Send to: ${current ? current.name : 'Auto'}`}
+          data-testid="agent-selector"
+        >
+          <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: current?.accentHex ?? 'var(--ag-text-3,#6B717C)' }} />
+          <span className="font-medium text-[var(--ag-text,#ECEDEF)]">{current ? current.name : 'Auto'}</span>
+          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top" sideOffset={8} className="ag-chat w-64 rounded-xl border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-1">
+        <DropdownMenuLabel className="px-2 py-1.5 text-[11.5px] font-normal text-[var(--ag-text-3,#6B717C)]">Send to</DropdownMenuLabel>
+        <DropdownMenuItem onSelect={() => onChange('auto')} className="gap-2.5 rounded-lg px-2 py-2">
+          <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--ag-text-3,#6B717C)]" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] text-[var(--ag-text,#ECEDEF)]">Auto</div>
+            <div className="text-[12px] text-[var(--ag-text-2,#9298A3)]">{replyingAs ? `Continues with ${resolveAgent(replyingAs).name}, routed by request` : 'The right specialist for each request'}</div>
+          </div>
+          {value === 'auto' && <Check className="h-3.5 w-3.5 text-[var(--ag-accent,#75C8B1)]" aria-hidden />}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator className="bg-[var(--ag-border,#2B2E35)]" />
+        {SELECTABLE.map(({ id }) => {
+          const a = resolveAgent(id);
+          return (
+            <DropdownMenuItem key={id} onSelect={() => onChange(id)} className="gap-2.5 rounded-lg px-2 py-2">
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: a.accentHex }} />
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] text-[var(--ag-text,#ECEDEF)]">{a.name}</div>
+                <div className="truncate text-[12px] text-[var(--ag-text-2,#9298A3)]">{a.role}</div>
+              </div>
+              {value === id && <Check className="h-3.5 w-3.5 text-[var(--ag-accent,#75C8B1)]" aria-hidden />}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 function Popup({ children }: { children: React.ReactNode }) {
   return (
     <div className="absolute bottom-full left-0 right-0 mb-2 z-50">
-      <div className="rounded-lg bg-[#131920] border border-white/[0.08] shadow-[0_8px_24px_rgba(0,0,0,0.4)] overflow-hidden">
+      <div className="rounded-xl bg-[var(--ag-surface,#15171B)] border border-[var(--ag-border,#2B2E35)] shadow-[0_12px_32px_-12px_rgba(0,0,0,0.6)] overflow-hidden">
         <ul className="max-h-72 overflow-auto py-1">{children}</ul>
       </div>
     </div>

@@ -31,7 +31,8 @@
     "test:changed": "node scripts/dev/affected-tests.mjs --run",
     "check:fast": "node scripts/dev/check-fast.mjs",
     "test:pre-pr": "node scripts/dev/pre-pr.mjs",
-    "verify:frontend-build": "node scripts/release/verify-frontend-build.mjs dist"
+    "verify:frontend-build": "node scripts/release/verify-frontend-build.mjs dist",
+    "dev:chat-design": "vite --config tests/browser/chat-design/vite.chat-design.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

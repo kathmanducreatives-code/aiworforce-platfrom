@@ -104,7 +104,7 @@ export default function ChatWorkspace() {
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
             className={cn(
-              'fixed inset-0 z-40',
+              'ag-chat fixed inset-0 z-40',
               'bg-background',
               'flex flex-col',
             )}
@@ -114,22 +114,22 @@ export default function ChatWorkspace() {
             aria-label="AI Workforce Chat"
           >
             {/* Top bar */}
-            <div className="flex items-center justify-between px-3 h-12 border-b border-border/60 shrink-0">
+            <div className="flex items-center justify-between px-3 h-12 border-b border-[var(--ag-border)]/70 bg-[var(--ag-bg)] shrink-0">
               <div className="flex items-center gap-2">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
                       onClick={openHistory}
-                      className="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-foreground/5 text-muted-foreground hover:text-foreground"
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-white/[0.05] text-muted-foreground hover:text-foreground transition-colors"
                       aria-label="Conversation history"
                     >
-                      <PanelLeft className="h-3.5 w-3.5" />
+                      <PanelLeft className="h-4 w-4" />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">Conversation history</TooltipContent>
                 </Tooltip>
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground pl-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                <div className="flex items-center gap-2 text-[14px] font-medium tracking-[-0.005em] text-foreground pl-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
                   ScreeningPilot · AI Workforce
                 </div>
                 <div className="hidden md:flex pl-3 ml-1 border-l border-white/[0.06]">
@@ -146,10 +146,11 @@ export default function ChatWorkspace() {
 
                 <button
                   onClick={close}
-                  className="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-foreground/5 text-muted-foreground hover:text-foreground"
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-white/[0.05] text-muted-foreground hover:text-foreground transition-colors"
                   title="Close (Esc)"
+                  aria-label="Close chat (Esc)"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -246,7 +247,7 @@ function NewChatButton() {
       <TooltipTrigger asChild>
         <button
           onClick={() => void createConversation('pilot')}
-          className="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-foreground/5 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-white/[0.05] text-muted-foreground hover:text-foreground transition-colors"
           aria-label="New chat"
           title="New chat (⌘N)"
         >
@@ -299,10 +300,10 @@ function MobileNav() {
     { id: 'team', label: `@${resolveAgent('aria').name}`, onClick: () => setView({ kind: 'agent', slug: 'aria' }) },
   ];
   return (
-    <div className="flex items-center gap-1 px-3 py-2 border-b border-border/60 overflow-x-auto shrink-0">
+    <div className="flex items-center gap-1.5 px-3 py-2 border-b border-[var(--ag-border)]/70 overflow-x-auto shrink-0">
       {tabs.map((t) => (
         <button key={t.id} onClick={t.onClick}
-          className="text-xs px-3 py-1.5 rounded-md bg-foreground/5 hover:bg-foreground/10 text-foreground/85 whitespace-nowrap">
+          className="text-[12.5px] px-3 py-1.5 rounded-full border border-[var(--ag-border)] hover:bg-white/[0.05] text-[var(--ag-text-2)] hover:text-[var(--ag-text)] whitespace-nowrap transition-colors">
           {t.label}
         </button>
       ))}
@@ -338,16 +339,19 @@ function ChatPane({
           )}
         </ChatErrorBoundary>
       </div>
+      {/* The composer sits BELOW the scrolling thread (never over it), aligned to the reading width. */}
       <div
-        className="px-4 pt-2 pb-3 bg-background shrink-0"
+        className="px-3 sm:px-6 pt-1 pb-3 bg-background shrink-0"
         style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       >
-        <ChatErrorBoundary>
-          <ChatComposerPro
-            restrictDepartment={view.kind === 'channel' ? view.dept : undefined}
-            autoFocus
-          />
-        </ChatErrorBoundary>
+        <div className="ag-thread">
+          <ChatErrorBoundary>
+            <ChatComposerPro
+              restrictDepartment={view.kind === 'channel' ? view.dept : undefined}
+              autoFocus
+            />
+          </ChatErrorBoundary>
+        </div>
       </div>
     </>
   );
