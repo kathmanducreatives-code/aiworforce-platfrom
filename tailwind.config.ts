@@ -392,6 +392,8 @@ export default {
 				'300%': '300%'
 			},
 			fontFamily: {
+				geist: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+				'geist-mono': ['"Geist Mono"', 'ui-monospace', 'monospace'],
 				sans: [
 					'"DM Sans"',
 					'ui-sans-serif',

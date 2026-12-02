@@ -1,6 +1,6 @@
 import MarkdownText from './MarkdownText';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Copy, Check } from 'lucide-react';
+import { ArrowRight, ArrowDown, Copy, Check, AlertCircle } from 'lucide-react';
 import { useChatConversation } from '@/hooks/useChatConversation';
 import { useChatWorkspace, type LeadResultsPanelMeta } from '@/contexts/ChatWorkspaceContext';
 import { resolveAgent, resolveAgentFromMetadata } from '@/lib/agentResolver';
@@ -24,32 +24,25 @@ import EmptyState from './EmptyState';
 import { dispatchChatAction } from '@/lib/chatActions';
 import { startedCardIds, cardStartOutcomes } from '@/lib/chat/startedCards';
 
-/** The person's own message: a quiet raised surface, warm white text. */
+/** The person's own message: a refined neutral bubble, right-aligned. */
 const USER_BUBBLE =
-  'max-w-[min(720px,70%)] rounded-2xl bg-white/[0.06] border border-white/[0.08] px-4 py-2.5 text-[15px] leading-[1.55] text-[#F2EFEA] whitespace-pre-wrap break-words';
-/** An agent's message: a subtle dark surface with a hairline border. Identity lives in the header, not the bubble. */
-const AGENT_BUBBLE =
-  'chat-message-bubble rounded-2xl border border-white/[0.06] bg-white/[0.025] text-[15px] leading-[1.6] whitespace-pre-wrap';
+  'max-w-[min(600px,85%)] rounded-[18px] bg-[var(--ag-user)] px-4 py-2.5 text-[15px] leading-[1.6] text-[var(--ag-text)] whitespace-pre-wrap break-words';
+/** An agent's ordinary answer sits on the canvas (no box); identity lives in the header. */
+const AGENT_TEXT = 'chat-message-bubble ag-prose';
+/** Agent content is indented under the name on wider screens; full width on phones. */
+const AGENT_INDENT = 'pl-0 sm:pl-10';
 
-function isStructured(text: string): boolean {
-  if (!text) return false;
-  const lines = text.split('\n');
-  if (lines.length >= 4 && (text.match(/\n\s*\n/) || text.match(/^\s*[-*]\s/m) || text.match(/^\s*\d+\.\s/m))) {
-    return true;
-  }
-  return false;
-}
-
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      onClick={() => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-      className="text-[#484F58] hover:text-[#7D8590] transition-colors"
-      aria-label="Copy"
+      onClick={() => { void navigator.clipboard?.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+      className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-[var(--ag-text-2)] hover:bg-white/[0.05] hover:text-[var(--ag-text)] transition-colors"
+      aria-label={copied ? 'Copied' : `${label} message`}
       type="button"
     >
-      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      <span>{copied ? 'Copied' : label}</span>
     </button>
   );
 }
@@ -63,10 +56,13 @@ interface Props {
 }
 
 export default function ChatView({ conversationId, agentSlug, pendingUserText, awaitingReply }: Props) {
-  const { messages, state } = useChatConversation(conversationId);
+  const { messages, state, retry } = useChatConversation(conversationId);
   const { openWorkbench } = useChatWorkspace();
   const openedPanelsRef = useRef<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Follow new messages only while the reader is at the bottom; otherwise offer "Jump to latest".
+  const atBottomRef = useRef(true);
+  const [showJump, setShowJump] = useState(false);
   
 
   // Workflow cards a Start has already approved — from the messages, so a
@@ -106,9 +102,32 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
     }
   }, [messages, openWorkbench, conversationId]);
 
+  const lastRole = messages[messages.length - 1]?.role;
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages.length, awaitingReply, showPending]);
+    const el = scrollRef.current;
+    if (!el) return;
+    // The reader's own message always brings the thread to the bottom.
+    if (atBottomRef.current || lastRole === 'user' || showPending) {
+      const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollTo({ top: el.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
+      setShowJump(false);
+    } else {
+      setShowJump(true);
+    }
+  }, [messages.length, awaitingReply, showPending, lastRole]);
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atBottomRef.current = bottom;
+    if (bottom) setShowJump(false);
+  };
+  const jumpToLatest = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    atBottomRef.current = true; setShowJump(false);
+  };
 
   const lastIsUser = (messages[messages.length - 1]?.role === 'user') || !!showPending;
 
@@ -124,15 +143,51 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
   if (state === 'empty' && messages.length === 0 && !showPending && !awaitingReply) {
     return <EmptyState />;
   }
+  // First load: a quiet skeleton in the shape of the thread (no spinner jump).
+  if (state === 'loading' && messages.length === 0 && !showPending) {
+    return (
+      <div className="flex-1 overflow-hidden" aria-busy="true" aria-label="Loading conversation" data-testid="chat-loading">
+        <div className="ag-thread px-4 sm:px-6 pt-8 space-y-8">
+          <div className="flex justify-end"><div className="h-10 w-56 rounded-[18px] bg-white/[0.05] motion-safe:animate-pulse" /></div>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5"><div className="h-7 w-7 rounded-full bg-white/[0.06]" /><div className="h-3.5 w-24 rounded bg-white/[0.06]" /></div>
+            <div className="sm:pl-10 space-y-2.5">
+              {[92, 84, 88, 60].map((w, i) => <div key={i} className="h-3.5 rounded bg-white/[0.05] motion-safe:animate-pulse" style={{ width: `${w}%` }} />)}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  // The conversation could not be read: say so and offer the real retry.
+  if (state === 'error' && messages.length === 0 && !showPending) {
+    return (
+      <div className="flex-1 flex items-center justify-center px-6" data-testid="chat-load-error">
+        <div className="max-w-sm text-center" role="alert">
+          <AlertCircle className="mx-auto h-5 w-5 text-[var(--ag-danger)]" aria-hidden />
+          <p className="mt-3 text-[15px] font-medium text-[var(--ag-text)]">This conversation didn't load</p>
+          <p className="mt-1 text-[13.5px] leading-[1.55] text-[var(--ag-text-2)]">Your messages are safe. Check your connection, then try again.</p>
+          <button type="button" onClick={retry} className="mt-4 inline-flex h-9 items-center rounded-full border border-[var(--ag-border)] px-4 text-[13px] text-[var(--ag-text)] hover:bg-white/[0.05] transition-colors">
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-
-    <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+    <div className="relative flex-1 min-h-0 flex flex-col">
+    <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto" data-testid="chat-scroll">
+    <div className="ag-thread px-4 sm:px-6 pt-8 pb-10" role="log" aria-label="Conversation" aria-live="polite">
       {messages.map((m) => {
         if (m.role === 'user') {
+          const gap = prevAgentSlug === null && m !== messages[0] ? 'mt-3' : 'mt-6';
           prevAgentSlug = null;
           return (
-            <div key={m.id} className="flex justify-end">
+            <div key={m.id} className={cn('group flex justify-end items-start gap-2 first:mt-0', gap)}>
+              <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pt-1.5">
+                <CopyButton text={m.content} label="Copy" />
+              </div>
               <div className={USER_BUBBLE}>
                 {m.content}
               </div>
@@ -146,7 +201,6 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
         const role = msgProfile.role;
         const accent = msgProfile.accentHex ?? '#7D8590';
 
-        const structured = isStructured(m.content);
         const meta = meta0;
         const planMeta = meta && meta.type === 'execution_plan' && typeof meta.plan_id === 'string'
           ? meta as { plan_id: string; plan_title?: string; task_count?: number; agents?: string[]; connector_limitations?: string[] }
@@ -172,37 +226,31 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
         const showPennSafety = slug === 'penn';
 
         const handoffFrom = prevAgentSlug && prevAgentSlug !== slug ? prevAgentSlug : null;
+        // Consecutive answers from the same agent form one group: the header is shown once.
+        const grouped = prevAgentSlug === slug;
         prevAgentSlug = slug;
 
         return (
           <Fragment key={m.id}>
             {handoffFrom && <HandoffDivider fromSlug={handoffFrom} toSlug={slug} />}
-            <div className="flex items-start gap-3">
-              <AgentAvatar slug={slug} size="sm" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 mb-1.5">
+            <article className={cn('group first:mt-0', grouped ? 'mt-4' : 'mt-8')} aria-label={`${name} said`} data-agent={slug}>
+              {!grouped && (
+                <header className="flex items-center gap-2.5 mb-2">
+                  <AgentAvatar slug={slug} size="sm" />
+                  <span className="text-[14px] font-semibold text-[var(--ag-text)]" data-testid="agent-name">{name}</span>
                   <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent }} />
-                  <span className="text-[14px] font-medium text-[#F2EFEA]">{name}</span>
-                  <span className="text-[12.5px] text-[#8B8F96]">· {role}</span>
-                </div>
-
-                {structured ? (
-                  <div
-                    className={cn(AGENT_BUBBLE, 'relative p-4 pr-9 text-[#ECE9E4]')}
-                    style={{ maxWidth: 'min(720px, 86%)' }}
-                  >
-                    <div className="absolute top-2.5 right-2.5"><CopyButton text={m.content} /></div>
-                    {/* Lists and multi-paragraph replies (monitoring plans, briefs) are Markdown too. */}
-                    <MarkdownText text={m.content} />
+                  <span className="text-[12px] text-[var(--ag-text-2)] truncate">{role}</span>
+                </header>
+              )}
+              <div className={cn('min-w-0', AGENT_INDENT)}>
+                {m.is_error ? (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-[rgb(229_134_123/0.28)] bg-[rgb(229_134_123/0.06)] px-3.5 py-3 text-[14.5px] leading-[1.6] text-[var(--ag-text)]" role="alert" data-testid="agent-error">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ag-danger)]" aria-hidden />
+                    <div className={AGENT_TEXT}><MarkdownText text={m.content} /></div>
                   </div>
                 ) : (
-                  <div
-                    className={cn(
-                      AGENT_BUBBLE, 'px-4 py-3',
-                      m.is_error ? 'text-[#9aa4af]' : 'text-[#ECE9E4]',
-                    )}
-                    style={{ maxWidth: 'min(720px, 86%)' }}
-                  >
+                  <div className={AGENT_TEXT}>
+                    {/* Every reply is Markdown-aware: lists, tables, briefs and plans render as such. */}
                     <MarkdownText text={m.content} />
                   </div>
                 )}
@@ -295,24 +343,37 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                     />
                   </div>
                 )}
+                <div className="mt-1 -ml-2 flex h-7 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity" data-testid="message-actions">
+                  <CopyButton text={m.content} />
+                </div>
               </div>
-            </div>
+            </article>
           </Fragment>
         );
       })}
 
-
       {showPending && (
-        <div className="flex justify-end">
-          <div className={cn(USER_BUBBLE, 'opacity-70')}>
+        <div className="mt-8 flex justify-end">
+          <div className={cn(USER_BUBBLE, 'opacity-70')} aria-label="Sending">
             {pendingUserText}
           </div>
         </div>
       )}
 
-
       {awaitingReply && lastIsUser && (
-        <AgentTypingIndicator slug={agentSlug} />
+        <div className="mt-8"><AgentTypingIndicator slug={agentSlug} /></div>
+      )}
+    </div>
+    </div>
+      {showJump && (
+        <button
+          type="button"
+          onClick={jumpToLatest}
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full border border-[var(--ag-border)] bg-[var(--ag-composer)] px-3.5 py-1.5 text-[12.5px] text-[var(--ag-text)] shadow-[0_6px_20px_-8px_rgb(0_0_0/0.6)] hover:border-[var(--ag-border-strong)] transition-colors"
+          data-testid="jump-to-latest"
+        >
+          <ArrowDown className="h-3.5 w-3.5" aria-hidden /> Jump to latest
+        </button>
       )}
     </div>
   );
@@ -322,12 +383,14 @@ function HandoffDivider({ fromSlug, toSlug }: { fromSlug: string; toSlug: string
   const from = resolveAgent(fromSlug);
   const to = resolveAgent(toSlug);
   return (
-    <div className="flex items-center gap-2 pl-10 py-0.5 select-none text-[12px] text-[#8B8F96]" aria-label={`Handoff from ${from.name} to ${to.name}`}>
+    <div className="mt-8 flex items-center gap-2 py-0.5 select-none text-[12px] text-[var(--ag-text-2)]" aria-label={`Handoff from ${from.name} to ${to.name}`}>
+      <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />
       <AgentAvatar slug={from.id} size="xs" ring={false} />
       <span>{from.name}</span>
       <ArrowRight className="h-3 w-3 text-[#5C6067]" aria-hidden />
       <AgentAvatar slug={to.id} size="xs" ring={false} />
-      <span className="text-[#ECE9E4]">{to.name}</span>
+      <span className="text-[var(--ag-text)]">{to.name}</span>
+      <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />
     </div>
   );
 }

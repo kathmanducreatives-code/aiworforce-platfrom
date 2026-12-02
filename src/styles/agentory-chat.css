@@ -1,0 +1,112 @@
+/* AGENTORY CHAT · DESIGN TOKENS AND TYPOGRAPHY (premium chat redesign, 2026-12-02).
+ *
+ * Scoped to `.ag-chat` (the chat workspace root) so the rest of the app keeps its current look until it
+ * is migrated deliberately. Inside the chat, the shadcn tokens (--background, --card, --border …) are
+ * re-pointed at the neutral palette below, so every existing component and workflow card inherits it.
+ *
+ * Contrast (WCAG, against --ag-bg #0B0C0E): primary text 16.9:1, secondary text 6.6:1, accent 10.1:1;
+ * secondary text on a card surface (#15171B) 6.0:1 — all above AA for body text.
+ */
+:root {
+  --ag-bg: #0b0c0e;
+  --ag-sidebar: #101114;
+  --ag-surface: #15171b;
+  --ag-composer: #191b20;
+  --ag-user: #23262c;
+  --ag-border: #2b2e35;
+  --ag-border-strong: #3a3e47;
+  --ag-text: #ecedef;
+  --ag-text-2: #9298a3;
+  --ag-text-3: #6b717c;
+  --ag-accent: #75c8b1;
+  --ag-accent-ink: #0b0c0e;
+  --ag-danger: #e5867b;
+  --ag-warning: #e2b86b;
+  /* Specialist identities — restrained accents, never message backgrounds. */
+  --ag-orion: #a48be0;
+  --ag-atlas: #4fb8a5;
+  --ag-lisa: #6b9bea;
+  --ag-lyra: #d98aa3;
+  --ag-radius-card: 14px;
+  --ag-radius-bubble: 18px;
+  --ag-font: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --ag-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ag-chat {
+  --background: 220 12% 5%;
+  --foreground: 220 9% 93%;
+  --card: 220 13% 9%;
+  --card-foreground: 220 9% 93%;
+  --popover: 220 13% 9%;
+  --popover-foreground: 220 9% 93%;
+  --muted: 223 12% 11%;
+  --muted-foreground: 219 8% 61%;
+  --border: 222 10% 19%;
+  --input: 222 10% 19%;
+  --ring: 163 44% 62%;
+  --primary: 163 44% 62%;
+  --primary-foreground: 220 12% 5%;
+  font-family: var(--ag-font);
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--ag-text);
+  background: var(--ag-bg);
+}
+.ag-chat code, .ag-chat .font-mono, .ag-chat kbd { font-family: var(--ag-mono); }
+
+/* ── Conversation canvas ─────────────────────────────────────────────── */
+.ag-thread { max-width: 840px; margin: 0 auto; width: 100%; }
+
+/* Long-form answer typography: 15px / 1.65, calm paragraph rhythm, restrained weight. */
+.ag-prose { font-size: 15px; line-height: 1.65; color: var(--ag-text); overflow-wrap: anywhere; }
+.ag-prose > * + *, .ag-prose [data-testid='markdown-text'] > * + * { margin-top: 0.75em; }
+.ag-prose p { margin: 0; }
+.ag-prose strong { font-weight: 600; color: var(--ag-text); }
+.ag-prose em { font-style: italic; color: inherit; }
+.ag-prose [role='heading'] { font-weight: 600; letter-spacing: -0.006em; color: var(--ag-text); }
+.ag-prose [role='heading'][aria-level='1'], .ag-prose [role='heading'][aria-level='2'] { font-size: 18px; line-height: 1.4; margin-top: 1.25em; }
+.ag-prose [role='heading'][aria-level='3'] { font-size: 15.5px; line-height: 1.45; margin-top: 1.1em; }
+.ag-prose [role='heading']:first-child { margin-top: 0; }
+.ag-prose ul, .ag-prose ol { padding-left: 1.35em; }
+.ag-prose li { padding-left: 0.2em; }
+.ag-prose li + li { margin-top: 0.35em; }
+.ag-prose ul > li::marker { color: var(--ag-text-3); }
+.ag-prose ol > li::marker { color: var(--ag-text-2); font-variant-numeric: tabular-nums; }
+.ag-prose a { color: var(--ag-accent); text-decoration: underline; text-decoration-color: rgb(117 200 177 / 0.35); text-underline-offset: 3px; }
+.ag-prose a:hover { text-decoration-color: currentColor; }
+.ag-prose :not(pre) > code {
+  font-size: 0.86em; padding: 0.12em 0.38em; border-radius: 6px;
+  background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.06); color: #dfe2e6;
+}
+.ag-prose pre {
+  font-size: 13px; line-height: 1.6; padding: 12px 14px; border-radius: 10px; overflow-x: auto;
+  background: #0f1013; border: 1px solid var(--ag-border); color: #dfe2e6;
+}
+.ag-prose hr { border: 0; border-top: 1px solid var(--ag-border); margin: 1.25em 0; }
+.ag-prose .ag-table-wrap { overflow-x: auto; border: 1px solid var(--ag-border); border-radius: 10px; }
+.ag-prose table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.5; }
+.ag-prose thead th {
+  text-align: left; font-weight: 500; color: var(--ag-text-2); font-size: 12px; letter-spacing: 0.01em;
+  background: rgb(255 255 255 / 0.025); padding: 8px 12px; border-bottom: 1px solid var(--ag-border);
+}
+.ag-prose tbody td { padding: 8px 12px; border-bottom: 1px solid rgb(43 46 53 / 0.6); vertical-align: top; }
+.ag-prose tbody tr:last-child td { border-bottom: 0; }
+
+/* ── Structured workflow cards: one shared frame ────────────────────── */
+.ag-card {
+  background: var(--ag-surface); border: 1px solid var(--ag-border); border-radius: var(--ag-radius-card);
+}
+.ag-card-header { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ag-text-2); }
+.ag-meta { font-size: 12px; color: var(--ag-text-2); }
+
+/* ── Focus and motion ───────────────────────────────────────────────── */
+.ag-chat :focus-visible { outline: 2px solid rgb(117 200 177 / 0.7); outline-offset: 2px; border-radius: 6px; }
+.ag-chat textarea:focus-visible { outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ag-chat *, .ag-chat *::before, .ag-chat *::after {
+    animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

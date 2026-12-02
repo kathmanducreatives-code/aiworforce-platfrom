@@ -196,7 +196,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
 
   if (cancelled) {
     return (
-      <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2.5 text-[13px] text-[#7D8590] italic max-w-[420px]">
+      <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2.5 text-[13px] text-[#7D8590] italic max-w-[640px]">
         No problem — I'll hold off. Just say the word when you're ready.
       </div>
     );
@@ -204,7 +204,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
 
   if (startOutcome === 'refused') {
     return (
-      <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] px-3.5 py-2.5 text-[13px] text-amber-200 flex items-center gap-2 max-w-[420px]">
+      <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] px-3.5 py-2.5 text-[13px] text-amber-200 flex items-center gap-2 max-w-[640px]">
         <Info className="h-4 w-4 text-amber-300" />
         {startNotStartedLabel(payload.workflow_name)}
       </div>
@@ -213,7 +213,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
 
   if (submitted || alreadyStarted) {
     return (
-      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] px-3.5 py-2.5 text-[13px] text-emerald-300 flex items-center gap-2 max-w-[420px]">
+      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] px-3.5 py-2.5 text-[13px] text-emerald-300 flex items-center gap-2 max-w-[640px]">
         <Sparkles className="h-4 w-4 text-emerald-400" />
         {startLabel(payload.workflow_name, startOutcome, submitted)}
       </div>
@@ -263,7 +263,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
     || !!payload.target_company?.length;
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 max-w-[460px]">
+    <div className="ag-card rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 max-w-[640px]" data-testid="workflow-card">
       {routingMismatch && (
         <div className="mb-3 rounded-lg border border-red-500/40 bg-red-500/[0.08] px-3 py-2 text-[12px] text-red-200 flex items-start gap-2">
           <AlertCircle className="h-4 w-4 text-red-300 shrink-0 mt-0.5" />
