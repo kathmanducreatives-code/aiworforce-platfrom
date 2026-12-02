@@ -1,5 +1,7 @@
 # Unified Agentory V6: ATLAS V5 + LISA real intelligence (2026-12-02)
 
+**Superseded for deployment by [`HOSTED_DEPLOY_V6_2026-12-02.md`](HOSTED_DEPLOY_V6_2026-12-02.md).** It pins commit `cc292449` and deploys changed functions with `deploy-fn`, so no secret is touched. This file remains the integration record.
+
 **Integration branch (non-production):** `integration/unified-agentory-v6`
 
 **Function code commit:** `4a4c1283`. A later docs-only commit is the branch head; every function bundles identically from `4a4c1283` and from the head.
