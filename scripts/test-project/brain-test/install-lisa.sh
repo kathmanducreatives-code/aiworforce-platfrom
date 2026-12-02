@@ -57,13 +57,18 @@ MIGRATIONS="20261111120000_lisa_signal_engine 20261128140000_signals_monitoring_
 # override with LISA_INSTALL_FUNCTIONS only when the ATLAS owner agrees.
 FUNCTIONS="${LISA_INSTALL_FUNCTIONS:-lisa-monitor}"
 for m in $MIGRATIONS; do [ -f "$held/$m.sql" ] && [ -f "$held/rollback/$m.down.sql" ] || refuse "missing $m (or its rollback)"; done
-FORBIDDEN_SECRETS='^(LISA_V2_SCHEDULE_ENABLED|FIRECRAWL_API_KEY|APIFY_API_TOKEN|LISA_JOBS_PROVIDER)$'
+# Shared provider keys (read by ATLAS lead-pipeline, Radar and chat) stay refused, exactly as ATLAS's
+# installer refuses APIFY_API_TOKEN. LISA's OWN provider authorization (LISA_FIRECRAWL_API_KEY,
+# LISA_APIFY_API_TOKEN, LISA_JOBS_PROVIDER, LISA_PROVIDER_WORKSPACES) is also refused for this
+# fixture-mode install: enabling it is the separate, approved live-pilot step.
+FORBIDDEN_SECRETS='^(LISA_V2_SCHEDULE_ENABLED|FIRECRAWL_API_KEY|APIFY_API_TOKEN|LISA_JOBS_PROVIDER|LISA_FIRECRAWL_API_KEY|LISA_APIFY_API_TOKEN|LISA_PROVIDER_WORKSPACES)$'
 
 echo "LISA (fixture mode) on Brain TEST ($REF), workspace $ws"
 echo "  migrations: $MIGRATIONS"
 echo "  functions:  $FUNCTIONS"
 echo "  flags:      LISA_V2_ENABLED=true LISA_V2_WORKSPACES=$ws LISA_FIXTURE_MODE=true LISA_FIXTURE_WORKSPACES=$ws"
-echo "  NOT set:    LISA_V2_SCHEDULE_ENABLED, FIRECRAWL_API_KEY (no paid provider call is possible); no cron job"
+echo "  NOT set (refused if present): LISA_V2_SCHEDULE_ENABLED, shared FIRECRAWL_API_KEY / APIFY_API_TOKEN, and LISA's own"
+echo "              LISA_FIRECRAWL_API_KEY / LISA_APIFY_API_TOKEN / LISA_JOBS_PROVIDER / LISA_PROVIDER_WORKSPACES; no cron job"
 
 if [ $execute = 0 ] && [ $postflight_only = 0 ] && [ -z "${TEST_DB_URL:-}" ]; then
   echo "dry run only (no DB access in this shell, so no preflight). Run via scripts/test-env/brain-test lisa … for the read-only preflight;"
@@ -90,7 +95,7 @@ cron_jobs() {
   local active="true"
   if [ "$(q "select count(*) from information_schema.tables where table_schema='cron' and table_name='job'")" = 1 ]; then
     [ "$(q "select count(*) from information_schema.columns where table_schema='cron' and table_name='job' and column_name='active'")" = 1 ] && active="active"
-    q "select count(*) from cron.job where $active and (command ilike '%lisa%' or command ilike '%monitoring-scan%' or command ilike '%radar-scan%')" \
+    q "select count(*) from cron.job where $active and (command ilike '%lisa%' or command ilike '%monitoring%' or command ilike '%radar-scan%' or command ilike '%lead-pipeline%')" \
       || { echo "refusing: could not read cron.job" >&2; exit 1; }
   else echo 0; fi
 }
@@ -109,6 +114,7 @@ preflight() {
     names="$(secret_names)"
     bad="$(echo "$names" | grep -E "$FORBIDDEN_SECRETS" || true)"
     [ -z "$bad" ] || { echo "refusing: these must not be set on Brain TEST for this install:"; echo "$bad" | sed 's/^/  /'; exit 1; }
+    echo "  ATLAS secret NAMES (read only; this installer never writes them): $(echo "$names" | grep -E '^(LEAD_PIPELINE|PROVIDER_|LEADOCEAN|AGENTORY_MISSION|ATLAS_)' | tr '\n' ' ')"
   else echo "  (no CLI token in this shell: secret names not checked)"; fi
   echo "  ok: Brain V2 + signal write lockdown present; workspace \"$name\" (not Northwind); no paid key, no schedule flag, no LISA cron"
   echo "  LISA engine: $( [ "$(has_fn lisa_record_signal)" -ge 1 ] && echo present || echo absent ) · plans: $( [ "$(has_table monitoring_plans)" = 1 ] && echo present || echo absent ) · canonical reviews: $( [ "$(has_col signal_reviews signal_event_id)" = 1 ] && echo present || echo absent )"
@@ -168,6 +174,29 @@ preflight
 supabase projects list 2>/dev/null | grep -q "$REF" || refuse "the CLI token cannot see $REF"
 before="$(northwind_counts)"
 
+# ── VERIFIED BACKUP before any change (same discipline as the ATLAS installer) ──
+# Schema of public + the DATA of every table this install's migrations or first runs can touch,
+# each table's dump row count checked against the live count; protected records re-counted after.
+LISA_BACKUP_TABLES="monitoring_plans monitoring_subjects lisa_scan_runs signal_events signal_event_evidence signal_reviews workspaces workspace_members company_brain"
+command -v pg_dump >/dev/null || refuse "pg_dump is required for the backup"
+pgd="$(pg_dump --version | grep -oE '[0-9]+' | head -1)"; srv="$(q "show server_version" | grep -oE '^[0-9]+')"
+[ "$pgd" = "$srv" ] || refuse "pg_dump major version $pgd does not match the server ($srv); install the matching client (nothing was changed)"
+backup="${LISA_BACKUP_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/brain-test-lisa-backup.XXXXXX")}"; mkdir -p "$backup"; chmod 700 "$backup"
+echo "== backup → $backup"
+secret_names > "$backup/secret-names.txt"
+pg_dump -w "$TEST_DB_URL" --schema-only --schema=public --no-owner -f "$backup/public-schema.sql"
+btables=""; for t in $LISA_BACKUP_TABLES; do [ "$(has_table "$t")" = 1 ] && btables="$btables -t public.$t"; done
+# shellcheck disable=SC2086
+pg_dump -w "$TEST_DB_URL" --data-only --no-owner $btables -f "$backup/lisa-data.sql"
+: > "$backup/counts-before.txt"
+for t in $LISA_BACKUP_TABLES; do [ "$(has_table "$t")" = 1 ] && echo "$t=$(q "select count(*) from public.$t")" >> "$backup/counts-before.txt"; done
+while IFS='=' read -r t n; do
+  got="$(awk -v t="COPY public.$t " 'index($0,t)==1{on=1;next} on&&$0=="\\."{on=0} on{c++} END{print c+0}' "$backup/lisa-data.sql")"
+  [ "$got" = "$n" ] || refuse "backup verification: $t has $n rows live but $got in the dump; nothing was changed"
+done < "$backup/counts-before.txt"
+echo "  verified: $(wc -l < "$backup/counts-before.txt" | tr -d ' ') tables, row counts match the live database"
+: > "$backup/applied.txt"
+
 echo "== migrations"
 for m in $MIGRATIONS; do
   case "$m" in
@@ -179,6 +208,7 @@ for m in $MIGRATIONS; do
   esac
   if [ "$present" -ge 1 ]; then echo "  $m already present — skipped"; continue; fi
   echo "  applying $m"; psql -w "$TEST_DB_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$held/$m.sql" >/dev/null
+  echo "$m" >> "$backup/applied.txt"
 done
 
 echo "== functions"
@@ -195,4 +225,10 @@ names="$(secret_names)"
 postflight
 after="$(northwind_counts)"
 [ "$before" = "$after" ] || refuse "Northwind counts changed during install ($before → $after); stop and report"
+for t in $LISA_BACKUP_TABLES; do
+  [ "$(has_table "$t")" = 1 ] || continue
+  b="$(grep -E "^$t=" "$backup/counts-before.txt" | cut -d= -f2)"; a="$(q "select count(*) from public.$t")"
+  [ "$b" = "$a" ] || refuse "row count of $t changed during install ($b → $a); stop and report (backup: $backup)"
+done
+echo "  protected row counts unchanged (backup: $backup; applied: $(tr '\n' ' ' < "$backup/applied.txt"))"
 echo "done. LISA runs in fixture mode for workspace $ws only; no provider key, no schedule, no cron."
