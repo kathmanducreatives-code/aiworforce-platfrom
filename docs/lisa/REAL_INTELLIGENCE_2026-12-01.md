@@ -294,7 +294,7 @@ Credits and USD are separate fields. Provider USD is `null` ("unknown") when a p
 
 **Deployment.** The installer deploys **`lisa-monitor` only**. pilot-chat, run-radar-scan and run-monitoring-scan bundle no file changed here (checked with `deno info`), so no competing pilot-chat is deployed.
 
-**Test-merge with `origin/integration/unified-brain-atlas-v5`:** see §12.
+**Test-merge with `origin/integration/unified-brain-atlas-v5` @ `6b0f66cdf`** (throwaway worktree, not pushed): merges **cleanly, with no conflicts**. On the merged tree: full edge suite 10,527 passed / 0 failed; full frontend suite (with `--allow-env`) 859 / 0; LISA + signals + collab + workforce + handler suites 412 / 0; `tsc` 23 (baseline).
 
 ## 11. Guarded Brain TEST install (requires approval; not run)
 
