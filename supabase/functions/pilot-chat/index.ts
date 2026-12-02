@@ -2456,7 +2456,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       let handoff = null as null | ReturnType<typeof planningHandoff>;
       if (focus) {
         const { data: row } = await admin.from("signal_events").select("*").eq("id", focus.id).eq("workspace_id", workspaceId).maybeSingle();
-        if (row) handoff = planningHandoff(row as CanonicalSignalRow, workspaceId, contract?.exclusions.industries ?? []);
+        if (row) handoff = planningHandoff(row as CanonicalSignalRow, workspaceId, contract);
       }
       const ai = await generateText({
         onModelCall: fail.modelCalls?.sink, budget: fail.modelCalls, taskType: "pilot_chat",

@@ -5,7 +5,7 @@
 // approval-gated: the ATLAS mission flow (preview → Start card → ATLAS V5). PURE.
 import type { AtlasBrainContract, LyraBrainView } from "./companyBrainAgentViews.ts";
 import { screenExclusions, type ExclusionRef } from "./atlasExclusionScreen.ts";
-import { buildSignalAtlasHandoff, FIXTURE_RULES, renderSignalBriefs, type CanonicalSignalRow, type SignalAtlasHandoffV1, type SignalBrief } from "./signalHandoff.ts";
+import { buildSignalAtlasHandoff, FIXTURE_RULES, renderSignalBriefs, type CanonicalSignalRow, type HandoffBrainScope, type SignalAtlasHandoffV1, type SignalBrief } from "./signalHandoff.ts";
 import { renderScans, type WorkforceIntelligence } from "./workforceIntelligence.ts";
 
 /** `not_applicable` and `needs_verification` (exclusion screening) are distinct from "met" and "unknown". */
@@ -75,10 +75,34 @@ export function renderAssessment(a: QualificationAssessment): string {
   ].join("\n");
 }
 
+/**
+ * The handoff's Company Brain scope from the SAME effective exclusion references the qualification
+ * check screens (contract.exclusion_refs: profile rules + approved memories, with provenance). Each
+ * kind goes to its own matcher — an industry rule never comes from a company-type, keyword, title or
+ * domain rule. Company-type and keyword rules have no handoff matcher; the qualification check
+ * (screenExclusions) applies them. No contract (Brain unreadable) → no scope: the handoff says the
+ * exclusions were NOT checked rather than "checked, nothing matched".
+ */
+export function handoffScopeOf(c: AtlasBrainContract | null): (HandoffBrainScope & { refs: ExclusionRef[] }) | null {
+  if (!c) return null;
+  const refs = c.exclusion_refs ?? legacyRefs(c);
+  const of = (k: ExclusionRef["kind"]) => refs.filter((r) => r.kind === k).map((r) => r.value);
+  return { refs, excluded_industries: of("industry"), excluded_company_names: of("company"), excluded_domains: of("domain"),
+    rejected_account_ids: [...(c.rejected_account_refs ?? [])] };
+}
+
 /** The planning-only handoff ATLAS works from: canonical signal id + evidence (signalHandoff.ts). */
-export function planningHandoff(row: CanonicalSignalRow, workspaceId: string, exclusionsIndustries: string[]):
+export function planningHandoff(row: CanonicalSignalRow, workspaceId: string, contract: AtlasBrainContract | null):
   { ok: true; handoff: SignalAtlasHandoffV1 } | { ok: false; reason: string; detail: string } {
-  return buildSignalAtlasHandoff(row, workspaceId, { excluded_industries: exclusionsIndustries });
+  const scope = handoffScopeOf(contract);
+  const r = buildSignalAtlasHandoff(row, workspaceId, scope);
+  if (r.ok || r.reason !== "excluded" || !scope) return r;
+  // Provenance: name where the matched rule came from (profile, or the approved memory's id).
+  const m = /excluded (industry|company|domain) (.+)$/.exec(r.detail.replace(/\)\.$/, ""));
+  const ref = m ? scope.refs.find((x) => x.kind === m[1] && x.value.trim().toLowerCase() === m[2].trim().toLowerCase()) : undefined;
+  if (!ref) return r;
+  const src = ref.source === "memory" ? `approved memory${ref.memory_id ? ` ${ref.memory_id}` : ""}` : "Company Brain profile";
+  return { ...r, detail: r.detail.replace(/\)\.$/, ` — ${src}).`) };
 }
 
 export function atlasPlanningPrompt(i: {
