@@ -169,3 +169,95 @@ cd ~/agentory-brain-test && SUPABASE_ACCESS_TOKEN="$(security find-generic-passw
 ```bash
 cd ~/agentory-brain-test && git fetch origin fix/v6-acceptance-minor && scripts/test-env/brain-test deploy-fn --ref 7a2648cbadc9e05e70e628f1294cca54639b9db1 --confirm jekgwafobrzamoupehnn pilot-chat daily-brief lead-pipeline
 ```
+
+---
+
+# Northwind variant (owner decision, 2026-12-02): the pilot runs in Northwind, with no new account
+
+Northwind (`b808bdab-224a-4dff-84e1-35273cd2b2d7`, "Northwind Field Services") already has a completed Company Brain and ATLAS V5. Steps A and B above (new account and onboarding) are **not needed**.
+
+## Safety assessment (from the code, `cb1823c1`)
+
+| Concern | Finding |
+|---|---|
+| **ATLAS LeadOcean-only / synthetic boundary** | `lead-pipeline` reads only `LISA_FIXTURE_WORKSPACES` and `ATLAS_SYNTHETIC_ONLY_WORKSPACES`. Neither changes. It never reads `LISA_V2_WORKSPACES`, `LISA_PROVIDER_WORKSPACES` or the LISA key. **No effect on ATLAS** (pinned by a test). |
+| **Separate Firecrawl authorization** | LISA reads only `LISA_FIRECRAWL_API_KEY`, and only for workspaces in `LISA_PROVIDER_WORKSPACES`. The shared `FIRECRAWL_API_KEY` stays unset, so ATLAS, Radar, chat and the Brain draft generator are unaffected. |
+| **Fixture Lab synthetic-only** | A workspace in `LISA_FIXTURE_WORKSPACES` never uses a live provider, even if it is listed for the provider. Lead-pipeline keeps it synthetic-only. |
+| **Approval gating** | Plans are drafts until approved. Run once is a separate click. ATLAS from a real signal still needs the signed plan approval, and LeadOcean commercial terms are unconfirmed, so a real ATLAS run is refused. Delegation stays off. |
+| **Company Brain** | Read only. LISA uses Northwind's Brain for relevance and exclusions; the approved Crypto exclusion applies. Nothing in the Brain, memories or revisions is written. |
+| **Northwind data** | **Additive only.** The pilot writes new `signal_events` and evidence rows and one `lisa_scan_runs` row. No existing row is changed. (The LISA installer's "Northwind counts unchanged" postflight will now show the new rows; that is expected.) |
+| **Credits** | In provider mode, `lisa-monitor` reserves **1 Agentory credit per search** from Northwind's execution balance (enforced). 5 searches = **5 credits**. If the balance is below 5, the run is refused **before** any Firecrawl call. These are the same execution credits ATLAS uses; LeadOcean strategy discovery does not consume them. |
+| **Plan labelling (fixed)** | pilot-chat used to label plans from the **project-wide** `LISA_FIXTURE_MODE`, so a Northwind plan would have said "fixture mode, 0 credits". Fixed per workspace in `cb1823c1` (`lisaPlanReadiness`). **pilot-chat must be deployed from `cb1823c1` before drafting the Northwind plan.** |
+
+**Verdict: safe**, provided pilot-chat is deployed from `cb1823c1` and Northwind holds at least 5 execution credits.
+
+## N1. Deploy pilot-chat from `cb1823c1` (evidence-retrieval fix + per-workspace readiness)
+
+Only pilot-chat changes code. lisa-monitor and the others are identical. No migration, no settings.
+```bash
+cd ~/agentory-brain-test && git fetch origin fix/v6-acceptance-minor && git merge-base --is-ancestor 4847887a0aeefc800529de9ab4f2437c76a44b6a cb1823c11bb6f30b7505728c762a4e0b9dfc52f7 && echo "ancestry ok" && git checkout --detach cb1823c11bb6f30b7505728c762a4e0b9dfc52f7 && npm ci
+```
+```bash
+cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref cb1823c11bb6f30b7505728c762a4e0b9dfc52f7 --confirm jekgwafobrzamoupehnn pilot-chat
+```
+
+## N2. Read-only readiness (before any provider setting)
+
+```bash
+cd ~/agentory-brain-test && scripts/test-env/brain-test atlas-v5 --discovery-workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --synthetic-workspace 88def1a7-a9b8-4445-9ea1-f42aece359bb --preflight
+```
+Expect:
+- `preflight: READY`;
+- **"execution credits: b808bdab-…=N"** with **N ≥ 5**. If it is lower, stop: the guarded `grant-test-credits.sql` (max 10, idempotent) needs separate approval.
+
+```bash
+cd ~/agentory-brain-test && scripts/test-env/brain-test lisa --workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --plans
+```
+This lists Northwind's existing plans. **No approved or active plan other than the pilot's may be run**; reject or leave old drafts.
+
+```bash
+cd ~/agentory-brain-test && scripts/test-env/brain-test workspaces --email "<your Northwind owner email>"
+```
+Expect Northwind with `onboarding_completed = t` and its target industries. Note them: relevance scoring uses Northwind's Brain.
+
+## N3. Firecrawl key (after approval)
+
+Create a free-plan key at firecrawl.dev. Add it in Supabase → project `jekgwafobrzamoupehnn` → Edge Functions → Secrets as **`LISA_FIRECRAWL_API_KEY`**. Never use `FIRECRAWL_API_KEY`.
+
+## N4. Scope and caps (after approval). One command, no placeholders
+
+```bash
+cd ~/agentory-brain-test && SUPABASE_ACCESS_TOKEN="$(security find-generic-password -s agentory.brain-test.supabase-token -a jekgwafobrzamoupehnn -w)" supabase secrets set --project-ref jekgwafobrzamoupehnn LISA_V2_WORKSPACES="88def1a7-a9b8-4445-9ea1-f42aece359bb,b808bdab-224a-4dff-84e1-35273cd2b2d7" LISA_PROVIDER_WORKSPACES="b808bdab-224a-4dff-84e1-35273cd2b2d7" LISA_RUN_MAX_REQUESTS=12 LISA_RUN_MAX_USD=1.00 LISA_RUN_MAX_CANDIDATES=30
+```
+
+**Unchanged:**
+- `LISA_FIXTURE_WORKSPACES` (Fixture Lab only), `LISA_FIXTURE_MODE`;
+- all ATLAS flags;
+- `LISA_JOBS_PROVIDER`, `LISA_APIFY_API_TOKEN`, `APIFY_API_TOKEN` and `FIRECRAWL_API_KEY` (all unset);
+- `LISA_V2_SCHEDULE_ENABLED` (unset);
+- `AGENTORY_DELEGATION_ENABLED=false`;
+- the spend ceiling.
+
+## N5. Plan, then readiness (no live call)
+
+1. Sign in as the Northwind owner → **Signals**. The plans panel reads **"News & web search: available · Job postings: off · per-run cap: 12 requests, $1.00 · scheduled runs off"**.
+2. LISA panel, **Watch** mode:
+   > Create a one-time monitoring plan for US B2B manufacturing and distribution companies with 10–200 employees that are expanding or recently raised funding. Do not run it yet.
+
+   Expect:
+   - one-time scan;
+   - watching **Expansion, Funding**;
+   - target Manufacturing, Distribution · United States · 10–200;
+   - excludes include Cryptocurrency;
+   - usage stated for a **real provider** (**not** "fixture mode").
+
+   **Approve.** Do **not** press Run once.
+3. Read-only checks:
+   - the Step B.1 secret-name check: the LISA settings above present; no shared keys, Apify or schedule;
+   - the ATLAS preflight: READY;
+   - `brain-test lisa --workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --plans`: the new plan `approved`, `once`, `icp`, with no enabled monitoring subject;
+   - the Fixture Lab still shows "Fixture mode…".
+
+**STOP.** The single live Run once in Northwind (5 searches, about 20 credits, at most $0.10, 5 Agentory credits) needs separate approval.
+
+**Close-out:** the close-out command above, but restore `LISA_V2_WORKSPACES=88def1a7-a9b8-4445-9ea1-f42aece359bb` (Fixture Lab only). **Emergency stop:** as above.
