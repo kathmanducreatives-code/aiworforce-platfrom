@@ -61,3 +61,15 @@ Deno.test("code: LISA never sends the shared keys; ATLAS/Radar/chat never read L
     assert(!/LISA_(FIRECRAWL_API_KEY|APIFY_API_TOKEN|PROVIDER_WORKSPACES|JOBS_PROVIDER)/.test(read(f)), f);
   }
 });
+
+Deno.test("brain-test deploy writes only model-spend / delegation-off / evidence settings; deploy-fn writes no secret", () => {
+  const dep = read("scripts/test-project/brain-test/deploy-brain-test.sh");
+  const block = dep.slice(dep.indexOf('supabase secrets set --project-ref "$ref"'), dep.indexOf(">/dev/null", dep.indexOf('supabase secrets set --project-ref "$ref"')));
+  const names = [...block.matchAll(/\b([A-Z][A-Z0-9_]+)=/g)].map((m) => m[1]).sort();
+  assertEquals(names, ["AGENTORY_DELEGATION_ENABLED", "AGENTORY_ORION_EVIDENCE_CONTEXT", "AGENTORY_ROUTE_MAX_USD_PER_CALL", "MODEL_SPEND_CEILING_USD", "MODEL_SPEND_ENFORCEMENT", "MODEL_SPEND_PERIOD_DAYS"]);
+  assert(/AGENTORY_DELEGATION_ENABLED=false/.test(block), "delegation stays off");
+  const wrapper = read("scripts/test-env/brain-test");
+  const fn = wrapper.slice(wrapper.indexOf("  deploy-fn)"), wrapper.indexOf(";;", wrapper.indexOf('echo "deployed from')));
+  assert(fn.length > 100 && !/secrets (set|unset)/.test(fn), "deploy-fn never changes a secret");
+  assert(/ALLOWED=" generate-company-brain-draft .* lisa-monitor "/.test(fn), "allowlisted functions only");
+});

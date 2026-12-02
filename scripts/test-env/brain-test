@@ -18,6 +18,10 @@
 #                                                            # LISA signals engine, fixture mode, one workspace
 #   scripts/test-env/brain-test workspaces --email <account> [--install --confirm <ref>]
 #                                                            # READ-ONLY workspace report; --install: provisioning fix
+#   scripts/test-env/brain-test deploy-fn --ref <commit> [--confirm <ref>] <function>...
+#                                                            # deploy named functions EXACTLY as built from <commit>
+#                                                            # (that commit's own bundler; precise rollback). No secret
+#                                                            # is changed. Without --confirm: plan only.
 #
 # The target is FIXED here: jekgwafobrzamoupehnn. It is not taken from the
 # environment, a flag or a file, and production (ohsdatpvfdjdemstoiuj), ATLAS
@@ -122,5 +126,30 @@ case "$cmd" in
     tok="$(kc_read agentory.brain-test.supabase-token)" || die "no Brain TEST CLI token in Keychain. Run: brain-test store-keys"
     AGENTORY_TEST_CONF="$CONF" SUPABASE_ACCESS_TOKEN="$tok" "$ENV_TOOL" run -- \
       "$root/scripts/test-project/brain-test/install-lisa.sh" "$@" ;;
-  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  deploy-fn)
+    # Precise per-function deploy/rollback from any commit (unified integration, 2026-12-02).
+    src=""; ok=""; fns=()
+    while [ $# -gt 0 ]; do case "$1" in
+      --ref) src="${2:-}"; shift 2 ;;
+      --confirm) ok="${2:-}"; shift 2 ;;
+      -*) die "unknown option $1" 2 ;;
+      *) fns+=("$1"); shift ;;
+    esac; done
+    [ -n "$src" ] && [ ${#fns[@]} -gt 0 ] || die "usage: brain-test deploy-fn --ref <commit> [--confirm $REF] <function>..." 2
+    ALLOWED=" generate-company-brain-draft setup-company-brain company-brain-memory pilot-chat daily-brief run-radar-scan run-monitoring-scan lead-pipeline provider-connections lisa-monitor "
+    for f in "${fns[@]}"; do case "$ALLOWED" in *" $f "*) ;; *) die "refusing: $f is not a Brain TEST function this tool deploys" ;; esac; done
+    sha="$(git -C "$root" rev-parse --verify --quiet "$src^{commit}")" || die "unknown commit $src (git fetch first)"
+    for f in "${fns[@]}"; do git -C "$root" cat-file -e "$sha:supabase/functions/$f/index.ts" 2>/dev/null || die "refusing: $f does not exist at $src"; done
+    git -C "$root" cat-file -e "$sha:scripts/test-project/brain-test/deploy-functions.sh" 2>/dev/null || die "refusing: $src has no bundled Brain TEST deployer"
+    echo "deploy-fn: ${fns[*]} as built from $(git -C "$root" log -1 --format='%h %s' "$sha") → $REF (no secret is changed)"
+    [ "$ok" = "$REF" ] || { echo "plan only. Add --confirm $REF to deploy."; exit 0; }
+    tok="$(kc_read agentory.brain-test.supabase-token)" || die "no Brain TEST CLI token in Keychain. Run: brain-test store-keys"
+    [ -d "$root/node_modules/esbuild" ] || die "run npm ci in $root first (the bundler needs esbuild)"
+    wt="$(mktemp -d "${TMPDIR:-/tmp}/brain-test-deploy-fn.XXXXXX")"; rmdir "$wt"
+    git -C "$root" worktree add --quiet --detach "$wt" "$sha"
+    trap 'git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true' EXIT
+    ln -s "$root/node_modules" "$wt/node_modules"
+    SUPABASE_ACCESS_TOKEN="$tok" bash -c '. "$1/scripts/test-project/brain-test/deploy-functions.sh"; shift; brain_test_deploy_functions "$@"' _ "$wt" "$REF" "${fns[@]}"
+    echo "deployed from $sha: ${fns[*]}" ;;
+  *) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac
