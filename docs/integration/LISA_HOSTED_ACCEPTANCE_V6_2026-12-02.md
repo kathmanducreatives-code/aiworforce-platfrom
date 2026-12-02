@@ -197,7 +197,7 @@ cd ~/agentory-brain-test && SUPABASE_ACCESS_TOKEN="$(security find-generic-passw
 | LISA Analyze: gaps (employee count, verified domain, decision-maker) | ✅ |
 | LISA Analyze: refused live ATLAS research on synthetic data; allowed planning-only qualification | ✅ |
 | LISA Analyze: latest scan history (2 Dec, 5 queries, 0 credits); recurring monitoring inactive | ✅ |
-| Database: events and evidence unchanged; latest run `new = 0`, `duplicate = 1`; 3 evidence rows preserved | ⏳ run §7.1 and record the output |
+| Database: events and evidence unchanged; latest run `new = 0`, `duplicate = 1`; 3 evidence rows preserved | ✅ **PASSED.** See §7.2. |
 
 ### 7.1 Read-only database verification (one command; changes nothing)
 
@@ -257,3 +257,86 @@ cd ~/agentory-brain-test && AGENTORY_TEST_CONF=~/.config/agentory/brain-test-db.
 cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref 7a2648cbadc9e05e70e628f1294cca54639b9db1 --confirm jekgwafobrzamoupehnn pilot-chat daily-brief lead-pipeline
 ```
 Then restart the frontend from the same commit. No migration is involved.
+
+### 7.2 Database-level deduplication: actual hosted results (CLOSED, PASSED)
+
+**Hosted output (owner-run, 2 Dec 2026):**
+
+| Table | Rows |
+|---|---|
+| `signal_events` | **1** |
+| `signal_event_evidence` | **3** |
+| `signal_reviews` | **1** |
+| `lisa_scan_runs` | 4 |
+
+**All three repeat scans on 2 December:** `status ok`, `credits 0`, `queries 5`, `events 1`, `new 0`, `updated 0`, **`duplicate 1`**.
+
+**The event:** `0a493acd-b728-49ec-9a81-b745f9c7cf10`. The original dedupe key and its 30 November creation date are preserved, along with the three evidence URLs:
+- `https://business-journal.example.test/kestrel-fixture.example.test/plant`
+- `https://kestrel-fixture.example.test/press/new-plant`
+- `https://trade-news.example.test/kestrel-fixture.example.test/expansion`
+
+Its **Saved** status is preserved too.
+
+This matches the offline replay in §2 exactly. **The database-level LISA fixture deduplication acceptance item is closed.**
+
+## 10. Acceptance fixes deployed (owner, 2 Dec 2026) and one hosted failure
+
+| Item | Result |
+|---|---|
+| Frontend | `7a2648cbadc9e05e70e628f1294cca54639b9db1`, running at `http://localhost:8082` |
+| `pilot-chat` | deployed from `7a2648cb` |
+| `daily-brief`, `lead-pipeline` | left at `cc292449`, intentionally: their code is identical (§9) |
+| ATLAS preflight; LISA postflight | READY; passed |
+| Verified real signals | ✅ 0 |
+| Fixture excluded from today's brief | ✅ |
+| Duplicate exclusions | ✅ shown once |
+| Repeat scan | ✅ 1 merged duplicate, one Kestrel event, Saved preserved, 0 credits |
+| LISA Analyze scan counts | ✅ 1 processed, 0 new, 1 merged, 5 queries, 0 credits |
+| LISA Analyze evidence URLs | ❌ **FAILED.** "The signal records one evidence URL … the other two URLs are not present in the recorded signal." |
+
+### 10.1 Root cause (traced; not a prompt problem)
+
+**Path:** database → retrieval → serialization → Analyze context.
+
+1. `lisa_record_signal` stores evidence **only** as `signal_event_evidence` rows. The event's `normalized_value.lisa` (`persistence.lisaBlock`) has **no evidence array**. That is by design; it is the canonical store.
+2. `loadWorkforceIntelligence`, the loader behind pilot-chat's LISA, ORION and LYRA context, read only `signal_events` (projection `SIGNAL_COLUMNS`). It **never queried `signal_event_evidence`**.
+3. `signalBrief` therefore found no evidence array and fell back to the event's single `source_url`. The `evidence (N)` line from fix 5 correctly printed `evidence (1)`.
+4. The model reported exactly what it was given. **The 7a2648cb unit test missed this** because its fixture row carried an inline `lisa.evidence` array that real stored rows never have.
+
+**Ruled out:**
+
+| Suspect | Why it isn't the cause |
+|---|---|
+| RLS | pilot-chat reads with the service client. Members may also `select` evidence (`workforce_v2_security` keeps `grant select`). |
+| Legacy representation | The Kestrel row is canonical (`signal_events`). |
+| Context truncation | The brief had only one URL to render. |
+| Deployment difference | `pilot-chat` at `7a2648cb` contains fix 5, which is why it printed "evidence (1)" rather than nothing. |
+
+**The browser feed had the same gap.** `fetchSignalFeed` read only `signal_events`, so the card's Sources list was empty for every LISA event.
+
+### 10.2 Fix: `fix/v6-acceptance-minor` @ `4847887a0aeefc800529de9ab4f2437c76a44b6a` (not deployed)
+
+- **`signalHandoff.withEvidenceRows`:** a pure, in-memory join of stored evidence rows onto their events (`row.evidence`, plus `lisa.evidence` for LISA rows). It ignores rows of other events and workspaces and writes nothing. `signalBrief` prefers the stored rows.
+- **`loadWorkforceIntelligence`:** one workspace-scoped `signal_event_evidence` read for the loaded events (`eq workspace_id`, `in signal_event_id`). A failed read degrades to the primary source.
+- **`fetchSignalFeed` (browser):** the same join, so the card lists every source.
+- **Card wording:** a fixture row now reads **"Fixture confidence (synthetic, not real-world): high"**. Real rows keep "Confidence the event is real".
+
+**Unchanged:** the scoring engine, provider configuration, database records and ATLAS execution logic.
+
+**Regression test:** `tests/edge-functions/_shared/lisa/evidenceRetrieval.test.ts`.
+- It builds the event and its three evidence rows from the **real** `recordArgs` payload (the exact shape `lisa_record_signal` receives), plus another workspace's evidence row on the same id.
+- It runs `loadWorkforceIntelligence` → `lisaSystemPrompt` and asserts that all three URLs, each marked `(synthetic fixture)`, are in the **final Analyze system prompt**, and that the foreign row is not.
+- **Mutation-proven:** with the loader join removed, the test fails.
+- `tests/frontend/signalCardEvidence.test.ts` covers the card.
+
+**Gates:** edge 10,532 / 0; frontend 867 / 0; `tsc` at baseline (23); lint clean; build OK.
+
+### 10.3 Deployment (owner, after approval)
+
+Bundles were compared with build stamps ignored, from `7a2648cb` to `4847887a`:
+- **only `pilot-chat` changed;**
+- `daily-brief`, `lead-pipeline`, `lisa-monitor`, `run-radar-scan`, `run-monitoring-scan` and `company-brain-memory` are code-identical.
+
+So: deploy `pilot-chat` and restart the frontend. There is no migration and no settings change.
+
