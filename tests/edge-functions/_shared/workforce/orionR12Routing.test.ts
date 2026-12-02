@@ -270,7 +270,7 @@ Deno.test("guard: an outbound draft pointing back at content is never sent or sa
 // ── ATLAS discovery PLAN requests reach the lead-mission card (Brain TEST, 2026-12-02) ──
 // Live: "@ATLAS Find 5 … Prepare a discovery plan using LeadOcean only. Do not execute it yet." was read as
 // `source` and answered by ORION as text (held_records / no_execution_requested). (Finding A, "… Prepare the
-// discovery plan first." read as source + compose, is NOT covered: the router sends compose parts to drafting.)
+// discovery plan first." read as source + compose, is covered below: sourcingPlanStage folds the plan into sourcing.)
 // The lead-mission route only previews a plan; nothing runs without the signed approval.
 const ATLAS_PLAN_ASKS: [string, Part[]][] = [
   ["@ATLAS Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare a discovery plan using LeadOcean only. Do not execute it yet.",
@@ -296,4 +296,52 @@ Deno.test("guard: asking what is disabled, or a do-not-execute request with no p
     const { label } = await finalRoute(utterance, parts);
     assertEquals(label, "converse", utterance);
   }
+});
+
+// ── FINDING A · "prepare the discovery plan" is a stage of sourcing, not a content task (2026-12-03) ──
+// Readings the model produced live: [source, compose]. The compose part names the run's own plan, so it is
+// folded into the sourcing work; a genuinely separate writing objective keeps its compose part.
+const plan = (count: number | null = 5) => [part("source", "company", { shape: "records", count }), part("compose", "content", { shape: "artifact", id: "p2" })];
+const FINDING_A: [string, Part[][]][] = [
+  ["Find 5 manufacturing companies. Prepare the discovery plan first.", [plan(), [part("source", "company", { shape: "records", count: 5 })]]],
+  ["Find 5 companies. Create a sourcing plan, but do not execute it.", [plan()]],
+  ["Prepare a discovery plan using LeadOcean only.", [[part("compose", "content", { shape: "artifact" })], plan(null)]],
+  ["@ATLAS Find 5 US manufacturing companies matching our Company Brain. Prepare the discovery plan first. Do not execute it yet.", [plan()]],
+];
+for (const [utterance, readings] of FINDING_A) {
+  for (const parts of readings) {
+    Deno.test(`finding A: "${utterance.slice(0, 55)}…" [${parts.map((p) => p.objective).join(",")}] → ATLAS lead mission, no draft`, async () => {
+      const { label, r } = await finalRoute(utterance, parts);
+      assertFalse(!!r.draft, "never the drafting path");
+      assertFalse(r.request.parts.some((p) => p.objective === "compose"), "the plan is not a separate writing task");
+      assertEquals(label, "lead_mission");
+    });
+  }
+}
+
+Deno.test("finding A guard: a genuinely separate content objective keeps its compose part", async () => {
+  const utterance = "Find companies and write personalized outreach emails.";
+  const parts = [part("source", "company", { shape: "records" }), part("compose", "person", { shape: "artifact", id: "p2" })];
+  const { r } = await finalRoute(utterance, parts);
+  assert(r.request.parts.some((p) => p.objective === "compose"), "outreach emails stay a content objective");
+  assertFalse(r.reasons.includes("plan_is_a_sourcing_stage"));
+});
+
+Deno.test("finding A guard: 'explain which capabilities are disabled' stays ORION's conversational answer", async () => {
+  const utterance = "Explain which capabilities are disabled. Do not execute anything.";
+  for (const parts of [[part("converse", "conversation")], [part("compose", "content", { shape: "artifact" })],
+    [part("source", "company", { shape: "records" }), part("compose", "content", { shape: "artifact", id: "p2" })]]) {
+    const { label, r } = await finalRoute(utterance, parts);
+    assertFalse(r.reasons.includes("plan_is_a_sourcing_stage"));
+    assertEquals(label, "converse", `[${parts.map((p) => p.objective).join(",")}]`);
+    assertFalse(!!r.draft);
+  }
+});
+
+Deno.test("finding A guard: research and monitoring parts are never rewritten; a plain 'plan' is not a sourcing plan", async () => {
+  const { sourcingPlanStage } = await import("../../../../supabase/functions/_shared/orionIntelligence.ts");
+  const req = (parts: Part[]) => ({ parts, ambiguity: [], confidence: 0.9, objective: "x" }) as never;
+  assertEquals(sourcingPlanStage(req([part("research", "company"), part("compose", "content", { id: "p2" })]), "Research 10 competitors and prepare a discovery plan."), null);
+  assertEquals(sourcingPlanStage(req([part("monitor", "signal"), part("compose", "content", { id: "p2" })]), "Prepare a monitoring plan."), null);
+  assertEquals(sourcingPlanStage(req([part("source", "company"), part("compose", "content", { id: "p2" })]), "Find 5 companies and prepare a plan."), null);
 });

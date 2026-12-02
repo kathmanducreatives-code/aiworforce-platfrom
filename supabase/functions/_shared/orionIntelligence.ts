@@ -199,6 +199,33 @@ const PLAN_REQUEST_RE = /\b(?:prepare|create|draft|build|make|show(?: me)?|give 
 /** …unless the user asks what is blocked or disabled: that is ORION's explanation. */
 const EXPLAIN_LIMITS_RE = /\b(?:explain|tell me)\b[^.?!]{0,60}\b(?:disabled|blocked|blocking|not enabled|limits?|capabilit(?:y|ies)|approvals? (?:and|or) budgets?)\b|\bwhat(?:'s| is) (?:blocking|disabled)\b/i;
 
+// ── FINDING A · A DISCOVERY PLAN IS A STAGE OF SOURCING, NOT A WRITING TASK ──
+// "Find 5 manufacturing companies. Prepare the discovery plan first." was read as [source, compose];
+// the router sends any compose part to drafting, so ATLAS never planned. The ARTIFACT asked for is the
+// sourcing run's own plan (previewed on the ATLAS mission card, executed only after signed approval),
+// so its compose part is folded into the sourcing work. Only when the plan's noun is a discovery /
+// sourcing plan, no outbound text is named ("…and write outreach emails" keeps its compose part), and
+// the user is not asking what is disabled. A lone compose read of "Prepare a discovery plan…" becomes
+// the sourcing request it describes. Research and monitoring parts are never rewritten here.
+const SOURCING_PLAN_RE = /\b(?:discovery|sourcing|prospecting|lead(?:[- ]generation)?|lead[- ]sourcing|company[- ]search)\s+plan\b/i;
+export function sourcingPlanStage(request: RequestV1, message: string): RequestV1 | null {
+  const compose = request.parts.filter((p) => p.objective === "compose");
+  if (!compose.length || !SOURCING_PLAN_RE.test(message) || EXPLAIN_LIMITS_RE.test(message)) return null;
+  if (namesOutboundText(message) || draftKindsFor(message).length) return null;
+  const dropped = new Set(compose.map((p) => p.id));
+  const rest = request.parts.filter((p) => !dropped.has(p.id));
+  if (rest.some((p) => p.objective === "source")) {
+    return { ...request, parts: rest.map((p) => ({ ...p, depends_on: (p.depends_on ?? []).filter((d) => !dropped.has(d)) })) };
+  }
+  // Only the plan was parsed: it describes sourcing. Anything else alongside (research, read, monitor)
+  // is a different request and is left as understood.
+  if (rest.some((p) => p.objective !== "converse")) return null;
+  const first = compose[0];
+  return { ...request, parts: [{ ...first, objective: "source",
+    subject: { ...first.subject, entity: first.subject.entity === "person" ? "person" : "company" },
+    output: { ...first.output, shape: "records" }, depends_on: [] }] };
+}
+
 const hasPriorResult = (p: RequestPart) => (p.subject.references ?? []).some((r) => r.kind === "prior_result");
 
 /**
@@ -256,9 +283,19 @@ export function readSurfaceMisfit(request: RequestV1, message: string): "no_read
  * router. `evidenceEnabled` is AGENTORY_ORION_EVIDENCE_CONTEXT for this
  * workspace; `delegationEnabled` is AGENTORY_DELEGATION_ENABLED.
  */
-export function orionRoute(request: RequestV1, message: string, o: { evidenceEnabled: boolean; delegationEnabled: boolean }): OrionRouting {
-  const unchanged: OrionRouting = { request, reroute: null, reasons: [], draft: null };
+export function orionRoute(understood: RequestV1, message: string, o: { evidenceEnabled: boolean; delegationEnabled: boolean }): OrionRouting {
+  const planStage = sourcingPlanStage(understood, message);
+  const request = planStage ?? understood;
+  const unchanged: OrionRouting = { request, reroute: null, reasons: planStage ? ["plan_is_a_sourcing_stage"] : [], draft: null };
   if (!request.parts.length) return unchanged;
+
+  // "Explain which capabilities are disabled. Do not execute anything." is a question about limits, even
+  // when it is misread as compose (a draft) or as a paid part: ORION answers it. Never when the message
+  // names an outbound text, and a paid part only when the user also said not to execute.
+  if (EXPLAIN_LIMITS_RE.test(message) && !namesOutboundText(message) && !draftKindsFor(message).length &&
+      (NO_EXECUTION_RE.test(message) || !request.parts.some((p) => PAID.has(p.objective)))) {
+    return { request: asConverse(request), reroute: "held_records", reasons: ["explain_limits"], draft: null };
+  }
 
   // 4. Drafting while delegation is off: ORION writes it. Never with delegation
   //    on (LYRA's route is unchanged), never for a paid objective that is not
