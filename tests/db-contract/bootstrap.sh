@@ -150,6 +150,8 @@ held_signals=(
   20261129120000_monitoring_plan_target_guard.sql
   # Workspace provisioning: one workspace under concurrent sign-in calls; deterministic default.
   20261129130000_workspace_provisioning_idempotent.sql
+  # LISA real-world engine: plan lifecycle (cancel/resume/degraded), schedule bookkeeping, recount.
+  20261201120000_lisa_real_intelligence.sql
 )
 for f in "${held_signals[@]}"; do
   if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
