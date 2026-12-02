@@ -120,3 +120,26 @@ export function operationsOnly(span: string): PipelineOperation[] | null {
   if (m.residual.length || !m.units.length || m.units.some((u) => u.kind !== "operation")) return null;
   return m.units.map((u) => (u as Extract<MeaningUnit, { kind: "operation" }>).operation);
 }
+
+// ── A reference to the Company Brain is not a requirement (ATLAS hosted acceptance V6, 2026-12-02) ──
+// "Find 5 US manufacturing companies matching our Company Brain, …" — the live reading filed
+// "matching our Company Brain" as a REQUIRED unsupported item, and approval refused the plan
+// ("a required requirement no approved tool can check"). The phrase asks for what lead-pipeline
+// already does: apply the workspace's Company Brain (brain.ts), with its provenance on the card.
+// Closed vocabulary: a linking word, a possessive, and a Brain/ICP noun — and nothing else. Any
+// other word ("matching our Company Brain in Ohio") keeps the phrase unsupported (and blocking).
+const BRAIN_LINK = String.raw`(?:that\s+|which\s+|who\s+)?(?:(?:match(?:es|ing)?|fit(?:s|ting)?|suit(?:s|ing)?)(?:\s+with)?|(?:based|built)\s+on|(?:aligned|in\s+line)\s+with|according\s+to|per|using|from|against)`;
+const BRAIN_NOUN = String.raw`(?:company\s+brain|brain|icp|ideal\s+customer\s+profile|ideal\s+customer\s+profile\s*\(icp\))(?:'s)?(?:\s+(?:rules|criteria|profile|targeting|settings))?`;
+const BRAIN_REF_RE = new RegExp(String.raw`^${BRAIN_LINK}\s+(?:our|my|the|your)\s+${BRAIN_NOUN}$`, "i");
+const BRAIN_REF_IN_TEXT_RE = new RegExp(String.raw`\b${BRAIN_LINK}\s+(?:our|my|the|your)\s+${BRAIN_NOUN}\b`, "i");
+
+/** Is this quoted phrase ONLY a reference to the workspace's Company Brain / ICP? */
+export function brainReferenceOnly(span: string): boolean {
+  const s = (span ?? "").trim().replace(/^[\s,;:—–-]+|[\s,;:.!?—–-]+$/g, "").replace(/\s+/g, " ");
+  return !!s && BRAIN_REF_RE.test(s);
+}
+
+/** Does the request refer to the Company Brain anywhere ("matching our Company Brain")? */
+export function mentionsBrainReference(query: string): boolean {
+  return BRAIN_REF_IN_TEXT_RE.test((query ?? "").replace(/\s+/g, " "));
+}

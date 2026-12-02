@@ -266,3 +266,34 @@ Deno.test("guard: an outbound draft pointing back at content is never sent or sa
   assertEquals(on.label, "referent_unresolved");
   assertEquals(on.t.decision, "ask:content_target_with_consequence");
 });
+
+// ── ATLAS discovery PLAN requests reach the lead-mission card (Brain TEST, 2026-12-02) ──
+// Live: "@ATLAS Find 5 … Prepare a discovery plan using LeadOcean only. Do not execute it yet." was read as
+// `source` and answered by ORION as text (held_records / no_execution_requested). (Finding A, "… Prepare the
+// discovery plan first." read as source + compose, is NOT covered: the router sends compose parts to drafting.)
+// The lead-mission route only previews a plan; nothing runs without the signed approval.
+const ATLAS_PLAN_ASKS: [string, Part[]][] = [
+  ["@ATLAS Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare a discovery plan using LeadOcean only. Do not execute it yet.",
+    [part("source", "company", { shape: "records", count: 5 })]],
+  ["Find 20 US logistics companies with 50–500 employees. Create a sourcing plan, but don't run it.",
+    [part("source", "company", { shape: "records", count: 20 })]],
+];
+for (const [utterance, parts] of ATLAS_PLAN_ASKS) {
+  Deno.test(`a discovery-plan request reaches the ATLAS lead mission (planning only): "${utterance.slice(0, 60)}…"`, async () => {
+    const { label, r } = await finalRoute(utterance, parts);
+    assertFalse(!!r.draft);
+    assertEquals(label, "lead_mission");
+  });
+}
+
+Deno.test("guard: asking what is disabled, or a do-not-execute request with no plan asked for, stays ORION's answer", async () => {
+  for (const utterance of [
+    "Find 50 US manufacturers, prepare a plan, and explain which capabilities are disabled. Do not execute anything.",
+    "Find 50 US manufacturers. Do not execute anything.",
+    "Research 10 competitors and prepare a plan. Do not run it.",
+  ]) {
+    const parts = /Research/.test(utterance) ? [part("research", "company", { shape: "records", count: 10 })] : [part("source", "company", { shape: "records", count: 50 })];
+    const { label } = await finalRoute(utterance, parts);
+    assertEquals(label, "converse", utterance);
+  }
+});

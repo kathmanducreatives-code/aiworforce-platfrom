@@ -20,7 +20,7 @@
 //
 // Pure: no I/O.
 
-import { OPERATION_APPLIED_BY, type PipelineOperation } from "./semanticClasses.ts";
+import { brainReferenceOnly, OPERATION_APPLIED_BY, type PipelineOperation } from "./semanticClasses.ts";
 
 export const MISSION_CONTRACT_VERSION = "mission-contract-v1" as const;
 
@@ -125,9 +125,11 @@ export interface MergedDuplicate {
    * `count`: nothing but the request's framing and the requested count ("Find 5").
    * `implied`: a company STATUS the user asked for ("active") that an enforced, dated, REQUIRED
    *   signal proves (a job posted in the last 30 days shows the company is operating).
+   * `brain_reference`: the user's words only refer to the Company Brain ("matching our Company
+   *   Brain"); lead-pipeline applies the Brain, and asks when it adds no requirement.
    * Absent on the original kind, so every existing contract hash is unchanged.
    */
-  kind?: "same_words" | "count" | "implied";
+  kind?: "same_words" | "count" | "implied" | "brain_reference";
   /** The user's words the duplicate quoted. */
   span: string;
   /** The executable REQUIRED requirement(s) that enforce exactly those words. */
@@ -246,6 +248,10 @@ export function contractProblems(c: MissionContract): ContractProblem[] {
   for (const m of c.mergedDuplicates ?? []) {
     if (m.kind === "count") {
       if (!m.span?.trim() || (m.coveredBy?.length ?? 0) > 0 || c.deliverable.count === null) p("merged_duplicate", null, `merged count item "${m.span}" needs a stated count and names no requirement`);
+      continue;
+    }
+    if (m.kind === "brain_reference") {
+      if (!brainReferenceOnly(m.span) || (m.coveredBy?.length ?? 0) > 0) p("merged_duplicate", null, `merged Brain reference "${m.span}" must only refer to the Company Brain and name no requirement`);
       continue;
     }
     if (!m.span?.trim() || !m.coveredBy?.length) p("merged_duplicate", null, "a merged duplicate must quote the request and name what enforces it");

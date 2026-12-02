@@ -24,7 +24,7 @@
 
 import { AUDIENCE_PERMIT_RE, AUDIENCE_REQUIRE_RE, audienceDescriptor, audienceIntent } from "../missionCriteria.ts";
 import { coverageQuestions, explicitCues, redundantUnsupported, spanAlreadyEnforced } from "./coverage.ts";
-import { type CompanyStatus, meaningUnits, OPERATION_APPLIED_BY, operationsOnly, type PipelineOperation } from "./semanticClasses.ts";
+import { brainReferenceOnly, type CompanyStatus, meaningUnits, OPERATION_APPLIED_BY, operationsOnly, type PipelineOperation } from "./semanticClasses.ts";
 
 const AUDIENCE_NEGATION_RE = /\b(?:exclude[sd]?|excluding|no|not|non|without|except|avoid|never|other\s+than)\b/i;
 import { DEFAULT_SIGNAL_WINDOWS, type CanonicalSignalKind } from "../signalKinds.ts";
@@ -349,6 +349,13 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
   for (const st of p.company_status ?? []) if (quotedInQuery(st.span)) resolveStatus(st.span, st.status, st.necessity === "preferred" ? "preferred" : "required");
   const countWordsAll = p.deliverable.count !== null ? [String(p.deliverable.count), p.deliverable.count_span ?? ""].join(" ") : null;
   for (const x of u.unsupported) {
+    // A REFERENCE TO THE COMPANY BRAIN IS NOT A REQUIREMENT (hosted acceptance V6, 2026-12-02):
+    // "matching our Company Brain" asks for what lead-pipeline already does — apply the Brain
+    // (contractModeDeps.ts), which asks instead when the Brain adds nothing. Recorded, never dropped.
+    if (brainReferenceOnly(x.span)) {
+      mergedDuplicates.push({ kind: "brain_reference", span: x.span, coveredBy: [], reason: "refers to your Company Brain, which this plan applies" });
+      continue;
+    }
     // EVERY WORD EXPLAINED, OR NOTHING CHANGES: the item's meaning units (audience, status,
     // operation) plus words the contract already enforces must account for all of it.
     const m = meaningUnits(x.span);

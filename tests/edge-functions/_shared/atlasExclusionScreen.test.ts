@@ -69,3 +69,47 @@ Deno.test("Kestrel: exclusions screened against LISA's recorded industry (passed
   const noEvidence = assessQualification({ ...b, industry_evidence: [] }, contract);
   assertEquals(Object.fromEntries(noEvidence.checks.map((c) => [c.criterion, c.status]))["Exclusions"], "needs_verification");
 });
+
+// ── The REAL canonical shape (hosted Kestrel check, 2026-12-03) ──
+// The test above hands atlasView a hand-built `canonical.target_customer.disqualifiers`. The loader
+// never produces that: buildCanonicalCompanyBrain puts disqualifiers at the top level, so on hosted
+// the check said "Exclusions (target: none)" for a Brain that excludes Consumer retail and Cryptocurrency.
+import { buildCanonicalCompanyBrain } from "../../../supabase/functions/_shared/getCompiledCompanyBrainForWorkspace.ts";
+
+const FIXTURE_LAB_PROFILE = {
+  schema_version: 2,
+  company: { name: "LISA Fixture Lab", industry: "Software" },
+  target_customer: {
+    industries: ["Manufacturing"], geography: ["United States"], company_size: { min: 10, max: 200 }, business_models: ["B2B"],
+    disqualifiers: { industries: ["Consumer retail", "Cryptocurrency"], company_types: ["Consumer-only businesses", "Sole traders", "Recruitment agencies"], titles: [], domains: [], keywords: [] },
+  },
+  icp: { disqualifiers: ["Consumer retail", "Cryptocurrency", "Consumer-only businesses", "Sole traders", "Recruitment agencies"] },
+};
+const realCtx = (profile: Record<string, unknown>, memory: { id: string; value: string }[] = []) => ({
+  workspace_id: "w", status: "ready", fingerprint: "f", recent_changes: [], decisions: [],
+  canonical: buildCanonicalCompanyBrain("w", profile),
+  exclusions: { industries: memory.map((m) => m.value), companies: [], geographies: [], keywords: [],
+    items: memory.map((m) => ({ id: m.id, value: { type: "industry", value: m.value } })) },
+}) as never;
+
+Deno.test("real canonical Brain: profile disqualifiers (industries + company types) reach the ATLAS contract with provenance", () => {
+  const refs = atlasView(realCtx(FIXTURE_LAB_PROFILE)).exclusion_refs.map((r) => `${r.kind}:${r.value}:${r.source}`);
+  for (const want of ["industry:Consumer retail:profile", "industry:Cryptocurrency:profile", "company_type:Consumer-only businesses:profile", "company_type:Sole traders:profile", "company_type:Recruitment agencies:profile"]) {
+    assert(refs.includes(want), `${want} in ${JSON.stringify(refs)}`);
+  }
+});
+
+Deno.test("real canonical Brain + approved memory: Northwind's Consumer retail (profile) and Crypto (memory) both reach the check", () => {
+  const nw = { ...FIXTURE_LAB_PROFILE, target_customer: { ...FIXTURE_LAB_PROFILE.target_customer, disqualifiers: { industries: ["Consumer retail"], company_types: [], titles: [], domains: [], keywords: [] } }, icp: { disqualifiers: ["Consumer retail"] } };
+  const refs = atlasView(realCtx(nw, [{ id: "mem-crypto", value: "Crypto" }])).exclusion_refs.map((r) => `${r.value}:${r.source}:${r.memory_id}`);
+  assert(refs.includes("Consumer retail:profile:null"), JSON.stringify(refs));
+  assert(refs.includes("Crypto:memory:mem-crypto"), JSON.stringify(refs));
+});
+
+Deno.test("Kestrel with the real Fixture Lab Brain: the exclusion check lists the configured exclusions and is never 'not applicable'", () => {
+  const a = assessQualification(signalBrief(KESTREL_ROW as CanonicalSignalRow), atlasView(realCtx(FIXTURE_LAB_PROFILE)));
+  const ex = a.checks.find((c) => c.criterion === "Exclusions")!;
+  assert(ex.target.includes("Consumer retail (profile)") && ex.target.includes("Cryptocurrency (profile)"), ex.target);
+  assert(ex.status !== "not_applicable", `status ${ex.status}: ${ex.evidence}`);
+  assert(a.verdict !== "ready_for_review", "a fixture is never qualified by this check");
+});

@@ -58,6 +58,23 @@ const reading = (u: Record<string, unknown> = {}, over: Record<string, unknown> 
 export interface Prompt { name: string; description: string; query: string; requestedCount: number; answer: unknown }
 export const PROMPTS: Prompt[] = [
   { name: "brain-icp", description: "No targeting in the request: everything comes from your Company Brain.", query: "Find 5 companies we should sell to.", requestedCount: 5, answer: reading() },
+  // The first real LeadOcean pilot's wording (ATLAS final acceptance, 2026-12-03), read the way the live
+  // model reads it: industries joined by "or", B2B, US HQ and the size REQUIRED; the signals preferred.
+  { name: "northwind-pilot", description: "The real-pilot request: US B2B manufacturing or distribution, 10–200 employees, preferably expanding, funded or hiring.",
+    query: "Find 5 US B2B manufacturing or distribution companies with 10–200 employees, preferably showing expansion, funding or hiring activity.", requestedCount: 5,
+    answer: reading({ places: [{ span: "US", place: "united states", other_place: null, scope: "headquarters", necessity: "required" }],
+      industries: [{ span: "B2B", industry: "B2B", necessity: "required" }, { span: "manufacturing", industry: "manufacturing", necessity: "required" }, { span: "distribution", industry: "distribution", necessity: "required" }],
+      signals: [{ span: "expansion", kind: "expansion", necessity: "preferred" }, { span: "funding", kind: "funding", necessity: "preferred" }, { span: "hiring activity", kind: "hiring", necessity: "preferred" }], signal_logic: "any" },
+      { company_size: { min: 10, max: 200, necessity: "required", span: "10–200 employees" } }) },
+  // The owner's ATLAS acceptance wording (2026-12-03), read as the live model reads it: "matching our Company
+  // Brain" filed as an unsupported item (finding B), the signals preferred, LeadOcean named by the user.
+  { name: "owner-atlas-plan", description: "The owner's acceptance request: @ATLAS, matching our Company Brain, LeadOcean only, do not execute.",
+    query: "@ATLAS Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare a discovery plan using LeadOcean only. Do not execute it yet.", requestedCount: 5,
+    answer: reading({ places: [{ span: "US", place: "united states", other_place: null, scope: "headquarters", necessity: "required" }],
+      industries: [{ span: "manufacturing", industry: "manufacturing", necessity: "required" }],
+      signals: [{ span: "expansion", kind: "expansion", necessity: "preferred" }, { span: "hiring activity", kind: "hiring", necessity: "preferred" }], signal_logic: "any",
+      unsupported: [{ span: "matching our Company Brain", why: "no field for the company's own targeting profile" }] },
+      { company_size: { min: 10, max: 200, necessity: "required", span: "10–200 employees" } }) },
   { name: "explicit", description: "The request names industry, country and size: those win; the Brain's are listed as not applied.",
     query: "Find 5 logistics companies in Canada with 50-100 employees.", requestedCount: 5,
     answer: reading({ places: [{ span: "in Canada", place: "canada", other_place: null, scope: "headquarters", necessity: "required" }],

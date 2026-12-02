@@ -194,6 +194,10 @@ export function wantsDraft(request: RequestV1, message: string): boolean {
 const NO_EXECUTION_RE = /\b(?:do nothing|don't do anything|do not do anything|just (?:explain|tell me)(?: why| what| the)?)\b|\b(?:do not|don't|dont|without) (?:execute|run|start|spend|launch|trigger|send|actually (?:run|do))\b|\b(?:planning only|plan only|before taking (?:any )?action|do not (?:take|perform) (?:any )?action|explain (?:first|before))\b/i;
 const HELD_RECORDS_RE = /\b(?:actually saved|already (?:saved|stored|have)|stored|saved|existing|in my (?:current )?workspace|from (?:our|my) (?:records|workspace))\b/i;
 const PAID = new Set(["source", "research", "monitor"]);
+/** The user asks for a PLAN of the work, not the work ("prepare a discovery plan", "plan it first", "planning only"). */
+const PLAN_REQUEST_RE = /\b(?:prepare|create|draft|build|make|show(?: me)?|give me|set up|put together)\b[^.?!]{0,40}\b(?:discovery|sourcing|search|prospecting|lead|monitoring)?\s*plan\b|\bplan (?:it |this )?first\b|\bplanning only\b/i;
+/** …unless the user asks what is blocked or disabled: that is ORION's explanation. */
+const EXPLAIN_LIMITS_RE = /\b(?:explain|tell me)\b[^.?!]{0,60}\b(?:disabled|blocked|blocking|not enabled|limits?|capabilit(?:y|ies)|approvals? (?:and|or) budgets?)\b|\bwhat(?:'s| is) (?:blocking|disabled)\b/i;
 
 const hasPriorResult = (p: RequestPart) => (p.subject.references ?? []).some((r) => r.kind === "prior_result");
 
@@ -288,8 +292,15 @@ export function orionRoute(request: RequestV1, message: string, o: { evidenceEna
   // 3. A paid objective with an explicit "do not execute" is a question about it.
   // A MONITOR request is excepted (Signals recovery): its route only ever saves a reviewable DRAFT
   // plan — it starts nothing — so "create a monitoring plan … do not execute it yet" belongs there.
+  // A DISCOVERY PLAN is excepted the same way (ATLAS acceptance, Brain TEST 2026-12-02: "@ATLAS Find 5 US
+  // manufacturing companies … Prepare a discovery plan using LeadOcean only. Do not execute it yet." was read
+  // as `source` and answered by ORION as text). The lead-mission route only PREVIEWS a plan ("Plan ready · not
+  // started"); nothing runs without the owner's signed approval. Only when the user asks for a plan, and every
+  // paid part is sourcing or monitoring: "…explain what is disabled. Do not execute anything." stays ORION's.
   const paidParts = request.parts.filter((p) => PAID.has(p.objective));
-  if (paidParts.length && !paidParts.every((p) => p.objective === "monitor") && NO_EXECUTION_RE.test(message)) {
+  const asksForPlanOnly = PLAN_REQUEST_RE.test(message) && !EXPLAIN_LIMITS_RE.test(message) &&
+    paidParts.every((p) => p.objective === "source" || p.objective === "monitor");
+  if (paidParts.length && !paidParts.every((p) => p.objective === "monitor") && !asksForPlanOnly && NO_EXECUTION_RE.test(message)) {
     return { request: asConverse(request), reroute: "held_records", reasons: ["no_execution_requested"], draft: null };
   }
   // R1.2: an execution request read only as compose (no paid part) is not a

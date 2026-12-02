@@ -15,7 +15,7 @@ import { installerEnv as installerProfile } from "../../../../scripts/test-proje
 import { KESTREL_ID, KESTREL_ROW } from "../../_helpers/kestrelFixture.ts";
 import { syntheticReason } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
 import { handleStrategyRequest, parseStrategyRequest, readPipelineFlags, type StrategyDeps } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
-import { contractModeDeps } from "../../../../supabase/functions/_shared/leadPipeline/contractModeDeps.ts";
+import { BRAIN_EMPTY_QUESTION, contractModeDeps } from "../../../../supabase/functions/_shared/leadPipeline/contractModeDeps.ts";
 import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
 import { memoryLedger } from "../../../../supabase/functions/_shared/discoveryProviders/budget.ts";
 import { memoryCheckpointStore } from "../../../../supabase/functions/_shared/leadPipeline/checkpoint.ts";
@@ -575,6 +575,53 @@ Deno.test("Q1. plan first: Brain-inherited, LeadOcean only (Apify 0), hiring/exp
   assert(p!.limitations.length > 0, "what LeadOcean cannot prove is disclosed");
   assert(typeof body.approval_token === "string", "a signed approval is required to run");
   assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0], "planning calls no provider and writes nothing");
+});
+
+// Hosted acceptance V6 (2026-12-02): the LIVE reading filed "matching our Company Brain" as a
+// REQUIRED unsupported item and the plan was refused ("a required requirement no approved tool can
+// check"). Q1 above uses a reading that leaves the phrase out, so it could not catch that.
+const northwindLiveReading = () => {
+  const r = northwindReading();
+  (r.understanding as { unsupported: { span: string; why: string }[] }).unsupported = [{ span: "matching our Company Brain", why: "no field for the company's own targeting profile" }];
+  return r;
+};
+
+Deno.test("Q1b. live-shaped reading: 'matching our Company Brain' is the Brain the plan applies, not an uncheckable requirement — plan ready, LeadOcean only, crypto excluded", async () => {
+  const h = harness(northwindLiveReading(), { memory: [memory("Crypto")] });
+  const { r, body, plan: p, contract } = await plan(h, NORTHWIND_ASK, { max_leadocean_records: 10 });
+  assertEquals(r.status, 200, JSON.stringify(body).slice(0, 400));
+  assertEquals([p!.status, p!.strategy], ["ready", "leadocean_only"]);
+  assertEquals(p!.estimate.apifyUsd, 0);
+  assertFalse(contract!.requirements.some((x) => x.dimension === "unsupported"), `no "Not checked" item: ${JSON.stringify(contract!.requirements.map((x) => x.id))}`);
+  assertEquals((contract!.mergedDuplicates ?? []).filter((m) => m.kind === "brain_reference").map((m) => m.span), ["matching our Company Brain"], "the phrase is recorded, never dropped");
+  const lbl = (((body.provenance ?? {}) as { entries?: { group: string; label: string }[] }).entries ?? []).map((e) => `${e.group}|${e.label}`);
+  assert(lbl.some((l) => /crypto/i.test(l) && /brain_memory|brain_default/.test(l)), `the approved crypto exclusion is applied: ${JSON.stringify(lbl)}`);
+  assert(typeof body.approval_token === "string", "a signed approval is still required");
+  assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0]);
+});
+
+Deno.test("Q1c. 'matching our Company Brain' with no Brain for the workspace: asks what to match, never plans as if the Brain applied", async () => {
+  const h = harness(northwindLiveReading());
+  h.brain.company_brain.splice(0, h.brain.company_brain.length, ...h.brain.company_brain.filter((x) => x.workspace_id !== NW));
+  const { body, plan: p } = await plan(h, NORTHWIND_ASK, { max_leadocean_records: 10 });
+  assertEquals(p, undefined, `no plan: ${JSON.stringify(body).slice(0, 300)}`);
+  assert(JSON.stringify(body).includes(BRAIN_EMPTY_QUESTION), `the Brain question is asked: ${JSON.stringify(body).slice(0, 400)}`);
+  assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
+});
+
+// ATLAS acceptance 2026-12-03: the owner's wording. "Do not execute it yet" was read as a company exclusion
+// ("Which companies or roles should be excluded?"), and "matching our Company Brain" as an uncheckable requirement.
+const OWNER_ASK = "@ATLAS Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare a discovery plan using LeadOcean only. Do not execute it yet.";
+
+Deno.test("Q1d. the owner's wording ('LeadOcean only. Do not execute it yet.') plans: LeadOcean only, Apify 0, crypto excluded, approval required, nothing called", async () => {
+  const h = harness(northwindLiveReading(), { memory: [memory("Crypto")] });
+  const { r, body, plan: p } = await plan(h, OWNER_ASK, { max_leadocean_records: 10 });
+  assertEquals(r.status, 200, JSON.stringify(body).slice(0, 400));
+  assertEquals([p!.status, p!.strategy, p!.estimate.apifyUsd], ["ready", "leadocean_only", 0]);
+  const lbl = (((body.provenance ?? {}) as { entries?: { group: string; label: string }[] }).entries ?? []).map((e) => `${e.group}|${e.label}`);
+  assert(lbl.some((l) => /crypto/i.test(l) && /brain_memory|brain_default/.test(l)), JSON.stringify(lbl));
+  assert(typeof body.approval_token === "string");
+  assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0]);
 });
 
 Deno.test("Q2. approved mocked run: LeadOcean only, normalized + de-duplicated, crypto screened out, leads persisted to THIS workspace as test data; provider error recovers on re-plan", async () => {
