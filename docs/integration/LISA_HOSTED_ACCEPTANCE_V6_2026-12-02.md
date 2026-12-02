@@ -280,6 +280,23 @@ Its **Saved** status is preserved too.
 
 This matches the offline replay in §2 exactly. **The database-level LISA fixture deduplication acceptance item is closed.**
 
+## 9. Fix deployment: `7a2648cbadc9e05e70e628f1294cca54639b9db1` (verified 2026-12-02; owner runs it)
+
+**Ancestry.** `7a2648cb` contains the deployed `cc292449`, plus `76da2f30`, `6b0f66cd`, `03bb72a4` and `4a4c1283`. `origin/fix/v6-acceptance-minor` (`9c72a9fc`) adds only docs on top.
+
+**What changes on the host.** Bundles were built from both commits and compared byte by byte:
+
+| Function | Change vs hosted `cc292449` |
+|---|---|
+| `pilot-chat` | **Code:** the `evidence (N)` line, new/merged scan counts, the LISA Analyze instruction. Nothing else. |
+| `daily-brief` | Build stamp only. It imports only `isFixtureRow`, so the code is identical. |
+| `lead-pipeline` | Build stamp only. It imports only `buildSignalAtlasHandoff` (unchanged), so the code is identical. ATLAS plan hashes and approval tokens are unaffected. |
+| every other function | not redeployed |
+
+**Not touched:** migrations, settings and secrets (`deploy-fn` writes none), ATLAS, the Fixture Lab and Northwind data, spend limits, provider restrictions.
+
+**Rollback:** `deploy-fn --ref cc292449b0ff6b4c2bea1d47120ef78cd27e0038` for the same three functions, and the frontend back to `cc292449`.
+
 ## 10. Acceptance fixes deployed (owner, 2 Dec 2026) and one hosted failure
 
 | Item | Result |
@@ -339,4 +356,3 @@ Bundles were compared with build stamps ignored, from `7a2648cb` to `4847887a`:
 - `daily-brief`, `lead-pipeline`, `lisa-monitor`, `run-radar-scan`, `run-monitoring-scan` and `company-brain-memory` are code-identical.
 
 So: deploy `pilot-chat` and restart the frontend. There is no migration and no settings change.
-
