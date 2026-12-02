@@ -19,6 +19,7 @@ import type { JobPosting, LisaCategory, Observation, SearchHit, WatchSubject } f
 import { brainFrom, memoryStore } from "./lisaFixtures.ts";
 
 const NOW = new Date("2026-11-20T12:00:00Z");
+const WS_LIVE = "44444444-4444-4444-8444-444444444444";
 const market = (categories: LisaCategory[]): WatchSubject => ({ kind: "market", domain: null, name: "ICP: Manufacturing", origin: "icp",
   categories, cadence_minutes: 10080, scope: { industries: ["Manufacturing"], geographies: ["United States"] } });
 const hit = (url: string, title: string, description: string, published_at = "2026-11-12"): SearchHit => ({ url, title, description, published_at });
@@ -311,8 +312,22 @@ Deno.test("20 · missing credentials: capabilities are UNAVAILABLE, no fallback,
   const r = providerReadiness({}, false);
   assertEquals([r.search.state, r.jobs.state], ["missing_credentials", "disabled"]);
   assertEquals(providerReadiness({ LISA_JOBS_PROVIDER: "apify" }, false).jobs.state, "missing_credentials");
-  assertEquals(providerReadiness({ FIRECRAWL_API_KEY: "x", LISA_JOBS_PROVIDER: "apify", APIFY_API_TOKEN: "y" }, false).jobs.state, "available");
-  assert(!JSON.stringify(providerReadiness({ FIRECRAWL_API_KEY: "secret-value" }, false)).includes("secret-value"), "only names, never values");
+  // SEPARATE AUTHORIZATION: the shared project keys (ATLAS / Radar / chat) never enable LISA.
+  const shared = providerReadiness({ FIRECRAWL_API_KEY: "x", LISA_JOBS_PROVIDER: "apify", APIFY_API_TOKEN: "y" }, false, WS_LIVE);
+  assertEquals([shared.search.state, shared.jobs.state], ["missing_credentials", "missing_credentials"]);
+  assertEquals(shared.shared_keys_ignored, ["FIRECRAWL_API_KEY", "APIFY_API_TOKEN"]);
+  const own = { LISA_FIRECRAWL_API_KEY: "x", LISA_JOBS_PROVIDER: "apify", LISA_APIFY_API_TOKEN: "y" };
+  assertEquals(providerReadiness(own, false, WS_LIVE).jobs.state, "not_authorized", "a key alone is not authorization");
+  const authed = providerReadiness({ ...own, LISA_PROVIDER_WORKSPACES: WS_LIVE }, false, WS_LIVE);
+  assertEquals([authed.search.state, authed.jobs.state], ["available", "available"]);
+  assertEquals(providerReadiness({ ...own, LISA_PROVIDER_WORKSPACES: WS_LIVE, LISA_FIXTURE_WORKSPACES: WS_LIVE }, false, WS_LIVE).search.state, "not_authorized",
+    "a fixture workspace never uses a live provider, even if listed");
+  assertEquals(providerReadiness({ ...own, LISA_PROVIDER_WORKSPACES: WS_LIVE }, false, "b808bdab-224a-4dff-84e1-35273cd2b2d7").search.state, "not_authorized",
+    "another workspace in the same project is not authorized");
+  assert(!JSON.stringify(providerReadiness({ LISA_FIRECRAWL_API_KEY: "secret-value", LISA_PROVIDER_WORKSPACES: WS_LIVE }, false, WS_LIVE)).includes("secret-value"), "only names, never values");
+  assertEquals(selectLisaSource((k) => ({ FIRECRAWL_API_KEY: "shared" } as Record<string, string>)[k], WS_LIVE).ok, false, "the shared key never selects a LISA provider");
+  assertEquals(selectLisaSource((k) => ({ LISA_FIRECRAWL_API_KEY: "own" } as Record<string, string>)[k], WS_LIVE).ok, false, "unlisted workspace refused");
+  assert(selectLisaSource((k) => ({ LISA_FIRECRAWL_API_KEY: "own", LISA_PROVIDER_WORKSPACES: WS_LIVE } as Record<string, string>)[k], WS_LIVE).ok);
   let called = false;
   const f = (() => { called = true; return Promise.resolve(new Response("[]")); }) as typeof fetch;
   assertEquals((await firecrawlSource(undefined, f).search("q", { limit: 5 })).error, "not_configured");
@@ -327,7 +342,7 @@ Deno.test("21 · fixture isolation: fixture mode only for listed workspaces, syn
   const env = (m: Record<string, string>) => (k: string) => m[k];
   assertEquals(selectLisaSource(env({ LISA_FIXTURE_MODE: "true", LISA_FIXTURE_WORKSPACES: ws }), "b808bdab-224a-4dff-84e1-35273cd2b2d7").ok, false,
     "Northwind is not a fixture workspace");
-  const c = selectLisaSource(env({ LISA_FIXTURE_MODE: "true", LISA_FIXTURE_WORKSPACES: ws, FIRECRAWL_API_KEY: "k" }), ws);
+  const c = selectLisaSource(env({ LISA_FIXTURE_MODE: "true", LISA_FIXTURE_WORKSPACES: ws, LISA_FIRECRAWL_API_KEY: "k", LISA_PROVIDER_WORKSPACES: ws }), ws);
   assert(c.ok && c.mode === "fixture", "fixture wins over a configured key for a fixture workspace — no fictional company is researched live");
   const src = syntheticFixtureSource(market(["expansion"]), brainFrom(), NOW);
   const r = await runPass({ workspace_id: ws, subject: market(["expansion"]), brain: brainFrom(), source: src, store: memoryStore(),

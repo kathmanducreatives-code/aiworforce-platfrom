@@ -11,7 +11,7 @@
 // (provider_not_configured) instead of running a scan that cannot collect anything and would
 // otherwise read as an empty success.
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
-import { firecrawlSource } from "./providers.ts";
+import { firecrawlSource, LISA_SEARCH_KEY, lisaProviderAuthorized } from "./providers.ts";
 import { fixtureSource } from "./providers.ts";
 import { planQueries } from "./collectors.ts";
 import { collectContext } from "./pipeline.ts";
@@ -36,10 +36,16 @@ export function selectLisaSource(env: (k: string) => string | undefined, workspa
   if (fixtureModeAllowed(env, workspaceId)) {
     return { ok: true, mode: "fixture", source: (w, b, now) => syntheticFixtureSource(w, b, now) };
   }
-  const key = env("FIRECRAWL_API_KEY");
-  if (key && key.trim()) return { ok: true, mode: "provider", source: () => firecrawlSource(key) };
+  // LISA's OWN key (never the shared FIRECRAWL_API_KEY), and only for an authorized workspace.
+  const key = env(LISA_SEARCH_KEY);
+  if (key && key.trim()) {
+    const auth = lisaProviderAuthorized({ LISA_PROVIDER_WORKSPACES: env("LISA_PROVIDER_WORKSPACES"), LISA_FIXTURE_WORKSPACES: env("LISA_FIXTURE_WORKSPACES") }, workspaceId);
+    if (auth.ok) return { ok: true, mode: "provider", source: () => firecrawlSource(key) };
+    return { ok: false, reason: "provider_not_configured",
+      detail: `A LISA search provider is configured, but ${auth.reason}. Nothing was run and nothing was charged.` };
+  }
   return { ok: false, reason: "provider_not_configured",
-    detail: "No signal provider is configured on this project (and fixture mode is not enabled for this workspace). Nothing was run and nothing was charged." };
+    detail: "No LISA signal provider is configured on this project (and fixture mode is not enabled for this workspace). Nothing was run and nothing was charged." };
 }
 
 const day = (now: Date, minus: number) => new Date(now.getTime() - minus * 86_400_000).toISOString().slice(0, 10);

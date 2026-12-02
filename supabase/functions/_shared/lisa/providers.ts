@@ -1,5 +1,7 @@
 // LISA V2 — PROVIDER ADAPTERS and the metered budget.
 //
+// Credentials: LISA-scoped only (LISA_FIRECRAWL_API_KEY, LISA_APIFY_API_TOKEN), per-workspace
+// authorization (LISA_PROVIDER_WORKSPACES) — see lisaProviderAuthorized below.
 // Search: Firecrawl /v2/search (news + web lists, date window via `tbs`, country).
 // Job postings: Apify curious_coder/linkedin-jobs-scraper (structured; capped at
 // the provider). Selection is EXPLICIT (providerReadiness): a missing key makes
@@ -169,36 +171,63 @@ export function apifyJobsSource(token: string | undefined, fetchImpl: typeof fet
   };
 }
 
-export type ProviderState = "available" | "missing_credentials" | "disabled" | "fixture";
+export type ProviderState = "available" | "missing_credentials" | "disabled" | "fixture" | "not_authorized";
 export interface ProviderReadiness {
   search: { provider: "firecrawl" | "fixture" | null; state: ProviderState; detail: string };
   jobs: { provider: "apify_jobs" | null; state: ProviderState; detail: string };
+  /** Shared project keys that exist but LISA deliberately ignores (names only). */
+  shared_keys_ignored: string[];
+}
+
+// SEPARATE PROVIDER AUTHORIZATION (unified integration, 2026-12-02). The project-wide keys
+// FIRECRAWL_API_KEY and APIFY_API_TOKEN are read by lead-pipeline, pilot-chat, run-radar-scan,
+// run-agent and the Brain draft generator; ATLAS's installer REFUSES APIFY_API_TOKEN to keep its
+// provider isolation. LISA therefore never reads them. It reads only its own scoped secrets, and a
+// live LISA provider is authorized only for workspaces listed in LISA_PROVIDER_WORKSPACES — never a
+// fixture workspace. Setting a LISA key authorizes nothing for ATLAS, Radar or chat, and vice versa.
+export const LISA_SEARCH_KEY = "LISA_FIRECRAWL_API_KEY";
+export const LISA_JOBS_KEY = "LISA_APIFY_API_TOKEN";
+export const SHARED_PROVIDER_KEYS = ["FIRECRAWL_API_KEY", "APIFY_API_TOKEN"] as const;
+
+const csvList = (v: string | undefined) => String(v ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+/** May a LIVE provider run for this workspace? Listed in LISA_PROVIDER_WORKSPACES and not a fixture workspace. */
+export function lisaProviderAuthorized(env: Record<string, string | undefined>, workspaceId: string): { ok: boolean; reason: string } {
+  const ws = workspaceId.toLowerCase();
+  if (csvList(env.LISA_FIXTURE_WORKSPACES).includes(ws)) return { ok: false, reason: "a fixture workspace never uses a live provider" };
+  if (!csvList(env.LISA_PROVIDER_WORKSPACES).includes(ws)) return { ok: false, reason: "this workspace is not listed in LISA_PROVIDER_WORKSPACES" };
+  return { ok: true, reason: "authorized" };
 }
 
 /**
  * Explicit provider selection. Nothing falls back to another paid provider: a missing key means
  * that capability is UNAVAILABLE and says so. Only secret NAMES are reported, never values.
  */
-export function providerReadiness(env: Record<string, string | undefined>, fixture: boolean): ProviderReadiness {
+export function providerReadiness(env: Record<string, string | undefined>, fixture: boolean, workspaceId?: string): ProviderReadiness {
+  const shared_keys_ignored = SHARED_PROVIDER_KEYS.filter((k) => !!env[k]);
   if (fixture) {
     return {
       search: { provider: "fixture", state: "fixture", detail: "Fixture mode: synthetic test data, no provider is called." },
       jobs: { provider: null, state: "fixture", detail: "Fixture mode: no job provider is called." },
+      shared_keys_ignored,
     };
   }
+  const auth = workspaceId ? lisaProviderAuthorized(env, workspaceId) : { ok: true, reason: "" };
   const searchOn = (env.LISA_SEARCH_PROVIDER ?? "firecrawl").toLowerCase();
   const search: ProviderReadiness["search"] = searchOn !== "firecrawl"
     ? { provider: null, state: "disabled", detail: `LISA_SEARCH_PROVIDER=${searchOn} is not a supported provider; search is off.` }
-    : env.FIRECRAWL_API_KEY
-      ? { provider: "firecrawl", state: "available", detail: "Firecrawl /v2/search (news + web)." }
-      : { provider: "firecrawl", state: "missing_credentials", detail: "FIRECRAWL_API_KEY is not set; news and web collection is unavailable." };
+    : !env[LISA_SEARCH_KEY]
+      ? { provider: "firecrawl", state: "missing_credentials", detail: `${LISA_SEARCH_KEY} is not set; news and web collection is unavailable (the shared FIRECRAWL_API_KEY is never used by LISA).` }
+      : !auth.ok ? { provider: "firecrawl", state: "not_authorized", detail: `Firecrawl is configured, but ${auth.reason}.` }
+      : { provider: "firecrawl", state: "available", detail: "Firecrawl /v2/search (news + web)." };
   const jobsOn = (env.LISA_JOBS_PROVIDER ?? "off").toLowerCase();
   const jobs: ProviderReadiness["jobs"] = jobsOn !== "apify"
     ? { provider: null, state: "disabled", detail: "LISA_JOBS_PROVIDER is not 'apify'; job-posting collection is off." }
-    : env.APIFY_API_TOKEN
-      ? { provider: "apify_jobs", state: "available", detail: `Apify ${env.APIFY_ACTOR_JOBS || LISA_JOBS_ACTOR_DEFAULT}.` }
-      : { provider: "apify_jobs", state: "missing_credentials", detail: "APIFY_API_TOKEN is not set; job-posting collection is unavailable." };
-  return { search, jobs };
+    : !env[LISA_JOBS_KEY]
+      ? { provider: "apify_jobs", state: "missing_credentials", detail: `${LISA_JOBS_KEY} is not set; job-posting collection is unavailable (the shared APIFY_API_TOKEN is never used by LISA).` }
+      : !auth.ok ? { provider: "apify_jobs", state: "not_authorized", detail: `Apify jobs is configured, but ${auth.reason}.` }
+      : { provider: "apify_jobs", state: "available", detail: `Apify ${env.APIFY_ACTOR_JOBS || LISA_JOBS_ACTOR_DEFAULT}.` };
+  return { search, jobs, shared_keys_ignored };
 }
 
 /** Recorded responses, keyed by query (exact) or by a function. For tests and `dev:lisa`. */

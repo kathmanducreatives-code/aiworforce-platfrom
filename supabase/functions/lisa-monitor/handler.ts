@@ -24,9 +24,12 @@
 // COST CAPS (provider mode): every run has a hard request cap (LISA_RUN_MAX_REQUESTS, default 15) and
 // a USD cap (LISA_RUN_MAX_USD, default 1.00), checked on a worst-case estimate BEFORE the run and
 // reserved before every call. An unknown or expired price refuses the run (fail-closed).
-// JOB POSTINGS: only when LISA_JOBS_PROVIDER=apify and APIFY_API_TOKEN is set; never a fallback.
+// JOB POSTINGS: only when LISA_JOBS_PROVIDER=apify and LISA_APIFY_API_TOKEN is set; never a fallback.
+// CREDENTIALS: LISA reads only LISA_FIRECRAWL_API_KEY / LISA_APIFY_API_TOKEN, and a live provider runs
+// only for workspaces in LISA_PROVIDER_WORKSPACES (never a fixture workspace). The shared
+// FIRECRAWL_API_KEY / APIFY_API_TOKEN (ATLAS, Radar, chat) are never read here.
 //
-// Sources (fixtureMode.ts): Firecrawl when FIRECRAWL_API_KEY is set; synthetic fixtures ONLY when
+// Sources (fixtureMode.ts): Firecrawl when LISA_FIRECRAWL_API_KEY is set and the workspace is authorized; synthetic fixtures ONLY when
 // LISA_FIXTURE_MODE=true AND the workspace is in LISA_FIXTURE_WORKSPACES; otherwise scan_now and
 // run_plan answer 409 provider_not_configured — nothing runs, nothing is charged.
 //
@@ -47,7 +50,7 @@ import { toAgentSignal, weeklyDigest } from "../_shared/lisa/weekly.ts";
 import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import type { SearchSource } from "../_shared/lisa/types.ts";
 import { selectLisaSource, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
-import { apifyJobsSource, providerReadiness } from "../_shared/lisa/providers.ts";
+import { apifyJobsSource, LISA_JOBS_KEY, LISA_SEARCH_KEY, providerReadiness } from "../_shared/lisa/providers.ts";
 import { estimateRun, PRICE_TABLE, priceFor as usdPriceFor, RunCostMeter, type RunCaps } from "../_shared/lisa/costModel.ts";
 import { planJobSearch, planQueries } from "../_shared/lisa/collectors.ts";
 import { collectContext, type PassInput } from "../_shared/lisa/pipeline.ts";
@@ -99,16 +102,26 @@ export function maxCandidates(env: (k: string) => string | undefined): number {
 export const emergencyStopped = (env: (k: string) => string | undefined) => env("LISA_EMERGENCY_STOP") === "true";
 
 /** The real-world extras for a run: jobs source (explicit), cost meter, stop check, sizing. */
-function providerExtras(deps: LisaDeps, watch: WatchSubject, brain: SharedBrainContext | null, now: Date, mode: "provider" | "fixture"):
+/** The env names LISA's provider selection may read (never the shared provider keys' values). */
+function lisaEnv(env: (k: string) => string | undefined): Record<string, string | undefined> {
+  return {
+    [LISA_SEARCH_KEY]: env(LISA_SEARCH_KEY), [LISA_JOBS_KEY]: env(LISA_JOBS_KEY), LISA_SEARCH_PROVIDER: env("LISA_SEARCH_PROVIDER"),
+    LISA_JOBS_PROVIDER: env("LISA_JOBS_PROVIDER"), APIFY_ACTOR_JOBS: env("APIFY_ACTOR_JOBS"),
+    LISA_PROVIDER_WORKSPACES: env("LISA_PROVIDER_WORKSPACES"), LISA_FIXTURE_WORKSPACES: env("LISA_FIXTURE_WORKSPACES"),
+    // Presence only (reported as "ignored"); LISA never sends these.
+    FIRECRAWL_API_KEY: env("FIRECRAWL_API_KEY") ? "set" : undefined, APIFY_API_TOKEN: env("APIFY_API_TOKEN") ? "set" : undefined,
+  };
+}
+
+function providerExtras(deps: LisaDeps, workspaceId: string, watch: WatchSubject, brain: SharedBrainContext | null, now: Date, mode: "provider" | "fixture"):
   { extras: Pick<PassInput, "jobSource" | "job_max_results" | "meter" | "shouldStop" | "limit" | "sources_per_query" | "max_candidates">; estimate: ReturnType<typeof estimateRun> | null } {
   const env = (k: string) => deps.env(k);
   const shouldStop = () => emergencyStopped(env);
   if (mode === "fixture") return { extras: { shouldStop }, estimate: null };
-  const ready = providerReadiness({ LISA_JOBS_PROVIDER: env("LISA_JOBS_PROVIDER"), APIFY_API_TOKEN: env("APIFY_API_TOKEN"),
-    APIFY_ACTOR_JOBS: env("APIFY_ACTOR_JOBS"), FIRECRAWL_API_KEY: env("FIRECRAWL_API_KEY") }, false);
+  const ready = providerReadiness(lisaEnv(env), false, workspaceId);
   const wantsJobs = watch.categories.includes("hiring");
   const jobSource = !wantsJobs ? null : deps.jobSource ?? (ready.jobs.state === "available"
-    ? apifyJobsSource(env("APIFY_API_TOKEN"), fetch, { actorId: env("APIFY_ACTOR_JOBS") || undefined }) : null);
+    ? apifyJobsSource(env(LISA_JOBS_KEY), fetch, { actorId: env("APIFY_ACTOR_JOBS") || undefined }) : null);
   const ctx = collectContext(brain, now, watch);
   const jobPlanned = jobSource ? planJobSearch(watch, ctx, JOB_MAX_RESULTS) : null;
   const caps = runCaps(env);
@@ -217,7 +230,8 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
   const admin = deps.admin;
   // Which source this request may use — decided BEFORE anything runs (fixtureMode.ts).
   const choice = selectLisaSource((k) => deps.env(k), r.workspace_id, deps.source);
-  const source = deps.source ?? firecrawlSource(deps.env("FIRECRAWL_API_KEY"));
+  // tick's single source: an injected test source, or LISA's own key when this workspace is authorized.
+  const source = deps.source ?? (choice.ok && choice.mode === "provider" ? firecrawlSource(deps.env(LISA_SEARCH_KEY)) : null);
   // EMERGENCY STOP: nothing that could call a provider starts (reads and status still answer).
   if ((r.action === "scan_now" || r.action === "run_plan" || r.action === "tick") && emergencyStopped((k) => deps.env(k))) {
     return json({ ok: false, error: "lisa_emergency_stop", detail: "LISA_EMERGENCY_STOP is set: no scan starts and nothing is charged." }, 409);
@@ -229,6 +243,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     const service = deps.env("SUPABASE_SERVICE_ROLE_KEY");
     if (!service || token !== service) return json({ error: "forbidden", reason: "service_key_required" }, 403);
     if (deps.env("LISA_V2_SCHEDULE_ENABLED") !== "true") return json({ error: "lisa_v2_schedule_disabled" }, 409);
+    if (!source) return json({ ok: false, error: "provider_not_configured", detail: choice.ok ? "fixture mode has no scheduled runs" : choice.detail }, 409);
     const brain = await loadBrain(admin, r.workspace_id, now);
     let remaining = await remainingMonitoringCredits(admin, r.workspace_id);
     const out = await tickWorkspace({
@@ -257,8 +272,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     if (r.action === "status") {
       const env = (k: string) => deps.env(k);
       const fixture = choice.ok && choice.mode === "fixture";
-      const ready = providerReadiness({ FIRECRAWL_API_KEY: env("FIRECRAWL_API_KEY"), LISA_SEARCH_PROVIDER: env("LISA_SEARCH_PROVIDER"),
-        LISA_JOBS_PROVIDER: env("LISA_JOBS_PROVIDER"), APIFY_API_TOKEN: env("APIFY_API_TOKEN"), APIFY_ACTOR_JOBS: env("APIFY_ACTOR_JOBS") }, fixture);
+      const ready = providerReadiness(lisaEnv(env), fixture, r.workspace_id);
       const priceEnv = { LISA_FIRECRAWL_USD_PER_CREDIT: env("LISA_FIRECRAWL_USD_PER_CREDIT") };
       return json({ ok: true, mode: choice.ok ? choice.mode : "unavailable", providers: ready,
         caps: runCaps(env), emergency_stop: emergencyStopped(env), schedule_enabled: env("LISA_V2_SCHEDULE_ENABLED") === "true",
@@ -309,7 +323,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       if (!w.ok) return json({ ok: false, error: "plan_not_collectable", detail: w.reason }, 409);
       const brain = await loadBrain(admin, r.workspace_id, now);
       const run_key = `plan:${plan.id}:${r.request_id}`;
-      const px = providerExtras(deps, w.watch, brain, now, choice.mode);
+      const px = providerExtras(deps, r.workspace_id, w.watch, brain, now, choice.mode);
       // Worst-case estimate BEFORE anything is claimed: over a cap, or a price unknown → refused.
       if (px.estimate && !px.estimate.within_caps) return json({ ok: false, error: "cost_cap", detail: px.estimate.refusal, estimate: px.estimate }, 409);
       const res = await runWatch({
@@ -330,7 +344,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     const results: WatchRunResult[] = [];
     for (const w of chosen) {
       const run_key = onDemandRunKey(w, r.request_id);
-      const px = providerExtras(deps, w, brain, now, choice.mode);
+      const px = providerExtras(deps, r.workspace_id, w, brain, now, choice.mode);
       if (px.estimate && !px.estimate.within_caps) return json({ ok: false, error: "cost_cap", detail: px.estimate.refusal, estimate: px.estimate }, 409);
       const res = await runWatch({
         extras: px.extras,

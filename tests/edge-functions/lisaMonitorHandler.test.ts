@@ -224,13 +224,15 @@ Deno.test("emergency stop: scan_now, run_plan and tick are refused before any cl
 });
 
 Deno.test("status: readiness names, caps and verified prices — never a secret value; a viewer may read it", async () => {
-  const x = deps({ ...ON, FIRECRAWL_API_KEY: "fc-secret-value", LISA_JOBS_PROVIDER: "apify" }, { v: "viewer" }, "v");
+  const x = deps({ ...ON, LISA_FIRECRAWL_API_KEY: "fc-secret-value", LISA_PROVIDER_WORKSPACES: WS, LISA_JOBS_PROVIDER: "apify", APIFY_API_TOKEN: "shared-atlas-token" }, { v: "viewer" }, "v");
   const res = await handleLisa(req({ action: "status", workspace_id: WS }), x.d);
   const raw = await res.text();
   assertEquals(res.status, 200);
-  assert(!raw.includes("fc-secret-value"));
+  assert(!raw.includes("fc-secret-value") && !raw.includes("shared-atlas-token"));
   const st = JSON.parse(raw);
+  // The shared APIFY_API_TOKEN (ATLAS/Radar) does not enable LISA jobs: only LISA_APIFY_API_TOKEN would.
   assertEquals([st.providers.search.state, st.providers.jobs.state], ["available", "missing_credentials"]);
+  assertEquals(st.providers.shared_keys_ignored, ["APIFY_API_TOKEN"]);
   assertEquals([st.caps.max_requests, st.caps.max_usd, st.schedule_enabled, st.model_usd_per_run], [15, 1, false, 0]);
   assert(st.prices.every((p: { status: string; verified_on: string }) => p.status === "ok" && p.verified_on === "2026-12-01"));
 });
@@ -257,8 +259,21 @@ Deno.test("jobs: the structured jobs source runs only when explicitly selected; 
   assertEquals(jobCalls, 0, "no watched job titles in this Brain → no job query is planned");
   assert(res.result.counts.cost, "cost summary recorded with the run");
   assertEquals(res.result.counts.cost.model_usd, 0);
-  // Without LISA_JOBS_PROVIDER=apify + APIFY_API_TOKEN nothing builds a jobs source on its own.
+  // Without LISA_JOBS_PROVIDER=apify + LISA_APIFY_API_TOKEN nothing builds a jobs source on its own.
   const y = deps(ON, { u1: "owner" }, "u1", { monitoring_plans: [ICP_PLAN] });
   const r2 = await (await handleLisa(req({ action: "run_plan", workspace_id: WS, plan_id: ICP_PLAN.id, request_id: "req-00000006" }), y.d)).json();
   assertEquals(r2.result.counts.job_results, 0);
+});
+
+Deno.test("separate authorization: the shared FIRECRAWL_API_KEY never makes LISA scan; LISA's key needs the workspace listed", async () => {
+  // The source seam is NOT injected here, so the handler's own selection decides.
+  const noSrc = (env: Record<string, string>) => { const x = deps(env, { u1: "owner" }, "u1"); const { source: _s, ...d } = x.d; return { x, d }; };
+  const shared = noSrc({ ...ON, FIRECRAWL_API_KEY: "shared" });
+  const r1 = await handleLisa(req({ action: "scan_now", workspace_id: WS, request_id: "req-00000010" }), shared.d);
+  assertEquals([r1.status, (await r1.json()).error], [409, "provider_not_configured"]);
+  const unlisted = noSrc({ ...ON, LISA_FIRECRAWL_API_KEY: "own" });
+  const r2 = await (await handleLisa(req({ action: "scan_now", workspace_id: WS, request_id: "req-00000011" }), unlisted.d)).json();
+  assertEquals(r2.error, "provider_not_configured");
+  assert(String(r2.detail).includes("LISA_PROVIDER_WORKSPACES"));
+  assertEquals([...shared.x.a.rpcs, ...unlisted.x.a.rpcs].filter((r) => r.fn === "lisa_claim_scan_run" || r.fn === "credits_reserve").length, 0);
 });
