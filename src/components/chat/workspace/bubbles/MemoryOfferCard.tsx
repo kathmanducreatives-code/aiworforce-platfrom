@@ -68,7 +68,7 @@ export default function MemoryOfferCard({ metadata }: { metadata: unknown }) {
 
   return (
     <div data-testid="memory-offer" data-status={done ?? (later ? 'later' : 'pending')}
-      className="mt-1.5 max-w-[720px] rounded-xl border border-emerald-300/25 bg-emerald-300/[0.06] px-3 py-2.5 text-[13px] text-[#ECE9E4]">
+      className="mt-3 max-w-[720px] rounded-[14px] border border-[rgb(117_200_177/0.28)] bg-[rgb(117_200_177/0.06)] px-3.5 py-3 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
       <div className="flex items-start gap-2">
         <BookmarkPlus className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
         <div className="min-w-0 flex-1">

@@ -193,7 +193,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
 
   if (loading && !plan) {
     return (
-      <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 mt-2 flex items-center gap-2 text-[12px] text-[#7D8590]">
+      <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 mt-2 flex items-center gap-2 text-[12.5px] text-[var(--ag-text-2,#9298A3)]">
         <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading execution plan…
       </div>
     );
@@ -202,7 +202,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
   if (!plan && taskCount === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] backdrop-blur-xl p-5 mt-3 max-w-full overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+    <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 mt-3 max-w-full overflow-hidden">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0 flex-1">
           <div className="text-[11px] uppercase tracking-[0.14em] text-[#7D8590] font-semibold mb-1">Execution plan</div>

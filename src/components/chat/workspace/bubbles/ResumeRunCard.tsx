@@ -64,7 +64,7 @@ export default function ResumeRunCard({
   }
 
   return (
-    <div className="mt-2 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] px-3.5 py-3 max-w-[520px]">
+    <div className="mt-3 rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] px-4 py-3.5 max-w-[640px]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-sky-400/80

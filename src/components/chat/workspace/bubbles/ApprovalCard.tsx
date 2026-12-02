@@ -42,7 +42,7 @@ export default function ApprovalCard({ approval, agentId }: Props) {
   return (
     <motion.div
       layout
-      className="relative rounded-2xl border border-amber-500/40 bg-amber-500/[0.04] overflow-hidden"
+      className="relative rounded-[14px] border border-[rgb(226_184_107/0.45)] bg-[rgb(226_184_107/0.05)] overflow-hidden"
       style={{ boxShadow: '0 0 0 1px hsl(45 100% 60% / 0.2), inset 4px 0 0 hsl(45 100% 60% / 0.6)' }}
     >
       <div className="px-4 py-3 space-y-2">

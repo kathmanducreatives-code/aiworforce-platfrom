@@ -21,7 +21,7 @@ export default function OrionEvidencePanel({ metadata }: { metadata: unknown }) 
   if (rows.length === 0) return null;
   const warn = rows.filter((r) => r.tone === 'stale' || r.tone === 'contradicted' || r.tone === 'single').length;
   return (
-    <div className="mt-2 max-w-[720px] rounded-xl border border-white/[0.08] bg-white/[0.02]" data-testid="orion-evidence">
+    <div className="mt-3 max-w-[720px] rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)]" data-testid="orion-evidence">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
         className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12.5px] text-[#B9BEC6] hover:text-[#ECE9E4]">
         {open ? <ChevronDown className="h-3.5 w-3.5" aria-hidden /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden />}

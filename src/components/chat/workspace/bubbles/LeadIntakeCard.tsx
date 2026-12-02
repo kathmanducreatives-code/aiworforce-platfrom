@@ -97,14 +97,14 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
 
   if (submitted) {
     return (
-      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3 text-[13px] text-[#C9D1D9]">
+      <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
         Brief sent to Scout — results will save to the Signal Feed. Nothing will be sent.
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[0.05] to-transparent p-4 max-w-[560px]">
+    <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 max-w-[640px]">
       <div className="flex items-center gap-2 mb-1">
         <span className="h-6 w-6 rounded-md bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center">
           <Target className="h-3.5 w-3.5 text-emerald-300" />

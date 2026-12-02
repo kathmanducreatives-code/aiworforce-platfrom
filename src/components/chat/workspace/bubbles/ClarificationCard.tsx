@@ -100,7 +100,7 @@ export default function ClarificationCard({
   if (!any) return null;
 
   return (
-    <div className="rounded-xl border border-emerald-500/20 bg-gradient-to-b from-emerald-500/[0.05] to-transparent p-4">
+    <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5">
       <div className="flex items-center gap-2 mb-2">
         <span className="h-6 w-6 rounded-md bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center">
           <HelpCircle className="h-3.5 w-3.5 text-emerald-300" />

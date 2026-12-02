@@ -22,7 +22,7 @@ export default function GlobalChatBar() {
         )}
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
       >
-        <div className="max-w-3xl mx-auto">
+        <div className="ag-chat max-w-3xl mx-auto">
           <ChatComposerPro openOnFocus />
         </div>
       </div>

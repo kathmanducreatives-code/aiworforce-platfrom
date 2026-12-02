@@ -22,7 +22,7 @@ function send(text: string, conversationId?: string) {
 
 export default function LeadSourcingErrorCard({ payload, conversationId }: { payload: LeadSourcingErrorPayload; conversationId?: string }) {
   return (
-    <div className="rounded-xl border border-red-500/30 bg-gradient-to-b from-red-500/[0.06] to-transparent p-4 max-w-[560px]">
+    <div className="rounded-[14px] border border-[rgb(229_134_123/0.3)] bg-[rgb(229_134_123/0.05)] p-4 sm:p-5 max-w-[640px]">
       <div className="flex items-center gap-2 mb-1">
         <span className="h-6 w-6 rounded-md bg-red-500/10 border border-red-500/30 flex items-center justify-center">
           <AlertTriangle className="h-3.5 w-3.5 text-red-300" />
