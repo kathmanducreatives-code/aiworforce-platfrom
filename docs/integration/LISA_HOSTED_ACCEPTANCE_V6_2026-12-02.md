@@ -1,0 +1,185 @@
+# Unified Agentory V6: deployment record and LISA hosted acceptance (2026-12-02)
+
+## 1. Deployment record
+
+**Deployed to Brain TEST (`jekgwafobrzamoupehnn`) from `cc292449b0ff6b4c2bea1d47120ef78cd27e0038`** (`integration/unified-agentory-v6`). The owner ran it on 2026-12-02 following `HOSTED_DEPLOY_V6_2026-12-02.md`.
+
+| Step | Result (owner-reported) |
+|---|---|
+| Verified backup (11 tables, row counts matched) | ✅ `~/agentory-backups/brain-test-v6-2026-12-02/lisa/` |
+| Migration `20261201120000_lisa_real_intelligence` | ✅ applied, the only one; all others skipped |
+| `lisa-monitor` (LISA installer) | ✅ deployed from `cc292449` |
+| `pilot-chat`, `lead-pipeline`, `daily-brief`, `run-radar-scan`, `run-monitoring-scan`, `company-brain-memory` (`deploy-fn`) | ✅ deployed from `cc292449`; no secret changed |
+| Protected row counts | ✅ unchanged |
+| LISA postflight | ✅ passed |
+| ATLAS preflight after deploy | ✅ READY |
+| Frontend | ✅ running at `http://localhost:8081` (`brain-test ui --discovery`) |
+
+**Not changed:**
+- ATLAS migrations and flags; `provider-connections`;
+- `generate-company-brain-draft` and `setup-company-brain`;
+- spend ceiling and delegation (off);
+- recurring monitoring (off).
+
+No provider key exists on the project.
+
+**Rollback**, if ever needed, is unchanged and per function: `HOSTED_DEPLOY_V6_2026-12-02.md` → Rollback.
+
+**First hosted use of `deploy-fn`:** succeeded. This closes the "rehearsed only against a stubbed CLI" blocker.
+
+## 2. Pre-verified expectation for the Kestrel re-run (offline replay, 2026-12-02)
+
+The hosted Kestrel event was stored by the 76da2f30 engine. The deployed engine changed three things:
+- the event identity format (`plant-<place>-<year>`);
+- the evidence fingerprint formula (normalized URL);
+- the fixture wording.
+
+The hosted plan was replayed through **both** engines:
+
+| | 76da2f30 (stored) | cc292449 (deployed) |
+|---|---|---|
+| dedupe key | `company\|kestrel-fixture-fabrication\|geographic_expansion\|manufacturing-plant-united-states` | `…\|plant-united-states-2026`, with `legacy_dedupe_key` = **the stored key, exactly** |
+| evidence fingerprints | `71f77ab1…`, `8171867c…`, `fc37f525…` | **identical** |
+| verification | corroborated | corroborated |
+
+Persistence looks the legacy key up and adopts the stored event. The three evidence rows already exist (`on conflict do nothing`).
+
+**Expected re-run result:**
+- `duplicate` = 1, `new` = 0;
+- no new `signal_events` row;
+- no new `signal_event_evidence` rows;
+- reviews (keyed to the event id) untouched.
+
+## 3. LISA hosted acceptance (Fixture Lab `88def1a7-a9b8-4445-9ea1-f42aece359bb`)
+
+Use `http://localhost:8081`, signed in as the Fixture Lab owner. Fixture mode never calls a provider and charges 0 credits.
+
+### Read-only counts (before and after step 3.4)
+
+```bash
+cd ~/agentory-brain-test && AGENTORY_TEST_CONF=~/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X -A -F" | " -c "begin read only;" -c "select (select count(*) from public.signal_events where workspace_id = '"'"'88def1a7-a9b8-4445-9ea1-f42aece359bb'"'"') as events, (select count(*) from public.signal_event_evidence where workspace_id = '"'"'88def1a7-a9b8-4445-9ea1-f42aece359bb'"'"') as evidence, (select count(*) from public.signal_reviews where workspace_id = '"'"'88def1a7-a9b8-4445-9ea1-f42aece359bb'"'"') as reviews, (select count(*) from public.lisa_scan_runs where workspace_id = '"'"'88def1a7-a9b8-4445-9ea1-f42aece359bb'"'"') as scan_runs;" -c "rollback;"'
+```
+
+Record the four numbers before step 3.4. After it: **events and evidence unchanged, reviews unchanged, scan_runs +1.**
+
+### 3.1 Updated Signals interface
+
+- [ ] Signals page → the Kestrel card shows the type ("Expansion"), "ICP relevance: …", the badge **"Test fixture — not market evidence"**, a verification label, **"Confidence the event is real: …"** (separate from ICP relevance), the event date and **"3 sources"**.
+- [ ] The Monitoring plans section lists the plans with their status, schedule line (none for a one-time plan) and buttons.
+
+### 3.2 Fixture-only banner
+
+- [ ] Above the list: **"Test fixture — no verified real market events. Every signal below is synthetic data for testing."**
+
+### 3.3 Multiple sources and verification explanation
+
+- [ ] Card → **Details**:
+  - **"Why this verification: Synthetic test fixture: no real source was checked."**;
+  - **"Sources (3):"**, each host labelled **"Synthetic test fixture — not market evidence"**;
+  - the relevance breakdown;
+  - "Qualification not yet checked: …" (e.g. employee count unknown) with the note that ICP relevance is not a qualified account.
+
+### 3.4 Repeat the approved Kestrel fixture scan
+
+- [ ] On the **approved one-time** plan press **Run once**. Do not Activate; a one-time plan offers no Activate.
+- [ ] Toast: *"LISA ran "…"" — "Fixture mode — synthetic test data, not market evidence; 0 credits charged. 1 signal stored (status: ok)."*
+  - "1 signal stored" counts the event **processed**, including a merged duplicate (minor wording issue, recorded in §6).
+- [ ] **Recent scans** gains a row reading "… · ok · 1 events · 1 verified · 1 duplicates merged · 0 credits · synthetic fixture (no provider called)".
+
+### 3.5 No duplicate created
+
+- [ ] The list still shows **one** Kestrel card.
+- [ ] The read-only counts are unchanged for events and evidence; scan_runs is +1.
+
+### 3.6 Saved and reviewed states persist
+
+There is one review status per person per signal (unique), so "saved" and "reviewed" are alternatives.
+
+- [ ] Before 3.4: press **Save**. The pill shows **"saved"**.
+- [ ] After 3.4 and a page reload: still **"saved"**.
+- [ ] Press **Reviewed**, reload: **"reviewed"**. The review filter shows it under Reviewed. Reviews +1 at most (the upsert of your own row), never a second row.
+
+### 3.7 Provider availability and cost display
+
+- [ ] Fixture Lab plans panel: **"Fixture mode: synthetic test data only — no provider is called and nothing is charged."**
+- [ ] Scan history cost text, as in 3.4.
+- [ ] In Northwind (LISA is not enabled there): "Provider status unavailable (the signal engine is not reachable or not enabled)". This is expected and truthful; the plans list is still shown.
+- [ ] One-time plan: no Activate. An active or approved plan offers **Cancel plan**; do not cancel the Kestrel plan if you want it for later tests.
+
+### 3.8 ORION and LYRA shared intelligence
+
+In the Fixture Lab chat:
+- [ ] Ask "What should I focus on this week?". **Orion** answers, cites Kestrel as a **test fixture**, and does not present it as a real opportunity or customer.
+- [ ] Ask "@Lyra suggest three LinkedIn post ideas from our latest signals". **Lyra** answers with ideas from the shared intelligence, names no fixture company as a real customer or result, and headings and lists render with no raw `**` or `##`.
+- [ ] The agent named on each reply matches the agent that answered.
+
+**Pass criterion:** every box above is ticked, and no provider credit is spent.
+
+## 4. Firecrawl pilot: workspace and approval procedure (prepared; NOT enabled)
+
+**Goal:** real expansion and funding signals for one new, non-fixture workspace. US manufacturing and distribution, B2B, 10–200 employees. One one-time plan: ≤ 12 searches, ≤ 30 candidates, **$1.00 cap**. Worst case is about $0.24, or $0 on Firecrawl Free. The evaluation follows `docs/lisa/REAL_INTELLIGENCE_2026-12-01.md` §9.
+
+| Gate | Action | Who |
+|---|---|---|
+| G0 | §3 acceptance passed | owner |
+| G1 | Approve the pilot budget and scope above | owner |
+| G2 | Create the pilot workspace (below); confirm it is **not** Northwind and **not** the Fixture Lab | owner |
+| G3 | Set the provider settings (below); read-only status check | owner |
+| G4 | Approve the single **Run once**, which is the only live call | owner |
+| G5 | Review the dataset; then unset the key (below) | owner |
+
+**G2 · Pilot workspace.** Sign up a second Brain TEST account in the app, for example an alias of the owner's address. Sign-up provisions exactly one new workspace (idempotent). Complete onboarding with the pilot Company Brain:
+- target customer: US manufacturing and distribution, B2B, 10–200 employees;
+- exclusions: Consumer retail, Cryptocurrency;
+- jobs to watch: Account Executive, Sales Manager, Plant Manager.
+
+Then copy the workspace UUID from the profile menu (shown in non-production builds) and confirm it read-only:
+```bash
+cd ~/agentory-brain-test && scripts/test-env/brain-test workspaces --email "<pilot account email>"
+```
+
+**G3 · Provider settings** (only after G1 and G2). Put the Firecrawl key in Supabase → Brain TEST → Edge Functions → Secrets as `LISA_FIRECRAWL_API_KEY`. Use the dashboard, never chat or shell history. Then set the scope and caps; replace `PILOT_WS` with the UUID from G2:
+```bash
+PILOT_WS=REPLACE_WITH_PILOT_WORKSPACE_UUID; cd ~/agentory-brain-test && SUPABASE_ACCESS_TOKEN="$(security find-generic-password -s agentory.brain-test.supabase-token -a jekgwafobrzamoupehnn -w)" supabase secrets set --project-ref jekgwafobrzamoupehnn LISA_V2_WORKSPACES="88def1a7-a9b8-4445-9ea1-f42aece359bb,$PILOT_WS" LISA_PROVIDER_WORKSPACES="$PILOT_WS" LISA_RUN_MAX_REQUESTS=15 LISA_RUN_MAX_USD=1.00 LISA_RUN_MAX_CANDIDATES=30
+```
+
+**Must not change:**
+- `LISA_FIXTURE_WORKSPACES` stays the Fixture Lab only.
+- The shared `FIRECRAWL_API_KEY` and `APIFY_API_TOKEN` stay unset, so ATLAS, Radar and chat isolation is unchanged.
+- `LISA_JOBS_PROVIDER` stays unset (Apify jobs is a separate optional pilot).
+- `LISA_V2_SCHEDULE_ENABLED` stays unset.
+- The pilot workspace must **not** be added to `LEAD_PIPELINE_WORKSPACES` or `ATLAS_SYNTHETIC_ONLY_WORKSPACES`.
+
+**Status check:** open the pilot workspace's Signals page. The plans panel must read **"News & web search: available · Job postings: off · per-run cap: 15 requests, $1.00 · scheduled runs off"**. If it reads "not configured" or "not authorized", stop.
+
+**G4 · The run.** In the pilot workspace's LISA panel (Watch mode), ask:
+
+> "Create a one-time monitoring plan for US manufacturing and distribution companies with 10–200 employees that are expanding or raised funding. Do not run it yet."
+
+Approve the draft. Then press **Run once** exactly once. Before anything is claimed, the run is refused if its worst case exceeds the caps or a price has expired. The scan-history row shows requests, credits, provider USD and cost per verified signal.
+
+**G5 · Close the pilot:**
+```bash
+cd ~/agentory-brain-test && SUPABASE_ACCESS_TOKEN="$(security find-generic-password -s agentory.brain-test.supabase-token -a jekgwafobrzamoupehnn -w)" supabase secrets unset --project-ref jekgwafobrzamoupehnn LISA_FIRECRAWL_API_KEY LISA_PROVIDER_WORKSPACES && SUPABASE_ACCESS_TOKEN="$(security find-generic-password -s agentory.brain-test.supabase-token -a jekgwafobrzamoupehnn -w)" supabase secrets set --project-ref jekgwafobrzamoupehnn LISA_V2_WORKSPACES=88def1a7-a9b8-4445-9ea1-f42aece359bb
+```
+
+**Emergency stop**, at any time; it refuses every scan before anything is claimed or charged:
+```bash
+cd ~/agentory-brain-test && SUPABASE_ACCESS_TOKEN="$(security find-generic-password -s agentory.brain-test.supabase-token -a jekgwafobrzamoupehnn -w)" supabase secrets set --project-ref jekgwafobrzamoupehnn LISA_EMERGENCY_STOP=true
+```
+
+**Note:** while the pilot settings exist, the LISA installer refuses to run, by design: it refuses LISA provider names. Close the pilot (G5) before any future LISA install.
+
+## 5. Maintenance issue: deprecated `logs.all` diagnostic endpoint
+
+`scripts/test-project/brain-test/diagnose-hosted.sh` (`brain-test diagnose`, steps 2 and 3: edge requests and function errors) queries `GET https://api.supabase.com/v1/projects/<ref>/analytics/endpoints/logs.all`. Supabase reports this endpoint as deprecated.
+
+| | |
+|---|---|
+| **Impact** | Diagnostics only. Deployment, installers and the app do not use it. Step 1 (function list) and the settings list are unaffected. |
+| **Fix (later, small)** | Move to the replacement logs API (or `supabase functions logs`) and keep a read-only fallback that prints "logs unavailable" instead of failing. While there, add the new LISA names (`LISA_FIRECRAWL_API_KEY`, `LISA_APIFY_API_TOKEN`, `LISA_PROVIDER_WORKSPACES`, `LISA_JOBS_PROVIDER`, `LISA_EMERGENCY_STOP`) to the settings presence list. |
+| **Priority** | Low. Not a blocker for acceptance or the pilot. |
+
+## 6. Minor observations (no change made)
+
+- **Run-once toast wording:** "N signals stored" counts events processed, including merged duplicates. Scan history ("1 duplicates merged") is the precise record. A wording fix ("1 signal (1 already known)") can ride with the next UI change.
