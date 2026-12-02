@@ -21,17 +21,21 @@
 #        20261128150000_signals_canonical_reviews (signal_reviews.signal_event_id)
 #        20261129120000_monitoring_plan_target_guard (approve/activate refused when a plan's target
 #                                                    contradicts its own exclusions or is not a company)
+#        20261201120000_lisa_real_intelligence      (plan cancel/resume/degraded, schedule bookkeeping,
+#                                                    verification recount for wire releases and job postings)
 #      Additive only. Rollbacks: supabase/migrations-held/rollback/*.down.sql, reverse order.
-#   3. Functions (no Docker; one-file bundles via --use-api): lisa-monitor, pilot-chat,
-#      run-radar-scan, run-monitoring-scan.
+#   3. Functions (no Docker; one-file bundles via --use-api): lisa-monitor only (LISA_INSTALL_FUNCTIONS
+#      overrides; pilot-chat belongs to the ATLAS integration and is not redeployed from here).
 #   4. Flags, scoped to ONE workspace:
 #        LISA_V2_ENABLED=true   LISA_V2_WORKSPACES=<uuid>
 #        LISA_FIXTURE_MODE=true LISA_FIXTURE_WORKSPACES=<uuid>
-#      Never set (refused if present): LISA_V2_SCHEDULE_ENABLED, FIRECRAWL_API_KEY.
+#      Never set (refused if present): LISA_V2_SCHEDULE_ENABLED, FIRECRAWL_API_KEY, APIFY_API_TOKEN,
+#      LISA_JOBS_PROVIDER (the live pilot is a separate, approved step).
 #      No cron job is created or enabled.
 #   5. Postflight (read-only): the checks below, plus Northwind's signal and review counts unchanged.
 #
-# Rollback: unset the four flags; apply the three rollbacks in reverse order; redeploy the previous
+# Rollback: unset the four flags; apply the rollbacks in reverse order (20261201120000 refuses while a
+# plan is cancelled/degraded — review those first); redeploy the previous
 # pilot-chat / run-radar-scan / run-monitoring-scan bundle; delete lisa-monitor (Brain TEST only).
 set -euo pipefail
 REF=jekgwafobrzamoupehnn
@@ -47,10 +51,13 @@ esac; done
 refuse() { echo "refusing: $*" >&2; exit 1; }
 echo "$ws" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' || refuse "--workspace must be the Brain TEST fixture workspace UUID"
 root="$(cd "$(dirname "$0")/../../.." && pwd)"; held="$root/supabase/migrations-held"
-MIGRATIONS="20261111120000_lisa_signal_engine 20261128140000_signals_monitoring_plans 20261128150000_signals_canonical_reviews 20261129120000_monitoring_plan_target_guard"
-FUNCTIONS="lisa-monitor pilot-chat run-radar-scan run-monitoring-scan"
+MIGRATIONS="20261111120000_lisa_signal_engine 20261128140000_signals_monitoring_plans 20261128150000_signals_canonical_reviews 20261129120000_monitoring_plan_target_guard 20261201120000_lisa_real_intelligence"
+# 2026-12-01 (real-world engine): only lisa-monitor bundles code this branch changes. pilot-chat is
+# coordinated with the ATLAS integration and is NOT redeployed from here (no competing pilot-chat);
+# override with LISA_INSTALL_FUNCTIONS only when the ATLAS owner agrees.
+FUNCTIONS="${LISA_INSTALL_FUNCTIONS:-lisa-monitor}"
 for m in $MIGRATIONS; do [ -f "$held/$m.sql" ] && [ -f "$held/rollback/$m.down.sql" ] || refuse "missing $m (or its rollback)"; done
-FORBIDDEN_SECRETS='^(LISA_V2_SCHEDULE_ENABLED|FIRECRAWL_API_KEY)$'
+FORBIDDEN_SECRETS='^(LISA_V2_SCHEDULE_ENABLED|FIRECRAWL_API_KEY|APIFY_API_TOKEN|LISA_JOBS_PROVIDER)$'
 
 echo "LISA (fixture mode) on Brain TEST ($REF), workspace $ws"
 echo "  migrations: $MIGRATIONS"
@@ -115,6 +122,11 @@ postflight() {
   [ "$(has_fn monitoring_plan_decide)" -ge 1 ] || refuse "verification: monitoring_plan_decide missing"
   [ "$(has_col signal_reviews signal_event_id)" = 1 ] || refuse "verification: signal_reviews.signal_event_id missing"
   [ "$(has_fn monitoring_plan_target_problem)" -ge 1 ] || refuse "verification: monitoring plan target guard missing"
+  [ "$(has_fn monitoring_plan_record_run)" -ge 1 ] && [ "$(has_col monitoring_plans next_run_at)" = 1 ] || refuse "verification: plan lifecycle / schedule columns missing"
+  [ "$(q "select count(*) from information_schema.routine_privileges where routine_schema='public' and routine_name='monitoring_plan_record_run' and grantee in ('anon','authenticated')")" = 0 ] \
+    || refuse "verification: monitoring_plan_record_run is callable by browser roles"
+  [ "$(q "select count(*) from public.monitoring_plans where workspace_id='$ws' and status='active'")" = 0 ] \
+    || echo "  note: an ACTIVE plan exists in $ws; it does not run (no schedule flag, no cron)"
   [ "$(q "select count(*) from pg_class where relname in ('monitoring_plans','lisa_scan_runs') and relrowsecurity")" = 2 ] || refuse "verification: RLS off on a new table"
   [ "$(q "select count(*) from information_schema.routine_privileges where routine_schema='public' and routine_name='lisa_record_signal' and grantee in ('anon','authenticated')")" = 0 ] \
     || refuse "verification: lisa_record_signal is callable by browser roles"
@@ -163,6 +175,7 @@ for m in $MIGRATIONS; do
     *monitoring_plans)   present="$(has_table monitoring_plans)" ;;
     *canonical_reviews)  present="$(has_col signal_reviews signal_event_id)" ;;
     *target_guard)       present="$(has_fn monitoring_plan_target_problem)" ;;
+    *real_intelligence)  present="$(has_fn monitoring_plan_record_run)" ;;
   esac
   if [ "$present" -ge 1 ]; then echo "  $m already present — skipped"; continue; fi
   echo "  applying $m"; psql -w "$TEST_DB_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$held/$m.sql" >/dev/null
