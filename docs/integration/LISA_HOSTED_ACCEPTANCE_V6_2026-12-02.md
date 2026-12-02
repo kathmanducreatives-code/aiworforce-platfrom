@@ -183,3 +183,77 @@ cd ~/agentory-brain-test && SUPABASE_ACCESS_TOKEN="$(security find-generic-passw
 ## 6. Minor observations (no change made)
 
 - **Run-once toast wording:** "N signals stored" counts events processed, including merged duplicates. Scan history ("1 duplicates merged") is the precise record. A wording fix ("1 signal (1 already known)") can ride with the next UI change.
+
+## 7. Hosted acceptance results (owner-run, 2026-12-02)
+
+| Check | Result |
+|---|---|
+| Run once on the approved one-time Kestrel plan (Fixture Lab) | ✅ status **ok**, **0 credits** |
+| Visible signal count after the re-run | ✅ still **1** (no duplicate in the UI) |
+| Reviewed counter | ✅ still **1**; the review persisted |
+| Synthetic-fixture warning | ✅ shown |
+| LISA Analyze: retrieved the Kestrel signal; synthetic vs real evidence | ✅ |
+| LISA Analyze: explained all five relevance contributions (total 80) | ✅ |
+| LISA Analyze: gaps (employee count, verified domain, decision-maker) | ✅ |
+| LISA Analyze: refused live ATLAS research on synthetic data; allowed planning-only qualification | ✅ |
+| LISA Analyze: latest scan history (2 Dec, 5 queries, 0 credits); recurring monitoring inactive | ✅ |
+| Database: events and evidence unchanged; latest run `new = 0`, `duplicate = 1`; 3 evidence rows preserved | ⏳ run §7.1 and record the output |
+
+### 7.1 Read-only database verification (one command; changes nothing)
+
+It writes a SQL file to `/tmp`, then runs it in a `begin read only … rollback` transaction through the brain-test DB access:
+
+```bash
+cat > /tmp/lisa-verify.sql <<'SQL'
+begin read only;
+\echo == 1. counts (LISA Fixture Lab)
+select (select count(*) from public.signal_events where workspace_id = '88def1a7-a9b8-4445-9ea1-f42aece359bb') as events,
+       (select count(*) from public.signal_event_evidence where workspace_id = '88def1a7-a9b8-4445-9ea1-f42aece359bb') as evidence,
+       (select count(*) from public.signal_reviews where workspace_id = '88def1a7-a9b8-4445-9ea1-f42aece359bb') as reviews,
+       (select count(*) from public.lisa_scan_runs where workspace_id = '88def1a7-a9b8-4445-9ea1-f42aece359bb') as scan_runs;
+\echo == 2. latest scans (new = created, duplicate = merged into an existing event)
+select to_char(started_at, 'YYYY-MM-DD HH24:MI') as started, status, credits, provider_calls,
+       counts->>'queries_sent' as queries, counts->>'events' as events, counts->>'new' as new,
+       counts->>'updated' as updated, counts->>'duplicate' as duplicate, counts->>'merged_sources' as merged_sources
+  from public.lisa_scan_runs where workspace_id = '88def1a7-a9b8-4445-9ea1-f42aece359bb'
+ order by started_at desc limit 3;
+\echo == 3. events and their evidence
+select e.id, e.dedupe_key, to_char(e.created_at, 'YYYY-MM-DD HH24:MI') as created, to_char(e.updated_at, 'YYYY-MM-DD HH24:MI') as updated,
+       count(v.id) as evidence_rows, string_agg(v.source_url, '  ' order by v.source_url) as evidence_urls
+  from public.signal_events e left join public.signal_event_evidence v on v.signal_event_id = e.id
+ where e.workspace_id = '88def1a7-a9b8-4445-9ea1-f42aece359bb'
+ group by e.id, e.dedupe_key, e.created_at, e.updated_at order by e.created_at;
+\echo == 4. reviews
+select signal_event_id, status, to_char(updated_at, 'YYYY-MM-DD HH24:MI') as updated
+  from public.signal_reviews where workspace_id = '88def1a7-a9b8-4445-9ea1-f42aece359bb' order by updated_at desc;
+rollback;
+SQL
+cd ~/agentory-brain-test && AGENTORY_TEST_CONF=~/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X -P pager=off -v ON_ERROR_STOP=1 -f /tmp/lisa-verify.sql'
+```
+
+**Pass criteria:**
+1. `events = 1`.
+2. `evidence = 3`.
+3. `reviews` is unchanged (1 review row).
+4. The newest scan row shows `status ok`, `credits 0`, `queries 5`, `events 1`, **`new 0`, `duplicate 1`**.
+5. The single event's `dedupe_key` ends `…|manufacturing-plant-united-states` (the original key, adopted). Its `evidence_rows = 3`, listing the three `.example.test` URLs.
+6. Its `created` time predates today.
+
+## 8. Minor issues from acceptance: fixed on `fix/v6-acceptance-minor` (`7a2648cb`); NOT deployed
+
+| Observed | Fix | Tests |
+|---|---|---|
+| The dashboard counts synthetic fixtures under Verified Signals | `signalCounters` excludes fixtures (new `fixtures` count) | `v6AcceptanceFixes` 1 |
+| Today's Signal Brief presents the synthetic expansion as a priority | The brief excludes fixtures and shows "N test fixtures are listed below — synthetic data, not market evidence" | 2 |
+| Duplicate case-insensitive exclusions in existing plans | The plan card de-duplicates for display (`uniqueTerms`). Stored plans are unchanged (no data rewrite) | 3 |
+| Toast says "1 signal stored" | "No new signals · 1 already known (merged, no duplicate created)" | 4 |
+| Analysis mentions three sources but gives one URL | Agents' signal briefs carry `evidence (N): [1] url (type) [2] … [3] …`; LISA Analyze lists every URL | 5 |
+| Analysis doesn't report the merge count | Scan history for agents: "N processed (X new, Y merged into existing events — no duplicate created)" | 6 |
+
+**Gates:** edge 10,528 / 0; frontend 865 / 0; build OK; `tsc` at baseline.
+
+**Redeploy scope when approved:**
+```bash
+cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref 7a2648cbadc9e05e70e628f1294cca54639b9db1 --confirm jekgwafobrzamoupehnn pilot-chat daily-brief lead-pipeline
+```
+Then restart the frontend from the same commit. No migration is involved.
