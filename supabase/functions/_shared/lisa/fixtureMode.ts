@@ -30,6 +30,20 @@ export function fixtureModeAllowed(env: (k: string) => string | undefined, works
   return list.includes(workspaceId.toLowerCase());
 }
 
+/**
+ * What a monitoring PLAN may say about LISA for THIS workspace, using the same rules lisa-monitor applies at
+ * run time: fixture mode only for a listed fixture workspace; a live provider only with LISA's own key AND
+ * this workspace in LISA_PROVIDER_WORKSPACES. (The project-wide LISA_FIXTURE_MODE flag and the shared
+ * FIRECRAWL_API_KEY used to decide this, so a real workspace's plan was labelled "fixture mode, 0 credits".)
+ */
+export function lisaPlanReadiness(env: (k: string) => string | undefined, workspaceId: string): { lisa: boolean; fixture_mode: boolean } {
+  if (env("LISA_V2_ENABLED") !== "true") return { lisa: false, fixture_mode: false };
+  if (fixtureModeAllowed(env, workspaceId)) return { lisa: true, fixture_mode: true };
+  const key = env(LISA_SEARCH_KEY);
+  const authorized = lisaProviderAuthorized({ LISA_PROVIDER_WORKSPACES: env("LISA_PROVIDER_WORKSPACES"), LISA_FIXTURE_WORKSPACES: env("LISA_FIXTURE_WORKSPACES") }, workspaceId).ok;
+  return { lisa: !!(key && key.trim()) && authorized, fixture_mode: false };
+}
+
 export function selectLisaSource(env: (k: string) => string | undefined, workspaceId: string, injected?: SearchSource): SourceChoice {
   // An injected source is a test seam standing in for a real provider: it takes the provider path (credits included).
   if (injected) return { ok: true, mode: "provider", source: () => injected };

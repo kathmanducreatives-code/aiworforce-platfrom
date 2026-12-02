@@ -154,6 +154,7 @@ import { compileCompanyBrainContext } from "../_shared/companyBrainCompiler.ts";
 import { radarTargeting } from "../_shared/radarScanPlanner.ts";
 import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan } from "../_shared/monitoringPlan.ts";
 import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
+import { lisaPlanReadiness } from "../_shared/lisa/fixtureMode.ts";
 import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb, type WorkforceIntelligence } from "../_shared/workforceIntelligence.ts";
 import { normalizeAgent, routeSpecialist, type SpecialistRoute } from "../_shared/workforceRouting.ts";
 import { assessQualification, atlasPlanningPrompt, focusSignal, lyraContentPrompt, planningHandoff, renderAssessment, specialistHeader } from "../_shared/specialistTurns.ts";
@@ -3070,13 +3071,15 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           ? radarTargeting(compileCompanyBrainContext({ workspace_id: workspaceId, profile: brainProfile }))
           : null;
         const readEnv = (k: string) => { try { return Deno.env.get(k); } catch { return undefined; } };
-        const fixtureMode = readEnv("LISA_FIXTURE_MODE") === "true";
+        // Per WORKSPACE, as lisa-monitor decides at run time (fixtureMode.lisaPlanReadiness).
+        const lisaReady = lisaPlanReadiness(readEnv, workspaceId);
+        const fixtureMode = lisaReady.fixture_mode;
         const draft = buildMonitoringPlan({
           request: understood.request, message,
           company: plan.subject ? { label: plan.subject.label, identifier: plan.subject.identifier } : null,
           targeting,
           readiness: {
-            lisa: readEnv("LISA_V2_ENABLED") === "true" && (fixtureMode || !!readEnv("FIRECRAWL_API_KEY")),
+            lisa: lisaReady.lisa,
             jobs: !!readEnv("APIFY_API_TOKEN"),
             fixture_mode: fixtureMode,
           },
