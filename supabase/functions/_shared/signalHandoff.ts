@@ -322,7 +322,8 @@ export function signalBrief(r: CanonicalSignalRow, scope: { size?: { min: number
   const fixture = isFixtureRow(r);
   const c = signalCompany(r);
   const { contributions, other } = scoreContributions(Array.isArray(rel.reasons) ? rel.reasons as unknown[] : []);
-  const evidence = Array.isArray(lisa.evidence) ? lisa.evidence as Array<Record<string, unknown>> : [];
+  // The stored evidence rows win (withEvidenceRows); an inline lisa.evidence array is the fallback.
+  const evidence = (r.evidence && r.evidence.length ? r.evidence : Array.isArray(lisa.evidence) ? lisa.evidence : []) as Array<Record<string, unknown>>;
   const sources = [...new Set([s(r.source_url), ...evidence.map((e) => s(e.url))].filter((x): x is string => !!x))];
   const level = evidenceLevel(r);
   const verified = isVerifiedSignal(r);
@@ -367,6 +368,42 @@ export const FIXTURE_RULES = [
   "- Never recommend live web research, paid discovery, contact enrichment, outreach or publishing for a fixture company.",
   "- You may explain how the workflow WOULD treat such an event, and prepare planning-only outlines labelled as fixture-based.",
 ].join("\n");
+
+/** One stored `signal_event_evidence` row, as a loader reads it. */
+export interface EvidenceRowLike { signal_event_id: string; source_url: string | null; normalized_value?: Record<string, unknown> | null }
+
+/**
+ * Attach each event's stored evidence rows (`signal_event_evidence`) to the event, in memory.
+ *
+ * WHY (hosted acceptance, 2026-12-02): LISA writes its evidence ONLY as rows in signal_event_evidence;
+ * `normalized_value.lisa` carries no evidence array. Readers that used the event row alone saw just the
+ * primary `source_url`, so LISA Analyze reported one URL for a signal with three. This sets
+ * `row.evidence` (read by signalBrief and the ATLAS handoff) and, for LISA rows, `lisa.evidence`
+ * (read by the Signals card). Rows of other events or workspaces are ignored; nothing is written.
+ */
+export function withEvidenceRows<T extends CanonicalSignalRow>(rows: readonly T[], evidence: readonly EvidenceRowLike[] | null | undefined): T[] {
+  const by = new Map<string, Array<{ url: string; domain: string | null; source_type: string | null; excerpt: string | null }>>();
+  for (const e of evidence ?? []) {
+    const url = s(e.source_url);
+    if (!url || !e.signal_event_id) continue;
+    const nv = obj(e.normalized_value);
+    const list = by.get(e.signal_event_id) ?? [];
+    if (!list.some((x) => x.url === url)) list.push({ url, domain: s(nv.domain), source_type: s(nv.source_type), excerpt: s(nv.excerpt) });
+    by.set(e.signal_event_id, list);
+  }
+  return rows.map((r) => {
+    const list = by.get(r.id);
+    if (!list?.length) return r;
+    const nv = obj(r.normalized_value);
+    const lisa = nv.lisa && typeof nv.lisa === "object" ? obj(nv.lisa) : null;
+    const hasInline = lisa && Array.isArray(lisa.evidence) && (lisa.evidence as unknown[]).length > 0;
+    return {
+      ...r,
+      evidence: list.map((x) => ({ url: x.url, excerpt: x.excerpt, source_type: x.source_type })),
+      ...(lisa && !hasInline ? { normalized_value: { ...nv, lisa: { ...lisa, evidence: list } } } : {}),
+    };
+  });
+}
 
 /** The text every agent's prompt carries for recorded signals: citable as [S#], nothing dropped. */
 export function renderSignalBriefs(briefs: readonly SignalBrief[]): string {

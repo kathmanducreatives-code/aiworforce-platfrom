@@ -66,7 +66,9 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
         <span className={cn('inline-flex items-center gap-1', v.verification.tone === 'verified' ? 'text-emerald-300' : 'text-amber-300/90')}>
           <VIcon className="h-3.5 w-3.5" /> {v.verification.label}
         </span>
-        {v.confidence && <span title="How sure LISA is that the event happened — separate from whether it matters to you.">Confidence the event is real: {v.confidence}</span>}
+        {v.confidence && (v.isFixture
+          ? <span title="Agreement among the synthetic fixture's own test sources. It says nothing about any real-world event." data-testid="fixture-confidence">Fixture confidence (synthetic, not real-world): {v.confidence}</span>
+          : <span title="How sure LISA is that the event happened — separate from whether it matters to you.">Confidence the event is real: {v.confidence}</span>)}
         {sources.length > 1 && <span data-testid="source-count">{sources.length} sources</span>}
         <span>Event: {fmt(v.eventDate) ?? 'date unknown'}</span>
         {v.detectedAt && <span>Detected: {fmt(v.detectedAt)}</span>}

@@ -25,6 +25,7 @@
 // coverage is a number somebody can look at rather than an assumption.
 
 import { supabase } from "@/integrations/supabase/client";
+import { withEvidenceRows, type EvidenceRowLike } from "../../supabase/functions/_shared/signalHandoff";
 import { normalizeSignalRow, type RawSignalRow, type FeedSignal } from "@/lib/signalFeedModel";
 import {
   mergeSignalFeed, EVENT_COLUMNS, type RawSignalEventRow,
@@ -103,7 +104,7 @@ export async function fetchSignalFeed(
     };
   }
 
-  const rows = (events ?? []) as unknown as RawSignalEventRow[];
+  const rows = await withStoredEvidence(workspaceId, (events ?? []) as unknown as RawSignalEventRow[]);
   const legacy = await fetchLegacySignals(workspaceId, limit);
   const merged = mergeSignalFeed(rows, legacy);
 
@@ -117,6 +118,23 @@ export async function fetchSignalFeed(
       source: "signal_events",
     },
   };
+}
+
+/**
+ * LISA stores evidence only in `signal_event_evidence` (members may read it), not on the event row, so the
+ * card's Sources list needs the rows joined in. A failed read leaves the rows as they were.
+ */
+async function withStoredEvidence(workspaceId: string, rows: RawSignalEventRow[]): Promise<RawSignalEventRow[]> {
+  const ids = rows.map((r) => (r as unknown as { id: string }).id).filter(Boolean);
+  if (!ids.length) return rows;
+  const { data, error } = await supabase
+    .from("signal_event_evidence" as never)
+    .select("signal_event_id, source_url, normalized_value")
+    .eq("workspace_id", workspaceId)
+    .in("signal_event_id", ids)
+    .limit(1000);
+  if (error) { console.error("fetchSignalFeed: evidence read failed", error); return rows; }
+  return withEvidenceRows(rows as never, (data ?? []) as unknown as EvidenceRowLike[]) as unknown as RawSignalEventRow[];
 }
 
 async function fetchLegacySignals(

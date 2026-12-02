@@ -9,7 +9,7 @@
 // Durable business context stays in the Company Brain (loaded separately); market events are NOT
 // copied into Brain memory. Workspace-scoped on every query; the caller has already verified
 // membership. Read-only, no provider call, no model call.
-import { signalBrief, renderSignalBriefs, FIXTURE_RULES, type SignalBrief, type CanonicalSignalRow } from "./signalHandoff.ts";
+import { signalBrief, renderSignalBriefs, FIXTURE_RULES, type SignalBrief, type CanonicalSignalRow, withEvidenceRows, type EvidenceRowLike } from "./signalHandoff.ts";
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the minimal Supabase query-builder shape this module reads through
@@ -47,9 +47,17 @@ export async function loadWorkforceIntelligence(db: IntelDb, workspaceId: string
     .eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false }).limit(10);
   const [sig, runs, plans] = await Promise.all([safe(signalQ), safe(runQ), safe(planQ)]);
-  const rows = (sig.error ? [] : (sig.data ?? [])) as CanonicalSignalRow[];
+  const rows = ((sig.error ? [] : (sig.data ?? [])) as CanonicalSignalRow[]).filter((r) => r.workspace_id === workspaceId);
+  // Every evidence row of these events (LISA stores evidence only in signal_event_evidence), scoped to
+  // this workspace. A failed read keeps the primary source only — never an error for the answer.
+  const ids = rows.map((r) => r.id).filter(Boolean);
+  const ev = ids.length
+    ? await safe(db.from("signal_event_evidence").select("signal_event_id, source_url, normalized_value")
+      .eq("workspace_id", workspaceId).in("signal_event_id", ids).limit(500))
+    : { data: [], error: null };
+  const withEvidence = withEvidenceRows(rows, ev.error ? [] : (ev.data ?? []) as EvidenceRowLike[]);
   // Workspace isolation, enforced again on the output.
-  const signals = rows.filter((r) => r.workspace_id === workspaceId).map((r) => signalBrief(r, { size: opts.size ?? null }));
+  const signals = withEvidence.map((r) => signalBrief(r, { size: opts.size ?? null }));
   const scans = runs.error ? null : ((runs.data ?? []) as Array<Record<string, unknown>>).map((r): ScanBrief => {
     const counts = (r.counts ?? {}) as Record<string, unknown>;
     const key = String(r.run_key ?? "");
