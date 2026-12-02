@@ -6,27 +6,28 @@
 // whole collection plan is a pure function that can be inspected and costed
 // before a single credit is spent.
 //
-// FOUR CATEGORIES ARE IMPLEMENTED: hiring, funding, expansion, product_launch.
+// IMPLEMENTED (real-world engine, 2026-12-01): expansion, funding, hiring (news) + job postings
+// (jobs.ts plan, a separate structured provider), leadership changes, technology adoption, product
+// launches. Each category has a DATE WINDOW the provider applies (Firecrawl `tbs`), and the whole
+// plan is BOUNDED (MAX_QUERIES_PER_PLAN) before a credit is spent — no model writes a query.
 //
-// EXTENSION POINTS — declared, NOT implemented. pricing, website changes,
-// acquisitions, partnerships, leadership changes and technology adoption each
-// have a registry entry with `status: "not_implemented"`. `collectorFor()`
-// returns null for them, the orchestrator counts them as `unsupported`, and no
-// query is ever sent. Nothing claims they work.
+// EXTENSION POINTS — declared, NOT implemented: pricing and website changes need a page-snapshot
+// diff source; partnerships need a partner extractor. `collectorFor()` returns null for them, the
+// orchestrator counts them as unsupported, and no query is ever sent. Nothing claims they work.
 //
 // PURE.
 
 import type { LisaCategory, WatchSubject } from "./types.ts";
 
-export const EXTENSION_CATEGORIES = [
-  "pricing", "website_change", "acquisition", "partnership", "leadership_change", "technology",
-] as const;
+export const EXTENSION_CATEGORIES = ["pricing", "website_change", "acquisition", "partnership"] as const;
 export type ExtensionCategory = typeof EXTENSION_CATEGORIES[number];
 
 export interface Collector {
   category: LisaCategory;
   status: "implemented";
-  /** Queries for one subject. Bounded: at most `MAX_QUERIES_PER_CATEGORY`. */
+  /** Days of recency the provider is asked for. */
+  window_days: number;
+  /** Queries for one subject. Bounded: at most `maxFor(category)`. */
   queries(subject: WatchSubject, ctx: CollectContext): string[];
 }
 
@@ -42,51 +43,76 @@ export interface CollectContext {
   industries: string[];
   /** ICP geographies from the Company Brain. */
   geographies: string[];
-  /** Calendar year used to keep searches on recent events. */
+  /** Calendar year (kept for fixtures and logs; recency comes from the window). */
   year: number;
+  /** Titles whose HIRING is a buying signal: jobs_to_watch ∪ hiring triggers. Never buyer personas. */
+  jobTitles?: string[];
 }
 
 export const MAX_QUERIES_PER_CATEGORY = 2;
+/** Expansion is priority A and has the most distinct facility themes. */
+const MAX_FOR: Partial<Record<LisaCategory, number>> = { expansion: 3 };
+export const maxFor = (c: LisaCategory) => MAX_FOR[c] ?? MAX_QUERIES_PER_CATEGORY;
+/** Hard ceiling on one subject's plan, whatever the categories. */
+export const MAX_QUERIES_PER_PLAN = 12;
 
 const q = (s: string) => s.replace(/\s+/g, " ").trim();
 const named = (s: WatchSubject) => (s.domain ? `"${s.name}" OR ${s.domain}` : `"${s.name}"`);
 const firstGeo = (c: CollectContext) => c.geographies.find((g) => g.trim()) ?? "";
 const industries = (c: CollectContext) => c.industries.filter((i) => i.trim()).slice(0, 2);
+const firstIndustry = (c: CollectContext) => industries(c)[0] ?? "";
 
 const COLLECTORS: Record<LisaCategory, Collector> = {
-  funding: {
-    category: "funding", status: "implemented",
+  expansion: {
+    category: "expansion", status: "implemented", window_days: 90,
+    // Themes, not companies: a new plant, a new distribution centre, a capacity expansion.
     queries: (s, c) => s.kind === "market"
-      ? industries(c).map((i) => q(`${i} company raises Series funding round ${c.year}`))
-      : [q(`${named(s)} raises funding round ${c.year}`), q(`${named(s)} Series investment announcement`)],
+      ? (industries(c).length ? [
+        ...industries(c).map((i) => q(`${i} company opens new plant facility ${firstGeo(c)}`)),
+        q(`${firstIndustry(c)} new distribution center warehouse opening ${firstGeo(c)}`),
+        q(`${firstIndustry(c)} expands production capacity new facility ${firstGeo(c)}`),
+      ] : [])
+      : [q(`${named(s)} opens new facility plant office`), q(`${named(s)} expansion new location`)],
+  },
+  funding: {
+    category: "funding", status: "implemented", window_days: 90,
+    queries: (s, c) => s.kind === "market"
+      ? industries(c).map((i) => q(`${i} company raises funding growth capital ${firstGeo(c)}`))
+      : [q(`${named(s)} raises funding round`), q(`${named(s)} investment announcement`)],
   },
   hiring: {
-    category: "hiring", status: "implemented",
+    category: "hiring", status: "implemented", window_days: 60,
     queries: (s, c) => s.kind === "market"
-      ? industries(c).map((i) => q(`${i} company to hire hundreds new jobs ${firstGeo(c)} ${c.year}`))
-      : [q(`${named(s)} hiring new jobs expansion ${c.year}`)],
-  },
-  expansion: {
-    category: "expansion", status: "implemented",
-    queries: (s, c) => s.kind === "market"
-      ? industries(c).map((i) => q(`${i} opens new plant facility ${firstGeo(c)} ${c.year}`))
-      : [q(`${named(s)} opens new facility office ${c.year}`)],
+      ? industries(c).map((i) => q(`${i} company to hire new jobs expansion ${firstGeo(c)}`))
+      : [q(`${named(s)} hiring new jobs expansion`)],
   },
   product_launch: {
-    category: "product_launch", status: "implemented",
+    category: "product_launch", status: "implemented", window_days: 60,
     queries: (s, c) => s.kind === "market"
-      ? industries(c).map((i) => q(`${i} company launches new product ${c.year}`))
-      : [q(`${named(s)} launches new product announcement ${c.year}`)],
+      ? industries(c).map((i) => q(`${i} company launches new product ${firstGeo(c)}`))
+      : [q(`${named(s)} launches new product announcement`)],
+  },
+  leadership_change: {
+    category: "leadership_change", status: "implemented", window_days: 90,
+    queries: (s, c) => s.kind === "market"
+      ? (!industries(c).length ? [] : [q(`${firstIndustry(c)} company appoints new chief operating officer OR CEO ${firstGeo(c)}`),
+        q(`${firstIndustry(c)} company names new vice president of sales ${firstGeo(c)}`)])
+      : [q(`${named(s)} appoints names new chief OR president OR vice president`)],
+  },
+  technology: {
+    category: "technology", status: "implemented", window_days: 180,
+    queries: (s, c) => s.kind === "market"
+      ? (!industries(c).length ? [] : [q(`${firstIndustry(c)} company selects ERP OR WMS system ${firstGeo(c)}`),
+        q(`${firstIndustry(c)} company deploys warehouse automation OR digital transformation ${firstGeo(c)}`)])
+      : [q(`${named(s)} selects OR deploys OR implements platform system`)],
   },
 };
 
 export const EXTENSION_POINTS: Record<ExtensionCategory, ExtensionPoint> = {
   pricing: { category: "pricing", status: "not_implemented", requires: "a page-diff source of competitor pricing pages and a price-change extractor" },
   website_change: { category: "website_change", status: "not_implemented", requires: "a scheduled page snapshot store and a material-change classifier" },
-  acquisition: { category: "acquisition", status: "not_implemented", requires: "an acquirer/target extractor and an event key (acquirer · target)" },
+  acquisition: { category: "acquisition", status: "not_implemented", requires: "an acquirer/target extractor (acquisitions that add a FACILITY are collected as expansion)" },
   partnership: { category: "partnership", status: "not_implemented", requires: "a partner extractor and an event key (subject · partner)" },
-  leadership_change: { category: "leadership_change", status: "not_implemented", requires: "a role/person extractor that stores no personal contact data" },
-  technology: { category: "technology", status: "not_implemented", requires: "a technographic source with dated adoption evidence" },
 };
 
 /** The collector for a category, or null for an extension point / unknown category. */
@@ -94,18 +120,30 @@ export function collectorFor(category: string): Collector | null {
   return (COLLECTORS as Record<string, Collector>)[category] ?? null;
 }
 
-/** The full, bounded query plan for one subject. Deterministic; de-duplicated. */
-export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{ category: LisaCategory; query: string }> {
-  const out: Array<{ category: LisaCategory; query: string }> = [];
+/** The full, bounded query plan for one subject. Deterministic; de-duplicated; capped. */
+export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{ category: LisaCategory; query: string; window_days: number }> {
+  const out: Array<{ category: LisaCategory; query: string; window_days: number }> = [];
   const seen = new Set<string>();
   for (const cat of subject.categories) {
     const c = collectorFor(cat);
     if (!c) continue;
-    for (const query of c.queries(subject, ctx).slice(0, MAX_QUERIES_PER_CATEGORY)) {
-      if (!query || seen.has(query)) continue;
+    for (const query of c.queries(subject, ctx).slice(0, maxFor(c.category))) {
+      if (!query || seen.has(query) || out.length >= MAX_QUERIES_PER_PLAN) continue;
       seen.add(query);
-      out.push({ category: c.category, query });
+      out.push({ category: c.category, query, window_days: c.window_days });
     }
   }
   return out;
+}
+
+/** The job-postings plan: watched TITLES (never buyer personas), one location, a posting window. */
+export interface JobPlan { keywords: string[]; location: string | null; max_results: number; posted_within_days: number }
+export const MAX_JOB_KEYWORDS = 3;
+export const MAX_JOB_RESULTS = 50;
+export function planJobSearch(subject: WatchSubject, ctx: CollectContext, maxResults = 25): JobPlan | null {
+  if (!subject.categories.includes("hiring")) return null;
+  const titles = [...new Set((ctx.jobTitles ?? []).map((t) => t.trim()).filter(Boolean))].slice(0, MAX_JOB_KEYWORDS);
+  if (!titles.length) return null;
+  const keywords = subject.kind === "market" ? titles : titles.map((t) => `${t} ${subject.name}`);
+  return { keywords, location: firstGeo(ctx) || null, max_results: Math.min(Math.max(10, maxResults), MAX_JOB_RESULTS), posted_within_days: 30 };
 }

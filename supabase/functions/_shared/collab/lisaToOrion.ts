@@ -84,6 +84,7 @@ function notAFit(brain: SharedBrainContext | null, domain: string | null, name: 
 
 const CATEGORY_WORD: Record<AgentSignal["category"], string> = {
   expansion: "expansion", funding: "new funding", hiring: "hiring push", product_launch: "product launch",
+  technology: "technology adoption", leadership_change: "leadership change",
 };
 
 export function assessForOrion(s: AgentSignal, brain: SharedBrainContext | null, now: Date = new Date()): OrionOpportunity {
@@ -96,13 +97,16 @@ export function assessForOrion(s: AgentSignal, brain: SharedBrainContext | null,
   const confirmed_event = `${s.what_happened}${s.event_date ? ` (${s.event_date})` : ""} — ${s.verification === "corroborated"
     ? `confirmed by ${s.independent_sources} independent sources` : s.verification === "self_reported"
     ? "announced by the company itself" : s.verification === "single_source" ? "reported by one source only, not yet confirmed"
+    : s.verification === "provider_structured" ? "a live job posting from a structured data provider (the vacancy only)"
     : "sources contradict each other"}.`;
   const industryReason = s.relevance.reasons.find((r) => r.startsWith("Matches your target industry"));
   const industry = industryReason?.match(/industry: ([^(]+?) \(/)?.[1] ?? null;
   const geoReason = s.relevance.reasons.find((r) => r.startsWith("In your target geography"));
   const geo = geoReason?.match(/geography: ([^(]+?) \(/)?.[1] ?? null;
   const verification: Verification = {
-    level: s.verification === "model_inference" ? "inferred" : s.verification,
+    // The collaboration contract has no structured-posting level: it travels as single_source, so a
+    // posting is never presented to ORION as a confirmed business event.
+    level: s.verification === "model_inference" ? "inferred" : s.verification === "provider_structured" ? "single_source" : s.verification,
     independent_sources: s.independent_sources, confidence: s.confidence,
     confirmed: s.currency === "current" && (s.verification === "corroborated" || s.verification === "self_reported") ? [confirmed_event] : [],
     inferred: [],

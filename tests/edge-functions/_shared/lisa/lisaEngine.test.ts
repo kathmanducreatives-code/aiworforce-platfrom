@@ -67,7 +67,10 @@ Deno.test("expansion: market watch attributes the plant to the company and count
   const [e] = events(r.store);
   assertEquals(e.company_name, "Brightforge Robotics");
   assertEquals(e.signal_type, "geographic_expansion");
-  assertEquals(e.event_instance, "manufacturing-plant-columbus", "'Columbus, Ohio' and 'Columbus' are one plant");
+  // 2026-12-01: facility CLASS (plant = factory = manufacturing facility) + place + year; the
+  // previous key format is still computed so events stored under it keep their evidence.
+  assertEquals(e.event_instance, "plant-columbus-2026", "'Columbus, Ohio' and 'Columbus' are one plant");
+  assertEquals(e.legacy_dedupe_key, "company|brightforge-robotics|geographic_expansion|manufacturing-plant-columbus");
   assertEquals(e.evidence.length, 3);
   assertEquals(e.verification.independent_sources, 2, "brightforge.example is NOT independent press");
   assertEquals(e.evidence.find((x) => x.domain === "brightforge.example")?.source_type, "company_site");

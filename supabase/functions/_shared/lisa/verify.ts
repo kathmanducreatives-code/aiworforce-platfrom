@@ -22,6 +22,7 @@
 // marks the event `retracted`: it is never treated as current again.
 
 import { slug } from "./extract.ts";
+import { normalizeCompany, normalizeUrl } from "./sourceQuality.ts";
 import type { LisaCategory, Observation, Verification } from "./types.ts";
 
 export const SIGNAL_TYPE: Record<LisaCategory, { type: (o: Observation) => string; category: string }> = {
@@ -29,10 +30,13 @@ export const SIGNAL_TYPE: Record<LisaCategory, { type: (o: Observation) => strin
   hiring: { type: () => "growth_hiring", category: "growth" },
   expansion: { type: (o) => (o.attributes.location ? "geographic_expansion" : "market_expansion"), category: "growth" },
   product_launch: { type: () => "product_launch", category: "product" },
+  // Existing canonical vocabulary (signal_events CHECK) — no schema change.
+  leadership_change: { type: (o) => (o.attributes.revenue_role === "true" ? "new_revenue_leader" : "role_changed"), category: "gtm" },
+  technology: { type: () => "new_integration", category: "product" },
 };
 
 /** Days after the event date that a signal stays current. Older → lifecycle 'stale'. */
-export const FRESH_DAYS: Record<LisaCategory, number> = { funding: 120, hiring: 60, expansion: 180, product_launch: 90 };
+export const FRESH_DAYS: Record<LisaCategory, number> = { funding: 120, hiring: 60, expansion: 180, product_launch: 90, leadership_change: 120, technology: 180 };
 
 function monthOf(iso: string | null, fallback: string): string {
   return (iso ?? fallback).slice(0, 7);
@@ -49,10 +53,20 @@ function quarterOf(iso: string | null, fallback: string): string {
  * one company within one event window is accepted as a rare false merge; the
  * evidence rows keep both texts.)
  */
-export function placeKey(loc: unknown, fallback: string): string {
+const US_STATES = ["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"];
+/**
+ * A place as event identity: the first named segment ("Columbus, Ohio" and "Columbus" are the same
+ * plant). `stateLevel` (off by default) keys on a US state instead — it would merge "Ohio" with
+ * "Columbus, Ohio" but split "Columbus" from both, so it is not used for event identity.
+ */
+export function placeKey(loc: unknown, fallback: string, stateLevel = false): string {
+  const raw = typeof loc === "string" ? loc.toLowerCase() : "";
+  const state = !stateLevel ? undefined : US_STATES.filter((st) => new RegExp(`\\b${st}\\b`).test(raw)).sort((a, b) => b.length - a.length)[0];
+  if (state) return slug(state);
   const s = typeof loc === "string" ? loc.split(",")[0].trim() : "";
   return slug(s || fallback);
 }
+const yearOf = (iso: string | null, fallback: string) => (iso ?? fallback).slice(0, 4);
 
 /** The real-world event this observation describes, as a stable slug. */
 export function eventInstance(o: Observation, discoveredAt: string): string {
@@ -60,19 +74,47 @@ export function eventInstance(o: Observation, discoveredAt: string): string {
   switch (o.category) {
     case "funding":
       if (a.round) return String(a.round);
+      if (typeof a.amount_m === "number") return `${String(a.currency ?? "ccy").toLowerCase()}-${Math.round(a.amount_m)}m-${monthOf(o.event_date, discoveredAt)}`;
       if (typeof a.amount_usd_m === "number") return `usd-${Math.round(a.amount_usd_m)}m-${monthOf(o.event_date, discoveredAt)}`;
       return `undated-${monthOf(o.event_date, discoveredAt)}`;
     case "hiring":
       return `${a.role_family ?? "general"}-${placeKey(a.location, "any")}-${quarterOf(o.event_date, discoveredAt)}`;
     case "expansion":
-      return `${slug(String(a.facility ?? "site"))}-${placeKey(a.location, "unspecified")}`;
+      // Facility CLASS (plant = factory = manufacturing facility), place, year: different headlines
+      // about the same plant are one event; a second plant elsewhere, or next year, is another.
+      return `${slug(String(a.facility ?? "site"))}-${placeKey(a.location, "unspecified")}-${yearOf(o.event_date, discoveredAt)}`;
     case "product_launch":
       return slug(String(a.product ?? "product"));
+    case "leadership_change":
+      return `${slug(String(a.role_key ?? a.role ?? "executive"))}-${String(a.change ?? "appointment")}-${monthOf(o.event_date, discoveredAt)}`;
+    case "technology":
+      return `${slug(String(a.technology ?? "system"))}-${yearOf(o.event_date, discoveredAt)}`;
   }
 }
 
+/** The company as identity: its domain when known, else its normalized name ("Kestrel Fabrication, Inc." = "kestrel-fabrication"). */
 export function subjectKeyFor(o: Observation): string {
-  return slug(o.company_domain ?? o.company_name);
+  return o.company_domain ? slug(o.company_domain) : (normalizeCompany(o.company_name) || slug(o.company_name));
+}
+
+/**
+ * The PREVIOUS key format (before 2026-12-01): expansion = raw facility phrase + first place
+ * segment; subject = slug of the raw company name. Events already stored under it keep receiving
+ * evidence (persistence.ts looks them up first), so the new identity never forks an existing event.
+ */
+export function legacyDedupeKey(o: Observation, subjectType: string, signalType: string, discoveredAt: string): string | null {
+  const legacySubject = slug(o.company_domain ?? o.company_name);
+  let instance: string;
+  if (o.category === "expansion") {
+    const first = typeof o.attributes.location === "string" ? o.attributes.location.split(",")[0].trim() : "";
+    instance = `${slug(String(o.attributes.facility_phrase ?? o.attributes.facility ?? "site"))}-${slug(first || "unspecified")}`;
+  } else if (o.category === "funding" || o.category === "hiring" || o.category === "product_launch") {
+    instance = eventInstance(o, discoveredAt);
+  } else {
+    return null; // new categories have no previous format
+  }
+  const key = dedupeKeyFor(subjectType, legacySubject, signalType, instance);
+  return key;
 }
 
 export function dedupeKeyFor(subjectType: string, subjectKey: string, signalType: string, instance: string): string {
@@ -81,7 +123,8 @@ export function dedupeKeyFor(subjectType: string, subjectKey: string, signalType
 
 /** Stable per-source evidence identity (one row per source URL per event). */
 export async function evidenceFingerprint(url: string): Promise<string> {
-  const norm = url.trim().toLowerCase().replace(/[#?].*$/, "").replace(/\/+$/, "");
+  // The normalized URL (tracking parameters, fragments, AMP, www, trailing slash removed).
+  const norm = normalizeUrl(url) ?? url.trim().toLowerCase().replace(/[#?].*$/, "").replace(/\/+$/, "");
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(norm));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
 }
@@ -90,8 +133,11 @@ export async function evidenceFingerprint(url: string): Promise<string> {
 export const RETRACTION_RE = /\b(retracts?|retracted|cancell?ed|cancels|scrapped|false report|withdrawn|withdraws)\b/i;
 
 export function verify(observations: Array<Pick<Observation, "source_domain" | "source_type" | "negation" | "attributes" | "category">>): Verification {
+  // Independent = distinct publishers of ORIGINAL reporting. A wire release (press_release) is the
+  // company's own word; a syndicated copy is the same text again — neither is independent.
   const independent = [...new Set(observations.filter((o) => o.source_type === "news" || o.source_type === "other").map((o) => o.source_domain))];
-  const selfReported = observations.some((o) => o.source_type === "company_site");
+  const selfReported = observations.some((o) => o.source_type === "company_site" || o.source_type === "press_release");
+  const structured = observations.some((o) => o.source_type === "provider_structured" || o.source_type === "job_board");
   const contradictions: string[] = [];
   for (const o of observations) if (o.negation) contradictions.push(`${o.source_domain} says "${o.negation}"`);
   if (observations[0]?.category === "funding") {
@@ -112,6 +158,10 @@ export function verify(observations: Array<Pick<Observation, "source_domain" | "
   }
   if (selfReported) {
     return { level: "self_reported", independent_sources: n, sources, contradictions, retracted, column_status: "self_reported", confidence: n ? "high" : "medium" };
+  }
+  if (structured && n === 0) {
+    // A live posting from a structured provider: the vacancy exists — nothing more is claimed.
+    return { level: "provider_structured", independent_sources: 0, sources, contradictions, retracted, column_status: "provider_verified", confidence: "medium" };
   }
   return { level: "single_source", independent_sources: n, sources, contradictions, retracted, column_status: "unverified", confidence: "low" };
 }

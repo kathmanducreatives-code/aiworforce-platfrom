@@ -36,6 +36,8 @@ export function containsContactData(v: unknown): boolean {
 
 const EVIDENCE_CATEGORY: Record<LisaSignal["category"], string> = {
   funding: "funding_signal", hiring: "job_signal", expansion: "expansion_signal", product_launch: "launch_signal",
+  // Existing vocabulary (signal_events CHECK): leadership and technology are go-to-market signals.
+  leadership_change: "gtm_signal", technology: "gtm_signal",
 };
 
 /** Which signal_events.origin a LISA pass writes under (existing vocabulary). */
@@ -96,12 +98,26 @@ export async function recordArgs(s: LisaSignal): Promise<{ p_workspace_id: strin
   };
 }
 
-export type RpcClient = { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }> };
+export type RpcClient = {
+  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: unknown }>;
+  // deno-lint-ignore no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  from?: (t: string) => any;
+};
 
 /** The production store: one RPC per event. A refusal is a failure, never a success. */
 export function rpcSignalStore(db: RpcClient): SignalStore {
   return {
     async record(s: LisaSignal): Promise<StoreOutcome> {
+      // An event stored under the PREVIOUS key format keeps receiving evidence (verify.ts
+      // legacyDedupeKey): the new identity never forks it into a second canonical event.
+      if (s.legacy_dedupe_key && s.legacy_dedupe_key !== s.dedupe_key && db.from) {
+        try {
+          const { data } = await db.from("signal_events").select("id, dedupe_key")
+            .eq("workspace_id", s.workspace_id).eq("dedupe_key", s.legacy_dedupe_key).limit(1);
+          if (Array.isArray(data) && data.length) s = { ...s, dedupe_key: s.legacy_dedupe_key };
+        } catch { /* the lookup is a compatibility aid; the new key is still correct */ }
+      }
       const args = await recordArgs(s);
       // Text-bearing values only: fingerprints are hex and may hold long digit runs.
       if (containsContactData(args.p_event.normalized_value) || containsContactData(args.p_evidence.map((e) => e.normalized_value))) {
