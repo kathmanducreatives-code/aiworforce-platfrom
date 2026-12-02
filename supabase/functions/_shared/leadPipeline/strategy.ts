@@ -484,7 +484,8 @@ export interface StrategyPlan {
   status: "ready" | "blocked";
   blockedReason: string | null;
   strategy: DiscoveryStrategyId | null;
-  selectedBy: "user" | "model" | "deterministic" | null;
+  /** `request`: the user's own words named the provider ("LeadOcean only"), read from the hashed contract. */
+  selectedBy: "user" | "request" | "model" | "deterministic" | null;
   rationale: string[];
   steps: StrategyStep[];
   limitations: Limitation[];

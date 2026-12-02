@@ -182,3 +182,18 @@ Deno.test("'Do not execute it yet' is a run instruction, never a company exclusi
     assertEquals(explicitCues(q).filter((c) => c.kind === "exclusion").map((c) => c.object), [object], q);
   }
 });
+
+// ── An explicit provider restriction (finding D, 2026-12-03) ──
+import { providerOnlyCue } from "../../../supabase/functions/_shared/missionContract/semanticClasses.ts";
+
+Deno.test("'LeadOcean only' is read from the user's words; ambiguous or absent → no restriction", () => {
+  const p = (q: string) => providerOnlyCue(q)?.provider ?? null;
+  assertEquals(p("Prepare a discovery plan using LeadOcean only. Do not execute it yet."), "leadocean");
+  assertEquals(p("Only use LeadOcean for this search."), "leadocean");
+  assertEquals(p("Use Lead Ocean alone, no Apify."), "leadocean", "a negated other provider agrees with the restriction");
+  assertEquals(p("Run it exclusively with Apify."), "apify");
+  assertEquals(p("LeadOcean only for contacts, Apify for job postings."), null, "another provider named positively is ambiguous");
+  assertEquals(p("Use LeadOcean or Apify."), null);
+  assertEquals(p("Find 5 US manufacturers."), null);
+  assertEquals(providerOnlyCue("…plan using LeadOcean only.")?.span, "LeadOcean only");
+});

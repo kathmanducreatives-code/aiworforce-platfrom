@@ -20,7 +20,7 @@
 //
 // Pure: no I/O.
 
-import { brainReferenceOnly, OPERATION_APPLIED_BY, type PipelineOperation } from "./semanticClasses.ts";
+import { brainReferenceOnly, OPERATION_APPLIED_BY, type PipelineOperation, providerOnlyCue, type ProviderOnly } from "./semanticClasses.ts";
 
 export const MISSION_CONTRACT_VERSION = "mission-contract-v1" as const;
 
@@ -179,6 +179,12 @@ export interface MissionContract {
   mergedDuplicates?: MergedDuplicate[];
   /** Pipeline operations the user asked for (dedupe, skip known records). Absent when none. */
   operations?: ContractOperation[];
+  /**
+   * The one discovery provider the user restricted the mission to, in their words ("LeadOcean only").
+   * Hashed: it is part of what is approved, so the strategy it selects is bound to the plan hash and the
+   * approval. Absent when the request names none (or is ambiguous), so every other contract keeps its hash.
+   */
+  providerConstraint?: { provider: ProviderOnly; span: string };
   authorizedActions: AuthorizedAction[];
   /** Spending ceilings, set when a plan is approved (null = not yet bounded). */
   budget: { maxApifyUsd: number; maxLeadoceanRecords: number } | null;
@@ -260,6 +266,11 @@ export function contractProblems(c: MissionContract): ContractProblem[] {
       // The exclusion kind (#249) must be enforced as REQUIRED; same words need only be executed.
       if (!r || !isExecutable(r) || (m.kind !== "same_words" && r.necessity !== "required")) p("merged_duplicate", id, `merged duplicate "${m.span}" names no enforced required requirement`);
     }
+  }
+  // A provider restriction must be the one the user's own words state, exactly.
+  if (c.providerConstraint) {
+    const cue = providerOnlyCue(c.objective);
+    if (!cue || cue.provider !== c.providerConstraint.provider || cue.span !== c.providerConstraint.span) p("provider_constraint", null, `provider restriction "${c.providerConstraint.span}" is not what the request states`);
   }
   // An operation must quote the request and be one the pipeline actually performs.
   for (const o of c.operations ?? []) {
