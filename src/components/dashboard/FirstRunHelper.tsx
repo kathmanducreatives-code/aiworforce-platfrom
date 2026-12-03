@@ -109,7 +109,7 @@ export default function FirstRunHelper() {
     });
     try {
       const ok = await sendAgentCommand(cmd.text, {
-        success: `${wf.title} sent to ${AGENT_BY_ID[wf.primaryAgent]?.name || 'Pilot'} — review and start it in the chat`,
+        success: `${wf.title} sent to ${AGENT_BY_ID[wf.primaryAgent]?.name || 'Orion'} — review and start it in the chat`,
         action_source: cmd.action_source,
         metadata: cmd.metadata,
       });
@@ -120,7 +120,7 @@ export default function FirstRunHelper() {
   };
 
   const askPilot = () => {
-    window.dispatchEvent(new CustomEvent('chat:prefill', { detail: { text: `Pilot, help me get started with my ${firstMove.workflowName} workflow.` } }));
+    window.dispatchEvent(new CustomEvent('chat:prefill', { detail: { text: `Orion, help me get started with my ${firstMove.workflowName} workflow.` } }));
   };
 
   if (loading) return null;
@@ -149,7 +149,7 @@ export default function FirstRunHelper() {
             Start with your first AI workflow.
           </h3>
           <p className="mt-1.5 text-[14px] text-neutral-300 leading-relaxed max-w-2xl">
-            Based on your Company Brain, Pilot recommends this first workflow to create useful activity and populate your Workbench.
+            Based on your Company Brain, Orion recommends this first workflow to create useful activity and populate your Workbench.
           </p>
 
           <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl bg-neutral-900/50 rounded-xl p-4 border border-white/[0.04]">
@@ -222,7 +222,7 @@ export default function FirstRunHelper() {
               onClick={askPilot}
               className="h-9 px-3 rounded-lg border border-white/[0.06] hover:border-emerald-500/30 hover:bg-white/[0.03] text-[12.5px] text-neutral-300 flex items-center justify-center gap-1.5 transition-colors"
             >
-              <MessageSquare className="h-3.5 w-3.5" /> Ask Pilot
+              <MessageSquare className="h-3.5 w-3.5" /> Ask Orion
             </button>
             <button
               type="button"

@@ -212,12 +212,15 @@ Deno.test("the pure layer stays pure: no app aliases, no network, no React", () 
 // every card the live visual state, and the card shows the agent's exact
 // portrait. The state drives the attention dot and status (next test).
 Deno.test("the dashboard hands cards the live visual state, and the card shows the agent's exact portrait", () => {
-  const dash = read("src/pages/Dashboard.tsx");
-  assert(/useAgentVisualStates\(workspaceId\)/.test(dash));
-  assert(/visual=\{visualStates\[visualAgentKey\(id\)!\]\}/.test(dash));
-  const card = read("src/components/dashboard/WorkforceAgentCard.tsx");
-  assert(/<AgentCardPortrait stage id=\{profile\?\.id \?\? agent\.id\}[^>]*src=\{profile\?\.avatar\}/.test(card),
-    "the card renders the public profile's portrait");
+  // Premium dashboard (2026-12-03): the grid renders the canonical roster; each card reads its own
+  // live state by public id and the registry's portrait — never a legacy slug's.
+  const data = read("src/components/dashboard/v2/usePremiumDashboardData.ts");
+  assert(/useAgentVisualStates\(workspaceId\)/.test(data));
+  const grid = read("src/components/dashboard/v2/WorkforceGrid.tsx");
+  assert(/PUBLIC_AGENT_LIST\.map\(\(agent\)/.test(grid));
+  assert(/const state = data\.visual\[agent\.id as VisualAgentKey\]/.test(grid));
+  assert(/src=\{agent\.portrait \?\? agent\.avatar\}/.test(grid), "the card renders the public profile's portrait");
+  assert(/statusWordOf\(state\)/.test(grid), "the status word rests on the live state, not on counts");
 });
 
 Deno.test("the card's attention dot and announced status rest on the visual state, not on counts", () => {

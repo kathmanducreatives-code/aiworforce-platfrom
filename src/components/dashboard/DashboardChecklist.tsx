@@ -180,7 +180,7 @@ export default function DashboardChecklist() {
       {
         id: 4,
         label: 'Enrich companies',
-        description: 'Hawk audits websites to gather customization angles.',
+        description: 'Atlas audits websites to gather customization angles.',
         checked: t4Checked,
         blocked: t4Blocked || !isFirecrawlReady,
         blockedReason: !isFirecrawlReady ? 'Setup needed: Firecrawl' : undefined,
@@ -191,7 +191,7 @@ export default function DashboardChecklist() {
       {
         id: 5,
         label: 'Draft or export outreach',
-        description: 'Penn prepares drafts or exports results as CSV.',
+        description: 'Lyra prepares drafts or exports results as CSV.',
         checked: t5Checked,
         blocked: t5Blocked,
         icon: FileDown,

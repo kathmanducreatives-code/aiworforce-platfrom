@@ -74,7 +74,7 @@ const MainLayout = ({ children }: MainLayoutProps) => {
 
         <main
           className={`min-h-screen overflow-auto transition-[margin] [transition-duration:240ms] [transition-timing-function:cubic-bezier(0.32,0.72,0,1)] relative z-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
-            isMobile ? 'ml-0 pt-[72px]' : isSidebarCollapsed ? 'ml-[68px]' : 'ml-[260px]'
+            isMobile ? 'ml-0 pt-[72px]' : isSidebarCollapsed ? 'ml-[68px]' : 'ml-[240px]'
           }`}
         >
           {/* Top Command Bar */}

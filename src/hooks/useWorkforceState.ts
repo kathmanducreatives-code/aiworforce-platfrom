@@ -95,7 +95,7 @@ export function useWorkforceState(workspaceId: string | null) {
         statusText: outreachDrafts > 0 ? 'Waiting for approval' : 'Ready to draft',
         todayOutput: `${outreachDrafts} draft${outreachDrafts === 1 ? '' : 's'} ready`,
         context: 'Nothing is sent without your approval.',
-        nextAction: { label: outreachDrafts > 0 ? 'Review drafts' : 'Ask Mira to draft', route: '/awaiting-you' },
+        nextAction: { label: outreachDrafts > 0 ? 'Review drafts' : 'Ask Lyra to draft', route: '/awaiting-you' },
         badgeCount: outreachDrafts,
       },
       hawk: {
@@ -132,21 +132,21 @@ export function useWorkforceState(workspaceId: string | null) {
         time: fmt((s as any).created_at),
         at: s.created_at ?? null,
         agentId: 'scout' as AgentId,
-        text: `Lyra found "${(s as any).title ?? 'a new signal'}"`,
+        text: `Lisa found "${(s as any).title ?? 'a new signal'}"`,
       })),
       ...drafts.slice(0, 2).map((d, i) => ({
         id: `draft-${(d as any).id ?? i}`,
         time: fmt((d as any).created_at),
         at: d.created_at ?? null,
         agentId: 'penn' as AgentId,
-        text: `Mira prepared a ${(d as any).channel ?? 'outreach'} draft`,
+        text: `Lyra prepared a ${(d as any).channel ?? 'outreach'} draft`,
       })),
       ...approvals.slice(0, 2).map((a) => ({
         id: `apr-${a.id}`,
         time: fmt(a.created_at),
         at: a.created_at ?? null,
         agentId: 'pilot' as AgentId,
-        text: `Pilot queued "${a.title}" for your approval`,
+        text: `Orion queued "${a.title}" for your approval`,
       })),
     ]
       // Newest first across every source, so the timeline reads as one story.

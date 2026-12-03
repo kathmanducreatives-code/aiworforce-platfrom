@@ -73,7 +73,7 @@ function Section({ title, items, empty, onNavigate }: {
   );
 }
 
-function BriefBody({ brief, onNavigate }: { brief: ExecutiveBrief; onNavigate: (r: string) => void }) {
+export function BriefBody({ brief, onNavigate }: { brief: ExecutiveBrief; onNavigate: (r: string) => void }) {
   return (
     <>
       <p className="orion-summary">{brief.summary}</p>

@@ -64,9 +64,23 @@ interface Props {
   placeholder?: string;
   autoFocus?: boolean;
   openOnFocus?: boolean;
+  /**
+   * Take part in the app-wide command delivery (`chat:send`, `chat:prefill`, the
+   * buffered command bus, prepared drafts). Exactly ONE composer may — the chat
+   * workspace's. A second, page-embedded composer (the dashboard's) passes false,
+   * or every page/card command would be submitted twice and the bus handler would
+   * move to whichever composer mounted last.
+   */
+  listen?: boolean;
+  /** Suggestions to offer instead of the generic, clock-based ones (e.g. from the Company Brain). */
+  suggestions?: readonly string[];
+  /** Page-embedded form: suggestions sit under the composer as chips, always visible while it is empty. */
+  embedded?: boolean;
+  /** Pre-fill THIS composer (not the app-wide draft bus). A new nonce re-applies the same text. */
+  draft?: { text: string; nonce: number } | null;
 }
 
-export default function ChatComposerPro({ restrictDepartment, placeholder, autoFocus, openOnFocus }: Props) {
+export default function ChatComposerPro({ restrictDepartment, placeholder, autoFocus, openOnFocus, listen = true, suggestions: suggestionsOverride, embedded = false, draft }: Props) {
   const navigate = useNavigate();
   const { workspaceId } = useWorkspace();
   const { agents } = useAgents(workspaceId);
@@ -118,12 +132,23 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     if (autoFocus) taRef.current?.focus();
   }, [autoFocus]);
 
+  useEffect(() => {
+    if (!draft) return;
+    setValue(draft.text);
+    requestAnimationFrame(() => {
+      const el = taRef.current;
+      el?.focus();
+      el?.setSelectionRange(draft.text.length, draft.text.length);
+    });
+  }, [draft]);
+
   // Stable ref to the latest submit() so window listeners never go stale
   // (and StrictMode double-mount can't drop/duplicate dispatched sends).
   const submitRef = useRef<(text: string, opts?: Parameters<typeof submit>[1]) => void>(() => {});
 
   // External prefill (from EmptyState rows)
   useEffect(() => {
+    if (!listen) return;
     const onPrefill = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (typeof detail !== 'string') return;
@@ -171,7 +196,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
       window.removeEventListener('chat:send', onSend);
       unsubscribe();
     };
-  }, []);
+  }, [listen]);
 
   const detectPopup = (text: string, caret: number) => {
     const upTo = text.slice(0, caret);
@@ -369,6 +394,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   };
 
   const suggestions = useMemo(() => {
+    if (suggestionsOverride && suggestionsOverride.length) return [...suggestionsOverride];
     const hour = new Date().getHours();
     if (pendingApprovalCount > 0) {
       return [
@@ -389,7 +415,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
       "Follow up with cold leads",
       "Write a post about our latest win",
     ];
-  }, [pendingApprovalCount]);
+  }, [pendingApprovalCount, suggestionsOverride]);
 
   const contextLabel =
     view.kind === 'channel' ? `# ${view.dept}` :
@@ -404,7 +430,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   return (
     <div className="relative w-full">
       {/* Quick suggestions (plain text, middle dot) */}
-      {showSuggestions && !value && (
+      {!embedded && showSuggestions && !value && (
         <div className="hidden sm:block absolute bottom-full left-0 right-0 mb-3 px-1 pointer-events-auto">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[#6e7681]">
             {suggestions.map((s, i) => (
@@ -547,6 +573,21 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
           </button>
         </div>
       </div>
+
+      {embedded && !value && suggestions.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2" aria-label="Suggested requests">
+          {suggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => { setValue(s); requestAnimationFrame(() => { const el = taRef.current; el?.focus(); el?.setSelectionRange(s.length, s.length); }); }}
+              className="h-8 max-w-full truncate rounded-full border border-[var(--ag-border,#2B2E35)] px-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)] transition-colors hover:border-[var(--ag-border-strong,#3A3E47)] hover:text-[var(--ag-text,#ECEDEF)]"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

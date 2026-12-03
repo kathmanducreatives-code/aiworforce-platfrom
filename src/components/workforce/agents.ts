@@ -1,18 +1,17 @@
 /**
  * Workforce module registry — legacy IDs preserved for the workforce dock
  * typing (Record<AgentId, AgentState> is used across useWorkforceState and
- * the dock components). Display names / roles / blurbs are the PUBLIC
- * identities from `@/config/agentRegistry`.
+ * the dock components). Display names / roles / blurbs MIRROR the canonical
+ * public identities in `@/config/agentRegistry` (LEGACY_TO_PUBLIC):
  *
- * Public mapping applied here:
- *   pilot  → Pilot
- *   scout  → Lyra
- *   aria   → Atlas (qualification)
- *   hawk   → Atlas (research) — kept as a lookup entry but excluded from
- *                                AGENT_ORDER so the dock doesn't render two
- *                                Atlas cards.
- *   penn   → Mira
- *   scribe → Orion
+ *   pilot  → Orion (Executive Intelligence)
+ *   scout  → Atlas (sourcing)      aria → Atlas (qualification)
+ *   hawk   → Atlas (research)      — excluded from AGENT_ORDER (one Atlas card)
+ *   penn   → Lyra (outreach drafts) scribe → Lyra (content)
+ *
+ * Lisa (signals) has no legacy slug, so she is not representable here; the
+ * dashboard renders the canonical roster from the registry instead.
+ * tests/frontend/premiumDashboardModel.test.ts pins these names to the registry.
  */
 
 export type AgentId = 'pilot' | 'scout' | 'aria' | 'penn' | 'hawk' | 'scribe';
@@ -40,53 +39,53 @@ export interface AgentMeta {
 export const AGENTS: Record<AgentId, AgentMeta> = {
   pilot: {
     id: 'pilot',
-    name: 'Pilot',
-    role: 'AI Workforce Coordinator',
-    accent: 'emerald',
-    initial: 'P',
-    blurb: "Coordinates Agentory's specialists and presents their work for founder review.",
+    name: 'Orion',
+    role: 'Executive Intelligence',
+    accent: 'purple',
+    initial: 'O',
+    blurb: 'Briefs you on what matters most across signals, leads, drafts and approvals, and coordinates the team.',
   },
   scout: {
     id: 'scout',
-    name: 'Lyra',
-    role: 'AI Signal Scout',
-    accent: 'blue',
-    initial: 'N',
-    blurb: 'Finds companies showing meaningful signs they may be ready to buy.',
+    name: 'Atlas',
+    role: 'Sales & Lead Intelligence',
+    accent: 'amber',
+    initial: 'A',
+    blurb: 'Finds and researches companies that match your Company Brain.',
   },
   aria: {
     id: 'aria',
     name: 'Atlas',
-    role: 'AI Account Analyst',
+    role: 'Sales & Lead Intelligence',
     accent: 'amber',
     initial: 'A',
     blurb: 'Researches accounts, qualifies them, and ranks the strongest opportunities.',
   },
   penn: {
     id: 'penn',
-    name: 'Mira',
-    role: 'AI Message Strategist',
+    name: 'Lyra',
+    role: 'Content & Marketing',
     accent: 'emerald',
-    initial: 'M',
-    blurb: 'Turns research into clear, relevant outreach prepared for founder approval.',
+    initial: 'L',
+    blurb: 'Turns research into outreach drafts prepared for your approval.',
   },
   hawk: {
     // Publicly represented by Atlas — kept as an internal alias so historical
     // lookups (agent_slug='hawk') still resolve to the Atlas presentation.
     id: 'hawk',
     name: 'Atlas',
-    role: 'AI Account Analyst',
+    role: 'Sales & Lead Intelligence',
     accent: 'amber',
     initial: 'A',
     blurb: 'Researches accounts, qualifies them, and ranks the strongest opportunities.',
   },
   scribe: {
     id: 'scribe',
-    name: 'Orion',
-    role: 'Executive Intelligence',
-    accent: 'purple',
-    initial: 'O',
-    blurb: 'Briefs you on what matters most across signals, leads, drafts and approvals — with the evidence.',
+    name: 'Lyra',
+    role: 'Content & Marketing',
+    accent: 'emerald',
+    initial: 'L',
+    blurb: 'Writes posts and drafts in your brand voice, citing approved evidence.',
   },
 };
 
