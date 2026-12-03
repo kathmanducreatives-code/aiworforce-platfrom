@@ -4,7 +4,7 @@
 Project `jekgwafobrzamoupehnn` (Brain TEST). Production and `launch/hardening` are not involved.
 This document supersedes the deployment section of `COORDINATED_DEPLOY_ATLAS_EXCLUSIONS_2026-12-03.md` (whose browser checklist still applies; §4 below is the short form).
 
-**Final code commit: `f6104d94` (updated 2026-12-03; was `49df27c1`).** It adds the ATLAS card fix `26802c74`. The branch tip after it adds docs only.
+**Final code commit: `44f59b53` (updated 2026-12-03; previously `f6104d94`, before that `49df27c1`).** It adds the ATLAS card fix `26802c74` and the same-request dependency fix. The branch tip after it adds docs only.
 
 ## 1. Contents
 
@@ -20,10 +20,13 @@ This document supersedes the deployment section of `COORDINATED_DEPLOY_ATLAS_EXC
 | `49df27c1` | Finding D: Q1i, proving no fallback |
 | `26802c74` (ATLAS) | Mission card: the planning-only note sits above the discovery panel it points to; the closed panel reads "Open the discovery plan" instead of a fixed "Apify / LeadOcean"; `providerOnlyCue` reads pasted Unicode hyphens in "LeadOcean‑only" |
 | `f6104d94` | Merge of `26802c74` (no conflicts) |
+| `44f59b53` | **Same-request dependency**: the hosted diagnostic (`part2` → prior_result "companies found in part1", `referent_unresolved`, `no_prior_results`) is now `depends_on: [part1]`; research of what the same request sources is a qualification stage of the discovery. Genuine back-references, the provider restriction and the spend gates are unchanged |
 
 All merges were normal merges, with no conflicts and no history rewrite.
 
 ## 2. Verification
+
+On `44f59b53`: edge functions **10,583 / 0** (8 new tests in `sameRequestDependency.test.ts`; each fix reverted alone fails 6 or 3 of them), frontend Deno **873 / 0**, `deno check` clean on the three changed files. Bundles `f6104d94` → `44f59b53`: only `pilot-chat` changes. Deploy set unchanged.
 
 On `f6104d94`: edge functions **10,575 / 0**, frontend Deno **873 / 0**, node .cjs **13 / 0**, tsc 23 = baseline, `npm run build` OK. Bundles `49df27c1` → `f6104d94`: the only change is one line of `providerOnlyCue`, in `pilot-chat`, `lead-pipeline`, `orchestrate`, `run-agent`. The deploy set is unchanged (`orchestrate` and `run-agent` are not managed by `deploy-fn`; see §3).
 
@@ -86,7 +89,7 @@ No migration, secret or data change.
 
 Stop the running app, then:
 ```bash
-cd ~/agentory-brain-test && git fetch origin && git checkout --detach f6104d94d4f21332f5fefe61b253eb1f31ca343f && git log -1 --format='%H %s' && npm ci
+cd ~/agentory-brain-test && git fetch origin && git checkout --detach 44f59b53d85f26d0eb57e84ca51171f74cfddd78 && git log -1 --format='%H %s' && npm ci
 ```
 **Read-only preflight:**
 ```bash
@@ -99,7 +102,7 @@ Expect READY and passed. Note the `execution credits: b808bdab-…=N` line.
 
 **Deploy (after approval).** Add `company-brain-memory` to the command if you take the optional one:
 ```bash
-cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref f6104d94d4f21332f5fefe61b253eb1f31ca343f --confirm jekgwafobrzamoupehnn pilot-chat lead-pipeline
+cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref 44f59b53d85f26d0eb57e84ca51171f74cfddd78 --confirm jekgwafobrzamoupehnn pilot-chat lead-pipeline
 ```
 **Postflight:** repeat both preflight commands, with the same results. Then:
 ```bash
@@ -124,6 +127,8 @@ Then put the frontend back on `7a2648cb` (`git checkout --detach 7a2648cb… && 
    - "Find 5 US manufacturing companies matching our Company Brain. Prepare the discovery plan first." → the ATLAS mission card, not a draft.
    - "… Prepare a discovery plan using LeadOcean only. Do not execute it yet." → the card shows "LeadOcean only · chosen from your request", Apify $0, Consumer retail (workspace rule) and Crypto (approved memory) excluded, and approval required. Do not approve.
    - Choosing Apify on that card is refused.
+   - **The long prompt, in a NEW conversation:** "Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare the discovery plan first." → the ATLAS mission card, not "I don't have an earlier result to point back to". Then `scripts/test-project/brain-test/compare-routing-turns.sql`: the turn's `route` is `lead_mission`, `references` is empty, no `no_prior_results`.
+   - **History still asks:** in a new conversation, "Research these companies for hiring activity." → "I don't have an earlier result to point back to — which company do you mean?".
 3. **Premium UI:** check the agent selector routing, card and approval buttons, composer, and the LISA, ORION and LYRA cards.
 4. **LISA plan labelling:** a Northwind LISA plan is labelled as needing the LISA key and allowlist, not "fixture mode".
 
@@ -161,7 +166,7 @@ Close-out and emergency stop: §Close-out of the pilot doc.
 - the account's own allowance, through the free **Verify** call in step 3, which reads `GET /v1/usage`.
 
 1. **Terms flag.** This re-runs the guarded ATLAS installer, which backs up first, applies only missing migrations, and refuses if Apify or Apollo keys or LISA schedules exist. A LISA Firecrawl key does **not** block it.
-   - It re-deploys `lead-pipeline` and `provider-connections` **from the checked-out commit**, so run it from `f6104d94`, after §4:
+   - It re-deploys `lead-pipeline` and `provider-connections` **from the checked-out commit**, so run it from `44f59b53`, after §4:
 ```bash
 cd ~/agentory-brain-test && scripts/test-env/brain-test atlas-v5 --discovery-workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --synthetic-workspace 88def1a7-a9b8-4445-9ea1-f42aece359bb --execute --confirm jekgwafobrzamoupehnn --leadocean-terms-confirmed
 ```
