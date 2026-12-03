@@ -20,7 +20,7 @@
 //
 // Pure: no I/O.
 
-import { brainReferenceOnly, OPERATION_APPLIED_BY, type PipelineOperation, providerOnlyCue, type ProviderOnly } from "./semanticClasses.ts";
+import { brainReferenceOnly, executionInstructionOnly, OPERATION_APPLIED_BY, type PipelineOperation, providerConstraintOnly, providerOnlyCue, type ProviderOnly } from "./semanticClasses.ts";
 
 export const MISSION_CONTRACT_VERSION = "mission-contract-v1" as const;
 
@@ -127,9 +127,13 @@ export interface MergedDuplicate {
    *   signal proves (a job posted in the last 30 days shows the company is operating).
    * `brain_reference`: the user's words only refer to the Company Brain ("matching our Company
    *   Brain"); lead-pipeline applies the Brain, and asks when it adds no requirement.
+   * `provider_constraint`: the words only restrict the data provider ("LeadOcean-only"); the contract's
+   *   `providerConstraint` (the same provider, read from the request) is what enforces it.
+   * `execution_instruction`: the words only say whether to run ("Planning only", "do not execute it
+   *   yet"); planning runs nothing and a run needs the signed approval.
    * Absent on the original kind, so every existing contract hash is unchanged.
    */
-  kind?: "same_words" | "count" | "implied" | "brain_reference";
+  kind?: "same_words" | "count" | "implied" | "brain_reference" | "provider_constraint" | "execution_instruction";
   /** The user's words the duplicate quoted. */
   span: string;
   /** The executable REQUIRED requirement(s) that enforce exactly those words. */
@@ -254,6 +258,14 @@ export function contractProblems(c: MissionContract): ContractProblem[] {
   for (const m of c.mergedDuplicates ?? []) {
     if (m.kind === "count") {
       if (!m.span?.trim() || (m.coveredBy?.length ?? 0) > 0 || c.deliverable.count === null) p("merged_duplicate", null, `merged count item "${m.span}" needs a stated count and names no requirement`);
+      continue;
+    }
+    if (m.kind === "provider_constraint") {
+      if (!c.providerConstraint || !providerConstraintOnly(m.span, c.providerConstraint.provider) || (m.coveredBy?.length ?? 0) > 0) p("merged_duplicate", null, `merged provider restriction "${m.span}" must match the contract's provider restriction and name no requirement`);
+      continue;
+    }
+    if (m.kind === "execution_instruction") {
+      if (!executionInstructionOnly(m.span) || (m.coveredBy?.length ?? 0) > 0) p("merged_duplicate", null, `merged run instruction "${m.span}" must only say whether to run and name no requirement`);
       continue;
     }
     if (m.kind === "brain_reference") {

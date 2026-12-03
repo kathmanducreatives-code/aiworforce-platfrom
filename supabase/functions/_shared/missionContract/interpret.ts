@@ -24,7 +24,7 @@
 
 import { AUDIENCE_PERMIT_RE, AUDIENCE_REQUIRE_RE, audienceDescriptor, audienceIntent } from "../missionCriteria.ts";
 import { coverageQuestions, explicitCues, redundantUnsupported, spanAlreadyEnforced } from "./coverage.ts";
-import { brainReferenceOnly, providerOnlyCue, type CompanyStatus, meaningUnits, OPERATION_APPLIED_BY, operationsOnly, type PipelineOperation } from "./semanticClasses.ts";
+import { brainReferenceOnly, executionInstructionOnly, providerConstraintOnly, providerOnlyCue, type CompanyStatus, meaningUnits, OPERATION_APPLIED_BY, operationsOnly, type PipelineOperation } from "./semanticClasses.ts";
 
 const AUDIENCE_NEGATION_RE = /\b(?:exclude[sd]?|excluding|no|not|non|without|except|avoid|never|other\s+than)\b/i;
 import { DEFAULT_SIGNAL_WINDOWS, type CanonicalSignalKind } from "../signalKinds.ts";
@@ -117,6 +117,9 @@ export const CONTRACT_INSTRUCTION = [
   "'active B2B companies' is a business model (B2B, in industries) AND a company status (active, in company_status).",
   "How the results are produced is an operation, never a requirement: 'no duplicates', 'exclude duplicates',",
   "'not companies already in my CRM' go in operations. 'unsupported' is ONLY for a property of a company the vocabulary cannot express.",
+  // Hosted acceptance 2026-12-03: "LeadOcean-only" and "Planning only" were filed as unsupported.
+  "Which data provider to use ('LeadOcean only') and whether to run ('planning only', 'do not execute it yet') are instructions,",
+  "not properties of a company: never put them in unsupported.",
 ].join(" ");
 
 export interface ContractProposalV4 {
@@ -348,12 +351,27 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
   for (const o of p.operations ?? []) if (quotedInQuery(o.span) && o.operation in OPERATION_APPLIED_BY) addOperation(o.span, o.operation);
   for (const st of p.company_status ?? []) if (quotedInQuery(st.span)) resolveStatus(st.span, st.status, st.necessity === "preferred" ? "preferred" : "required");
   const countWordsAll = p.deliverable.count !== null ? [String(p.deliverable.count), p.deliverable.count_span ?? ""].join(" ") : null;
+  const queryProvider = providerOnlyCue(query);
   for (const x of u.unsupported) {
     // A REFERENCE TO THE COMPANY BRAIN IS NOT A REQUIREMENT (hosted acceptance V6, 2026-12-02):
     // "matching our Company Brain" asks for what lead-pipeline already does — apply the Brain
     // (contractModeDeps.ts), which asks instead when the Brain adds nothing. Recorded, never dropped.
     if (brainReferenceOnly(x.span)) {
       mergedDuplicates.push({ kind: "brain_reference", span: x.span, coveredBy: [], reason: "refers to your Company Brain, which this plan applies" });
+      continue;
+    }
+    // A PROVIDER RESTRICTION OR A RUN INSTRUCTION IS NOT A COMPANY PROPERTY (hosted acceptance
+    // 2026-12-03, lead-pipeline v5: "LeadOcean-only" and "Planning only" were filed here and refused
+    // the plan). The provider restriction is the contract's `providerConstraint`, read from the
+    // request itself — reclassified only when the request states that one provider unambiguously,
+    // so ambiguous provider words stay blocking. A run instruction asks for what already holds:
+    // planning runs nothing, and a run needs the signed approval. Both are recorded, never dropped.
+    if (queryProvider && providerConstraintOnly(x.span, queryProvider.provider)) {
+      mergedDuplicates.push({ kind: "provider_constraint", span: x.span, coveredBy: [], reason: `a provider restriction, not a company property: discovery uses ${queryProvider.provider} only` });
+      continue;
+    }
+    if (executionInstructionOnly(x.span)) {
+      mergedDuplicates.push({ kind: "execution_instruction", span: x.span, coveredBy: [], reason: "an instruction about running, not a company property: nothing runs until you approve the plan" });
       continue;
     }
     // EVERY WORD EXPLAINED, OR NOTHING CHANGES: the item's meaning units (audience, status,

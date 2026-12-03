@@ -8,7 +8,7 @@
 // fixture was hand-written with `unsupported: []` — it never saw how the model actually files
 // these words. Every proposal below is shaped like a real model reading, misfilings included.
 
-import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals, assertFalse } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { contractFromProposal, type ContractProposalV4 } from "../../../supabase/functions/_shared/missionContract/interpret.ts";
 import { approvability, contractProblems } from "../../../supabase/functions/_shared/missionContract/contract.ts";
 import { compileContract } from "../../../supabase/functions/_shared/missionContract/compile.ts";
@@ -206,4 +206,18 @@ Deno.test("'LeadOcean-only' with a hyphen, including pasted Unicode hyphens, is 
   assertEquals(p("Create a LeadOcean‐only discovery plan for 5 companies."), "leadocean", "hyphen U+2010");
   assertEquals(p("We use LeadOcean — only five companies this time."), null, "an em dash is punctuation, not 'only'");
   assertEquals(p("A LeadOcean-only or Apify plan."), null, "still ambiguous with another provider named");
+});
+
+// ── Provider restriction / run instruction vs company property (hosted acceptance 2026-12-03) ──
+import { executionInstructionOnly, providerConstraintOnly } from "../../../supabase/functions/_shared/missionContract/semanticClasses.ts";
+
+Deno.test("a provider restriction is reclassified only when every word is the restriction or its framing", () => {
+  for (const s of ["LeadOcean-only", "LeadOcean only", "LeadOcean‑only", "LeadOcean-only discovery plan", "using LeadOcean only", "Only use LeadOcean."]) assert(providerConstraintOnly(s, "leadocean"), s);
+  for (const s of ["LeadOcean only for companies with a CFO", "LeadOcean only for companies", "LeadOcean-only fintechs"]) assertFalse(providerConstraintOnly(s, "leadocean"), s);
+  assertFalse(providerConstraintOnly("Apify only", "leadocean"), "another provider than the request's");
+});
+
+Deno.test("a run instruction is reclassified only when it says nothing about companies", () => {
+  for (const s of ["Planning only", "Planning only.", "plan only", "Do not execute it yet", "don't run anything", "no execution", "Prepare the discovery plan first", "not executed yet"]) assert(executionInstructionOnly(s), s);
+  for (const s of ["Do not include public companies", "not crypto", "do not contact retailers", "only planning companies", "no start-ups", "planning software companies"]) assertFalse(executionInstructionOnly(s), s);
 });
