@@ -41,6 +41,7 @@
 import type { RequestPart, RequestV1 } from "./requestV1.ts";
 import { orionAnswersCompoundRead } from "./departmentRouting.ts";
 import { planRead } from "./readSurface.ts";
+import { researchOfSourcedResults } from "./projectToLeadMission.ts";
 
 export const ORION_INTELLIGENCE_VERSION = "orion-intelligence-v1" as const;
 
@@ -335,8 +336,10 @@ export function orionRoute(understood: RequestV1, message: string, o: { evidence
   // started"); nothing runs without the owner's signed approval. Only when the user asks for a plan, and every
   // paid part is sourcing or monitoring: "…explain what is disabled. Do not execute anything." stays ORION's.
   const paidParts = request.parts.filter((p) => PAID.has(p.objective));
+  // Research of what THIS request sources (`depends_on` a source part) is a qualification stage of that
+  // discovery, planned and approved with it (projectToLeadMission.researchOfSourcedResults).
   const asksForPlanOnly = PLAN_REQUEST_RE.test(message) && !EXPLAIN_LIMITS_RE.test(message) &&
-    paidParts.every((p) => p.objective === "source" || p.objective === "monitor");
+    paidParts.every((p) => p.objective === "source" || p.objective === "monitor" || researchOfSourcedResults(p, request));
   if (paidParts.length && !paidParts.every((p) => p.objective === "monitor") && !asksForPlanOnly && NO_EXECUTION_RE.test(message)) {
     return { request: asConverse(request), reroute: "held_records", reasons: ["no_execution_requested"], draft: null };
   }

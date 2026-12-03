@@ -779,3 +779,61 @@ Deno.test("Q3c. genuine unsupported company requirements still refuse; ambiguous
   assertEquals(c.plan, undefined, JSON.stringify(c.body).slice(0, 300));
   assert(["not_approvable", "needs_clarification"].includes(String((c.body as { status?: string }).status)), JSON.stringify(c.body).slice(0, 300));
 });
+
+// ── COMBINED ACCEPTANCE (integration of f9ce0e3e on 44f59b53, 2026-12-03) ────────────────────────
+// The owner's LONG wording, with every instruction phrase misfiled the way the hosted model files them
+// (Q3a covered the short wording; Q1d only the Brain phrase). Each spelling of the provider/run words.
+const ownerMisfiled = (provider: string, run: string) => {
+  const r = northwindReading();
+  (r.understanding as { unsupported: { span: string; why: string }[] }).unsupported = [
+    { span: "matching our Company Brain", why: "no field for the company's own targeting profile" },
+    { span: provider, why: "no field for the data provider" },
+    { span: run, why: "no field for planning without execution" },
+  ];
+  return r;
+};
+
+Deno.test("Q4a. long wording, all instruction phrases misfiled: plan ready, LeadOcean only, Apify 0, hiring/expansion preferred, crypto + consumer retail excluded, approval required, nothing called", async () => {
+  for (const [prov, runWords] of [["using LeadOcean only", "Do not execute it yet"], ["LeadOcean only", "Do not execute it yet."], ["discovery plan using LeadOcean only", "do not execute it yet"]]) {
+    const h = harness(ownerMisfiled(prov, runWords), { memory: [memory("Crypto")] });
+    const { r, body, plan: p, contract } = await plan(h, OWNER_ASK, { max_leadocean_records: 10, ...AUTO });
+    assertEquals(r.status, 200, `${prov} / ${runWords}: ${JSON.stringify(body).slice(0, 400)}`);
+    assertEquals([p!.status, p!.strategy, (p as unknown as { selectedBy: string }).selectedBy, p!.estimate.apifyUsd], ["ready", "leadocean_only", "request", 0]);
+    assertFalse(contract!.requirements.some((x) => x.dimension === "unsupported"), `${prov}: no "Not checked" item`);
+    assertEquals((contract!.mergedDuplicates ?? []).map((m) => m.kind).filter(Boolean).sort(), ["brain_reference", "execution_instruction", "provider_constraint"], `${prov}: all recorded`);
+    const ids = reqIds(contract);
+    assert(ids.some((i) => /exclusion:industry:consumer_retail/.test(i)), `profile exclusion: ${ids}`);
+    const lbl = (((body.provenance ?? {}) as { entries?: { group: string; label: string; necessity: string }[] }).entries ?? []).map((e) => `${e.group}|${e.necessity}|${e.label}`);
+    assert(lbl.some((l) => /crypto/i.test(l)), `memory exclusion: ${JSON.stringify(lbl)}`);
+    assert(lbl.filter((l) => /hiring|expansion/i.test(l)).every((l) => !/\|mandatory\|/.test(l)), "preferences stay preferences");
+    assert(typeof body.approval_token === "string", "a signed approval is required to run");
+    assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0]);
+  }
+});
+
+Deno.test("Q4b. Brain TEST today (LeadOcean not connected, Apify enabled): BOTH wordings are blocked solely by provider availability — no semantic refusal, no fallback, nothing to approve", async () => {
+  const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
+  for (const [ask, reading] of [[OWNER_ASK, ownerMisfiled("using LeadOcean only", "Do not execute it yet")], [HOSTED_SHORT_ASK, hostedShortReading()]] as const) {
+    const h = harness(reading, { memory: [memory("Crypto")], env });
+    (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("must not call Apify")); };
+    const { body, plan: p } = await plan(h, ask, { max_leadocean_records: 10, max_apify_usd: 5, ...AUTO });
+    assertEquals([p?.status, p?.strategy ?? null], ["blocked", null], `${ask.slice(0, 30)}: ${JSON.stringify(body).slice(0, 400)}`);
+    assert(/^the requested strategy leadocean_only cannot run: leadocean/.test(String(p?.blockedReason)), String(p?.blockedReason));
+    assertFalse(/not_approvable|Not checked|no approved tool can check/i.test(JSON.stringify(body)), "no semantic refusal");
+    assertEquals(body.approval_token ?? null, null);
+    assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
+  }
+});
+
+Deno.test("Q4c. a genuine unsupported MANDATORY requirement in the long wording still refuses, alongside the reclassified instructions", async () => {
+  const ask = OWNER_ASK.replace("with 10–200 employees", "with 10–200 employees that are owned by their founders");
+  const r = ownerMisfiled("using LeadOcean only", "Do not execute it yet");
+  (r.understanding as { unsupported: { span: string; why: string }[] }).unsupported.push({ span: "owned by their founders", why: "no ownership field" });
+  const h = harness(r, { memory: [memory("Crypto")] });
+  const a = await plan(h, ask, { max_leadocean_records: 10, ...AUTO });
+  assertEquals((a.body as { status?: string }).status, "not_approvable", JSON.stringify(a.body).slice(0, 300));
+  const reasons = ((a.body as { reasons?: string[] }).reasons ?? []).join(" | ");
+  assert(/owned by their founders/.test(reasons), reasons);
+  assertFalse(/LeadOcean only|execute|Company Brain/.test(reasons), `only the genuine requirement refuses: ${reasons}`);
+  assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
+});

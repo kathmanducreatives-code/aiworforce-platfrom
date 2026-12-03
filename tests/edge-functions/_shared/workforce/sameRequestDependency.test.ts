@@ -153,3 +153,41 @@ Deno.test("the identity guard still holds: research with no name and no same-req
   assertEquals(onRead.label, "blocked");
   assertEquals(onRead.route!.reason, "lead_projection_refused:research_without_identity");
 });
+
+// ── COMBINED ACCEPTANCE (with ATLAS f9ce0e3e): both previously failing hosted prompts, verbatim ──
+const OWNER_LONG = "@ATLAS Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare a discovery plan using LeadOcean only. Do not execute it yet.";
+const OWNER_SHORT = "Create a LeadOcean-only discovery plan for 5 US manufacturing companies with 10–200 employees. Planning only.";
+
+Deno.test("both hosted prompts reach the ATLAS mission card in a NEW conversation: no previous-result question, the restriction intact, nothing approved", async () => {
+  const readings: [string, Part[]][] = [
+    [OWNER_LONG, HOSTED_READINGS["source+research"]],
+    [OWNER_LONG, HOSTED_READINGS["source+compose"]],
+    [OWNER_LONG, [part("part1", "source", "company", { count: 5 })]],
+    [OWNER_SHORT, [part("part1", "source", "company", { count: 5 })]],
+    [OWNER_SHORT, [part("part1", "source", "company", { count: 5 }), part("part2", "compose", "content", { shape: "artifact", refs: SAME() })]],
+    [OWNER_SHORT, [part("p1", "compose", "content", { shape: "artifact" })]],
+  ];
+  for (const [u, parts] of readings) {
+    const r = await finalRoute(u, parts);
+    const tag = `${u.slice(0, 20)} / ${parts.map((p) => p.objective).join("+")}`;
+    assertEquals(r.label, "lead_mission", `${tag}: ${r.t.ask?.question ?? r.route?.reason}`);
+    assertFalse(r.t.resolution.failures.some((f) => f.reason === "no_prior_results"), tag);
+    assertEquals(providerOnlyCue(u)?.provider, "leadocean", `${tag}: the restriction is read from the words`);
+    assertEquals(r.request.authority.may_spend, false, tag);
+  }
+});
+
+Deno.test("the plan-only exception widens ONLY for research of same-request results: other paid work under 'do not execute' is still ORION's answer", async () => {
+  // Research of a NAMED company, "do not run it": held, never a plan.
+  const named = await finalRoute("Prepare a plan to research Acme Robotics for hiring. Do not execute it yet.",
+    [part("p1", "research", "company", { refs: [{ kind: "named", value: "Acme Robotics", cardinality: "one" }] })]);
+  assertEquals([named.label, named.t.orion.reroute], ["converse", "held_records"]);
+  // Research that names part1 but part1 is NOT a source: no exception.
+  const onRead = await finalRoute("Prepare a plan: show my accounts, then research the ones found in part1. Do not execute it yet.",
+    [part("part1", "read", "company", { shape: "answer" }), part("part2", "research", "company", { refs: SAME() })]);
+  assertEquals(onRead.t.orion.reroute, "held_records");
+  // Asking what is disabled stays ORION's explanation, whatever the reading.
+  const limits = await finalRoute("Find 5 manufacturers and check them for hiring, but explain what is disabled first. Do not execute anything.",
+    HOSTED_READINGS["source+research"]);
+  assert(limits.t.orion.reroute !== null, `ORION explains: ${limits.label}`);
+});
