@@ -837,3 +837,57 @@ Deno.test("Q4c. a genuine unsupported MANDATORY requirement in the long wording 
   assertFalse(/LeadOcean only|execute|Company Brain/.test(reasons), `only the genuine requirement refuses: ${reasons}`);
   assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
 });
+
+// ── HOSTED ACCEPTANCE 2026-12-03, after f9ce0e3e (lead-pipeline v6): the LONG prompt ─────────────
+// Control: HOSTED_SHORT_ASK passes hosted (LeadOcean-only plan, blocked only because LeadOcean is
+// disabled). The long prompt failed: the live reading quoted only the NOUN "Company Brain" as an
+// unsupported item, and brainReferenceOnly accepted only the whole linked phrase ("matching our
+// Company Brain"), so it became a REQUIRED "Not checked" requirement.
+const hostedLongReading = (unsupported: { span: string; why: string }[] = [{ span: "Company Brain", why: "no field for the company's own targeting profile" }]) => {
+  const r = northwindReading();
+  (r.understanding as { unsupported: { span: string; why: string }[] }).unsupported = unsupported;
+  return r;
+};
+const LONG_ASKS = [OWNER_ASK, NORTHWIND_ASK];
+
+Deno.test("Q5a. hosted long reading: the bare noun 'Company Brain' is the Brain reference the plan applies — no 'Not checked' item; 10–200 employees stays REQUIRED", async () => {
+  const h = harness(hostedLongReading(), { memory: [memory("Crypto")] });
+  const { r, body, plan: p, contract } = await plan(h, OWNER_ASK, { max_leadocean_records: 10, ...AUTO });
+  assertEquals(r.status, 200, JSON.stringify(body).slice(0, 500));
+  assertEquals([p!.status, p!.strategy, p!.estimate.apifyUsd], ["ready", "leadocean_only", 0]);
+  assertFalse(contract!.requirements.some((x) => x.dimension === "unsupported"), JSON.stringify(contract!.requirements.map((x) => x.id)));
+  assertEquals((contract!.mergedDuplicates ?? []).filter((m) => m.kind === "brain_reference").map((m) => m.span), ["Company Brain"], "recorded, never dropped");
+  const size = contract!.requirements.filter((x) => x.dimension === "company_size");
+  assertEquals(size.map((x) => [x.necessity, x.origin.source]), [["required", "user_explicit"]], `the request's 10–200 is mandatory and the user's: ${JSON.stringify(size)}`);
+  const lbl = (((body.provenance ?? {}) as { entries?: { group: string; necessity: string; label: string }[] }).entries ?? []).map((e) => `${e.group}|${e.necessity}|${e.label}`);
+  assert(lbl.some((l) => /^request\|mandatory\|.*(size|employee)/i.test(l)), `size listed as mandatory from the request: ${JSON.stringify(lbl)}`);
+  assert(lbl.filter((l) => /hiring|expansion/i.test(l)).every((l) => !/\|mandatory\|/.test(l)), `hiring/expansion stay preferences: ${JSON.stringify(lbl)}`);
+  assert(lbl.some((l) => /crypto/i.test(l) && /brain_memory|brain_default/.test(l)), JSON.stringify(lbl));
+  assert(typeof body.approval_token === "string");
+  assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0]);
+});
+
+Deno.test("Q5b. both long wordings, LeadOcean unavailable: blocked only because LeadOcean cannot run (same as the short control)", async () => {
+  for (const q of LONG_ASKS) {
+    const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
+    const h = harness(hostedLongReading([{ span: "Company Brain", why: "x" }, { span: "our Company Brain", why: "x" }]), { memory: [memory("Crypto")], env });
+    (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("no Apify")); };
+    const extra = q === OWNER_ASK ? AUTO : { strategy: "leadocean_only", allow_review_only: true };
+    const { body, plan: p } = await plan(h, q, { max_leadocean_records: 10, max_apify_usd: 5, ...extra });
+    assertEquals(p?.status, "blocked", `${q}: ${JSON.stringify(body).slice(0, 400)}`);
+    assert(/leadocean_only cannot run: leadocean/.test(String(p?.blockedReason)), String(p?.blockedReason));
+    assertFalse(/Not checked|no approved tool can check/i.test(JSON.stringify(body)), q);
+    assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
+  }
+});
+
+Deno.test("Q5c. a bare Brain noun is a reference only when the request links it ('matching our Company Brain'); otherwise, or with any other word, it still refuses", async () => {
+  // No link in the request: "Company Brain" is not explained away.
+  const q = "Find 5 US manufacturing companies with 10–200 employees and a Company Brain.";
+  const a = await plan(harness(hostedLongReading()), q, { max_leadocean_records: 10 });
+  assertEquals((a.body as { status?: string }).status, "not_approvable", JSON.stringify(a.body).slice(0, 300));
+  // Linked in the request, but the item adds a company property: still blocking.
+  const owned = OWNER_ASK.replace("matching our Company Brain", "matching our Company Brain owned by their founders");
+  const b = await plan(harness(hostedLongReading([{ span: "Company Brain owned by their founders", why: "x" }])), owned, { max_leadocean_records: 10, ...AUTO });
+  assertEquals((b.body as { status?: string }).status, "not_approvable", JSON.stringify(b.body).slice(0, 300));
+});

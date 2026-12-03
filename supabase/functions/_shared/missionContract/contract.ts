@@ -269,7 +269,7 @@ export function contractProblems(c: MissionContract): ContractProblem[] {
       continue;
     }
     if (m.kind === "brain_reference") {
-      if (!brainReferenceOnly(m.span) || (m.coveredBy?.length ?? 0) > 0) p("merged_duplicate", null, `merged Brain reference "${m.span}" must only refer to the Company Brain and name no requirement`);
+      if (!brainReferenceOnly(m.span, c.objective) || (m.coveredBy?.length ?? 0) > 0) p("merged_duplicate", null, `merged Brain reference "${m.span}" must only refer to the Company Brain and name no requirement`);
       continue;
     }
     if (!m.span?.trim() || !m.coveredBy?.length) p("merged_duplicate", null, "a merged duplicate must quote the request and name what enforces it");
