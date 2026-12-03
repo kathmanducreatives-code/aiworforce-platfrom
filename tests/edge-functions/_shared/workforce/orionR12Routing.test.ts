@@ -345,3 +345,32 @@ Deno.test("finding A guard: research and monitoring parts are never rewritten; a
   assertEquals(sourcingPlanStage(req([part("monitor", "signal"), part("compose", "content", { id: "p2" })]), "Prepare a monitoring plan."), null);
   assertEquals(sourcingPlanStage(req([part("source", "company"), part("compose", "content", { id: "p2" })]), "Find 5 companies and prepare a plan."), null);
 });
+
+// Owner's acceptance wordings for finding A (2026-12-03), verbatim, plus the ATLAS handoff's suggested test.
+const OWNER_A: [string, Part[][], string][] = [
+  ["Find 5 manufacturing companies. Prepare the discovery plan first.", [plan()], "lead_mission"],
+  ["Find 5 companies. Prepare a discovery plan using LeadOcean only. Do not execute it yet.", [plan(), [part("source", "company", { shape: "records", count: 5 })]], "lead_mission"],
+  ["Create a sourcing plan, but don't run it.", [[part("compose", "content", { shape: "artifact" })], plan(null)], "lead_mission"],
+  ["Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees, preferably showing expansion or hiring activity. Prepare the discovery plan first.",
+    [[part("source", "company", { shape: "records", count: 5 }), part("compose", "company", { shape: "artifact", id: "p2" })]], "lead_mission"],
+];
+for (const [utterance, readings, expected] of OWNER_A) {
+  for (const parts of readings) {
+    Deno.test(`finding A (owner): "${utterance.slice(0, 50)}…" [${parts.map((p) => p.objective).join(",")}] → ${expected}`, async () => {
+      const { label, r } = await finalRoute(utterance, parts);
+      assertFalse(!!r.draft);
+      assertEquals(label, expected);
+    });
+  }
+}
+
+Deno.test("finding A (owner): research-only execution restrictions are unchanged", async () => {
+  for (const utterance of ["Research 10 competitors and prepare a plan. Do not run it.", "Research 10 competitors. Prepare a discovery plan, but do not run it."]) {
+    for (const parts of [[part("research", "company", { shape: "records", count: 10 })],
+      [part("research", "company", { shape: "records", count: 10 }), part("compose", "content", { shape: "artifact", id: "p2" })]]) {
+      const { label, r } = await finalRoute(utterance, parts);
+      assertFalse(r.reasons.includes("plan_is_a_sourcing_stage"), utterance);
+      assertFalse(label === "lead_mission", `${utterance} [${parts.map((p) => p.objective)}] → ${label}`);
+    }
+  }
+});
