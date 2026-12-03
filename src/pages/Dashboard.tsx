@@ -25,8 +25,8 @@ const DISPLAY_AGENT: Partial<Record<ActivityItem['agent'], ActivityItem['agent']
 /**
  * THE DASHBOARD — a business-intelligence command center.
  *
- *   A header · B command composer · C KPIs · D ORION · E actions | approvals
- *   F workforce · G activity | H growth
+ *   First viewport: A header · F the four agents (large portraits) · B the workforce composer
+ *   Below the fold: C KPIs · D ORION · E actions | approvals · G activity | H growth
  *
  * Every section reads the workspace's own records through the hooks the rest of
  * the app uses; nothing is sample data, nothing here starts work on its own.
@@ -62,8 +62,15 @@ const Dashboard = () => {
 
   return (
     <div className="pd ag-ws ag-emerald-canvas">
+      {/* One slow emerald light behind the whole page; it stays in view while you scroll. */}
+      <div className="pd__aura" aria-hidden><div className="pd__aura-view"><i /><i /></div></div>
       <div className="pd__grid" data-tour="dashboard-main">
+        {/* ── First viewport: who works for you, and the one place to ask them ── */}
         <DashboardHeader data={data} />
+
+        <WorkforceGrid data={data} activity={activity} />
+
+        <div id="pd-composer"><DashboardComposer data={data} draft={draft} /></div>
 
         {(showFirstRun || (!data.brainLoading && !data.brainReady)) && (
           <div>
@@ -81,7 +88,8 @@ const Dashboard = () => {
           </div>
         )}
 
-        <div id="pd-composer"><DashboardComposer data={data} draft={draft} /></div>
+        {/* ── Below the fold: business intelligence ── */}
+        <div className="pd-section-label"><h2 className="pd-eyebrow">Business intelligence</h2></div>
 
         <KpiCards data={data} />
 
@@ -92,8 +100,6 @@ const Dashboard = () => {
 
         {/* Onboarding helpers keep their own visibility rules (each renders nothing once done or dismissed). */}
         <div className="pd-helpers empty:hidden"><FirstRunHelper /><DashboardChecklist /><MemoryReviewStrip workspaceId={workspaceId} /></div>
-
-        <WorkforceGrid data={data} activity={activity} />
 
         <ActivityCard items={activity} state={activityFeed.state} live={activityFeed.live} onRetry={activityFeed.retry} now={data.now} />
         <GrowthCard data={data} />

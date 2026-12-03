@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { PUBLIC_AGENT_LIST, type PublicAgentId } from '@/config/agentRegistry';
@@ -14,7 +13,7 @@ interface Metric { label: string; value: string }
 interface Primary { label: string; route?: string; chat?: boolean }
 
 /**
- * F. The AI workforce, compact. Identity — portrait, name, role — comes ONLY
+ * The AI workforce — the first thing on the page: four large cinematic portraits. Identity — portrait, name, role — comes ONLY
  * from the canonical registry (PUBLIC_AGENT_LIST: Orion, Atlas, Lisa, Lyra), so a
  * card can no longer pair one agent's portrait with another's name. Availability
  * is the live visual state (tasks, approvals, plans), not a count of outputs.
@@ -58,11 +57,12 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
   const talk = (id: PublicAgentId) => { chat.setView({ kind: 'agent', slug: id }); chat.open(); };
 
   return (
-    <>
-      <div className="pd-card__head pd-full" style={{ marginBottom: -4 }}>
-        <div><h2 className="pd-card-title">AI workforce</h2><p className="pd-meta">Four specialists sharing one Company Brain</p></div>
+    <section className="pd-workforce" aria-label="AI workforce">
+      <div className="pd-workforce__head">
+        <p className="pd-meta">Four specialists sharing one Company Brain</p>
         <button type="button" className="pd-link" onClick={() => navigate('/agents')}>All agents <ArrowRight size={13} aria-hidden /></button>
       </div>
+      <div className="pd-workforce__grid">
       {PUBLIC_AGENT_LIST.map((agent) => {
         const state = data.visual[agent.id as VisualAgentKey];
         const base = state?.base ?? 'idle';
@@ -70,35 +70,35 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
         const metrics = metricsFor(agent.id);
         const primary = primaryFor(agent.id);
         return (
-          <article key={agent.id} className="pd-agent ag-emerald-glass ag-emerald-glass--portrait ag-emerald-glass--interactive pd-span-agent" style={{ '--agent-accent': agent.accentHex } as CSSProperties} aria-label={`${agent.name}, ${agent.title}`}>
-            <div className="pd-agent__top">
-              <div className="pd-agent__portrait">
-                <img src={agent.portrait ?? agent.avatar} alt="" loading="lazy" decoding="async" style={agent.imageCrop?.objectPosition ? { objectPosition: agent.imageCrop.objectPosition } : undefined} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="pd-agent__name">
-                  <h3 className="pd-card-title truncate">{agent.name}</h3>
-                  {data.visualReady
-                    ? <span className="pd-chip" data-tone={BASE_TONE[base] ?? 'neutral'} title={state?.reason}><i aria-hidden />{statusWordOf(state)}</span>
-                    : <span className="pd-skel" style={{ width: 52, height: 18 }} aria-hidden />}
-                </div>
-                <p className="pd-meta mt-0.5 truncate">{agent.title}</p>
-                <p className="pd-agent__recent" title={recent ? `${recent.action}${recent.detail ? ` — ${recent.detail}` : ''}` : undefined}>
-                  {recent ? <>{recent.action}{recent.detail ? ` — ${recent.detail}` : ''} · {formatAgo(recent.at, data.now)}</> : 'No recent activity recorded.'}
-                </p>
-              </div>
+          <article key={agent.id} className="pd-agent ag-emerald-glass ag-emerald-glass--interactive" aria-label={`${agent.name}, ${agent.title}`}>
+            {/* Cinematic portrait: the registry's own image fills the card; text sits on a dark floor. */}
+            <div className="pd-agent__portrait" aria-hidden>
+              <img src={agent.portrait ?? agent.avatar} alt="" decoding="async" fetchPriority="high" style={agent.imageCrop?.objectPosition ? { objectPosition: agent.imageCrop.objectPosition } : undefined} />
             </div>
-            <div className="pd-agent__foot">
-              {metrics.length > 0
-                ? <dl className="pd-agent__metrics">{metrics.map((m) => <div key={m.label}><dt className="sr-only">{m.label}</dt><dd><b className="pd-num">{m.value}</b> <span>{m.label}</span></dd></div>)}</dl>
-                : <span className="pd-meta">No data yet</span>}
-              <button type="button" className="pd-link shrink-0" onClick={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}>
-                {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
-              </button>
+            <div className="pd-agent__status">
+              {data.visualReady
+                ? <span className="pd-chip" data-tone={BASE_TONE[base] ?? 'neutral'} title={state?.reason}><i aria-hidden />{statusWordOf(state)}</span>
+                : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
+            </div>
+            <div className="pd-agent__body">
+              <h3 className="pd-agent__name">{agent.name}</h3>
+              <p className="pd-agent__role">{agent.title}</p>
+              <p className="pd-agent__recent" title={recent ? `${recent.action}${recent.detail ? ` — ${recent.detail}` : ''}` : undefined}>
+                {recent ? <>{recent.action}{recent.detail ? ` — ${recent.detail}` : ''} · {formatAgo(recent.at, data.now)}</> : 'No recent activity recorded.'}
+              </p>
+              <div className="pd-agent__foot">
+                {metrics.length > 0
+                  ? <dl className="pd-agent__metrics">{metrics.map((m) => <div key={m.label}><dt className="sr-only">{m.label}</dt><dd><b className="pd-num">{m.value}</b> <span>{m.label}</span></dd></div>)}</dl>
+                  : <span className="pd-meta">No data yet</span>}
+                <button type="button" className="pd-agent__action shrink-0" onClick={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}>
+                  {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
+                </button>
+              </div>
             </div>
           </article>
         );
       })}
-    </>
+      </div>
+    </section>
   );
 }

@@ -33,11 +33,11 @@
 
   /* surface */
   --sb-bg: var(--ag-ws-sidebar, #0b0d0c);
-  --sb-edge: rgba(126, 203, 172, 0.08);
+  --sb-edge: rgba(255, 255, 255, 0.045);
   --sb-divider: rgba(255, 255, 255, 0.032);
 
   /* ink — inactive icons sit a step below inactive text, per the spec */
-  --sb-text: #9aa7a0;
+  --sb-text: #8e9491;
   --sb-text-hover: #dfe5e2;
   --sb-text-active: #f3f6f4;
   --sb-icon: #6d7671;
@@ -46,7 +46,7 @@
   /* accent */
   --sb-accent: var(--ag-accent, #75c8b1);
   --sb-surface-active: rgba(117, 200, 177, 0.08);
-  --sb-surface-hover: linear-gradient(90deg, rgba(117, 200, 177, 0.06), rgba(255, 255, 255, 0.015));
+  --sb-surface-hover: rgba(255, 255, 255, 0.035);
 
   /* motion */
   --sb-t-color: 140ms;
@@ -60,12 +60,8 @@
   flex-direction: column;
   width: var(--sb-w);
   height: 100vh;
-  background:
-    radial-gradient(ellipse 140% 30% at 0% 0%, rgba(24, 91, 65, 0.16), transparent 70%),
-    linear-gradient(180deg, rgba(11, 15, 13, 0.94), rgba(7, 10, 9, 0.97)),
-    var(--sb-bg);
+  background: var(--sb-bg);
   border-right: 1px solid var(--sb-edge);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.015);
   overflow: hidden;
   transition: width var(--sb-t-struct) var(--sb-ease);
 }
@@ -184,11 +180,11 @@
   padding: 0 var(--sb-row-pad-x);
   display: flex;
   align-items: center;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #74867c;
+  color: #5c6360;
   white-space: nowrap;
   overflow: hidden;
   transition:
@@ -245,7 +241,7 @@
 
 /* The one always-on emerald: the active row's icon. */
 .sb__row[data-active='true'] { color: var(--sb-text-active); }
-.sb__row[data-active='true'] .sb__icon { color: #7fe3bf; filter: drop-shadow(0 0 6px rgba(66, 214, 161, 0.45)); }
+.sb__row[data-active='true'] .sb__icon { color: #6ee7b7; filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.35)); }
 
 .sb__icon {
   position: relative;
@@ -338,15 +334,13 @@
   inset: 0;
   z-index: 0;
   border-radius: var(--sb-radius);
-  /* Illuminated, not filled: light enters at the rail and fades across tinted glass. */
   background:
-    linear-gradient(90deg, rgba(66, 214, 161, 0.14), rgba(66, 214, 161, 0.04) 55%, rgba(66, 214, 161, 0.015)),
+    linear-gradient(90deg, rgba(52, 211, 153, 0.11), rgba(52, 211, 153, 0.035) 55%, rgba(52, 211, 153, 0.02)),
     var(--sb-surface-active);
   box-shadow:
-    inset 0 0 0 1px rgba(117, 200, 177, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    inset 12px 0 20px -14px rgba(66, 214, 161, 0.45),
-    0 0 18px -8px rgba(40, 160, 115, 0.35);
+    inset 0 0 0 1px rgba(110, 231, 183, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 10px 0 18px -14px rgba(52, 211, 153, 0.35);
 }
 
 /* Aligned to the row, not the section: 20px of rail against a 40px row. */
@@ -359,7 +353,7 @@
   height: 20px;
   border-radius: 0 2px 2px 0;
   background: linear-gradient(180deg, #a7f3d0, var(--sb-accent));
-  box-shadow: 0 0 10px rgba(66, 214, 161, 0.6), 0 0 2px rgba(167, 243, 208, 0.85);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.55), 0 0 2px rgba(167, 243, 208, 0.8);
 }
 
 /* ── footer ──────────────────────────────────────────────────────────────── */

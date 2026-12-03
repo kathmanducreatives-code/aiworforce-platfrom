@@ -1,27 +1,32 @@
-# Premium emerald glass dashboard — visual refinement (2026-12-03)
+# Premium dashboard — neutral black, one emerald light (2026-12-03, final revision)
 
-Branch `feat/premium-emerald-dashboard` from `origin/claude/brain-v2-integration` @ `3ee8b130` (includes #283).
-Layout, data, routing and composer behaviour are unchanged; this is surfaces, light and type only.
+Branch `feat/premium-emerald-dashboard` (PR #285) on `claude/brain-v2-integration`.
+Data, routing, composer behaviour and every section's content are unchanged; this is order, surfaces, light and type.
 
-## Recovered from the pre-#283 system (still in the repo)
-| Source | What was taken |
-|---|---|
-| `components/layout/AmbientBackdrop.tsx` | near-black base, emerald radial light (rgba 16,185,129 at 6–12%), 48px grid at ~4–6% faded by a radial mask, blurred emerald pool |
-| `index.css` `--ag-material-reflection`, `--ag-sheen` | still top-left reflection, inner top highlight |
-| `components/dashboard/workforce-home.css` | gradient glass panels, top-edge light hairline, warmed edge + soft halo on hover, dark gradient floor under portrait names, illuminated pilot panel |
-| `components/nav/sidebar.css` | illuminated active row (light enters at the rail), glowing rail |
+## The first viewport
+1. Header — greeting, workspace, date, Company Brain and live-work status.
+2. **The four agents as large cinematic portraits** (Orion, Atlas, Lisa, Lyra — identity only from `PUBLIC_AGENT_LIST`,
+   the registry's 768px `*-cinematic.webp` portraits). Each card keeps its live status, latest activity, two real
+   metrics and its action (Ask Orion / Lead Library / Signals / Content).
+3. **The workforce composer** — the premium chat composer (`ChatComposerPro`, `listen={false}`), suggestions on one line.
 
-Why V2 looked flat: `.pd { background: var(--ag-ws-bg) }` painted an opaque layer over the room light, and every card was a solid `#131B17`.
+Card height is `clamp(320px, 100svh − 350px, 560px)`, so the composer stays in view from 1280×720 up to 1920×1080.
+On short windows (< 820px tall) the activity line gives way first; narrow cards put the action under the metrics.
 
-## Shared system — `src/styles/agentory-glass.css` (opt-in, prefixed `ag-emerald-*`)
-`.ag-emerald-canvas` page room · `.ag-emerald-glass` standard · `--elevated` · `--interactive` · `--exec` · `--composer` · `--portrait` ·
-`.ag-emerald-btn-glow` / `.ag-emerald-btn-glass` · `.ag-emerald-glass-icon`. Tokens `--ag-glass-*`.
-The prefix matters: the app already has a global `.ag-glass` (used by `ui/card.tsx`, Lead Library, Content); reusing that name
-would have restyled every card in the app. Nothing here applies to a page that does not opt in.
+## Below the fold — "Business intelligence"
+KPIs · ORION brief · recommended actions | approvals · onboarding helpers · activity | growth. Same components, same data.
 
-## Performance
-Static gradients only (no animated gradients, no parallax). `backdrop-filter` on two surfaces (composer, ORION) — down from
-16 while the name collided. Transitions 180ms; transforms and transitions off under `prefers-reduced-motion`.
+## Visual system — `src/styles/agentory-glass.css`
+- Vercel-inspired neutral black: `#000` page, `#ededed / #a1a1a1 / #8f8f8f` type, white hairline borders.
+- Transparent glass cards (`rgb(255 255 255 / .028)` fill, 1px hairline). **No per-card glows**: KPI corner lights,
+  portrait accent halos, hover halos and tinted surfaces are gone. Hover brightens the edge only.
+- **One moving emerald light** (`.pd__aura`): two soft radial fields drifting on 38s/52s loops behind the whole page,
+  sticky to the viewport while you scroll. Transform-only animation (compositor), static under `prefers-reduced-motion`.
+- Emerald otherwise appears only as the composer's send button, focus rings and data fills.
+- Backdrop blur on one surface (the composer). Sidebar and chat styles are back to the shared branch's neutral originals.
+- Class prefix stays `ag-emerald-*` (the app already has a global `.ag-glass` used by `ui/card.tsx`).
 
 ## Truthfulness kept
-Unreadable KPI sources show **Unavailable** (amber), never a number; out-of-date ORION brief keeps its warning and is not shown as current.
+Unreadable KPI sources show **Unavailable** (amber), never a number; an out-of-date ORION brief keeps its warning.
+
+Screenshots in `after/` come from the design harness (fictional scenes): `npm run dev:dashboard-design`.
