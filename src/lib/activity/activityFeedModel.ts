@@ -15,7 +15,7 @@
 //    (visualAgentKey) and the legacy title is never printed.
 // 3. ATTRIBUTION IS NEVER GUESSED from free text, with one documented
 //    exception: run-monitoring-scan writes `agent_name: "Signals Monitor"` and
-//    no agent id — that job IS Lyra's signal monitoring.
+//    no agent id — that job IS Lisa's signal monitoring.
 // 4. SIGNAL, NOT NOISE. Internal plumbing (tool_used, ai_provider_call,
 //    agent_started retries, provenance guards) is not activity. Repeats of the
 //    same thing close together collapse into one line with a count.
@@ -108,7 +108,7 @@ export interface ActivityItem {
   key: string;
   agent: VisualAgentKey;
   kind: ActivityKind;
-  /** "Lyra discovered a hiring signal" */
+  /** "Lisa discovered a hiring signal" */
   action: string;
   /** The entity: a company, a signal headline, what the person asked for. */
   detail: string | null;
@@ -295,7 +295,7 @@ export function fromActivity(row: ActivityRow, e: Enrichment): ActivityItem | nu
   }
 }
 
-/** signal_events types, as they read mid-sentence ("Lyra discovered a … signal"). */
+/** signal_events types, as they read mid-sentence ("Lisa discovered a … signal"). */
 const SIGNAL_PHRASE: Record<string, string> = {
   recent_funding: "funding", employee_growth: "headcount growth", sales_hiring: "sales hiring",
   revops_hiring: "RevOps hiring", growth_hiring: "growth hiring", new_revenue_leader: "new revenue leader",
@@ -314,8 +314,8 @@ export function fromSignal(row: SignalRow): ActivityItem | null {
   const v = (row.verification_status ?? "").toLowerCase();
   const verified = v.endsWith("verified") && !v.startsWith("un") && !v.includes("not");
   return {
-    key: `signal:${row.id}`, agent: "lyra", kind: "signal_discovered",
-    action: `Lyra discovered ${/^[aeiou]/i.test(label) ? "an" : "a"} ${label} signal`, detail: headline,
+    key: `signal:${row.id}`, agent: "lisa", kind: "signal_discovered",
+    action: `Lisa discovered ${/^[aeiou]/i.test(label) ? "an" : "a"} ${label} signal`, detail: headline,
     outcome: verified ? "Verified" : "Needs review", tone: verified ? "success" : "info",
     at: row.created_at, route: "/signals", count: 1,
   };
@@ -337,8 +337,8 @@ export function fromDraft(row: DraftRow): ActivityItem | null {
   const status = (row.status ?? "").toLowerCase();
   const waiting = /draft|pending|review|awaiting/.test(status) || !status;
   return {
-    key: `draft:${row.id}`, agent: "mira", kind: "draft_prepared",
-    action: `Mira prepared ${channel}`, detail: clip(str(row.subject)),
+    key: `draft:${row.id}`, agent: "lyra", kind: "draft_prepared",
+    action: `Lyra prepared ${channel}`, detail: clip(str(row.subject)),
     outcome: waiting ? "Waiting for your review" : sentence(codeAsWords(status)), tone: waiting ? "attention" : "success",
     at: row.created_at, route: "/awaiting-you", count: 1,
   };
@@ -402,7 +402,7 @@ export function buildActivityFeed(input: BuildInput): ActivityItem[] {
     const prev = out[out.length - 1];
     if (prev && groupKey(prev) === groupKey(item) && time(prev.at) - time(item.at) <= COLLAPSE_WINDOW_MS) {
       prev.count += item.count;
-      if (prev.kind === "signal_discovered") prev.action = `Lyra discovered ${prev.count} signals`;
+      if (prev.kind === "signal_discovered") prev.action = `Lisa discovered ${prev.count} signals`;
       continue;
     }
     out.push({ ...item });

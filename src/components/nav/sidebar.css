@@ -24,7 +24,7 @@
 .sb {
   /* geometry — these two are mirrored by MainLayout's margin and CommandDock's
      offset, so they are the sidebar's public contract. */
-  --sb-w: 260px;
+  --sb-w: 240px;
   --sb-w-collapsed: 68px;
   --sb-pad-x: 10px;
   --sb-row-pad-x: 14px;
@@ -32,7 +32,7 @@
   --sb-radius: 9px;
 
   /* surface */
-  --sb-bg: #050506;
+  --sb-bg: var(--ag-ws-sidebar, #0b0d0c);
   --sb-edge: rgba(255, 255, 255, 0.045);
   --sb-divider: rgba(255, 255, 255, 0.032);
 
@@ -44,8 +44,8 @@
   --sb-icon-hover: #c3cbc7;
 
   /* accent */
-  --sb-accent: #34d399;
-  --sb-surface-active: rgba(52, 211, 153, 0.06);
+  --sb-accent: var(--ag-accent, #75c8b1);
+  --sb-surface-active: rgba(117, 200, 177, 0.08);
   --sb-surface-hover: rgba(255, 255, 255, 0.035);
 
   /* motion */

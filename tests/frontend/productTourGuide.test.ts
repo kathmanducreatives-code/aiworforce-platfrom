@@ -145,7 +145,7 @@ Deno.test("no legacy ScreeningPilot or superseded feature terminology in the gui
 Deno.test("CTA says Continue when the user is already on the destination", () => {
   const dash = TOUR_STEPS.find((s) => s.id === "dashboard")!;
   assertEquals(ctaLabelFor(dash, "/dashboard"), "Continue");
-  assertEquals(ctaLabelFor(dash, "/workflows"), "Open Dashboard");
+  assertEquals(ctaLabelFor(dash, "/workflows"), "Open Overview");
   // The regression: "Open Dashboard" must never render while on /dashboard.
   for (const s of TOUR_STEPS) {
     assert(

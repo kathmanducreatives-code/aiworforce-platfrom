@@ -59,14 +59,14 @@ Deno.test("each supported event type maps to the right kind", () => {
   assertEquals(kinds([act({ event_type: "approved", agent_id: "agent-penn" })]), ["approved"]);
   assertEquals(kinds([act({ event_type: "plan_failed", body: "run_agent_kickoff failed" })]), ["execution_failed"]);
   assertEquals(kinds([act({ event_type: "onboarding_completed", body: "Acme" })]), ["setup_completed"]);
-  assertEquals(build({ signals: [sig({})] })[0].action, "Lyra discovered a sales hiring signal");
-  assertEquals(build({ drafts: [{ id: "d1", workspace_id: WS, channel: "linkedin_dm", subject: "Congrats on the round", status: "draft", created_at: t(0) }] })[0].action, "Mira prepared a LinkedIn message");
+  assertEquals(build({ signals: [sig({})] })[0].action, "Lisa discovered a sales hiring signal");
+  assertEquals(build({ drafts: [{ id: "d1", workspace_id: WS, channel: "linkedin_dm", subject: "Congrats on the round", status: "draft", created_at: t(0) }] })[0].action, "Lyra prepared a LinkedIn message");
   const sigAction = (signal_type: string) => build({ signals: [{ id: "s9", workspace_id: WS, signal_type, created_at: t(0), verification_status: "unverified", lifecycle_status: "active", title: "X", company: null }] })[0].action;
-  assertEquals(sigAction("revops_hiring"), "Lyra discovered a RevOps hiring signal");
-  assertEquals(sigAction("founder_pipeline_post"), "Lyra discovered a founder signal");
-  assertEquals(sigAction("some_new_type"), "Lyra discovered a some new type signal");
-  assertEquals(sigAction("outbound_initiative"), "Lyra discovered an outbound signal");
-  assertEquals(build({ drafts: [{ id: "d4", workspace_id: WS, channel: "email", subject: "Hi", status: "sent", created_at: t(0) }] })[0].action, "Mira prepared an email draft");
+  assertEquals(sigAction("revops_hiring"), "Lisa discovered a RevOps hiring signal");
+  assertEquals(sigAction("founder_pipeline_post"), "Lisa discovered a founder signal");
+  assertEquals(sigAction("some_new_type"), "Lisa discovered a some new type signal");
+  assertEquals(sigAction("outbound_initiative"), "Lisa discovered an outbound signal");
+  assertEquals(build({ drafts: [{ id: "d4", workspace_id: WS, channel: "email", subject: "Hi", status: "sent", created_at: t(0) }] })[0].action, "Lyra prepared an email draft");
   assertEquals(build({ drafts: [{ id: "d5", workspace_id: WS, channel: "email", subject: "Hi", status: "sent", created_at: t(0) }] })[0].outcome, "Sent");
 });
 
@@ -153,7 +153,7 @@ Deno.test("repeats close together collapse; far apart they stay separate", () =>
   const burst = [sig({ created_at: t(1) }), sig({ created_at: t(2), title: "Beta raised a Seed" }), sig({ created_at: t(3), title: "Gamma opened an SDR role" })];
   const [one] = build({ signals: burst });
   assertEquals(one.count, 3);
-  assertEquals(one.action, "Lyra discovered 3 signals");
+  assertEquals(one.action, "Lisa discovered 3 signals");
   assertEquals(one.detail, "Acme is hiring its first VP of Sales", "the newest speaks for the run");
   assertEquals(build({ signals: [sig({ created_at: t(1) }), sig({ created_at: t(200) })] }).length, 2);
 

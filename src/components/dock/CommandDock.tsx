@@ -144,7 +144,8 @@ export default function CommandDock({ sidebarCollapsed = false }: CommandDockPro
 
   const hasText = value.trim().length > 0;
 
-  if (hidden) return null;
+  // The dashboard embeds the composer in its own layout (no floating bar over its content).
+  if (hidden || location.pathname === '/dashboard') return null;
 
   // Department page: collapsed pill instead of the full centered dock.
   if (deptCollapsed) {
@@ -154,7 +155,7 @@ export default function CommandDock({ sidebarCollapsed = false }: CommandDockPro
           'fixed z-40 pointer-events-none transition-[left] [transition-duration:240ms] [transition-timing-function:cubic-bezier(0.32,0.72,0,1)]',
           // Signals recovery: bottom-LEFT of the content, never over the department rail's own composer
           // (the rail is the right 360–380px; the pill used to sit exactly on its Send button).
-          isMobile ? 'left-0 right-0 flex justify-center' : sidebarCollapsed ? 'left-[68px] right-4 flex justify-start pl-4' : 'left-[260px] right-4 flex justify-start pl-4',
+          isMobile ? 'left-0 right-0 flex justify-center' : sidebarCollapsed ? 'left-[68px] right-4 flex justify-start pl-4' : 'left-[240px] right-4 flex justify-start pl-4',
         )}
         style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}
         data-testid="dept-chat-pill"

@@ -29,6 +29,18 @@
   --ag-lyra: #d98aa3;
   --ag-radius-card: 14px;
   --ag-radius-bubble: 18px;
+  /* Workspace surfaces (premium dashboard, 2026-12-03): the same type, accent and specialist colours as
+     the chat, on Agentory's dark-green ground. Contrast on --ag-ws-surface #131B17: text 15.6:1,
+     text-2 6.7:1, text-3 4.8:1, accent 9.6:1. */
+  --ag-ws-bg: #0b100e;
+  --ag-ws-sidebar: #0b0d0c;
+  --ag-ws-surface: #131b17;
+  --ag-ws-elevated: #19241e;
+  --ag-ws-border: #293a31;
+  --ag-ws-border-soft: #1f2c25;
+  --ag-ws-text: #ecf1ee;
+  --ag-ws-text-2: #93a69b;
+  --ag-ws-text-3: #7a8c81;
   --ag-font: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ag-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -111,3 +123,38 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ── Workspace scope (.ag-ws) ───────────────────────────────────────────────
+ * A page that opts in gets the chat's type system on the green workspace ground. It re-points the
+ * chat tokens too, so a ChatComposerPro embedded in the page reads as part of it. Declared AFTER .ag-chat
+ * so `class="ag-chat ag-ws"` resolves to these surfaces. */
+.ag-ws {
+  --ag-bg: var(--ag-ws-bg);
+  --ag-surface: var(--ag-ws-surface);
+  --ag-composer: var(--ag-ws-elevated);
+  --ag-border: var(--ag-ws-border);
+  --ag-border-strong: #3a5145;
+  --ag-text: var(--ag-ws-text);
+  --ag-text-2: var(--ag-ws-text-2);
+  --ag-text-3: var(--ag-ws-text-3);
+  --background: 150 18% 5%;
+  --foreground: 146 12% 94%;
+  --card: 150 17% 9%;
+  --card-foreground: 146 12% 94%;
+  --popover: 148 18% 12%;
+  --popover-foreground: 146 12% 94%;
+  --muted: 148 18% 12%;
+  --muted-foreground: 146 9% 61%;
+  --border: 147 17% 19%;
+  --input: 147 17% 19%;
+  --ring: 163 44% 62%;
+  --primary: 163 44% 62%;
+  --primary-foreground: 150 18% 5%;
+  font-family: var(--ag-font);
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--ag-ws-text);
+}
+.ag-ws code, .ag-ws .font-mono, .ag-ws kbd { font-family: var(--ag-mono); }
