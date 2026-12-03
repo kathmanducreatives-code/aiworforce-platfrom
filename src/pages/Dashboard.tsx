@@ -61,14 +61,14 @@ const Dashboard = () => {
   }, [showFirstRun, location, navigate]);
 
   return (
-    <div className="pd ag-ws">
+    <div className="pd ag-ws ag-emerald-canvas">
       <div className="pd__grid" data-tour="dashboard-main">
         <DashboardHeader data={data} />
 
         {(showFirstRun || (!data.brainLoading && !data.brainReady)) && (
           <div>
             {showFirstRun && (
-              <div className="pd-card flex items-start gap-3 mb-4" role="status">
+              <div className="pd-card ag-emerald-glass ag-emerald-glass--elevated flex items-start gap-3 mb-4" role="status">
                 <Sparkles className="h-4 w-4 mt-0.5 shrink-0 text-[var(--ag-accent)]" aria-hidden />
                 <div className="flex-1 min-w-0">
                   <div className="pd-card-title">Welcome to your AI workforce.</div>
@@ -91,7 +91,7 @@ const Dashboard = () => {
         <ApprovalsCard data={data} />
 
         {/* Onboarding helpers keep their own visibility rules (each renders nothing once done or dismissed). */}
-        <div className="empty:hidden"><FirstRunHelper /><DashboardChecklist /><MemoryReviewStrip workspaceId={workspaceId} /></div>
+        <div className="pd-helpers empty:hidden"><FirstRunHelper /><DashboardChecklist /><MemoryReviewStrip workspaceId={workspaceId} /></div>
 
         <WorkforceGrid data={data} activity={activity} />
 

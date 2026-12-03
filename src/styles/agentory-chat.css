@@ -30,17 +30,17 @@
   --ag-radius-card: 14px;
   --ag-radius-bubble: 18px;
   /* Workspace surfaces (premium dashboard, 2026-12-03): the same type, accent and specialist colours as
-     the chat, on Agentory's dark-green ground. Contrast on --ag-ws-surface #131B17: text 15.6:1,
-     text-2 6.7:1, text-3 4.8:1, accent 9.6:1. */
-  --ag-ws-bg: #0b100e;
+     the chat, on Agentory's dark-green ground. Palette aligned with the emerald glass system (agentory-glass.css); secondary
+     text raised for contrast on glass: text-2 7.4:1, text-3 5.1:1. */
+  --ag-ws-bg: #080d0b;
   --ag-ws-sidebar: #0b0d0c;
-  --ag-ws-surface: #131b17;
-  --ag-ws-elevated: #19241e;
+  --ag-ws-surface: #14231c;
+  --ag-ws-elevated: #1c3026;
   --ag-ws-border: #293a31;
   --ag-ws-border-soft: #1f2c25;
-  --ag-ws-text: #ecf1ee;
-  --ag-ws-text-2: #93a69b;
-  --ag-ws-text-3: #7a8c81;
+  --ag-ws-text: #edf5f0;
+  --ag-ws-text-2: #a3b6ac;
+  --ag-ws-text-3: #82958a;
   --ag-font: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ag-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

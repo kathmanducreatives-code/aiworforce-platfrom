@@ -70,7 +70,7 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
         const metrics = metricsFor(agent.id);
         const primary = primaryFor(agent.id);
         return (
-          <article key={agent.id} className="pd-agent pd-span-agent" style={{ '--agent-accent': agent.accentHex } as CSSProperties} aria-label={`${agent.name}, ${agent.title}`}>
+          <article key={agent.id} className="pd-agent ag-emerald-glass ag-emerald-glass--portrait ag-emerald-glass--interactive pd-span-agent" style={{ '--agent-accent': agent.accentHex } as CSSProperties} aria-label={`${agent.name}, ${agent.title}`}>
             <div className="pd-agent__top">
               <div className="pd-agent__portrait">
                 <img src={agent.portrait ?? agent.avatar} alt="" loading="lazy" decoding="async" style={agent.imageCrop?.objectPosition ? { objectPosition: agent.imageCrop.objectPosition } : undefined} />

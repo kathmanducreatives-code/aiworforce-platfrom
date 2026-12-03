@@ -581,7 +581,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
               key={s}
               type="button"
               onClick={() => { setValue(s); requestAnimationFrame(() => { const el = taRef.current; el?.focus(); el?.setSelectionRange(s.length, s.length); }); }}
-              className="h-8 max-w-full truncate rounded-full border border-[var(--ag-border,#2B2E35)] px-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)] transition-colors hover:border-[var(--ag-border-strong,#3A3E47)] hover:text-[var(--ag-text,#ECEDEF)]"
+              className="ag-suggestion h-8 max-w-full truncate rounded-full border border-[var(--ag-border,#2B2E35)] px-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)] transition-colors hover:border-[var(--ag-border-strong,#3A3E47)] hover:text-[var(--ag-text,#ECEDEF)]"
             >
               {s}
             </button>
@@ -606,7 +606,7 @@ function AgentSelector({ value, onChange, replyingAs }: {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--ag-border,#2B2E35)] px-2.5 text-[12.5px] text-[var(--ag-text-2,#9298A3)] hover:text-[var(--ag-text,#ECEDEF)] hover:bg-white/[0.04] transition-colors"
+          className="ag-agent-selector inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--ag-border,#2B2E35)] px-2.5 text-[12.5px] text-[var(--ag-text-2,#9298A3)] hover:text-[var(--ag-text,#ECEDEF)] hover:bg-white/[0.04] transition-colors"
           aria-label={`Send to: ${current ? current.name : 'Auto'}`}
           data-testid="agent-selector"
         >
