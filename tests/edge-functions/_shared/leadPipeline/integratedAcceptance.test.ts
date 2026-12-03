@@ -712,3 +712,70 @@ Deno.test("Q1i. 'LeadOcean only' with LeadOcean unavailable and Apify enabled: h
   assertEquals(body.approval_token ?? null, null, "nothing to approve");
   assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
 });
+
+// ── HOSTED ACCEPTANCE 2026-12-03 (49df27c1, lead-pipeline v5, Northwind) ─────────────────────────
+// The hosted strategy_plan for this wording answered 422 not_approvable: "a required requirement no
+// approved tool can check: LeadOcean-only …; … Planning only …". lead-pipeline neither returns nor logs
+// the raw model reading; these readings reproduce it from that hosted response, which quotes the
+// model's two `understanding.unsupported` spans verbatim ("Not checked: <span>"). The provider
+// restriction and the run instruction were filed as company properties.
+const HOSTED_SHORT_ASK = "Create a LeadOcean-only discovery plan for 5 US manufacturing companies with 10–200 employees. Planning only.";
+const hostedShortReading = (unsupported: { span: string; why: string }[] = [
+  { span: "LeadOcean-only", why: "no field for the data provider to use" },
+  { span: "Planning only", why: "no field for planning without execution" },
+]) => {
+  const r = reading({
+    industries: [{ span: "manufacturing", industry: "manufacturing", necessity: "required" }],
+    places: [{ span: "US", place: "united states", other_place: null, scope: "headquarters", necessity: "required" }],
+  }, { company_size: { min: 10, max: 200, necessity: "required", span: "10–200 employees" } });
+  (r.understanding as { unsupported: { span: string; why: string }[] }).unsupported = unsupported;
+  return r;
+};
+
+Deno.test("Q3a. hosted reading: 'LeadOcean-only' is the provider restriction and 'Planning only' a run instruction — not company requirements; plan ready, LeadOcean only, approval required, nothing called", async () => {
+  const h = harness(hostedShortReading(), { memory: [memory("Crypto")] });
+  const { r, body, plan: p, contract } = await plan(h, HOSTED_SHORT_ASK, { max_leadocean_records: 10, ...AUTO });
+  assertEquals(r.status, 200, JSON.stringify(body).slice(0, 500));
+  assertEquals([p!.status, p!.strategy, (p as unknown as { selectedBy: string }).selectedBy, p!.estimate.apifyUsd], ["ready", "leadocean_only", "request", 0]);
+  assertFalse(contract!.requirements.some((x) => x.dimension === "unsupported"), `no "Not checked" item: ${JSON.stringify(contract!.requirements.map((x) => x.id))}`);
+  assertEquals(contract!.providerConstraint, { provider: "leadocean", span: "LeadOcean-only" });
+  const merged = (contract!.mergedDuplicates ?? []).map((m) => `${m.kind}|${m.span}`);
+  assertEquals(merged.filter((m) => /provider_constraint|execution_instruction/.test(m)).sort(), ["execution_instruction|Planning only", "provider_constraint|LeadOcean-only"], "both are recorded, never dropped");
+  // The company criteria are unchanged: manufacturing, US HQ, 10–200 stay REQUIRED.
+  const req = contract!.requirements.filter((x) => x.necessity === "required").map((x) => x.id).join(" ");
+  for (const k of ["industry", "geography", "company_size"]) assert(req.includes(k), `${k} required: ${req}`);
+  assert(typeof body.approval_token === "string", "planning only: a signed approval is still required to run");
+  assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0], "planning calls nothing and writes nothing");
+});
+
+Deno.test("Q3b. hosted reading, LeadOcean unavailable and Apify enabled: blocked SOLELY because LeadOcean cannot run — no Apify fallback, nothing to approve", async () => {
+  const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
+  const h = harness(hostedShortReading(), { memory: [memory("Crypto")], env });
+  (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("planning must not call Apify")); };
+  const { body, plan: p } = await plan(h, HOSTED_SHORT_ASK, { max_leadocean_records: 10, max_apify_usd: 5, ...AUTO });
+  assertEquals([p?.status, p?.strategy ?? null], ["blocked", null], JSON.stringify(body).slice(0, 400));
+  assert(/^the requested strategy leadocean_only cannot run: leadocean/.test(String(p?.blockedReason)), String(p?.blockedReason));
+  assertFalse(/Not checked|no approved tool can check/i.test(JSON.stringify(body)), "no unsupported-requirement refusal");
+  assertEquals(body.approval_token ?? null, null);
+  assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
+});
+
+Deno.test("Q3c. genuine unsupported company requirements still refuse; ambiguous provider words are not reclassified", async () => {
+  // A real company property no tool can check stays a REQUIRED blocker, next to the reclassified items.
+  const q1 = "Create a LeadOcean-only discovery plan for 5 US manufacturing companies with 10–200 employees that are owned by their founders. Planning only.";
+  const a = await plan(harness(hostedShortReading([{ span: "LeadOcean-only", why: "provider" }, { span: "owned by their founders", why: "no ownership field" }, { span: "Planning only", why: "no field" }])), q1, { max_leadocean_records: 10, ...AUTO });
+  assertEquals((a.body as { status?: string }).status, "not_approvable", JSON.stringify(a.body).slice(0, 300));
+  const reasons = ((a.body as { reasons?: string[] }).reasons ?? []).join(" | ");
+  assert(/owned by their founders/.test(reasons), reasons);
+  assertFalse(/LeadOcean-only|Planning only/.test(reasons), `only the genuine requirement refuses: ${reasons}`);
+  // Two providers named positively: no restriction is read, so the provider words are not explained away.
+  const q2 = "Use LeadOcean only for companies and Apify for job posts: 5 US manufacturing companies with 10–200 employees.";
+  const b = await plan(harness(hostedShortReading([{ span: "LeadOcean only for companies", why: "provider" }])), q2, { max_leadocean_records: 10, ...AUTO });
+  assertEquals((b.body as { status?: string }).status, "not_approvable", JSON.stringify(b.body).slice(0, 300));
+  // A run instruction carrying a company property is not a run instruction.
+  const q3 = "Create a discovery plan for 5 US manufacturing companies with 10–200 employees. Do not include public companies.";
+  const c = await plan(harness(hostedShortReading([{ span: "Do not include public companies", why: "no ownership field" }])), q3, { max_leadocean_records: 10, ...AUTO });
+  // Still refused (the existing exclusion question answers first): never planned as if it were a run instruction.
+  assertEquals(c.plan, undefined, JSON.stringify(c.body).slice(0, 300));
+  assert(["not_approvable", "needs_clarification"].includes(String((c.body as { status?: string }).status)), JSON.stringify(c.body).slice(0, 300));
+});

@@ -177,3 +177,43 @@ export function providerOnlyCue(query: string): { provider: ProviderOnly; span: 
   hits.sort((a, b) => a.at - b.at);
   return { provider: chosen[0], span: hits[0].span };
 }
+
+// ── Instructions that are NOT company properties (hosted acceptance 2026-12-03) ──
+// "Create a LeadOcean-only discovery plan … Planning only." The live reading filed "LeadOcean-only"
+// and "Planning only" in `understanding.unsupported`, so each became a REQUIRED "Not checked" company
+// requirement and the plan was refused. They are a PROVIDER CONSTRAINT (which source to use: the
+// contract's `providerConstraint`, applied as the discovery strategy) and an EXECUTION INSTRUCTION
+// (whether to run: nothing runs without a signed approval anyway). Same rule as the meaning units
+// above: a phrase is reclassified only when EVERY word is explained; any other word keeps it
+// unsupported and blocking ("LeadOcean only for companies with a CFO" stays).
+const norm = (s: string) => String(s ?? "").replace(/[‐‑]/g, "-").replace(/[.!;:,]+$/g, "").replace(/\s+/g, " ").trim();
+// Words that only frame WHERE the provider is used: "a LeadOcean-only discovery plan", "use LeadOcean only for the search".
+const PROVIDER_FRAME = new Set(["a", "an", "the", "this", "use", "using", "with", "via", "through", "from", "for", "as", "provider", "source", "data",
+  "discovery", "plan", "planning", "search", "searches", "sourcing", "lookup", "records", "it", "please", "run", "do"]);
+
+/** Is the phrase ONLY the request's provider restriction (no company property in it)? */
+export function providerConstraintOnly(span: string, provider: ProviderOnly): boolean {
+  const s = norm(span);
+  const cue = providerOnlyCue(s);
+  if (!cue || cue.provider !== provider) return false;
+  const rest = s.replace(cue.span, " ").toLowerCase().split(/[^a-z0-9'-]+/).filter(Boolean);
+  return rest.every((w) => PROVIDER_FRAME.has(w));
+}
+
+// The run verbs and the only objects they may take ("do not execute it yet", "don't run the search").
+const RUN_VERB = String.raw`(?:execute|run|start|launch|trigger|spend|buy|purchase|proceed)`;
+const RUN_OBJECT = String.raw`(?:\s+(?:it|this|that|them|anything|any(?:thing)?|yet|now|for\s+now|until\s+(?:i|we)\s+approve|without\s+(?:my|our)\s+approval|the\s+(?:plan|search|discovery|run|mission|sourcing|research|providers?)))*`;
+const EXECUTION_ONLY_RE = new RegExp(String.raw`^(?:` + [
+  String.raw`(?:for\s+)?planning(?:\s+only)?`,                        // "Planning only", "for planning"
+  String.raw`plan(?:\s+it)?\s+only|only\s+(?:a\s+|the\s+)?plan(?:ning)?|just\s+(?:a\s+|the\s+)?plan(?:ning)?`,
+  String.raw`(?:a\s+)?(?:plan|draft|preview)\s+only|(?:plan|planning)[\s-]+only\s+mode`,
+  String.raw`(?:(?:do\s+not|don'?t|never|not\s+to)\s+${RUN_VERB}${RUN_OBJECT})`,  // "do not execute it yet"
+  String.raw`(?:without|no)\s+(?:executing|execution|running|spending)(?:\s+(?:it|anything|yet))?`,
+  String.raw`(?:not|nothing)\s+(?:yet\s+)?(?:executed|run|started)(?:\s+yet)?`,
+  String.raw`(?:prepare|create|make|build|draft|show)\s+(?:me\s+)?(?:the\s+|a\s+)?(?:discovery\s+|sourcing\s+)?plan(?:\s+first)?`,
+].join("|") + String.raw`)$`, "i");
+
+/** Is the phrase ONLY an instruction about running ("Planning only", "do not execute it yet")? */
+export function executionInstructionOnly(span: string): boolean {
+  return EXECUTION_ONLY_RE.test(norm(span));
+}
