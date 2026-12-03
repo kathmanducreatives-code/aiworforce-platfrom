@@ -4,7 +4,7 @@
 Project `jekgwafobrzamoupehnn` (Brain TEST) only. Production and `launch/hardening` are not involved.
 This document supersedes §§1–4 of `FINAL_DEPLOY_AND_PILOTS_2026-12-03.md`. Its §5 (pilots) still applies, from this commit.
 
-**Final commit: `abdeff8fcb99a8b96cf9d03da9200ea200952ece`.** Shared branch: `claude/brain-v2-integration` (fast-forwarded; the tip adds this document only).
+**Final commit: `5a60866f475cab4778e333ee24ec6b9fd46a5009`** (merge of `abdeff8f` with the shared branch, which adds the owner-merged premium dashboard V2, PR #283: frontend only, plus an optional `BRAIN_TEST_UI_PORT` for `brain-test ui`). Shared branch: `claude/brain-v2-integration` (fast-forwarded from `8845e64a`; the tip adds docs only).
 **Currently deployed (per owner): `49df27c1`** for `pilot-chat` and `lead-pipeline`.
 
 ## 1. What changes since 49df27c1
@@ -15,6 +15,7 @@ This document supersedes §§1–4 of `FINAL_DEPLOY_AND_PILOTS_2026-12-03.md`. I
 | `44f59b53` | **Same-turn dependency:** `part2 → prior_result "companies found in part1"` becomes `depends_on: [part1]`, so there is no `referent_unresolved` / `no_prior_results`. Research of what the same request sources is a qualification stage of that discovery |
 | `f9ce0e3e` (ATLAS) | **Hosted 422 not_approvable:** a provider restriction ("LeadOcean-only") and a run instruction ("Planning only", "Do not execute it yet") are recorded as such, never as uncheckable company requirements |
 | `abdeff8f` | Dependent research keeps ORION's plan-only exception; combined acceptance tests for both hosted prompts |
+| `5a60866f` | Merge with `claude/brain-v2-integration` (PR #283, premium dashboard V2; no `supabase/` file). No conflicts |
 
 ## 2. Verification on `abdeff8f`
 
@@ -44,7 +45,9 @@ This document supersedes §§1–4 of `FINAL_DEPLOY_AND_PILOTS_2026-12-03.md`. I
 
 Q4a–c fail on `44f59b53` (before the ATLAS fix) and pass now.
 
-## 3. Deploy set (bundles compared with 49df27c1, build stamp ignored)
+On the merge `5a60866f`: frontend Deno **882 / 0** (with the dashboard tests), node 13 / 0, tsc 23 = baseline, build OK, the 49 hosted-acceptance edge tests pass. The `pilot-chat` and `lead-pipeline` bundles are **identical** to `abdeff8f`'s.
+
+## 3. Deploy set (`5a60866f` bundles compared with 49df27c1, build stamp ignored)
 
 | Function | Changed | Deploy |
 |---|---|---|
@@ -52,7 +55,7 @@ Q4a–c fail on `44f59b53` (before the ATLAS fix) and pass now.
 | `lead-pipeline` | yes (contract interpretation, provider/run classes, hyphen) | **Yes** |
 | `orchestrate`, `run-agent` | shared code only; not managed by `deploy-fn`, already on older bundles | No |
 | `company-brain-memory` and all others | no | No |
-| **Local frontend** | mission card copy and panel toggle | Yes: check out the commit and run `npm ci` |
+| **Local frontend** | mission card copy and panel toggle; the premium dashboard V2 (#283) | Yes: check out the commit and run `npm ci` |
 
 There is no migration, secret, flag or data change.
 
@@ -60,7 +63,7 @@ There is no migration, secret, flag or data change.
 
 **Checkout** (stop the running UI first):
 ```bash
-cd ~/agentory-brain-test && git fetch origin && git checkout --detach abdeff8fcb99a8b96cf9d03da9200ea200952ece && git log -1 --format='%H %s' && npm ci
+cd ~/agentory-brain-test && git fetch origin && git checkout --detach 5a60866f475cab4778e333ee24ec6b9fd46a5009 && git log -1 --format='%H %s' && npm ci
 ```
 **Preflight (read-only):**
 ```bash
@@ -77,13 +80,13 @@ Expect READY and passed. Note the `execution credits: b808bdab-…=N` line.
 
 **Deploy (after approval; guarded: refuses without the exact project ref):**
 ```bash
-cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref abdeff8fcb99a8b96cf9d03da9200ea200952ece --confirm jekgwafobrzamoupehnn pilot-chat lead-pipeline
+cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref 5a60866f475cab4778e333ee24ec6b9fd46a5009 --confirm jekgwafobrzamoupehnn pilot-chat lead-pipeline
 ```
 **Post-deployment verification:**
 ```bash
 cd ~/agentory-brain-test && scripts/test-env/brain-test diagnose
 ```
-`pilot-chat` and `lead-pipeline` should report `abdeff8f`; everything else is unchanged. Then repeat the `atlas-v5 --preflight` and `lisa --postflight` commands, with the same results, and start the UI:
+`pilot-chat` and `lead-pipeline` should report `5a60866f`; everything else is unchanged. Then repeat the `atlas-v5 --preflight` and `lisa --postflight` commands, with the same results, and start the UI:
 ```bash
 cd ~/agentory-brain-test && scripts/test-env/brain-test ui --discovery
 ```
@@ -112,7 +115,7 @@ Northwind, each prompt in a **new** conversation:
 ## 6. After acceptance (each step its own approval; `FINAL_DEPLOY_AND_PILOTS_2026-12-03.md` §5)
 1. Northwind internal credits: 5 (§5.1; guarded scripts).
 2. LISA Firecrawl configuration (§5.2): key in the Supabase dashboard only; caps 12 requests / 30 candidates / $1. Stop before "Run once".
-3. ATLAS LeadOcean (§5.3): confirm terms and allowance; run the installer **from `abdeff8f`**; `search`-scope key in Integrations only; Verify. Stop before "Approve up to 10 LeadOcean records".
+3. ATLAS LeadOcean (§5.3): confirm terms and allowance; run the installer **from `5a60866f`**; `search`-scope key in Integrations only; Verify. Stop before "Approve up to 10 LeadOcean records".
 4. Approved real-provider pilots, then evaluate the real signals and leads.
 
 Recurring monitoring, delegation, outreach, enrichment and real-provider execution stay disabled until each is separately approved.

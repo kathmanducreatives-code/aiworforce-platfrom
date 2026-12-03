@@ -1,6 +1,6 @@
 # Final integration: Brain TEST deployment and Northwind pilots (2026-12-03)
 
-> **Superseded for §§1–4 by `HOSTED_ACCEPTANCE_DEPLOY_2026-12-03.md` (commit `abdeff8f`).** §5 still applies; run the installer from `abdeff8f`.
+> **Superseded for §§1–4 by `HOSTED_ACCEPTANCE_DEPLOY_2026-12-03.md` (commit `5a60866f`).** §5 still applies; run the installer from `5a60866f`.
 
 **Status: prepared, NOT deployed.** The owner runs everything below, on the Mac, after approval.
 Project `jekgwafobrzamoupehnn` (Brain TEST). Production and `launch/hardening` are not involved.
@@ -168,7 +168,7 @@ Close-out and emergency stop: §Close-out of the pilot doc.
 - the account's own allowance, through the free **Verify** call in step 3, which reads `GET /v1/usage`.
 
 1. **Terms flag.** This re-runs the guarded ATLAS installer, which backs up first, applies only missing migrations, and refuses if Apify or Apollo keys or LISA schedules exist. A LISA Firecrawl key does **not** block it.
-   - It re-deploys `lead-pipeline` and `provider-connections` **from the checked-out commit**, so run it from `abdeff8f`, after the deployment:
+   - It re-deploys `lead-pipeline` and `provider-connections` **from the checked-out commit**, so run it from `5a60866f`, after the deployment:
 ```bash
 cd ~/agentory-brain-test && scripts/test-env/brain-test atlas-v5 --discovery-workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --synthetic-workspace 88def1a7-a9b8-4445-9ea1-f42aece359bb --execute --confirm jekgwafobrzamoupehnn --leadocean-terms-confirmed
 ```
