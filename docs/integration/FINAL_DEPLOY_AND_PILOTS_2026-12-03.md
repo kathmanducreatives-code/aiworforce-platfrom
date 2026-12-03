@@ -4,7 +4,7 @@
 Project `jekgwafobrzamoupehnn` (Brain TEST). Production and `launch/hardening` are not involved.
 This document supersedes the deployment section of `COORDINATED_DEPLOY_ATLAS_EXCLUSIONS_2026-12-03.md` (whose browser checklist still applies; §4 below is the short form).
 
-**Final code commit: `49df27c1c85405bb297405e0fb9bafd2b76f29a8`.** The branch tip after this document adds docs only.
+**Final code commit: `f6104d94` (updated 2026-12-03; was `49df27c1`).** It adds the ATLAS card fix `26802c74`. The branch tip after it adds docs only.
 
 ## 1. Contents
 
@@ -18,10 +18,17 @@ This document supersedes the deployment section of `COORDINATED_DEPLOY_ATLAS_EXC
 | `8552b0f6` (ATLAS) | ATLAS handoff doc |
 | `0f5f34a8` | Finding A: the owner's acceptance wordings, verbatim |
 | `49df27c1` | Finding D: Q1i, proving no fallback |
+| `26802c74` (ATLAS) | Mission card: the planning-only note sits above the discovery panel it points to; the closed panel reads "Open the discovery plan" instead of a fixed "Apify / LeadOcean"; `providerOnlyCue` reads pasted Unicode hyphens in "LeadOcean‑only" |
+| `f6104d94` | Merge of `26802c74` (no conflicts) |
 
 All merges were normal merges, with no conflicts and no history rewrite.
 
-## 2. Verification on `49df27c1`
+## 2. Verification
+
+On `f6104d94`: edge functions **10,575 / 0**, frontend Deno **873 / 0**, node .cjs **13 / 0**, tsc 23 = baseline, `npm run build` OK. Bundles `49df27c1` → `f6104d94`: the only change is one line of `providerOnlyCue`, in `pilot-chat`, `lead-pipeline`, `orchestrate`, `run-agent`. The deploy set is unchanged (`orchestrate` and `run-agent` are not managed by `deploy-fn`; see §3).
+
+The earlier results on `49df27c1` follow.
+
 
 | Check | Result |
 |---|---|
@@ -79,7 +86,7 @@ No migration, secret or data change.
 
 Stop the running app, then:
 ```bash
-cd ~/agentory-brain-test && git fetch origin && git checkout --detach 49df27c1c85405bb297405e0fb9bafd2b76f29a8 && git log -1 --format='%H %s' && npm ci
+cd ~/agentory-brain-test && git fetch origin && git checkout --detach f6104d94d4f21332f5fefe61b253eb1f31ca343f && git log -1 --format='%H %s' && npm ci
 ```
 **Read-only preflight:**
 ```bash
@@ -92,7 +99,7 @@ Expect READY and passed. Note the `execution credits: b808bdab-…=N` line.
 
 **Deploy (after approval).** Add `company-brain-memory` to the command if you take the optional one:
 ```bash
-cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref 49df27c1c85405bb297405e0fb9bafd2b76f29a8 --confirm jekgwafobrzamoupehnn pilot-chat lead-pipeline
+cd ~/agentory-brain-test && scripts/test-env/brain-test deploy-fn --ref f6104d94d4f21332f5fefe61b253eb1f31ca343f --confirm jekgwafobrzamoupehnn pilot-chat lead-pipeline
 ```
 **Postflight:** repeat both preflight commands, with the same results. Then:
 ```bash
@@ -154,7 +161,7 @@ Close-out and emergency stop: §Close-out of the pilot doc.
 - the account's own allowance, through the free **Verify** call in step 3, which reads `GET /v1/usage`.
 
 1. **Terms flag.** This re-runs the guarded ATLAS installer, which backs up first, applies only missing migrations, and refuses if Apify or Apollo keys or LISA schedules exist. A LISA Firecrawl key does **not** block it.
-   - It re-deploys `lead-pipeline` and `provider-connections` **from the checked-out commit**, so run it from `49df27c1`, after §4:
+   - It re-deploys `lead-pipeline` and `provider-connections` **from the checked-out commit**, so run it from `f6104d94`, after §4:
 ```bash
 cd ~/agentory-brain-test && scripts/test-env/brain-test atlas-v5 --discovery-workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --synthetic-workspace 88def1a7-a9b8-4445-9ea1-f42aece359bb --execute --confirm jekgwafobrzamoupehnn --leadocean-terms-confirmed
 ```
