@@ -356,7 +356,7 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
     // A REFERENCE TO THE COMPANY BRAIN IS NOT A REQUIREMENT (hosted acceptance V6, 2026-12-02):
     // "matching our Company Brain" asks for what lead-pipeline already does — apply the Brain
     // (contractModeDeps.ts), which asks instead when the Brain adds nothing. Recorded, never dropped.
-    if (brainReferenceOnly(x.span)) {
+    if (brainReferenceOnly(x.span, query)) {
       mergedDuplicates.push({ kind: "brain_reference", span: x.span, coveredBy: [], reason: "refers to your Company Brain, which this plan applies" });
       continue;
     }
