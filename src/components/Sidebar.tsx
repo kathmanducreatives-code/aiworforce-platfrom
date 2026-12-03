@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion, type Transition } from 'framer-motion';
 import CreditPill from './credits/CreditPill';
@@ -6,6 +6,8 @@ import ProfileMenu from './account/ProfileMenu';
 import { TOUR_TAG_BY_NAV_KEY } from './tour/tourSteps';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useApprovals } from '@/hooks/useApprovals';
+import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
+import { MessageSquare } from 'lucide-react';
 import { approvalBadge } from '@/lib/nav/approvalBadge';
 import {
   IconDashboard, IconAwaiting, IconWorkflows,
@@ -33,22 +35,24 @@ interface NavGroup {
 // THE canonical navigation. productTourGuide.test.ts parses these literals
 // (`{ key, path, …, label }`) straight from this file, so keep each item on
 // that shape and keep the icon an identifier, never an inline component.
+// Workforce Chat is not a route (it opens the chat workspace), so it is rendered
+// beside these items by `ChatNavItem` rather than declared here.
 const navGroups: NavGroup[] = [
   {
-    label: 'Command',
+    label: 'Workspace',
     items: [
-      { key: 'dashboard', path: '/dashboard', icon: IconDashboard, label: 'Dashboard', matchExact: true },
+      { key: 'dashboard', path: '/dashboard', icon: IconDashboard, label: 'Overview', matchExact: true },
       { key: 'awaiting', path: '/awaiting-you', icon: IconAwaiting, label: 'Awaiting You', badgeColor: 'amber' },
       { key: 'workflows', path: '/workflows', icon: IconWorkflows, label: 'Workflows' },
     ],
   },
   {
-    label: 'Growth',
+    label: 'Intelligence',
     items: [
       { key: 'signals', path: '/signals', icon: IconSignals, label: 'Signals' },
-      { key: 'leads', path: '/leads', icon: IconLeads, label: 'Leads' },
+      { key: 'leads', path: '/leads', icon: IconLeads, label: 'Lead Library' },
       { key: 'content', path: '/content', icon: IconContent, label: 'Content' },
-      { key: 'email-sequences', path: '/email-sequences', icon: IconSequences, label: 'Email Sequences' },
+      { key: 'email-sequences', path: '/email-sequences', icon: IconSequences, label: 'Sequences' },
     ],
   },
   {
@@ -117,13 +121,15 @@ const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
           <div key={group.label} role="group" aria-label={group.label} className="sb__group">
             <p className="sb__section" aria-hidden="true">{group.label}</p>
             {group.items.map((item) => (
-              <SidebarNavItem
-                key={item.key}
-                item={item.key === 'awaiting' ? { ...item, badge: awaitingBadge } : item}
-                active={item.key === activeKey}
-                collapsed={collapsed}
-                travel={travel}
-              />
+              <SidebarFragment key={item.key}>
+                <SidebarNavItem
+                  item={item.key === 'awaiting' ? { ...item, badge: awaitingBadge } : item}
+                  active={item.key === activeKey}
+                  collapsed={collapsed}
+                  travel={travel}
+                />
+                {item.key === 'dashboard' && <ChatNavItem collapsed={collapsed} />}
+              </SidebarFragment>
             ))}
           </div>
         ))}
@@ -157,6 +163,26 @@ const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
     </aside>
   );
 };
+
+function SidebarFragment({ children }: { children: ReactNode }) { return <>{children}</>; }
+
+/** Opens the existing chat workspace (the same drawer every composer opens). */
+function ChatNavItem({ collapsed }: { collapsed: boolean }) {
+  const { open, mode } = useChatWorkspace();
+  return (
+    <button
+      type="button"
+      className="sb__row sb__button"
+      onClick={() => open()}
+      data-active={mode !== 'closed' ? 'true' : undefined}
+      aria-label={collapsed ? 'Workforce Chat' : undefined}
+      title={collapsed ? 'Workforce Chat' : undefined}
+    >
+      <MessageSquare className="sb__icon" size={19} strokeWidth={1.6} aria-hidden />
+      <span className="sb__label">Workforce Chat</span>
+    </button>
+  );
+}
 
 function SidebarNavItem({ item, active, collapsed, travel }: {
   item: NavItem;

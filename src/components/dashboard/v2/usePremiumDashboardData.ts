@@ -1,0 +1,88 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
+import { useCompanyBrain } from '@/hooks/useCompanyBrain';
+import { useSignalFeed } from '@/hooks/useSignalFeed';
+import { useApprovals } from '@/hooks/useApprovals';
+import { useAllPlans } from '@/hooks/usePlans';
+import { useLeadLibrary } from '@/hooks/leadLibrary/useLeadLibrary';
+import { useAgentVisualStates } from '@/hooks/useAgentVisualStates';
+import { countByKey, deriveLeadDecisionState } from '@/lib/leadLibrary/leadDecisionState';
+import { normalizeCompanyBrain } from '@/lib/normalizeCompanyBrain';
+import { fetchBriefHistory } from '@/lib/orion/executiveBrief';
+import {
+  briefState, summarizePlans, summarizeSignals, type LeadFunnel,
+} from '@/lib/dashboard/premiumDashboardModel';
+
+/** The signal read's cap (useSignalFeed default) — a full page means "at least this many". */
+export const SIGNAL_READ_CAP = 100;
+/** How many recent plans the workflow counts are computed from. */
+export const PLAN_READ_CAP = 50;
+
+/**
+ * Everything the premium dashboard shows, from the SAME workspace-scoped reads
+ * the rest of the app makes (React Query keys are shared with the Lead Library
+ * and the ORION panel, so opening those pages reuses the cache). Nothing here
+ * writes. A source that could not be read is reported as `null`, never as 0.
+ */
+export function usePremiumDashboardData() {
+  const { workspaceId, workspaces } = useWorkspace();
+  const { data: brainRow, loading: brainLoading } = useCompanyBrain();
+  const signalFeed = useSignalFeed(workspaceId, SIGNAL_READ_CAP);
+  const { approvals, loading: approvalsLoading } = useApprovals(workspaceId);
+  const { plans, loading: plansLoading } = useAllPlans(workspaceId, PLAN_READ_CAP);
+  const leads = useLeadLibrary();
+  const { states: visual, ready: visualReady } = useAgentVisualStates(workspaceId);
+  const briefs = useQuery({
+    queryKey: ['orion-briefs', workspaceId],
+    enabled: !!workspaceId,
+    queryFn: () => fetchBriefHistory(supabase as never, workspaceId!),
+    staleTime: 60_000,
+  });
+
+  // A clock for "x min ago" and staleness; re-read every minute.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 60_000); return () => window.clearInterval(t); }, []);
+
+  const brain = useMemo(
+    () => (brainRow?.profile ? normalizeCompanyBrain(brainRow.profile as Record<string, unknown>) : null),
+    [brainRow?.profile],
+  );
+  const brainReady = Boolean(brainRow?.onboarding_completed);
+
+  const funnel: LeadFunnel | null = useMemo(() => {
+    if (!leads.data) return null;
+    const states = leads.data.map(deriveLeadDecisionState);
+    return {
+      discovered: countByKey(states, 'all'),
+      qualified: countByKey(states, 'qualified'),
+      buyerReady: countByKey(states, 'buyer_ready'),
+      draftReady: countByKey(states, 'draft_ready'),
+      contacted: countByKey(states, 'contacted'),
+    };
+  }, [leads.data]);
+
+  const signalItems = signalFeed.signals;
+  const signals = useMemo(
+    () => (signalFeed.error ? null : summarizeSignals(signalItems.map((s) => ({ created_at: s.created_at, verified: s.show_by_default })), now, SIGNAL_READ_CAP)),
+    [signalItems, signalFeed.error, now],
+  );
+  const workflows = useMemo(() => summarizePlans(plans, now), [plans, now]);
+  const latestBrief = briefs.data?.[0] ?? null;
+  const brief = briefState(latestBrief?.brief.generated_at, now);
+  const workspaceName = workspaces.find((w) => w.workspace_id === workspaceId)?.name ?? null;
+
+  return {
+    workspaceId, workspaceName, now,
+    brainRow, brain, brainReady, brainLoading,
+    signalFeed, signals, signalItems,
+    approvals, approvalsLoading,
+    plans, plansLoading, workflows,
+    leads, funnel,
+    visual, visualReady,
+    briefs, latestBrief, brief,
+  };
+}
+
+export type PremiumDashboardData = ReturnType<typeof usePremiumDashboardData>;

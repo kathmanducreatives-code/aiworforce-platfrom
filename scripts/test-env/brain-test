@@ -112,7 +112,8 @@ case "$cmd" in
       exit $?
     fi
     VITE_SUPABASE_URL="$URL" VITE_SUPABASE_PUBLISHABLE_KEY="$key" VITE_SUPABASE_PROJECT_ID="$REF" \
-      VITE_STRATEGY_DISCOVERY="$( [ "${1:-}" = --discovery ] && echo true || echo false )" exec npx vite ;;
+      VITE_STRATEGY_DISCOVERY="$( [ "${1:-}" = --discovery ] && echo true || echo false )" \
+      exec npx vite ${BRAIN_TEST_UI_PORT:+--port "$BRAIN_TEST_UI_PORT" --strictPort} ;;
   atlas-v5)
     tok="$(kc_read agentory.brain-test.supabase-token)" || die "no Brain TEST CLI token in Keychain. Run: brain-test store-keys"
     AGENTORY_TEST_CONF="$CONF" SUPABASE_ACCESS_TOKEN="$tok" "$ENV_TOOL" run -- \

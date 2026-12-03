@@ -99,14 +99,20 @@ Deno.test("requesting a brief calls daily-brief for the dashboard surface; error
   await assertRejects(() => requestExecutiveBrief(async () => ({ data: { brief: { nope: 1 } }, error: null }), WS), Error, "unreadable");
 });
 
-Deno.test("the dashboard mounts Orion's brief panel with the workspace", () => {
+Deno.test("the dashboard mounts Orion's brief with the workspace", () => {
+  // Premium dashboard: the compact ORION card reads the same per-workspace history the panel does.
   const dash = read("src/pages/Dashboard.tsx");
-  assert(dash.includes("import OrionBriefPanel from '@/components/dashboard/OrionBriefPanel';"));
-  assert(dash.includes("<OrionBriefPanel workspaceId={workspaceId} />"));
+  assert(dash.includes("import OrionExecutiveCard from '@/components/dashboard/v2/OrionExecutiveCard';"));
+  assert(/<OrionExecutiveCard data=\{data\}/.test(dash));
+  const data = read("src/components/dashboard/v2/usePremiumDashboardData.ts");
+  assert(data.includes("['orion-briefs', workspaceId]"), "history is keyed per workspace");
+  const card = read("src/components/dashboard/v2/OrionExecutiveCard.tsx");
+  assert(/useEffect\(\(\) => \{ setExpanded\(false\); setError\(null\); \}, \[data\.workspaceId\]\)/.test(card), "view resets on workspace switch");
+  assert(card.includes("onNavigate={(r) => navigate(r)}"));
+  assert(card.includes("Out of date"), "an old brief is labelled, never presented as current");
+  // The full panel still exists for the expanded view's body.
   const panel = read("src/components/dashboard/OrionBriefPanel.tsx");
-  assert(panel.includes("['orion-briefs', workspaceId]"), "history is keyed per workspace");
-  assert(/useEffect\(\(\) => \{ setSelectedId\(null\); setError\(null\); \}, \[workspaceId\]\)/.test(panel), "selection resets on workspace switch");
-  assert(panel.includes("onNavigate={(route) => navigate(route)}"));
+  assert(panel.includes("['orion-briefs', workspaceId]"));
 });
 
 Deno.test("Orion is Executive Intelligence everywhere it is named; backend slugs unchanged", async () => {
