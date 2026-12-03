@@ -23,7 +23,7 @@ import { evaluateRelevance } from "./relevance.ts";
 import {
   dedupeKeyFor, eventInstance, isStale, legacyDedupeKey, SIGNAL_TYPE, subjectKeyFor, verify,
 } from "./verify.ts";
-import type { DropReason, JobPostingSource, LisaSignal, Observation, SearchSource, WatchSubject } from "./types.ts";
+import type { DropReason, JobPostingSource, LisaCategory, LisaSignal, Observation, SearchSource, WatchSubject } from "./types.ts";
 import { markSyndication, normalizeUrl } from "./sourceQuality.ts";
 import { extractJobPosting } from "./extract.ts";
 import { planJobSearch } from "./collectors.ts";
@@ -74,7 +74,14 @@ export interface PassCounts {
   queries_completed?: number;
   /** Provider cost for this pass (credits and USD kept separate). Present when a meter was given. */
   cost?: CostSummary;
+  /** The exact queries sent, in order, with the raw hit count each returned (or its error). */
+  queries?: Array<{ q: string; category: LisaCategory; hits: number | null; error?: string }>;
+  /** Bounded diagnostic sample of raw provider hits and what happened to each (title/url/date only). */
+  funnel?: Array<{ qi: number; title: string; url: string; date: string | null; company: string | null; outcome: string }>;
 }
+
+/** Most raw hits kept in counts.funnel per pass (keeps lisa_scan_runs.counts small). */
+export const FUNNEL_SAMPLE_MAX = 60;
 
 export interface PassResult {
   status: "ok" | "partial" | "failed" | "budget_exhausted" | "empty";
@@ -217,6 +224,7 @@ export async function runPass(input: PassInput): Promise<PassResult> {
     counts.credits += Number(result?.credits) || 0;
     await input.budget.settle(auth.token, Number(result?.credits) || 0, !error);
     if (res?.ok) input.meter!.settle(res.id, Number(result?.credits) || 0, true);
+    (counts.queries ??= []).push({ q: step.query.slice(0, 200), category: step.category, hits: hits ? hits.length : null, ...(error ? { error } : {}) });
     if (error) { counts.provider_errors++; errors.push(`${step.category}: ${error}`); if (error === "http_429" || error === "rate_limited") { errors.push("stopped: provider rate limit (no retry in this run)"); break; } continue; }
     counts.queries_completed = (counts.queries_completed ?? 0) + 1;
     counts.hits += hits!.length;
@@ -224,6 +232,13 @@ export async function runPass(input: PassInput): Promise<PassResult> {
       const ex = extract(hit, input.subject, step.category);
       observations.push(...ex.observations);
       for (const d of ex.dropped) bump(counts, d.reason);
+      const f = (counts.funnel ??= []);
+      if (f.length < FUNNEL_SAMPLE_MAX) {
+        const o = ex.observations[0];
+        f.push({ qi: counts.queries!.length - 1, title: String(hit.title ?? "").slice(0, 120), url: String(hit.url ?? "").slice(0, 300),
+          date: hit.published_at ?? null, company: o?.company_name || null,
+          outcome: ex.observations.length ? "observation" : (ex.dropped[0]?.reason ?? "no_output") });
+      }
     }
   }
   // ── JOB POSTINGS (structured provider), when the plan asks for hiring and a source exists ──
