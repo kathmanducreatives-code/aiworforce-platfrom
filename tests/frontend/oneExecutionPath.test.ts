@@ -21,3 +21,16 @@ Deno.test("the mission card withdraws Start while the panel owns execution, and 
   assert(/!discoveryOwnsRun && <ProviderDiscoveryPanel/.test(src), "no competing provider panel");
   assert(/data-testid="spend-in-plan"/.test(src), "spend is stated once, by the plan");
 });
+
+Deno.test("the planning-only note sits above the discovery panel it points to, and the closed panel names no provider", () => {
+  const card = Deno.readTextFileSync(new URL("../../src/components/chat/workspace/bubbles/WorkflowConfirmationCard.tsx", import.meta.url));
+  const note = card.indexOf('data-testid="planning-only"');
+  const panel = card.indexOf("<StrategyDiscoveryPanel ");
+  assert(note > 0 && panel > 0 && note < panel, "the note renders directly before the panel");
+  assert(/Open the discovery plan below/.test(card), "the note points down to the panel");
+  assert(!/Review the discovery plan below/.test(card), "the old copy pointed below the panel, at nothing");
+  assert(/Spend: set and approved in the discovery plan above/.test(card), "the spend line follows the panel, so it points up");
+  const panelSrc = Deno.readTextFileSync(new URL("../../src/components/discovery/StrategyDiscoveryPanel.tsx", import.meta.url));
+  assert(/data-testid="strategy-discovery-open"/.test(panelSrc));
+  assert(!/Discover with Apify \/ LeadOcean/.test(panelSrc), "a fixed provider pair read as if 'LeadOcean only' were ignored");
+});

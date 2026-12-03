@@ -1,4 +1,4 @@
-// Discover with Apify, LeadOcean or both — on the mission card (lead-pipeline's
+// The discovery plan (Apify, LeadOcean or both) — on the mission card (lead-pipeline's
 // strategy_plan / strategy_run). Renders nothing unless VITE_STRATEGY_DISCOVERY === 'true'.
 //
 // 1. Pick a strategy (or Auto). 2. Agentory shows the plan the server computed for this
@@ -104,8 +104,14 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
 
   if (!open) {
     return (
-      <button type="button" onClick={() => { setOpen(true); void makePlan('auto'); }} className="mt-3 w-full flex items-center gap-1.5 text-[12px] text-[#8B8F96] hover:text-[#ECE9E4] transition-colors">
-        <Layers className="h-3.5 w-3.5" aria-hidden /> Discover with Apify / LeadOcean
+      // Closed until clicked (no plan is requested before then). The label names no provider: which
+      // provider runs is decided by the plan (the request's own "LeadOcean only", or the user's choice),
+      // so a fixed "Apify / LeadOcean" here read as if the restriction had been ignored (hosted
+      // acceptance 2026-12-03).
+      <button type="button" onClick={() => { setOpen(true); void makePlan('auto'); }} data-testid="strategy-discovery-open"
+        className="mt-3 w-full flex items-center gap-1.5 rounded-md border border-white/[0.08] px-2.5 py-1.5 text-[12px] text-[#C9CCD1] hover:bg-white/[0.04] hover:text-[#ECE9E4] transition-colors">
+        <Layers className="h-3.5 w-3.5" aria-hidden /> Open the discovery plan
+        <span className="ml-auto text-[11px] text-[#6E7278]">provider, limits and approval</span>
       </button>
     );
   }

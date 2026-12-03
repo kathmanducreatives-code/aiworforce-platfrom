@@ -161,7 +161,9 @@ const providerId = (w: string): ProviderOnly => (/apify/i.test(w) ? "apify" : /a
 
 /** The single provider the request restricts discovery to, with the user's words; null when none or ambiguous. */
 export function providerOnlyCue(query: string): { provider: ProviderOnly; span: string } | null {
-  const q = String(query ?? "").replace(/\s+/g, " ");
+  // Pasted text often carries a Unicode hyphen (U+2010, or U+2011 non-breaking) in "LeadOcean‑only";
+  // it is the same word. Dashes (– —) are NOT folded: "LeadOcean — only five" is not a restriction.
+  const q = String(query ?? "").replace(/[\u2010\u2011]/g, "-").replace(/\s+/g, " ");
   const hits: { provider: ProviderOnly; span: string; at: number; end: number }[] = [];
   for (const re of ONLY_PATTERNS) for (const m of q.matchAll(re)) hits.push({ provider: providerId(m[1]), span: m[0], at: m.index!, end: m.index! + m[0].length });
   const chosen = [...new Set(hits.map((h) => h.provider))];
