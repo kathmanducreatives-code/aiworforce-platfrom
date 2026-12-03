@@ -197,3 +197,13 @@ Deno.test("'LeadOcean only' is read from the user's words; ambiguous or absent �
   assertEquals(p("Find 5 US manufacturers."), null);
   assertEquals(providerOnlyCue("…plan using LeadOcean only.")?.span, "LeadOcean only");
 });
+
+Deno.test("'LeadOcean-only' with a hyphen, including pasted Unicode hyphens, is the same restriction; dashes are not", () => {
+  const p = (q: string) => providerOnlyCue(q)?.provider ?? null;
+  // The owner's hosted wording (2026-12-03).
+  assertEquals(p("Create a LeadOcean-only discovery plan for 5 US manufacturing companies with 10–200 employees. Planning only."), "leadocean");
+  assertEquals(p("Create a LeadOcean‑only discovery plan for 5 companies."), "leadocean", "non-breaking hyphen U+2011");
+  assertEquals(p("Create a LeadOcean‐only discovery plan for 5 companies."), "leadocean", "hyphen U+2010");
+  assertEquals(p("We use LeadOcean — only five companies this time."), null, "an em dash is punctuation, not 'only'");
+  assertEquals(p("A LeadOcean-only or Apify plan."), null, "still ambiguous with another provider named");
+});

@@ -556,6 +556,13 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
       {/* Optional: search the workspace's own data providers (flagged off). */}
       {/* Not while the discovery plan owns execution: one plan, one approval, one way to run. */}
       {mission && messageId && !discoveryOwnsRun && <ProviderDiscoveryPanel messageId={messageId} />}
+      {/* The planning-only note sits directly ABOVE the discovery panel it points to (hosted acceptance
+          2026-12-03: it used to sit under the panel and say "below", pointing at nothing). */}
+      {discoveryOwnsRun && (
+        <div className="mt-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[12px] text-[#A3A7AD]" data-testid="planning-only">
+          Planning only — nothing has run. Open the discovery plan below to see the provider, limits and spend; it runs only after you approve its spend there.
+        </div>
+      )}
       {/* Optional: Apify / LeadOcean / concurrent strategy discovery (flagged off). */}
       {mission && messageId && <StrategyDiscoveryPanel messageId={messageId} query={originalRequest} requestedCount={mission.requested_count ?? null} conversationId={conversationId ?? null} />}
 
@@ -569,8 +576,8 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
             conversational categories used to print a hardcoded "5" that no
             executable object backed. */}
         {discoveryOwnsRun ? (
-          // The discovery plan below states the real limits and allocation; a second figure here would contradict it.
-          <span className="shrink-0 text-[11.5px]" data-testid="spend-in-plan">Spend: set and approved in the plan below</span>
+          // The discovery plan above states the real limits and allocation; a second figure here would contradict it.
+          <span className="shrink-0 text-[11.5px]" data-testid="spend-in-plan">Spend: set and approved in the discovery plan above</span>
         ) : payload.estimated_credits != null ? (
           <span className="shrink-0">~<span className="font-mono text-[#ECE9E4]">{payload.estimated_credits}</span> credits</span>
         ) : (
@@ -581,11 +588,6 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
       {/* Actions — the same Start and Edit as always; only the words follow the situation.
           A plan the pre-spend check refuses cannot be started: the card says it
           can't run as written, so Start must not suggest otherwise. */}
-      {discoveryOwnsRun && (
-        <div className="mt-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[12px] text-[#A3A7AD]" data-testid="planning-only">
-          Planning only — nothing has run. Review the discovery plan below; it runs only after you approve its spend there.
-        </div>
-      )}
       <div className="mt-3 flex items-center gap-2">
         {!discoveryOwnsRun && <Button
           size="sm"
