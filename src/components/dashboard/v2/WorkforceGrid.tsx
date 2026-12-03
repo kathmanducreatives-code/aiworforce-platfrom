@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { PUBLIC_AGENT_LIST, type PublicAgentId } from '@/config/agentRegistry';
@@ -5,7 +6,9 @@ import { statusWordOf, type VisualAgentKey } from '@/lib/agent3d/visualState';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
 import { formatAgo } from '@/lib/liveIntelligence';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
+import { attachCardTilt } from '@/lib/dashboard/cardTilt';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
+import { dashboardPortrait } from './dashboardPortraits';
 
 const BASE_TONE: Record<string, string> = { working: 'info', thinking: 'info', awaiting: 'attention', blocked: 'danger', idle: 'neutral' };
 
@@ -21,6 +24,9 @@ interface Primary { label: string; route?: string; chat?: boolean }
 export default function WorkforceGrid({ data, activity }: { data: PremiumDashboardData; activity: ActivityItem[] }) {
   const navigate = useNavigate();
   const chat = useChatWorkspace();
+  // Cursor depth on the portrait cards: DOM-only pointer tracking, no re-renders (lib/dashboard/cardTilt.ts).
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
   const outreachDrafts = data.signalFeed.drafts?.length ?? 0;
   const contentDrafts = (data.signalFeed.savedOutputs ?? []).filter((o: { type?: string | null }) => /content|post/i.test(o.type ?? '')).length;
 
@@ -62,19 +68,23 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
         <p className="pd-meta">Four specialists sharing one Company Brain</p>
         <button type="button" className="pd-link" onClick={() => navigate('/agents')}>All agents <ArrowRight size={13} aria-hidden /></button>
       </div>
-      <div className="pd-workforce__grid">
+      <div className="pd-workforce__grid" ref={gridRef}>
       {PUBLIC_AGENT_LIST.map((agent) => {
         const state = data.visual[agent.id as VisualAgentKey];
         const base = state?.base ?? 'idle';
         const recent = activity.find((a) => a.agent === agent.id);
         const metrics = metricsFor(agent.id);
         const primary = primaryFor(agent.id);
+        // A supplied soft-3D cut-out (keyed by public id) wins; otherwise the registry's own portrait.
+        const cutout = dashboardPortrait(agent.id);
         return (
-          <article key={agent.id} className="pd-agent ag-emerald-glass ag-emerald-glass--interactive" aria-label={`${agent.name}, ${agent.title}`}>
+          <article key={agent.id} className="pd-agent ag-emerald-glass ag-emerald-glass--interactive" data-cutout={cutout ? 'true' : undefined} aria-label={`${agent.name}, ${agent.title}`}>
             {/* Cinematic portrait: the registry's own image fills the card; text sits on a dark floor. */}
             <div className="pd-agent__portrait" aria-hidden>
-              <img src={agent.portrait ?? agent.avatar} alt="" decoding="async" fetchPriority="high" style={agent.imageCrop?.objectPosition ? { objectPosition: agent.imageCrop.objectPosition } : undefined} />
+              <img src={cutout ?? agent.portrait ?? agent.avatar} alt="" decoding="async" fetchPriority="high" style={agent.imageCrop?.objectPosition ? { objectPosition: agent.imageCrop.objectPosition } : undefined} />
             </div>
+            {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
+            <div className="pd-agent__glare" aria-hidden />
             <div className="pd-agent__status">
               {data.visualReady
                 ? <span className="pd-chip" data-tone={BASE_TONE[base] ?? 'neutral'} title={state?.reason}><i aria-hidden />{statusWordOf(state)}</span>

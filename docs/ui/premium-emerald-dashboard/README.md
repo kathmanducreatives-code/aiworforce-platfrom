@@ -16,7 +16,7 @@ On short windows (< 820px tall) the activity line gives way first; narrow cards 
 ## Below the fold — "Business intelligence"
 KPIs · ORION brief · recommended actions | approvals · onboarding helpers · activity | growth. Same components, same data.
 
-## Visu## Visual system — `src/styles/agentory-glass.css`
+## Visual system — `src/styles/agentory-glass.css`
 - **Graphite base** (`#0b0d0f → #08090b`), neutral type (`#f0f2f1 / #a6adaa / #8b928f`).
 - **Emerald as ambient light, not a wash:** an aurora behind the hero only — an emerald body, a teal wing and a crisp
   mint core drifting on 34s / 46s / 28s loops, a faint grid where the light falls — fading out before the
@@ -30,7 +30,21 @@ KPIs · ORION brief · recommended actions | approvals · onboarding helpers · 
 - **Composer:** the same glass, denser (`blur(24px)`), emerald-tinted focus edge and an emerald send button.
 - Sidebar and chat styles are the shared branch's originals. Class prefix stays `ag-emerald-*` (avoids the global `.ag-glass`).
 
-hfulness kept
+## Portrait cards — depth on hover (`src/lib/dashboard/cardTilt.ts`)
+- The card leans toward the cursor (max 4°) and rises 3px; the portrait drifts up to 6px (scale 1.02); a neutral
+  white reflection sits under the cursor. Three different amounts of movement read as depth. No green on the card.
+- One set of pointer listeners on the grid, one write per animation frame, CSS variables only — no React state,
+  no re-renders, no 3D library. Transforms only. Off for touch/pen, coarse pointers and `prefers-reduced-motion`
+  (checked in JS and guarded in CSS). Leaving the card eases everything back over 620ms.
+- `after/hover-tilt-orion.png` shows Orion with the cursor near the top-right corner.
+
+## Soft-3D portrait slot (`src/assets/agents/dashboard/`)
+Drop `orion`, `atlas`, `lisa`, `lyra` (.webp preferred, transparent background) into that folder and the dashboard uses
+them automatically — no code change (`dashboardPortraits.ts`, keyed by public agent id). A cut-out card is clear glass,
+so the aurora shows behind the character. Requirements are in that folder's README. Until files are supplied each agent
+keeps its registry portrait.
+
+## Truthfulness kept
 Unreadable KPI sources show **Unavailable** (amber), never a number; an out-of-date ORION brief keeps its warning.
 
 Screenshots in `after/` come from the design harness (fictional scenes): `npm run dev:dashboard-design`.
