@@ -153,7 +153,8 @@ type SignalQualityInput = Pick<FeedSignal,
   "signal_type" | "signal_label" | "title" | "source_url" | "reason" | "account_name" | "raw">;
 
 /** The role a hiring signal is about: explicit signal_label, else "X hiring <role>". */
-export function parseHiringRole(s: Pick<FeedSignal, "signal_label" | "title">): string {
+// Accepts a raw row's nullable title as well as a FeedSignal's (the body already reads `s.title ?? ""`).
+export function parseHiringRole(s: { signal_label: string | null; title: string | null }): string {
   if (s.signal_label) return s.signal_label;
   const m = (s.title ?? "").match(/\bhiring\s+(.+)$/i);
   return (m ? m[1] : (s.title ?? "")).trim();
