@@ -59,7 +59,7 @@ import { projectPipelineLead, type PipelineRow } from "./projection.ts";
 import type { GenerateJsonFn } from "../intelligence/plannerWrapper.ts";
 import type { ProviderId } from "../discoveryProviders/types.ts";
 import { runDiscoveryStrategy, type StrategyRun, type StrategyRunInput } from "./multiProvider.ts";
-import { adviseStrategy, isStrategy, planStrategy, specFromMission, type DiscoveryStrategyId, type StrategyContext, type StrategyPlan } from "./strategy.ts";
+import { adviseStrategy, DISCOVERY_STRATEGIES, isStrategy, planStrategy, specFromMission, type DiscoveryStrategyId, type StrategyContext, type StrategyPlan } from "./strategy.ts";
 
 const on = (v: string | undefined) => !!v && ["1", "true", "yes", "on"].includes(v.trim().toLowerCase());
 
@@ -487,6 +487,23 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     industries: { requested: spec.flexible.industries.requested, related: spec.flexible.industries.related, source: spec.flexible.industries.source, note: spec.flexible.industries.error },
   } : null;
 
+  // FINDING D (ATLAS acceptance 2026-12-03): "LeadOcean only" in the request IS the strategy choice. Read from
+  // the approved, hashed contract (never the narrative), so the plan hash and the approval token bind it; a
+  // run rebuilds it from the signed contract. Equivalent to the user choosing LeadOcean on the card (which
+  // also allows review-only: LeadOcean alone proves no HQ or size). Never a fallback: a conflicting choice is
+  // refused, and an unavailable provider blocks the plan with its reason.
+  const constraint = mc?.providerConstraint ?? null;
+  if (constraint) {
+    const only = `${constraint.provider}_only` as DiscoveryStrategyId;
+    if (!(DISCOVERY_STRATEGIES as readonly string[]).includes(only)) {
+      return { status: 422, body: { status: "not_approvable", error: `your request asks for ${constraint.span}, but there is no ${constraint.provider}-only discovery strategy; nothing is planned with another provider — change the request`, code: "provider_constraint_unsupported" } };
+    }
+    if (req.user?.strategy && req.user.strategy !== only) {
+      return { status: 409, body: { error: `your request says "${constraint.span}", but the chosen strategy is ${req.user.strategy}; choose ${only} or change the request — nothing ran`, stage: req.action === "strategy_run" ? "approval" : "plan", code: "provider_constraint" } };
+    }
+    req = { ...req, user: { ...(req.user ?? {}), strategy: only, ...(only === "leadocean_only" ? { allowReviewOnly: true } : {}) } as typeof req.user };
+  }
+
   const rows = await d.store.list(req.workspaceId);
   const lo = rows.find((x) => x.provider === "leadocean");
   const ap = rows.find((x) => x.provider === "apollo");
@@ -507,7 +524,9 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   // A run reuses the advisor pick the plan signed; a plan asks the advisor (unless the user chose).
   const advice: PlanReplay["advice"] = token ? token.replay.advice
     : req.user?.strategy || !d.advisor ? null : await adviseStrategy(spec, base.candidates, d.advisor, req.workspaceId);
-  const plan: StrategyPlan = advice ? planStrategy(spec, ctx, advice as never) : base;
+  const planned: StrategyPlan = advice ? planStrategy(spec, ctx, advice as never) : base;
+  // Finding D: say where the choice came from (display only; `selectedBy` is not in the plan hash).
+  const plan: StrategyPlan = constraint && planned.selectedBy === "user" ? { ...planned, selectedBy: "request" } : planned;
   // What the plan was built from, so a reviewer can see hard vs soft and the Brain's part.
   const interpretation = {
     hard: spec.requirements.hard.map((h) => ({ key: h.key, label: h.label })),

@@ -173,7 +173,7 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
         <div className="mt-2.5 space-y-2 text-[12px]" data-testid="strategy-plan">
           <div className="text-[#ECE9E4]">
             <span className="font-medium">{strategyLabel(plan.strategy)}</span>
-            {plan.selectedBy && <span className="text-[#6E7278]"> · chosen by {plan.selectedBy === 'model' ? 'Agentory' : plan.selectedBy}</span>}
+            {plan.selectedBy && <span className="text-[#6E7278]"> · {plan.selectedBy === 'request' ? 'chosen from your request' : `chosen by ${plan.selectedBy === 'model' ? 'Agentory' : plan.selectedBy}`}</span>}
           </div>
           {plan.steps.length > 0 && (
             <ul className="space-y-0.5 text-[#A3A7AD]">

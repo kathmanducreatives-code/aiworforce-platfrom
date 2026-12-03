@@ -24,7 +24,7 @@
 
 import { AUDIENCE_PERMIT_RE, AUDIENCE_REQUIRE_RE, audienceDescriptor, audienceIntent } from "../missionCriteria.ts";
 import { coverageQuestions, explicitCues, redundantUnsupported, spanAlreadyEnforced } from "./coverage.ts";
-import { brainReferenceOnly, type CompanyStatus, meaningUnits, OPERATION_APPLIED_BY, operationsOnly, type PipelineOperation } from "./semanticClasses.ts";
+import { brainReferenceOnly, providerOnlyCue, type CompanyStatus, meaningUnits, OPERATION_APPLIED_BY, operationsOnly, type PipelineOperation } from "./semanticClasses.ts";
 
 const AUDIENCE_NEGATION_RE = /\b(?:exclude[sd]?|excluding|no|not|non|without|except|avoid|never|other\s+than)\b/i;
 import { DEFAULT_SIGNAL_WINDOWS, type CanonicalSignalKind } from "../signalKinds.ts";
@@ -420,6 +420,9 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
     provenance: { interpreter: "gpt_contract_v4", model: opts.model ?? null, from: null },
     ...(mergedDuplicates.length ? { mergedDuplicates } : {}),
     ...(operations.length ? { operations } : {}),
+    // "LeadOcean only" (finding D): the user's explicit provider restriction, read deterministically from
+    // their words (never from the model) and hashed with the contract.
+    ...(() => { const cue = providerOnlyCue(query); return cue ? { providerConstraint: cue } : {}; })(),
   };
   // AN OPERATION THE USER STATED IS RECORDED EVEN WHEN THE MODEL FILED IT NOWHERE: a negated
   // phrase made only of pipeline operations ("no duplicates") describes the results, not a

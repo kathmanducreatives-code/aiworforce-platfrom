@@ -624,6 +624,56 @@ Deno.test("Q1d. the owner's wording ('LeadOcean only. Do not execute it yet.') p
   assertEquals([h.lo.calls.length, h.apifyCalls, h.tables.leads.length], [0, 0, 0]);
 });
 
+// FINDING D: "LeadOcean only" in the request selects the strategy — with NO strategy and no review-only flag
+// sent by the client (the card left on Auto). Bound to the contract hash, the plan hash and the approval.
+const AUTO = { strategy: undefined, allow_review_only: false } as const;
+
+Deno.test("Q1e. 'LeadOcean only' in the request selects leadocean_only on Auto; hashed in the contract; the approved run uses LeadOcean alone", async () => {
+  const h = harness(northwindLiveReading(), { memory: [memory("Crypto")] });
+  const { r, body, plan: p, contract } = await plan(h, OWNER_ASK, { max_leadocean_records: 10, ...AUTO });
+  assertEquals(r.status, 200, JSON.stringify(body).slice(0, 400));
+  assertEquals([p!.status, p!.strategy, (p as unknown as { selectedBy: string }).selectedBy, p!.estimate.apifyUsd], ["ready", "leadocean_only", "request", 0]);
+  assertEquals(contract!.providerConstraint, { provider: "leadocean", span: "LeadOcean only" });
+  assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0], "planning calls nothing");
+  const ran = await run(h, OWNER_ASK, p!, body.approval_token, { max_leadocean_records: 10, ...AUTO });
+  assertEquals(ran.status, 200, JSON.stringify(ran.body).slice(0, 300));
+  assert(h.lo.calls.length > 0 && h.apifyCalls === 0, "LeadOcean alone ran; Apify never");
+});
+
+Deno.test("Q1f. the restriction is part of what is approved: a different provider choice is refused; dropping the restriction is a different plan", async () => {
+  const h = harness(northwindLiveReading(), { memory: [memory("Crypto")] });
+  const conflict = await plan(h, OWNER_ASK, { max_leadocean_records: 10, strategy: "apify_only", allow_review_only: false });
+  assertEquals([conflict.r.status, (conflict.body as { code?: string }).code], [409, "provider_constraint"]);
+  const { plan: p, body } = await plan(h, OWNER_ASK, { max_leadocean_records: 10, ...AUTO });
+  const without = OWNER_ASK.replace(" using LeadOcean only", "");
+  const other = await plan(harness(northwindLiveReading(), { memory: [memory("Crypto")] }), without, { max_leadocean_records: 10, strategy: "leadocean_only", allow_review_only: true });
+  assert(other.plan!.planHash !== p!.planHash, "the restriction changes the contract hash and so the plan hash");
+  // A run is rebuilt from the SIGNED contract, never the text sent at run time: asking for Apify then is
+  // refused, and dropping the words cannot drop the restriction.
+  const swapped = await run(h, OWNER_ASK, p!, body.approval_token, { max_leadocean_records: 10, strategy: "apify_only", allow_review_only: false });
+  assertEquals([swapped.status, (swapped.body as { code?: string }).code], [409, "provider_constraint"]);
+  assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0], "nothing bought");
+  const stripped = await run(h, without, p!, body.approval_token, { max_leadocean_records: 10, ...AUTO });
+  assertEquals((stripped.body as { strategy?: string }).strategy, "leadocean_only", "the approved restriction still governs the run");
+  assertEquals(h.apifyCalls, 0);
+});
+
+Deno.test("Q1g. 'LeadOcean only' with LeadOcean unavailable: the plan is blocked with the reason — never another provider", async () => {
+  const h = harness(northwindLiveReading(), { memory: [memory("Crypto")], env: installerEnv(NW, false) });
+  const { body, plan: p } = await plan(h, OWNER_ASK, { max_leadocean_records: 10, ...AUTO });
+  assertEquals([p?.status, p?.strategy ?? null, p?.estimate.apifyUsd ?? 0], ["blocked", null, 0], JSON.stringify(body).slice(0, 300));
+  assert(/leadocean_only/i.test(String(p?.blockedReason)) && /leadocean/i.test(String(p?.blockedReason)), String(p?.blockedReason));
+  assertEquals(body.approval_token ?? null, null, "nothing to approve");
+  assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
+});
+
+Deno.test("Q1h. no provider named: the normal strategy choice is unchanged (no restriction in the contract)", async () => {
+  const h = harness(northwindLiveReading(), { memory: [memory("Crypto")] });
+  const { contract, plan: p } = await plan(h, NORTHWIND_ASK, { max_leadocean_records: 10, ...AUTO });
+  assertEquals(contract?.providerConstraint, undefined);
+  assert((p as unknown as { selectedBy: string | null })?.selectedBy !== "request");
+});
+
 Deno.test("Q2. approved mocked run: LeadOcean only, normalized + de-duplicated, crypto screened out, leads persisted to THIS workspace as test data; provider error recovers on re-plan", async () => {
   const h = harness(northwindReading(), { memory: [memory("Crypto")] });
   const { plan: p, body } = await plan(h, NORTHWIND_ASK, { max_leadocean_records: 10 });

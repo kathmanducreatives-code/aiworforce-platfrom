@@ -143,3 +143,35 @@ export function brainReferenceOnly(span: string): boolean {
 export function mentionsBrainReference(query: string): boolean {
   return BRAIN_REF_IN_TEXT_RE.test((query ?? "").replace(/\s+/g, " "));
 }
+
+// ── An explicit provider restriction ("LeadOcean only") (finding D, ATLAS acceptance 2026-12-03) ──
+// "Prepare a discovery plan using LeadOcean only" left the card on Auto, and Auto stayed blocked until the
+// user clicked LeadOcean. The user's own words are the choice: one provider named with "only / alone /
+// exclusively". Any other provider named WITHOUT a negation ("LeadOcean only for contacts, Apify for jobs")
+// makes it ambiguous: no restriction is read, and the normal strategy choice applies.
+export type ProviderOnly = "leadocean" | "apify" | "apollo";
+const PROVIDER_WORD = String.raw`(leadocean|lead\s*ocean|apify|apollo)`;
+const ONLY_PATTERNS = [
+  new RegExp(String.raw`\b${PROVIDER_WORD}(?:[\s-]+only|\s+alone|\s+exclusively)\b`, "gi"),
+  new RegExp(String.raw`\bonly\s+(?:use\s+|uses\s+|using\s+|with\s+|via\s+|through\s+|from\s+)?${PROVIDER_WORD}\b`, "gi"),
+  new RegExp(String.raw`\b(?:use|using|with|via|through|from)\s+only\s+${PROVIDER_WORD}\b`, "gi"),
+  new RegExp(String.raw`\bexclusively\s+(?:use\s+|using\s+|with\s+|via\s+|through\s+|from\s+)?${PROVIDER_WORD}\b`, "gi"),
+];
+const providerId = (w: string): ProviderOnly => (/apify/i.test(w) ? "apify" : /apollo/i.test(w) ? "apollo" : "leadocean");
+
+/** The single provider the request restricts discovery to, with the user's words; null when none or ambiguous. */
+export function providerOnlyCue(query: string): { provider: ProviderOnly; span: string } | null {
+  const q = String(query ?? "").replace(/\s+/g, " ");
+  const hits: { provider: ProviderOnly; span: string; at: number; end: number }[] = [];
+  for (const re of ONLY_PATTERNS) for (const m of q.matchAll(re)) hits.push({ provider: providerId(m[1]), span: m[0], at: m.index!, end: m.index! + m[0].length });
+  const chosen = [...new Set(hits.map((h) => h.provider))];
+  if (chosen.length !== 1) return null;
+  // Another provider named positively elsewhere → ambiguous. A negated mention ("no Apify") agrees with it.
+  for (const m of q.matchAll(new RegExp(String.raw`\b${PROVIDER_WORD}\b`, "gi"))) {
+    if (providerId(m[1]) === chosen[0] || hits.some((h) => m.index! >= h.at && m.index! < h.end)) continue;
+    const before = q.slice(Math.max(0, m.index! - 24), m.index!);
+    if (!/\b(?:no|not|never|without|excluding|exclude|except|zero|avoid)\b[^.;,]*$/i.test(before)) return null;
+  }
+  hits.sort((a, b) => a.at - b.at);
+  return { provider: chosen[0], span: hits[0].span };
+}
