@@ -696,3 +696,19 @@ Deno.test("Q2. approved mocked run: LeadOcean only, normalized + de-duplicated, 
   assert(failed.status >= 400 || /fail|error|blocked/i.test(JSON.stringify((failed.body as Row).outcome ?? {})), `a provider error is reported: ${JSON.stringify(failed.body).slice(0, 200)}`);
   assertEquals(bad.tables.leads.length, 0, "nothing persisted from a failed provider call");
 });
+
+// Finding D, no fallback: Q1g's plan would be blocked even WITHOUT the restriction (nothing else is feasible
+// in this harness), so it cannot tell "restricted" from "nothing available". Here the restriction must be what
+// blocks: the plan is held to the FORCED strategy (strategy.ts: a forced strategy that cannot run blocks — it is
+// never swapped), even with Apify enabled and invocable. Nothing is called.
+Deno.test("Q1i. 'LeadOcean only' with LeadOcean unavailable and Apify enabled: held to leadocean_only and blocked, never re-chosen", async () => {
+  const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
+  const h = harness(northwindLiveReading(), { memory: [memory("Crypto")], env });
+  (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("planning must not call Apify")); };
+  const { body, plan: p, contract } = await plan(h, OWNER_ASK, { max_leadocean_records: 10, max_apify_usd: 5, ...AUTO });
+  assertEquals(contract?.providerConstraint?.provider, "leadocean");
+  assertEquals([p?.status, p?.strategy ?? null], ["blocked", null], JSON.stringify(body).slice(0, 400));
+  assert(/^the requested strategy leadocean_only cannot run/.test(String(p?.blockedReason)), `forced, not auto-chosen: ${p?.blockedReason}`);
+  assertEquals(body.approval_token ?? null, null, "nothing to approve");
+  assertEquals([h.lo.calls.length, h.apifyCalls], [0, 0]);
+});
