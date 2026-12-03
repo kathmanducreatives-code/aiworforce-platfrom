@@ -62,8 +62,8 @@ const Dashboard = () => {
 
   return (
     <div className="pd ag-ws ag-emerald-canvas">
-      {/* One slow emerald light behind the whole page; it stays in view while you scroll. */}
-      <div className="pd__aura" aria-hidden><div className="pd__aura-view"><i /><i /></div></div>
+      {/* Ambient emerald aurora behind the hero; it fades out before the sections below. */}
+      <div className="pd__aura" aria-hidden><div className="pd__aura-view"><i /><i /><i /></div></div>
       <div className="pd__grid" data-tour="dashboard-main">
         {/* ── First viewport: who works for you, and the one place to ask them ── */}
         <DashboardHeader data={data} />
