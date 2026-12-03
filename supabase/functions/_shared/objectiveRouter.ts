@@ -29,7 +29,7 @@ import {
   objectiveMaySpend, hasBlockingAmbiguity,
   type RequestV1, type RequestPart, type RequestObjective,
 } from "./requestV1.ts";
-import { projectToLeadMission, type LeadProjection } from "./projectToLeadMission.ts";
+import { projectToLeadMission, researchOfSourcedResults, type LeadProjection } from "./projectToLeadMission.ts";
 import type { ResolvedReferentBinding } from "./referentBinding.ts";
 import { planUrlAnalysis, type UrlAnalysisPlan } from "./urlAnalysisSurface.ts";
 import {
@@ -378,7 +378,7 @@ export function routeRequest(request: RequestV1, opts: RouteOptions): Route {
     // THE ONLY PLACE `may_spend` BECOMES TRUE, and it needs BOTH the objective
     // and the caller's authority. Either alone is insufficient.
     may_spend: opts.spendAllowed && request.parts.some((p) => objectiveMaySpend(p.objective)),
-    reason: request.parts.some((p) => p.objective === "research")
+    reason: request.parts.some((p) => p.objective === "research" && !researchOfSourcedResults(p, request))
       ? "named_entity_investigation" : "discovery",
   };
 }

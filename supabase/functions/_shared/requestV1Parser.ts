@@ -230,6 +230,26 @@ function readAmbiguity(v: unknown): RequestAmbiguity[] {
 }
 
 /**
+ * The id of ANOTHER part of the same request that a reference's words name, or
+ * null. Only identifier-like ids count (letters then digits: "part1", "p2",
+ * "step_3"), matched as a whole token, with an optional space, "_" or "-"
+ * between the letters and the digits ("part 1"). A plain-word id is never
+ * matched, so "those companies" cannot collide with a part called "companies".
+ * Ambiguous (names two parts) → null: it stays a prior_result, which asks.
+ */
+export function namedSiblingPart(value: string, selfId: string, parts: readonly { id: string }[]): string | null {
+  const hits = new Set<string>();
+  for (const { id } of parts) {
+    if (id === selfId) continue;
+    const m = /^([a-z]+)[_-]?(\d+)$/i.exec(id);
+    if (!m) continue;
+    const re = new RegExp(`(?:^|[^a-z0-9_])${m[1]}[\\s_-]?0*${m[2]}(?![a-z0-9_])`, "i");
+    if (re.test(value)) hits.add(id);
+  }
+  return hits.size === 1 ? [...hits][0] : null;
+}
+
+/**
  * Read a model answer into a request, or refuse it.
  *
  * `utterance` is supplied by the CALLER, never taken from the model: it is the
@@ -265,6 +285,25 @@ export function parseRequestStrict(raw: unknown, utterance: string): ParsedReque
     for (const d of p.depends_on ?? []) {
       if (!ids.has(d)) return { request: null, violations: ["dangling_dependency"], repairs };
     }
+  }
+  // A SAME-REQUEST DEPENDENCY IS NOT A PREVIOUS RESULT (hosted, 2026-12-03).
+  // "Find 5 manufacturers … prepare the discovery plan first" came back with
+  // part2 referring to `prior_result: "companies found in part1"`. A prior_result
+  // is resolved against what EARLIER TURNS displayed, so a fresh conversation
+  // failed `no_prior_results` and asked the user which company they meant — about
+  // companies this very request is about to find. The model's own words name a
+  // part of THIS request, which is what `depends_on` expresses. Structural, not
+  // phrasing-based: the reference must name another part's id exactly; anything
+  // else (genuine "those companies", "the second one") stays a prior_result.
+  for (const p of parts) {
+    const kept: RequestReference[] = [];
+    for (const r of p.subject.references ?? []) {
+      const target = r.kind === "prior_result" ? namedSiblingPart(r.value, p.id, parts) : null;
+      if (!target) { kept.push(r); continue; }
+      if (!(p.depends_on ?? []).includes(target)) p.depends_on = [...(p.depends_on ?? []), target];
+      repairs.push(`same_request_reference_to_dependency:${p.id}->${target}`);
+    }
+    p.subject.references = kept;
   }
   // A CYCLE IS NOT SCHEDULABLE, so it is refused here rather than discovered by
   // whatever tries to run it.

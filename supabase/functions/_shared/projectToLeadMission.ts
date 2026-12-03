@@ -285,6 +285,21 @@ function researchOfNamedCompany(p: RequestPart): boolean {
     (p.output.shape === "answer" || p.output.shape === "events");
 }
 
+/**
+ * A research part that works on what a `source` part OF THIS SAME REQUEST will
+ * find ("find 5 manufacturers, then check them for hiring"): its identity is
+ * that part's output, declared by `depends_on` (requestV1Parser turns the
+ * model's "companies found in part1" into exactly that). It is a qualification
+ * stage of the discovery, not research of a named company — so it neither
+ * needs a name nor turns the mission into a named-entity investigation. Spend
+ * is still bounded by the source part and gated by its approval.
+ */
+export function researchOfSourcedResults(p: RequestPart, request: Pick<RequestV1, "parts">): boolean {
+  if (p.objective !== "research" || !(p.depends_on ?? []).length) return false;
+  const sources = new Set(request.parts.filter((x) => x.objective === "source").map((x) => x.id));
+  return (p.depends_on ?? []).some((d) => sources.has(d));
+}
+
 /** The parts this surface is able to serve. */
 function leadParts(r: RequestV1): RequestPart[] {
   return r.parts.filter((p) =>
@@ -335,7 +350,7 @@ export function projectToLeadMission(
   // Checked here as well as in the router, deliberately: the router owns what a
   // request CAUSES, but a caller that projects directly must not be able to
   // turn a nameless research request into a discovery run.
-  const researchParts = parts.filter((p) => p.objective === "research");
+  const researchParts = parts.filter((p) => p.objective === "research" && !researchOfSourcedResults(p, request));
   if (researchParts.length > 0 && !researchParts.some(identifiesCompany)) {
     return {
       proposal: emptyProposal(), requestedCount: null, unprojected,
