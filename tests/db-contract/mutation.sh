@@ -94,12 +94,13 @@ client_save_ts="$root/supabase/functions/_shared/clientBrainSave.ts"
 brain_scope_ts="$root/src/lib/brainScope.ts"
 client_api_ts="$root/src/lib/clientBrainApi.ts"
 lisa_sql="$root/supabase/migrations-held/20261111120000_lisa_signal_engine.sql"
+lisa_real_sql="$root/supabase/migrations-held/20261201120000_lisa_real_intelligence.sql"
 lisa_pipeline_ts="$root/supabase/functions/_shared/lisa/pipeline.ts"
 lisa_verify_ts="$root/supabase/functions/_shared/lisa/verify.ts"
 collab_sql="$root/supabase/migrations-held/20261112120000_agent_collaboration.sql"
 collab_handler_ts="$root/supabase/functions/agent-collaboration/handler.ts"
 restore_list=()
-for f in "$adm_sql" "$gate_ts" "$tools_ts" "$credit_ts" "$runner_ts" "$clock_ts" "$plan_ts" "$planner_ts" "$brain_writer_sql" "$mem_sql" "$client_sql" "$autosave_ts" "$brain_draft_ts" "$client_save_ts" "$brain_scope_ts" "$client_api_ts" "$lisa_sql" "$lisa_pipeline_ts" "$lisa_verify_ts" "$collab_sql" "$collab_handler_ts"; do
+for f in "$adm_sql" "$gate_ts" "$tools_ts" "$credit_ts" "$runner_ts" "$clock_ts" "$plan_ts" "$planner_ts" "$brain_writer_sql" "$mem_sql" "$client_sql" "$autosave_ts" "$brain_draft_ts" "$client_save_ts" "$brain_scope_ts" "$client_api_ts" "$lisa_sql" "$lisa_real_sql" "$lisa_pipeline_ts" "$lisa_verify_ts" "$collab_sql" "$collab_handler_ts"; do
   cp "$f" "$f.mutation-backup"; restore_list+=("$f")
 done
 trap 'cp "$backup" "$real"; for f in "${restore_list[@]}"; do mv -f "$f.mutation-backup" "$f"; done; rm -f "$backup" "$out"' EXIT
@@ -774,7 +775,9 @@ lisa_tests="$root/tests/db-contract/lisaSignalEngine.contract.test.ts"
 prove_killed "lisa: the lifecycle transition skips the in-transaction role check" "$lisa_sql" \
   "  if v_auth <> 'ok' then" "  if false then" \
   "$lisa_tests" "lifecycle: editor dismisses and restores with an audit trail; viewer and stranger are refused in the transaction"
-prove_killed "lisa: one independent source is projected as verified" "$lisa_sql" \
+# lisa_verification_of is redefined by 20261201120000_lisa_real_intelligence.sql (the later definition
+# wins), so the guard is mutated in EVERY definition — mutating only the first left the mutant alive.
+prove_killed_in "lisa: one independent source is projected as verified" "$lisa_sql $lisa_real_sql" \
   "when v_independent >= 2 then 'provider_verified'" "when v_independent >= 1 then 'provider_verified'" \
   "$lisa_tests" "04 second round: Series B and Series C are two stored events"
 prove_killed "lisa: 'restore' can revive a retracted event" "$lisa_sql" \
