@@ -346,9 +346,11 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 /* 3. the character: about 4:5, head to upper torso, top-anchored; its foot dissolves into the glass */
-.pd-agent[data-material='glass'] .pd-agent__portrait { top: 18px; left: -4px; right: -4px; }
+/* The figure has its own box that ends just above the name, at every card height, so text never sits on it. */
+.pd-agent[data-material='glass'] .pd-agent__portrait { top: 18px; bottom: 96px; left: -4px; right: -4px; }
 .pd-agent[data-material='glass'] .pd-agent__portrait img {
-  -webkit-mask-image: linear-gradient(180deg, #000 66%, transparent 96%); mask-image: linear-gradient(180deg, #000 66%, transparent 96%);
+  height: 100%; object-fit: cover; object-position: center top;
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%); mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
   /* grounded on the pane, not pasted on it */
   filter: drop-shadow(0 16px 22px rgb(0 0 0 / 0.38));
 }
@@ -357,7 +359,7 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   display: block; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(235deg, rgb(140 255 220 / 0.30), rgb(95 242 200 / 0.08) 26%, transparent 46%);
   mix-blend-mode: soft-light;
-  -webkit-mask: var(--pd-portrait) center top / 100% auto no-repeat; mask: var(--pd-portrait) center top / 100% auto no-repeat;
+  -webkit-mask: var(--pd-portrait) center top / cover no-repeat; mask: var(--pd-portrait) center top / cover no-repeat;
   transform: translate3d(var(--tilt-px), var(--tilt-py), 0) scale(var(--tilt-scale)); transform-origin: 50% 30%;
   transition: transform 620ms var(--ag-glass-ease);
 }
@@ -488,6 +490,7 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   .pd-agent__name { font-size: 17px; }
   /* roles may wrap on a phone; two lines are reserved so the four names stay aligned */
   .pd-agent__role { font-size: 11.5px; white-space: normal; line-height: 1.4; min-height: 2.8em; }
+  .pd-agent[data-material='glass'] .pd-agent__portrait { top: 14px; bottom: 112px; }
   .pd-section-label { margin-top: 28px; }
   .pd-funnel__row { grid-template-columns: 96px minmax(0, 1fr) 40px; }
 }

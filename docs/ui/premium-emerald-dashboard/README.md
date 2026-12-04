@@ -78,6 +78,19 @@ cut-out as a stand-in), `?portrait=registry` (the current opaque portrait), `?po
 `src/assets/agents/dashboard/orion.webp` exists, the study and the dashboard use it automatically.
 Screenshots: `orion-study/`.
 
+## Glass material on all four agents (2026-12-04, approved direction)
+Every agent card uses the layered glass material as soon as that agent has a transparent portrait in
+`src/assets/agents/dashboard/` (orion, atlas, lisa, lyra — .webp preferred). Until the approved soft-3D set is supplied,
+the live dashboard keeps the registry portraits (opaque, plain card) — no stand-in reaches the app.
+- The figure has its own box (top 18px, ending 96px above the card's foot; 112px on phones) and is top-anchored with
+  `object-fit: cover`, so the name, role and action never sit on the character at any card height.
+- Preview with all four: the design harness with `?portraits=standin`
+  (`/tests/browser/dashboard-design/dashboard-design.html?scene=full&portraits=standin`) puts the repo's existing
+  transparent cut-outs (`src/assets/agents/cutouts`, Lisa = `mira.png`) on the cards — harness only
+  (`tests/browser/dashboard-design/stubs/dashboardPortraits.ts`). Their framing is not consistent (Orion is closer than
+  Atlas); the approved set should share one head size and eye line.
+- Screenshots: `glass-all-four/` (1280×720, 1280×800, 1440×900, 1920×1080, mobile, full page, hover, recording).
+
 ## Truthfulness kept
 Unreadable KPI sources show **Unavailable** (amber), never a number; an out-of-date ORION brief keeps its warning.
 

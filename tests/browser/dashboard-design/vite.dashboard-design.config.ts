@@ -14,6 +14,8 @@ export default defineConfig({
   server: { host: '127.0.0.1', port: Number(process.env.DASHBOARD_DESIGN_PORT ?? 5189), strictPort: true },
   resolve: {
     alias: [
+      // ?portraits=standin: the repo's transparent cut-outs on all four cards (stubs/dashboardPortraits.ts)
+      { find: /^(\.|@\/components\/dashboard\/v2)\/dashboardPortraits$/, replacement: stub('dashboardPortraits.ts') },
       { find: /^@\/integrations\/supabase\/client$/, replacement: chatStub('supabaseClient.ts') },
       { find: /^@\/lib\/pilotChat$/, replacement: chatStub('pilotChat.ts') },
       { find: /^@\/hooks\/useChatConversation$/, replacement: chatStub('useChatConversation.ts') },
