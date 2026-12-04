@@ -10,9 +10,9 @@
  */
 
 /** Maximum card rotation, degrees. */
-export const TILT_MAX_DEG = 4;
+export const TILT_MAX_DEG = 3;
 /** Maximum portrait parallax, pixels (horizontal; vertical is 60% of it). */
-export const TILT_PARALLAX_PX = 6;
+export const TILT_PARALLAX_PX = 5;
 
 export const TILT_VARS = ['--tilt-rx', '--tilt-ry', '--tilt-px', '--tilt-py', '--tilt-gx', '--tilt-gy'] as const;
 export type TiltVar = (typeof TILT_VARS)[number];

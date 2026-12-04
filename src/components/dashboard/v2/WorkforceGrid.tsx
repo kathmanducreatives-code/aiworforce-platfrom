@@ -15,18 +15,8 @@ const BASE_TONE: Record<string, string> = { working: 'info', thinking: 'info', a
 interface Metric { label: string; value: string }
 interface Primary { label: string; route?: string; chat?: boolean }
 
-/**
- * The AI workforce — the first thing on the page: four large cinematic portraits. Identity — portrait, name, role — comes ONLY
- * from the canonical registry (PUBLIC_AGENT_LIST: Orion, Atlas, Lisa, Lyra), so a
- * card can no longer pair one agent's portrait with another's name. Availability
- * is the live visual state (tasks, approvals, plans), not a count of outputs.
- */
-export default function WorkforceGrid({ data, activity }: { data: PremiumDashboardData; activity: ActivityItem[] }) {
-  const navigate = useNavigate();
-  const chat = useChatWorkspace();
-  // Cursor depth on the portrait cards: DOM-only pointer tracking, no re-renders (lib/dashboard/cardTilt.ts).
-  const gridRef = useRef<HTMLDivElement>(null);
-  useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
+/** Each specialist's two live numbers, from the same sources the dashboard already reads. */
+function agentMetrics(data: PremiumDashboardData): (id: PublicAgentId) => Metric[] {
   const outreachDrafts = data.signalFeed.drafts?.length ?? 0;
   const contentDrafts = (data.signalFeed.savedOutputs ?? []).filter((o: { type?: string | null }) => /content|post/i.test(o.type ?? '')).length;
 
@@ -51,6 +41,22 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
       default: return [];
     }
   };
+  return metricsFor;
+}
+
+/**
+ * The AI workforce — the first thing on the page: four large cinematic portraits. Identity — portrait, name, role — comes ONLY
+ * from the canonical registry (PUBLIC_AGENT_LIST: Orion, Atlas, Lisa, Lyra), so a
+ * card can no longer pair one agent's portrait with another's name. Availability
+ * is the live visual state (tasks, approvals, plans), not a count of outputs. A card carries only portrait, name,
+ * role, status and one action; the latest activity and live numbers are in WorkforceDetail, below the fold.
+ */
+export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) {
+  const navigate = useNavigate();
+  const chat = useChatWorkspace();
+  // Cursor depth on the portrait cards: DOM-only pointer tracking, no re-renders (lib/dashboard/cardTilt.ts).
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
   const primaryFor = (id: PublicAgentId): Primary => {
     switch (id) {
       case 'orion': return { label: 'Ask Orion', chat: true };
@@ -72,16 +78,15 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
       {PUBLIC_AGENT_LIST.map((agent) => {
         const state = data.visual[agent.id as VisualAgentKey];
         const base = state?.base ?? 'idle';
-        const recent = activity.find((a) => a.agent === agent.id);
-        const metrics = metricsFor(agent.id);
         const primary = primaryFor(agent.id);
         // A supplied soft-3D cut-out (keyed by public id) wins; otherwise the registry's own portrait.
         const cutout = dashboardPortrait(agent.id);
         return (
           <article key={agent.id} className="pd-agent ag-emerald-glass ag-emerald-glass--interactive" data-cutout={cutout ? 'true' : undefined} aria-label={`${agent.name}, ${agent.title}`}>
-            {/* Cinematic portrait: the registry's own image fills the card; text sits on a dark floor. */}
+            {/* The character layer: head, shoulders and upper torso, full card width, anchored at the top.
+                It is never under a blur — the text below sits on a plain transparent-to-graphite fade. */}
             <div className="pd-agent__portrait" aria-hidden>
-              <img src={cutout ?? agent.portrait ?? agent.avatar} alt="" decoding="async" fetchPriority="high" style={agent.imageCrop?.objectPosition ? { objectPosition: agent.imageCrop.objectPosition } : undefined} />
+              <img src={cutout ?? agent.portrait ?? agent.avatar} alt="" decoding="async" fetchPriority="high" />
             </div>
             {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
             <div className="pd-agent__glare" aria-hidden />
@@ -91,24 +96,53 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
                 : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
             </div>
             <div className="pd-agent__body">
-              <h3 className="pd-agent__name">{agent.name}</h3>
-              <p className="pd-agent__role">{agent.title}</p>
-              <p className="pd-agent__recent" title={recent ? `${recent.action}${recent.detail ? ` — ${recent.detail}` : ''}` : undefined}>
-                {recent ? <>{recent.action}{recent.detail ? ` — ${recent.detail}` : ''} · {formatAgo(recent.at, data.now)}</> : 'No recent activity recorded.'}
-              </p>
-              <div className="pd-agent__foot">
-                {metrics.length > 0
-                  ? <dl className="pd-agent__metrics">{metrics.map((m) => <div key={m.label}><dt className="sr-only">{m.label}</dt><dd><b className="pd-num">{m.value}</b> <span>{m.label}</span></dd></div>)}</dl>
-                  : <span className="pd-meta">No data yet</span>}
-                <button type="button" className="pd-agent__action shrink-0" onClick={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}>
-                  {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
-                </button>
+              <div className="min-w-0">
+                <h3 className="pd-agent__name">{agent.name}</h3>
+                <p className="pd-agent__role">{agent.title}</p>
               </div>
+              <button type="button" className="pd-agent__action" onClick={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}>
+                {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
+              </button>
             </div>
           </article>
         );
       })}
       </div>
+    </section>
+  );
+}
+
+/**
+ * Below the fold: what each specialist did last and its two live numbers — the detail the hero cards
+ * no longer carry. Same data, same sources (activity feed, approvals, brief, funnel, signals, drafts).
+ */
+export function WorkforceDetail({ data, activity }: { data: PremiumDashboardData; activity: ActivityItem[] }) {
+  const navigate = useNavigate();
+  const metricsFor = agentMetrics(data);
+  return (
+    <section className="pd-card ag-emerald-glass pd-crew" aria-label="Workforce today">
+      <div className="pd-card__head">
+        <div><h2 className="pd-card-title">Workforce today</h2><p className="pd-meta">Latest work and live numbers for each specialist</p></div>
+        <button type="button" className="pd-link" onClick={() => navigate('/agents')}>All agents <ArrowRight size={13} aria-hidden /></button>
+      </div>
+      <ul className="pd-crew__list">
+        {PUBLIC_AGENT_LIST.map((agent) => {
+          const recent = activity.find((a) => a.agent === agent.id);
+          const metrics = metricsFor(agent.id);
+          return (
+            <li key={agent.id} className="pd-crew__row">
+              <img className="pd-crew__avatar" src={agent.avatar ?? agent.portrait} alt="" aria-hidden decoding="async" />
+              <div className="pd-crew__who"><b>{agent.name}</b><span className="pd-meta">{agent.title}</span></div>
+              <p className="pd-crew__recent" title={recent ? `${recent.action}${recent.detail ? ` — ${recent.detail}` : ''}` : undefined}>
+                {recent ? <>{recent.action}{recent.detail ? ` — ${recent.detail}` : ''} <span className="pd-meta">· {formatAgo(recent.at, data.now)}</span></> : <span className="pd-meta">No recent activity recorded.</span>}
+              </p>
+              {metrics.length > 0
+                ? <dl className="pd-crew__metrics">{metrics.map((m) => <div key={m.label}><dt>{m.label}</dt><dd className="pd-num">{m.value}</dd></div>)}</dl>
+                : <span className="pd-meta pd-crew__metrics">No data yet</span>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

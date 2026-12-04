@@ -10,9 +10,9 @@ Deno.test("the centre of the card is the resting position", () => {
   });
 });
 
-Deno.test("tilt stays within about 4 degrees and parallax within 4–8px, even outside the card", () => {
-  assertEquals(TILT_MAX_DEG, 4);
-  assert(TILT_PARALLAX_PX >= 4 && TILT_PARALLAX_PX <= 8);
+Deno.test("tilt stays within about 3 degrees and parallax within 4–6px, even outside the card", () => {
+  assertEquals(TILT_MAX_DEG, 3);
+  assert(TILT_PARALLAX_PX >= 4 && TILT_PARALLAX_PX <= 6);
   for (const [x, y] of [[0, 0], [1, 1], [-3, 9], [NaN, Infinity]]) {
     const v = cardTiltVars(x, y);
     for (const k of ["--tilt-rx", "--tilt-ry"] as const) assert(Math.abs(parseFloat(v[k])) <= TILT_MAX_DEG, `${k} ${v[k]}`);
@@ -22,9 +22,9 @@ Deno.test("tilt stays within about 4 degrees and parallax within 4–8px, even o
 
 Deno.test("the card leans toward the cursor and the reflection sits under it", () => {
   const topRight = cardTiltVars(1, 0);
-  assertEquals(topRight["--tilt-ry"], "4deg"); // right edge comes forward
-  assertEquals(topRight["--tilt-rx"], "4deg"); // top edge comes forward
-  assertEquals(topRight["--tilt-px"], "6px");
+  assertEquals(topRight["--tilt-ry"], "3deg"); // right edge comes forward
+  assertEquals(topRight["--tilt-rx"], "3deg"); // top edge comes forward
+  assertEquals(topRight["--tilt-px"], "5px");
   assertEquals([topRight["--tilt-gx"], topRight["--tilt-gy"]], ["100%", "0%"]);
   assertEquals(Object.keys(cardTiltVars(0.2, 0.7)).sort(), [...TILT_VARS].sort());
 });
@@ -41,4 +41,18 @@ Deno.test("pointer tracking writes CSS variables, never React state, and stays o
   const grid = read("src/components/dashboard/v2/WorkforceGrid.tsx");
   assert(grid.includes("attachCardTilt(gridRef.current, '.pd-agent')"));
   assert(!/useState/.test(grid), "the grid holds no pointer state");
+});
+
+Deno.test("hero cards carry only portrait, name, role, status and one action; detail lives below the fold", () => {
+  const grid = read("src/components/dashboard/v2/WorkforceGrid.tsx");
+  const hero = grid.slice(grid.indexOf("export default function WorkforceGrid"), grid.indexOf("export function WorkforceDetail"));
+  assert(!/metricsFor|activity\.find|formatAgo/.test(hero), "no metrics or activity on the hero card");
+  assert(/pd-agent__name/.test(hero) && /pd-agent__role/.test(hero) && /statusWordOf/.test(hero) && /pd-agent__action/.test(hero));
+  const detail = grid.slice(grid.indexOf("export function WorkforceDetail"));
+  assert(/activity\.find/.test(detail) && /metricsFor\(agent\.id\)/.test(detail), "latest activity and live numbers are kept, below the fold");
+  const page = read("src/pages/Dashboard.tsx");
+  assert(page.indexOf("<WorkforceDetail") > page.indexOf('id="pd-intel"'), "the detail sits in the business-intelligence section");
+  const css = read("src/components/dashboard/v2/premium-dashboard.css");
+  const body = css.slice(css.indexOf(".pd-agent__body {"), css.indexOf("}", css.indexOf(".pd-agent__body {")));
+  assert(!/backdrop-filter/.test(body), "no frosted pane over the portrait");
 });

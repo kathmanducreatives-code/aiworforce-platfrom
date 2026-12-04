@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, X } from 'lucide-react';
+import { ChevronDown, Sparkles, X } from 'lucide-react';
 import { useRecentActivity } from '@/hooks/useRecentActivity';
 import { publishWorkforcePulse } from '@/lib/workforcePulse';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
@@ -15,7 +15,7 @@ import DashboardComposer from '@/components/dashboard/v2/DashboardComposer';
 import KpiCards from '@/components/dashboard/v2/KpiCards';
 import OrionExecutiveCard from '@/components/dashboard/v2/OrionExecutiveCard';
 import { ApprovalsCard, RecommendedActionsCard } from '@/components/dashboard/v2/ActionsAndApprovals';
-import WorkforceGrid from '@/components/dashboard/v2/WorkforceGrid';
+import WorkforceGrid, { WorkforceDetail } from '@/components/dashboard/v2/WorkforceGrid';
 import { ActivityCard, GrowthCard } from '@/components/dashboard/v2/ActivityAndGrowth';
 import '@/components/dashboard/v2/premium-dashboard.css';
 
@@ -62,15 +62,20 @@ const Dashboard = () => {
 
   return (
     <div className="pd ag-ws ag-emerald-canvas">
-      {/* Ambient emerald aurora behind the hero; it fades out before the sections below. */}
-      <div className="pd__aura" aria-hidden><div className="pd__aura-view"><i /><i /><i /></div></div>
+      {/* One shared emerald aurora ribbon behind the hero; it fades out before the sections below. */}
+      <div className="pd__aura" aria-hidden><div className="pd__aura-view"><i /><i /><i /><i /></div></div>
       <div className="pd__grid" data-tour="dashboard-main">
         {/* ── First viewport: who works for you, and the one place to ask them ── */}
         <DashboardHeader data={data} />
 
-        <WorkforceGrid data={data} activity={activity} />
+        <WorkforceGrid data={data} />
 
         <div id="pd-composer"><DashboardComposer data={data} draft={draft} /></div>
+
+        {/* a quiet cue that the business intelligence continues below */}
+        <button type="button" className="pd-scroll-cue" onClick={() => document.getElementById('pd-intel')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })}>
+          Business intelligence <ChevronDown size={14} aria-hidden />
+        </button>
 
         {(showFirstRun || (!data.brainLoading && !data.brainReady)) && (
           <div>
@@ -89,9 +94,11 @@ const Dashboard = () => {
         )}
 
         {/* ── Below the fold: business intelligence ── */}
-        <div className="pd-section-label"><h2 className="pd-eyebrow">Business intelligence</h2></div>
+        <div className="pd-section-label" id="pd-intel"><h2 className="pd-eyebrow">Business intelligence</h2></div>
 
         <KpiCards data={data} />
+
+        <WorkforceDetail data={data} activity={activity} />
 
         <OrionExecutiveCard data={data} generateSignal={briefSignal} />
 
