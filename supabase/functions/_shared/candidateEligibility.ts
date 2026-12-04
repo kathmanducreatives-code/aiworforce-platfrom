@@ -701,8 +701,15 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
     const audienceOf = (e: EvidenceItem) => {
       const facets = new Set(((e as { assessment?: { business_model_facets?: string[] } }).assessment?.business_model_facets) ?? []);
       if (facets.has("business_customer") && facets.has("consumer_customer")) return "mixed";
-      return readFacets(e.value).audience ?? (facets.has("consumer_customer") ? "consumer" : facets.has("business_customer") ? "b2b" : null);
+      // CONTRADICTED IS MIXED: the company's own quote argues against the reading
+      // (groundedClaims `self_description_*`), e.g. "b2b service" over a page that sells to consumers.
+      const reasons = ((e as { assessment?: { business_model_reasons?: string[] } }).assessment?.business_model_reasons ?? []).map(String);
+      if (reasons.some((r) => r.startsWith("self_description_"))) return "mixed";
+      const audience = readFacets(e.value).audience ?? (facets.has("consumer_customer") ? "consumer" : facets.has("business_customer") ? "b2b" : null);
+      // A reading the grounder did not accept decides nothing either way: it is a review item.
+      return audience && e.status !== "proven" ? "unconfirmed" : audience;
     };
+    const unconfirmed = bm.find((e) => audienceOf(e) === "unconfirmed");
     const consumer = bm.find((e) => audienceOf(e) === "consumer");
     if (consumer) return { ...base, result: "fail", evidence_ids: [consumer.evidence_id], provenance: provenanceOf(consumer),
       reason: `the company's own pages describe a consumer business ("${consumer.value}"); ${values.join(" or ")} is excluded even when the company makes its own products` };
@@ -712,6 +719,8 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
     const b2b = bm.find((e) => audienceOf(e) === "b2b");
     if (b2b) return { ...base, result: "pass", evidence_ids: [b2b.evidence_id], provenance: provenanceOf(b2b),
       reason: `screened: the company's own pages state business customers ("${b2b.value}"), not ${values.join(" or ")}` };
+    if (unconfirmed) return { ...base, result: "unknown", evidence_ids: [unconfirmed.evidence_id], provenance: provenanceOf(unconfirmed),
+      reason: `the company's own pages suggest "${unconfirmed.value}", but the statement was not strong enough to decide ${values.join(" or ")}: review` };
     return { ...base, result: "unknown", evidence_ids: [], provenance: null,
       reason: `nothing yet shows who the company sells to (${items.map((x) => `"${x.value}"`).slice(0, 2).join(", ")} does not say whether it is ${values.join(" or ")})` };
   }
