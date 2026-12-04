@@ -76,6 +76,8 @@ export interface PipelineLead {
   person: {
     key: string; name: string | null; title: string | null; linkedinUrl: string | null;
     providerPersonId: string | null; roleFamily: string; hasPhoneFlag: boolean | null;
+    /** Where the PROVIDER says the person is (provider-reported). Never the company's headquarters. */
+    location?: string | null;
     /** Whether the person's role and CURRENT employment are established, kept apart from the company's eligibility. */
     verification: PersonVerification;
   } | null;
@@ -218,7 +220,7 @@ const first = <T>(xs: { value: T }[]): T | null => xs[0]?.value ?? null;
 /** The lead's best decision-maker contact (founder first), or null. */
 export function bestContact(l: VerifiedLead): CanonicalPerson | null {
   const ok = l.contacts.filter((c) => c.status !== "rejected");
-  const order = { founder: 0, executive_revenue: 1, sales_leadership: 2, growth_leadership: 3, revenue_operations: 4, sales_operations: 5, other: 6 } as const;
+  const order = { founder: 0, chief_executive: 0, executive_revenue: 1, sales_leadership: 2, growth_leadership: 3, revenue_operations: 4, sales_operations: 5, other: 6 } as const;
   const fam = (p: CanonicalPerson) => order[classifyDecisionMakerRole(first(p.title)).role_family];
   return ok.map((c) => c.person).sort((a, b) => fam(a) - fam(b) || a.key.localeCompare(b.key))[0] ?? null;
 }
@@ -402,7 +404,7 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
           : { country: canonical.facts.get(l.company.key)!.hq!.country, region: null, city: canonical.facts.get(l.company.key)!.hq!.text.split(",")[0].trim(), source: "apify_linkedin_company_details" },
         description: canonical?.facts.get(l.company.key)?.description ?? null,
       },
-      person: p ? { key: p.key, name: first(p.fullName), title: first(p.title), linkedinUrl: first(p.linkedinUrl),
+      person: p ? { key: p.key, name: first(p.fullName), title: first(p.title), linkedinUrl: first(p.linkedinUrl), location: first(p.country) ?? null,
         providerPersonId: p.sources.find((s) => s.provider === "leadocean")?.recordId ?? null, roleFamily: role!.role_family, hasPhoneFlag: first(p.hasPhone), verification: pv! } : null,
       statuses: { discovery: discoveryStatus, screening, qualification, enrichment, outreachReadiness: readiness },
       screeningReasons: screened.get(l.company.key) ?? [],

@@ -54,12 +54,22 @@ export function projectPipelineLead(l: PipelineLead, ctx: { workspaceId: string;
       workspace_id: ctx.workspaceId, name: l.company.name ?? l.company.domain ?? "Unknown company", domain: l.company.domain,
       website_url: l.company.domain ? `https://${l.company.domain}` : null, linkedin_url: l.company.linkedinUrl, location: loc,
       industry: l.company.industry[0] ?? null, employee_count: l.company.employeeCount != null ? String(l.company.employeeCount) : null,
-      source: `lead_pipeline:${l.provenance.providers.join("+")}`, raw: { agentory_pipeline: attribution },
+      source: `lead_pipeline:${l.provenance.providers.join("+")}`, raw: { agentory_pipeline: { ...attribution,
+        // Each company fact with its status: verified only by company evidence (the LinkedIn record),
+        // provider_reported when only a discovery row says it, unknown when nobody does.
+        company_facts: {
+          headquarters: loc ? { value: loc, status: l.company.hq.source === "apify_linkedin_company_details" ? "verified" : "provider_reported", source: l.company.hq.source } : { value: null, status: "unknown", source: null },
+          industry: l.company.industry.length ? { value: l.company.industry, status: "provider_reported", source: l.provenance.providers.join("+") } : { value: null, status: "unknown", source: null },
+          employee_count: l.company.employeeCount != null ? { value: l.company.employeeCount, status: "provider_reported", source: l.provenance.providers.join("+") } : { value: null, status: "unknown", source: null },
+        } } },
     },
     contact: l.person ? {
       workspace_id: ctx.workspaceId, full_name: l.person.name, title: l.person.title, linkedin_url: l.person.linkedinUrl, company: l.company.name,
-      location: null, email: null, phone: writable ? v!.e164 : null, source: "lead_pipeline:leadocean",
-      raw: { agentory_pipeline: { version: PIPELINE_ATTRIBUTION_VERSION, person_key: l.person.key, provider_person_id: l.person.providerPersonId, role_family: l.person.roleFamily, role_family_source: l.person.verification.role, verification: l.person.verification, phone: l.phone } },
+      // The PERSON's location as the provider reports it — kept on the contact, never on the account
+      // (the account's location is the company's headquarters, from company evidence only).
+      location: l.person.location ?? null, email: null, phone: writable ? v!.e164 : null, source: "lead_pipeline:leadocean",
+      raw: { agentory_pipeline: { version: PIPELINE_ATTRIBUTION_VERSION, person_key: l.person.key,
+        person_location: l.person.location ? { value: l.person.location, status: "provider_reported", source: "leadocean" } : null, provider_person_id: l.person.providerPersonId, role_family: l.person.roleFamily, role_family_source: l.person.verification.role, verification: l.person.verification, phone: l.phone } },
     } : null,
     lead_candidate: {
       workspace_id: ctx.workspaceId, ...(ctx.planId ? { plan_id: ctx.planId } : {}), lead_type: "lead_pipeline",

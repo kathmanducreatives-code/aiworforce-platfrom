@@ -49,7 +49,7 @@ import type { CriterionVerdict } from "./missionEvaluation.ts";
 import type { QualificationHold } from "./qualificationHold.ts";
 import { excludedByRole, namedTitles, titleSatisfiesNamedRole } from "./roleFamilies.ts";
 import { geographyVerdict } from "./geographyResolver.ts";
-import { isControlledPhrase, matchBusinessModel } from "./businessModelMatch.ts";
+import { isControlledPhrase, matchBusinessModel, readFacets } from "./businessModelMatch.ts";
 import { exclusionMatches } from "./exclusionPhrase.ts";
 import {
   decideHasRaised, decideRecentlyFunded, fundingKindOf, fundingPresenceOf, normalizeRoundType, requiredStagesOf, stageRequirement,
@@ -690,9 +690,42 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
       reason: `${item.dimension.replace(/_/g, " ")} "${item.value}" names ${hit}, which your Company Brain excludes` };
   }
   if (!items.length) return { ...base, result: "unknown", evidence_ids: [], provenance: null, reason: `no industry evidence yet to screen ${values.join(" or ")}` };
-  return { ...base, result: "pass", evidence_ids: [items[0].evidence_id], provenance: provenanceOf(items[0]),
-    reason: `screened: nothing found names ${values.join(" or ")} (${items[0].dimension.replace(/_/g, " ")} "${items[0].value}")` };
+  // ── WHAT A SCREEN MAY PASS ON (ATLAS first real batch, 2026-12-04) ──
+  // A generic sector label ("Manufacturing", "Distribution") names no customer: a manufacturer of
+  // consumer goods carries the same label as one selling to factories, so it never passes a screen.
+  // A CONSUMER exclusion is decided by who the company sells to — the company's own words
+  // (grounded business-model evidence): consumer-focused fails (owner policy: excluded even when it
+  // makes its own products), mixed stays unknown for review, business customers pass.
+  const bm = items.filter((x) => x.dimension === "business_model");
+  if (values.some((v) => CONSUMER_EXCLUSION.test(v))) {
+    const audienceOf = (e: EvidenceItem) => {
+      const facets = new Set(((e as { assessment?: { business_model_facets?: string[] } }).assessment?.business_model_facets) ?? []);
+      if (facets.has("business_customer") && facets.has("consumer_customer")) return "mixed";
+      return readFacets(e.value).audience ?? (facets.has("consumer_customer") ? "consumer" : facets.has("business_customer") ? "b2b" : null);
+    };
+    const consumer = bm.find((e) => audienceOf(e) === "consumer");
+    if (consumer) return { ...base, result: "fail", evidence_ids: [consumer.evidence_id], provenance: provenanceOf(consumer),
+      reason: `the company's own pages describe a consumer business ("${consumer.value}"); ${values.join(" or ")} is excluded even when the company makes its own products` };
+    const mixed = bm.find((e) => audienceOf(e) === "mixed");
+    if (mixed) return { ...base, result: "unknown", evidence_ids: [mixed.evidence_id], provenance: provenanceOf(mixed),
+      reason: `the company's own pages name both business and consumer customers: review whether it is primarily ${values.join(" or ")}` };
+    const b2b = bm.find((e) => audienceOf(e) === "b2b");
+    if (b2b) return { ...base, result: "pass", evidence_ids: [b2b.evidence_id], provenance: provenanceOf(b2b),
+      reason: `screened: the company's own pages state business customers ("${b2b.value}"), not ${values.join(" or ")}` };
+    return { ...base, result: "unknown", evidence_ids: [], provenance: null,
+      reason: `nothing yet shows who the company sells to (${items.map((x) => `"${x.value}"`).slice(0, 2).join(", ")} does not say whether it is ${values.join(" or ")})` };
+  }
+  const specific = items.find((x) => x.dimension === "business_model" || !GENERIC_SECTOR.test(String(x.value).trim()));
+  if (!specific) return { ...base, result: "unknown", evidence_ids: [], provenance: null,
+    reason: `only a generic sector label ("${items[0].value}") — it cannot show the company is not ${values.join(" or ")}` };
+  return { ...base, result: "pass", evidence_ids: [specific.evidence_id], provenance: provenanceOf(specific),
+    reason: `screened: nothing found names ${values.join(" or ")} (${specific.dimension.replace(/_/g, " ")} "${specific.value}")` };
 }
+
+/** Exclusions decided by WHO the company sells to, not by its sector. */
+const CONSUMER_EXCLUSION = /\b(?:consumer|consumers|retail|retailers?|b2c|d2c|dtc|direct[- ]to[- ]consumer|e-?commerce)\b/i;
+/** Sector labels that name no customer and no product: never enough to pass a screen. */
+const GENERIC_SECTOR = /^(?:manufacturing|manufacturer|industrial|industrials|industry|distribution|distributor|wholesale|wholesaler|wholesale trade|services|business services|other|general|commercial|products|goods|trade|trading)$/i;
 
 /** Q3 — an industry / business-model criterion the controlled vocabulary cannot read. */
 function interpretive(c: MissionCriterion): boolean {

@@ -40,7 +40,7 @@ export interface RankWeights {
 }
 
 export const DEFAULT_WEIGHTS: RankWeights = Object.freeze({
-  role: { founder: 30, executive_revenue: 25, sales_leadership: 15, growth_leadership: 10, revenue_operations: 5, sales_operations: 5, other: 0 },
+  role: { founder: 30, chief_executive: 30, executive_revenue: 25, sales_leadership: 15, growth_leadership: 10, revenue_operations: 5, sales_operations: 5, other: 0 },
   relevancePerHit: 4, relevanceCap: 20, relevanceNegativePerHit: 6, industryLabel: 5,
   signal: { funding: 10, hiring: 4, relevantHiring: 10, expansion: 6, leadership_change: 6, linkedin_post: 3 },
   corroboratedMultiplier: 1.5, lowConfidenceFraction: 0.5,
