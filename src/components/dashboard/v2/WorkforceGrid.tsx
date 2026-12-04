@@ -1,19 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { PUBLIC_AGENT_LIST, type PublicAgentId } from '@/config/agentRegistry';
-import { statusWordOf, type VisualAgentKey } from '@/lib/agent3d/visualState';
+import { statusWordOf, type AgentVisualState, type VisualAgentKey } from '@/lib/agent3d/visualState';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
 import { formatAgo } from '@/lib/liveIntelligence';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { attachCardTilt } from '@/lib/dashboard/cardTilt';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 import { dashboardPortrait } from './dashboardPortraits';
+import { agentPrimary, type Primary } from './agentPrimary';
 
 const BASE_TONE: Record<string, string> = { working: 'info', thinking: 'info', awaiting: 'attention', blocked: 'danger', idle: 'neutral' };
 
 interface Metric { label: string; value: string }
-interface Primary { label: string; route?: string; chat?: boolean }
 
 /** Each specialist's two live numbers, from the same sources the dashboard already reads. */
 function agentMetrics(data: PremiumDashboardData): (id: PublicAgentId) => Metric[] {
@@ -57,15 +57,6 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
   // Cursor depth on the portrait cards: DOM-only pointer tracking, no re-renders (lib/dashboard/cardTilt.ts).
   const gridRef = useRef<HTMLDivElement>(null);
   useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
-  const primaryFor = (id: PublicAgentId): Primary => {
-    switch (id) {
-      case 'orion': return { label: 'Ask Orion', chat: true };
-      case 'atlas': return { label: 'Lead Library', route: '/leads' };
-      case 'lisa': return { label: 'Signals', route: '/signals' };
-      case 'lyra': return { label: 'Content', route: '/content' };
-      default: return { label: 'Open', route: '/agents' };
-    }
-  };
   const talk = (id: PublicAgentId) => { chat.setView({ kind: 'agent', slug: id }); chat.open(); };
 
   return (
@@ -77,38 +68,80 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
       <div className="pd-workforce__grid" ref={gridRef}>
       {PUBLIC_AGENT_LIST.map((agent) => {
         const state = data.visual[agent.id as VisualAgentKey];
-        const base = state?.base ?? 'idle';
-        const primary = primaryFor(agent.id);
+        const primary = agentPrimary(agent.id);
         // A supplied soft-3D cut-out (keyed by public id) wins; otherwise the registry's own portrait.
         const cutout = dashboardPortrait(agent.id);
         return (
-          <article key={agent.id} className="pd-agent ag-emerald-glass ag-emerald-glass--interactive" data-cutout={cutout ? 'true' : undefined} aria-label={`${agent.name}, ${agent.title}`}>
-            {/* The character layer: head, shoulders and upper torso, full card width, anchored at the top.
-                It is never under a blur — the text below sits on a plain transparent-to-graphite fade. */}
-            <div className="pd-agent__portrait" aria-hidden>
-              <img src={cutout ?? agent.portrait ?? agent.avatar} alt="" decoding="async" fetchPriority="high" />
-            </div>
-            {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
-            <div className="pd-agent__glare" aria-hidden />
-            <div className="pd-agent__status">
-              {data.visualReady
-                ? <span className="pd-chip" data-tone={BASE_TONE[base] ?? 'neutral'} title={state?.reason}><i aria-hidden />{statusWordOf(state)}</span>
-                : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
-            </div>
-            <div className="pd-agent__body">
-              <div className="min-w-0">
-                <h3 className="pd-agent__name">{agent.name}</h3>
-                <p className="pd-agent__role">{agent.title}</p>
-              </div>
-              <button type="button" className="pd-agent__action" onClick={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}>
-                {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
-              </button>
-            </div>
-          </article>
+          <AgentCard
+            key={agent.id}
+            agent={agent}
+            state={state}
+            ready={data.visualReady}
+            cutout={cutout}
+            primary={primary}
+            onPrimary={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}
+          />
         );
       })}
       </div>
     </section>
+  );
+}
+
+type PublicAgent = (typeof PUBLIC_AGENT_LIST)[number];
+
+/**
+ * One agent card, built in separate layers (back to front):
+ *   1. ambient light — the page's shared aurora, seen through the card (nothing is drawn here);
+ *   2. neutral glass — `.pd-agent__glass`: a clear fill, an edge lit from the top, and a backdrop blur that
+ *      turns the aurora behind the card into soft light inside it;
+ *   3. the character — a transparent portrait on the glass, never under a blur;
+ *   4. reflections — a fixed diagonal sheen that slides against the tilt, and a highlight under the cursor;
+ *   5. text — name, role, status, one action, on a graphite fade.
+ * With an opaque registry portrait (no alpha) the card keeps the plain cinematic treatment: a solid image
+ * cannot show light through it. The glass material applies only to a transparent portrait (`cutout`).
+ */
+export function AgentCard({ agent, state, ready, cutout, primary, onPrimary }: {
+  agent: PublicAgent;
+  state: AgentVisualState | undefined;
+  ready: boolean;
+  cutout: string | null;
+  primary: Primary;
+  onPrimary: () => void;
+}) {
+  const base = state?.base ?? 'idle';
+  const src = cutout ?? agent.portrait ?? agent.avatar;
+  return (
+    <article
+      className="pd-agent ag-emerald-glass ag-emerald-glass--interactive"
+      data-material={cutout ? 'glass' : undefined}
+      aria-label={`${agent.name}, ${agent.title}`}
+      style={cutout ? ({ '--pd-portrait': `url("${cutout}")` } as CSSProperties) : undefined}
+    >
+      <div className="pd-agent__glass" aria-hidden />
+      <div className="pd-agent__portrait" aria-hidden>
+        <img src={src} alt="" decoding="async" />
+        {/* the environment's light on the character: a faint mint rim from the ribbon's side, clipped to the figure */}
+        {cutout && <i className="pd-agent__rim" />}
+      </div>
+      <div className="pd-agent__sheen" aria-hidden />
+      {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
+      <div className="pd-agent__glare" aria-hidden />
+      <div className="pd-agent__status">
+        {ready
+          ? <span className="pd-chip" data-tone={BASE_TONE[base] ?? 'neutral'} title={state?.reason}><i aria-hidden />{statusWordOf(state)}</span>
+          : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
+      </div>
+      <div className="pd-agent__body">
+        <div className="min-w-0">
+          <h3 className="pd-agent__name">{agent.name}</h3>
+          <p className="pd-agent__role">{agent.title}</p>
+        </div>
+        <button type="button" className="pd-agent__action" onClick={onPrimary}>
+          {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
+        </button>
+      </div>
+    </article>
   );
 }
 

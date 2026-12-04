@@ -51,6 +51,33 @@ Until then each agent keeps its registry portrait (the current photoreal images)
 `mobile-390-fold`, `mobile-390-full`, `scene-loading`, `scene-error-unavailable`, `hover-tilt-orion`,
 `aurora-and-hover.webp`. `before/` holds the 20ff6012 first viewport at 1280 and 1440 for comparison.
 
+## ORION card material study (2026-12-04) — for approval before all four agents
+**Asset audit.** The registry portraits (`src/assets/agents/public/*-cinematic.webp`) are 768×768 **RGB with no alpha**:
+each is a square photo on a near-black studio backdrop, so nothing behind a card can show through it — no material
+treatment can make them glass. The repo's older `src/assets/agents/cutouts/*.png` are true RGBA cut-outs (about half
+the pixels fully opaque, ~3–6% soft edge) but a different art direction. The approved soft-3D set is still to come.
+
+**The layered card** (`AgentCard` in `WorkforceGrid.tsx`), applied only to a transparent portrait:
+1. ambient light — the shared aurora behind the card; 2. neutral glass (`.pd-agent__glass`) — clear 4–7% white fill
+over 34% graphite, a lit bevel brighter at the top-left, `backdrop-filter: blur(24px) saturate(108%)` so the aurora
+becomes soft light inside it without turning the surface green; 3. the character — on the glass, never blurred, a soft
+drop shadow and a faint soft-light mint rim clipped to its silhouette; 4. reflections — a fixed diagonal sheen that
+slides against the tilt, and the cursor highlight; 5. text on a graphite fade. Opaque portraits keep the plain card.
+
+**Light.** One flowing, asymmetric ribbon (`src/assets/dashboard/aurora-ribbon.svg`: thin left tail, two bends,
+widest right of centre, a short lit mint edge) with a trailing strand, diffused teal illumination and a mint
+highlight. Blur lives in the SVG, so motion is transform-only on finished bitmaps.
+
+**Composer.** One glass surface: the shared composer's inner box is made clear on the dashboard only; focus lights
+the whole surface; short chips (≤ 42 characters, each still a complete request — "What needs my approval?",
+"Find Commercial HVAC contractors in Texas", "Who's hiring field technicians?").
+
+**Study page** (development only): `npm run dev:dashboard-design`, then
+`/tests/browser/dashboard-design/orion-study.html` — `?portrait=standin` (default; the repo's transparent Orion
+cut-out as a stand-in), `?portrait=registry` (the current opaque portrait), `?portrait=both`. When
+`src/assets/agents/dashboard/orion.webp` exists, the study and the dashboard use it automatically.
+Screenshots: `orion-study/`.
+
 ## Truthfulness kept
 Unreadable KPI sources show **Unavailable** (amber), never a number; an out-of-date ORION brief keeps its warning.
 

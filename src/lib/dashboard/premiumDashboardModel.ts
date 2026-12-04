@@ -232,11 +232,16 @@ const short = (s: string, n = 48) => (s.length > n ? `${s.slice(0, n - 1).trimEn
  * Falls back to an empty list (the composer's own defaults) when the Brain has
  * nothing specific to say.
  */
+/** The longest suggestion chip, in characters. */
+const CHIP_MAX = 42;
+
 export function brainSuggestions(brain: BrainLike | null, ctx: { approvals: number; brainReady: boolean }): string[] {
   const out: string[] = [];
-  if (ctx.approvals > 0) out.push("What's waiting for my approval?");
+  // Short chips (about 40 characters), each still a complete request: a chip pre-fills the composer with
+  // exactly its own text, so nothing is cut off with an ellipsis.
+  if (ctx.approvals > 0) out.push("What needs my approval?");
   if (!brain || !ctx.brainReady) {
-    out.push("Help me finish my Company Brain");
+    out.push("Finish my Company Brain");
     return out.slice(0, 3);
   }
   const industry = first(brain.target_customer?.industries);
@@ -245,11 +250,20 @@ export function brainSuggestions(brain: BrainLike | null, ctx: { approvals: numb
   const competitor = first(brain.competitors);
   const trigger = first(brain.triggers);
   const angle = first(brain.content_angles);
-  if (industry) out.push(short(`Find companies matching our ICP: ${industry}${geo ? `, ${geo}` : ""}`, 90));
-  if (trigger) out.push(short(`Which accounts show ${trigger.toLowerCase()} right now?`, 64));
-  else if (competitor) out.push(short(`What changed at ${competitor} this week?`, 64));
-  if (angle) out.push(short(`Draft a LinkedIn post about ${angle.toLowerCase()}`, 64));
-  else if (persona) out.push(short(`Draft outreach for a ${persona}`, 64));
+  const fits = (t: string) => t.length <= CHIP_MAX;
+  if (industry) {
+    const withGeo = `Find ${industry}${geo ? ` in ${geo}` : ""}`;
+    const bare = `Find ${industry}`;
+    if (fits(withGeo)) out.push(withGeo);
+    else if (fits(bare)) out.push(bare);
+  }
+  if (trigger) {
+    const t = trigger.toLowerCase();
+    const ask = /^\w+ing\b/.test(t) ? `Who's ${t}?` : `Accounts showing ${t}`;
+    if (fits(ask)) out.push(ask);
+  } else if (competitor && fits(`What changed at ${competitor}?`)) out.push(`What changed at ${competitor}?`);
+  if (angle && fits(`Draft a post on ${angle.toLowerCase()}`)) out.push(`Draft a post on ${angle.toLowerCase()}`);
+  else if (persona && fits(`Draft outreach for a ${persona}`)) out.push(`Draft outreach for a ${persona}`);
   return out.slice(0, 3);
 }
 

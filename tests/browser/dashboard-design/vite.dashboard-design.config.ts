@@ -9,6 +9,8 @@ const chatStub = (f: string) => path.resolve(__dirname, '../chat-design/stubs', 
 const hooks = stub('hooks.ts');
 export default defineConfig({
   root, plugins: [react()],
+  // its own dependency cache, so it can run beside the app's dev server without the two rewriting one another's bundles
+  cacheDir: path.resolve(root, 'node_modules/.vite-dashboard-design'),
   server: { host: '127.0.0.1', port: Number(process.env.DASHBOARD_DESIGN_PORT ?? 5189), strictPort: true },
   resolve: {
     alias: [

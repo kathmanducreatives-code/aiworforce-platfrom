@@ -56,3 +56,20 @@ Deno.test("hero cards carry only portrait, name, role, status and one action; de
   const body = css.slice(css.indexOf(".pd-agent__body {"), css.indexOf("}", css.indexOf(".pd-agent__body {")));
   assert(!/backdrop-filter/.test(body), "no frosted pane over the portrait");
 });
+
+Deno.test("the glass material is layered, applies only to a transparent portrait, and the light is one shared ribbon", () => {
+  const grid = read("src/components/dashboard/v2/WorkforceGrid.tsx");
+  assert(/data-material=\{cutout \? 'glass' : undefined\}/.test(grid), "an opaque registry portrait never gets the glass material");
+  for (const layer of ["pd-agent__glass", "pd-agent__portrait", "pd-agent__sheen", "pd-agent__glare", "pd-agent__body"]) assert(grid.includes(layer), layer);
+  const css = read("src/components/dashboard/v2/premium-dashboard.css");
+  const glass = css.slice(css.indexOf(".pd-agent[data-material='glass'] .pd-agent__glass {"));
+  assert(/backdrop-filter: blur\(/.test(glass.slice(0, 900)), "the glass layer blurs the room behind it");
+  const img = css.slice(css.indexOf(".pd-agent[data-material='glass'] .pd-agent__portrait img {"));
+  assert(!/backdrop-filter/.test(img.slice(0, img.indexOf("}"))), "the character is never under a blur");
+  assert(css.includes("aurora-ribbon.svg") && css.includes("aurora-strand.svg"), "one shared ribbon, drawn as art");
+  assert(!/\.pd-agent[^{]*\{[^}]*box-shadow:[^}]*rgb\((8|16|31|95) (127|185|214|242) /.test(css), "no green halo on a card");
+  const comp = css.slice(css.indexOf(".pd-composer [data-testid='chat-composer'] {"));
+  assert(/background: transparent/.test(comp.slice(0, 200)), "the composer is one surface: its inner box is clear");
+  const page = read("src/pages/Dashboard.tsx");
+  assert(page.includes("<DashboardAurora />"));
+});

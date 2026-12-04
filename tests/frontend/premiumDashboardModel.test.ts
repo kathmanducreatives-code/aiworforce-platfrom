@@ -66,10 +66,12 @@ Deno.test("an ORION brief older than the window is never 'current'", () => {
 Deno.test("suggestions come from the Company Brain, and never pretend without one", () => {
   const brain = { target_customer: { industries: ["Commercial HVAC contractors"], geography: ["Texas"] }, triggers: ["Hiring field technicians"], content_angles: ["First-time fix rates"] };
   const s = brainSuggestions(brain, { approvals: 0, brainReady: true });
-  assertEquals(s[0], "Find companies matching our ICP: Commercial HVAC contractors, Texas");
-  assert(s.some((x) => x.includes("hiring field technicians")));
-  assertEquals(brainSuggestions(null, { approvals: 0, brainReady: false }), ["Help me finish my Company Brain"]);
-  assertEquals(brainSuggestions(brain, { approvals: 2, brainReady: true })[0], "What's waiting for my approval?");
+  assertEquals(s, ["Find Commercial HVAC contractors in Texas", "Who's hiring field technicians?", "Draft a post on first-time fix rates"]);
+  assert(s.every((x) => x.length <= 42 && !x.includes("…")), "short chips, each a complete request");
+  assertEquals(brainSuggestions(null, { approvals: 0, brainReady: false }), ["Finish my Company Brain"]);
+  assertEquals(brainSuggestions(brain, { approvals: 2, brainReady: true })[0], "What needs my approval?");
+  const long = { target_customer: { industries: ["Independent commercial and residential HVAC service contractors"] }, triggers: ["New funding round"] };
+  assertEquals(brainSuggestions(long, { approvals: 0, brainReady: true }), ["Accounts showing new funding round"], "a request too long for a chip is left out, never truncated");
   assertEquals(brainSuggestions({}, { approvals: 0, brainReady: true }), [], "no Brain specifics → the composer's own defaults");
 });
 

@@ -12,6 +12,7 @@ import AskPilotAboutPage from '@/components/help/AskPilotAboutPage';
 import { usePremiumDashboardData } from '@/components/dashboard/v2/usePremiumDashboardData';
 import DashboardHeader from '@/components/dashboard/v2/DashboardHeader';
 import DashboardComposer from '@/components/dashboard/v2/DashboardComposer';
+import DashboardAurora from '@/components/dashboard/v2/DashboardAurora';
 import KpiCards from '@/components/dashboard/v2/KpiCards';
 import OrionExecutiveCard from '@/components/dashboard/v2/OrionExecutiveCard';
 import { ApprovalsCard, RecommendedActionsCard } from '@/components/dashboard/v2/ActionsAndApprovals';
@@ -62,8 +63,8 @@ const Dashboard = () => {
 
   return (
     <div className="pd ag-ws ag-emerald-canvas">
-      {/* One shared emerald aurora ribbon behind the hero; it fades out before the sections below. */}
-      <div className="pd__aura" aria-hidden><div className="pd__aura-view"><i /><i /><i /><i /></div></div>
+      {/* One shared light: a flowing emerald ribbon behind the hero; it fades out before the sections below. */}
+      <DashboardAurora />
       <div className="pd__grid" data-tour="dashboard-main">
         {/* ── First viewport: who works for you, and the one place to ask them ── */}
         <DashboardHeader data={data} />
