@@ -276,3 +276,13 @@ Deno.test("G2 UI: provenance groups are read; unknown groups and necessities are
   assertEquals([p.notApplied.length, p.refusedMemory[0].reason, p.searchFor.required], [1, "memory is pending", ["Hiring: AE"]]);
   assertEquals(readProvenance({ nope: true }), null);
 });
+
+Deno.test("strategy choice: LeadOcean → Apify is selectable and sent to the server by its exact id", async () => {
+  const { STRATEGY_CHOICES: choices, planStrategy: plan } = await import("../../src/lib/strategyDiscovery.ts");
+  if (!choices.some((c) => c.id === "leadocean_plus_apify")) throw new Error("leadocean_plus_apify is not offered");
+  let sent: Record<string, unknown> | null = null;
+  const invoke = (async (_n: string, b: unknown) => { sent = b as Record<string, unknown>; return { data: null, error: new Error("stop") }; }) as never;
+  await plan(invoke, { workspaceId: "ws", messageId: "m1", query: "q", choice: "leadocean_plus_apify", budget: { apifyUsd: 0.5, leadoceanRecords: 10, totalUsd: null } });
+  const b = sent as unknown as Record<string, unknown>;
+  if (b.strategy !== "leadocean_plus_apify" || b.max_apify_usd !== 0.5 || b.max_leadocean_records !== 10 || b.allow_review_only !== false) throw new Error(JSON.stringify(b));
+});

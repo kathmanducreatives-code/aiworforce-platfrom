@@ -15,11 +15,12 @@
 
 import { readProviderRunSummary, type ProviderRunSummary } from './providerRunSummary';
 
-export type StrategyChoice = 'auto' | 'apify_only' | 'leadocean_only' | 'apify_leadocean_concurrent';
+export type StrategyChoice = 'auto' | 'apify_only' | 'leadocean_only' | 'leadocean_plus_apify' | 'apify_leadocean_concurrent';
 export const STRATEGY_CHOICES: { id: StrategyChoice; label: string; blurb: string }[] = [
   { id: 'auto', label: 'Auto', blurb: 'Agentory picks the strategy that can prove your requirements.' },
   { id: 'apify_only', label: 'Apify', blurb: 'Discover by dated signals (job postings), then verify each company.' },
   { id: 'leadocean_only', label: 'LeadOcean', blurb: 'Company and people candidates. Hiring is not proven by LeadOcean alone.' },
+  { id: 'leadocean_plus_apify', label: 'LeadOcean → Apify', blurb: 'LeadOcean finds companies and people; Apify\'s company record verifies identity, HQ and size.' },
   { id: 'apify_leadocean_concurrent', label: 'Both', blurb: 'Both providers on the same mission; results merged without double counting.' },
 ];
 

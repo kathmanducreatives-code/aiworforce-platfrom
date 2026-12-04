@@ -20,6 +20,19 @@ select a.name,
   from lead_candidates lc join accounts a on a.id = lc.account_id
  where lc.workspace_id = 'b808bdab-224a-4dff-84e1-35273cd2b2d7' and lc.lead_type = 'lead_pipeline'
  order by lc.created_at desc limit 10;
+\echo '== decision-makers attached to those leads (provider-reported role unless verified) =='
+select a.name company, c.full_name, c.title, (c.linkedin_url is not null) has_linkedin, (c.phone is not null) has_phone,
+       c.raw->'agentory_pipeline'->'verification'->>'status' role_verification, lc.next_action
+  from lead_candidates lc join accounts a on a.id = lc.account_id left join contacts c on c.id = lc.contact_id
+ where lc.workspace_id = 'b808bdab-224a-4dff-84e1-35273cd2b2d7' and lc.lead_type = 'lead_pipeline'
+ order by lc.created_at desc limit 20;
+\echo '== duplicate handling: one account per domain, and leads per account (expect 1 each) =='
+select coalesce(a.domain, '(no domain)') domain, count(distinct a.id) accounts, count(lc.id) pipeline_leads,
+       max(lc.updated_at)::timestamp(0) last_touched,
+       string_agg(distinct lc.raw->'agentory_pipeline'->'statuses'->>'discovery', ',') discovery_status
+  from accounts a join lead_candidates lc on lc.account_id = a.id and lc.lead_type = 'lead_pipeline'
+ where a.workspace_id = 'b808bdab-224a-4dff-84e1-35273cd2b2d7'
+ group by 1 order by accounts desc, pipeline_leads desc, last_touched desc limit 25;
 select to_regclass('public.provider_usage_ledger') is not null as has_ledger \gset
 \if :has_ledger
 \echo '== provider usage recorded for Northwind in the last 2 days (credits by provider and state) =='
