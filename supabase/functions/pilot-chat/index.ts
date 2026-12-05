@@ -63,6 +63,7 @@ import {
 import { buildMissionPreview } from "../_shared/missionPreview.ts";
 import { buildMissionConfirmation } from "../_shared/missionConfirmationCard.ts";
 import { isLeadMissionV1 } from "../_shared/leadMission.ts";
+import { detectVerifyIntent } from "../_shared/leadPipeline/verifyIntent.ts";
 import { assessRequestFeasibility } from "../_shared/requestFeasibility.ts";
 import {
   asksForUnsafeAction, UNSAFE_REQUEST_REPLY,
@@ -2240,6 +2241,32 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       route: brainRoute?.kind ?? null,
       message: saved,
     });
+  }
+
+  // ══ "VERIFY THE COMPANIES I ALREADY HAVE" — A PLAN CARD, NEVER A NEW SEARCH ══
+  // Deterministic (verifyIntent.ts). Resolves the workspace's latest lead-pipeline discovery and
+  // offers lead-pipeline's verify_plan through a card; nothing is bought until the owner approves
+  // that plan in the card. Off unless LEAD_PIPELINE_VERIFY_ENABLED=enabled.
+  if (!actionSource && !isPreConfirmed && Deno.env.get("LEAD_PIPELINE_VERIFY_ENABLED") === "enabled") {
+    const vi = detectVerifyIntent(message);
+    if (vi.verify) {
+      const { data: latest } = await admin.from("lead_candidates").select("plan_id, raw, created_at")
+        .eq("workspace_id", workspaceId).eq("lead_type", "lead_pipeline").order("created_at", { ascending: false }).limit(1);
+      const row = (latest ?? [])[0] as { plan_id: string | null; raw: Record<string, any> | null; created_at: string } | undefined;
+      const planId = row?.plan_id ?? row?.raw?.agentory_pipeline?.plan_id ?? null;
+      if (!planId) {
+        return await replyAndReturn("I could not find an earlier ATLAS discovery in this workspace to verify. Run a discovery first, or select companies in the Lead Library and choose Verify.", { type: "lead_verification_unavailable" }, "atlas");
+      }
+      const { count } = await admin.from("lead_candidates").select("id", { count: "exact", head: true })
+        .eq("workspace_id", workspaceId).eq("lead_type", "lead_pipeline").or(`plan_id.eq.${planId},raw->agentory_pipeline->>plan_id.eq.${planId}`);
+      const n = count ?? 0;
+      const mismatch = vi.requestedCount && vi.requestedCount !== n ? ` You mentioned ${vi.requestedCount}; that discovery has ${n}.` : "";
+      return await replyAndReturn(
+        `I found your latest discovery (${n} ${n === 1 ? "company" : "companies"}, ${String(row!.created_at).slice(0, 10)}).${mismatch} I will not search for new companies. Below is the verification plan: what is already proven, what is missing, which providers would read it and the worst-case cost. Nothing is bought until you approve it.`,
+        { type: "lead_verification", lead_verification: { selection: { plan_id: planId }, company_count: n, discovery_created_at: row!.created_at } },
+        "atlas",
+      );
+    }
   }
 
   // ══ AN APPROVED START DOES NOT ASK THE MODEL ANYTHING ═════════════════════

@@ -138,6 +138,16 @@ export const AUTHORITY_RULES: readonly AuthorityRule[] = Object.freeze([
   { id: "li_record_flagged_headquarters", sources: COMPANY_RECORD, field: "headquarters_flag", claims: ["headquarters", "country"],
     requires: (q) => q.single_headquarters_flag === true,
     why: "exactly one location flagged headquarters by the provider" },
+  // SOURCE-BACKED, NOT CORROBORATED (owner decision 2026-12-05). The company's own declared
+  // LinkedIn industry, on the record read by canonical URL after identity resolution, may
+  // establish its industry classification — the shared engine admits record evidence only when
+  // its identity item names the company (sharedQualification `evidenceIdentity`). It is ONE
+  // source: "corroborated" needs the company's own website to agree (leadPipeline/verifyExisting.ts
+  // `industryStatus`). A taxonomy label still never decides WHO the company sells to, so a
+  // consumer exclusion is answered by business-model evidence, never by this rule
+  // (candidateEligibility `screenWorkspaceExclusion`).
+  { id: "li_record_declared_industry", sources: COMPANY_RECORD, field: "industry_taxonomy", claims: ["industry"],
+    why: "source-backed: the company's own declared industry on its identity-matched LinkedIn record (one source, not independently corroborated)" },
   { id: "grounded_website_statement", sources: ["grounded_evidence_evaluation", "firecrawl"], field: "grounded_statement",
     claims: ["business_model", "industry"], requires: (q) => q.grounding === "accepted",
     why: "the company's own website text, quoted and verified by the grounder" },

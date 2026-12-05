@@ -13,6 +13,7 @@ import PostLeadActionsCard, { type PostLeadActionsCardPayload } from './bubbles/
 import WorkflowConfirmationCard from './bubbles/WorkflowConfirmationCard';
 import ResumeRunCard from './bubbles/ResumeRunCard';
 import BetaAccessCard from './bubbles/BetaAccessCard';
+import VerifyLeadsPanel from '@/components/discovery/VerifyLeadsPanel';
 import InterpretationPill from './bubbles/InterpretationPill';
 import SafetyChip from './bubbles/SafetyChip';
 import OrionEvidencePanel from './bubbles/OrionEvidencePanel';
@@ -332,6 +333,10 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 {/* Pilot's "no credits yet" reply to a paid Start (private beta): file the
                     request here, then show where it stands. */}
                 {meta && meta.credits_required === true && <BetaAccessCard />}
+                {/* "@ATLAS verify the companies from my previous discovery": the plan card, never a new search. */}
+                {meta && meta.type === 'lead_verification' && (meta.lead_verification as any)?.selection && (
+                  <VerifyLeadsPanel selection={(meta.lead_verification as any).selection} title="Verify the companies from your previous discovery" />
+                )}
                 {meta && meta.type === 'workflow_confirmation' && meta.workflow_confirmation && (
                   <div className="mt-2">
                     <WorkflowConfirmationCard

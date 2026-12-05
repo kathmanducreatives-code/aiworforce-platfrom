@@ -24,6 +24,7 @@
 import type { PipelineRow } from "./projection.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { canonicalDomain } from "./identity.ts";
+import { statusForVerdict, storedVerification, VERIFY_FRESHNESS_DAYS, verdictOf, type CompanyVerification, type LeadOutcome, type VerifyLead } from "./verifyExisting.ts";
 
 export type Inserted = { id: string } | { conflict: true };
 
@@ -35,8 +36,8 @@ export interface LeadStore {
   findContactByLinkedin(workspaceId: string, linkedinUrl: string): Promise<{ id: string; raw: Record<string, unknown> | null } | null>;
   insertContact(row: Record<string, unknown>): Promise<Inserted>;
   updateContact(id: string, patch: Record<string, unknown>): Promise<void>;
-  findLeadById(workspaceId: string, id: string): Promise<{ id: string; raw: Record<string, unknown> | null } | null>;
-  findPipelineLeadForAccount(workspaceId: string, accountId: string, leadType: string): Promise<{ id: string; raw: Record<string, unknown> | null } | null>;
+  findLeadById(workspaceId: string, id: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null } | null>;
+  findPipelineLeadForAccount(workspaceId: string, accountId: string, leadType: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null } | null>;
   insertLead(row: Record<string, unknown>): Promise<Inserted>;
   updateLead(id: string, patch: Record<string, unknown>): Promise<void>;
   /** One transaction per row (held migration). Absent = the idempotent step-by-step path. */
@@ -59,14 +60,14 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
         continue;
       }
       const at = now().toISOString();
-      const pipelineRaw = { agentory_pipeline: r.lead_candidate.raw.agentory_pipeline };
       const accountId = await upsertAccount(store, r, at);
       const contactId = r.contact ? await upsertContact(store, r, accountId, at) : null;
       const existing = r.existingLeadId ? await store.findLeadById(r.lead_candidate.workspace_id, r.existingLeadId)
         : await store.findPipelineLeadForAccount(r.lead_candidate.workspace_id, accountId, r.lead_candidate.lead_type);
       if (existing) {
-        // An existing Lead keeps its id, status and stage: only the pipeline's own attribution is replaced.
-        await store.updateLead(existing.id, { raw: { ...(existing.raw ?? {}), ...pipelineRaw }, updated_at: at });
+        // An existing Lead keeps its id and stage. Its attribution is MERGED (never a wholesale
+        // replace that would erase verified evidence), and its status follows the effective verdict.
+        await store.updateLead(existing.id, { ...mergeLeadUpdate(existing, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now()), updated_at: at });
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: existing.id, action: "updated" });
         continue;
       }
@@ -74,7 +75,7 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
       if ("conflict" in ins) {
         const winner = await store.findPipelineLeadForAccount(r.lead_candidate.workspace_id, accountId, r.lead_candidate.lead_type);
         if (!winner) throw new Error("lead insert conflicted and no existing lead was found");
-        await store.updateLead(winner.id, { raw: { ...(winner.raw ?? {}), ...pipelineRaw }, updated_at: at });
+        await store.updateLead(winner.id, { ...mergeLeadUpdate(winner, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now()), updated_at: at });
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: winner.id, action: "updated" });
         continue;
       }
@@ -89,15 +90,16 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
 async function upsertAccount(store: LeadStore, r: PipelineRow, at: string): Promise<string> {
   const ws = r.account.workspace_id;
   const domain = canonicalDomain(r.account.domain);
-  const attribution = { agentory_pipeline: r.account.raw.agentory_pipeline };
+  const incoming = r.account.raw.agentory_pipeline as Record<string, unknown>;
+  const attributionFor = (prev: Record<string, unknown> | null) => ({ agentory_pipeline: mergeAccountAttribution(prev, incoming) });
   if (domain) {
     const byDomain = await store.findAccountByDomain(ws, domain) ?? (r.account.domain && r.account.domain !== domain ? await store.findAccountByDomain(ws, r.account.domain) : null);
-    if (byDomain) { await store.updateAccount(byDomain.id, { raw: { ...(byDomain.raw ?? {}), ...attribution }, updated_at: at }); return byDomain.id; }
+    if (byDomain) { await store.updateAccount(byDomain.id, { raw: { ...(byDomain.raw ?? {}), ...attributionFor(byDomain.raw) }, updated_at: at }); return byDomain.id; }
   }
   const byName = r.account.name ? await store.findAccountByName(ws, r.account.name) : null;
   // THE NAME IS NOT AN IDENTITY: reuse a same-named account only when it has no domain or the same one.
   if (byName && (!byName.domain || !domain || canonicalDomain(byName.domain) === domain)) {
-    await store.updateAccount(byName.id, { raw: { ...(byName.raw ?? {}), ...attribution }, ...(domain && !byName.domain ? { domain } : {}), updated_at: at });
+    await store.updateAccount(byName.id, { raw: { ...(byName.raw ?? {}), ...attributionFor(byName.raw) }, ...(domain && !byName.domain ? { domain } : {}), updated_at: at });
     return byName.id;
   }
   const name = byName ? `${r.account.name} (${domain ?? "unknown domain"})` : r.account.name;
@@ -149,8 +151,8 @@ export function supabaseLeadStore(admin: SupabaseClient, opts: { transactional?:
     findContactByLinkedin: (ws, u) => one(admin.from("contacts").select("id, raw").eq("workspace_id", ws).eq("linkedin_url", u).limit(1).maybeSingle()),
     insertContact: (row) => insert("contacts", row),
     updateContact: (id, p) => update("contacts", id, p),
-    findLeadById: (ws, id) => one(admin.from("lead_candidates").select("id, raw").eq("workspace_id", ws).eq("id", id).maybeSingle()),
-    findPipelineLeadForAccount: (ws, a, t) => one(admin.from("lead_candidates").select("id, raw").eq("workspace_id", ws).eq("account_id", a).eq("lead_type", t).order("created_at", { ascending: true }).limit(1).maybeSingle()),
+    findLeadById: (ws, id) => one(admin.from("lead_candidates").select("id, raw, status").eq("workspace_id", ws).eq("id", id).maybeSingle()),
+    findPipelineLeadForAccount: (ws, a, t) => one(admin.from("lead_candidates").select("id, raw, status").eq("workspace_id", ws).eq("account_id", a).eq("lead_type", t).order("created_at", { ascending: true }).limit(1).maybeSingle()),
     insertLead: (row) => insert("lead_candidates", row),
     updateLead: (id, p) => update("lead_candidates", id, p),
     ...(opts.transactional ? {
@@ -165,4 +167,117 @@ export function supabaseLeadStore(admin: SupabaseClient, opts: { transactional?:
       },
     } : {}),
   };
+}
+
+// ── STRONGER EVIDENCE IS NEVER ERASED (native verification, 2026-12-05) ─────────────────────
+//
+// A later DISCOVERY that meets a company already verified used to replace
+// `raw.agentory_pipeline` wholesale: the verification, its evidence and its verdict vanished,
+// and the lead's status kept whatever it was, out of step with the new attribution. Now:
+//   * `company_verification` (verifyExisting.ts) always survives a discovery update;
+//   * while it is FRESH (its record within the size-band window, 90 days), its verdict outranks a
+//     discovery row's provider-reported reading: the qualification and statuses are kept;
+//   * once it is stale, the discovery verdict applies and the verification stays as history;
+//   * the status follows the effective verdict — but only a pipeline-owned status (new /
+//     qualified / rejected); a person's own status (watch, archived…) is never overwritten.
+
+const FACT_RANK: Readonly<Record<string, number>> = Object.freeze({ unknown: 0, provider_reported: 1, unverified_identity: 1, source_backed: 3, verified: 3, contested: 3, corroborated: 4 });
+const rankOf = (f: unknown) => FACT_RANK[String((f as { status?: unknown } | null)?.status ?? "unknown")] ?? 0;
+
+export function verificationIsFresh(v: CompanyVerification | null, now: Date): boolean {
+  if (!v) return false;
+  const t = Date.parse(v.record?.observed_at ?? v.verified_at);
+  return Number.isFinite(t) && now.getTime() - t <= VERIFY_FRESHNESS_DAYS.company_size * 86_400_000;
+}
+
+export function mergeLeadUpdate(existing: { raw: Record<string, unknown> | null; status?: string | null }, incoming: Record<string, unknown>, now: Date): { raw: Record<string, unknown>; status?: string } {
+  const prevRaw = existing.raw ?? {};
+  const v = storedVerification({ leadRaw: prevRaw } as VerifyLead);
+  const fresh = verificationIsFresh(v, now);
+  const ap: Record<string, unknown> = { ...incoming };
+  if (v) {
+    ap.company_verification = fresh ? v : { ...v, stale: true };
+    if (fresh) {
+      const prevAp = (prevRaw.agentory_pipeline ?? {}) as Record<string, unknown>;
+      ap.qualification = prevAp.qualification ?? ap.qualification;
+      ap.statuses = { ...((incoming.statuses ?? {}) as Record<string, unknown>), qualification: v.eligibility };
+    }
+  }
+  const eligibility = String(((ap.statuses ?? {}) as { qualification?: unknown }).qualification ?? "pending") as CompanyVerification["eligibility"];
+  const status = statusForVerdict(fresh && v ? v.verdict : verdictOf(eligibility), existing.status);
+  return { raw: { ...prevRaw, agentory_pipeline: ap }, ...(existing.status !== undefined && status !== existing.status ? { status } : {}) };
+}
+
+/** Company facts merged fact by fact: a weaker reading never replaces a stronger one. */
+export function mergeAccountAttribution(prev: Record<string, unknown> | null, incoming: Record<string, unknown>): Record<string, unknown> {
+  const prevAp = ((prev ?? {}).agentory_pipeline ?? {}) as Record<string, unknown>;
+  const pf = (prevAp.company_facts ?? {}) as Record<string, unknown>;
+  const nf = (incoming.company_facts ?? {}) as Record<string, unknown>;
+  const facts: Record<string, unknown> = { ...pf };
+  for (const [k, f] of Object.entries(nf)) if (!(k in pf) || rankOf(f) >= rankOf(pf[k])) facts[k] = f;
+  return { ...prevAp, ...incoming, company_facts: facts };
+}
+
+// ── writing a verification ──────────────────────────────────────────────────────────────────
+
+export interface VerificationStore {
+  /** Both scoped by workspace AND id: a row of another workspace is never touched. */
+  updateLead(workspaceId: string, id: string, patch: Record<string, unknown>): Promise<void>;
+  updateAccount(workspaceId: string, id: string, patch: Record<string, unknown>): Promise<void>;
+}
+
+export function verificationSummary(v: CompanyVerification): string {
+  const head = v.verdict === "qualified" ? "Verified: meets every requirement" : v.verdict === "rejected" ? "Verified: excluded" : "Verification: needs review";
+  const why = v.verdict === "rejected" ? v.checks.find((c) => c.result === "fail")?.reason
+    : v.verdict === "pending" ? v.remaining_gaps[0]?.reason : null;
+  return (why ? `${head} — ${why}` : head).slice(0, 500);
+}
+
+/**
+ * Writes each lead's verdict, status and evidence TOGETHER (one update per lead), and the
+ * account's company facts. Ids are the existing rows': nothing is inserted, so account, contact
+ * and lead ids never change. Writing the same verification twice leaves the same row.
+ */
+export async function persistVerification(store: VerificationStore, workspaceId: string, leads: readonly VerifyLead[], outcomes: readonly LeadOutcome[], now: () => Date = () => new Date()): Promise<{ updated: number; failed: number; rows: { leadId: string; status: string | null; error?: string }[] }> {
+  const out = { updated: 0, failed: 0, rows: [] as { leadId: string; status: string | null; error?: string }[] };
+  const at = now().toISOString();
+  for (const o of outcomes) {
+    const l = leads.find((x) => x.leadId === o.leadId);
+    if (!l) continue;
+    const v = o.verification;
+    try {
+      const prevAp = (l.leadRaw?.agentory_pipeline ?? {}) as Record<string, unknown>;
+      const status = statusForVerdict(v.verdict, l.status);
+      const ap = {
+        ...prevAp, company_verification: v,
+        statuses: { ...((prevAp.statuses ?? {}) as Record<string, unknown>), qualification: v.eligibility },
+        qualification: { ...((prevAp.qualification ?? {}) as Record<string, unknown>), eligibility: v.eligibility, checks: v.checks,
+          gaps: [...new Set(v.remaining_gaps.map((g) => g.dimension))], decided_by: v.version, decided_at: v.verified_at },
+      };
+      await store.updateLead(workspaceId, l.leadId, { raw: { ...(l.leadRaw ?? {}), agentory_pipeline: ap }, status, reason: verificationSummary(v), updated_at: at });
+      const accAp = (l.accountRaw?.agentory_pipeline ?? {}) as Record<string, unknown>;
+      const facts = v.facts as unknown as Record<string, unknown>;
+      const merged = mergeAccountAttribution(l.accountRaw, { ...accAp, company_facts: Object.fromEntries(Object.entries(facts).map(([k, f]) => [k, f])) });
+      await store.updateAccount(workspaceId, l.accountId, {
+        raw: { ...(l.accountRaw ?? {}), agentory_pipeline: merged },
+        // The account's location is the COMPANY's headquarters, and only when the record proved it.
+        ...(v.facts.headquarters.status === "verified" ? { location: v.facts.headquarters.value } : {}),
+        ...((v.facts.industry.status === "source_backed" || v.facts.industry.status === "corroborated") && v.facts.industry.value ? { industry: v.facts.industry.value } : {}),
+        updated_at: at,
+      });
+      out.updated++; out.rows.push({ leadId: l.leadId, status });
+    } catch (e) {
+      out.failed++; out.rows.push({ leadId: l.leadId, status: null, error: String((e as Error)?.message ?? e).slice(0, 200) });
+    }
+  }
+  return out;
+}
+
+export function supabaseVerificationStore(admin: SupabaseClient): VerificationStore {
+  const upd = async (table: string, ws: string, id: string, patch: Record<string, unknown>) => {
+    const { data, error } = await admin.from(table).update(patch).eq("workspace_id", ws).eq("id", id).select("id");
+    if (error) throw new Error(`${table} update: ${error.message}`);
+    if (!Array.isArray(data) || data.length !== 1) throw new Error(`${table} update: row not found in this workspace`);
+  };
+  return { updateLead: (ws, id, p) => upd("lead_candidates", ws, id, p), updateAccount: (ws, id, p) => upd("accounts", ws, id, p) };
 }

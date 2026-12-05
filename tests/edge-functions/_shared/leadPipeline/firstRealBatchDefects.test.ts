@@ -56,7 +56,14 @@ Deno.test("1 · a label that NAMES the exclusion still rejects; a generic label 
   const crypto = { ...CONSUMER_RETAIL, id: "brain:exclusion:industry:crypto", value: { field: "excluded_company_types", value: ["Crypto"] } } as unknown as MissionCriterion;
   const check = (items: EvidenceItem[]) => evaluateEligibility([crypto], buildCompanyEvidenceGraph("c1", items, { now: NOW })).checks[0];
   assertEquals(check([ev("industry", "Distribution")]).result, "unknown");
-  assertEquals(check([ev("industry", "Industrial Machinery Manufacturing")]).result, "pass", "a specific label still screens");
+  // A PROVIDER's specific label (plausible) is someone else's tag: it never passes a screen
+  // (crypto review, 2026-12-05). The company's OWN declared industry (proven, source-backed) does,
+  // and the pass says what was screened — not an exhaustive check.
+  assertEquals(check([ev("industry", "Industrial Machinery Manufacturing")]).result, "unknown", "a provider label never screens");
+  const own = check([ev("industry", "Industrial Machinery Manufacturing", { status: "proven" })]);
+  assertEquals(own.result, "pass", "the company's own declared industry screens");
+  assert(own.reason.includes("not an exhaustive check"), own.reason);
+  assertEquals(check([ev("industry", "Manufacturing", { status: "proven" })]).result, "unknown", "a generic label never screens, even the company's own");
 });
 
 Deno.test("3 · Managing Director / CEO is the top executive, not a founder; real founder titles still are", () => {

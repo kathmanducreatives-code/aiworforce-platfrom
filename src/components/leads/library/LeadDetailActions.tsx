@@ -10,7 +10,8 @@
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Loader2, Search, Users } from "lucide-react";
+import { Loader2, Search, Users, ShieldCheck } from "lucide-react";
+import { VerifyLeadsPanel } from "@/components/discovery/VerifyLeadsPanel";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -30,6 +31,7 @@ export function LeadDetailActions({ lead }: { lead: LeadRow }) {
   const { session } = useAuth();
   const qc = useQueryClient();
   const [running, setRunning] = useState<LeadDetailActionKind | null>(null);
+  const [verifying, setVerifying] = useState(false);
 
   // Latest values captured in a ref so the stable controller reads fresh deps.
   const depsRef = useRef({ lead, workspaceId, session });
@@ -97,7 +99,20 @@ export function LeadDetailActions({ lead }: { lead: LeadRow }) {
             ? <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Finding decision-makers…</>
             : <><Users className="h-3 w-3 mr-1" /> {dmLabel}</>}
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 text-xs"
+          disabled={!workspaceId}
+          aria-label="Verify company"
+          title="Plan an ATLAS verification of this company (identity, HQ, size, industry, business model). Nothing is bought until you approve."
+          onClick={() => setVerifying((v) => !v)}
+          data-testid="lead-verify"
+        >
+          <ShieldCheck className="h-3 w-3 mr-1" /> Verify company
+        </Button>
       </div>
+      {verifying && <VerifyLeadsPanel selection={{ account_ids: [lead.id] }} title={`Verify ${lead.name}`} />}
       {disabledReason && (
         <p className="text-[11px] text-muted-foreground" role="note">{disabledReason}</p>
       )}

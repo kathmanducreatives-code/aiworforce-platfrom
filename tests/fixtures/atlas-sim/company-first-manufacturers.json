@@ -136,14 +136,15 @@
   "runStatuses": [
    200
   ],
-  "outcome": "needs_verification",
-  "qualified": [],
-  "needsVerification": [
-   "AppNest Software",
+  "outcome": "completed_with_shortfall",
+  "qualified": [
    "Brightcast Plastics",
-   "CozyHome Candles",
    "Kettle Valve Works",
    "Ridgeline Fabrication"
+  ],
+  "needsVerification": [
+   "AppNest Software",
+   "CozyHome Candles"
   ],
   "excluded": 0,
   "leadsSaved": 5,

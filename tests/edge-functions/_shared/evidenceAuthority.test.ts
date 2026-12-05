@@ -142,10 +142,16 @@ Deno.test("5. multiple company locations do NOT prove headquarters", () => {
 
 // ═══════════════════════════════════════════════ industry, business model ══
 
-Deno.test("6. a LinkedIn industry label stays plausible — and cannot pass a hard industry rule", () => {
+Deno.test("6. the company's declared LinkedIn industry is SOURCE-BACKED on its record; a search row's label stays plausible", () => {
+  // Owner decision 2026-12-05: the record read by canonical URL (identity-matched downstream)
+  // establishes the industry classification — one source, not corroborated.
   const ind = dim(itemsFor(TARA), "industry");
-  assertEquals([ind.value, ind.status, ind.authority?.rule], ["Software Development", "plausible", "no_proving_rule"]);
-  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA))).result, "unknown");
+  assertEquals([ind.value, ind.status, ind.authority?.rule], ["Software Development", "proven", "li_record_declared_industry"]);
+  assert(String(ind.authority?.reason).includes("not independently corroborated"));
+  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA))).result, "pass");
+  const row = dim(itemsFor(TARA, SEARCH), "industry");
+  assertEquals([row.status, row.authority?.rule], ["plausible", "no_proving_rule"]);
+  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA, SEARCH))).result, "unknown");
 });
 
 Deno.test("7. a LinkedIn description / tagline / specialties cannot prove business_model", () => {
@@ -211,12 +217,14 @@ Deno.test("11. stale evidence loses proving authority — by the canonical valid
 });
 
 Deno.test("12. a hard claim resting only on plausible evidence stays PENDING", () => {
-  const g = graphOf("tara", itemsFor(TARA));
+  // Industry from a discovery row only (plausible); HQ and size from the record (proven).
+  const items = [...itemsFor(TARA).filter((x) => x.dimension !== "industry"), dim(itemsFor(TARA, SEARCH), "industry")];
+  const g = graphOf("tara", items);
   const e = evaluateEligibility([
     criterion("geography", "United States"), criterion("company_size", { min: 11, max: 50 }),
     criterion("industry", "software development"),
   ], g);
-  assertEquals(e.eligibility, "pending", "industry is only a LinkedIn label");
+  assertEquals(e.eligibility, "pending", "industry is only a discovery row's label");
 });
 
 Deno.test("13. a discovery search row alone cannot make a company eligible", () => {

@@ -724,11 +724,25 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
     return { ...base, result: "unknown", evidence_ids: [], provenance: null,
       reason: `nothing yet shows who the company sells to (${items.map((x) => `"${x.value}"`).slice(0, 2).join(", ")} does not say whether it is ${values.join(" or ")})` };
   }
-  const specific = items.find((x) => x.dimension === "business_model" || !GENERIC_SECTOR.test(String(x.value).trim()));
-  if (!specific) return { ...base, result: "unknown", evidence_ids: [], provenance: null,
-    reason: `only a generic sector label ("${items[0].value}") — it cannot show the company is not ${values.join(" or ")}` };
+  // ── NO FALSE IMPRESSION OF A COMPREHENSIVE SCREEN (crypto review, 2026-12-05) ──
+  // A screen passes only on what the company itself states about what it does: its own
+  // website, grounded (business_model, proven), or the industry it declares on its
+  // identity-matched LinkedIn record (industry, proven — source-backed). A provider's label
+  // (LeadOcean, a discovery row: plausible) is someone else's tag and never passes a screen,
+  // however specific; a generic sector label never does either. The pass says exactly what was
+  // screened, so nobody reads it as an exhaustive check.
+  const own = items.filter((x) => x.status === "proven");
+  const specific = own.find((x) => x.dimension === "business_model" || !GENERIC_SECTOR.test(String(x.value).trim()));
+  if (!specific) {
+    const generic = own.find((x) => GENERIC_SECTOR.test(String(x.value).trim()));
+    return { ...base, result: "unknown", evidence_ids: [], provenance: null,
+      reason: generic
+        ? `only a generic sector label ("${generic.value}") — it cannot show the company is not ${values.join(" or ")}`
+        : `only provider-reported industry labels (${items.map((x) => `"${x.value}"`).slice(0, 2).join(", ")}): the company's own record or website has not been read to screen ${values.join(" or ")}` };
+  }
+  const basis = specific.dimension === "business_model" ? "the company's own website" : "the company's declared LinkedIn industry";
   return { ...base, result: "pass", evidence_ids: [specific.evidence_id], provenance: provenanceOf(specific),
-    reason: `screened: nothing found names ${values.join(" or ")} (${specific.dimension.replace(/_/g, " ")} "${specific.value}")` };
+    reason: `screened against ${basis}: nothing names ${values.join(" or ")} (${specific.dimension.replace(/_/g, " ")} "${specific.value}"); not an exhaustive check` };
 }
 
 /** Exclusions decided by WHO the company sells to, not by its sector. */

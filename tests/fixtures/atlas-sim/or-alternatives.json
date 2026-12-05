@@ -121,11 +121,12 @@
   "runStatuses": [
    200
   ],
-  "outcome": "needs_verification",
-  "qualified": [],
-  "needsVerification": [
-   "Buckeye Industrial Supply",
+  "outcome": "completed_with_shortfall",
+  "qualified": [
    "Lone Star Fabrication"
+  ],
+  "needsVerification": [
+   "Buckeye Industrial Supply"
   ],
   "excluded": 1,
   "leadsSaved": 2,
