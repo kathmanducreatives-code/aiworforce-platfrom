@@ -30,7 +30,11 @@ else
 fi
 
 echo "== database (read only)"
-"$root/scripts/test-env/agentory-test-env" run -- bash -c '{ echo "begin read only;"; cat; echo "rollback;"; } | psql -w "$TEST_DB_URL" -X -q -v ON_ERROR_STOP=1 -P pager=off' <<SQL
+# BRAIN TEST ONLY: agentory-test-env defaults to ATLAS TEST's config; pin Brain TEST's, and refuse any URL not naming $REF.
+export AGENTORY_TEST_CONF="$HOME/.config/agentory/brain-test-db.conf"
+[ -f "$AGENTORY_TEST_CONF" ] || { echo "missing $AGENTORY_TEST_CONF (the Brain TEST database settings)" >&2; exit 2; }
+"$root/scripts/test-env/agentory-test-env" run -- bash -c 'case "$TEST_DB_URL" in *'"$REF"'*) ;; *) echo "refusing: TEST_DB_URL is not Brain TEST ('"$REF"')" >&2; exit 2 ;; esac
+  { echo "begin read only;"; cat; echo "rollback;"; } | psql -w "$TEST_DB_URL" -X -q -v ON_ERROR_STOP=1 -P pager=off' <<SQL
 \echo '-- migrations relevant to verification (applied versions)'
 select to_regclass('supabase_migrations.schema_migrations') is not null as has_mig \gset
 \if :has_mig
