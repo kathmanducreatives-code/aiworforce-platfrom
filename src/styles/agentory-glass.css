@@ -1,0 +1,120 @@
+/* AGENTORY GLASS — the premium dashboard surface system (2026-12-03, revised).
+ *
+ * Vercel-inspired graphite with Agentory's emerald as light: a graphite room (#080B0C), transparent neutral
+ * smoked glass (3–6% white, a 0.12 white edge, restrained blur, a soft reflection along the top edge), neutral type. Green is ambient — the aurora behind the hero (premium-dashboard.css) —
+ * and crisp accents (send, focus, data). No card carries a green halo of its own.
+ *
+ * Opt-in only: nothing here applies until a page uses `.ag-emerald-canvas` / `.ag-emerald-glass*`
+ * (the prefix avoids the app's global `.ag-glass`, used by ui/card.tsx), so other pages are unchanged.
+ */
+:root {
+  --ag-glass-deep: #080b0c;                    /* graphite page base */
+  --ag-glass-emerald: #1fd6a5;                 /* clean emerald-teal: send, focus, data */
+  --ag-glass-emerald-hi: #5ff2c8;              /* crisp highlight */
+  --ag-glass-emerald-muted: #0f5c48;
+  --ag-glass-text: #f0f2f1;                    /* 17.6:1 on the base */
+  --ag-glass-text-2: #a6adaa;                  /* 8.3:1 */
+  --ag-glass-text-3: #8b928f;                  /* 6.1:1 — metadata */
+  /* smoked glass */
+  --ag-glass-fill: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.035) 60%, rgb(255 255 255 / 0.03));
+  --ag-glass-tint: rgb(10 13 14 / 0.30);
+  --ag-glass-blur: blur(14px) saturate(125%);
+  --ag-glass-edge: rgb(255 255 255 / 0.12);
+  --ag-glass-edge-soft: rgb(255 255 255 / 0.09);
+  --ag-glass-edge-lit: rgb(255 255 255 / 0.20);
+  --ag-glass-sheen: rgb(255 255 255 / 0.07);
+  --ag-glass-highlight: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.16) 28%, rgb(255 255 255 / 0.28) 50%, rgb(255 255 255 / 0.16) 72%, transparent);
+  --ag-glass-shadow: 0 1px 1px rgb(0 0 0 / 0.25), 0 12px 32px -16px rgb(0 0 0 / 0.55);
+  --ag-glass-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ag-glass-t: 180ms;
+}
+
+/* ── canvas: a graphite room (its light is the dashboard's aurora) ─────── */
+.ag-emerald-canvas {
+  position: relative;
+  isolation: isolate;
+  background: var(--ag-glass-deep);
+}
+
+/* ── glass: smoked, blurred, lit along its top edge ─────────────────────── */
+.ag-emerald-glass {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--ag-glass-edge-soft);
+  border-radius: 16px;
+  background: var(--ag-glass-fill), var(--ag-glass-tint);
+  -webkit-backdrop-filter: var(--ag-glass-blur);
+  backdrop-filter: var(--ag-glass-blur);
+  box-shadow: inset 0 1px 0 var(--ag-glass-sheen), var(--ag-glass-shadow);
+  transition:
+    border-color var(--ag-glass-t) var(--ag-glass-ease),
+    box-shadow var(--ag-glass-t) var(--ag-glass-ease);
+}
+/* the reflection: a fine line of light along the top edge */
+.ag-emerald-glass::before {
+  content: ''; position: absolute; inset: -1px 14% auto; height: 1px; z-index: 2; pointer-events: none;
+  background: var(--ag-glass-highlight); opacity: 0.7;
+  transition: opacity var(--ag-glass-t) ease;
+}
+
+/* elevated: a hair more presence (actions, approvals, growth) */
+.ag-emerald-glass--elevated { border-color: var(--ag-glass-edge); }
+
+/* interactive: the edge and its reflection brighten under the pointer — no halo */
+@media (hover: hover) and (pointer: fine) {
+  .ag-emerald-glass--interactive:hover { border-color: var(--ag-glass-edge-lit); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 1px rgb(0 0 0 / 0.25), 0 18px 40px -18px rgb(0 0 0 / 0.7); }
+  .ag-emerald-glass--interactive:hover::before { opacity: 1; }
+}
+.ag-emerald-glass--interactive:focus-visible { outline: 2px solid var(--ag-glass-emerald); outline-offset: 2px; }
+
+/* executive: the flagship card, a slightly clearer edge */
+.ag-emerald-glass--exec { border-color: var(--ag-glass-edge); border-radius: 18px; }
+.ag-emerald-glass--exec::before { inset: -1px 8% auto; opacity: 0.9; }
+
+/* composer: the same glass, a touch denser so the input reads clearly over the aurora */
+.ag-emerald-glass--composer {
+  border-color: var(--ag-glass-edge);
+  border-radius: 20px;
+  background: var(--ag-glass-fill), rgb(10 13 14 / 0.40);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  backdrop-filter: blur(16px) saturate(130%);
+}
+.ag-emerald-glass--composer::before { inset: -1px 10% auto; opacity: 0.9; }
+.ag-emerald-glass--composer:focus-within { border-color: rgb(95 242 200 / 0.28); }
+
+/* ── controls ────────────────────────────────────────────────────────────── */
+/* primary: solid white, the Vercel primary button */
+.ag-emerald-btn-glow {
+  background: #f0f2f1;
+  color: #08090b;
+  border: 1px solid #f0f2f1;
+  transition: background-color var(--ag-glass-t) ease, transform 120ms ease;
+}
+.ag-emerald-btn-glow:hover { background: #fff; }
+.ag-emerald-btn-glow:active { transform: scale(0.98); }
+/* secondary: clear, hairline */
+.ag-emerald-btn-glass {
+  background: transparent;
+  border: 1px solid var(--ag-glass-edge);
+  color: var(--ag-glass-text);
+  transition: border-color var(--ag-glass-t) ease, background-color var(--ag-glass-t) ease, transform 120ms ease;
+}
+.ag-emerald-btn-glass:hover { border-color: var(--ag-glass-edge-lit); background: rgb(255 255 255 / 0.05); }
+.ag-emerald-btn-glass:active { transform: scale(0.98); }
+
+/* An icon in a small neutral well. */
+.ag-emerald-glass-icon {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  color: var(--ag-glass-text-2);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02));
+  box-shadow: inset 0 0 0 1px var(--ag-glass-edge-soft), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-emerald-glass, .ag-emerald-glass::before, .ag-emerald-btn-glow, .ag-emerald-btn-glass { transition: none; }
+  .ag-emerald-btn-glow:active, .ag-emerald-btn-glass:active { transform: none; }
+}
+/* Browsers without backdrop-filter: a denser surface keeps text readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ag-emerald-glass, .ag-emerald-glass--composer { background: var(--ag-glass-fill), rgb(14 17 19 / 0.92); }
+}

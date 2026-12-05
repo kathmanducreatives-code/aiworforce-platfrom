@@ -62,10 +62,10 @@ export default function OrionExecutiveCard({ data, generateSignal }: { data: Pre
   const stamp = brief ? new Date(brief.generated_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 
   return (
-    <section id="orion-brief" className="pd-card" aria-label="Orion executive intelligence">
+    <section id="orion-brief" className="pd-card pd-orion ag-emerald-glass ag-emerald-glass--exec" aria-label="Orion executive intelligence">
       <div className="pd-card__head">
         <div className="flex items-center gap-3">
-          <AgentPortrait agentId="orion" size={30} decorative interactive={false} />
+          <span className="pd-orion__avatar"><AgentPortrait agentId="orion" size={34} decorative interactive={false} /></span>
           <div className="min-w-0">
             <h2 className="pd-card-title">Orion · Executive intelligence</h2>
             {brief && (
@@ -79,7 +79,7 @@ export default function OrionExecutiveCard({ data, generateSignal }: { data: Pre
             )}
           </div>
         </div>
-        <button type="button" className="pd-btn" onClick={() => void generate()} disabled={generating || !data.workspaceId}>
+        <button type="button" className={`pd-btn ${!brief || outdated ? 'ag-emerald-btn-glow' : 'ag-emerald-btn-glass'}`} onClick={() => void generate()} disabled={generating || !data.workspaceId}>
           {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
           {generating ? 'Briefing…' : brief ? 'New brief' : 'Brief me'}
         </button>
