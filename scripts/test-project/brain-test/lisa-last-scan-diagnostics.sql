@@ -21,4 +21,15 @@ select q.ord, q.v->>'category' category, q.v->>'hits' raw_hits, q.v->>'error' er
 select f.v->>'qi' qi, f.v->>'outcome' outcome, f.v->>'company' company, f.v->>'date' date, f.v->>'title' title, f.v->>'url' url
   from (select counts from lisa_scan_runs where workspace_id = 'b808bdab-224a-4dff-84e1-35273cd2b2d7' order by started_at desc limit 1) r,
        jsonb_array_elements(coalesce(r.counts->'funnel', '[]'::jsonb)) f(v);
+\echo '== events stored by the latest scan: verification, sources, relevance (USEFUL = what ORION may elevate: corroborated, self-reported or provider-structured, sourced, active, not a fixture) =='
+with r as (select started_at from lisa_scan_runs where workspace_id = 'b808bdab-224a-4dff-84e1-35273cd2b2d7' order by started_at desc limit 1)
+select e.signal_type, e.normalized_value->>'company_name' company, e.occurred_at::date occurred,
+       e.normalized_value->'lisa'->'verification'->>'level' verification,
+       e.normalized_value->'lisa'->'verification'->>'independent_sources' sources,
+       e.normalized_value->'lisa'->'relevance'->>'score' relevance, e.source_url,
+       (coalesce(e.normalized_value->'lisa'->'verification'->>'level','') in ('corroborated','self_reported','provider_structured')
+        and e.source_url ~ '^https?://' and e.lifecycle_status = 'active' and coalesce(e.provider,'') <> 'fixture') useful
+  from signal_events e, r
+ where e.workspace_id = 'b808bdab-224a-4dff-84e1-35273cd2b2d7' and e.created_at >= r.started_at
+ order by useful desc, relevance desc nulls last;
 rollback;
