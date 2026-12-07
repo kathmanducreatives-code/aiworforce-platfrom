@@ -58,10 +58,14 @@ Northwind is in `LISA_PROVIDER_WORKSPACES`; `LISA_V2_SCHEDULE_ENABLED` is not se
 cd ~/agentory-brain-test && scripts/test-env/brain-test lisa --workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --plans
 ```
 
-**Prompt (Northwind chat):**
+**Prompt.** Until the routing fix (2026-12-07) is deployed, use the Signals page → LISA panel → **Watch** chip. Watch
+always produces the monitoring draft. After the fix, the same text also works in chat with @LISA:
 
-> @LISA Prepare a one-time scan of US manufacturing companies for new plants and facilities, capacity expansion,
+> Prepare a one-time scan of US manufacturing companies for new plants and facilities, capacity expansion,
 > funding rounds and hiring announcements in the last 90 days. Run it once only.
+
+Expected reply: "Draft monitoring plan saved — nothing is running", with a one-time frequency. Then, on the Signals
+page → Monitoring plans: **Approve**, and then **Run once** (the paid step, ≤ $1 cap).
 
 Expected plan: deterministic, from the Company Brain (industry Manufacturing, geography United States). Five queries:
 - expansion ×3: new plant or facility; distribution centre or warehouse opening; production capacity expansion;

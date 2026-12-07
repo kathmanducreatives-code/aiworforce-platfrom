@@ -154,7 +154,7 @@ import { inferFamilyKey, getJobFamily } from "../_shared/jobFamilyRegistry.ts";
 import { compileCompanyBrainContext } from "../_shared/companyBrainCompiler.ts";
 import { radarTargeting } from "../_shared/radarScanPlanner.ts";
 import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan } from "../_shared/monitoringPlan.ts";
-import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
+import { asksAnalysisAfterDiscovery, lisaModeForMessage, lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
 import { lisaPlanReadiness } from "../_shared/lisa/fixtureMode.ts";
 import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb, type WorkforceIntelligence } from "../_shared/workforceIntelligence.ts";
 import { normalizeAgent, routeSpecialist, type SpecialistRoute } from "../_shared/workforceRouting.ts";
@@ -2433,11 +2433,13 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     // (canonical signals with fixture status and every scoring contribution, scan history, plans) —
     // no understanding call, no provider. Watch continues below as a monitor request, so it is the
     // same reviewable draft plan with the same role check.
+    // A request to FIND new market events is the monitoring DRAFT (watch) whatever the chip or
+    // the wording around it; only a request about what is already recorded is answered from the
+    // recorded rows (lisaConverse.lisaModeForMessage, with the 2026-12-07 failure it fixes).
     const lisaTurn = actionSource === "signals_lisa"
-      ? parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode)
+      ? lisaModeForMessage(message, parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode))
       : specialist?.agent === "lisa"
-      ? (/\b(monitor|watch)\b[^.?!]*\bplan\b|\bcreate a monitoring\b/i.test(message) ? "watch"
-        : /\b(analy[sz]e|explain|evaluate|assess)\b/i.test(message) ? "analyze" : /\bbrief\b/i.test(message) ? "brief" : "ask")
+      ? lisaModeForMessage(message)
       : null;
     if (lisaTurn && lisaTurn !== "watch") {
       const intel = await loadIntel();
@@ -3132,8 +3134,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             `${renderMonitoringPlan(p).replace(/^Draft monitoring plan saved — nothing is running\./, "Here is the monitoring plan I would set up — it could not be saved because monitoring plans are not enabled on this project yet. Nothing is running.")}`,
             { monitoring_plan: { status: "unsaved", plan: p } });
         }
-        return await replyMonitor(renderMonitoringPlan(p),
-          { monitoring_plan: { status: "draft", id: (row as { id: string }).id, plan: p } });
+        // Discovery AND analysis asked together: the scan is prepared first; the analysis needs its evidence.
+        const thenAnalyse = asksAnalysisAfterDiscovery(message);
+        return await replyMonitor(renderMonitoringPlan(p) + (thenAnalyse
+          ? "\n\nYou also asked me to explain each event as a buying opportunity, with sources. I will do that from the scan's evidence once you approve this plan and press **Run once** on the Signals page — then ask me to analyse the new signals. I have not analysed anything yet, because nothing new has been collected."
+          : ""),
+          { monitoring_plan: { status: "draft", id: (row as { id: string }).id, plan: p }, ...(thenAnalyse ? { followup: "analyze_after_run" } : {}) });
       }
       // The held-evidence reuse moved INTO the lead route, below — see there.
 
