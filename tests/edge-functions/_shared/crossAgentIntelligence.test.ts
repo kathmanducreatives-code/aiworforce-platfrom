@@ -162,10 +162,12 @@ Deno.test("9/10. Explicit LYRA selection: LYRA answers with the Brain's voice an
 });
 
 // ── 11 · main workforce chat routing ─────────────────────────────────────────────────────
-Deno.test("11. Main chat (no agent selected) routes the exact prompts: qualification → ATLAS, content topics → LYRA, scan question → ORION", async () => {
-  assertEquals((await turn(BUG3)).out.reply?.agent_slug, "atlas");
-  assertEquals((await turn(BUG4)).out.reply?.agent_slug, "lyra");
-  const orion = await turn(BUG2);
+// 2026-12-07: routed by MEANING (the reading Chat Brain returns), not by keywords — the reading is the input.
+Deno.test("11. Main chat (no agent selected) routes the exact prompts by meaning: qualification → ATLAS, content topics → LYRA, scan question → ORION", async () => {
+  const qualify = modelRequest([{ objective: "research", entity: "company", references: [{ kind: "named", value: "Kestrel Fixture Fabrication" }, { kind: "saved_set", value: "LISA's recorded expansion signal" }] }]);
+  assertEquals((await turn(BUG3, { reading: qualify })).out.reply?.agent_slug, "atlas");
+  assertEquals((await turn(BUG4, { reading: modelRequest([{ objective: "compose", entity: "content", shape: "answer", count: 3 }]) })).out.reply?.agent_slug, "lyra");
+  const orion = await turn(BUG2, { reading: modelRequest([{ objective: "read", entity: "signal", shape: "answer" }]) });
   assertEquals(orion.out.reply?.agent_slug === "atlas" || orion.out.reply?.agent_slug === "lyra", false);
   assertEquals((await turn("@LYRA what should we post this week?")).out.reply?.agent_slug, "lyra", "a typed mention");
 });

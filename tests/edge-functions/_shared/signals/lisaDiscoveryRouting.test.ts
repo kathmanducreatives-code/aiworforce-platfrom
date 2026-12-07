@@ -7,14 +7,16 @@
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { installFakeNetwork, type Row } from "../../_helpers/fakeNetwork.ts";
 import { CONVERSATION, modelRequest, sendTurn, SUPABASE_URL, WORKSPACE } from "../../_helpers/pilotTurn.ts";
-import { asksAnalysisAfterDiscovery, lisaModeForMessage } from "../../../../supabase/functions/_shared/lisaConverse.ts";
+import { lisaModeForMessage } from "../../../../supabase/functions/_shared/lisaConverse.ts";
 
 Deno.env.set("LEAD_CREDIT_ENFORCEMENT", "observe");
 Deno.env.set("MODEL_SPEND_ENFORCEMENT", "observe");
 
 const EXACT = "@LISA Prepare a one-time scan of US manufacturing companies for new plants and facilities, capacity expansion, funding rounds and hiring announcements in the last 90 days. Prioritize companies relevant to our Company Brain. Provide supporting sources and explain why each event could represent a buying opportunity. Run it once only.";
 
-Deno.test("classification: requests to find NEW events are discovery (watch); requests about recorded results are history", () => {
+// FALLBACK ONLY (2026-12-07): this wording rule is used when understanding itself fails. The primary path is
+// the meaning (workforce/route.ts), tested below and in workforce/workforceRouting.test.ts.
+Deno.test("fallback classification: requests to find NEW events are discovery (watch); requests about recorded results are history", () => {
   for (const m of [EXACT, "Find new market signals.", "Scan for manufacturing expansions.", "Prepare a one-time monitoring plan.",
     "Discover recent funding announcements.", "Monitor companies for hiring activity.", "Look for new plant openings in Ohio",
     "Search the news for capacity expansions this month"]) {
@@ -29,10 +31,6 @@ Deno.test("classification: requests to find NEW events are discovery (watch); re
   assertEquals(lisaModeForMessage("Summarize my existing signals.", "watch"), "watch");
   assertEquals(lisaModeForMessage("Scan for manufacturing expansions.", "ask"), "watch");
   assertEquals(lisaModeForMessage("Summarize my existing signals.", "brief"), "brief");
-  // Both in one request: discovery first, analysis after the run.
-  assert(asksAnalysisAfterDiscovery(EXACT));
-  assertFalse(asksAnalysisAfterDiscovery("Scan for manufacturing expansions."));
-  assertFalse(asksAnalysisAfterDiscovery("Explain the signals we found."));
 });
 
 const BRAIN = {
@@ -53,11 +51,28 @@ function tablesFor(): Record<string, Row[]> {
     monitoring_subjects: [], monitoring_plans: [], signal_events: [], signal_event_evidence: [], signals: [], request_understanding_log: [], tasks: [], approvals: [],
   };
 }
-// Whatever the reader makes of the sentence — even a plain conversation — a discovery request becomes the plan.
-const READINGS: Array<[string, unknown]> = [
-  ["converse", modelRequest([{ objective: "converse", entity: "conversation", shape: "answer" }])],
-  ["analyze recorded signals", modelRequest([{ objective: "read", entity: "signal", shape: "answer" }])],
-];
+// What Chat Brain understands the owner's request to mean: a scan for new events (expansion, funding, hiring),
+// and an explanation of what it finds, which depends on the scan.
+const DISCOVERY_AND_EXPLAIN = modelRequest([
+  { objective: "source", entity: "signal", shape: "events", requirements: [{ event: "expansion" }, { event: "funding" }, { event: "hiring" }],
+    filters: [{ field: "industry", op: "in", value: ["Manufacturing"] }, { field: "geography", op: "in", value: ["United States"] }] },
+  { objective: "read", entity: "signal", shape: "answer", depends_on: ["part1"] },
+]);
+const READINGS: Array<[string, unknown]> = [["discovery, then analysis", DISCOVERY_AND_EXPLAIN]];
+
+Deno.test("the same words understood as a question about RECORDED signals are answered from the record (meaning decides, not keywords)", async () => {
+  const tables = tablesFor();
+  const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables,
+    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES"), content: modelRequest([{ objective: "read", entity: "signal", shape: "answer", references: [{ kind: "saved_set", value: "my previous signals", cardinality: "all" }] }]) },
+      { when: () => true, content: "No recorded signals are available to analyse." }] });
+  try {
+    const out = await sendTurn("@LISA explain my previous signals", tables);
+    assertEquals(out.status, 200, JSON.stringify(out.body));
+    assertStringIncludes(out.content, "No recorded signals are available");
+    assertEquals(tables.monitoring_plans.length, 0, "no plan for a question about the past");
+    assertEquals(net.functionCalls.length, 0);
+  } finally { net.restore(); }
+});
 
 for (const [label, reading] of READINGS) {
   for (const via of ["chat (@LISA)", "Signals panel, Ask chip"] as const) {

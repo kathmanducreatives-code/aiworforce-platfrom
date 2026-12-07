@@ -271,7 +271,10 @@ Deno.test("LISA Brief with zero signals: LISA answers from the Brain, says nothi
   assertStringIncludes(lisa!.system, "Crypto", "approved memory");
   assertStringIncludes(lisa!.system, "no monitoring plan is active");
   assertEquals((out.reply as Record<string, unknown>).agent_slug, "lisa");
-  assertFalse(net.modelCalls.some((c) => isBrain(c.system)), "no understanding call for a LISA brief");
+  // 2026-12-07: every message is understood first; the panel is a hint that travels with it.
+  const brain = net.modelCalls.find((c) => isBrain(c.system));
+  assert(brain, "understood first");
+  assertStringIncludes(JSON.stringify(brain), "ADDRESSED TO: LISA");
 });
 Deno.test("LISA Analyze with a canonical [TEST FIXTURE] signal: the row is cited as [S1] with its provenance", async () => {
   const { lisa } = await lisaTurn("Analyse the strongest recorded signal", "analyze", { signal_events: [canonicalRow] });

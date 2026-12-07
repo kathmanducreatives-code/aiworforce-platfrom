@@ -58,8 +58,9 @@ Northwind is in `LISA_PROVIDER_WORKSPACES`; `LISA_V2_SCHEDULE_ENABLED` is not se
 cd ~/agentory-brain-test && scripts/test-env/brain-test lisa --workspace b808bdab-224a-4dff-84e1-35273cd2b2d7 --plans
 ```
 
-**Prompt.** Until the routing fix (2026-12-07) is deployed, use the Signals page → LISA panel → **Watch** chip. Watch
-always produces the monitoring draft. After the fix, the same text also works in chat with @LISA:
+**Prompt.** Until the root-level routing (`docs/architecture/WORKFORCE_ROUTING_2026-12-07.md`) is deployed, use the
+Signals page → LISA panel → **Watch** chip. Watch always produces the monitoring draft. After that deploy, the same
+text works in chat with or without @LISA, because the meaning (a scan for new events) decides:
 
 > Prepare a one-time scan of US manufacturing companies for new plants and facilities, capacity expansion,
 > funding rounds and hiring announcements in the last 90 days. Run it once only.

@@ -42,6 +42,9 @@ const HISTORICAL = /\b(existing|recorded|already (?:found|recorded|have)|(?:we|y
 const ANALYSE = /\b(analy[sz]e|explain|evaluate|assess|summari[sz]e|review|interpret)\b/i;
 
 /**
+ * FALLBACK ONLY (2026-12-07): used when Chat Brain could not read the message (workforce/route.ts
+ * fallbackDecision). The primary decision is made from the understood meaning.
+ *
  * The LISA mode for a typed message. `panelMode` is the Signals-page chip; an explicit Watch chip
  * is always kept. Discovery wording wins over a Brief/Ask/Analyze chip or an addressed message,
  * because answering a request to find new events from old ones is the failure above.
@@ -60,11 +63,6 @@ export function lisaModeForMessage(message: string, panelMode: LisaMode | null =
   return ANALYSE.test(m) ? "analyze" : /\bbrief\b/i.test(m) ? "brief" : "ask";
 }
 
-/** Discovery AND analysis in one request: the plan comes first, the analysis after the run. */
-export function asksAnalysisAfterDiscovery(message: string): boolean {
-  const m = String(message ?? "");
-  return lisaModeForMessage(m) === "watch" && (ANALYSE.test(m) || /\b(why each|supporting sources|buying opportunit\w*|prioriti[sz]e)\b/i.test(m));
-}
 
 /** A canonical signal row as LISA reads it (signal_events). */
 export interface LisaSignalRow {

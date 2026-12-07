@@ -97,6 +97,7 @@ export function modelRequest(parts: Array<{
   completeness?: "sample" | "all";
   requirements?: Array<Record<string, unknown>>;
   filters?: Array<{ field: string; op: string; value: unknown }>;
+  depends_on?: string[];
 }>, confidence = 0.99) {
   return {
     parts: parts.map((p, i) => ({
@@ -125,7 +126,7 @@ export function modelRequest(parts: Array<{
         count: p.count ?? null,
         completeness: p.completeness ?? "sample",
       },
-      depends_on: [],
+      depends_on: p.depends_on ?? [],
     })),
     ambiguity: [],
     confidence,

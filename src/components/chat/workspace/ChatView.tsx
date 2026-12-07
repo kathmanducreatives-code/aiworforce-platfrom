@@ -23,6 +23,7 @@ import AgentAvatar from './agents/AgentAvatar';
 import AgentTypingIndicator from './AgentTypingIndicator';
 import EmptyState from './EmptyState';
 import { dispatchChatAction } from '@/lib/chatActions';
+import WorkforceMissionCard, { isWorkforceMission } from './plan/WorkforceMissionCard';
 import { startedCardIds, cardStartOutcomes } from '@/lib/chat/startedCards';
 
 /** The person's own message: a refined neutral bubble, right-aligned. */
@@ -336,6 +337,11 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 {/* "@ATLAS verify the companies from my previous discovery": the plan card, never a new search. */}
                 {meta && meta.type === 'lead_verification' && (meta.lead_verification as any)?.selection && (
                   <VerifyLeadsPanel selection={(meta.lead_verification as any).selection} title="Verify the companies from your previous discovery" />
+                )}
+                {/* One request, several agents: the mission with its dependencies, approvals and blockers. */}
+                {meta && meta.type === 'workforce_mission' && isWorkforceMission(meta.workforce_mission) && (
+                  <WorkforceMissionCard mission={meta.workforce_mission}
+                    onResume={() => window.dispatchEvent(new CustomEvent('chat:send', { detail: 'Resume the previous incomplete mission.' }))} />
                 )}
                 {meta && meta.type === 'workflow_confirmation' && meta.workflow_confirmation && (
                   <div className="mt-2">

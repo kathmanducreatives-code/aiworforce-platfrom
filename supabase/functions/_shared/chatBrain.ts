@@ -84,6 +84,9 @@ EVERY PART IS JUDGED ON ITS OWN. In a message with several asks, decide each par
 
 DEPARTMENT NAMES the user may use: ORION is you, the executive coordinator (a question to ORION about recorded workspace activity is read; a question about priorities, strategy or what to focus on is converse); ATLAS works on companies and leads; LISA on signals, competitors and market news; LYRA on content and outreach drafts. A department name says WHOSE work is meant — decide the objective from what is asked about it.
 
+MARKET EVENTS. A request to find NEW announcements, events or news in the market (expansions, new plants or facilities, funding rounds, hiring announcements, launches, leadership changes) is source with entity signal, output events, and one requirement per event kind asked for - even when it is addressed to LISA, and even when it also asks you to explain what is found (then the explanation is a second part, read on signal, depending on the first). A question about signals ALREADY recorded or found ("the signals you found yesterday", "explain my previous signals", "summarize what LISA found") is read. A request to find COMPANIES defined only by such an event ("manufacturers opening factories") is source with entity company and that requirement.
+CHECKING KNOWN COMPANIES. "Verify", "qualify", "check" or "investigate" companies that were already found or saved is research on company with a reference to them (prior_result or saved_set, cardinality all for a group) - never source. A negated ask ("but do not verify them", "without qualifying") is NOT a part.
+
 ENTITY: ${REQUEST_ENTITIES.join(", ")}.
 "competitor" means a rival of the USER'S OWN business - "who are my competitors", "what are my competitors posting". A named company the user is researching for its own sake is "company", not "competitor".
 "market" means a category, topic or problem space rather than a specific organisation - an industry, a trend, "what's happening in AI recruiting". A question about a NAMED company is research on a company, not on a market.
@@ -267,6 +270,11 @@ const RESPONSE_SCHEMA = {
 export interface ChatBrainContext {
   /** The durable workspace block — Company Brain, ICP, offer, buyers. C0. */
   workspaceContext?: string | null;
+  /**
+   * The agent the user addressed (selected, @mentioned, "ask X"). A HINT about whose work is meant;
+   * the objective is still decided from what is asked (workforce/route.ts).
+   */
+  addressedAgent?: string | null;
   /** Recent turns, oldest first. Bounded by the caller. */
   conversation?: Array<{ role: "user" | "assistant"; content: string }>;
   onRoute?: (r: ModelRoute) => void;
@@ -288,6 +296,9 @@ function userPrompt(utterance: string, ctx: ChatBrainContext): string {
   const convo = (ctx.conversation ?? []).slice(-6);
   if (convo.length) {
     parts.push(`RECENT CONVERSATION:\n${convo.map((m) => `${m.role}: ${m.content}`).join("\n")}`);
+  }
+  if (ctx.addressedAgent) {
+    parts.push(`ADDRESSED TO: ${ctx.addressedAgent.toUpperCase()} (whose work is meant — not what is asked; decide each part's objective from the words)`);
   }
   parts.push(`MESSAGE:\n${utterance}`);
   return parts.join("\n\n");
