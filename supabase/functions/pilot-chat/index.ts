@@ -2671,7 +2671,9 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     routingTrace = {
       version: ROUTING_TRACE_VERSION,
       understanding: { ok: understood.ok, reason: understood.ok ? null : understood.reason, repaired: understood.ok ? understood.repaired : false,
-        repairs: understood.ok ? understood.repairs.length : 0, models: understandingModels },
+        repairs: understood.ok ? understood.repairs.length : 0, models: understandingModels,
+        completeness: understood.ok && understood.completeness ? { checked: understood.completeness.checked, asks: understood.completeness.asks.map((a) => a.kind),
+          repair_sent: understood.completeness.repair_sent, repair_result: understood.completeness.repair_result, remaining: understood.completeness.remaining.length } : null },
       request: understood.ok ? traceRequest(understood.request) : null,
       addressed: addressed ?? null, panel_mode: panelMode ?? null, directives,
       workforce: traceDecision(workforce),

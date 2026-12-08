@@ -18,6 +18,9 @@
 #                                                            # LISA signals engine, fixture mode, one workspace
 #   scripts/test-env/brain-test workspaces --email <account> [--install --confirm <ref>]
 #                                                            # READ-ONLY workspace report; --install: provisioning fix
+#   scripts/test-env/brain-test auth-check                   # READ-ONLY: is the Keychain CLI token accepted for THIS project?
+#                                                            # (HTTP status + Keychain item dates; the token is never printed)
+#   scripts/test-env/brain-test store-token                  # replace ONLY the CLI token (prompted; after auth-check says so)
 #   scripts/test-env/brain-test deploy-status --ref <commit> <function>...
 #                                                            # READ-ONLY: deployed commit of each function vs <commit>
 #                                                            # (bundles compared, stamp ignored); prints the deploy-fn line
@@ -69,6 +72,32 @@ case "$cmd" in
     echo "saved." ;;
   check)
     AGENTORY_TEST_CONF="$CONF" "$ENV_TOOL" check ;;
+  auth-check)
+    # READ-ONLY. Which credential, is it shaped like a CLI token, and does the management API accept it
+    # for jekgwafobrzamoupehnn. Nothing is written; the token goes to curl through a header fd only.
+    echo "Keychain item: service agentory.brain-test.supabase-token, account $REF"
+    security find-generic-password -s agentory.brain-test.supabase-token -a "$REF" 2>/dev/null \
+      | grep -E '"(cdat|mdat|labl)"' | sed 's/^ */  /' || { echo "  NOT FOUND — run: brain-test store-token"; exit 1; }
+    tok="$(kc_read agentory.brain-test.supabase-token)" || die "the Keychain item exists but could not be read (Keychain locked or access denied)"
+    case "$tok" in sbp_*) shape="sbp_… personal access token" ;; sb_publishable_*|eyJ*) shape="NOT a CLI token (looks like an API key / JWT)" ;; *) shape="unrecognised format" ;; esac
+    trimmed="$(printf %s "$tok" | tr -d '[:space:]')"; [ "$trimmed" = "$tok" ] && ws="none" || ws="CONTAINS WHITESPACE/NEWLINE"
+    echo "  shape: $shape · length ${#tok} · whitespace: $ws"
+    [ -z "${SUPABASE_ACCESS_TOKEN:-}" ] || echo "  note: SUPABASE_ACCESS_TOKEN is set in this shell; brain-test ignores it and uses the Keychain token"
+    code="$(curl -sS -o /dev/null -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$tok") "https://api.supabase.com/v1/projects/$REF" || echo 000)"
+    echo "  GET /v1/projects/$REF → HTTP $code"
+    case "$code" in
+      200) echo "  OK: the token is valid and can manage Brain TEST." ;;
+      401) echo "  401: the token itself is rejected (revoked, expired, or not a token). The project is not the problem."
+           echo "  Fix (after you approve): create a new token in the account that OWNS Brain TEST, then: brain-test store-token" ;;
+      403|404) echo "  $code: the token is valid but its account cannot see $REF (wrong account). Use the owning account's token." ;;
+      *) echo "  unexpected — network or API problem; try again" ;;
+    esac ;;
+  store-token)
+    [ -t 0 ] || die "store-token must run in an interactive terminal" 2
+    echo "CLI access token of the account that OWNS Brain TEST ($REF): supabase.com → Account → Access Tokens → Generate."
+    echo "This REPLACES only the existing token item; the publishable key and database password are not touched."
+    kc_store agentory.brain-test.supabase-token "CLI access token"
+    "$0" auth-check ;;
   diagnose)
     # One READ ONLY transaction (the pooler ignores PGOPTIONS, so it is set in-transaction).
     AGENTORY_TEST_CONF="$CONF" "$ENV_TOOL" run -- bash -c \
@@ -161,5 +190,5 @@ case "$cmd" in
     ln -s "$root/node_modules" "$wt/node_modules"
     SUPABASE_ACCESS_TOKEN="$tok" bash -c '. "$1/scripts/test-project/brain-test/deploy-functions.sh"; shift; brain_test_deploy_functions "$@"' _ "$wt" "$REF" "${fns[@]}"
     echo "deployed from $sha: ${fns[*]}" ;;
-  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

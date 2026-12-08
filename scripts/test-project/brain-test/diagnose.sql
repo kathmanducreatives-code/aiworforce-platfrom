@@ -69,6 +69,7 @@ select m.created_at as at, m.agent_slug as agent, m.metadata->>'type' as reply_t
        m.metadata #>  '{routing_trace,functions}' as functions,
        m.metadata #>> '{routing_trace,fallback}' as fallback,
        m.metadata #>  '{routing_trace,flags}' as flags,
+       m.metadata #>  '{routing_trace,understanding,completeness}' as completeness,
        m.metadata #>  '{lead_reference}' as lead_reference,
        case when m.metadata ? 'routing_trace' then null else 'NO TRACE (deployed before routing-trace-1)' end as note
   from public.messages m join public.conversations c on c.id = m.conversation_id

@@ -23,7 +23,7 @@ export interface Directives {
   control: PlanControl | null;
 }
 
-const PLAN_ONLY = /\b(?:do not|don't|dont|without|never)\s+(?:run|execut\w*|start|launch|spend|buy|trigger|kick off)\b(?:\s+anything)?|\b(?:just|only)\s+(?:plan|prepare)\b|\bprepare\s+(?:a|the)\s+plan\b|\bplan\s+only\b/i;
+const PLAN_ONLY = /\b(?:do not|don't|dont|without|never)\s+(?:run|execut\w*|start|launch|spend|buy|trigger|kick off)\b(?:\s+anything)?|\b(?:just|only)\s+(?:plan|prepare)\b|\bprepare\s+(?:a|the)\s+plan\b|\bplan\s+only\b|\b(?:prepare|set up|plan|draft)\s+(?:the|a|this)\s+mission\b|\b(?:plan|prepare|set)\s+(?:it|this|that|everything)(?:\s+up)?\s+first\b|\bmission\s+first\b/i;
 const NO_VERIFY = /\b(?:do not|don't|dont|without|but not|not|no|skip)\s+(?:verif\w*|qualif\w*|check\w*)\s*(?:them|those|it|the companies)?\b/i;
 const NO_PURCHASE = /\b(?:without|no|do not|don't|dont|never)\s+(?:purchas\w*|buy\w*|paying for)\b[^.?!]{0,30}\b(?:records?|data|leads?|contacts?)\b|\bno new records\b/i;
 // A control names an EXISTING plan ("this/that/the approved scan"). "Run it once only" on a request for a

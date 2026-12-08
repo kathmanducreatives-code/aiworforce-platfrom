@@ -68,3 +68,70 @@ Each function's bundle was built at each candidate commit and compared, with the
 - Has 30 cases (5 acceptance requests × 3 wordings, plus 5 "entity vs evidence" requests × 3) and 3 runs each.
 - Enforces the cap before every call, repairs included: the next call's worst case must fit in what is left of the cap.
 - Can reach only api.openai.com. It touches no database and calls no provider.
+
+## 5. Round 1 live evaluation and the semantic correction (round 2)
+
+Round 1, on the owner's Mac:
+- 90 reads, 87 passed;
+- $0.038 spent;
+- no repairs;
+- median latency 3.1 s.
+
+All three failures were readings that the parser accepted as well-formed but that had **lost an ask**:
+
+| Case | Reading | What went wrong |
+|---|---|---|
+| T5a r1 | `source+expansion │ read←p1 │ converse←p2` | "Determine which match our ICP" was read as `read`. The prompt's rule "rankings and superlatives select from what is already held" was applied to companies this same message had not found yet. ATLAS verification was missing. |
+| E4c r2 | `source+expansion` | "Which … should we prioritise? Find them first." is one question holding two asks. The recommendation was folded into the discovery part. |
+| T5b r3 | `converse:market+expansion` | "Plan it first, don't run anything" made the whole request read as a planning conversation. Discovery and qualification disappeared. |
+
+**Why there were no repairs:** `parseRequestStrict` validates structure only. A well-formed reading with an ask missing passed, so the repair stage never ran.
+
+### Correction
+
+The architecture is unchanged: no new router, and no keyword routing.
+
+- **Ask inventory.** The understanding contract gains `asks`. The model lists every distinct ask in the user's words, with:
+  - its kind: `discover_new`, `use_existing`, `qualify`, `evaluate_recommend`, `produce_content`, `opinion` or `instruction`;
+  - the part that serves it.
+- **Prompt rules** in the Chat Brain prompt:
+  - qualifying companies this message will find is `research`, depending on the discovery;
+  - a recommendation after discovery or qualification is its own part;
+  - one question can hold two asks;
+  - planning instructions never remove or merge asks;
+  - companies already held and verified may be answered from what is held (`read`); a company question is not automatically research.
+- **`understandingCompleteness.checkCompleteness`** compares the reading with the model's own inventory. It runs only when there are two or more work asks. It names:
+  - asks with no part;
+  - different kinds of work merged into one part;
+  - an objective that cannot serve its ask;
+  - a qualification of companies about to be found that is not `research`;
+  - missing `depends_on`.
+- **Repair.** A violation goes through the EXISTING single repair (Terra), with the violation text. If the repaired reading is unusable, the first well-formed reading is kept.
+- **Cost of the check.** Single-ask requests never trigger it. Their only extra cost is a few output tokens for the inventory.
+- **Directives.** "Prepare/set up the mission", "plan it first" and "mission first" are now `plan_only`. This is the deterministic approval rule, not routing.
+- **Trace.** The routing trace records the completeness result: ask kinds, whether a repair was sent, and its result.
+
+### Round 2 eval
+
+- 49 cases and 165 reads.
+- New groups: N (unseen compound wording), O (other orders), X (held intelligence), D (explicit negations), P (planning-only) and F (follow-ups).
+- T5a, T5b and E4c each get 6 extra runs.
+- Metrics:
+  - overall, compound-mission and single-capability accuracy;
+  - objective preservation and dependency correctness;
+  - semantic repairs (sent, resolved, still incomplete, unusable);
+  - cost and latency;
+  - per-group change against `--baseline`.
+
+Every new expectation is shown to be reachable from an ideal reading in `tests/edge-functions/_shared/workforce/evalExpectations.test.ts`.
+
+## 6. Hosted management authentication
+
+- **What the 401 means:** `diagnose` and `deploy-status` got HTTP 401 "Invalid access token" from the management API. The Keychain token is rejected outright: it is revoked, expired or not a token. A token from the wrong account would get 403/404 instead.
+- **Why `deploy-status` stopped:** lisa-monitor has no build-stamp header, so the script fell back to downloading its bundle. The 401 made that download empty. A grep that matched nothing then ended the script under `set -e -o pipefail`. Fixed: an empty result is now reported, and the script continues.
+- **`brain-test auth-check`** (read-only). It shows:
+  - the Keychain item's dates;
+  - the token's shape: `sbp_…`, length, any whitespace;
+  - the HTTP status for `GET /v1/projects/jekgwafobrzamoupehnn`.
+  It never prints the token.
+- **`brain-test store-token`** replaces ONLY the CLI token, and then runs `auth-check`. Run it only after `auth-check` shows the token itself is rejected, and only with the owner's approval.

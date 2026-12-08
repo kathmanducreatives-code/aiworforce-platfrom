@@ -35,21 +35,26 @@ bundle_hash() {
 }
 
 listing="$(supabase functions list --project-ref "$REF" 2>/dev/null || true)"
+[ -n "$listing" ] || echo "warning: the management API refused the function listing (versions unknown). Run: scripts/test-env/brain-test auth-check" >&2
 echo "== target: $(git -C "$root" log -1 --format='%h %s' "$tsha")"
 echo "== frontend checkout: $(git -C "$root" rev-parse --short HEAD)$( [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ] && echo ' (DIRTY)')"
 need=()
 for fn in "$@"; do
   hdr="$(curl -sS -m 15 -o /dev/null -D - -X OPTIONS "$URL/functions/v1/$fn" -H 'Origin: http://localhost:8080' \
-        -H 'Access-Control-Request-Method: POST' 2>/dev/null | tr -d '\r' | awk -F': ' 'tolower($1)=="x-agentory-build"{print $2}')"
+        -H 'Access-Control-Request-Method: POST' 2>/dev/null | tr -d '\r' | awk -F': ' 'tolower($1)=="x-agentory-build"{print $2}' || true)"
   dsha="${hdr%%@*}"; how="header"
   if [ -z "$dsha" ] || [ "$dsha" = unstamped ]; then
     dl="$work/dl-$fn"; mkdir -p "$dl/supabase"
     ( cd "$dl" && { supabase functions download "$fn" --project-ref "$REF" --use-api >/dev/null 2>&1 \
                     || supabase functions download "$fn" --project-ref "$REF" >/dev/null 2>&1; } ) || true
-    dsha="$(grep -rhoE "from supabase/functions/$fn/index.ts @ [0-9a-f]{7,40}" "$dl" 2>/dev/null | head -1 | awk '{print $NF}')"
+    # NO MATCH IS AN ANSWER, NOT AN ERROR: under `set -e -o pipefail` a grep that finds nothing used to
+    # end the whole script silently (2026-12-08: the run stopped before lisa-monitor when the download
+    # was refused with 401).
+    dsha="$(grep -rhoE "from supabase/functions/$fn/index.ts @ [0-9a-f]{7,40}" "$dl" 2>/dev/null | head -1 | awk '{print $NF}' || true)"
     how="bundle banner"
+    [ -n "$(find "$dl" -name index.ts 2>/dev/null | head -1)" ] || how="no header; bundle download refused or empty — check: brain-test auth-check"
   fi
-  meta="$(echo "$listing" | awk -F'|' -v f="$fn" '{n=$3; gsub(/ /,"",n)} n==f {gsub(/^ +| +$/,"",$5); gsub(/^ +| +$/,"",$6); print "v" $5 ", updated " $6}')"
+  meta="$(echo "$listing" | awk -F'|' -v f="$fn" '{n=$3; gsub(/ /,"",n)} n==f {gsub(/^ +| +$/,"",$5); gsub(/^ +| +$/,"",$6); print "v" $5 ", updated " $6}' || true)"
   [ -n "$meta" ] || meta="not listed"
   th="$(bundle_hash "$tsha" "$fn")"
   if [ -z "$dsha" ]; then
