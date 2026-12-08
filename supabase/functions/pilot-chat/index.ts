@@ -2517,7 +2517,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     const answerAtlasVerify = async (requestedCount: number | null) => {
       const { data: latest } = await admin.from("lead_candidates").select("plan_id, raw, created_at")
         .eq("workspace_id", workspaceId).eq("lead_type", "lead_pipeline").order("created_at", { ascending: false }).limit(1);
-      const row = (latest ?? [])[0] as { plan_id: string | null; raw: Record<string, any> | null; created_at: string } | undefined;
+      const row = (latest ?? [])[0] as { plan_id: string | null; raw: { agentory_pipeline?: { plan_id?: string | null } } | null; created_at: string } | undefined;
       const planId = row?.plan_id ?? row?.raw?.agentory_pipeline?.plan_id ?? null;
       const wf = { workforce: routeMeta("atlas").workforce };
       if (!planId) {
@@ -2546,7 +2546,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     const latestMission = async (): Promise<{ mission: WorkforceMission; orion_evaluated_at: string | null; orion_recommendations: number | null } | null> => {
       const { data } = await admin.from("messages").select("metadata, created_at").eq("conversation_id", conversationId)
         .eq("role", "assistant").order("created_at", { ascending: false }).limit(40);
-      for (const r of (data ?? []) as Array<{ metadata: Record<string, any> | null }>) {
+      for (const r of (data ?? []) as Array<{ metadata: { workforce_mission?: WorkforceMission; orion_evaluated_at?: string | null; orion_recommendations?: number | null } | null }>) {
         const m = r.metadata?.workforce_mission;
         if (m && m.version === WORKFORCE_MISSION_VERSION && m.workspace_id === workspaceId) {
           return { mission: m as WorkforceMission, orion_evaluated_at: r.metadata?.orion_evaluated_at ?? null, orion_recommendations: r.metadata?.orion_recommendations ?? null };
@@ -2576,7 +2576,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           try {
             const r = await callDailyBrief();
             if (r.ok) {
-              const b = await r.json().catch(() => null) as Record<string, any> | null;
+              const b = await r.json().catch(() => null) as { brief?: { recommendations?: unknown }; message?: { metadata?: { brief?: { recommendations?: unknown } } } } | null;
               const recs = b?.brief?.recommendations ?? b?.message?.metadata?.brief?.recommendations;
               evaluated = { at: new Date().toISOString(), n: Array.isArray(recs) ? recs.length : 0 };
               facts = { ...facts, orion: { evaluated_at: evaluated.at, recommendations: evaluated.n } };

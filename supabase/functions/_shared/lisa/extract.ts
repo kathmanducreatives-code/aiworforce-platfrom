@@ -159,13 +159,13 @@ const SUBJECT_VERBS = [
 ];
 const SUBJECT_VERB_RE = new RegExp(String.raw`\b(?:${SUBJECT_VERBS.map((v) => v.replace(/ /g, String.raw`\s+`)).join("|")})\b`, "gi");
 const CONNECTOR = /^(?:as|and|with|for|in|at|of|to|the|after|while|from|by|on|amid|why|how|when|where|what|says?|report|exclusive|breaking|update|watch|video|photos?)$/i;
-const NAME_TOKEN = /^(?:[A-Z][A-Za-z0-9&'’.\-]*|&|[A-Z0-9]{2,})$/;
+const NAME_TOKEN = /^(?:[A-Z][A-Za-z0-9&'’.-]*|&|[A-Z0-9]{2,})$/;
 const GENERIC_NAME = /^(?:the|a|an|new|top|report|breaking|update|exclusive|governor|gov\.?|mayor|state|county|city|officials?|company|companies|manufacturers?|manufacturing|firms?|businesses|startups?|investors?|industry|sector|us|u\.s\.|america|american|local|regional|national|global|ceo|president|it|this|that|these|they|we)$/i;
 const LEGAL_SUFFIX = /\s+(?:Inc|Ltd|LLC|L\.L\.C|Corp|Corporation|Co|Company|GmbH|AB|AS|plc|LP|LLP|Holdings)\.?$/i;
 /** Strip a wire dateline ("FORT WAYNE, Ind. — ", "CHICAGO, Dec. 2, 2026 /PRNewswire/ -- ") and "X-based " prefixes. */
 function stripLead(text: string): string {
   return text.trim()
-    .replace(/^[A-Z][A-Z .'\-]{2,40}(?:,\s*[A-Za-z. ]{2,30})?(?:,\s*[A-Z][a-z]{2,8}\.?\s+\d{1,2}(?:,\s*\d{4})?)?\s*(?:\/[^/]{2,40}\/)?\s*(?:—|–|--|-)\s*/, "")
+    .replace(/^[A-Z][A-Z .'-]{2,40}(?:,\s*[A-Za-z. ]{2,30})?(?:,\s*[A-Z][a-z]{2,8}\.?\s+\d{1,2}(?:,\s*\d{4})?)?\s*(?:\/[^/]{2,40}\/)?\s*(?:—|–|--|-)\s*/, "")
     .replace(/^(?:\(?[A-Z][a-z]+\)?\s*[:|]\s*)/, "");
 }
 function nameBefore(text: string, at: number): string | null {

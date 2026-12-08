@@ -4,6 +4,10 @@
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { installFakeNetwork, type Row } from "../../_helpers/fakeNetwork.ts";
 import { CONVERSATION, modelRequest, sendTurn, SUPABASE_URL, WORKSPACE } from "../../_helpers/pilotTurn.ts";
+import type { MissionTask, WorkforceMission } from "../../../../supabase/functions/_shared/workforce/mission.ts";
+
+/** The assistant-message metadata these tests read (pilot-chat writes it). */
+type Meta = { type?: string; workforce_mission: WorkforceMission; lisa?: { mode?: string }; lead_verification: { selection: unknown } };
 
 Deno.env.set("LEAD_CREDIT_ENFORCEMENT", "observe");
 Deno.env.set("MODEL_SPEND_ENFORCEMENT", "observe");
@@ -50,8 +54,8 @@ Deno.test("acceptance 1: the cross-agent request becomes a mission card + LISA's
   const assistant = t.messages.filter((m) => m.role === "assistant");
   const missionMsg = assistant.find((m) => (m.metadata as Record<string, unknown>)?.type === "workforce_mission")!;
   assert(missionMsg, "the mission card was posted");
-  const mission = (missionMsg.metadata as Record<string, any>).workforce_mission;
-  assertEquals(mission.tasks.map((x: any) => `${x.agent}:${x.capability}`), [
+  const mission = (missionMsg.metadata as Meta).workforce_mission;
+  assertEquals(mission.tasks.map((x: MissionTask) => `${x.agent}:${x.capability}`), [
     "lisa:market_event_discovery", "atlas:identity_resolution", "atlas:company_verification", "orion:opportunity_evaluation", "orion:opportunity_prioritisation"]);
   assertEquals(mission.workspace_id, WORKSPACE);
   assertStringIncludes(String(missionMsg.content), "I understood: source company (expansion)");
@@ -69,7 +73,7 @@ Deno.test("acceptance 1: the cross-agent request becomes a mission card + LISA's
 Deno.test("acceptance 2: resume after LISA's scan with ATLAS blocked (no Apify) — LISA not repeated, ATLAS blocked, ORION evaluates", async () => {
   const t = tables();
   await turn(WORKFLOW, t, WORKFLOW_READING);
-  const mission = (t.messages.find((m) => (m.metadata as any)?.type === "workforce_mission")!.metadata as any).workforce_mission;
+  const mission = (t.messages.find((m) => (m.metadata as Meta | null)?.type === "workforce_mission")!.metadata as Meta).workforce_mission;
   // The owner approved and pressed Run once on the Signals page; LISA stored one corroborated event.
   const plan = t.monitoring_plans[0] as Row;
   plan.status = "approved";
@@ -84,13 +88,13 @@ Deno.test("acceptance 2: resume after LISA's scan with ATLAS blocked (no Apify) 
   const { out, net } = await turn("Resume the previous incomplete mission.", t, modelRequest([{ objective: "converse", entity: "conversation", shape: "answer" }]),
     { functionReplies: { "daily-brief": { brief: { recommendations: [{ id: "R-atlas-verify" }, { id: "R-lyra-x" }] } } } });
   assertEquals(out.status, 200, JSON.stringify(out.body));
-  const resumed = (out.metadata as any).workforce_mission;
+  const resumed = (out.metadata as Meta).workforce_mission;
   assertEquals(resumed.mission_id, mission.mission_id, "the same mission");
-  const by = Object.fromEntries(resumed.tasks.map((x: any) => [x.capability, x]));
+  const by = Object.fromEntries(resumed.tasks.map((x: MissionTask) => [x.capability, x]));
   assertEquals(by.market_event_discovery.status, "completed");
   assertEquals(t.monitoring_plans.length, 1, "discovery not repeated");
   assertEquals(by.identity_resolution.status, "blocked");
-  assertStringIncludes(by.identity_resolution.blocker, "Apify is not connected");
+  assertStringIncludes(by.identity_resolution.blocker ?? "", "Apify is not connected");
   assertEquals(by.company_verification.status, "blocked");
   assertEquals(by.opportunity_evaluation.status, "completed");
   assertStringIncludes(by.opportunity_evaluation.next, "unverified evidence");
@@ -121,7 +125,7 @@ Deno.test("acceptance 4: @ATLAS verify the ten previous companies → the verifi
     assertEquals(out.status, 200, JSON.stringify(out.body));
     assertEquals(out.reply?.agent_slug, "atlas");
     assertEquals(out.metadata.type, "lead_verification");
-    assertEquals((out.metadata.lead_verification as any).selection, { plan_id: "plan-b7" });
+    assertEquals((out.metadata as Meta).lead_verification.selection, { plan_id: "plan-b7" });
     assertStringIncludes(out.content, "I will not search for new companies");
     assertEquals(net.functionCalls.length, 0, "the plan is requested by the card, not here");
     assertEquals(t.lead_candidates.length, 10);
@@ -133,7 +137,7 @@ Deno.test("acceptance 5: an @mention is a hint — '@LISA' with a compose meanin
   const { out, net } = await turn("@LISA draft a LinkedIn post about our new plant partnership", t, modelRequest([{ objective: "compose", entity: "content", shape: "artifact" }]),
     { functionReplies: { orchestrate: { ok: true } } });
   assertEquals(out.status, 200, JSON.stringify(out.body));
-  assertFalse(t.messages.some((m) => (m.metadata as any)?.lisa?.mode), "not LISA's analysis turn");
+  assertFalse(t.messages.some((m) => (m.metadata as Meta | null)?.lisa?.mode), "not LISA's analysis turn");
   assertEquals(net.functionCalls.map((c) => c.fn), ["orchestrate"], "the existing compose route (a draft), exactly as without the mention");
   assertEquals(t.monitoring_plans.length, 0);
 });
