@@ -5,7 +5,16 @@
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handleVerifyRequest, parseVerifyRequest } from "../../../../supabase/functions/_shared/leadPipeline/verifyService.ts";
 import { mergeLeadUpdate } from "../../../../supabase/functions/_shared/leadPipeline/persistRows.ts";
-import { CRITERIA, NOW, OTHER, PLAN, QUERY, WS, planReq, runReq, world, type Res } from "../../../fixtures/verifyWorld.ts";
+import type { CompanyVerification } from "../../../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
+import { CRITERIA, NOW, OTHER, PLAN, QUERY, WS, planReq, runReq, world, type PlanCompany, type Res, type RunCompany } from "../../../fixtures/verifyWorld.ts";
+
+/** What persistRows stores at raw.agentory_pipeline: the fields these tests read. */
+type StoredPipeline = {
+  company_verification: CompanyVerification & { stale?: boolean };
+  statuses: { qualification: string };
+  company_facts: { industry: { status: string } };
+};
+const stored = (raw: Record<string, unknown>) => raw.agentory_pipeline as StoredPipeline;
 
 Deno.test("verify_plan: the previous discovery's companies, their gaps, reusable evidence, providers and a worst-case estimate — no LeadOcean, no Firecrawl", async () => {
   const w = world();
@@ -15,14 +24,14 @@ Deno.test("verify_plan: the previous discovery's companies, their gaps, reusable
   const v = p.body.verification;
   assertEquals(v.companies.length, 5, "the other workspace's lead is never selected");
   assertEquals(v.discovery.request, QUERY);
-  const by = Object.fromEntries(v.companies.map((c: any) => [c.name, c]));
+  const by = Object.fromEntries(v.companies.map((c: PlanCompany) => [String(c.name), c]));
   assertEquals(by["Kettle Valve Works"].record, "buy");
   assertEquals(by["Kettle Valve Works"].website, "if_identity_matches");
   assertEquals(by["No Link Co"].record, "impossible");
   assertStringIncludes(by["No Link Co"].blockers.join(" "), "no LinkedIn company URL");
   // The stored engine passed exclusions on a generic "Manufacturing" label: it does not here.
-  assert(by["No Link Co"].gaps.some((g: any) => g.criterion_id === "brain:exclusion:industry:consumer_retail"));
-  assert(by["No Link Co"].gaps.some((g: any) => g.criterion_id === "memory:exclusion:industry:crypto"));
+  assert(by["No Link Co"].gaps.some((g) => g.criterion_id === "brain:exclusion:industry:consumer_retail"));
+  assert(by["No Link Co"].gaps.some((g) => g.criterion_id === "memory:exclusion:industry:crypto"));
   assertEquals(v.estimate.records, 4);
   assertEquals(v.estimate.websites, 4);
   assertEquals(v.estimate.leadoceanRecords, 0);
@@ -42,7 +51,7 @@ Deno.test("verify_run: identity → HQ/size/industry → website (identity-match
   const r = await handleVerifyRequest(runReq(p), w.d) as Res;
   assertEquals(r.status, 200, JSON.stringify(r.body));
   const all = [...r.body.results.qualified, ...r.body.results.pending, ...r.body.results.rejected];
-  const by = Object.fromEntries(all.map((x: any) => [x.name, x]));
+  const by = Object.fromEntries(all.map((x: RunCompany) => [String(x.name), x]));
   assertEquals(by["Kettle Valve Works"].verdict, "qualified", JSON.stringify(by["Kettle Valve Works"].checks));
   assertEquals(by["Kettle Valve Works"].facts.headquarters.status, "verified");
   assertEquals(by["Kettle Valve Works"].facts.industry.status, "corroborated", by["Kettle Valve Works"].facts.industry.reason);
@@ -70,10 +79,10 @@ Deno.test("verify_run: identity → HQ/size/industry → website (identity-match
   assertEquals(w.rows.map((x) => [x.leadId, x.accountId, x.contactId]), before);
   assertEquals(r.body.persistence.updated, 5);
   const kettle = w.rows.find((x) => x.name === "Kettle Valve Works")!;
-  const cv = (kettle.leadRaw.agentory_pipeline as any).company_verification;
+  const cv = stored(kettle.leadRaw).company_verification;
   assertEquals(cv.verdict, "qualified");
-  assertEquals((kettle.leadRaw.agentory_pipeline as any).statuses.qualification, "eligible");
-  assertEquals((kettle.accountRaw.agentory_pipeline as any).company_facts.industry.status, "corroborated");
+  assertEquals(stored(kettle.leadRaw).statuses.qualification, "eligible");
+  assertEquals(stored(kettle.accountRaw).company_facts.industry.status, "corroborated");
   // The other workspace's row was never written.
   assertFalse(w.writes.some((x) => x.id.endsWith("99")));
 });
@@ -88,9 +97,9 @@ Deno.test("approval replay buys nothing again; a second plan costs $0 when every
   assertEquals(w.ap.calls.length, calls, "the same approval never calls Apify again");
   assertEquals(again.body.counts, { qualified: 1, pending: 3, rejected: 1 });
   const p2 = await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res;
-  assertEquals(p2.body.status, "nothing_to_buy", JSON.stringify(p2.body.verification.companies.map((c: any) => [c.name, c.record, c.website])));
+  assertEquals(p2.body.status, "nothing_to_buy", JSON.stringify(p2.body.verification.companies.map((c: PlanCompany) => [c.name, c.record, c.website])));
   assertEquals([p2.body.verification.estimate.apifyUsd, p2.body.verification.estimate.modelUsd], [0, 0]);
-  const by = Object.fromEntries(p2.body.verification.companies.map((c: any) => [c.name, c]));
+  const by = Object.fromEntries(p2.body.verification.companies.map((c: PlanCompany) => [String(c.name), c]));
   assert(by["Kettle Valve Works"].reused.length >= 2);
   assert(by["Quartz Data"].blockers.join(" ").includes("identity conflict"), "the remaining gap says why it cannot be bought away");
   assert(by["Maple Goods"].gaps.length > 0, "a mixed business keeps its review gap");
@@ -102,7 +111,7 @@ Deno.test("a failed website read never erases valid evidence; the record evidenc
   const r = await handleVerifyRequest(runReq(p), w.d) as Res;
   assertEquals(r.status, 200);
   assertEquals(r.body.status, "partial");
-  const kettle = [...r.body.results.pending].find((x: any) => x.name === "Kettle Valve Works");
+  const kettle = [...r.body.results.pending].find((x) => x.name === "Kettle Valve Works");
   assert(kettle, "without the website a consumer exclusion cannot pass");
   assertEquals(kettle.facts.headquarters.status, "verified");
   assertEquals(kettle.facts.industry.status, "source_backed");
@@ -110,19 +119,19 @@ Deno.test("a failed website read never erases valid evidence; the record evidenc
   // A later discovery does not erase the stored verification either (persistRows merge).
   const row = w.rows.find((x) => x.name === "Kettle Valve Works")!;
   const merged = mergeLeadUpdate({ raw: row.leadRaw, status: row.status }, { version: "lead-pipeline-v1", statuses: { qualification: "pending" } }, NOW());
-  assert((merged.raw.agentory_pipeline as any).company_verification, "verification survives a discovery update");
+  assert(stored(merged.raw).company_verification, "verification survives a discovery update");
 });
 
 Deno.test("persistRows: a fresh verified verdict outranks a later discovery row; a person's own status is never overwritten", () => {
   const verified = { agentory_pipeline: { company_verification: { version: "lead-verify-v1", verified_at: "2026-12-01T00:00:00Z", verdict: "qualified", eligibility: "eligible",
     record: { observed_at: "2026-12-01T00:00:00Z" } }, statuses: { qualification: "eligible" }, qualification: { eligibility: "eligible" } } };
   const m = mergeLeadUpdate({ raw: verified, status: "qualified" }, { version: "lead-pipeline-v1", statuses: { qualification: "pending" }, qualification: { eligibility: "pending" } }, NOW());
-  assertEquals((m.raw.agentory_pipeline as any).statuses.qualification, "eligible");
+  assertEquals(stored(m.raw).statuses.qualification, "eligible");
   assertEquals(m.status, undefined, "status unchanged: still qualified");
   const stale = mergeLeadUpdate({ raw: { agentory_pipeline: { ...verified.agentory_pipeline, company_verification: { ...verified.agentory_pipeline.company_verification, record: { observed_at: "2026-01-01T00:00:00Z" } } } }, status: "qualified" },
     { version: "lead-pipeline-v1", statuses: { qualification: "pending" } }, NOW());
   assertEquals(stale.status, "new", "a stale verification yields to the new reading, and the status follows it");
-  assert((stale.raw.agentory_pipeline as any).company_verification.stale);
+  assert(stored(stale.raw).company_verification.stale);
   const watch = mergeLeadUpdate({ raw: {}, status: "watch" }, { statuses: { qualification: "eligible" } }, NOW());
   assertEquals(watch.status, undefined, "a human status stays");
   const upgrade = mergeLeadUpdate({ raw: {}, status: "new" }, { statuses: { qualification: "eligible" } }, NOW());

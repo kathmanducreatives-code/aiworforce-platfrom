@@ -11,7 +11,8 @@ import { modelGrounder } from "../../supabase/functions/_shared/leadPipeline/bus
 import { planSigner } from "../../supabase/functions/_shared/leadPipeline/planToken.ts";
 import { memoryLedger } from "../../supabase/functions/_shared/discoveryProviders/budget.ts";
 import type { ActorInvoker } from "../../supabase/functions/_shared/discoveryProviders/adapters/apify.ts";
-import type { VerifyLead, VerifySelection } from "../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
+import type { CompanyVerification, LeadPlan, Verdict, VerifyEstimate, VerifyLead, VerifySelection } from "../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
+import type { VerificationWriteResult } from "../../supabase/functions/_shared/leadPipeline/verifyService.ts";
 
 export const WS = "b808bdab-224a-4dff-84e1-35273cd2b2d7";
 export const OTHER = "88def1a7-a9b8-4445-9ea1-f42aece359bb";
@@ -147,5 +148,23 @@ export function world(o: { failPages?: boolean; apifyConnected?: boolean; finger
 
 export const planReq = (sel: Record<string, unknown>, extra: Record<string, unknown> = {}) => parseVerifyRequest({ action: "verify_plan", workspace_id: WS, selection: sel, ...extra })!;
 export const runReq = (plan: { body: Record<string, unknown> }, ws = WS) => parseVerifyRequest({ action: "verify_run", workspace_id: ws, approval: { plan_hash: plan.body.plan_hash, approval_token: plan.body.approval_token } })!;
-export type Res = { status: number; body: Record<string, any> };
+/** A company in a verify_plan body (verifyService.ts maps each LeadPlan to this). */
+export type PlanCompany = Pick<LeadPlan, "record" | "website" | "reused" | "blockers" | "gaps"> & { lead_id: string; account_id: string; name: string | null; domain: string | null };
+/** A company in a verify_run body (verifyService.ts maps each LeadOutcome to this). */
+export type RunCompany = { lead_id: string; account_id: string; name: string | null; domain: string | null; verdict: Verdict } &
+  Pick<CompanyVerification, "facts" | "remaining_gaps" | "steps"> & { checks: { criterion_id: string; dimension: string; result: string; reason: string }[] };
+/** The fields of verify_plan / verify_run / refusal bodies these tests read. A test asserts the
+ *  status first, so a field that one kind of reply does not carry is never read from it. */
+export type VerifyBody = {
+  status: string; code: string; blocked_reason: string; plan_hash: string; approval_token: string | null;
+  verification: { discovery: { plan_id: string; request: string; created_at: string }; companies: PlanCompany[]; estimate: VerifyEstimate; caps: { apifyUsd: number; modelUsd: number } };
+  counts: { qualified: number; pending: number; rejected: number };
+  results: { qualified: RunCompany[]; pending: RunCompany[]; rejected: RunCompany[] };
+  spend: {
+    estimated: { apifyUsd: number; modelUsd: number; modelCalls: number }; reserved: { apifyUsd: number };
+    actual: { apifyUsd: number | null; modelUsd: null }; leadoceanRecords: number; firecrawlCalls: number;
+  };
+  persistence: VerificationWriteResult;
+};
+export type Res = { status: number; body: VerifyBody };
 
