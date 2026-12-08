@@ -125,9 +125,7 @@
    "200 execution/completed"
   ],
   "outcome": "needs_verification",
-  "qualified": [
-   "Porcelain Works"
-  ],
+  "qualified": [],
   "rejected": [
    "Coinvault"
   ],

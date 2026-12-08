@@ -25,6 +25,7 @@ import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import type { CanonicalCompany } from "../discoveryProviders/normalize.ts";
 import { evidenceIdentity, qualifyCompany, type SharedQualification } from "../discoveryProviders/sharedQualification.ts";
 import type { EvidenceItem } from "../candidateObservation.ts";
+import { authorityForEvidence, authorityRecord, statusForAuthority } from "../evidenceAuthority.ts";
 import type { MissionCriterion } from "../missionCriteria.ts";
 import { matchBusinessModel } from "../businessModelMatch.ts";
 import { COMPANY_RECORD_ACTOR, readCompanyRecordsCached, type CanonicalFacts } from "./canonical.ts";
@@ -236,10 +237,26 @@ export function canonicalFromLead(l: VerifyLead): CanonicalCompany {
   } as unknown as CanonicalCompany;
 }
 
+/**
+ * The record's evidence as VERIFICATION weighs it. The declared LinkedIn industry is read
+ * plausible everywhere (and cached that way); here, and only for a record whose identity names
+ * this lead, it is re-weighed under `li_record_declared_industry` (source-backed). Stored items
+ * are re-weighed too, so stored, cached and fresh records are judged by the same rule.
+ */
+export function verifyRecordEvidence(record: StoredRecord | null, now?: Date): EvidenceItem[] {
+  if (!record) return [];
+  if (record.identity !== "match") return record.evidence;
+  return record.evidence.map((e) => {
+    if (e.dimension !== "industry" || e.source.actor !== COMPANY_RECORD_ACTOR.key) return e;
+    const a = authorityForEvidence({ claim: "industry", source: e.source.actor, field: "industry_taxonomy", observed_at: e.observed_at, quality: { verify_identity_matched: true }, now });
+    return { ...e, status: statusForAuthority(a.authority), authority: authorityRecord(a), confidence: a.authority === "proven" ? "medium" : "low" };
+  });
+}
+
 export function qualifyWith(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now: Date): SharedQualification {
   // The website reading rides on the record's PROVEN identity: never admitted otherwise.
   const site = record?.identity === "match" && website?.item ? [website.item] : [];
-  const evidence = [...(record?.evidence ?? []), ...site];
+  const evidence = [...verifyRecordEvidence(record, now), ...site];
   return qualifyCompany(canonicalFromLead(l), [], { criteria: [...criteria], missionId: null, now, canonicalEvidence: () => evidence });
 }
 
@@ -258,8 +275,8 @@ const stem = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/
  *   corroborated       that, AND the company's own grounded website agrees
  *   contested          the record and the website disagree → review
  */
-export function industryStatus(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null): FactsView["industry"] {
-  const rec = record?.identity === "match" ? record.evidence.find((e) => e.dimension === "industry" && e.status === "proven") ?? null : null;
+export function industryStatus(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now?: Date): FactsView["industry"] {
+  const rec = record?.identity === "match" ? verifyRecordEvidence(record, now).find((e) => e.dimension === "industry" && e.status === "proven") ?? null : null;
   const value = rec ? String(rec.value) : null;
   const base = { value, provider_value: l.providerIndustry, source: rec ? COMPANY_RECORD_ACTOR.key : l.providerIndustry ? "leadocean" : null, observed_at: rec?.observed_at ?? null };
   if (!rec) {
@@ -279,7 +296,7 @@ export function industryStatus(l: VerifyLead, criteria: readonly MissionCriterio
   return { ...base, status: "source_backed", reason: `the company declares "${value}" on its LinkedIn record; its website neither confirms nor contradicts it` };
 }
 
-export function factsView(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null): FactsView {
+export function factsView(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now?: Date): FactsView {
   const matched = record?.identity === "match";
   const f = matched ? record!.facts : null;
   return {
@@ -290,7 +307,7 @@ export function factsView(l: VerifyLead, criteria: readonly MissionCriterion[], 
     company_size: f?.sizeBand
       ? { value: f.sizeBand, status: "verified", source: COMPANY_RECORD_ACTOR.key, observed_at: record!.observed_at }
       : l.providerEmployees != null ? { value: l.providerEmployees, status: "provider_reported", source: "leadocean", observed_at: null } : { value: null, status: "unknown", source: null, observed_at: null },
-    industry: industryStatus(l, criteria, record, website),
+    industry: industryStatus(l, criteria, record, website, now),
     business_model: website && matched
       ? { value: website.item ? String(website.item.value ?? "") : null, status: website.status, quote: website.quote, url: website.url, observed_at: website.observed_at, reason: website.reason }
       : { value: null, status: "not_checked", quote: null, url: null, observed_at: null, reason: matched ? "the website has not been read" : "the website is read only after the company record proves identity" },
@@ -435,7 +452,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
     ];
     const verification: CompanyVerification = {
       version: VERIFY_VERSION, verified_at: at, plan_hash: input.planHash, criteria_hash: input.criteriaHash,
-      record, website, facts: factsView(l, input.criteria, record, website),
+      record, website, facts: factsView(l, input.criteria, record, website, now()),
       eligibility: q.eligibility, verdict: verdictOf(q.eligibility), checks: q.checks, remaining_gaps: openGaps(q), steps,
     };
     // CONTESTED EVIDENCE IS A REVIEW, whatever the engine concluded from the parts.
