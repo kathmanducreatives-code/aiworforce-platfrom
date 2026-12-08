@@ -22,7 +22,7 @@ logs() {
 }
 echo "== 1b. signal-related settings PRESENT on $REF (names only; values are never read)"
 names="$(supabase secrets list --project-ref "$REF" 2>/dev/null | awk -F'|' 'NR>2 {gsub(/ /,"",$1); if ($1!="") print $1}')"
-for k in SIGNALS_V2 LISA_V2_ENABLED AGENT_COLLAB_ENABLED AGENTORY_ORION_EVIDENCE_CONTEXT AGENTORY_EVIDENCE_ANSWERS_ENABLED \
+for k in LEAD_PIPELINE_VERIFY_ENABLED LEAD_PIPELINE_ENABLED LEAD_PIPELINE_WORKSPACES SIGNALS_V2 LISA_V2_ENABLED AGENT_COLLAB_ENABLED AGENTORY_ORION_EVIDENCE_CONTEXT AGENTORY_EVIDENCE_ANSWERS_ENABLED \
          FIRECRAWL_API_KEY APIFY_API_TOKEN APIFY_ENABLE_PEOPLE_SEARCH OPENAI_API_KEY ANTHROPIC_API_KEY; do
   if echo "$names" | grep -qx "$k"; then echo "  $k: set"; else echo "  $k: not set"; fi
 done
