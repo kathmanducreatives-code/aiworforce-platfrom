@@ -305,9 +305,9 @@ export function observationFromCompany(
     }));
   }
   if (c.provider_industry) {
-    // A taxonomy label: proves an industry only on the company record read by canonical URL
-    // (evidenceAuthority `li_record_declared_industry`, source-backed); a discovery row's label
-    // stays plausible.
+    // A taxonomy label: plausible here, in every flow. Only verifying an existing lead lifts the
+    // declared industry on its identity-matched company record to source-backed
+    // (evidenceAuthority `li_record_declared_industry`, leadPipeline/verifyExisting.ts).
     const a = weigh("industry", "industry_taxonomy");
     ev.push(item(ctx, "industry", c.provider_industry, {
       ...base, status: statusForAuthority(a.authority), authority: authorityRecord(a), confidence: a.authority === "proven" ? "medium" : "low",

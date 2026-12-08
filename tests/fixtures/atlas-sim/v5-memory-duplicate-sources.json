@@ -117,10 +117,8 @@
   "runCodes": [
    "200 execution/completed"
   ],
-  "outcome": "completed_with_shortfall",
-  "qualified": [
-   "Porcelain Works"
-  ],
+  "outcome": "needs_verification",
+  "qualified": [],
   "rejected": [
    "Coinvault"
   ],

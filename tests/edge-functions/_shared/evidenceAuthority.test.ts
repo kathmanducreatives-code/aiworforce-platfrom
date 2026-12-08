@@ -17,6 +17,7 @@ import { normalizeLinkedInCompanyEnriched } from "../../../supabase/functions/_s
 import { buildCompanyEvidenceGraph } from "../../../supabase/functions/_shared/evidenceGraph.ts";
 import { checkCriterion, evaluateEligibility } from "../../../supabase/functions/_shared/candidateEligibility.ts";
 import type { MissionCriterion } from "../../../supabase/functions/_shared/missionCriteria.ts";
+import { verifyRecordEvidence } from "../../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
 
 const RUNS = JSON.parse(Deno.readTextFileSync(new URL("../../fixtures/lead-v2/run-1e52d43c/apify_runs.json", import.meta.url)));
 const rowNamed = (name: string, count?: number): Record<string, unknown> => {
@@ -142,16 +143,28 @@ Deno.test("5. multiple company locations do NOT prove headquarters", () => {
 
 // ═══════════════════════════════════════════════ industry, business model ══
 
-Deno.test("6. the company's declared LinkedIn industry is SOURCE-BACKED on its record; a search row's label stays plausible", () => {
-  // Owner decision 2026-12-05: the record read by canonical URL (identity-matched downstream)
-  // establishes the industry classification — one source, not corroborated.
+Deno.test("6. the declared LinkedIn industry is SOURCE-BACKED only when VERIFYING an identity-matched lead; discovery keeps it plausible", () => {
+  // Owner decisions 2026-12-05 (the record's declared industry is source-backed, one source) and
+  // 2026-12-08 (verify flow only): discovery reads the same record, and there the label stays plausible.
   const ind = dim(itemsFor(TARA), "industry");
-  assertEquals([ind.value, ind.status, ind.authority?.rule], ["Software Development", "proven", "li_record_declared_industry"]);
-  assert(String(ind.authority?.reason).includes("not independently corroborated"));
-  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA))).result, "pass");
+  assertEquals([ind.value, ind.status, ind.authority?.rule], ["Software Development", "plausible", "li_record_declared_industry:quality_not_met"]);
+  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA))).result, "unknown");
   const row = dim(itemsFor(TARA, SEARCH), "industry");
   assertEquals([row.status, row.authority?.rule], ["plausible", "no_proving_rule"]);
   assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA, SEARCH))).result, "unknown");
+
+  // Verifying: the same record, identity-matched to the lead, proves the industry.
+  const record = { evidence: itemsFor(TARA), facts: null, observed_at: NOW.toISOString() };
+  const verified = verifyRecordEvidence({ ...record, identity: "match" }, NOW);
+  const v = dim(verified, "industry");
+  assertEquals([v.status, v.authority?.rule], ["proven", "li_record_declared_industry"]);
+  assert(String(v.authority?.reason).includes("not independently corroborated"));
+  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", verified)).result, "pass");
+  // …but never for a record that does not name the lead, and never the search row's label.
+  for (const identity of ["conflict", "none"] as const) {
+    assertEquals(dim(verifyRecordEvidence({ ...record, identity }, NOW), "industry").status, "plausible", identity);
+  }
+  assertEquals(dim(verifyRecordEvidence({ ...record, evidence: itemsFor(TARA, SEARCH), identity: "match" }, NOW), "industry").status, "plausible");
 });
 
 Deno.test("7. a LinkedIn description / tagline / specialties cannot prove business_model", () => {
