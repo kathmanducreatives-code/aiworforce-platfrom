@@ -31,6 +31,10 @@ logs "select datetime(timestamp) as at, request.method, response.status_code, re
   from function_edge_logs cross join unnest(metadata) as m cross join unnest(m.request) as request cross join unnest(m.response) as response
   where request.url like '%company-brain%' or request.url like '%radar%' or request.url like '%monitoring%' or request.url like '%pilot-chat%'
   order by timestamp desc limit 40"
+echo "== 2b. workforce routing traces logged by pilot-chat (newest first; structure only)"
+logs "select datetime(timestamp) as at, event_message from function_logs
+  where event_message like '%[pilot-chat][trace]%' or event_message like '%[pilot-chat][workforce]%' or event_message like '%chat_brain_understood%'
+  order by timestamp desc limit 30"
 echo "== 3. function errors and warnings (newest first)"
 logs "select datetime(timestamp) as at, m.level, m.function_id, event_message
   from function_logs cross join unnest(metadata) as m

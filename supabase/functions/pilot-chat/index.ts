@@ -63,7 +63,9 @@ import {
 import { buildMissionPreview } from "../_shared/missionPreview.ts";
 import { buildMissionConfirmation } from "../_shared/missionConfirmationCard.ts";
 import { isLeadMissionV1 } from "../_shared/leadMission.ts";
-import { decideWorkforce, fallbackDecision, type WorkforceDecision } from "../_shared/workforce/route.ts";
+import { decideWorkforce, fallbackDecision, referenceOrigin, type ReferenceOrigin, type WorkforceDecision } from "../_shared/workforce/route.ts";
+import { resolveLeadReference } from "../_shared/workforce/leadReferences.ts";
+import { ROUTING_TRACE_VERSION, surfaceFor, traceDecision, traceFlags, traceRequest, type RoutingTrace } from "../_shared/workforce/routingTrace.ts";
 import { readDirectives } from "../_shared/workforce/directives.ts";
 import { createMission, deriveMission, renderMission, WORKFORCE_MISSION_VERSION, type WorkforceMission } from "../_shared/workforce/mission.ts";
 import { loadMissionFacts } from "../_shared/workforce/missionFacts.ts";
@@ -2209,7 +2211,13 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
    * snapshot taken at declaration time would record nulls for every reply the
    * block produces.
    */
+  // What each stage of this turn decided (understanding → workforce → router → surface). Set once
+  // understanding has run; carried on every reply built from replyMeta, and logged once.
+  let routingTrace: RoutingTrace | null = null;
   const replyMeta = () => ({
+    ...(routingTrace ? { routing_trace: { ...routingTrace,
+      router: brainRoute ? { objective: brainRoute.objective ?? null, route: brainRoute.kind ?? null } : routingTrace.router,
+      surface: routingTrace.surface ?? (brainRoute ? `objective_router:${brainRoute.kind}` : null) } } : {}),
     classifier_source: "chat_brain",
     objective: brainRoute?.objective ?? null,
     route: brainRoute?.kind ?? null,
@@ -2395,6 +2403,11 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     const loadIntel = () => (intelMemo ??= loadWorkforceIntelligence(admin as unknown as IntelDb, workspaceId, {
       size: chatBrain.shared ? atlasBrainView(chatBrain.shared).company_size : null,
     }).catch(() => ({ signals: [], scans: null, plans: null, has_fixtures: false })));
+    /** The same read plus ATLAS's recorded discovery batches — only for turns that act on existing companies. */
+    let intelLeadsMemo: Promise<WorkforceIntelligence> | null = null;
+    const loadIntelWithLeads = () => (intelLeadsMemo ??= loadWorkforceIntelligence(admin as unknown as IntelDb, workspaceId, {
+      size: chatBrain.shared ? atlasBrainView(chatBrain.shared).company_size : null, leads: true,
+    }).catch(() => ({ signals: [], scans: null, plans: null, has_fixtures: false, lead_batches: null })));
     /** ORION reads the SAME recorded intelligence as LISA, independently of the conversation (not for small talk). */
     const orionSharedIntel = (task: string) => task === "simple_chat" ? Promise.resolve(null) : loadIntel().then((i) =>
       i.signals.length || (i.scans && i.scans.length) || (i.plans && i.plans.length) ? renderWorkforceIntelligence(i) : null);
@@ -2458,7 +2471,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
 
     // ── ATLAS: qualification / research PLANNING (signal → ATLAS handoff; nothing bought) ──
     const answerAtlasPlan = async (executionRequested: boolean) => {
-      const intel = await loadIntel();
+      const intel = await loadIntelWithLeads();
       const focus = focusSignal(intel, message) ?? (intel.signals.length === 1 ? intel.signals[0] : null);
       const contract = chatBrain.shared ? atlasBrainView(chatBrain.shared) : null;
       const assessment = focus ? assessQualification(focus, contract) : null;
@@ -2514,33 +2527,59 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     };
 
     // ── ATLAS: verify EXISTING companies (verify_plan card; never a new search) ───────────
-    const answerAtlasVerify = async (requestedCount: number | null) => {
-      const { data: latest } = await admin.from("lead_candidates").select("plan_id, raw, created_at")
-        .eq("workspace_id", workspaceId).eq("lead_type", "lead_pipeline").order("created_at", { ascending: false }).limit(1);
-      const row = (latest ?? [])[0] as { plan_id: string | null; raw: { agentory_pipeline?: { plan_id?: string | null } } | null; created_at: string } | undefined;
-      const planId = row?.plan_id ?? row?.raw?.agentory_pipeline?.plan_id ?? null;
+    // EXISTING COMPANIES → NATIVE VERIFICATION. The reference ("the ten from my previous discovery",
+    // "my pending leads", "the companies LISA identified") resolves server-side against the recorded
+    // ATLAS batches (shared workforce intelligence) to ONE canonical selection — never from the
+    // transcript, never by asking the user to paste companies that exist. A switched-off verification
+    // is said as such, with the companies it found: disabled is not missing.
+    const answerAtlasVerify = async (requestedCount: number | null, ref: { origin: ReferenceOrigin; text: string }, enabled: boolean) => {
+      const intel = await loadIntelWithLeads();
       const wf = { workforce: routeMeta("atlas").workforce };
-      if (!planId) {
-        return await replyAndReturn("I could not find an earlier ATLAS discovery in this workspace to verify. Run a discovery first, or select companies in the Lead Library and choose Verify.", { type: "lead_verification_unavailable", ...wf }, "atlas");
+      let lisaAccountIds: string[] = [];
+      if (ref.origin === "signals") {
+        const { data: sigRows } = await admin.from("signal_events").select("account_id").eq("workspace_id", workspaceId)
+          .eq("lifecycle_status", "active").order("observed_at", { ascending: false }).limit(200);
+        lisaAccountIds = [...new Set(((sigRows ?? []) as Array<{ account_id: string | null }>).map((r) => r.account_id).filter((x): x is string => !!x))];
       }
-      const { count } = await admin.from("lead_candidates").select("id", { count: "exact", head: true })
-        .eq("workspace_id", workspaceId).eq("lead_type", "lead_pipeline").or(`plan_id.eq.${planId},raw->agentory_pipeline->>plan_id.eq.${planId}`);
-      const n = count ?? 0;
-      const mismatch = requestedCount && requestedCount !== n ? ` You mentioned ${requestedCount}; that discovery has ${n}.` : "";
+      const resolved = resolveLeadReference({
+        batches: intel.lead_batches ?? null, origin: ref.origin, requestedCount, referenceText: ref.text,
+        lisaAccountIds, lisaCompanyEvents: intel.signals.filter((x) => !x.is_fixture && x.company).length,
+        conversationPlanId: memory.lead_candidates.find((l) => l.lead_type === "lead_pipeline" && l.plan_id)?.plan_id ?? null,
+      });
+      const resolution = resolved.kind === "batch"
+        ? { kind: "batch", basis: resolved.basis, plan_id: resolved.batch.plan_id, companies: resolved.companies, selection: resolved.selection }
+        : resolved.kind === "ambiguous" ? { kind: "ambiguous", candidates: resolved.candidates.map((b) => ({ plan_id: b.plan_id, companies: b.companies })) }
+        : { kind: "none", reason: resolved.reason };
+      if (resolved.kind === "none") {
+        return await replyAndReturn(resolved.message, { type: "lead_verification_unavailable", lead_reference: resolution, ...wf }, "atlas");
+      }
+      if (resolved.kind === "ambiguous") {
+        return await replyAndReturn(`${resolved.question} Nothing was run or bought.`, { type: "lead_verification_clarification", lead_reference: resolution, ...wf }, "atlas");
+      }
+      const b = resolved.batch;
+      const what = "account_ids" in resolved.selection
+        ? `the ${resolved.companies} compan${resolved.companies === 1 ? "y" : "ies"} LISA identified (saved in your ATLAS discovery from ${b.newest_at?.slice(0, 10) ?? "an earlier date"})`
+        : `your ${resolved.basis === "only_batch" || resolved.basis === "latest" || resolved.basis === "conversation" ? "latest " : ""}discovery (${b.companies} compan${b.companies === 1 ? "y" : "ies"}, ${b.newest_at?.slice(0, 10) ?? "?"}: ${b.verified} verified, ${b.pending} not verified yet)`;
+      const note = resolved.note ? ` ${resolved.note}` : "";
+      if (!enabled) {
+        return await replyAndReturn(
+          `I found ${what}.${note} Native verification is switched off in this environment (LEAD_PIPELINE_VERIFY_ENABLED is not enabled), so I cannot prepare the verification plan here. The companies are saved; nothing was searched, run or bought.`,
+          { type: "lead_verification_disabled", lead_reference: resolution, lead_verification: { selection: resolved.selection, company_count: resolved.companies }, ...wf }, "atlas");
+      }
       return await replyAndReturn(
-        `I found your latest discovery (${n} ${n === 1 ? "company" : "companies"}, ${String(row!.created_at).slice(0, 10)}).${mismatch} I will not search for new companies${directives.no_purchase ? " or buy new records" : ""}. Below is the verification plan: what is already proven, what is missing, which providers would read it and the worst-case cost. Nothing is bought until you approve it.`,
-        { type: "lead_verification", lead_verification: { selection: { plan_id: planId }, company_count: n, discovery_created_at: row!.created_at }, ...wf },
+        `I found ${what}.${note} I will not search for new companies${directives.no_purchase ? " or buy new records" : ""}. Below is the verification plan: what is already proven, what is missing, which providers would read it and the worst-case cost. Nothing is bought until you approve it.`,
+        { type: "lead_verification", lead_verification: { selection: resolved.selection, company_count: resolved.companies, discovery_created_at: b.newest_at }, lead_reference: resolution, ...wf },
         "atlas",
       );
     };
 
     // ORION's brief: ONE implementation (daily-brief), one call site, used by the read route and by a
     // mission's ORION evaluation alike.
-    const callDailyBrief = () => fetch(`${SUPABASE_URL}/functions/v1/daily-brief`, {
+    const callDailyBrief = () => (routingTrace?.functions.push("daily-brief"), fetch(`${SUPABASE_URL}/functions/v1/daily-brief`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: authHeader, apikey: SUPABASE_ANON_KEY },
       body: JSON.stringify({ workspace_id: workspaceId, conversation_id: conversationId }),
-    });
+    }));
 
     // ── CONTROLS OF EXISTING PLANS AND MISSIONS (never create, never run from chat) ────────
     const latestMission = async (): Promise<{ mission: WorkforceMission; orion_evaluated_at: string | null; orion_recommendations: number | null } | null> => {
@@ -2605,10 +2644,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       return await say(`“${p.title}” is ${p.status}. Press **Run once** on the Signals page → Monitoring plans to run it once (the paid step, capped per run). I do not start paid scans from chat; once it has run, ask me to analyse the new signals.`);
     };
 
+    const understandingModels: string[] = [];
     const understood = await understandRequest(message, {
       workspaceContext: workspaceContextBlock,
       conversation: priorTurns,
       addressedAgent: addressed ?? (panelMode ? "lisa" : null),
+      onRoute: (r) => { understandingModels.push(r.model); },
       log: (m, meta) => console.log(`[pilot-chat][chat-brain] ${m}`, meta ?? ""),
     }, {
       readEnv: readEnvSafe,
@@ -2627,13 +2668,32 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       if (workforce) console.log("[pilot-chat][workforce]", { kind: workforce.kind, agent: workforce.agent, capability: workforce.capability, basis: workforce.basis });
     }
     const verifyEnabled = Deno.env.get("LEAD_PIPELINE_VERIFY_ENABLED") === "enabled";
+    routingTrace = {
+      version: ROUTING_TRACE_VERSION,
+      understanding: { ok: understood.ok, reason: understood.ok ? null : understood.reason, repaired: understood.ok ? understood.repaired : false,
+        repairs: understood.ok ? understood.repairs.length : 0, models: understandingModels },
+      request: understood.ok ? traceRequest(understood.request) : null,
+      addressed: addressed ?? null, panel_mode: panelMode ?? null, directives,
+      workforce: traceDecision(workforce),
+      router: null,
+      surface: surfaceFor(workforce, verifyEnabled),
+      functions: [],
+      fallback: workforce?.basis === "fallback" ? `understanding ${understood.ok ? "ok" : understood.reason}: ${workforce.reason}`
+        : !understood.ok ? `understanding ${understood.reason}: clarification or router` : null,
+      flags: traceFlags(readEnvSafe),
+    };
+    console.log("[pilot-chat][trace]", JSON.stringify(routingTrace));
     switch (workforce?.kind) {
       case "plan_control": return await answerControl(workforce.control);
       case "lisa_analysis": return await answerLisa(workforce.mode);
       case "atlas_plan": return await answerAtlasPlan(workforce.execution_requested);
-      case "atlas_verify":
-        if (verifyEnabled) return await answerAtlasVerify(workforce.requested_count);
-        return await answerAtlasPlan(false);
+      case "atlas_verify": {
+        // The reference is read from Chat Brain's structure (its reference values are the user's own words).
+        const refParts = understood.ok ? understood.request.parts.filter((p) => p.objective === "research" || (p.subject.references ?? []).length) : [];
+        const origin = refParts.length ? referenceOrigin(refParts[0]) : null;
+        const text = understood.ok ? refParts.flatMap((p) => (p.subject.references ?? []).map((r) => r.value ?? "")).join(" ") || message : message;
+        return await answerAtlasVerify(workforce.requested_count, { origin, text }, verifyEnabled);
+      }
       case "lyra_ideas": return await answerLyraIdeas();
       case "lisa_discovery":
         // LISA's discovery IS the monitoring plan draft (approve → Run once). The monitor route
