@@ -3,12 +3,22 @@
 import type { WorkforceIntelligence } from "../workforceIntelligence.ts";
 import { EMPTY_FACTS, type MissionFacts, type ProviderState, type WorkforceMission } from "./mission.ts";
 
-// deno-lint-ignore no-explicit-any
-type Db = { from(t: string): any };
+/** The read-only PostgREST calls this module makes; the caller's Supabase client provides them. */
+interface Query extends PromiseLike<{ data: unknown; error: unknown }> {
+  select(columns: string): Query;
+  eq(column: string, value: string): Query;
+  gte(column: string, value: string): Query;
+  like(column: string, pattern: string): Query;
+  in(column: string, values: readonly string[]): Query;
+  order(column: string, opts: { ascending: boolean }): Query;
+  limit(n: number): Query;
+}
+type Db = { from(table: string): Query };
 const USEFUL = new Set(["corroborated", "self_reported", "provider_structured"]);
 
-async function safe<T>(p: PromiseLike<{ data: T | null; error: unknown }>): Promise<T | null> {
-  try { const r = await p; return r.error ? null : r.data; } catch { return null; }
+/** The rows as the select names them (T), or null when the read failed or the table is missing. */
+async function safe<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T | null> {
+  try { const r = await p; return r.error ? null : r.data as T | null; } catch { return null; }
 }
 
 export async function loadMissionFacts(db: Db, mission: WorkforceMission, intel: WorkforceIntelligence | null,
