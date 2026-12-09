@@ -115,6 +115,7 @@ export function AgentCard({ agent, state, ready, cutout, primary, onPrimary }: {
     <article
       className="pd-agent ag-emerald-glass ag-emerald-glass--interactive"
       data-material={cutout ? 'glass' : undefined}
+      data-agent={agent.id}
       aria-label={`${agent.name}, ${agent.title}`}
       style={cutout ? ({ '--pd-portrait': `url("${cutout}")` } as CSSProperties) : undefined}
     >

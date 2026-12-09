@@ -39,6 +39,7 @@
   inset: -18% -10% 10% -10%;
   background:
     radial-gradient(ellipse 34% 26% at 58% 34%, rgb(31 214 165 / 0.13), transparent 70%),
+    radial-gradient(ellipse 16% 10% at 66% 30%, rgb(95 242 200 / 0.10), transparent 70%), /* a brighter mint core, localized */
     radial-gradient(ellipse 52% 40% at 50% 40%, rgb(8 127 105 / 0.26), rgb(8 127 105 / 0.08) 55%, transparent 80%);
   animation: pd-aura-air 40s ease-in-out infinite alternate;
 }
@@ -59,7 +60,7 @@
 /* a localized mint highlight where the ribbon's edge is brightest */
 .pd__aura i:nth-child(4) {
   width: 26vw; height: 10vw; left: 50%; top: 11vw; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(95 242 200 / 0.16), rgb(31 214 165 / 0.05) 60%, transparent);
+  background: radial-gradient(closest-side, rgb(95 242 200 / 0.24), rgb(31 214 165 / 0.07) 60%, transparent);
   animation: pd-aura-glint 28s ease-in-out infinite alternate;
 }
 @keyframes pd-aura-air {
@@ -329,19 +330,20 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   /* clear, neutral: 4–6% white, a touch denser at the top where light falls on it */
   background:
     linear-gradient(165deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.03) 38%, rgb(255 255 255 / 0.02) 70%, rgb(255 255 255 / 0.04)),
+    linear-gradient(180deg, transparent 42%, rgb(10 12 13 / 0.42) 78%, rgb(10 12 13 / 0.55)), /* graphite foot: no green fog on the shoulders */
     rgb(12 15 16 / 0.34);
   /* optical: the aurora behind is softened, not intensified — emerald stays light passing through neutral glass */
   -webkit-backdrop-filter: blur(24px) saturate(108%); backdrop-filter: blur(24px) saturate(108%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.20),        /* top edge catching light */
-    inset 0 -1px 0 rgb(255 255 255 / 0.04),
-    inset 0 0 0 1px rgb(255 255 255 / 0.10),       /* the 0.12 edge, drawn inside so it never blurs */
+    inset 0 1px 0 rgb(255 255 255 / 0.15),        /* top edge catching light (resting: ~25% under hover) */
+    inset 0 -1px 0 rgb(255 255 255 / 0.03),
+    inset 0 0 0 1px rgb(255 255 255 / 0.075),      /* the edge, drawn inside so it never blurs */
     inset 0 24px 48px -32px rgb(255 255 255 / 0.10); /* thickness: light inside the top of the pane */
 }
 /* the edge itself: brighter along the top and upper left, fading down the sides — a lit bevel */
 .pd-agent[data-material='glass'] .pd-agent__glass::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
-  background: linear-gradient(160deg, rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.10) 22%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.10));
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.075) 22%, rgb(255 255 255 / 0.03) 55%, rgb(255 255 255 / 0.075));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
@@ -354,6 +356,8 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   /* grounded on the pane, not pasted on it */
   filter: drop-shadow(0 16px 22px rgb(0 0 0 / 0.38));
 }
+/* eye line: Lisa's eyes sit ~3% of the image lower than Orion, Atlas and Lyra in the supplied files */
+.pd-agent[data-material='glass'][data-agent='lisa'] .pd-agent__portrait { transform: translateY(-3%); }
 /* the room's light on the character, clipped to its silhouette: a faint mint rim from the upper right */
 .pd-agent[data-material='glass'] .pd-agent__rim {
   display: block; position: absolute; inset: 0; pointer-events: none;
@@ -371,12 +375,13 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   transition: transform 620ms var(--ag-glass-ease);
 }
 /* 5. text: a graphite fade only where the words sit */
-.pd-agent[data-material='glass']::after { height: 40%; background: linear-gradient(180deg, transparent, rgb(8 11 12 / 0.42) 42%, rgb(8 11 12 / 0.72)); }
+.pd-agent[data-material='glass']::after { height: 44%; background: linear-gradient(180deg, transparent, rgb(9 11 12 / 0.5) 40%, rgb(9 11 12 / 0.8)); }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .pd-agent[data-material='glass'][data-tilt='on'] .pd-agent__sheen,
   .pd-agent[data-material='glass'][data-tilt='on'] .pd-agent__rim { transition: transform 160ms ease-out; }
 }
 @media (hover: hover) and (pointer: fine) {
+  .pd-agent[data-material='glass']:hover .pd-agent__glass::after { background: linear-gradient(160deg, rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.10) 22%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.10)); }
   .pd-agent[data-material='glass']:hover .pd-agent__glass { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), inset 0 -1px 0 rgb(255 255 255 / 0.05), inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 24px 48px -32px rgb(255 255 255 / 0.12); }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
