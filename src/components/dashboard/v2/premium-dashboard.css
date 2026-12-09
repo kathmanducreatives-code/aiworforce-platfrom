@@ -180,6 +180,11 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
 }
 .pd-composer [aria-label='Suggested requests']::-webkit-scrollbar { display: none; }
 .pd-composer .ag-suggestion { flex: none; }
+/* tablet and phone: the composer is below the fold anyway, so chips wrap and every one stays whole */
+@media (max-width: 1023px) {
+  .pd-composer [aria-label='Suggested requests'] { flex-wrap: wrap; overflow-x: visible; -webkit-mask-image: none; mask-image: none; }
+  .pd-composer .ag-suggestion { flex: 0 1 auto; }
+}
 /* At rest the input is sized by its placeholder, not by whatever width the first render measured
    (the shared composer auto-sizes once per value): one line on desktop, two on narrower layouts.
    Typing hands the height back to the composer's own auto-resize. */

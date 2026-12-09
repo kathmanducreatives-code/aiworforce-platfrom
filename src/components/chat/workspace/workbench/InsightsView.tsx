@@ -71,16 +71,16 @@ export default function InsightsView({ data, panel }: Props) {
   return (
     <div className="space-y-3">
       <Card icon={Sparkles} eyebrow="What was found">
-        <p className="text-[13px] text-[#E6EDF3] leading-relaxed">{found}</p>
+        <p className="text-[13px] text-[var(--ag-fg)] leading-relaxed">{found}</p>
       </Card>
 
       {outcome?.line && (
         <Card icon={Target} eyebrow="Result" tone={outcomeTone as 'default' | 'good' | 'warn'}>
-          <p className="text-[13px] text-[#F0F6FC] font-medium">{outcome.line}</p>
+          <p className="text-[13px] text-[var(--ag-fg)] font-medium">{outcome.line}</p>
           {Array.isArray(outcome.quality_lines) && outcome.quality_lines.length > 0 && (
             <ul className="mt-1.5 space-y-0.5">
               {outcome.quality_lines.map((l, i) => (
-                <li key={i} className="text-[12px] text-[#9aa4af]">{l}</li>
+                <li key={i} className="text-[12px] text-[var(--ag-fg-2)]">{l}</li>
               ))}
             </ul>
           )}
@@ -98,11 +98,11 @@ export default function InsightsView({ data, panel }: Props) {
             {ins.planner && <Stat k="Input planner" v={ins.planner === 'ai' ? 'Claude' : String(ins.planner)} />}
           </div>
           {Array.isArray(ins.main_reject_reasons) && ins.main_reject_reasons.length > 0 && (
-            <div className="text-[12px] text-[#C9D1D9] mt-2"><span className="text-[#7D8590]">Main reject reason:</span> {ins.main_reject_reasons.join(', ')}</div>
+            <div className="text-[12px] text-[var(--ag-fg-body)] mt-2"><span className="text-[var(--ag-fg-3)]">Main reject reason:</span> {ins.main_reject_reasons.join(', ')}</div>
           )}
           {Array.isArray(ins.attempts) && ins.attempts.length > 0 && (
             <div className="mt-2 space-y-0.5">
-              {ins.attempts.map((a, i) => <div key={i} className="text-[11px] text-[#9aa4af]">{a}</div>)}
+              {ins.attempts.map((a, i) => <div key={i} className="text-[11px] text-[var(--ag-fg-2)]">{a}</div>)}
             </div>
           )}
         </Card>
@@ -110,7 +110,7 @@ export default function InsightsView({ data, panel }: Props) {
 
       {whyMatters && (
         <Card icon={Target} eyebrow="Why it matters">
-          <p className="text-[13px] text-[#E6EDF3] leading-relaxed">{whyMatters}</p>
+          <p className="text-[13px] text-[var(--ag-fg)] leading-relaxed">{whyMatters}</p>
         </Card>
       )}
 
@@ -118,7 +118,7 @@ export default function InsightsView({ data, panel }: Props) {
         <Card icon={AlertCircle} eyebrow="What's missing" tone="warn">
           <ul className="space-y-1.5">
             {missing.map((m, i) => (
-              <li key={i} className="text-[13px] text-[#E6EDF3] flex gap-2">
+              <li key={i} className="text-[13px] text-[var(--ag-fg)] flex gap-2">
                 <span className="text-amber-400/80 mt-1">•</span>
                 <span>{m}</span>
               </li>
@@ -129,8 +129,8 @@ export default function InsightsView({ data, panel }: Props) {
 
       {rec && (
         <Card icon={ChevronRight} eyebrow="Recommended next" tone="good">
-          <div className="text-[13px] text-[#F0F6FC] font-medium">{rec.label}</div>
-          <div className="text-[12px] text-[#9aa4af] mt-1">{rec.reason}</div>
+          <div className="text-[13px] text-[var(--ag-fg)] font-medium">{rec.label}</div>
+          <div className="text-[12px] text-[var(--ag-fg-2)] mt-1">{rec.reason}</div>
           {(rec as any).estimated_credits != null && (
             <div className="text-[11px] text-emerald-300/80 mt-1.5 font-mono">~{(rec as any).estimated_credits} credits</div>
           )}
@@ -140,15 +140,15 @@ export default function InsightsView({ data, panel }: Props) {
       {strategy && (
         <Card icon={Search} eyebrow="Search strategy">
           {strategy.query && (
-            <div className="text-[12px] text-[#C9D1D9]">
-              <span className="text-[#7D8590]">Query:</span>{' '}
-              <span className="font-mono text-[#E6EDF3]">{String(strategy.query)}</span>
+            <div className="text-[12px] text-[var(--ag-fg-body)]">
+              <span className="text-[var(--ag-fg-3)]">Query:</span>{' '}
+              <span className="font-mono text-[var(--ag-fg)]">{String(strategy.query)}</span>
             </div>
           )}
           {strategy.broadening && Array.isArray(strategy.broadening) && strategy.broadening.length > 0 && (
-            <div className="text-[12px] text-[#C9D1D9] mt-1.5">
-              <span className="text-[#7D8590]">Broadening:</span>{' '}
-              <span className="font-mono text-[#E6EDF3]">{(strategy.broadening as string[]).join(', ')}</span>
+            <div className="text-[12px] text-[var(--ag-fg-body)] mt-1.5">
+              <span className="text-[var(--ag-fg-3)]">Broadening:</span>{' '}
+              <span className="font-mono text-[var(--ag-fg)]">{(strategy.broadening as string[]).join(', ')}</span>
             </div>
           )}
         </Card>
@@ -157,7 +157,7 @@ export default function InsightsView({ data, panel }: Props) {
       {sourceCount > 0 && (
         <Card icon={Link2} eyebrow="Sources used">
           <details>
-            <summary className="cursor-pointer text-[12px] text-[#C9D1D9] hover:text-[#F0F6FC] select-none">
+            <summary className="cursor-pointer text-[12px] text-[var(--ag-fg-body)] hover:text-[var(--ag-fg)] select-none">
               {sourceCount} source link{sourceCount === 1 ? '' : 's'} · click to view
             </summary>
             <ul className="mt-2 space-y-1">
@@ -182,8 +182,8 @@ export default function InsightsView({ data, panel }: Props) {
 function Stat({ k, v }: { k: string; v: string | number }) {
   return (
     <div className="flex justify-between gap-2">
-      <span className="text-[#7D8590]">{k}</span>
-      <span className="text-[#E6EDF3] font-mono">{v}</span>
+      <span className="text-[var(--ag-fg-3)]">{k}</span>
+      <span className="text-[var(--ag-fg)] font-mono">{v}</span>
     </div>
   );
 }
@@ -196,12 +196,12 @@ function Card({ icon: Icon, eyebrow, children, tone = 'default' }: { icon: any; 
   const iconCls =
     tone === 'good' ? 'text-emerald-300'
     : tone === 'warn' ? 'text-amber-300'
-    : 'text-[#9aa4af]';
+    : 'text-[var(--ag-fg-2)]';
   return (
     <div className={`rounded-xl border ${ring} p-3.5`}>
       <div className="flex items-center gap-1.5 mb-1.5">
         <Icon className={`h-3.5 w-3.5 ${iconCls}`} />
-        <span className="text-[10px] uppercase tracking-widest text-[#7D8590] font-semibold">{eyebrow}</span>
+        <span className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] font-semibold">{eyebrow}</span>
       </div>
       {children}
     </div>

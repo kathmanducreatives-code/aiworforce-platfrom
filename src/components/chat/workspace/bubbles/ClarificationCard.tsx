@@ -58,23 +58,23 @@ function Option({
       onClick={() => !disabled && sendReply(reply, conversationId)}
       className={`group w-full text-left rounded-lg border px-3 py-2.5 transition-colors flex items-center gap-3 ${
         disabled
-          ? 'border-white/[0.04] bg-white/[0.01] text-[#484F58] cursor-not-allowed'
+          ? 'border-white/[0.04] bg-white/[0.01] text-[var(--ag-fg-4)] cursor-not-allowed'
           : 'border-white/[0.08] bg-white/[0.02] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30'
       }`}
     >
       <span
         className={`h-7 w-7 rounded-md flex items-center justify-center shrink-0 ${
-          disabled ? 'bg-white/[0.03] text-[#484F58]' : 'bg-emerald-500/10 text-emerald-300'
+          disabled ? 'bg-white/[0.03] text-[var(--ag-fg-4)]' : 'bg-emerald-500/10 text-emerald-300'
         }`}
       >
         <Icon className="h-3.5 w-3.5" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className={`text-[13px] font-medium ${disabled ? 'text-[#7D8590]' : 'text-[#F0F6FC]'}`}>{label}</div>
-        {sub && <div className="text-[11px] text-[#7D8590] truncate mt-0.5">{sub}</div>}
+        <div className={`text-[13px] font-medium ${disabled ? 'text-[var(--ag-fg-3)]' : 'text-[var(--ag-fg)]'}`}>{label}</div>
+        {sub && <div className="text-[11px] text-[var(--ag-fg-3)] truncate mt-0.5">{sub}</div>}
       </div>
       {!disabled && (
-        <ArrowRight className="h-3.5 w-3.5 text-[#484F58] group-hover:text-emerald-300 transition-colors shrink-0" />
+        <ArrowRight className="h-3.5 w-3.5 text-[var(--ag-fg-4)] group-hover:text-emerald-300 transition-colors shrink-0" />
       )}
     </button>
   );
@@ -110,7 +110,7 @@ export default function ClarificationCard({
         </div>
       </div>
       {question && (
-        <div className="text-[13px] text-[#C9D1D9] leading-relaxed mb-3">{question}</div>
+        <div className="text-[13px] text-[var(--ag-fg-body)] leading-relaxed mb-3">{question}</div>
       )}
       <div className="space-y-2">
         {peopleAction && (

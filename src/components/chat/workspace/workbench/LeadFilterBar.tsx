@@ -35,7 +35,7 @@ interface Props {
 
 const SELECT_CLASS =
   'h-7 rounded-md border border-white/[0.08] bg-white/[0.02] px-2 text-[12.5px] ' +
-  'text-[#8b949e] hover:text-[#C9D1D9] focus:outline-none focus:border-emerald-500/40 ' +
+  'text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)] focus:outline-none focus:border-emerald-500/40 ' +
   'max-w-[170px] truncate';
 
 function Choice({ value, onChange, label, options, title }: {
@@ -94,14 +94,14 @@ export default function LeadFilterBar({
   return (
     <div className="px-7 py-2 shrink-0 space-y-1.5">
       <div className="flex items-center gap-1.5 flex-wrap text-[12.5px]">
-        <Filter className="h-3.5 w-3.5 text-[#6e7681] shrink-0" />
+        <Filter className="h-3.5 w-3.5 text-[var(--ag-fg-3)] shrink-0" />
 
         <input
           value={filters.q}
           onChange={(e) => set('q', e.target.value)}
           placeholder="Search company, location, signal…"
           aria-label="Search leads"
-          className="h-7 min-w-[160px] flex-1 max-w-[260px] rounded-md border border-white/[0.08] bg-white/[0.02] px-2 text-[12.5px] text-[#C9D1D9] placeholder:text-[#6e7681] focus:outline-none focus:border-emerald-500/40"
+          className="h-7 min-w-[160px] flex-1 max-w-[260px] rounded-md border border-white/[0.08] bg-white/[0.02] px-2 text-[12.5px] text-[var(--ag-fg-body)] placeholder:text-[var(--ag-fg-3)] focus:outline-none focus:border-emerald-500/40"
         />
 
         <Choice
@@ -139,7 +139,7 @@ export default function LeadFilterBar({
         <button
           onClick={() => set('hasWebsite', !filters.hasWebsite)}
           aria-pressed={filters.hasWebsite}
-          className={`px-2.5 py-1 rounded-md border transition-colors ${filters.hasWebsite ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-white/[0.02] text-[#8b949e] hover:text-[#C9D1D9]'}`}
+          className={`px-2.5 py-1 rounded-md border transition-colors ${filters.hasWebsite ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'}`}
         >
           Has website
         </button>
@@ -148,21 +148,21 @@ export default function LeadFilterBar({
             key={v}
             onClick={() => set('minFit', filters.minFit === v ? 0 : v)}
             aria-pressed={filters.minFit === v}
-            className={`px-2.5 py-1 rounded-md border transition-colors ${filters.minFit === v ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-white/[0.02] text-[#8b949e] hover:text-[#C9D1D9]'}`}
+            className={`px-2.5 py-1 rounded-md border transition-colors ${filters.minFit === v ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'}`}
           >
             Fit {v}+
           </button>
         ))}
 
         <div className="ml-auto flex items-center gap-2">
-          <span className="text-[12.5px] text-[#6e7681] tabular-nums whitespace-nowrap">
+          <span className="text-[12.5px] text-[var(--ag-fg-3)] tabular-nums whitespace-nowrap">
             {active > 0 ? `${shown} of ${total}` : `${total}`}
           </span>
 
           {active > 0 && (
             <button
               onClick={() => onFilters({ ...EMPTY_WORKBENCH_FILTERS })}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#8b949e] hover:text-[#C9D1D9] transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)] transition-colors"
             >
               <X className="h-3 w-3" />
               Clear filters
@@ -177,7 +177,7 @@ export default function LeadFilterBar({
               onClick={() => setMenuOpen((v) => !v)}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#8b949e] hover:text-[#C9D1D9] transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)] transition-colors"
             >
               <Download className="h-3 w-3" />
               Export
@@ -200,12 +200,12 @@ export default function LeadFilterBar({
                     className="w-full text-left px-3 py-2 hover:bg-white/[0.04] transition-colors"
                   >
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[12.5px] text-[#C9D1D9]">{EXPORT_SCOPE_LABEL[scope]}</span>
+                      <span className="text-[12.5px] text-[var(--ag-fg-body)]">{EXPORT_SCOPE_LABEL[scope]}</span>
                       <span className="text-[11.5px] tabular-nums text-emerald-300">
                         {scope === 'qualified' ? qualifiedTotal : shown}
                       </span>
                     </div>
-                    <div className="text-[11.5px] text-[#6e7681] leading-snug mt-0.5">
+                    <div className="text-[11.5px] text-[var(--ag-fg-3)] leading-snug mt-0.5">
                       {EXPORT_SCOPE_HINT[scope]}
                     </div>
                   </button>
@@ -217,8 +217,8 @@ export default function LeadFilterBar({
                   onClick={() => { setMenuOpen(false); onExportDiagnostic(); }}
                   className="w-full text-left px-3 py-2 hover:bg-white/[0.04] transition-colors"
                 >
-                  <span className="text-[12.5px] text-[#C9D1D9]">Export full run diagnostics</span>
-                  <div className="text-[11.5px] text-[#6e7681] leading-snug mt-0.5">
+                  <span className="text-[12.5px] text-[var(--ag-fg-body)]">Export full run diagnostics</span>
+                  <div className="text-[11.5px] text-[var(--ag-fg-3)] leading-snug mt-0.5">
                     Every engine field, for auditing a run. Not for sharing.
                   </div>
                 </button>

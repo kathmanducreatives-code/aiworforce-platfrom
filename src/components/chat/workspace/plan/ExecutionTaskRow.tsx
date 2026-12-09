@@ -72,8 +72,8 @@ function StatusIcon({ status }: { status: DBTask['status'] }) {
   if (status === 'blocked')  return <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" />;
   // PAUSED WITH WORK SAVED — not spinning, not finished, not broken.
   if (status === 'ready')    return <PauseCircle className="h-3.5 w-3.5 text-sky-400 shrink-0" />;
-  if (status === 'skipped')  return <Circle className="h-3.5 w-3.5 text-[#484F58] shrink-0" />;
-  return <Circle className="h-3.5 w-3.5 text-[#484F58] shrink-0" />;
+  if (status === 'skipped')  return <Circle className="h-3.5 w-3.5 text-[var(--ag-fg-4)] shrink-0" />;
+  return <Circle className="h-3.5 w-3.5 text-[var(--ag-fg-4)] shrink-0" />;
 }
 
 export default function ExecutionTaskRow({
@@ -134,7 +134,7 @@ export default function ExecutionTaskRow({
         <StatusIcon status={task.status} />
         <AgentBadge slug={effectiveSlug} />
 
-        <div className="flex-1 min-w-0 text-[13px] text-[#F0F6FC] truncate" title={title}>
+        <div className="flex-1 min-w-0 text-[13px] text-[var(--ag-fg)] truncate" title={title}>
           {title}
         </div>
 
@@ -161,25 +161,25 @@ export default function ExecutionTaskRow({
             type="button"
             aria-label={expanded ? 'Hide details' : 'Show details'}
             onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}
-            className="shrink-0 p-0.5 rounded hover:bg-white/[0.06] text-[#7D8590]"
+            className="shrink-0 p-0.5 rounded hover:bg-white/[0.06] text-[var(--ag-fg-3)]"
           >
             <ChevronRight className={`h-3.5 w-3.5 transition-transform ${expanded ? 'rotate-90' : ''}`} />
           </button>
         )}
 
         {canOpenOutput && (
-          <ChevronRight className="h-3.5 w-3.5 text-[#484F58] shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+          <ChevronRight className="h-3.5 w-3.5 text-[var(--ag-fg-4)] shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
         )}
       </div>
 
       {expanded && hasExpandable && (
         <div className="px-2.5 pb-2 pl-[52px] space-y-0.5 text-[11px] text-[#A6ADB8]">
-          {expected && <div><span className="text-[#7D8590]">Output:</span> {expected}</div>}
-          {success && <div><span className="text-[#7D8590]">Done when:</span> {success}</div>}
+          {expected && <div><span className="text-[var(--ag-fg-3)]">Output:</span> {expected}</div>}
+          {success && <div><span className="text-[var(--ag-fg-3)]">Done when:</span> {success}</div>}
           {(actorKey || actorReason) && (
             <div className="flex items-center gap-2 flex-wrap text-emerald-300/90">
               {actorKey && <span className="font-mono">{actorKey}</span>}
-              {actorReason && <span className="text-[#C9D1D9]">— {actorReason}</span>}
+              {actorReason && <span className="text-[var(--ag-fg-body)]">— {actorReason}</span>}
             </div>
           )}
         </div>

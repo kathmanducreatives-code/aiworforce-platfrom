@@ -26,7 +26,7 @@ export default function RecommendationBanner({ rec, onRun }: Props) {
         <div className="text-[11px] uppercase tracking-wider text-emerald-300/80">
           {prerequisiteMissing ? 'Next step' : 'Recommended next step'}: {rec.label}
         </div>
-        <div className="text-[12px] text-[#9aa4af] leading-relaxed mt-0.5">
+        <div className="text-[12px] text-[var(--ag-fg-2)] leading-relaxed mt-0.5">
           {rec.reason}
         </div>
       </div>

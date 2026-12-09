@@ -12,7 +12,7 @@ export default function HawkResearchView({ output }: { output: any }) {
     <div className="space-y-3">
       {(fc.title || fc.url) && (
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-          {fc.title && <div className="text-[13px] text-[#F0F6FC] font-medium">{fc.title}</div>}
+          {fc.title && <div className="text-[13px] text-[var(--ag-fg)] font-medium">{fc.title}</div>}
           {fc.url && (
             <a
               href={fc.url}
@@ -28,23 +28,23 @@ export default function HawkResearchView({ output }: { output: any }) {
 
       {summary && (
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-          <div className="text-[10px] uppercase tracking-widest text-[#7D8590] mb-1">Summary</div>
-          <div className="text-[13px] text-[#C9D1D9] whitespace-pre-wrap leading-relaxed">{summary}</div>
+          <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] mb-1">Summary</div>
+          <div className="text-[13px] text-[var(--ag-fg-body)] whitespace-pre-wrap leading-relaxed">{summary}</div>
         </div>
       )}
 
       {md && (
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <div className="text-[10px] uppercase tracking-widest text-[#7D8590]">Extracted content</div>
+            <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Extracted content</div>
             <button
               onClick={() => { navigator.clipboard.writeText(md); toast.success('Copied'); }}
-              className="inline-flex items-center gap-1 text-[11px] text-[#7D8590] hover:text-[#C9D1D9]"
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]"
             >
               <Copy className="h-3 w-3" /> Copy
             </button>
           </div>
-          <pre className="text-[12px] text-[#C9D1D9] whitespace-pre-wrap break-words max-h-[420px] overflow-auto">
+          <pre className="text-[12px] text-[var(--ag-fg-body)] whitespace-pre-wrap break-words max-h-[420px] overflow-auto">
             {md}
           </pre>
         </div>
@@ -52,7 +52,7 @@ export default function HawkResearchView({ output }: { output: any }) {
 
       {Array.isArray(fc.citations) && fc.citations.length > 0 && (
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-          <div className="text-[10px] uppercase tracking-widest text-[#7D8590] mb-1">Sources</div>
+          <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] mb-1">Sources</div>
           <ul className="space-y-1">
             {fc.citations.map((c, i) => (
               <li key={i}>

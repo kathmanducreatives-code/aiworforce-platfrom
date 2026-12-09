@@ -225,6 +225,48 @@ const first = (xs: readonly string[] | null | undefined): string | null => {
 };
 const short = (s: string, n = 48) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
+// ── phrasing: Brain values are labels ("Manufacturing", "United States", "Hiring growth"); a chip must read
+// as a sentence. These only re-phrase what the Brain says — they never add a fact.
+const isAcronymish = (w: string) => (w.match(/[A-Z]/g) ?? []).length >= 2;
+const lowerFirst = (s: string) => {
+  const [w0, ...rest] = s.trim().split(/\s+/);
+  if (!w0 || isAcronymish(w0)) return s.trim();
+  return [w0.charAt(0).toLowerCase() + w0.slice(1), ...rest].join(" ");
+};
+const isPluralWord = (w: string) => !isAcronymish(w) && /[a-z]s$/i.test(w) && !/(ss|ics|us|is)$/i.test(w);
+/** "Manufacturing" → "manufacturing companies"; "Commercial HVAC contractors" → "commercial HVAC contractors". */
+export function industryNoun(industry: string): string {
+  const words = industry.trim().split(/\s+/);
+  const last = words[words.length - 1] ?? "";
+  const phrase = lowerFirst(industry);
+  return isPluralWord(last) ? phrase : `${phrase} companies`;
+}
+/** "United States" → "the US"; other places as written. */
+export function place(geo: string): string {
+  const g = geo.trim();
+  if (/^(the\s+)?(united states( of america)?|usa|u\.s\.a?\.?|us)$/i.test(g)) return "the US";
+  if (/^(the\s+)?(united kingdom|uk|u\.k\.)$/i.test(g)) return "the UK";
+  if (/^(the\s+)?(uae|united arab emirates)$/i.test(g)) return "the UAE";
+  return g;
+}
+const NOUN_AFTER_ING = /^(growth|activity|spree|surge|momentum|trends?|signals?|news|velocity)$/i;
+/** "Hiring field technicians" → "Find companies hiring field technicians"; "Hiring growth" / "New funding round" → "Review hiring growth signals". */
+export function triggerAsk(trigger: string): string {
+  const t = lowerFirst(trigger).replace(/[.?!]+$/, "");
+  const [w0, w1] = t.split(/\s+/);
+  const verbPhrase = /^[a-z]+ing$/.test(w0 ?? "") && !!w1 && !NOUN_AFTER_ING.test(w1);
+  if (verbPhrase) return `Find companies ${t}`;
+  return /signals?$/i.test(t) ? `Review ${t}` : `Review ${t} signals`;
+}
+/** "CEO" → "a CEO"; "Operations Director" → "an Operations Director"; "Founders" → "founders". */
+export function withArticle(persona: string): string {
+  const p = persona.trim();
+  const last = p.split(/\s+/).pop() ?? "";
+  if (isPluralWord(last)) return lowerFirst(p);
+  const vowelSound = /^[aeio]/i.test(p) || /^(u(?!ni|se|sa|ro))/i.test(p) || /^[FHLMNRSX][A-Z]/.test(p);
+  return `${vowelSound ? "an" : "a"} ${p}`;
+}
+
 /**
  * Composer suggestions written FROM the Company Brain. Each is a request the
  * workforce already handles through chat; asking ATLAS to find companies
@@ -252,18 +294,18 @@ export function brainSuggestions(brain: BrainLike | null, ctx: { approvals: numb
   const angle = first(brain.content_angles);
   const fits = (t: string) => t.length <= CHIP_MAX;
   if (industry) {
-    const withGeo = `Find ${industry}${geo ? ` in ${geo}` : ""}`;
-    const bare = `Find ${industry}`;
+    const what = industryNoun(industry);
+    const withGeo = `Find ${what}${geo ? ` in ${place(geo)}` : ""}`;
+    const bare = `Find ${what}`;
     if (fits(withGeo)) out.push(withGeo);
     else if (fits(bare)) out.push(bare);
   }
   if (trigger) {
-    const t = trigger.toLowerCase();
-    const ask = /^\w+ing\b/.test(t) ? `Who's ${t}?` : `Accounts showing ${t}`;
+    const ask = triggerAsk(trigger);
     if (fits(ask)) out.push(ask);
   } else if (competitor && fits(`What changed at ${competitor}?`)) out.push(`What changed at ${competitor}?`);
-  if (angle && fits(`Draft a post on ${angle.toLowerCase()}`)) out.push(`Draft a post on ${angle.toLowerCase()}`);
-  else if (persona && fits(`Draft outreach for a ${persona}`)) out.push(`Draft outreach for a ${persona}`);
+  if (angle && fits(`Draft a post about ${lowerFirst(angle)}`)) out.push(`Draft a post about ${lowerFirst(angle)}`);
+  else if (persona && fits(`Draft outreach to ${withArticle(persona)}`)) out.push(`Draft outreach to ${withArticle(persona)}`);
   return out.slice(0, 3);
 }
 

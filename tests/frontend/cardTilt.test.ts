@@ -47,7 +47,7 @@ Deno.test("hero cards carry only portrait, name, role, status and one action; de
   const grid = read("src/components/dashboard/v2/WorkforceGrid.tsx");
   const hero = grid.slice(grid.indexOf("export default function WorkforceGrid"), grid.indexOf("export function WorkforceDetail"));
   assert(!/metricsFor|activity\.find|formatAgo/.test(hero), "no metrics or activity on the hero card");
-  assert(/pd-agent__name/.test(hero) && /pd-agent__role/.test(hero) && /statusWordOf/.test(hero) && /pd-agent__action/.test(hero));
+  assert(/pd-agent__name/.test(hero) && /pd-agent__role/.test(hero) && /agentStatusOf/.test(hero) && /pd-agent__action/.test(hero));
   const detail = grid.slice(grid.indexOf("export function WorkforceDetail"));
   assert(/activity\.find/.test(detail) && /metricsFor\(agent\.id\)/.test(detail), "latest activity and live numbers are kept, below the fold");
   const page = read("src/pages/Dashboard.tsx");

@@ -2,7 +2,9 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { PUBLIC_AGENT_LIST, type PublicAgentId } from '@/config/agentRegistry';
-import { statusWordOf, type AgentVisualState, type VisualAgentKey } from '@/lib/agent3d/visualState';
+import type { AgentVisualState, VisualAgentKey } from '@/lib/agent3d/visualState';
+import { agentStatusOf } from '@/lib/agent3d/agentStatus';
+import { AgentStatusChip } from '@/components/agents/AgentStatusChip';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
 import { formatAgo } from '@/lib/liveIntelligence';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
@@ -10,8 +12,7 @@ import { attachCardTilt } from '@/lib/dashboard/cardTilt';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 import { dashboardPortrait } from './dashboardPortraits';
 import { agentPrimary, type Primary } from './agentPrimary';
-
-const BASE_TONE: Record<string, string> = { working: 'info', thinking: 'info', awaiting: 'attention', blocked: 'danger', idle: 'neutral' };
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 interface Metric { label: string; value: string }
 
@@ -76,7 +77,7 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
             key={agent.id}
             agent={agent}
             state={state}
-            ready={data.visualReady}
+            live={data.visualFailed ? 'failed' : data.visualReady ? 'ok' : 'loading'}
             cutout={cutout}
             primary={primary}
             onPrimary={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}
@@ -101,15 +102,15 @@ type PublicAgent = (typeof PUBLIC_AGENT_LIST)[number];
  * With an opaque registry portrait (no alpha) the card keeps the plain cinematic treatment: a solid image
  * cannot show light through it. The glass material applies only to a transparent portrait (`cutout`).
  */
-export function AgentCard({ agent, state, ready, cutout, primary, onPrimary }: {
+export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
   agent: PublicAgent;
   state: AgentVisualState | undefined;
-  ready: boolean;
+  live: 'loading' | 'ok' | 'failed';
   cutout: string | null;
   primary: Primary;
   onPrimary: () => void;
 }) {
-  const base = state?.base ?? 'idle';
+  const status = agentStatusOf(state, live);
   const src = cutout ?? agent.portrait ?? agent.avatar;
   return (
     <article
@@ -129,8 +130,8 @@ export function AgentCard({ agent, state, ready, cutout, primary, onPrimary }: {
       {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
       <div className="pd-agent__glare" aria-hidden />
       <div className="pd-agent__status">
-        {ready
-          ? <span className="pd-chip" data-tone={BASE_TONE[base] ?? 'neutral'} title={state?.reason}><i aria-hidden />{statusWordOf(state)}</span>
+        {status
+          ? <AgentStatusChip status={status} />
           : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
       </div>
       <div className="pd-agent__body">
@@ -165,7 +166,7 @@ export function WorkforceDetail({ data, activity }: { data: PremiumDashboardData
           const metrics = metricsFor(agent.id);
           return (
             <li key={agent.id} className="pd-crew__row">
-              <img className="pd-crew__avatar" src={agent.avatar ?? agent.portrait} alt="" aria-hidden decoding="async" />
+              <AgentPortrait agentId={agent.id} name={agent.name} size={32} className="pd-crew__avatar" decorative interactive={false} />
               <div className="pd-crew__who"><b>{agent.name}</b><span className="pd-meta">{agent.title}</span></div>
               <p className="pd-crew__recent" title={recent ? `${recent.action}${recent.detail ? ` — ${recent.detail}` : ''}` : undefined}>
                 {recent ? <>{recent.action}{recent.detail ? ` — ${recent.detail}` : ''} <span className="pd-meta">· {formatAgo(recent.at, data.now)}</span></> : <span className="pd-meta">No recent activity recorded.</span>}

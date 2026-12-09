@@ -107,11 +107,11 @@ export default function WorkbenchPanel() {
 
   if (!selectedOutput) {
     return (
-      <div className="h-full flex flex-col items-center justify-center text-center px-6 text-[#7D8590]">
+      <div className="h-full flex flex-col items-center justify-center text-center px-6 text-[var(--ag-fg-3)]">
         <div className="h-12 w-12 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex items-center justify-center mb-3">
           <FlaskConical className="h-5 w-5 text-emerald-300/80" />
         </div>
-        <div className="text-[13px] text-[#C9D1D9] font-medium">Workbench</div>
+        <div className="text-[13px] text-[var(--ag-fg-body)] font-medium">Workbench</div>
         <div className="text-[12px] mt-1 max-w-xs">
           Results will appear here after a workflow runs. Start with a recommended workflow from Dashboard or Workflows.
         </div>
@@ -121,7 +121,7 @@ export default function WorkbenchPanel() {
 
   if (data.loading && !data.task && !data.toolCall && !leadsPanel) {
     return (
-      <div className="h-full flex items-center justify-center text-[#7D8590] text-[12px]">
+      <div className="h-full flex items-center justify-center text-[var(--ag-fg-3)] text-[12px]">
         <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> Loading output…
       </div>
     );
@@ -166,8 +166,8 @@ export default function WorkbenchPanel() {
         <WorkbenchHeader data={data} panel={leadsPanel} onClose={closeWorkbench} onRefresh={data.refresh} />
       ) : (
         <div className="flex items-center justify-between px-4 h-10 border-b border-white/[0.06] shrink-0">
-          <div className="text-[11px] text-[#7D8590]">Workbench · Lead results</div>
-          <button onClick={closeWorkbench} className="text-[11px] text-[#7D8590] hover:text-[#C9D1D9]">Close</button>
+          <div className="text-[11px] text-[var(--ag-fg-3)]">Workbench · Lead results</div>
+          <button onClick={closeWorkbench} className="text-[11px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]">Close</button>
         </div>
       )}
 
@@ -189,8 +189,8 @@ export default function WorkbenchPanel() {
               onClick={() => setTab(t.id)}
               className={`group inline-flex items-center gap-1.5 text-[12px] px-3 py-2 -mb-px border-b-2 transition-colors shrink-0 ${
                 active
-                  ? 'border-emerald-400 text-[#F0F6FC]'
-                  : 'border-transparent text-[#7D8590] hover:text-[#C9D1D9]'
+                  ? 'border-emerald-400 text-[var(--ag-fg)]'
+                  : 'border-transparent text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]'
               }`}
             >
               <Icon className={`h-3.5 w-3.5 ${active ? 'text-emerald-300' : ''}`} />
@@ -269,11 +269,11 @@ export default function WorkbenchPanel() {
 
       {import.meta.env.DEV && (
         <details className="border-t border-white/[0.04] bg-black/40 shrink-0">
-          <summary className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#7D8590] cursor-pointer hover:text-[#C9D1D9] select-none">
+          <summary className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)] cursor-pointer hover:text-[var(--ag-fg-body)] select-none">
             Dev · raw payload
           </summary>
           <div className="max-h-64 overflow-auto p-3">
-            {output != null ? <RawJsonView data={output} defaultOpen /> : <div className="text-[11px] text-[#7D8590]">No raw payload.</div>}
+            {output != null ? <RawJsonView data={output} defaultOpen /> : <div className="text-[11px] text-[var(--ag-fg-3)]">No raw payload.</div>}
           </div>
         </details>
       )}

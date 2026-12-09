@@ -50,10 +50,10 @@ function ConversationItem({
       className={cn(
         'group relative w-full flex items-center gap-2 pl-2.5 pr-1 py-1.5 rounded-lg transition-colors cursor-pointer',
         active && !selectionMode
-          ? 'bg-white/[0.06] text-[#F2EFEA]'
+          ? 'bg-white/[0.06] text-[var(--ag-fg)]'
           : selected
-            ? 'bg-white/[0.06] text-[#F2EFEA]'
-            : 'text-[#B5B8BD] hover:text-[#F2EFEA] hover:bg-white/[0.03]',
+            ? 'bg-white/[0.06] text-[var(--ag-fg)]'
+            : 'text-[#B5B8BD] hover:text-[var(--ag-fg)] hover:bg-white/[0.03]',
       )}
       onClick={() => {
         if (selectionMode) {
@@ -76,7 +76,7 @@ function ConversationItem({
       ) : null}
       <div className="flex-1 min-w-0 flex items-baseline gap-2">
         <span className="flex-1 min-w-0 truncate text-[12.5px]">{title}</span>
-        <span className="shrink-0 text-[10.5px] text-[#6E7278]">{agentLabel ? `${agentLabel} · ${rel}` : rel}</span>
+        <span className="shrink-0 text-[10.5px] text-[var(--ag-fg-3)]">{agentLabel ? `${agentLabel} · ${rel}` : rel}</span>
       </div>
       {!selectionMode && (
         <div
@@ -163,17 +163,17 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
       <div className="px-3 pt-3 pb-2 space-y-2">
         <button
           onClick={() => void createConversation('pilot')}
-          className="w-full inline-flex items-center justify-center gap-1.5 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.08] text-[#F2EFEA] text-[12.5px] font-medium transition-colors"
+          className="w-full inline-flex items-center justify-center gap-1.5 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.08] text-[var(--ag-fg)] text-[12.5px] font-medium transition-colors"
         >
           <Plus className="h-3.5 w-3.5" /> New chat
         </button>
         <div className="relative">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-[#484F58]" />
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-[var(--ag-fg-4)]" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search conversations"
-            className="w-full h-7 pl-7 pr-2 rounded-md bg-white/[0.03] border border-white/[0.06] text-[12px] text-[#F0F6FC] placeholder:text-[#484F58] outline-none focus:border-white/[0.12]"
+            className="w-full h-7 pl-7 pr-2 rounded-md bg-white/[0.03] border border-white/[0.06] text-[12px] text-[var(--ag-fg)] placeholder:text-[var(--ag-fg-4)] outline-none focus:border-white/[0.12]"
           />
         </div>
         <div className="flex items-center justify-between pt-1">
@@ -184,7 +184,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
                 onClick={() => setFilter(f)}
                 className={cn(
                   'text-[11px] capitalize transition-colors duration-150',
-                  filter === f ? 'text-[#F0F6FC]' : 'text-[#7D8590] hover:text-[#F0F6FC]',
+                  filter === f ? 'text-[var(--ag-fg)]' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)]',
                 )}
               >{f}</button>
             ))}
@@ -195,7 +195,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
               'inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded transition-colors',
               selectionMode
                 ? 'text-emerald-300 hover:text-emerald-200'
-                : 'text-[#7D8590] hover:text-[#F0F6FC]',
+                : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)]',
             )}
             aria-label={selectionMode ? 'Cancel selection' : 'Select chats'}
           >
@@ -207,17 +207,17 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
 
       {selectionMode && (
         <div className="px-3 py-2 border-y border-white/[0.06] bg-white/[0.02] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[11px] text-[#F0F6FC]">
+          <div className="flex items-center gap-2 text-[11px] text-[var(--ag-fg)]">
             <span>{selectedIds.size} selected</span>
             <button
               type="button"
-              className="text-[10px] text-[#7D8590] hover:text-[#F0F6FC] underline underline-offset-2"
+              className="text-[10px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)] underline underline-offset-2"
               onClick={selectAllFiltered}
             >Select all</button>
             {selectedIds.size > 0 && (
               <button
                 type="button"
-                className="text-[10px] text-[#7D8590] hover:text-[#F0F6FC] underline underline-offset-2"
+                className="text-[10px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)] underline underline-offset-2"
                 onClick={() => setSelectedIds(new Set())}
               >Clear</button>
             )}
@@ -229,7 +229,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
             className={cn(
               'inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border transition-colors',
               selectedIds.size === 0 || bulkDeleting
-                ? 'border-white/[0.06] text-[#484F58] cursor-not-allowed'
+                ? 'border-white/[0.06] text-[var(--ag-fg-4)] cursor-not-allowed'
                 : 'border-red-500/40 bg-red-500/10 text-red-200 hover:bg-red-500/20',
             )}
           >
@@ -255,21 +255,21 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
         ) : convState === 'error' ? (
           <div className="px-2 py-3 space-y-2">
             <div className="text-xs text-red-300/90">Couldn’t load chat history.</div>
-            {convError && <div className="text-[10px] text-[#484F58] line-clamp-2">{convError}</div>}
+            {convError && <div className="text-[10px] text-[var(--ag-fg-4)] line-clamp-2">{convError}</div>}
             <button
               onClick={() => retry()}
-              className="text-[11px] px-2 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[#F0F6FC]"
+              className="text-[11px] px-2 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[var(--ag-fg)]"
             >Retry</button>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-xs text-[#7D8590] px-2 py-3 leading-relaxed">
+          <div className="text-xs text-[var(--ag-fg-3)] px-2 py-3 leading-relaxed">
             No conversations yet. Start by asking your AI workforce to run a workflow.
           </div>
         ) : (
           <div className="space-y-3 pt-1">
             {groupConversationsByDay(filtered).map((group) => (
               <section key={group.label} aria-label={group.label}>
-                <div className="px-2.5 pb-1 text-[10.5px] font-medium text-[#6E7278]">{group.label}</div>
+                <div className="px-2.5 pb-1 text-[10.5px] font-medium text-[var(--ag-fg-3)]">{group.label}</div>
                 <ul className="space-y-0.5">
                   {group.items.map((c) => (
                     <li key={c.id}>
@@ -292,7 +292,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
 
       {/* Channels */}
       <div className="px-3 pt-3 pb-2 border-t border-white/[0.06]">
-        <div className="text-[10px] uppercase tracking-widest text-[#484F58] mb-1">Channels</div>
+        <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-4)] mb-1">Channels</div>
         <ul className="space-y-0.5">
           {DEPTS.map((d) => {
             const active = view.kind === 'channel' && view.dept === d.id;
@@ -303,8 +303,8 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
                   className={cn(
                     'w-full flex items-center gap-1.5 py-1.5 pl-2.5 rounded-lg text-[12.5px] transition-colors duration-150',
                     active
-                      ? 'bg-white/[0.06] text-[#F2EFEA]'
-                      : 'text-[#8B8F96] hover:text-[#F2EFEA] hover:bg-white/[0.03]',
+                      ? 'bg-white/[0.06] text-[var(--ag-fg)]'
+                      : 'text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)] hover:bg-white/[0.03]',
                   )}
                 >
                   <span>#</span>
@@ -318,7 +318,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
 
       {/* Team */}
       <div className="px-3 py-3 border-t border-white/[0.06]">
-        <div className="text-[10px] uppercase tracking-widest text-[#484F58] mb-2">Your team</div>
+        <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-4)] mb-2">Your team</div>
         <div className="flex items-center gap-1.5 flex-wrap">
           {AGENT_PROFILES.map((a) => {
             const dbA = agents.find((x) => x.slug === a.id);

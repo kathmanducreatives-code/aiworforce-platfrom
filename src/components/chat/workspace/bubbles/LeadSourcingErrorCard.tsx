@@ -27,10 +27,10 @@ export default function LeadSourcingErrorCard({ payload, conversationId }: { pay
         <span className="h-6 w-6 rounded-md bg-red-500/10 border border-red-500/30 flex items-center justify-center">
           <AlertTriangle className="h-3.5 w-3.5 text-red-300" />
         </span>
-        <div className="text-[13px] font-semibold text-[#F0F6FC]">{payload.title || 'Scout could not source leads'}</div>
+        <div className="text-[13px] font-semibold text-[var(--ag-fg)]">{payload.title || 'Scout could not source leads'}</div>
       </div>
-      <p className="text-[12px] text-[#C9D1D9] leading-relaxed mb-2">{payload.message}</p>
-      <div className="text-[11px] text-[#7D8590] space-y-0.5 mb-3">
+      <p className="text-[12px] text-[var(--ag-fg-body)] leading-relaxed mb-2">{payload.message}</p>
+      <div className="text-[11px] text-[var(--ag-fg-3)] space-y-0.5 mb-3">
         {payload.source_type && <div>Source: {payload.source_type}</div>}
         {payload.criteria && <div>Criteria: {payload.criteria}</div>}
         {typeof payload.count === 'number' && <div>Count: {payload.count}</div>}
@@ -66,7 +66,7 @@ export default function LeadSourcingErrorCard({ payload, conversationId }: { pay
               );
             })}
             {(payload.error === 'apify_unauthorized' || payload.error === 'apify_not_configured') && (
-              <a href="/settings/integrations" className="inline-flex items-center gap-1.5 h-7 px-3 rounded-md border border-white/[0.1] text-[12px] text-[#C9D1D9] hover:bg-white/[0.04]">
+              <a href="/settings/integrations" className="inline-flex items-center gap-1.5 h-7 px-3 rounded-md border border-white/[0.1] text-[12px] text-[var(--ag-fg-body)] hover:bg-white/[0.04]">
                 <Settings className="h-3 w-3" /> Open setup
               </a>
             )}
@@ -84,7 +84,7 @@ export default function LeadSourcingErrorCard({ payload, conversationId }: { pay
             <Button size="sm" variant="outline" onClick={() => send('Save this lead brief for later.', conversationId)} className="h-7 gap-1.5 text-[12px]">
               <Bookmark className="h-3 w-3" /> Save brief for later
             </Button>
-            <a href="/settings/integrations" className="inline-flex items-center gap-1.5 h-7 px-3 rounded-md border border-white/[0.1] text-[12px] text-[#C9D1D9] hover:bg-white/[0.04]">
+            <a href="/settings/integrations" className="inline-flex items-center gap-1.5 h-7 px-3 rounded-md border border-white/[0.1] text-[12px] text-[var(--ag-fg-body)] hover:bg-white/[0.04]">
               <Settings className="h-3 w-3" /> Open setup
             </a>
           </>

@@ -88,7 +88,7 @@ export default function AgentOutputViewer({ task, toolCall, agentSlug, approval 
     const running = task?.status === 'running' || toolCall?.status === 'running' || toolCall?.status === 'queued';
     return (
       <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-6 text-center">
-        <div className="text-[13px] text-[#C9D1D9]">
+        <div className="text-[13px] text-[var(--ag-fg-body)]">
           {running ? 'Output not available yet. The agent may still be working.' : 'No output for this step.'}
         </div>
       </div>

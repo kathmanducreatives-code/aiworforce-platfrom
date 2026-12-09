@@ -205,22 +205,22 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
     <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 mt-3 max-w-full overflow-hidden">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-[0.14em] text-[#7D8590] font-semibold mb-1">Execution plan</div>
-          <div className="text-[17.5px] text-[#F0F6FC] font-semibold leading-snug">{title}</div>
+          <div className="text-[11px] uppercase tracking-[0.14em] text-[var(--ag-fg-3)] font-semibold mb-1">Execution plan</div>
+          <div className="text-[17.5px] text-[var(--ag-fg)] font-semibold leading-snug">{title}</div>
         </div>
         <PlanStatusPill status={normalizedStatus} />
       </div>
 
-      <div className="mt-3 flex items-center gap-2 flex-wrap text-[12.5px] text-[#9aa4af]">
+      <div className="mt-3 flex items-center gap-2 flex-wrap text-[12.5px] text-[var(--ag-fg-2)]">
         <span>{taskCount} step{taskCount === 1 ? '' : 's'}</span>
         {totalResults > 0 && (
           <>
-            <span className="text-[#484F58]">·</span>
+            <span className="text-[var(--ag-fg-4)]">·</span>
             <span className="text-emerald-300">{totalResults} result{totalResults === 1 ? '' : 's'}</span>
           </>
         )}
         {executionMode && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/[0.08] bg-white/[0.02] text-[10px] uppercase tracking-wider text-[#C9D1D9]">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/[0.08] bg-white/[0.02] text-[10px] uppercase tracking-wider text-[var(--ag-fg-body)]">
             <Gauge className="h-2.5 w-2.5" /> {executionMode}
           </span>
         )}
@@ -231,7 +231,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
         )}
         {agentSlugs.length > 0 && (
           <>
-            <span className="text-[#484F58]">·</span>
+            <span className="text-[var(--ag-fg-4)]">·</span>
             <div className="flex items-center gap-1.5 flex-wrap">
               {agentSlugs.map((s) => <AgentBadge key={s} slug={s} />)}
             </div>
@@ -248,16 +248,16 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
 
       {productStages.length > 0 && (
         <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-          <div className="text-[10px] uppercase tracking-[0.14em] text-[#7D8590] font-semibold">What this run does</div>
+          <div className="text-[10px] uppercase tracking-[0.14em] text-[var(--ag-fg-3)] font-semibold">What this run does</div>
           <ol className="mt-1.5 space-y-0.5">
             {productStages.map((s, i) => (
-              <li key={s.id} className="text-[12.5px] text-[#C9D1D9] flex gap-1.5">
-                <span className="text-[#7D8590] tabular-nums">{i + 1}.</span>
+              <li key={s.id} className="text-[12.5px] text-[var(--ag-fg-body)] flex gap-1.5">
+                <span className="text-[var(--ag-fg-3)] tabular-nums">{i + 1}.</span>
                 <span>{s.label}</span>
               </li>
             ))}
           </ol>
-          <div className="mt-1.5 text-[11px] text-[#7D8590] italic">{COMPOUND_STAGE_NOTE}</div>
+          <div className="mt-1.5 text-[11px] text-[var(--ag-fg-3)] italic">{COMPOUND_STAGE_NOTE}</div>
         </div>
       )}
 
@@ -284,7 +284,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
             />
           ))}
           {tasks.length === 0 && (
-            <li className="text-[12px] text-[#7D8590] italic">Plan is being created…</li>
+            <li className="text-[12px] text-[var(--ag-fg-3)] italic">Plan is being created…</li>
           )}
         </ul>
       </div>
@@ -305,7 +305,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
             <div className="mt-2 text-[12px] text-sky-300 flex items-center gap-2">
               <Loader2 className="h-3 w-3 animate-spin" />
               {runningCopy(workflowKind, null)}
-              {longRunning && <span className="text-[#7D8590]">— this run continues in rounds until the quota is met.</span>}
+              {longRunning && <span className="text-[var(--ag-fg-3)]">— this run continues in rounds until the quota is met.</span>}
             </div>
           );
         }
@@ -319,7 +319,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
         </div>
       )}
       {uiState === 'running' && secondsSinceChange > 25 && (
-        <div className="mt-2 text-[11px] text-[#9aa4af]">Still working — waiting for the latest backend update.</div>
+        <div className="mt-2 text-[11px] text-[var(--ag-fg-2)]">Still working — waiting for the latest backend update.</div>
       )}
 
       <ActivityMiniFeed events={activity} />
@@ -328,7 +328,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
         <button
           type="button"
           onClick={() => setView({ kind: 'conversation', planId })}
-          className="text-[11px] text-[#7D8590] hover:text-[#C9D1D9] underline underline-offset-2"
+          className="text-[11px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)] underline underline-offset-2"
         >
           Open full conversation →
         </button>

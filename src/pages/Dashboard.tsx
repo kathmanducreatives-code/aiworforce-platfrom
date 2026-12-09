@@ -97,14 +97,15 @@ const Dashboard = () => {
         {/* ── Below the fold: business intelligence ── */}
         <div className="pd-section-label" id="pd-intel"><h2 className="pd-eyebrow">Business intelligence</h2></div>
 
-        <KpiCards data={data} />
-
-        <WorkforceDetail data={data} activity={activity} />
-
+        {/* priority order: what ORION says → what to do → what waits on you → the numbers → who did what */}
         <OrionExecutiveCard data={data} generateSignal={briefSignal} />
 
         <RecommendedActionsCard data={data} onPlan={plan} onGenerateBrief={() => setBriefSignal((n) => n + 1)} />
         <ApprovalsCard data={data} />
+
+        <KpiCards data={data} />
+
+        <WorkforceDetail data={data} activity={activity} />
 
         {/* Onboarding helpers keep their own visibility rules (each renders nothing once done or dismissed). */}
         <div className="pd-helpers empty:hidden"><FirstRunHelper /><DashboardChecklist /><MemoryReviewStrip workspaceId={workspaceId} /></div>

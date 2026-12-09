@@ -24,6 +24,8 @@
   --ag-fg: #eef1f0;              /* 17.8:1 on obsidian */
   --ag-fg-2: #a3aba8;            /* 8.4:1 */
   --ag-fg-3: #7d8582;            /* 5.2:1 — metadata */
+  --ag-fg-body: #cfd5d3;         /* reading text in chat and long-form content */
+  --ag-fg-4: #5d6563;            /* placeholders, disabled — never body text */
   --ag-positive: #1fd6a5;
   --ag-attention: #e2b86b;
   --ag-negative: #e5867b;
@@ -150,3 +152,30 @@
 .ag-idea__arrow { color: var(--ag-fg-3); transition: color var(--ag-dur-fast) ease, transform var(--ag-dur-fast) var(--ag-ease); }
 .ag-idea:hover .ag-idea__arrow { color: var(--ag-fg); transform: translate(2px, -2px); }
 @media (prefers-reduced-motion: reduce) { .ag-idea, .ag-idea__arrow { transition: none; } .ag-idea:hover .ag-idea__arrow { transform: none; } }
+
+/* ── Agent status: one language everywhere (lib/agent3d/agentStatus.ts) ─────────────────────────────── */
+.ag-status {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px 0 8px;
+  border-radius: 999px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.005em; white-space: nowrap;
+  color: var(--ag-fg-2); background: rgb(12 15 16 / 0.62); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.ag-status > i { position: relative; width: 6px; height: 6px; border-radius: 999px; background: #6b7271; flex: none; }
+.ag-status__check { flex: none; }
+.ag-status[data-tone='ready'] > i { background: var(--ag-primary); box-shadow: 0 0 0 2px rgb(31 214 165 / 0.14); }
+.ag-status[data-tone='done'] { color: #bff3e1; }
+.ag-status[data-tone='done'] .ag-status__check { color: var(--ag-primary); }
+.ag-status[data-tone='working'] { color: #cfe3ff; }
+.ag-status[data-tone='working'] > i { background: #5aa9ff; }
+.ag-status[data-tone='attention'] { color: #f6d08a; }
+.ag-status[data-tone='attention'] > i { background: #f5a524; }
+.ag-status[data-tone='failed'], .ag-status[data-tone='blocked'] { color: #f1a69f; }
+.ag-status[data-tone='failed'] > i, .ag-status[data-tone='blocked'] > i { background: #e0675d; }
+.ag-status[data-tone='unknown'] > i, .ag-status[data-tone='offline'] > i { background: #5b6261; }
+@media (prefers-reduced-motion: no-preference) {
+  .ag-status[data-tone='working'] > i::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit;
+    animation: ag-status-pulse 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  }
+}
+@keyframes ag-status-pulse { 0% { transform: scale(1); opacity: 0.55; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+.ag-status--sm { height: 18px; padding: 0 7px 0 6px; gap: 5px; font-size: 10.5px; }

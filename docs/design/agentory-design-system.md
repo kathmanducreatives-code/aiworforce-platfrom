@@ -1,6 +1,7 @@
 # Agentory design system — foundation, audit and migration plan
 
-Status: foundation landed with PR #285 (dashboard hero, dashboard-to-chat hand-off, Workforce Chat).
+Status: foundation landed with PR #285 (dashboard hero, dashboard-to-chat hand-off, Workforce Chat,
+agent status language, sidebar, chat text tokens).
 Every other page is still on its pre-foundation styles. This document records the foundation, what is
 inconsistent today, and the order to migrate the rest **without a big-bang rewrite**.
 
@@ -31,6 +32,29 @@ Rules:
 New names were used deliberately: `index.css` defines `--ag-text`/`--ag-surface` as RGB triplets while
 `agentory-chat.css` defines the same names as hex. The foundation re-points the old names only inside `.ag-chat`.
 
+## 1a. Agent status language (`lib/agent3d/agentStatus.ts`, `AgentStatusChip`, `.ag-status`)
+
+| Tone | Word | Dot | When (backend evidence only) |
+|---|---|---|---|
+| ready | Ready | emerald | live read succeeded, nothing running/waiting/blocked |
+| working | Working / Thinking | soft blue, gentle pulse | a task is `running` (fresh) or a reply/plan is being produced |
+| attention | Needs you | amber | a pending approval is attributed to the agent |
+| done | Completed | emerald check | a task finished within the last 2 min |
+| failed | Failed | muted red | a task failed within the last 2 min |
+| blocked | Blocked | muted red | a real setup gate (e.g. Company Brain incomplete) |
+| unknown | Unknown | grey | the live read failed — never shown as Ready |
+| offline | Unavailable | grey | reserved: there is no agent presence source today, so it is never derived |
+
+Colour sits on the dot and the text only, on a neutral pill. Dashboard cards and department pages use the
+same chip. Chat activity dots use the working blue; per-agent identity hues are no longer used as status dots.
+
+## 1b. Sidebar
+
+Graphite `rgb(13 17 17 / 0.94)`, 1.5px strokes on one icon chassis (chat included), 18px group rhythm,
+a neutral lit active pane with a 2px emerald rail and emerald icon, real tooltips when collapsed
+(keyboard focus shows them), 220ms collapse. Credits are neutral; a failed read says "Credits unavailable"
+instead of a fabricated "0 / Low".
+
 ## 2. Audit — what is inconsistent today
 
 Measured across `src/components` (`.tsx`):
@@ -59,7 +83,7 @@ Page-by-page (the pages asked about):
 | Page | State | Main issues |
 |---|---|---|
 | Overview (`/dashboard`) | **Done** (PR #285) | — |
-| Workforce Chat | **Done** (PR #285): header, docked sidebar / mobile drawer, composer, suggestions | message bubbles, approval and tool cards still old colours |
+| Workforce Chat | **Done** (PR #285): header, docked sidebar / mobile drawer, composer, suggestions, 526 text colours → tokens | Workbench tables (LeadResultsView, LeadSpreadsheet) still carry their own surfaces |
 | Awaiting You | old | green used for neutral counts; cards mix glass and opaque |
 | Workflows | old | 36 green uses; status chips all green-ish |
 | Signals | old | 142 green uses; source/score badges overpower the primary action |
@@ -83,7 +107,7 @@ loading/empty/error states (each page has its own).
    Input, Select, Dialog, Sheet, Dropdown, Tabs, Table. Biggest win, smallest diff. Verify with the design harness.
 2. **Shared states** — one `EmptyState`, `ErrorState`, `LoadingRows` (skeleton) and `StatusDot`/`StatusBadge`;
    replace per-page versions as pages are touched.
-3. **Chat interior** — message bubbles, approval cards, tool/result panels onto foundation tokens (finishes the chat).
+3. **Workbench interior** — lead tables and drawers inside the chat Workbench onto foundation surfaces.
 4. **Dense data pages** — Lead Library, Lead Scraper, Signals: remove `backdrop-blur` from tables and lists,
    opaque `--ag-elevated` cards, neutral badges, emerald only on the primary action and selected row.
 5. **Work pages** — Awaiting You, Workflows, Content, Sequences: same treatment; unify status chips.
@@ -94,3 +118,12 @@ loading/empty/error states (each page has its own).
 
 Each step: no data, routing, authorization or agent-permission changes; screenshots before/after at 1440, 1280
 and 390 wide; `npm run test:ui`, both ratchets and the build must pass.
+
+## 4. Page direction for the follow-ups
+
+- Lead Library — professional, data-first: opaque `--ag-elevated` table, 13px tabular numbers, one emerald action per row, no blur.
+- Signals — intelligence feed: one card per signal, source + date always visible, neutral badges, status chips from §1a.
+- Company Brain — structured knowledge: section headers in `--ag-fg`, not emerald; consistent field rows.
+- Content — minimal creative workspace: drafts on plain surfaces, preview pane quiet.
+- Workflows — clear and functional: step states with the §1a tones; no continuous animation.
+- Settings / Integrations — quiet: tokens only; "connected" as a dot, not a green fill.

@@ -18,7 +18,7 @@ function ActionRow({ items }: { items: { label: string; icon: any; onClick: () =
           <button
             key={a.label}
             onClick={a.onClick}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[#F0F6FC] transition-colors"
+            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[var(--ag-fg)] transition-colors"
           >
             <Icon className="h-3 w-3" /> {a.label}
           </button>
@@ -34,14 +34,14 @@ function LinkedinEngagementView({ output }: { output: any }) {
   if (items.length === 0) {
     return (
       <div className="space-y-3">
-        <div className="text-[12px] text-[#7D8590]">No LinkedIn engagement items detected.</div>
+        <div className="text-[12px] text-[var(--ag-fg-3)]">No LinkedIn engagement items detected.</div>
         <RawJsonView data={output} defaultOpen />
       </div>
     );
   }
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-[11px] text-[#7D8590] flex-wrap">
+      <div className="flex items-center gap-2 text-[11px] text-[var(--ag-fg-3)] flex-wrap">
         <span className="px-2 py-0.5 rounded-md border border-sky-500/20 bg-sky-500/10 text-sky-300">
           {total} LinkedIn signal{total === 1 ? '' : 's'}
         </span>
@@ -55,7 +55,7 @@ function LinkedinEngagementView({ output }: { output: any }) {
             <li key={i} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[13px] text-[#F0F6FC] font-medium flex-wrap">
+                  <div className="flex items-center gap-1.5 text-[13px] text-[var(--ag-fg)] font-medium flex-wrap">
                     <User className="h-3.5 w-3.5 text-sky-300" /> {who}
                     {it.engagement_type && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-300">{it.engagement_type}</span>
@@ -66,11 +66,11 @@ function LinkedinEngagementView({ output }: { output: any }) {
                       </span>
                     )}
                     {it.conversation_type && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded border border-white/[0.12] bg-white/[0.04] text-[#9aa4af]">{it.conversation_type.replace(/_/g, ' ')}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded border border-white/[0.12] bg-white/[0.04] text-[var(--ag-fg-2)]">{it.conversation_type.replace(/_/g, ' ')}</span>
                     )}
                   </div>
-                  {meta && <div className="text-[11px] text-[#7D8590] mt-0.5">{meta}</div>}
-                  {it.post_text && <div className="text-[12px] text-[#C9D1D9] mt-1.5 line-clamp-3">{it.post_text}</div>}
+                  {meta && <div className="text-[11px] text-[var(--ag-fg-3)] mt-0.5">{meta}</div>}
+                  {it.post_text && <div className="text-[12px] text-[var(--ag-fg-body)] mt-1.5 line-clamp-3">{it.post_text}</div>}
                   {it.signal_reason && (
                     <div className="text-[11px] text-emerald-300/90 mt-1 flex items-center gap-1">
                       <Sparkles className="h-3 w-3" /> {it.signal_reason}
@@ -87,7 +87,7 @@ function LinkedinEngagementView({ output }: { output: any }) {
                         <User className="h-3 w-3" /> Profile
                       </a>
                     )}
-                    {it.topic && <span className="text-[#7D8590]">topic: {it.topic}</span>}
+                    {it.topic && <span className="text-[var(--ag-fg-3)]">topic: {it.topic}</span>}
                   </div>
                 </div>
               </div>
@@ -110,7 +110,7 @@ export default function ScoutResultsView({ output }: { output: any }) {
   if (items.length === 0 && people.length === 0 && !actorDisabledTop) {
     return (
       <div className="space-y-3">
-        <div className="text-[12px] text-[#7D8590]">No normalized items detected.</div>
+        <div className="text-[12px] text-[var(--ag-fg-3)]">No normalized items detected.</div>
         <RawJsonView data={output} defaultOpen />
       </div>
     );
@@ -128,27 +128,27 @@ export default function ScoutResultsView({ output }: { output: any }) {
   return (
     <div className="space-y-3">
       {(actorLabel || actorKey || actorId) && (
-        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-[#C9D1D9]">
+        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-[var(--ag-fg-body)]">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-emerald-300 font-medium">Actor:</span>
             <span>{actorLabel ?? actorKey ?? actorId}</span>
-            {actorId && <span className="font-mono text-[#7D8590]">({actorId})</span>}
+            {actorId && <span className="font-mono text-[var(--ag-fg-3)]">({actorId})</span>}
             <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded border ${actorDisabled ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}`}>
               {actorDisabled ? 'disabled' : 'enabled'}
             </span>
           </div>
-          {outputType && <div className="text-[#7D8590] mt-0.5">Output: {outputType}</div>}
+          {outputType && <div className="text-[var(--ag-fg-3)] mt-0.5">Output: {outputType}</div>}
           {actorDisabled && missingMessage && (
             <div className="mt-1 text-amber-300/90">Configuration: {missingMessage}</div>
           )}
         </div>
       )}
-      <div className="flex items-center gap-2 text-[11px] text-[#7D8590] flex-wrap">
+      <div className="flex items-center gap-2 text-[11px] text-[var(--ag-fg-3)] flex-wrap">
         <span className="px-2 py-0.5 rounded-md border border-emerald-500/20 bg-emerald-500/10 text-emerald-300">
           {total} result{total === 1 ? '' : 's'}
         </span>
-        {actorKey && <span>key: <span className="text-[#C9D1D9] font-mono">{actorKey}</span></span>}
-        {runId && <span>run: <span className="text-[#C9D1D9] font-mono">{runId.slice(-8)}</span></span>}
+        {actorKey && <span>key: <span className="text-[var(--ag-fg-body)] font-mono">{actorKey}</span></span>}
+        {runId && <span>run: <span className="text-[var(--ag-fg-body)] font-mono">{runId.slice(-8)}</span></span>}
       </div>
 
 
@@ -161,16 +161,16 @@ export default function ScoutResultsView({ output }: { output: any }) {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] text-[#F0F6FC] font-medium truncate inline-flex items-center gap-1.5">
+                  <div className="text-[13px] text-[var(--ag-fg)] font-medium truncate inline-flex items-center gap-1.5">
                     <User className="h-3.5 w-3.5 text-emerald-300" />
                     {p.full_name ?? 'Unknown person'}
                   </div>
                   {(p.title || p.headline) && (
-                    <div className="mt-0.5 text-[12px] text-[#C9D1D9] truncate">
+                    <div className="mt-0.5 text-[12px] text-[var(--ag-fg-body)] truncate">
                       {p.title ?? p.headline}
                     </div>
                   )}
-                  <div className="mt-0.5 flex items-center gap-3 text-[11px] text-[#7D8590] flex-wrap">
+                  <div className="mt-0.5 flex items-center gap-3 text-[11px] text-[var(--ag-fg-3)] flex-wrap">
                     {p.company && (
                       <span className="inline-flex items-center gap-1">
                         <Building2 className="h-3 w-3" /> {p.company}
@@ -184,7 +184,7 @@ export default function ScoutResultsView({ output }: { output: any }) {
                     {p.source && <span className="font-mono">{p.source}</span>}
                   </div>
                   {p.summary && (
-                    <div className="mt-1.5 text-[12px] text-[#C9D1D9] line-clamp-2">
+                    <div className="mt-1.5 text-[12px] text-[var(--ag-fg-body)] line-clamp-2">
                       {p.summary}
                     </div>
                   )}
@@ -219,10 +219,10 @@ export default function ScoutResultsView({ output }: { output: any }) {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] text-[#F0F6FC] font-medium truncate">
+                  <div className="text-[13px] text-[var(--ag-fg)] font-medium truncate">
                     {it.title ?? 'Untitled'}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-3 text-[11px] text-[#7D8590] flex-wrap">
+                  <div className="mt-0.5 flex items-center gap-3 text-[11px] text-[var(--ag-fg-3)] flex-wrap">
                     {it.company && (
                       <span className="inline-flex items-center gap-1">
                         <Building2 className="h-3 w-3" /> {it.company}
@@ -237,7 +237,7 @@ export default function ScoutResultsView({ output }: { output: any }) {
                     {it.source && <span className="font-mono">{it.source}</span>}
                   </div>
                   {it.description && (
-                    <div className="mt-1.5 text-[12px] text-[#C9D1D9] line-clamp-2">
+                    <div className="mt-1.5 text-[12px] text-[var(--ag-fg-body)] line-clamp-2">
                       {it.description}
                     </div>
                   )}
@@ -258,7 +258,7 @@ export default function ScoutResultsView({ output }: { output: any }) {
                       href={it.companyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-[#7D8590] hover:text-[#C9D1D9]"
+                      className="inline-flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]"
                     >
                       Company <ExternalLink className="h-3 w-3" />
                     </a>

@@ -23,11 +23,11 @@ export default function OrionEvidencePanel({ metadata }: { metadata: unknown }) 
   return (
     <div className="mt-3 max-w-[720px] rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)]" data-testid="orion-evidence">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12.5px] text-[#B9BEC6] hover:text-[#ECE9E4]">
+        className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12.5px] text-[#B9BEC6] hover:text-[var(--ag-fg)]">
         {open ? <ChevronDown className="h-3.5 w-3.5" aria-hidden /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden />}
         Evidence · {rows.length} record{rows.length === 1 ? '' : 's'}
         {warn > 0 && <span className="ml-1 text-amber-200/90">· {warn} need{warn === 1 ? 's' : ''} caution</span>}
-        <span className="ml-auto text-[11.5px] text-[#7D8590]">stored workspace records · no live web search</span>
+        <span className="ml-auto text-[11.5px] text-[var(--ag-fg-3)]">stored workspace records · no live web search</span>
       </button>
       {open && (
         <ol className="space-y-2 border-t border-white/[0.06] px-3 py-2.5" data-testid="orion-evidence-list">
@@ -35,7 +35,7 @@ export default function OrionEvidencePanel({ metadata }: { metadata: unknown }) 
             <li key={r.ref} className="text-[12.5px] leading-snug text-[#D9D6D0]" data-testid={`orion-evidence-${r.ref}`}>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono text-[11.5px] text-[#9AA0A8]">[{r.ref}]</span>
-                <span className="font-medium text-[#F2EFEA]">{r.subject}</span>
+                <span className="font-medium text-[var(--ag-fg)]">{r.subject}</span>
                 <span className={`rounded-full border px-1.5 py-[1px] text-[11px] ${TONE_CLASS[r.tone]}`}>{r.label}</span>
                 {r.excludedBy && (
                   <span className="rounded-full border border-rose-300/30 bg-rose-400/10 px-1.5 py-[1px] text-[11px] text-rose-200">
@@ -44,11 +44,11 @@ export default function OrionEvidencePanel({ metadata }: { metadata: unknown }) 
                 )}
               </div>
               <div className="mt-0.5 text-[#C9C6C0]">{r.content}</div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-[#8B8F96]">
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--ag-fg-2)]">
                 <span>{r.sourceType}</span>
                 <span>{r.date ?? 'undated'} · {ageText(r.ageDays)}</span>
                 {r.sourceUrl ? (
-                  <a href={r.sourceUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 hover:text-[#ECE9E4]">
+                  <a href={r.sourceUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 hover:text-[var(--ag-fg)]">
                     {r.sourceHost ?? 'source'} <ExternalLink className="h-3 w-3" aria-hidden />
                   </a>
                 ) : r.sourceHost ? <span>{r.sourceHost}</span> : null}

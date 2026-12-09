@@ -490,12 +490,12 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
       {/* Quick suggestions (plain text, middle dot) */}
       {!embedded && showSuggestions && !value && (
         <div className="hidden sm:block absolute bottom-full left-0 right-0 mb-3 px-1 pointer-events-auto">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[#6e7681]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[var(--ag-fg-3)]">
             {suggestions.map((s, i) => (
               <span key={s} className="flex items-center gap-2">
                 <button
                   onMouseDown={(e) => { e.preventDefault(); setValue(s); setShowSuggestions(false); taRef.current?.focus(); }}
-                  className="hover:text-[#7D8590] transition-colors"
+                  className="hover:text-[var(--ag-fg-3)] transition-colors"
                 >
                   {s}
                 </button>
@@ -521,8 +521,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
               >
                 <InitialCircle slug={a.id} name={a.name} size={20} />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[13px] text-[#F0F6FC]">{a.name}</div>
-                  <div className="text-[12px] text-[#7D8590] truncate">{a.role}</div>
+                  <div className="text-[13px] text-[var(--ag-fg)]">{a.name}</div>
+                  <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{a.role}</div>
                 </div>
                 {running && <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />}
               </PopupRow>
@@ -536,10 +536,10 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             <PopupRow key={d.id} active={i === activeIdx}
               onPick={() => { replaceTrigger('#', ''); setView({ kind: 'channel', dept: d.id }); open(); }}
               onHover={() => setActiveIdx(i)}>
-              <Hash className="h-3.5 w-3.5 text-[#7D8590]" />
+              <Hash className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] text-[#F0F6FC]">#{d.label}</div>
-                <div className="text-[12px] text-[#7D8590] truncate">{d.description}</div>
+                <div className="text-[13px] text-[var(--ag-fg)]">#{d.label}</div>
+                <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{d.description}</div>
               </div>
             </PopupRow>
           ))}
@@ -551,10 +551,10 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             <PopupRow key={c.id} active={i === activeIdx}
               onPick={() => { replaceTrigger('/', ''); runCommand(c.id); }}
               onHover={() => setActiveIdx(i)}>
-              <Slash className="h-3.5 w-3.5 text-[#7D8590]" />
+              <Slash className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] text-[#F0F6FC] font-mono">{c.label}</div>
-                <div className="text-[12px] text-[#7D8590] truncate">{c.desc}</div>
+                <div className="text-[13px] text-[var(--ag-fg)] font-mono">{c.label}</div>
+                <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{c.desc}</div>
               </div>
             </PopupRow>
           ))}

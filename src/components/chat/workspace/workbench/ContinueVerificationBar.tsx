@@ -47,7 +47,7 @@ export default function ContinueVerificationBar({
   return (
     <div className="px-3 py-2 border-b border-white/[0.06] bg-emerald-500/[0.05] shrink-0">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-[11px] text-[#C9D1D9]">
+        <div className="text-[11px] text-[var(--ag-fg-body)]">
           This run stopped before verification. The companies it already found can be
           continued without searching again.
         </div>

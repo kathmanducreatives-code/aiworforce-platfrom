@@ -1,5 +1,6 @@
 import { useAgentVisualStates } from './useAgentVisualStates';
-import { statusWordOf, visualAgentKey } from '@/lib/agent3d/visualState';
+import { visualAgentKey } from '@/lib/agent3d/visualState';
+import { agentStatusOf } from '@/lib/agent3d/agentStatus';
 
 /**
  * The live status word for a department's agent — the SAME source the dashboard
@@ -10,9 +11,10 @@ import { statusWordOf, visualAgentKey } from '@/lib/agent3d/visualState';
  * then shows nothing rather than a guess.
  */
 export function useDepartmentAgentStatus(workspaceId: string | null, slug: string): string | null {
-  const { states, ready } = useAgentVisualStates(workspaceId);
+  const { states, ready, failed } = useAgentVisualStates(workspaceId);
   const key = visualAgentKey(slug);
-  return ready && key ? statusWordOf(states[key]) : null;
+  // the same status language as the dashboard cards (lib/agent3d/agentStatus.ts): a failed read is "Unknown"
+  return key ? agentStatusOf(states[key], failed ? 'failed' : ready ? 'ok' : 'loading')?.label ?? null : null;
 }
 
 /**

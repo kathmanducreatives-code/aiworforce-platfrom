@@ -15,7 +15,7 @@ export default function OutputActionBar({ agentSlug, status }: Props) {
 
   if (running) {
     return (
-      <div className="flex items-center gap-2 pt-2 border-t border-white/[0.06] text-[11px] text-[#7D8590]">
+      <div className="flex items-center gap-2 pt-2 border-t border-white/[0.06] text-[11px] text-[var(--ag-fg-3)]">
         <span className="relative flex h-2 w-2">
           <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400/50 animate-ping" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -79,7 +79,7 @@ export default function OutputActionBar({ agentSlug, status }: Props) {
             className={`inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               danger
                 ? 'border-amber-500/25 bg-amber-500/[0.06] text-amber-200 hover:bg-amber-500/[0.12] hover:border-amber-500/40'
-                : 'border-white/[0.08] bg-white/[0.03] text-[#C9D1D9] hover:bg-white/[0.06] hover:border-white/[0.14]'
+                : 'border-white/[0.08] bg-white/[0.03] text-[var(--ag-fg-body)] hover:bg-white/[0.06] hover:border-white/[0.14]'
             }`}
           >
             <Icon className="h-3 w-3" />

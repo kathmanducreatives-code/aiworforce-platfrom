@@ -73,7 +73,7 @@ export default function QualifiedLeadProgressCard({ response, candidates = [], t
             {view.lines[0]}
           </div>
           {view.lines.slice(1).map((l) => (
-            <div key={l} className="text-[12.5px] text-[#C9D1D9]">{l}</div>
+            <div key={l} className="text-[12.5px] text-[var(--ag-fg-body)]">{l}</div>
           ))}
         </div>
       </div>
@@ -87,18 +87,18 @@ export default function QualifiedLeadProgressCard({ response, candidates = [], t
               c.group === 'lead' ? 'border-emerald-500/15 bg-emerald-500/[0.03]' : 'border-white/[0.06] bg-white/[0.02]'
             }`}
           >
-            <div className="text-[9.5px] font-mono uppercase tracking-wider text-[#7D8590] leading-tight">{c.label}</div>
+            <div className="text-[9.5px] font-mono uppercase tracking-wider text-[var(--ag-fg-3)] leading-tight">{c.label}</div>
             <div className={`text-[16px] font-bold tabular-nums ${
-              c.tone === 'positive' ? 'text-emerald-300' : c.tone === 'warning' ? 'text-amber-300' : 'text-[#F0F6FC]'
+              c.tone === 'positive' ? 'text-emerald-300' : c.tone === 'warning' ? 'text-amber-300' : 'text-[var(--ag-fg)]'
             }`}>{c.value}</div>
           </div>
         ))}
       </div>
 
       {/* Funnel narrative — the five canonical progress lines. */}
-      <div className="text-[12px] text-[#8B949E] flex flex-wrap gap-x-2 gap-y-0.5">
+      <div className="text-[12px] text-[var(--ag-fg-2)] flex flex-wrap gap-x-2 gap-y-0.5">
         {progress.lines.map((l, i) => (
-          <span key={l}>{l}{i < progress.lines.length - 1 && <span className="text-[#484F58] ml-2">·</span>}</span>
+          <span key={l}>{l}{i < progress.lines.length - 1 && <span className="text-[var(--ag-fg-4)] ml-2">·</span>}</span>
         ))}
       </div>
 
@@ -129,7 +129,7 @@ export default function QualifiedLeadProgressCard({ response, candidates = [], t
               ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Continuing…</>
               : <><RefreshCw className="h-3.5 w-3.5" /> {state.error ? 'Retry continuation' : view.actionLabel}</>}
           </Button>
-          <span className="text-[11px] text-[#7D8590]">
+          <span className="text-[11px] text-[var(--ag-fg-3)]">
             Resumes round {view.nextRound ?? '—'} of the same task — no results are discarded.
           </span>
         </div>

@@ -4,6 +4,7 @@ import { useCompanyBrain } from '@/hooks/useCompanyBrain';
 import { toSavedBrainView } from '@/lib/companyBrainView';
 import { cn } from '@/lib/utils';
 import AgentAvatar from './agents/AgentAvatar';
+import { industryNoun, withArticle } from '@/lib/dashboard/premiumDashboardModel';
 
 const CATEGORIES = ['For you', 'Research', 'Signals', 'Outreach', 'Content'] as const;
 type Category = typeof CATEGORIES[number];
@@ -23,10 +24,11 @@ export default function EmptyState({ onPickPrompt }: Props) {
   // error" (2026-09-26).
   const industry = brain.target_customer.industries[0]?.trim();
   const persona = brain.buyer_personas[0]?.trim();
-  const audience = industry || 'our target market';
-  const buyer = persona || 'our ideal buyer';
+  // phrased as nouns ("commercial HVAC contractors", "an Operations Director") — the Brain's own words, re-phrased only
+  const audience = industry ? industryNoun(industry) : 'companies in our target market';
+  const buyer = persona ? withArticle(persona) : 'our ideal buyer';
   const ideas: Idea[] = [
-    { category: 'Research', title: `Research 5 companies in ${audience}`, team: 'Atlas', detail: 'Based on your ICP · fit, evidence, next step', prompt: `Research 5 companies in ${audience} against our saved ICP. Explain fit, exclusions, evidence and the next action for each. Flag anything you cannot verify.` },
+    { category: 'Research', title: industry ? `Research 5 ${audience}` : 'Research 5 companies in our target market', team: 'Atlas', detail: 'Based on your ICP · fit, evidence, next step', prompt: `Research 5 ${audience} against our saved ICP. Explain fit, exclusions, evidence and the next action for each. Flag anything you cannot verify.` },
     { category: 'Research', title: 'Pressure-test your ICP', team: 'Atlas', detail: 'Unclear criteria · missing exclusions · 3 questions', prompt: 'Review our Company Brain targeting. Identify unclear criteria, missing exclusions and three questions that would improve qualification.' },
     { category: 'Research', title: `Brief me on ${buyer}`, team: 'Atlas', detail: 'Saved facts kept apart from assumptions', prompt: `Build a brief for ${buyer} using our Company Brain. Separate saved facts from assumptions and suggest questions to validate gaps.` },
     { category: 'Signals', title: 'Review recent buying signals', team: 'Lisa', detail: 'What changed · why it matters · source dates', prompt: 'Review available recent buying signals for our target market. Explain what changed, why it matters, source dates and next actions. If none are available, say so.' },
@@ -54,7 +56,7 @@ export default function EmptyState({ onPickPrompt }: Props) {
         <h2 className="mt-3 text-[clamp(24px,4vw,32px)] font-medium leading-tight tracking-tight text-foreground">What should we move forward?</h2>
         <p className="mt-3 max-w-[560px] text-sm leading-relaxed text-muted-foreground">Start with a direction. Your team can help research, find signals, and turn the right insight into action.</p>
         <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Suggestion categories">
-          {CATEGORIES.map((item) => <button key={item} type="button" aria-pressed={category === item} onClick={() => { setCategory(item); setSelected(''); }} className={cn('rounded-full border px-3 py-1.5 text-xs transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400', category === item ? 'border-white/[0.12] bg-white/[0.07] text-[#F2EFEA]' : 'border-white/[0.07] text-muted-foreground hover:bg-white/[0.04] hover:text-foreground')}>{item}</button>)}
+          {CATEGORIES.map((item) => <button key={item} type="button" aria-pressed={category === item} onClick={() => { setCategory(item); setSelected(''); }} className={cn('rounded-full border px-3 py-1.5 text-xs transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400', category === item ? 'border-white/[0.12] bg-white/[0.07] text-[var(--ag-fg)]' : 'border-white/[0.07] text-muted-foreground hover:bg-white/[0.04] hover:text-foreground')}>{item}</button>)}
         </div>
         <div className="mb-2 mt-6 flex min-h-8 items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">{loading ? 'Starter ideas · loading company context' : error ? 'Starter ideas · company context unavailable' : industry || persona ? 'Inspired by your Company Brain' : 'A few places to start'}</p>
