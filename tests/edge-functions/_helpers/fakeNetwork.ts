@@ -52,7 +52,10 @@ const uuid = () => {
 function matches(row: Row, key: string, raw: string): boolean {
   const [op, ...rest] = raw.split(".");
   const value = rest.join(".");
-  const actual = row[key];
+  // A JSON path ("raw->agentory_pipeline->>plan_id") reads into the stored object.
+  const actual = key.includes("->")
+    ? key.split(/->>?/).reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), row)
+    : row[key];
   switch (op) {
     case "eq": return String(actual) === value;
     case "neq": return String(actual) !== value;
@@ -64,6 +67,10 @@ function matches(row: Row, key: string, raw: string): boolean {
     }
     case "gte": return String(actual) >= value;
     case "lte": return String(actual) <= value;
+    case "like": {
+      const re = new RegExp(`^${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*")}$`);
+      return actual != null && re.test(String(actual));
+    }
     default: throw new Error(`fakeNetwork: unsupported operator ${op}`);
   }
 }
@@ -72,6 +79,15 @@ function applyQuery(rows: Row[], url: URL): { rows: Row[]; total: number } {
   let out = rows.slice();
   for (const [key, raw] of url.searchParams) {
     if (["select", "order", "limit", "offset", "on_conflict"].includes(key)) continue;
+    if (key === "or") {
+      // `or=(a.eq.1,b.eq.2)`: any clause matches.
+      const clauses = raw.replace(/^\(|\)$/g, "").split(",").map((c) => {
+        const m = c.match(/^(.+?)\.(eq|neq|is|gte|lte|like)\.(.*)$/);
+        return m ? { col: m[1], cond: `${m[2]}.${m[3]}` } : null;
+      }).filter((c): c is { col: string; cond: string } => c !== null);
+      out = out.filter((r) => clauses.some((c) => matches(r, c.col, c.cond)));
+      continue;
+    }
     out = out.filter((r) => matches(r, key, raw));
   }
   const total = out.length;

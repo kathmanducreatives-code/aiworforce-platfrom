@@ -561,7 +561,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
           : { country: null, region: null, city: null, source: null },
         description: facts?.description ?? null,
       },
-      person: p ? { key: p.key, name: first(p.fullName), title: first(p.title), linkedinUrl: first(p.linkedinUrl),
+      person: p ? { key: p.key, name: first(p.fullName), title: first(p.title), linkedinUrl: first(p.linkedinUrl), location: first(p.country) ?? null,
         providerPersonId: p.sources.find((s) => s.provider === "leadocean")?.recordId ?? null, roleFamily: role!.role_family, hasPhoneFlag: first(p.hasPhone), verification: pv! } : null,
       statuses: {
         discovery: h.existingLeadIds.length ? "existing" : "new", screening: "passed", qualification: eligibilityOf(l),

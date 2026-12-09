@@ -1,0 +1,8 @@
+{
+  "_note": "Northwind's hard criteria for qualify.ts, in the shared engine's MissionCriterion shape. qualify.ts refuses to run if a criterion_id stored on the leads is missing here (compare with the stored_checks in leads.json; edit values to match the Company Brain ICP). Mission criteria are not persisted, so this file is the reviewed record of what the run qualified against.",
+  "criteria": [
+    { "id": "brain:exclusion:industry:consumer_retail", "kind": "hard", "dimension": "exclusion", "status": "ok", "source": "company_brain_policy",
+      "value": { "field": "excluded_company_types", "value": ["Consumer Retail"] },
+      "label": "Excluding: Consumer Retail (workspace rule)", "user_phrase": "", "rationale": "Owner policy: primarily consumer-focused brands are excluded even when they manufacture their own products." }
+  ]
+}

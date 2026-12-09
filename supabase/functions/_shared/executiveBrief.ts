@@ -62,6 +62,8 @@ export interface ExecItem extends EvidenceRef {
    * state verification, lifecycle, Brain influence and the next step; it never
    * elevates an item whose `elevatable` is false.
    */
+  /** ATLAS discovery leads: "verified" only when ATLAS verified them against the criteria. */
+  atlas?: { verification: "verified" | "pending"; verified_at: string | null };
   /** A SYNTHETIC fixture-mode signal: shown in the brief, labelled, never elevated as market evidence. */
   synthetic?: boolean;
   lisa?: {
@@ -229,6 +231,15 @@ function itemConfidence(i: ExecItem, corroborating = 0): Confidence {
   return "medium";
 }
 
+const normCo = (v: string | null) => (v ?? "").toLowerCase().replace(/\b(inc|llc|ltd|corp|corporation|co|company|group|holdings)\b\.?/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** A signal about the same company as a lead: the same account, or (LISA market signals carry no
+ *  account) the same normalized company name. */
+export function sameCompany(sig: ExecItem, lead: ExecItem): boolean {
+  if (sig.account_id && sig.account_id === lead.account_id) return true;
+  const a = normCo(sig.account_name), b = normCo(lead.account_name);
+  return a.length >= 3 && a === b;
+}
+
 function label(i: ExecItem): string {
   return i.account_name ?? i.title;
 }
@@ -286,17 +297,19 @@ function candidates(ctx: ExecutiveContext, signals: ExecItem[], leads: ExecItem[
   // OPPORTUNITY: the best lead, corroborated by any signal on the same account.
   const topLead = leads[0];
   if (topLead) {
-    const backing = signals.filter((s) => s.account_id && s.account_id === topLead.account_id);
+    const backing = signals.filter((s) => sameCompany(s, topLead));
     out.push({
       category: "opportunity",
       score: topLead.score + (backing.length ? 8 : 0),
-      title: `Act on ${label(topLead)}`,
+      title: topLead.atlas?.verification === "pending" ? `Verify ${label(topLead)} before acting` : `Act on ${label(topLead)}`,
       why: [
         sentence(topLead.reasons, "It is your highest-scoring lead."),
         backing.length ? ` A recent signal backs it: ${backing[0].title}.` : "",
         icpPhrase(ctx),
       ].join("").trim(),
-      action: { label: topLead.detail?.startsWith("Next:") ? topLead.detail.slice(5).trim() : "Open lead", route: topLead.route },
+      action: topLead.atlas?.verification === "pending"
+        ? { label: "Plan verification (ATLAS)", route: topLead.route }
+        : { label: topLead.detail?.startsWith("Next:") ? topLead.detail.slice(5).trim() : "Open lead", route: topLead.route },
       confidence: itemConfidence(topLead, backing.length),
       evidence: [ref(topLead), ...backing.slice(0, 2).map(ref)],
       subjects: [subjectKey(topLead)],
@@ -406,18 +419,40 @@ function recommendations(ctx: ExecutiveContext, priorities: Priority[], leads: E
     seen.add(key);
     recs.push(r);
   };
-  for (const p of priorities) {
+  const fromPriority = (p: Priority) =>
     add({ id: `R-${p.id}`, action: p.action.label === "Open lead" || p.action.label === "Open signals" ? `${p.action.label}: ${p.title}` : p.action.label, why: p.why, route: p.action.route, confidence: p.confidence, evidence: p.evidence });
+  // Decisions, opportunities, risks first; a plain "Open signals" link only after the agents' next steps.
+  for (const p of priorities) if (p.category !== "market") fromPriority(p);
+  // COORDINATION. Who does the next step, with the record it rests on — never an execution:
+  // each one opens the place where that agent's own approval gate lives.
+  const pending = leads.filter((l) => l.atlas?.verification === "pending");
+  if (pending.length) {
+    add({
+      id: "R-atlas-verify", action: `Ask ATLAS to verify ${plural(pending.length, "discovery lead")} (the plan is free; buying evidence needs your approval)`,
+      why: `Their HQ, size and industry are provider-reported, not verified — ORION does not treat them as qualified until ATLAS has checked them.`,
+      route: "/leads", confidence: "medium", evidence: pending.slice(0, 3).map(ref),
+    });
   }
+  for (const sg of signals.filter((x) => !x.synthetic && (!x.lisa || x.lisa.elevatable)).slice(0, 2)) {
+    const lead = leads.find((l) => sameCompany(sg, l));
+    if (!lead && sg.account_name) {
+      add({ id: `R-atlas-${refKey(sg)}`, action: `Ask ATLAS to research ${sg.account_name} (a plan to review, nothing bought)`,
+        why: `${sg.title}. It is not in your Lead Library yet.${sg.lisa?.why_it_matters ? ` ${sg.lisa.why_it_matters}` : ""}`,
+        route: sg.route, confidence: itemConfidence(sg), evidence: [ref(sg)] });
+    }
+    add({ id: `R-lyra-${refKey(sg)}`, action: `Ask LYRA to draft a post on "${sg.title}" (Turn into post on the signal; a draft, never published)`,
+      why: `${sg.title}${sg.source_url ? " — sourced" : ""}.`, route: sg.route, confidence: itemConfidence(sg), evidence: [ref(sg)] });
+  }
+  for (const p of priorities) if (p.category === "market") fromPriority(p);
   // Then the next-best leads not already covered by a priority.
   const covered = new Set(priorities.flatMap((p) => p.evidence.map(refKey)));
   for (const l of leads) {
     if (recs.length >= MAX_RECOMMENDATIONS) break;
     if (covered.has(refKey(l))) continue;
-    const backing = signals.filter((s) => s.account_id && s.account_id === l.account_id).slice(0, 1);
+    const backing = signals.filter((s) => sameCompany(s, l)).slice(0, 1);
     add({
       id: `R-${refKey(l)}`, action: `Review ${label(l)}`,
-      why: l.reasons.join("; ") || "A qualified lead not yet acted on.",
+      why: l.reasons.join("; ") || "An open lead not yet acted on.",
       route: l.route, confidence: itemConfidence(l, backing.length), evidence: [ref(l), ...backing.map(ref)],
     });
   }
@@ -427,7 +462,14 @@ function recommendations(ctx: ExecutiveContext, priorities: Priority[], leads: E
 function summaryLine(ctx: ExecutiveContext, priorities: Priority[]): string {
   const happened: string[] = [];
   if (ctx.signals.length) happened.push(plural(ctx.signals.length, "market signal"));
-  if (ctx.leads.length) happened.push(plural(ctx.leads.length, "qualified lead"));
+  if (ctx.leads.length) {
+    // Never "qualified" on trust: ATLAS discovery leads are verified only once ATLAS checked them.
+    const pend = ctx.leads.filter((l) => l.atlas?.verification === "pending").length;
+    const ver = ctx.leads.filter((l) => l.atlas?.verification === "verified").length;
+    happened.push(pend || ver
+      ? `${plural(ctx.leads.length, "lead")} (${ver} verified, ${pend} awaiting verification)`
+      : plural(ctx.leads.length, "open lead"));
+  }
   if (ctx.content.length) happened.push(plural(ctx.content.length, "draft") + " to review");
   if (ctx.approvals.length) happened.push(plural(ctx.approvals.length, "pending approval"));
   if (ctx.failed_work.length) happened.push(plural(ctx.failed_work.length, "failed run"));
@@ -467,7 +509,7 @@ export function synthesizeExecutiveBrief(ctx: ExecutiveContext): ExecutiveBrief 
   const priorities = pickPriorities(candidates(ctx, signals, leads));
 
   const opportunities = leads.slice(0, MAX_SECTION_ITEMS).map((l) =>
-    entry(l, signals.filter((s) => s.account_id && s.account_id === l.account_id).slice(0, 2).map(ref)));
+    entry(l, signals.filter((s) => sameCompany(s, l)).slice(0, 2).map(ref)));
   const market_changes = signals.slice(0, MAX_SECTION_ITEMS).map((s) => entry(s));
   const pending_decisions = [
     ...[...ctx.approvals].sort(byScore).map((a) => entry(a)),

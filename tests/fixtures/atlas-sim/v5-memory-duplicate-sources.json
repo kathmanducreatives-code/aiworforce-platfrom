@@ -117,15 +117,8 @@
   "runCodes": [
    "200 execution/completed"
   ],
-  "outcome": "completed",
-  "qualified": [
-   "Cobalt Freight",
-   "Harbor Kids",
-   "Maple Goods",
-   "Northwind Ledger",
-   "Porcelain Works",
-   "Quartz Data"
-  ],
+  "outcome": "needs_verification",
+  "qualified": [],
   "rejected": [
    "Coinvault"
   ],

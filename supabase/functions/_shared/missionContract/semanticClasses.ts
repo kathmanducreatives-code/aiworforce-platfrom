@@ -133,10 +133,24 @@ const BRAIN_NOUN = String.raw`(?:company\s+brain|brain|icp|ideal\s+customer\s+pr
 const BRAIN_REF_RE = new RegExp(String.raw`^${BRAIN_LINK}\s+(?:our|my|the|your)\s+${BRAIN_NOUN}$`, "i");
 const BRAIN_REF_IN_TEXT_RE = new RegExp(String.raw`\b${BRAIN_LINK}\s+(?:our|my|the|your)\s+${BRAIN_NOUN}\b`, "i");
 
-/** Is this quoted phrase ONLY a reference to the workspace's Company Brain / ICP? */
-export function brainReferenceOnly(span: string): boolean {
+// The Brain NOUN alone ("Company Brain", "our ICP"): hosted acceptance 2026-12-03 (lead-pipeline v6) —
+// the live reading of the long prompt quoted only "Company Brain" as unsupported, not the whole
+// "matching our Company Brain". A bare noun is a reference ONLY when the request itself links it
+// ("matching our Company Brain"); "… and a Company Brain" is not explained away.
+const BRAIN_NOUN_RE = new RegExp(String.raw`^(?:(?:our|my|the|your)\s+)?${BRAIN_NOUN}$`, "i");
+const BRAIN_REF_IN_TEXT_ALL_RE = new RegExp(BRAIN_REF_IN_TEXT_RE.source, "gi");
+
+/**
+ * Is this quoted phrase ONLY a reference to the workspace's Company Brain / ICP? With the request,
+ * the bare noun also counts when the request's own linked reference contains it.
+ */
+export function brainReferenceOnly(span: string, query?: string): boolean {
   const s = (span ?? "").trim().replace(/^[\s,;:—–-]+|[\s,;:.!?—–-]+$/g, "").replace(/\s+/g, " ");
-  return !!s && BRAIN_REF_RE.test(s);
+  if (!s) return false;
+  if (BRAIN_REF_RE.test(s)) return true;
+  if (query === undefined || !BRAIN_NOUN_RE.test(s)) return false;
+  const lower = s.toLowerCase();
+  return [...String(query).replace(/\s+/g, " ").matchAll(BRAIN_REF_IN_TEXT_ALL_RE)].some((m) => m[0].toLowerCase().includes(lower));
 }
 
 /** Does the request refer to the Company Brain anywhere ("matching our Company Brain")? */

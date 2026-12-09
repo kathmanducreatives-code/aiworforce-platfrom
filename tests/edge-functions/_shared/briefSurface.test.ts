@@ -125,6 +125,11 @@ Deno.test("7. the brief is served only from the understood read route", async ()
   const callAt = calls[0].index!;
   assert(brainAt > 0 && callAt > brainAt && callAt < baselineAt,
     "the brief must be reached only after the request has been understood");
-  assert(pilot.slice(brainAt, callAt).includes('plan.target === "brief"'),
-    "and only through the read plan");
+  // 2026-12-07: the one call site is a helper; it is used by the read plan and by a mission's ORION
+  // evaluation (resume), both after understanding. No other use.
+  const uses = [...pilot.matchAll(/await callDailyBrief\(\)/g)].map((m) => m.index!);
+  assertEquals(uses.length, 2);
+  for (const u of uses) assert(u > brainAt && u < baselineAt, "used only after understanding");
+  assert(uses.some((u) => pilot.slice(u - 2500, u).includes('plan.target === "brief"')), "the read plan reaches the brief");
+  assert(uses.some((u) => pilot.slice(u - 2500, u).includes("orionReady")), "a mission's ORION step reaches the brief");
 });

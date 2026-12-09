@@ -22,7 +22,7 @@ logs() {
 }
 echo "== 1b. signal-related settings PRESENT on $REF (names only; values are never read)"
 names="$(supabase secrets list --project-ref "$REF" 2>/dev/null | awk -F'|' 'NR>2 {gsub(/ /,"",$1); if ($1!="") print $1}')"
-for k in SIGNALS_V2 LISA_V2_ENABLED AGENT_COLLAB_ENABLED AGENTORY_ORION_EVIDENCE_CONTEXT AGENTORY_EVIDENCE_ANSWERS_ENABLED \
+for k in LEAD_PIPELINE_VERIFY_ENABLED LEAD_PIPELINE_ENABLED LEAD_PIPELINE_WORKSPACES SIGNALS_V2 LISA_V2_ENABLED AGENT_COLLAB_ENABLED AGENTORY_ORION_EVIDENCE_CONTEXT AGENTORY_EVIDENCE_ANSWERS_ENABLED \
          FIRECRAWL_API_KEY APIFY_API_TOKEN APIFY_ENABLE_PEOPLE_SEARCH OPENAI_API_KEY ANTHROPIC_API_KEY; do
   if echo "$names" | grep -qx "$k"; then echo "  $k: set"; else echo "  $k: not set"; fi
 done
@@ -31,6 +31,10 @@ logs "select datetime(timestamp) as at, request.method, response.status_code, re
   from function_edge_logs cross join unnest(metadata) as m cross join unnest(m.request) as request cross join unnest(m.response) as response
   where request.url like '%company-brain%' or request.url like '%radar%' or request.url like '%monitoring%' or request.url like '%pilot-chat%'
   order by timestamp desc limit 40"
+echo "== 2b. workforce routing traces logged by pilot-chat (newest first; structure only)"
+logs "select datetime(timestamp) as at, event_message from function_logs
+  where event_message like '%[pilot-chat][trace]%' or event_message like '%[pilot-chat][workforce]%' or event_message like '%chat_brain_understood%'
+  order by timestamp desc limit 30"
 echo "== 3. function errors and warnings (newest first)"
 logs "select datetime(timestamp) as at, m.level, m.function_id, event_message
   from function_logs cross join unnest(metadata) as m

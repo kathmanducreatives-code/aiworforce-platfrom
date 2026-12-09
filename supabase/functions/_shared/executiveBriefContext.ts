@@ -61,6 +61,15 @@ export const BRIEF_LIMITS = {
 export const DEFAULT_WINDOW_DAYS = 7;
 
 // Lead statuses that are already decided and are not opportunities any more.
+/** ATLAS discovery-lead verification, from the lead's stored verdict (verifyExisting.ts). Null for other leads. */
+export function atlasVerification(r: Record<string, unknown>): { verification: "verified" | "pending"; verified_at: string | null } | null {
+  if (r.lead_type !== "lead_pipeline") return null;
+  const verdict = typeof r.atlas_verdict === "string" ? r.atlas_verdict : null;
+  const q = typeof r.atlas_qualification === "string" ? r.atlas_qualification : null;
+  const verified = verdict === "qualified" || (verdict === null && q === "eligible" && r.status === "qualified");
+  return { verification: verified ? "verified" : "pending", verified_at: typeof r.atlas_verified_at === "string" ? r.atlas_verified_at : null };
+}
+
 const CLOSED_LEAD = /reject|disqualif|archiv|dismiss|lost|won|closed|duplicate|excluded/i;
 const IN_FLIGHT_PLAN = ["running", "active", "pending", "in_progress", "awaiting_approval", "resumable"];
 
@@ -240,7 +249,8 @@ export async function collectExecutiveContext(
     .eq("workspace_id", workspaceId).eq("lifecycle_status", "active").gte("created_at", since)
     .order("created_at", { ascending: false }).limit(BRIEF_LIMITS.signals);
   const leadQ = db.from("lead_candidates")
-    .select("id, account_id, signal_id, plan_id, status, fit_score, priority, reason, next_action, created_at, updated_at")
+    // ATLAS discovery leads: only the verification verdict/qualification is read (never the whole raw).
+    .select("id, account_id, signal_id, plan_id, status, fit_score, priority, reason, next_action, created_at, updated_at, lead_type, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_qualification:raw->agentory_pipeline->statuses->>qualification")
     .eq("workspace_id", workspaceId).gte("updated_at", since)
     .order("updated_at", { ascending: false }).limit(BRIEF_LIMITS.leads);
   const contentQ = db.from("content_item")
@@ -415,7 +425,15 @@ export async function collectExecutiveContext(
     if (s(r.signal_id)) { score += 10; reasons.push("backed by a buying signal"); }
     const age = daysBetween(s(r.updated_at) ?? s(r.created_at), now);
     if (age !== null && age <= 2) score += 10;
-    if (industryMatch(accountIndustry(accountId), brain)) { score += 10; reasons.push("in an industry you target"); }
+    // ATLAS discovery leads are VERIFIED only when ATLAS verified them; until then their company
+    // facts are provider-reported and ORION never presents them as qualified or verified.
+    const atlas = atlasVerification(r);
+    if (atlas?.verification === "pending") { score -= 10; reasons.push("not verified yet: its company facts are provider-reported"); }
+    if (atlas?.verification === "verified") { score += 10; reasons.push("verified by ATLAS against your criteria"); }
+    if (industryMatch(accountIndustry(accountId), brain)) {
+      if (atlas?.verification === "pending") { score += 5; reasons.push("provider-reported industry matches a target industry"); }
+      else { score += 10; reasons.push("in an industry you target"); }
+    }
     const leadAccount = accountId ? accounts.get(accountId) : undefined;
     const leadExcluded = memory ? matchExclusion(memory.exclusions, {
       name: s(leadAccount?.name), domain: canonicalDomain(s(leadAccount?.domain)), industry: accountIndustry(accountId),
@@ -432,7 +450,7 @@ export async function collectExecutiveContext(
     const reasonText = clip(s(r.reason), 140);
     if (reasonText) reasons.unshift(reasonText);
     const name = accountName(accountId);
-    const next = clip(s(r.next_action), 80);
+    const next = atlas?.verification === "pending" ? "ask ATLAS to plan a verification (the plan is free)" : clip(s(r.next_action), 80);
     leads.push({
       kind: "lead", table: "lead_candidates", id,
       title: name ?? "Unnamed lead",
@@ -440,7 +458,8 @@ export async function collectExecutiveContext(
       route: `/leads?lead=${encodeURIComponent(accountId ?? id)}`,
       detail: next ? `Next: ${next}` : null,
       account_id: accountId, account_name: name, score: clamp(score), reasons,
-      source_confidence: null, category: pr || null,
+      source_confidence: atlas?.verification === "pending" ? "low" : null, category: pr || null,
+      ...(atlas ? { atlas } : {}),
     });
   }
 

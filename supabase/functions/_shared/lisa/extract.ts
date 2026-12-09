@@ -71,7 +71,7 @@ const ROLE_FAMILIES: Array<[string, RegExp]> = [
   ["customer", /\b(customer success|support|service)\b/i],
 ];
 
-const EXPANSION_VERB = /\b(opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
+const EXPANSION_VERB = /\b(opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
 const FACILITY = /\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant|facility|office|headquarters|hq|warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
 const PLACE = /\b(?:in|into)\s+(?:the\s+)?((?:[A-Z][a-zA-Z.'-]+)(?:[ ,]+(?:[A-Z][a-zA-Z.'-]+)){0,3})/;
 // Not a confirmed event: a company considering, exploring or rumoured to expand.
@@ -113,9 +113,6 @@ const SKILL_CONTEXT = /\b(experience (?:with|in)|proficien(?:t|cy) (?:in|with)|k
 const LAUNCH_VERB = /\b(launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|introduc(?:es|ed|ing)|debut(?:s|ed)?|rolls? out|rolled out|releas(?:es|ed)|announc(?:es|ed) (?:the )?(?:launch|release|availability|general availability)|now available|generally available)\b/i;
 const GENERIC_PAGE = /^(products?|our products|solutions|features|pricing|platform|about us|home)\b/i;
 
-const MARKET_SUBJECT = new RegExp(
-  String.raw`^(?:["“]?)([A-Z][A-Za-z0-9&.'\-]+(?:\s+[A-Z][A-Za-z0-9&.'\-]+){0,4})\s+(?:to open|opens|opened|is opening|will open|plans to open|to build|will build|is hiring|are hiring|hiring|is searching for|is seeking|seeks|breaks ground|broke ground|raises|raised|secures|secured|receives|received|closes|lands|launches|unveils|introduces|expands|expanded|announces|announced|invests|enters|acquires|acquired|appoints|appointed|names|named|hires|hired|promotes|promoted|selects|selected|deploys|deployed|implements|goes live|migrates|adopts|partners)\b`,
-);
 
 /**
  * The company's own site? For a named subject, its domain. For a market-wide
@@ -144,12 +141,74 @@ function mentionsSubject(text: string, subject: WatchSubject): boolean {
   return n.length > 1 && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(t);
 }
 
-/** The company a market-wide hit is about: the subject of the headline verb. */
+// ── WHO A MARKET-WIDE HIT IS ABOUT (real Firecrawl scan, Northwind, 2026-12-03) ─────────────────
+// The first real scan returned results and kept nothing: news headlines are Title Case ("Acme Foods
+// Opens New Plant in Ohio") and the old pattern required a lower-case verb right after the name, so
+// EVERY Title Case headline was `no_company` — as were "X to invest …", "X Corp. Breaks Ground …" and
+// wire snippets that start with a dateline ("FORT WAYNE, Ind. — Midwest Fasteners said …").
+// Still deterministic and conservative: the company is the run of capitalised words directly before
+// an event verb (any case), cut at connectors, and rejected when it is a generic noun ("Top 10
+// Manufacturing Companies", "Governor", "Report"). No name is invented: no verb, no company.
+const SUBJECT_VERBS = [
+  "to open", "opens", "opened", "is opening", "will open", "plans to open", "to build", "will build", "is hiring", "are hiring",
+  "hiring", "is searching for", "is seeking", "seeks", "breaks ground", "broke ground", "raises", "raised", "secures", "secured",
+  "receives", "received", "closes", "lands", "launches", "unveils", "introduces", "expands", "expanded", "is expanding", "to expand",
+  "will expand", "plans", "announces", "announced", "invests", "to invest", "will invest", "is investing", "enters", "acquires",
+  "acquired", "adds", "completes", "completed", "appoints", "appointed", "names", "named", "hires", "hired", "promotes", "promoted",
+  "selects", "selected", "deploys", "deployed", "implements", "goes live", "migrates", "adopts", "partners", "said", "says",
+];
+const SUBJECT_VERB_RE = new RegExp(String.raw`\b(?:${SUBJECT_VERBS.map((v) => v.replace(/ /g, String.raw`\s+`)).join("|")})\b`, "gi");
+const CONNECTOR = /^(?:as|and|with|for|in|at|of|to|the|after|while|from|by|on|amid|why|how|when|where|what|says?|report|exclusive|breaking|update|watch|video|photos?)$/i;
+const NAME_TOKEN = /^(?:[A-Z][A-Za-z0-9&'’.-]*|&|[A-Z0-9]{2,})$/;
+const GENERIC_NAME = /^(?:the|a|an|new|top|report|breaking|update|exclusive|governor|gov\.?|mayor|state|county|city|officials?|company|companies|manufacturers?|manufacturing|firms?|businesses|startups?|investors?|industry|sector|us|u\.s\.|america|american|local|regional|national|global|ceo|president|it|this|that|these|they|we)$/i;
+const LEGAL_SUFFIX = /\s+(?:Inc|Ltd|LLC|L\.L\.C|Corp|Corporation|Co|Company|GmbH|AB|AS|plc|LP|LLP|Holdings)\.?$/i;
+/** Strip a wire dateline ("FORT WAYNE, Ind. — ", "CHICAGO, Dec. 2, 2026 /PRNewswire/ -- ") and "X-based " prefixes. */
+function stripLead(text: string): string {
+  return text.trim()
+    .replace(/^[A-Z][A-Z .'-]{2,40}(?:,\s*[A-Za-z. ]{2,30})?(?:,\s*[A-Z][a-z]{2,8}\.?\s+\d{1,2}(?:,\s*\d{4})?)?\s*(?:\/[^/]{2,40}\/)?\s*(?:—|–|--|-)\s*/, "")
+    .replace(/^(?:\(?[A-Z][a-z]+\)?\s*[:|]\s*)/, "");
+}
+function nameBefore(text: string, at: number): string | null {
+  const tokens = text.slice(0, at).trim().split(/\s+/).filter(Boolean);
+  // "Lakeshore Packaging today announced", "Acme has officially opened": skip the adverbs/auxiliaries.
+  while (tokens.length && /^(?:today|yesterday|recently|officially|formally|also|has|have|had|is|are|will|now|on|monday|tuesday|wednesday|thursday|friday)$/i.test(tokens[tokens.length - 1])) tokens.pop();
+  const run: string[] = [];
+  for (let k = tokens.length - 1; k >= 0 && run.length < 6; k--) {
+    const t = tokens[k].replace(/[,:;"“”]+$/g, "").replace(/^["“]/, "");
+    if (!t || CONNECTOR.test(t) || !NAME_TOKEN.test(t)) break;
+    run.unshift(t);
+    if (/[,:;]$/.test(tokens[k - 1] ?? "")) break;
+  }
+  let name = run.join(" ").replace(/^[A-Z][a-z]+-based\s+/, "").replace(/['’]s$/, "").trim();
+  name = name.replace(LEGAL_SUFFIX, "").trim();
+  const words = name.split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 5) return null;
+  if (words.every((w) => GENERIC_NAME.test(w)) || GENERIC_NAME.test(words[0]) || /^\d/.test(name)) return null;
+  // A description, not a name: "Family-Owned Plastics Maker", "Ohio Auto Parts Supplier".
+  if (/^(?:maker|manufacturer|supplier|producer|distributor|firm|startup|business|operator|provider|giant)s?$/i.test(words[words.length - 1])) return null;
+  return name;
+}
+/** The company a market-wide hit is about: the capitalised subject of an event verb in the headline or a snippet sentence. */
 export function companyFromHeadline(title: string): string | null {
-  const m = title.trim().match(MARKET_SUBJECT);
-  if (!m) return null;
-  const name = m[1].replace(/\s+(Inc|Ltd|LLC|Corp|Co|GmbH|AB|AS|plc)\.?$/i, "").trim();
-  return /^(The|A|An|New|Report|Breaking|Update)$/i.test(name) ? null : name;
+  const text = stripLead(String(title ?? "").replace(/\s+/g, " "));
+  for (const m of text.matchAll(SUBJECT_VERB_RE)) {
+    if (!m.index) continue;
+    const name = nameBefore(text, m.index);
+    if (name) return name;
+  }
+  return null;
+}
+/** The company from a snippet: each sentence in turn (a dateline or lead-in sentence may come first). */
+function companyFromText(text: string): string | null {
+  const flat = String(text ?? "").replace(/\s+/g, " ");
+  // The lead first, whole: a dateline ("CHICAGO, Dec. 2, 2026 /PRNewswire/ --") contains periods a sentence split would cut on.
+  const lead = companyFromHeadline(flat.slice(0, 300));
+  if (lead) return lead;
+  for (const s of flat.split(/(?<=[.!?])\s+(?=[A-Z"“])/).slice(0, 4)) {
+    const c = companyFromHeadline(s);
+    if (c) return c;
+  }
+  return null;
 }
 
 export interface Extraction {
@@ -175,7 +234,7 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   let company_name: string;
   let company_domain: string | null = null;
   if (subject.kind === "market") {
-    const c = companyFromHeadline(title) ?? companyFromHeadline(description);
+    const c = companyFromHeadline(title) ?? companyFromText(description);
     if (!c) return drop("no_company");
     company_name = c;
   } else {
@@ -236,7 +295,8 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     if (!s) return drop("not_an_event");
     // Speculation is not an event: "considering a plant", "may open", "in talks".
     if (SPECULATION.test(s)) return drop("speculative");
-    const place = s.match(PLACE)?.[1]?.replace(/[,.]+$/, "") ?? null;
+    // Location from the event sentence, else from another sentence of the same hit (headline vs snippet).
+    const place = (s.match(PLACE) ?? sents.map((x) => x.match(PLACE)).find(Boolean))?.[1]?.replace(/[,.]+$/, "") ?? null;
     if (!place) return drop("below_significance");
     const kind = entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
     const facility = entrySent ? "market" : facilityClass(s);

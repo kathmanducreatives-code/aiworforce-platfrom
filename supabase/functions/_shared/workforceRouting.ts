@@ -54,3 +54,16 @@ export function routeSpecialist(i: { requested: unknown; message: string; record
   if (CONTENT_RE.test(msg)) return { agent: "lyra", reason: "auto_content", execution_requested, sourcing: false };
   return { agent: "orion", reason: explicit === "orion" ? "explicit" : "default", execution_requested, sourcing };
 }
+
+/**
+ * WHO WAS ADDRESSED — and nothing else (2026-12-07). The agent the user selected or named
+ * ("@ATLAS", "LISA, …", "ask LYRA to …"). No keyword guesses about the work: the objective is
+ * decided by understanding (`workforce/route.ts`). ORION is the default coordinator, so
+ * addressing ORION is returned as "orion" (a hint like any other), and no address is null.
+ */
+export function addressedAgent(requested: unknown, message: string): WorkforceAgent | null {
+  const explicit = normalizeAgent(requested);
+  if (explicit) return explicit;
+  const m = String(message ?? "").match(MENTION_RE);
+  return m ? normalizeAgent(m[1] ?? m[2] ?? m[3]) : null;
+}

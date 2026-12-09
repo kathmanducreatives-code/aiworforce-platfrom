@@ -17,6 +17,7 @@ import { normalizeLinkedInCompanyEnriched } from "../../../supabase/functions/_s
 import { buildCompanyEvidenceGraph } from "../../../supabase/functions/_shared/evidenceGraph.ts";
 import { checkCriterion, evaluateEligibility } from "../../../supabase/functions/_shared/candidateEligibility.ts";
 import type { MissionCriterion } from "../../../supabase/functions/_shared/missionCriteria.ts";
+import { verifyRecordEvidence } from "../../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
 
 const RUNS = JSON.parse(Deno.readTextFileSync(new URL("../../fixtures/lead-v2/run-1e52d43c/apify_runs.json", import.meta.url)));
 const rowNamed = (name: string, count?: number): Record<string, unknown> => {
@@ -142,10 +143,28 @@ Deno.test("5. multiple company locations do NOT prove headquarters", () => {
 
 // ═══════════════════════════════════════════════ industry, business model ══
 
-Deno.test("6. a LinkedIn industry label stays plausible — and cannot pass a hard industry rule", () => {
+Deno.test("6. the declared LinkedIn industry is SOURCE-BACKED only when VERIFYING an identity-matched lead; discovery keeps it plausible", () => {
+  // Owner decisions 2026-12-05 (the record's declared industry is source-backed, one source) and
+  // 2026-12-08 (verify flow only): discovery reads the same record, and there the label stays plausible.
   const ind = dim(itemsFor(TARA), "industry");
-  assertEquals([ind.value, ind.status, ind.authority?.rule], ["Software Development", "plausible", "no_proving_rule"]);
+  assertEquals([ind.value, ind.status, ind.authority?.rule], ["Software Development", "plausible", "li_record_declared_industry:quality_not_met"]);
   assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA))).result, "unknown");
+  const row = dim(itemsFor(TARA, SEARCH), "industry");
+  assertEquals([row.status, row.authority?.rule], ["plausible", "no_proving_rule"]);
+  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", itemsFor(TARA, SEARCH))).result, "unknown");
+
+  // Verifying: the same record, identity-matched to the lead, proves the industry.
+  const record = { evidence: itemsFor(TARA), facts: null, observed_at: NOW.toISOString() };
+  const verified = verifyRecordEvidence({ ...record, identity: "match" }, NOW);
+  const v = dim(verified, "industry");
+  assertEquals([v.status, v.authority?.rule], ["proven", "li_record_declared_industry"]);
+  assert(String(v.authority?.reason).includes("not independently corroborated"));
+  assertEquals(checkCriterion(criterion("industry", "software development"), graphOf("tara", verified)).result, "pass");
+  // …but never for a record that does not name the lead, and never the search row's label.
+  for (const identity of ["conflict", "none"] as const) {
+    assertEquals(dim(verifyRecordEvidence({ ...record, identity }, NOW), "industry").status, "plausible", identity);
+  }
+  assertEquals(dim(verifyRecordEvidence({ ...record, evidence: itemsFor(TARA, SEARCH), identity: "match" }, NOW), "industry").status, "plausible");
 });
 
 Deno.test("7. a LinkedIn description / tagline / specialties cannot prove business_model", () => {
@@ -211,12 +230,14 @@ Deno.test("11. stale evidence loses proving authority — by the canonical valid
 });
 
 Deno.test("12. a hard claim resting only on plausible evidence stays PENDING", () => {
-  const g = graphOf("tara", itemsFor(TARA));
+  // Industry from a discovery row only (plausible); HQ and size from the record (proven).
+  const items = [...itemsFor(TARA).filter((x) => x.dimension !== "industry"), dim(itemsFor(TARA, SEARCH), "industry")];
+  const g = graphOf("tara", items);
   const e = evaluateEligibility([
     criterion("geography", "United States"), criterion("company_size", { min: 11, max: 50 }),
     criterion("industry", "software development"),
   ], g);
-  assertEquals(e.eligibility, "pending", "industry is only a LinkedIn label");
+  assertEquals(e.eligibility, "pending", "industry is only a discovery row's label");
 });
 
 Deno.test("13. a discovery search row alone cannot make a company eligible", () => {

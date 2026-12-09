@@ -47,6 +47,7 @@ import {
 import { routeModel, type ModelRoute } from "./gptModelRouter.ts";
 import { SIGNAL_EVENTS, SIGNAL_SUBJECTS } from "./missionSignalDescriptor.ts";
 import { REQUEST_OBJECTIVES, REQUEST_ENTITIES, type RequestV1 } from "./requestV1.ts";
+import { ASKS_SCHEMA, checkCompleteness, readAsks, type Ask, type Completeness } from "./understandingCompleteness.ts";
 import {
   parseRequestStrict, type ParseViolation,
 } from "./requestV1Parser.ts";
@@ -83,6 +84,9 @@ If answering only requires ranking, filtering, selecting or summarising things t
 EVERY PART IS JUDGED ON ITS OWN. In a message with several asks, decide each part's objective independently, by what THAT ask needs. Do not let a later expensive ask pull an earlier cheap one up to match it: "look at what I have, then go find more" is read followed by source, not source twice.
 
 DEPARTMENT NAMES the user may use: ORION is you, the executive coordinator (a question to ORION about recorded workspace activity is read; a question about priorities, strategy or what to focus on is converse); ATLAS works on companies and leads; LISA on signals, competitors and market news; LYRA on content and outreach drafts. A department name says WHOSE work is meant — decide the objective from what is asked about it.
+
+MARKET EVENTS. A request to find NEW announcements, events or news in the market (expansions, new plants or facilities, funding rounds, hiring announcements, launches, leadership changes) is source with entity signal, output events, and one requirement per event kind asked for - even when it is addressed to LISA, and even when it also asks you to explain what is found (then the explanation is a second part, read on signal, depending on the first). A question about signals ALREADY recorded or found ("the signals you found yesterday", "explain my previous signals", "summarize what LISA found") is read. A request to find COMPANIES defined only by such an event ("manufacturers opening factories") is source with entity company and that requirement.
+CHECKING KNOWN COMPANIES. "Verify", "qualify", "check" or "investigate" companies that were already found or saved is research on company with a reference to them (prior_result or saved_set, cardinality all for a group) - never source. A negated ask ("but do not verify them", "without qualifying") is NOT a part.
 
 ENTITY: ${REQUEST_ENTITIES.join(", ")}.
 "competitor" means a rival of the USER'S OWN business - "who are my competitors", "what are my competitors posting". A named company the user is researching for its own sake is "company", not "competitor".
@@ -128,6 +132,23 @@ blocking = false when the vagueness only makes a result set wider or narrower.
 
 MIXED MESSAGES: one message can contain several asks. Emit one part per ask, and set depends_on when a later part needs an earlier one's results.
 
+ASKS — before the parts, list EVERY distinct thing the user asks for, in their own words, in "asks". Read the whole message: a question, a clause after a comma, "then …", "and …", a trailing sentence ("Find them first.") are each an ask. Give each one a kind and the id of the part that serves it:
+  discover_new        find entities or events nobody has named yet (source / monitor)
+  use_existing        read, rank, filter or summarise what the workspace ALREADY holds (read)
+  qualify             check, verify, qualify or "determine which match" companies against the ICP or criteria (research)
+  evaluate_recommend  evaluate, prioritise, rank or recommend opportunities, "the best ones to pursue" (converse or read)
+  produce_content     write a post, draft, hooks or angles (compose)
+  opinion             advice, strategy, explanation with no work product (converse)
+  instruction         a limit on HOW to proceed - "prepare the mission first", "plan it first", "don't run anything", "do not verify them", "without buying records". An instruction has part_id null and is never a part.
+Every ask other than an instruction has its own part. Two different kinds of work are never merged into one part.
+
+WORK ON WHAT THIS MESSAGE WILL FIND. When one message asks to find companies or events AND to do more with them, the later asks operate on results that do not exist yet:
+- "determine which match our ICP", "check which fit", "qualify them", "verify which are a fit" after a discovery ask is qualify: research on company, depends_on the discovery part. Their fit is not established yet, so it is never read. The rule that rankings and superlatives select from what is already held applies only to data held BEFORE this message, never to what an earlier part of this same message will find.
+- "recommend the best opportunities", "which should we prioritise", "tell me the best ones to pursue" after a discovery or a qualification is evaluate_recommend: its own part (converse, entity company, output answer), depends_on the qualification part if there is one, else the discovery part.
+- A request phrased as one question can hold two asks: "Which expanding manufacturers should we prioritise? Find them first." is discover_new (source on company, requirement expansion) and evaluate_recommend (converse, depends_on it).
+- Planning instructions limit execution; they never remove, merge or replace asks. Read the asks exactly as if the instruction were absent: "Find X, check which fit our ICP and recommend the best. Prepare the mission first." is three parts plus one instruction - never a single converse part about planning.
+- Companies the workspace ALREADY holds and has verified can be ranked or summarised from what is held (use_existing, read). Do not turn every question about companies into research.
+
 Return only JSON matching the schema.`;
 
 // ── THE MODEL-FACING SCHEMA IS STRICTER THAN `RequestV1` ──────────────────
@@ -151,7 +172,7 @@ const RESPONSE_SCHEMA = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["parts", "ambiguity", "confidence"],
+    required: ["asks", "parts", "ambiguity", "confidence"],
     properties: {
       parts: {
         type: "array",
@@ -246,6 +267,7 @@ const RESPONSE_SCHEMA = {
           },
         },
       },
+      asks: ASKS_SCHEMA,
       ambiguity: {
         type: "array",
         items: {
@@ -267,14 +289,29 @@ const RESPONSE_SCHEMA = {
 export interface ChatBrainContext {
   /** The durable workspace block — Company Brain, ICP, offer, buyers. C0. */
   workspaceContext?: string | null;
+  /**
+   * The agent the user addressed (selected, @mentioned, "ask X"). A HINT about whose work is meant;
+   * the objective is still decided from what is asked (workforce/route.ts).
+   */
+  addressedAgent?: string | null;
   /** Recent turns, oldest first. Bounded by the caller. */
   conversation?: Array<{ role: "user" | "assistant"; content: string }>;
   onRoute?: (r: ModelRoute) => void;
   log?: (msg: string, meta?: unknown) => void;
 }
 
+/** The semantic completeness check (understandingCompleteness.ts) and what the repair did about it. */
+export interface CompletenessOutcome extends Completeness {
+  asks: Ask[];
+  /** A repair was sent because of a semantic violation. */
+  repair_sent: boolean;
+  /** After that repair: "resolved", "still_incomplete" (repaired reading used), or "repair_unusable" (first reading kept). */
+  repair_result: "resolved" | "still_incomplete" | "repair_unusable" | null;
+  /** Violations left on the reading that is used (empty when resolved or never found). */
+  remaining: string[];
+}
 export type ChatBrainOutcome =
-  | { ok: true; request: RequestV1; repairs: string[]; repaired: boolean }
+  | { ok: true; request: RequestV1; repairs: string[]; repaired: boolean; completeness?: CompletenessOutcome }
   | { ok: false; reason: "provider_failure" | "unreadable"; violations: ParseViolation[] };
 
 function userPrompt(utterance: string, ctx: ChatBrainContext): string {
@@ -288,6 +325,9 @@ function userPrompt(utterance: string, ctx: ChatBrainContext): string {
   const convo = (ctx.conversation ?? []).slice(-6);
   if (convo.length) {
     parts.push(`RECENT CONVERSATION:\n${convo.map((m) => `${m.role}: ${m.content}`).join("\n")}`);
+  }
+  if (ctx.addressedAgent) {
+    parts.push(`ADDRESSED TO: ${ctx.addressedAgent.toUpperCase()} (whose work is meant — not what is asked; decide each part's objective from the words)`);
   }
   parts.push(`MESSAGE:\n${utterance}`);
   return parts.join("\n\n");
@@ -353,6 +393,28 @@ export async function understandRequest(
 
   const parsed = parseRequestStrict(first.value, utterance);
   if (parsed.request) {
+    // WELL-FORMED IS NOT COMPLETE. A compound request whose reading lost or merged an ask gets the
+    // same single repair a malformed one gets, told exactly which ask is missing. Single-ask
+    // requests are never checked, so they cost nothing extra.
+    const asks = readAsks(first.value);
+    const check = checkCompleteness(parsed.request, asks);
+    if (check.violations.length) {
+      log("chat_brain_incomplete", { violations: check.violations, asks: asks.map((a) => ({ kind: a.kind, part: a.part_id })) });
+      const second = await attempt("request_understanding_repair",
+        `the reading is well-formed but INCOMPLETE: ${check.violations.join("; ")}. Keep every ask in "asks", give each work ask its own part with the right objective and depends_on`);
+      const reparsed = second.ok ? parseRequestStrict(second.value, utterance) : null;
+      if (reparsed?.request) {
+        const asks2 = readAsks(second.ok ? second.value : null);
+        const recheck = checkCompleteness(reparsed.request, asks2);
+        log("chat_brain_completeness_repair", { resolved: recheck.violations.length === 0, remaining: recheck.violations });
+        return { ok: true, request: reparsed.request, repairs: reparsed.repairs, repaired: true,
+          completeness: { ...recheck, asks: asks2, repair_sent: true, repair_result: recheck.violations.length ? "still_incomplete" : "resolved", remaining: recheck.violations } };
+      }
+      // The repair failed or was unreadable: the first, well-formed reading is still usable.
+      log("chat_brain_completeness_repair", { resolved: false, unusable: true });
+      return { ok: true, request: parsed.request, repairs: parsed.repairs, repaired: false,
+        completeness: { ...check, asks, repair_sent: true, repair_result: "repair_unusable", remaining: check.violations } };
+    }
     log("chat_brain_understood", {
       objective: parsed.request.objective, parts: parsed.request.parts.length,
       repairs: parsed.repairs.length,
@@ -364,9 +426,12 @@ export async function understandRequest(
         references: (p.subject.references ?? []).map((r) => r.kind),
         filters: (p.subject.filters ?? []).map((f) => f.field),
         requirements: (p.requirements ?? []).map((q) => `${q.event}${q.recency_days ? `/${q.recency_days}d` : ""}`),
+        depends_on: p.depends_on ?? [],
       })),
+      asks: asks.map((a) => a.kind),
     });
-    return { ok: true, request: parsed.request, repairs: parsed.repairs, repaired: false };
+    return { ok: true, request: parsed.request, repairs: parsed.repairs, repaired: false,
+      completeness: { ...check, asks, repair_sent: false, repair_result: null, remaining: [] } };
   }
 
   // THE SHAPE WAS WRONG. One repair, told exactly what failed.

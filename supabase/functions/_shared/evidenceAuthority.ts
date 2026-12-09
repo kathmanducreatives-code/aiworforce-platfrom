@@ -108,6 +108,11 @@ export interface AuthorityQuality {
   single_headquarters_flag?: boolean;
   /** The grounder's own decision on a website statement. */
   grounding?: "accepted" | "review";
+  /**
+   * The record was read for VERIFYING an existing lead, and its identity item names that lead
+   * (leadPipeline/verifyExisting.ts `verifyRecordEvidence`). Never set by discovery.
+   */
+  verify_identity_matched?: boolean;
 }
 
 /** One proving rule: this source's field proves this claim, given this quality. */
@@ -138,6 +143,19 @@ export const AUTHORITY_RULES: readonly AuthorityRule[] = Object.freeze([
   { id: "li_record_flagged_headquarters", sources: COMPANY_RECORD, field: "headquarters_flag", claims: ["headquarters", "country"],
     requires: (q) => q.single_headquarters_flag === true,
     why: "exactly one location flagged headquarters by the provider" },
+  // SOURCE-BACKED, NOT CORROBORATED (owner decision 2026-12-05) — VERIFY FLOW ONLY (owner
+  // decision 2026-12-08). When ATLAS verifies a lead it already found, the company's own declared
+  // LinkedIn industry, on the record read by canonical URL and identity-matched to that lead, may
+  // establish its industry classification. Discovery never sets `verify_identity_matched`: there
+  // the label stays plausible, exactly as before, and the per-workspace record cache stores it
+  // plausible for both flows (verifyExisting re-weighs it at use). It is ONE
+  // source: "corroborated" needs the company's own website to agree (leadPipeline/verifyExisting.ts
+  // `industryStatus`). A taxonomy label still never decides WHO the company sells to, so a
+  // consumer exclusion is answered by business-model evidence, never by this rule
+  // (candidateEligibility `screenWorkspaceExclusion`).
+  { id: "li_record_declared_industry", sources: COMPANY_RECORD, field: "industry_taxonomy", claims: ["industry"],
+    requires: (q) => q.verify_identity_matched === true,
+    why: "source-backed: the company's own declared industry on its identity-matched LinkedIn record (one source, not independently corroborated)" },
   { id: "grounded_website_statement", sources: ["grounded_evidence_evaluation", "firecrawl"], field: "grounded_statement",
     claims: ["business_model", "industry"], requires: (q) => q.grounding === "accepted",
     why: "the company's own website text, quoted and verified by the grounder" },

@@ -305,10 +305,12 @@ export function observationFromCompany(
     }));
   }
   if (c.provider_industry) {
-    // A taxonomy label: no rule lets it prove an industry (hiringActorNormalizers).
+    // A taxonomy label: plausible here, in every flow. Only verifying an existing lead lifts the
+    // declared industry on its identity-matched company record to source-backed
+    // (evidenceAuthority `li_record_declared_industry`, leadPipeline/verifyExisting.ts).
     const a = weigh("industry", "industry_taxonomy");
     ev.push(item(ctx, "industry", c.provider_industry, {
-      ...base, status: statusForAuthority(a.authority), authority: authorityRecord(a), confidence: "low",
+      ...base, status: statusForAuthority(a.authority), authority: authorityRecord(a), confidence: a.authority === "proven" ? "medium" : "low",
     }));
   }
   const cohort = c.startup_evidence && typeof c.startup_evidence === "object"

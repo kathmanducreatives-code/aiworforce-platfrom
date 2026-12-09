@@ -20,6 +20,50 @@ export type LisaMode = typeof LISA_MODES[number];
 export const parseLisaMode = (v: unknown): LisaMode =>
   (LISA_MODES as readonly string[]).includes(String(v)) ? String(v) as LisaMode : "ask";
 
+// ── WHICH LISA MODE A TYPED MESSAGE ASKS FOR ────────────────────────────────────────────────
+// 2026-12-07, Brain TEST: "@LISA Prepare a one-time scan of US manufacturing companies for new
+// plants … Provide supporting sources and explain why each event could represent a buying
+// opportunity. Run it once only." was answered as ANALYSIS of the (empty) recorded signals: the
+// old rule sent a message to the monitoring plan only when it said "monitor/watch … plan", and
+// "explain" made it `analyze`. No plan, no approval card, nothing discovered.
+//
+// The rule now: a request to FIND NEW market events (scan / discover / find / search / monitor /
+// watch / track / look for … signals, expansions, plants, facilities, funding, hiring,
+// announcements …) is discovery → `watch`, which is the existing reviewable DRAFT plan (approval
+// and Run once are separate steps; nothing is spent here). A request about what is ALREADY
+// recorded (summarise / analyse / explain my existing signals, the previous scan, what we found)
+// stays historical. A request that asks for both is discovery first: the plan is prepared now and
+// the analysis follows once the approved scan has produced evidence.
+
+const DISCOVER_VERB = /\b(scan|scans|scanning|discover|find|search|look(?:ing)? for|monitor|monitoring|watch|track|collect|surface|identify|uncover)\b/i;
+const MARKET_EVENT = /\b(signals?|expansions?|expanding|plants?|facilit(?:y|ies)|factor(?:y|ies)|capacity|funding|raises?|rounds?|investments?|hiring|hires|jobs?|announcements?|launch(?:es)?|openings?|buying triggers?|triggers?|events?|developments?|news)\b/i;
+const NEW_MARKER = /\b(new|recent|latest|upcoming|this (?:week|month|quarter)|last \d+ days|past \d+ days|one[- ]time|run it once|once only)\b/i;
+const HISTORICAL = /\b(existing|recorded|already (?:found|recorded|have)|(?:we|you|lisa) (?:found|recorded|collected)|so far|previous|prior|last scan|earlier scan|past scans?|my signals|our signals|the signals (?:we|you)|scan results|results of (?:the|my|our))\b/i;
+const ANALYSE = /\b(analy[sz]e|explain|evaluate|assess|summari[sz]e|review|interpret)\b/i;
+
+/**
+ * FALLBACK ONLY (2026-12-07): used when Chat Brain could not read the message (workforce/route.ts
+ * fallbackDecision). The primary decision is made from the understood meaning.
+ *
+ * The LISA mode for a typed message. `panelMode` is the Signals-page chip; an explicit Watch chip
+ * is always kept. Discovery wording wins over a Brief/Ask/Analyze chip or an addressed message,
+ * because answering a request to find new events from old ones is the failure above.
+ */
+export function lisaModeForMessage(message: string, panelMode: LisaMode | null = null): LisaMode {
+  const m = String(message ?? "");
+  if (panelMode === "watch") return "watch";
+  if (/\b(monitor|watch)\b[^.?!]*\bplan\b|\bcreate a monitoring\b/i.test(m)) return "watch";
+  // "Prepare / run / set up a (one-time) scan / monitoring plan" asks for discovery without naming an event.
+  const setUp = /\b(prepare|create|set up|draft|run|start|schedule|plan)\b[^.?!]*\b(scan|monitoring|watch ?list)\b/i.test(m);
+  const discovery = (DISCOVER_VERB.test(m) && MARKET_EVENT.test(m)) || setUp;
+  const historical = HISTORICAL.test(m);
+  // "Analyse the signals we found in the last scan" — historical, even though it names events.
+  if (discovery && (!historical || NEW_MARKER.test(m))) return "watch";
+  if (panelMode) return panelMode;
+  return ANALYSE.test(m) ? "analyze" : /\bbrief\b/i.test(m) ? "brief" : "ask";
+}
+
+
 /** A canonical signal row as LISA reads it (signal_events). */
 export interface LisaSignalRow {
   id: string;

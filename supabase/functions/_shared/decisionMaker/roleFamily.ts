@@ -10,6 +10,9 @@
 
 export type DecisionMakerRoleFamily =
   | "founder"
+  /** The top executive (CEO, Managing Director, Managing Partner). NOT a founder: a title says
+   *  who runs the company now, never who founded it (ATLAS first real batch, 2026-12-04). */
+  | "chief_executive"
   | "executive_revenue"
   | "sales_leadership"
   | "growth_leadership"
@@ -57,7 +60,7 @@ const FAMILY_RULES: Array<{
   re: RegExp;
 }> = [
   { family: "founder", seniority: "founder", re: /\b(co[\s-]?founder|founder|founding partner|owner|proprietor)\b/ },
-  { family: "founder", seniority: "c_level", re: /\b(ceo|chief executive officer|chief executive|managing director|managing partner)\b/ },
+  { family: "chief_executive", seniority: "c_level", re: /\b(ceo|chief executive officer|chief executive|managing director|managing partner)\b/ },
   { family: "executive_revenue", seniority: "c_level", re: /\b(cro|chief revenue officer|chief commercial officer|cco|chief sales officer|chief growth officer)\b/ },
   { family: "revenue_operations", seniority: "unknown", re: /\b(revenue operations|revops|rev ops)\b/ },
   { family: "sales_operations", seniority: "unknown", re: /\b(sales operations|salesops|sales ops)\b/ },
@@ -101,7 +104,7 @@ export function classifyDecisionMakerRole(title: unknown): RoleClassification {
   for (const rule of FAMILY_RULES) {
     if (!rule.re.test(t)) continue;
 
-    const isSeniorByConstruction = rule.family === "founder" || rule.family === "executive_revenue";
+    const isSeniorByConstruction = rule.family === "founder" || rule.family === "chief_executive" || rule.family === "executive_revenue";
     if (!isSeniorByConstruction && !LEADERSHIP_RE.test(t)) {
       // e.g. "Sales Operations Manager" — functional but not leadership.
       continue;
@@ -121,6 +124,7 @@ export function classifyDecisionMakerRole(title: unknown): RoleClassification {
 /** Families we are willing to approach. `other` is never a target. */
 export const TARGET_ROLE_FAMILIES: readonly DecisionMakerRoleFamily[] = [
   "founder",
+  "chief_executive",
   "executive_revenue",
   "sales_leadership",
   "growth_leadership",

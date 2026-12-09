@@ -13,6 +13,7 @@ import PostLeadActionsCard, { type PostLeadActionsCardPayload } from './bubbles/
 import WorkflowConfirmationCard from './bubbles/WorkflowConfirmationCard';
 import ResumeRunCard from './bubbles/ResumeRunCard';
 import BetaAccessCard from './bubbles/BetaAccessCard';
+import VerifyLeadsPanel from '@/components/discovery/VerifyLeadsPanel';
 import InterpretationPill from './bubbles/InterpretationPill';
 import SafetyChip from './bubbles/SafetyChip';
 import OrionEvidencePanel from './bubbles/OrionEvidencePanel';
@@ -22,7 +23,12 @@ import AgentAvatar from './agents/AgentAvatar';
 import AgentTypingIndicator from './AgentTypingIndicator';
 import EmptyState from './EmptyState';
 import { dispatchChatAction } from '@/lib/chatActions';
+import WorkforceMissionCard, { isWorkforceMission } from './plan/WorkforceMissionCard';
 import { startedCardIds, cardStartOutcomes } from '@/lib/chat/startedCards';
+import type { VerifySelection } from '@/lib/leadVerification';
+
+/** pilot-chat's `lead_verification` reply metadata: the existing leads ATLAS offers to verify. */
+type LeadVerificationMeta = { selection?: VerifySelection };
 
 /** The person's own message: a refined neutral bubble, right-aligned. */
 const USER_BUBBLE =
@@ -332,6 +338,15 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 {/* Pilot's "no credits yet" reply to a paid Start (private beta): file the
                     request here, then show where it stands. */}
                 {meta && meta.credits_required === true && <BetaAccessCard />}
+                {/* "@ATLAS verify the companies from my previous discovery": the plan card, never a new search. */}
+                {meta && meta.type === 'lead_verification' && (meta.lead_verification as LeadVerificationMeta | undefined)?.selection && (
+                  <VerifyLeadsPanel selection={(meta.lead_verification as Required<LeadVerificationMeta>).selection} title="Verify the companies from your previous discovery" />
+                )}
+                {/* One request, several agents: the mission with its dependencies, approvals and blockers. */}
+                {meta && meta.type === 'workforce_mission' && isWorkforceMission(meta.workforce_mission) && (
+                  <WorkforceMissionCard mission={meta.workforce_mission}
+                    onResume={() => window.dispatchEvent(new CustomEvent('chat:send', { detail: 'Resume the previous incomplete mission.' }))} />
+                )}
                 {meta && meta.type === 'workflow_confirmation' && meta.workflow_confirmation && (
                   <div className="mt-2">
                     <WorkflowConfirmationCard

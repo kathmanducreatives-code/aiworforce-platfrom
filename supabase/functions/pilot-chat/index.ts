@@ -63,6 +63,12 @@ import {
 import { buildMissionPreview } from "../_shared/missionPreview.ts";
 import { buildMissionConfirmation } from "../_shared/missionConfirmationCard.ts";
 import { isLeadMissionV1 } from "../_shared/leadMission.ts";
+import { decideWorkforce, fallbackDecision, referenceOrigin, type ReferenceOrigin, type WorkforceDecision } from "../_shared/workforce/route.ts";
+import { resolveLeadReference } from "../_shared/workforce/leadReferences.ts";
+import { ROUTING_TRACE_VERSION, surfaceFor, traceDecision, traceFlags, traceRequest, type RoutingTrace } from "../_shared/workforce/routingTrace.ts";
+import { readDirectives } from "../_shared/workforce/directives.ts";
+import { createMission, deriveMission, renderMission, WORKFORCE_MISSION_VERSION, type WorkforceMission } from "../_shared/workforce/mission.ts";
+import { loadMissionFacts } from "../_shared/workforce/missionFacts.ts";
 import { assessRequestFeasibility } from "../_shared/requestFeasibility.ts";
 import {
   asksForUnsafeAction, UNSAFE_REQUEST_REPLY,
@@ -156,7 +162,7 @@ import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan } from "../
 import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
 import { lisaPlanReadiness } from "../_shared/lisa/fixtureMode.ts";
 import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb, type WorkforceIntelligence } from "../_shared/workforceIntelligence.ts";
-import { normalizeAgent, routeSpecialist, type SpecialistRoute } from "../_shared/workforceRouting.ts";
+import { addressedAgent, normalizeAgent } from "../_shared/workforceRouting.ts";
 import { assessQualification, atlasPlanningPrompt, focusSignal, lyraContentPrompt, planningHandoff, renderAssessment, specialistHeader } from "../_shared/specialistTurns.ts";
 import { atlasView as atlasBrainView, lyraView as lyraBrainView } from "../_shared/companyBrainAgentViews.ts";
 import type { CanonicalSignalRow } from "../_shared/signalHandoff.ts";
@@ -2205,7 +2211,13 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
    * snapshot taken at declaration time would record nulls for every reply the
    * block produces.
    */
+  // What each stage of this turn decided (understanding → workforce → router → surface). Set once
+  // understanding has run; carried on every reply built from replyMeta, and logged once.
+  let routingTrace: RoutingTrace | null = null;
   const replyMeta = () => ({
+    ...(routingTrace ? { routing_trace: { ...routingTrace,
+      router: brainRoute ? { objective: brainRoute.objective ?? null, route: brainRoute.kind ?? null } : routingTrace.router,
+      surface: routingTrace.surface ?? (brainRoute ? `objective_router:${brainRoute.kind}` : null) } } : {}),
     classifier_source: "chat_brain",
     objective: brainRoute?.objective ?? null,
     route: brainRoute?.kind ?? null,
@@ -2241,6 +2253,9 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       message: saved,
     });
   }
+
+  // (Verification of existing companies is chosen AFTER understanding: see ONE WORKFORCE below.)
+
 
   // ══ AN APPROVED START DOES NOT ASK THE MODEL ANYTHING ═════════════════════
   //
@@ -2388,38 +2403,49 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     const loadIntel = () => (intelMemo ??= loadWorkforceIntelligence(admin as unknown as IntelDb, workspaceId, {
       size: chatBrain.shared ? atlasBrainView(chatBrain.shared).company_size : null,
     }).catch(() => ({ signals: [], scans: null, plans: null, has_fixtures: false })));
+    /** The same read plus ATLAS's recorded discovery batches — only for turns that act on existing companies. */
+    let intelLeadsMemo: Promise<WorkforceIntelligence> | null = null;
+    const loadIntelWithLeads = () => (intelLeadsMemo ??= loadWorkforceIntelligence(admin as unknown as IntelDb, workspaceId, {
+      size: chatBrain.shared ? atlasBrainView(chatBrain.shared).company_size : null, leads: true,
+    }).catch(() => ({ signals: [], scans: null, plans: null, has_fixtures: false, lead_batches: null })));
     /** ORION reads the SAME recorded intelligence as LISA, independently of the conversation (not for small talk). */
     const orionSharedIntel = (task: string) => task === "simple_chat" ? Promise.resolve(null) : loadIntel().then((i) =>
       i.signals.length || (i.scans && i.scans.length) || (i.plans && i.plans.length) ? renderWorkforceIntelligence(i) : null);
-    const mayAddress = !actionSource && !isPreConfirmed &&
-      (!!normalizeAgent(requestedAgent) || /@?\b(lisa|atlas|lyra)\b|qualif|content (topic|idea|angle)|post (idea|topic)|topics? for/i.test(message));
-    const specialist: SpecialistRoute | null = mayAddress
-      ? routeSpecialist({ requested: requestedAgent, message, recordedCompanies: (await loadIntel()).signals.map((x) => x.company ?? "") })
-      : null;
-    const specialistMeta = (agent: string, extra: Record<string, unknown> = {}) => ({
-      agent, route: specialist?.reason ?? "panel", mode: "planning_only", executed: false, ...extra,
+    let pendingMission: WorkforceMission | null = null;
+    let lisaFollowupAnalysis = false;
+    let lisaFallbackWatch = false;
+    // ══ ONE WORKFORCE: UNDERSTAND FIRST, THEN CHOOSE THE AGENT (2026-12-07) ══════════════════
+    //
+    // Before this, an @mention or a keyword sent the message into a LISA, ATLAS or LYRA prose turn
+    // that RETURNED before Chat Brain read it (the root cause of "find new events" being answered
+    // as an analysis of old ones, and of every cross-agent request reaching one agent). Now:
+    //   1. who was addressed (selected agent, @mention, the Signals panel) — a HINT only;
+    //   2. Chat Brain reads the message, with that hint (understandRequest);
+    //   3. workforce/route.ts decides the agent, the capability, or a multi-agent MISSION;
+    //   4. the agent's existing workflow serves it, with its own approval gate.
+    // Deterministic text rules remain only for approval/spend/plan controls (directives.ts) and as
+    // a labelled fallback when understanding itself fails.
+    const addressed = (!actionSource && !isPreConfirmed) ? addressedAgent(requestedAgent, message) : null;
+    const panelMode = actionSource === "signals_lisa"
+      ? parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode) : null;
+    const directives = readDirectives(message);
+    const routeCtx = { addressed, panelMode, directives };
+    let workforce: WorkforceDecision | null = null;
+    const routeMeta = (agent: string, extra: Record<string, unknown> = {}) => ({
+      agent, route: workforce?.basis === "fallback" ? "fallback" : addressed ? (normalizeAgent(requestedAgent) ? "explicit" : "mention") : panelMode ? "panel" : "understanding",
+      mode: "planning_only", executed: false,
+      workforce: workforce ? { kind: workforce.kind, capability: workforce.capability, basis: workforce.basis, reason: workforce.reason } : null,
+      ...extra,
     });
 
-    // ══ LISA · THE SIGNALS SPECIALIST (Signals page panel, or addressed) ═════════════════════
-    // A panel message carries { department: "lisa", lisa_mode }. Brief / Analyze / Ask are
-    // answered by LISA from the Company Brain (with approved memory) and the SHARED intelligence
-    // (canonical signals with fixture status and every scoring contribution, scan history, plans) —
-    // no understanding call, no provider. Watch continues below as a monitor request, so it is the
-    // same reviewable draft plan with the same role check.
-    const lisaTurn = actionSource === "signals_lisa"
-      ? parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode)
-      : specialist?.agent === "lisa"
-      ? (/\b(monitor|watch)\b[^.?!]*\bplan\b|\bcreate a monitoring\b/i.test(message) ? "watch"
-        : /\b(analy[sz]e|explain|evaluate|assess)\b/i.test(message) ? "analyze" : /\bbrief\b/i.test(message) ? "brief" : "ask")
-      : null;
-    if (lisaTurn && lisaTurn !== "watch") {
+    // ── LISA: analysis of RECORDED signals (no provider) ──────────────────────────────────
+    const answerLisa = async (lisaTurn: "brief" | "analyze" | "ask") => {
       const intel = await loadIntel();
-      const signals = [] as LisaSignalRow[];
       const ai = await generateText({
         onModelCall: fail.modelCalls?.sink,
         budget: fail.modelCalls,
         taskType: "pilot_chat",
-        systemPrompt: lisaSystemPrompt({ mode: lisaTurn, workspaceContext: workspaceContextBlock, signals,
+        systemPrompt: lisaSystemPrompt({ mode: lisaTurn, workspaceContext: workspaceContextBlock, signals: [] as LisaSignalRow[],
           plans: intel.plans === null ? null : intel.plans.map((p) => ({ status: p.status, title: p.title, signal_categories: [] })) as LisaPlanRow[],
           intelligence: intel }),
         messages: [...priorTurns, { role: "user", content: message }],
@@ -2437,19 +2463,15 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         metadata: { ...replyMeta(), department: "lisa", lisa: { mode: lisaTurn, signal_ids: intel.signals.map((r) => r.id),
           fixture_signal_ids: intel.signals.filter((r) => r.is_fixture).map((r) => r.id),
           grounded: !!workspaceContextBlock, plans_available: intel.plans !== null },
-          ...(specialist ? { specialist: specialistMeta("lisa", { mode: lisaTurn }) } : {}),
+          specialist: routeMeta("lisa", { mode: lisaTurn }),
           ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }) },
       }).select("*").single();
       return json({ type: "reply", conversation_id: conversationId, route: "lisa", message: saved });
-    }
+    };
 
-    // ══ ATLAS · QUALIFICATION PLANNING (addressed, or a qualification plan for a recorded company) ══
-    // ATLAS answers as itself from the SAME intelligence and its own Brain contract (atlasView):
-    // a deterministic qualification check (an unknown criterion stays unknown — the company is not
-    // qualified) and the canonical signal → ATLAS handoff (signal id + evidence), PLANNING ONLY.
-    // Sourcing requests keep the existing ATLAS mission flow (preview → Start → ATLAS V5).
-    if (specialist?.agent === "atlas" && !specialist.sourcing) {
-      const intel = await loadIntel();
+    // ── ATLAS: qualification / research PLANNING (signal → ATLAS handoff; nothing bought) ──
+    const answerAtlasPlan = async (executionRequested: boolean) => {
+      const intel = await loadIntelWithLeads();
       const focus = focusSignal(intel, message) ?? (intel.signals.length === 1 ? intel.signals[0] : null);
       const contract = chatBrain.shared ? atlasBrainView(chatBrain.shared) : null;
       const assessment = focus ? assessQualification(focus, contract) : null;
@@ -2461,7 +2483,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       const ai = await generateText({
         onModelCall: fail.modelCalls?.sink, budget: fail.modelCalls, taskType: "pilot_chat",
         systemPrompt: atlasPlanningPrompt({ contract, workspaceContext: workspaceContextBlock, intel, focus, assessment,
-          handoff: handoff && handoff.ok ? handoff.handoff : null, executionRequested: specialist.execution_requested }),
+          handoff: handoff && handoff.ok ? handoff.handoff : null, executionRequested }),
         messages: [...priorTurns, { role: "user", content: message }],
         temperature: 0.3, maxTokens: 1100, functionName: "pilot-chat-atlas-plan", workspaceId,
         workforceTask: "complex_company_qa", terraLimiter: createTerraRunLimiter(),
@@ -2471,18 +2493,19 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       const { data: saved } = await admin.from("messages").insert({
         conversation_id: conversationId, role: "assistant", content, agent_slug: "atlas", model_used: actualModelUsed(),
         metadata: { ...replyMeta(), department: "atlas",
-          specialist: specialistMeta("atlas", { signal_id: focus?.id ?? null, fixture: !!focus?.is_fixture,
-            execution_requested: specialist.execution_requested }),
+          specialist: routeMeta("atlas", { signal_id: focus?.id ?? null, fixture: !!focus?.is_fixture, execution_requested: executionRequested,
+            // LISA's references travel with the turn: every recorded signal ATLAS was shown, by id.
+            signal_ids: intel.signals.filter((s) => !s.is_fixture).map((s) => s.id) }),
           atlas: { mode: "planning_only", executed: false, assessment,
             handoff: handoff && handoff.ok ? handoff.handoff : null,
             handoff_refused: handoff && !handoff.ok ? { reason: handoff.reason, detail: handoff.detail } : null },
           ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }) },
       }).select("*").single();
       return json({ type: "reply", conversation_id: conversationId, route: "atlas_plan", message: saved });
-    }
+    };
 
-    // ══ LYRA · CONTENT IDEAS (addressed, or content topics / ideas) ════════════════════════════
-    if (specialist?.agent === "lyra") {
+    // ── LYRA: content ideas from the shared intelligence ──────────────────────────────────
+    const answerLyraIdeas = async () => {
       const intel = await loadIntel();
       const ai = await generateText({
         onModelCall: fail.modelCalls?.sink, budget: fail.modelCalls, taskType: "pilot_chat",
@@ -2497,15 +2520,136 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         conversation_id: conversationId, role: "assistant",
         content: `${specialistHeader("lyra", intel.has_fixtures)}\n\n${ideasText}`, agent_slug: "lyra", model_used: actualModelUsed(),
         metadata: { ...replyMeta(), department: "lyra",
-          specialist: specialistMeta("lyra", { signal_ids: intel.signals.map((x) => x.id), fixture_signal_ids: intel.signals.filter((x) => x.is_fixture).map((x) => x.id) }),
+          specialist: routeMeta("lyra", { signal_ids: intel.signals.map((x) => x.id), fixture_signal_ids: intel.signals.filter((x) => x.is_fixture).map((x) => x.id) }),
           ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }) },
       }).select("*").single();
       return json({ type: "reply", conversation_id: conversationId, route: "lyra_ideas", message: saved });
-    }
+    };
 
+    // ── ATLAS: verify EXISTING companies (verify_plan card; never a new search) ───────────
+    // EXISTING COMPANIES → NATIVE VERIFICATION. The reference ("the ten from my previous discovery",
+    // "my pending leads", "the companies LISA identified") resolves server-side against the recorded
+    // ATLAS batches (shared workforce intelligence) to ONE canonical selection — never from the
+    // transcript, never by asking the user to paste companies that exist. A switched-off verification
+    // is said as such, with the companies it found: disabled is not missing.
+    const answerAtlasVerify = async (requestedCount: number | null, ref: { origin: ReferenceOrigin; text: string }, enabled: boolean) => {
+      const intel = await loadIntelWithLeads();
+      const wf = { workforce: routeMeta("atlas").workforce };
+      let lisaAccountIds: string[] = [];
+      if (ref.origin === "signals") {
+        const { data: sigRows } = await admin.from("signal_events").select("account_id").eq("workspace_id", workspaceId)
+          .eq("lifecycle_status", "active").order("observed_at", { ascending: false }).limit(200);
+        lisaAccountIds = [...new Set(((sigRows ?? []) as Array<{ account_id: string | null }>).map((r) => r.account_id).filter((x): x is string => !!x))];
+      }
+      const resolved = resolveLeadReference({
+        batches: intel.lead_batches ?? null, origin: ref.origin, requestedCount, referenceText: ref.text,
+        lisaAccountIds, lisaCompanyEvents: intel.signals.filter((x) => !x.is_fixture && x.company).length,
+        conversationPlanId: memory.lead_candidates.find((l) => l.lead_type === "lead_pipeline" && l.plan_id)?.plan_id ?? null,
+      });
+      const resolution = resolved.kind === "batch"
+        ? { kind: "batch", basis: resolved.basis, plan_id: resolved.batch.plan_id, companies: resolved.companies, selection: resolved.selection }
+        : resolved.kind === "ambiguous" ? { kind: "ambiguous", candidates: resolved.candidates.map((b) => ({ plan_id: b.plan_id, companies: b.companies })) }
+        : { kind: "none", reason: resolved.reason };
+      if (resolved.kind === "none") {
+        return await replyAndReturn(resolved.message, { type: "lead_verification_unavailable", lead_reference: resolution, ...wf }, "atlas");
+      }
+      if (resolved.kind === "ambiguous") {
+        return await replyAndReturn(`${resolved.question} Nothing was run or bought.`, { type: "lead_verification_clarification", lead_reference: resolution, ...wf }, "atlas");
+      }
+      const b = resolved.batch;
+      const what = "account_ids" in resolved.selection
+        ? `the ${resolved.companies} compan${resolved.companies === 1 ? "y" : "ies"} LISA identified (saved in your ATLAS discovery from ${b.newest_at?.slice(0, 10) ?? "an earlier date"})`
+        : `your ${resolved.basis === "only_batch" || resolved.basis === "latest" || resolved.basis === "conversation" ? "latest " : ""}discovery (${b.companies} compan${b.companies === 1 ? "y" : "ies"}, ${b.newest_at?.slice(0, 10) ?? "?"}: ${b.verified} verified, ${b.pending} not verified yet)`;
+      const note = resolved.note ? ` ${resolved.note}` : "";
+      if (!enabled) {
+        return await replyAndReturn(
+          `I found ${what}.${note} Native verification is switched off in this environment (LEAD_PIPELINE_VERIFY_ENABLED is not enabled), so I cannot prepare the verification plan here. The companies are saved; nothing was searched, run or bought.`,
+          { type: "lead_verification_disabled", lead_reference: resolution, lead_verification: { selection: resolved.selection, company_count: resolved.companies }, ...wf }, "atlas");
+      }
+      return await replyAndReturn(
+        `I found ${what}.${note} I will not search for new companies${directives.no_purchase ? " or buy new records" : ""}. Below is the verification plan: what is already proven, what is missing, which providers would read it and the worst-case cost. Nothing is bought until you approve it.`,
+        { type: "lead_verification", lead_verification: { selection: resolved.selection, company_count: resolved.companies, discovery_created_at: b.newest_at }, lead_reference: resolution, ...wf },
+        "atlas",
+      );
+    };
+
+    // ORION's brief: ONE implementation (daily-brief), one call site, used by the read route and by a
+    // mission's ORION evaluation alike.
+    const callDailyBrief = () => (routingTrace?.functions.push("daily-brief"), fetch(`${SUPABASE_URL}/functions/v1/daily-brief`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: authHeader, apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify({ workspace_id: workspaceId, conversation_id: conversationId }),
+    }));
+
+    // ── CONTROLS OF EXISTING PLANS AND MISSIONS (never create, never run from chat) ────────
+    const latestMission = async (): Promise<{ mission: WorkforceMission; orion_evaluated_at: string | null; orion_recommendations: number | null } | null> => {
+      const { data } = await admin.from("messages").select("metadata, created_at").eq("conversation_id", conversationId)
+        .eq("role", "assistant").order("created_at", { ascending: false }).limit(40);
+      for (const r of (data ?? []) as Array<{ metadata: { workforce_mission?: WorkforceMission; orion_evaluated_at?: string | null; orion_recommendations?: number | null } | null }>) {
+        const m = r.metadata?.workforce_mission;
+        if (m && m.version === WORKFORCE_MISSION_VERSION && m.workspace_id === workspaceId) {
+          return { mission: m as WorkforceMission, orion_evaluated_at: r.metadata?.orion_evaluated_at ?? null, orion_recommendations: r.metadata?.orion_recommendations ?? null };
+        }
+      }
+      return null;
+    };
+    const postMission = async (mission: WorkforceMission, lead: string, extra: Record<string, unknown> = {}) => {
+      await admin.from("messages").insert({
+        conversation_id: conversationId, role: "assistant", agent_slug: "pilot", model_used: actualModelUsed(),
+        content: `${lead}\n\n${renderMission(mission)}`,
+        metadata: { ...replyMeta(), type: "workforce_mission", workforce_mission: mission, specialist: routeMeta("orion"), ...extra },
+      });
+    };
+    const answerControl = async (control: "run_once" | "stop" | "resume") => {
+      if (control === "resume") {
+        const found = await latestMission();
+        if (!found) return await replyAndReturn("There is no earlier mission in this conversation to resume. Tell me what you want found, checked or recommended and I will plan it.", { followup: "no_mission", specialist: routeMeta("orion") });
+        const intel = await loadIntel();
+        let facts = await loadMissionFacts(admin as never, found.mission, intel, found);
+        let mission = deriveMission(found.mission, facts);
+        let evaluated: { at: string; n: number } | null = null;
+        const orionReady = mission.tasks.some((t) => t.agent === "orion" && t.status === "ready");
+        if (orionReady) {
+          // ORION evaluates with the SAME brief engine as the dashboard (daily-brief): evidence-backed,
+          // ranked with the Company Brain, unverified ATLAS facts labelled as such.
+          try {
+            const r = await callDailyBrief();
+            if (r.ok) {
+              const b = await r.json().catch(() => null) as { brief?: { recommendations?: unknown }; message?: { metadata?: { brief?: { recommendations?: unknown } } } } | null;
+              const recs = b?.brief?.recommendations ?? b?.message?.metadata?.brief?.recommendations;
+              evaluated = { at: new Date().toISOString(), n: Array.isArray(recs) ? recs.length : 0 };
+              facts = { ...facts, orion: { evaluated_at: evaluated.at, recommendations: evaluated.n } };
+              mission = deriveMission(found.mission, facts);
+            }
+          } catch { /* the card still shows ORION as ready */ }
+        }
+        await postMission(mission, "Resuming the mission from what each agent has recorded. Completed steps are not repeated.",
+          evaluated ? { orion_evaluated_at: evaluated.at, orion_recommendations: evaluated.n } : found.orion_evaluated_at ? { orion_evaluated_at: found.orion_evaluated_at, orion_recommendations: found.orion_recommendations } : {});
+        const { data: saved } = await admin.from("messages").select("*").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        return json({ type: "reply", conversation_id: conversationId, route: "workforce_mission", message: saved });
+      }
+      const { data: plans } = await admin.from("monitoring_plans").select("id, title, status, frequency")
+        .eq("workspace_id", workspaceId).in("status", control === "stop" ? ["approved", "active"] : ["draft", "approved", "active"])
+        .order("created_at", { ascending: false }).limit(3);
+      const p = ((plans ?? []) as Array<{ id: string; title: string; status: string; frequency: string }>)[0];
+      const meta = { followup: `plan_control_${control}`, monitoring_plan: p ? { id: p.id, status: p.status } : null, specialist: routeMeta("lisa") };
+      const say = async (content: string) => {
+        const { data: saved } = await admin.from("messages").insert({ conversation_id: conversationId, role: "assistant", content, agent_slug: "lisa",
+          model_used: actualModelUsed(), metadata: { ...replyMeta(), ...meta } }).select("*").single();
+        return json({ type: "reply", conversation_id: conversationId, route: "plan_control", message: saved });
+      };
+      if (!p) return await say(control === "stop" ? "No monitoring plan is approved or active, so nothing is running. Nothing was changed." : "There is no monitoring plan to run yet. Ask me to prepare a scan and I will save a draft for you to approve.");
+      if (control === "stop") return await say(`“${p.title}” is ${p.status}. To stop it, press **Pause** on the Signals page → Monitoring plans; that is the role-checked control. I do not change plans from chat. Nothing else was changed.`);
+      if (p.status === "draft") return await say(`“${p.title}” is still a draft. Approve it on the Signals page → Monitoring plans, then press **Run once**. I do not start paid scans from chat.`);
+      return await say(`“${p.title}” is ${p.status}. Press **Run once** on the Signals page → Monitoring plans to run it once (the paid step, capped per run). I do not start paid scans from chat; once it has run, ask me to analyse the new signals.`);
+    };
+
+    const understandingModels: string[] = [];
     const understood = await understandRequest(message, {
       workspaceContext: workspaceContextBlock,
       conversation: priorTurns,
+      addressedAgent: addressed ?? (panelMode ? "lisa" : null),
+      onRoute: (r) => { understandingModels.push(r.model); },
       log: (m, meta) => console.log(`[pilot-chat][chat-brain] ${m}`, meta ?? ""),
     }, {
       readEnv: readEnvSafe,
@@ -2515,9 +2659,82 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       onModelCall: fail.modelCalls?.sink,
     });
 
-    if (understood.ok && lisaTurn === "watch" && !understood.request.parts.some((p) => p.objective === "monitor")) {
-      // LISA Watch: whatever the wording, this is a request to watch — a monitoring draft.
-      understood.request = asMonitorRequest(understood.request);
+    // Approval-bound and agent-addressed turns only: an ordinary unaddressed message keeps the router.
+    const consider = !actionSource || actionSource === "signals_lisa";
+    if (consider && !isPreConfirmed) {
+      workforce = understood.ok
+        ? decideWorkforce(understood.request, routeCtx)
+        : (addressed || panelMode || directives.control ? fallbackDecision(message, routeCtx) : null);
+      if (workforce) console.log("[pilot-chat][workforce]", { kind: workforce.kind, agent: workforce.agent, capability: workforce.capability, basis: workforce.basis });
+    }
+    const verifyEnabled = Deno.env.get("LEAD_PIPELINE_VERIFY_ENABLED") === "enabled";
+    routingTrace = {
+      version: ROUTING_TRACE_VERSION,
+      understanding: { ok: understood.ok, reason: understood.ok ? null : understood.reason, repaired: understood.ok ? understood.repaired : false,
+        repairs: understood.ok ? understood.repairs.length : 0, models: understandingModels,
+        completeness: understood.ok && understood.completeness ? { checked: understood.completeness.checked, asks: understood.completeness.asks.map((a) => a.kind),
+          repair_sent: understood.completeness.repair_sent, repair_result: understood.completeness.repair_result, remaining: understood.completeness.remaining.length } : null },
+      request: understood.ok ? traceRequest(understood.request) : null,
+      addressed: addressed ?? null, panel_mode: panelMode ?? null, directives,
+      workforce: traceDecision(workforce),
+      router: null,
+      surface: surfaceFor(workforce, verifyEnabled),
+      functions: [],
+      fallback: workforce?.basis === "fallback" ? `understanding ${understood.ok ? "ok" : understood.reason}: ${workforce.reason}`
+        : !understood.ok ? `understanding ${understood.reason}: clarification or router` : null,
+      flags: traceFlags(readEnvSafe),
+    };
+    console.log("[pilot-chat][trace]", JSON.stringify(routingTrace));
+    switch (workforce?.kind) {
+      case "plan_control": return await answerControl(workforce.control);
+      case "lisa_analysis": return await answerLisa(workforce.mode);
+      case "atlas_plan": return await answerAtlasPlan(workforce.execution_requested);
+      case "atlas_verify": {
+        // The reference is read from Chat Brain's structure (its reference values are the user's own words).
+        const refParts = understood.ok ? understood.request.parts.filter((p) => p.objective === "research" || (p.subject.references ?? []).length) : [];
+        const origin = refParts.length ? referenceOrigin(refParts[0]) : null;
+        const text = understood.ok ? refParts.flatMap((p) => (p.subject.references ?? []).map((r) => r.value ?? "")).join(" ") || message : message;
+        return await answerAtlasVerify(workforce.requested_count, { origin, text }, verifyEnabled);
+      }
+      case "lyra_ideas": return await answerLyraIdeas();
+      case "lisa_discovery":
+        // LISA's discovery IS the monitoring plan draft (approve → Run once). The monitor route
+        // below saves it; only LISA's parts are planned.
+        if (understood.ok) {
+          const keep = new Set(workforce.part_ids);
+          const lisaParts = understood.request.parts.filter((p) => !keep.size || keep.has(p.id));
+          understood.request = asMonitorRequest({ ...understood.request, parts: lisaParts.length ? lisaParts : understood.request.parts });
+          lisaFollowupAnalysis = workforce.followup_analysis;
+        } else {
+          lisaFallbackWatch = true;
+        }
+        break;
+      case "mission": {
+        if (!understood.ok) break;
+        const mission = createMission({ mission_id: crypto.randomUUID(), workspace_id: workspaceId, conversation_id: conversationId,
+          created_at: new Date().toISOString(), request: understood.request, tasks: workforce.tasks, addressed, directives,
+          brain_fingerprint: (chatBrain.row as { updated_at?: string } | null)?.updated_at ?? null });
+        const first = workforce.first;
+        const firstParts = understood.request.parts.filter((p) => first.part_ids.includes(p.id));
+        if (first.capability === "market_event_discovery") {
+          // LISA's step is the monitoring draft; the mission card is posted with it (replyMonitor).
+          pendingMission = mission;
+          understood.request = asMonitorRequest({ ...understood.request, parts: firstParts });
+        } else if (first.capability === "company_discovery") {
+          // ATLAS's step is its existing discovery preview (Start = the paid step).
+          await postMission(mission, "This needs more than one agent, so I planned it as a mission. ATLAS starts; its preview card follows.");
+          understood.request = { ...understood.request, parts: firstParts, objective: firstParts[0]?.objective ?? understood.request.objective };
+        } else {
+          await postMission(mission, "This needs more than one agent, so I planned it as a mission.");
+          const { data: saved } = await admin.from("messages").select("*").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+          return json({ type: "reply", conversation_id: conversationId, route: "workforce_mission", message: saved });
+        }
+        break;
+      }
+    }
+    if (lisaFallbackWatch) {
+      // Understanding failed and LISA was asked to find new events: nothing can be planned safely.
+      return await replyAndReturn("I could not read that request reliably just now, so I have not prepared a scan. Try again in a moment, or use the Watch chip on the Signals page.", { followup: "lisa_unreadable", specialist: routeMeta("lisa") });
     }
     if (understood.ok) {
       // ══ A SIGNAL THE USER IS LOOKING AT ══════════════════════════════════
@@ -2941,17 +3158,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         // answer that costs nothing.
         if (plan.target === "brief") {
           try {
-            const briefResp = await fetch(`${SUPABASE_URL}/functions/v1/daily-brief`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: authHeader,
-                apikey: SUPABASE_ANON_KEY,
-              },
-              body: JSON.stringify({
-                workspace_id: workspaceId, conversation_id: conversationId,
-              }),
-            });
+            const briefResp = await callDailyBrief();
             if (briefResp.ok) {
               const briefBody = await briefResp.json();
               return json({
@@ -3053,6 +3260,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         // provider is called. Approval and activation happen on the Signals page through
         // monitoring_plan_decide, by an owner, admin or editor.
         const replyMonitor = async (content: string, meta: Record<string, unknown>) => {
+          if (pendingMission) {
+            // A mission whose first step is LISA's: the coordinating card, then LISA's plan.
+            await postMission(pendingMission, "This needs more than one agent, so I planned it as a mission. LISA starts: her scan plan follows.");
+          }
           const { data: saved } = await admin.from("messages").insert({
             conversation_id: conversationId, role: "assistant", content, agent_slug: "lisa",
             metadata: { chat_brain: { route: "monitor", reason: brainRoute?.reason ?? null }, ...meta },
@@ -3105,8 +3316,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             `${renderMonitoringPlan(p).replace(/^Draft monitoring plan saved — nothing is running\./, "Here is the monitoring plan I would set up — it could not be saved because monitoring plans are not enabled on this project yet. Nothing is running.")}`,
             { monitoring_plan: { status: "unsaved", plan: p } });
         }
-        return await replyMonitor(renderMonitoringPlan(p),
-          { monitoring_plan: { status: "draft", id: (row as { id: string }).id, plan: p } });
+        // Discovery AND analysis asked together: the scan is prepared first; the analysis needs its evidence.
+        const thenAnalyse = lisaFollowupAnalysis;
+        return await replyMonitor(renderMonitoringPlan(p) + (thenAnalyse
+          ? "\n\nYou also asked me to explain each event as a buying opportunity, with sources. I will do that from the scan's evidence once you approve this plan and press **Run once** on the Signals page — then ask me to analyse the new signals. I have not analysed anything yet, because nothing new has been collected."
+          : ""),
+          { monitoring_plan: { status: "draft", id: (row as { id: string }).id, plan: p }, ...(thenAnalyse ? { followup: "analyze_after_run" } : {}) });
       }
       // The held-evidence reuse moved INTO the lead route, below — see there.
 

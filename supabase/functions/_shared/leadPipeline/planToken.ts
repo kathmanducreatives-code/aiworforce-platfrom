@@ -52,6 +52,20 @@ export interface PlanTokenPayload {
   query: string;
   requestedCount: number | null;
   replay: PlanReplay;
+  /**
+   * VERIFY EXISTING LEADS (verifyService.ts): what a verify_run may do — the exact leads, the
+   * criteria version, every per-lead step and both spending caps. Covered by the MAC like the
+   * rest of the payload; `planHash` is the hash of exactly these fields.
+   */
+  verify?: VerifyBinding;
+}
+
+export interface VerifyBinding {
+  leadIds: string[];
+  discoveryPlanId: string | null;
+  criteriaHash: string;
+  steps: { leadId: string; record: string; website: string }[];
+  caps: { apifyUsd: number; modelUsd: number };
 }
 
 export interface PlanSigner {

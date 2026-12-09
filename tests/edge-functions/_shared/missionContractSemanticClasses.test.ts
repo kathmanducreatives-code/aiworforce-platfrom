@@ -221,3 +221,14 @@ Deno.test("a run instruction is reclassified only when it says nothing about com
   for (const s of ["Planning only", "Planning only.", "plan only", "Do not execute it yet", "don't run anything", "no execution", "Prepare the discovery plan first", "not executed yet"]) assert(executionInstructionOnly(s), s);
   for (const s of ["Do not include public companies", "not crypto", "do not contact retailers", "only planning companies", "no start-ups", "planning software companies"]) assertFalse(executionInstructionOnly(s), s);
 });
+
+Deno.test("a bare Brain noun ('Company Brain') is a reference only when the request links it (hosted acceptance 2026-12-03)", () => {
+  const linked = "Find 5 US manufacturing companies matching our Company Brain, with 10–200 employees.";
+  for (const s of ["Company Brain", "our Company Brain", "Company Brain."]) assert(brainReferenceOnly(s, linked), s);
+  assert(brainReferenceOnly("ICP", "Find 5 companies that fit our ICP."));
+  assertFalse(brainReferenceOnly("Company Brain"), "without the request, only the whole linked phrase counts");
+  assertFalse(brainReferenceOnly("Company Brain", "Find 5 manufacturers with a Company Brain."), "not linked in the request");
+  assertFalse(brainReferenceOnly("ICP", linked), "a noun the request's reference does not contain");
+  assertFalse(brainReferenceOnly("Company Brain owned by founders", linked), "any other word keeps it blocking");
+  assert(brainReferenceOnly("matching our Company Brain"), "the whole phrase, unchanged");
+});

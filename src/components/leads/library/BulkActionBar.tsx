@@ -1,5 +1,9 @@
 import { Button } from "@/components/ui/button";
-import { X, Download, Archive, Tag, ListPlus, CheckCircle2 } from "lucide-react";
+import { X, Download, Archive, Tag, ListPlus, CheckCircle2, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { VerifyLeadsPanel } from "@/components/discovery/VerifyLeadsPanel";
+import { VERIFY_MAX_COMPANIES } from "@/lib/leadVerification";
 import { downloadCsv, leadsToCsv, type LeadRow } from "@/lib/leadLibrary/types";
 import { loadLocalAug, saveLocalAug } from "@/hooks/leadLibrary/useLeadLibrary";
 import { toast } from "sonner";
@@ -15,6 +19,7 @@ export function BulkActionBar({
   workspaceId: string;
 }) {
   const qc = useQueryClient();
+  const [verifyIds, setVerifyIds] = useState<string[] | null>(null);
   if (selectedRows.length === 0) return null;
 
   const ineligible = selectedRows.filter((r) => !r.strongestSource || !r.selectedRecipient?.verified).length;
@@ -95,6 +100,9 @@ export function BulkActionBar({
           <span className="text-muted-foreground">· {ineligible} not ready</span>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" disabled={selectedRows.length > VERIFY_MAX_COMPANIES}
+            title={selectedRows.length > VERIFY_MAX_COMPANIES ? `Select at most ${VERIFY_MAX_COMPANIES} companies to verify` : "Plan a verification of the selected companies (nothing is bought until you approve)"}
+            onClick={() => setVerifyIds(selectedRows.map((r) => r.id))} data-testid="bulk-verify"><ShieldCheck className="h-3 w-3 mr-1" />Verify</Button>
           <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={addToList}><ListPlus className="h-3 w-3 mr-1" />Add to list</Button>
           <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={addTag}><Tag className="h-3 w-3 mr-1" />Add tag</Button>
           <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={markContacted}><CheckCircle2 className="h-3 w-3 mr-1" />Mark contacted</Button>
@@ -103,6 +111,12 @@ export function BulkActionBar({
           <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={onClear}><X className="h-3 w-3" /></Button>
         </div>
       </div>
+      <Dialog open={!!verifyIds} onOpenChange={(o) => { if (!o) setVerifyIds(null); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Verify {verifyIds?.length ?? 0} selected compan{verifyIds?.length === 1 ? "y" : "ies"}</DialogTitle></DialogHeader>
+          {verifyIds && <VerifyLeadsPanel selection={{ account_ids: verifyIds }} title="ATLAS verification plan" />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

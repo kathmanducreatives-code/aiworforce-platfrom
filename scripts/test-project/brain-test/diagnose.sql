@@ -52,3 +52,34 @@ select b.workspace_id, b.profile->'signal_preferences' as signal_preferences fro
 \echo
 \echo == SIGNALS: scheduled jobs in this database (must not call a hosted project)
 select jobname, schedule, left(command, 120) as command from cron.job order by 1;
+\echo
+\echo == WORKFORCE ROUTING: the latest assistant turns, stage by stage (routing_trace; structure only, no message text)
+select m.created_at as at, m.agent_slug as agent, m.metadata->>'type' as reply_type,
+       m.metadata #>> '{routing_trace,understanding,ok}' as understood,
+       m.metadata #>  '{routing_trace,understanding,models}' as models,
+       (select string_agg(concat(p->>'id', ':', p->>'objective', ' ', p->>'entity',
+                 case when jsonb_array_length(p->'requirements') > 0 then ' +' || (p->'requirements')::text else '' end,
+                 case when jsonb_array_length(p->'references') > 0 then ' refs' || (p->'references')::text else '' end,
+                 case when jsonb_array_length(p->'depends_on') > 0 then ' <-' || (p->'depends_on')::text else '' end), ' | ')
+          from jsonb_array_elements(coalesce(m.metadata #> '{routing_trace,request,parts}', '[]'::jsonb)) p) as request_parts,
+       concat_ws(' ', m.metadata #>> '{routing_trace,workforce,kind}', m.metadata #>> '{routing_trace,workforce,agent}',
+                 m.metadata #>> '{routing_trace,workforce,capability}', '(' || (m.metadata #>> '{routing_trace,workforce,basis}') || ')') as workforce,
+       m.metadata #>> '{routing_trace,router,route}' as router,
+       m.metadata #>> '{routing_trace,surface}' as surface,
+       m.metadata #>  '{routing_trace,functions}' as functions,
+       m.metadata #>> '{routing_trace,fallback}' as fallback,
+       m.metadata #>  '{routing_trace,flags}' as flags,
+       m.metadata #>  '{routing_trace,understanding,completeness}' as completeness,
+       m.metadata #>  '{lead_reference}' as lead_reference,
+       case when m.metadata ? 'routing_trace' then null else 'NO TRACE (deployed before routing-trace-1)' end as note
+  from public.messages m join public.conversations c on c.id = m.conversation_id
+ where m.role = 'assistant' and c.workspace_id = 'b808bdab-224a-4dff-84e1-35273cd2b2d7'
+ order by m.created_at desc limit 15;
+\echo
+\echo == WORKFORCE: ATLAS discovery batches per workspace (what "my previous discovery" resolves to)
+select l.workspace_id, coalesce(l.plan_id::text, l.raw #>> '{agentory_pipeline,plan_id}') as discovery, count(*) as companies,
+       count(*) filter (where l.raw #>> '{agentory_pipeline,company_verification,verdict}' = 'qualified') as verified,
+       count(*) filter (where coalesce(l.raw #>> '{agentory_pipeline,company_verification,verdict}', '') <> 'qualified') as not_verified,
+       max(l.created_at) as newest
+  from public.lead_candidates l where l.lead_type = 'lead_pipeline'
+ group by 1, 2 order by newest desc limit 10;

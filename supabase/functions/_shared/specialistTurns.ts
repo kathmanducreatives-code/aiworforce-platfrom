@@ -6,7 +6,7 @@
 import type { AtlasBrainContract, LyraBrainView } from "./companyBrainAgentViews.ts";
 import { screenExclusions, type ExclusionRef } from "./atlasExclusionScreen.ts";
 import { buildSignalAtlasHandoff, FIXTURE_RULES, renderSignalBriefs, type CanonicalSignalRow, type HandoffBrainScope, type SignalAtlasHandoffV1, type SignalBrief } from "./signalHandoff.ts";
-import { renderScans, type WorkforceIntelligence } from "./workforceIntelligence.ts";
+import { renderLeadBatches, renderScans, type WorkforceIntelligence } from "./workforceIntelligence.ts";
 
 /** `not_applicable` and `needs_verification` (exclusion screening) are distinct from "met" and "unknown". */
 export type CheckStatus = "met" | "not_met" | "unknown" | "not_applicable" | "needs_verification";
@@ -123,7 +123,11 @@ export function atlasPlanningPrompt(i: {
     `<atlas_brain_contract>${JSON.stringify(i.contract ?? { status: "missing" })}</atlas_brain_contract>`,
     i.workspaceContext ? `<company_brain>\n${i.workspaceContext}\n</company_brain>` : "",
     i.focus ? renderSignalBriefs([i.focus]) : renderSignalBriefs(i.intel.signals),
-    i.assessment ? `<qualification_check>\n${renderAssessment(i.assessment)}\n</qualification_check>` : "No recorded signal names this company, so there is nothing recorded to qualify against. Say so.",
+    renderLeadBatches(i.intel.lead_batches) ? `<recorded_companies>\n${renderLeadBatches(i.intel.lead_batches)}\n</recorded_companies>` : "",
+    i.assessment ? `<qualification_check>\n${renderAssessment(i.assessment)}\n</qualification_check>`
+      : i.intel.lead_batches?.length
+        ? "No recorded signal names a single company here. When the user means the saved companies above, plan their verification by batch (the native verification checks them against the Company Brain; it never searches for new companies), and never ask the user to list them."
+        : "No recorded signal names this company, so there is nothing recorded to qualify against. Say so.",
     i.handoff ? `<planning_handoff mode="${i.handoff.recommended_discovery_action.mode}">${JSON.stringify({ signal: i.handoff.signal, evidence: i.handoff.evidence, verification: i.handoff.verification, icp_relevance: i.handoff.icp_relevance, guardrails: i.handoff.guardrails })}</planning_handoff>` : "",
   ].filter(Boolean).join("\n");
 }

@@ -22,6 +22,7 @@ export function companySizeBand(employeeCount: unknown): CompanySizeBand {
 /** Founder-led companies: the founder IS the buyer. */
 const SMALL_PRIORITY: Record<DecisionMakerRoleFamily, number> = {
   founder: 100,
+  chief_executive: 100,
   executive_revenue: 80,
   sales_leadership: 65,
   growth_leadership: 55,
@@ -38,12 +39,14 @@ const LARGE_PRIORITY: Record<DecisionMakerRoleFamily, number> = {
   revenue_operations: 65,
   sales_operations: 55,
   founder: 40,
+  chief_executive: 40,
   other: 0,
 };
 
 /** Balanced midpoint used when size is genuinely unknown. */
 const UNKNOWN_PRIORITY: Record<DecisionMakerRoleFamily, number> = {
   founder: 85,
+  chief_executive: 85,
   executive_revenue: 90,
   sales_leadership: 75,
   growth_leadership: 65,
