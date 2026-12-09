@@ -156,7 +156,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
   return (
     <aside
       className={cn(
-        'shrink-0 border-r border-white/[0.06] flex flex-col overflow-hidden bg-background/80 backdrop-blur-xl',
+        'ag-conversations shrink-0 border-r border-white/[0.06] flex flex-col overflow-hidden bg-background/80 backdrop-blur-xl',
         wide ? 'w-[300px]' : 'w-[240px]',
       )}
     >

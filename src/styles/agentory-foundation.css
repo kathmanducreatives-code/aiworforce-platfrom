@@ -1,0 +1,152 @@
+/* AGENTORY FOUNDATION — the one palette, scale and set of shared materials (2026-12-09).
+ *
+ * Every page draws from these. Neutral obsidian and graphite carry the app; emerald is reserved for
+ * meaningful actions, active states and restrained ambient light. The dashboard keeps its animated
+ * aurora (premium-dashboard.css); Workforce Chat uses a much quieter, static version for long reading.
+ * Information-dense pages use solid surfaces, not blur.
+ *
+ * Names are new (`--ag-obsidian`, `--ag-primary` …) on purpose: the older sheets give `--ag-text` and
+ * `--ag-surface` different formats at :root (index.css: rgb triplets / rgba; agentory-chat.css: hex),
+ * so the foundation sits beside them and each scope re-points its own tokens here. Migration plan:
+ * docs/design/agentory-design-system.md.
+ */
+:root {
+  /* ── colour ─────────────────────────────────────────────────────────── */
+  --ag-obsidian: #080b0c;        /* page */
+  --ag-graphite: #0d1111;        /* sidebars, docked panels */
+  --ag-elevated: #151a1b;        /* cards, menus, popovers */
+  --ag-elevated-2: #1b2122;      /* a surface on a surface, selected rows */
+  --ag-primary: #1fd6a5;         /* primary emerald: send, active, focus */
+  --ag-mint: #5ff2c8;            /* highlight */
+  --ag-primary-ink: #00180f;     /* text on emerald */
+  --ag-hairline: rgb(255 255 255 / 0.07);
+  --ag-hairline-strong: rgb(255 255 255 / 0.12);
+  --ag-fg: #eef1f0;              /* 17.8:1 on obsidian */
+  --ag-fg-2: #a3aba8;            /* 8.4:1 */
+  --ag-fg-3: #7d8582;            /* 5.2:1 — metadata */
+  --ag-positive: #1fd6a5;
+  --ag-attention: #e2b86b;
+  --ag-negative: #e5867b;
+  --ag-info: #6b9bea;
+  /* ── glass (use sparingly: hero surfaces and the composer, never dense data) ── */
+  --ag-glass-fill-neutral: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.03));
+  --ag-glass-base: rgb(12 15 16 / 0.55);
+  --ag-focus-ring: 0 0 0 3px rgb(31 214 165 / 0.12);
+  /* ── scale ──────────────────────────────────────────────────────────── */
+  --ag-r-sm: 8px;    /* controls, chips' inner parts */
+  --ag-r-md: 12px;   /* inputs, menus, rows */
+  --ag-r-lg: 16px;   /* cards */
+  --ag-r-xl: 20px;   /* the composer, hero cards */
+  --ag-space-1: 4px; --ag-space-2: 8px; --ag-space-3: 12px; --ag-space-4: 16px; --ag-space-6: 24px; --ag-space-8: 32px;
+  /* ── motion ─────────────────────────────────────────────────────────── */
+  --ag-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ag-dur-fast: 140ms;  /* hover, colour */
+  --ag-dur: 200ms;       /* panels */
+  --ag-dur-slow: 240ms;  /* entrances */
+}
+
+/* ── the chat scope re-points its neutral tokens at the foundation ─────── */
+.ag-chat {
+  --ag-bg: var(--ag-obsidian);
+  --ag-sidebar: var(--ag-graphite);
+  --ag-surface: var(--ag-elevated);
+  --ag-composer: var(--ag-elevated);
+  --ag-user: var(--ag-elevated-2);
+  --ag-border: rgb(255 255 255 / 0.09);
+  --ag-border-strong: rgb(255 255 255 / 0.16);
+  --ag-text: var(--ag-fg);
+  --ag-text-2: var(--ag-fg-2);
+  --ag-text-3: var(--ag-fg-3);
+  --ag-accent: var(--ag-primary);
+  --ag-accent-ink: var(--ag-primary-ink);
+  --ag-line: var(--ag-hairline);
+  --background: 195 20% 4%;   /* = obsidian, for components that read the shadcn tokens */
+  --card: 190 9% 9%;          /* = elevated */
+  --popover: 190 9% 9%;
+  --border: 0 0% 100% / 0.09;
+  --ring: 164 75% 48%;
+  --primary: 164 75% 48%;     /* = primary emerald */
+}
+
+/* ── THE COMPOSER: one material, on the dashboard and in the chat ──────── */
+.ag-composer {
+  position: relative;
+  border-radius: var(--ag-r-xl);
+  background: var(--ag-glass-fill-neutral), var(--ag-glass-base);
+  border: 1px solid var(--ag-hairline-strong);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 32px -18px rgb(0 0 0 / 0.7);
+  /* no backdrop blur: in the chat it sits on a plain obsidian page (a blur would only cost frames while the
+     workspace animates in); on the dashboard the glass card around it is the blurred surface */
+  transition: border-color var(--ag-dur-fast) ease, box-shadow var(--ag-dur-fast) ease;
+}
+.ag-composer:focus-within { border-color: rgb(95 242 200 / 0.30); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), var(--ag-focus-ring), 0 12px 32px -18px rgb(0 0 0 / 0.7); }
+/* embedded in a glass card that is itself the surface (the dashboard): no second box */
+.ag-composer--embedded, .ag-composer--embedded:focus-within { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.ag-composer textarea::placeholder { color: var(--ag-fg-3); }
+/* the one solid emerald: send, only when there is something to send */
+.ag-composer [data-testid='composer-send'] { transition: background-color var(--ag-dur-fast) ease, transform 120ms ease, filter var(--ag-dur-fast) ease; }
+.ag-composer [data-testid='composer-send']:not(:disabled) { background: linear-gradient(180deg, var(--ag-mint), var(--ag-primary)); color: var(--ag-primary-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35); }
+.ag-composer [data-testid='composer-send']:not(:disabled):active { transform: scale(0.96); }
+.ag-composer .ag-agent-selector { border-color: var(--ag-hairline-strong); background: rgb(255 255 255 / 0.03); }
+.ag-composer .ag-agent-selector:hover { border-color: rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.05); }
+
+/* ── WORKFORCE CHAT shell: obsidian with a faint, static emerald light at the top ── */
+.ag-chat-shell {
+  background:
+    radial-gradient(ellipse 55% 32% at 50% -6%, rgb(31 214 165 / 0.06), transparent 70%),
+    radial-gradient(ellipse 30% 20% at 62% -4%, rgb(95 242 200 / 0.035), transparent 70%),
+    var(--ag-obsidian);
+  will-change: transform, opacity;
+}
+.ag-chat-header {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-3);
+  height: 52px; padding: 0 var(--ag-space-3); flex-shrink: 0;
+  border-bottom: 1px solid var(--ag-hairline);
+  background: rgb(8 11 12 / 0.6);
+}
+.ag-chat-header__id { display: flex; align-items: baseline; gap: 8px; padding-left: 2px; }
+.ag-chat-header__title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--ag-fg); white-space: nowrap; }
+.ag-chat-header__ws { font-size: 12.5px; color: var(--ag-fg-3); }
+.ag-chat-header__ws::before { content: '/'; margin-right: 8px; color: rgb(255 255 255 / 0.18); }
+.ag-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 32px; width: 32px; border-radius: var(--ag-r-sm);
+  color: var(--ag-fg-2); transition: background-color var(--ag-dur-fast) ease, color var(--ag-dur-fast) ease;
+}
+.ag-icon-btn:hover { background: rgb(255 255 255 / 0.05); color: var(--ag-fg); }
+.ag-icon-btn[aria-expanded='true'] { color: var(--ag-fg); }
+/* the composer sits on the page, not on an opaque band */
+.ag-chat-composer-dock { background: linear-gradient(180deg, transparent, rgb(8 11 12 / 0.85) 40%); }
+
+/* ── conversations: a graphite column on desktop, a drawer on mobile ───── */
+.ag-chat-sidebar {
+  flex-shrink: 0; overflow: hidden; height: 100%;
+  background: var(--ag-graphite);
+  border-right: 1px solid var(--ag-hairline);
+}
+.ag-chat-drawer { background: var(--ag-graphite) !important; border-right: 1px solid var(--ag-hairline) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* inside the column / drawer the list is the column: full height, the graphite surface, no second glass */
+.ag-chat-sidebar .ag-conversations, .ag-chat-drawer .ag-conversations {
+  flex: 1; min-height: 0; background: transparent; border-right: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.ag-conversations input::placeholder { color: var(--ag-fg-3); }
+/* the drawer's own close button sits top-right: the list starts below it */
+.ag-chat-drawer .ag-conversations { padding-top: 40px; }
+/* a light scrim, not a blackout: the chat stays legible behind the drawer */
+.ag-chat-drawer-overlay { background: rgb(0 0 0 / 0.32) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-composer, .ag-composer [data-testid='composer-send'], .ag-icon-btn { transition: none; }
+  .ag-composer [data-testid='composer-send']:not(:disabled):active { transform: none; }
+}
+
+/* ── Company Brain suggestions in an empty chat: hairline-separated rows, generous, quiet hover ── */
+.ag-ideas > li + li { border-top: 1px solid rgb(255 255 255 / 0.05); }
+.ag-idea {
+  display: flex; width: 100%; align-items: center; gap: 14px; padding: 16px 12px; border-radius: var(--ag-r-md); text-align: left;
+  transition: background-color var(--ag-dur-fast) ease;
+}
+.ag-idea:hover { background: rgb(255 255 255 / 0.03); }
+.ag-idea:focus-visible { outline: 2px solid rgb(31 214 165 / 0.6); outline-offset: 2px; }
+.ag-idea__arrow { color: var(--ag-fg-3); transition: color var(--ag-dur-fast) ease, transform var(--ag-dur-fast) var(--ag-ease); }
+.ag-idea:hover .ag-idea__arrow { color: var(--ag-fg); transform: translate(2px, -2px); }
+@media (prefers-reduced-motion: reduce) { .ag-idea, .ag-idea__arrow { transition: none; } .ag-idea:hover .ag-idea__arrow { transform: none; } }

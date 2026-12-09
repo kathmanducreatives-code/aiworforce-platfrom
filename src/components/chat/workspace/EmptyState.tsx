@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, RefreshCw } from 'lucide-react';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
 import { toSavedBrainView } from '@/lib/companyBrainView';
 import { cn } from '@/lib/utils';
+import AgentAvatar from './agents/AgentAvatar';
 
 const CATEGORIES = ['For you', 'Research', 'Signals', 'Outreach', 'Content'] as const;
 type Category = typeof CATEGORIES[number];
@@ -49,7 +50,7 @@ export default function EmptyState({ onPickPrompt }: Props) {
   return (
     <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
       <div className="mx-auto w-full max-w-[760px]">
-        <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Your workforce is ready</div>
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-[var(--ag-primary)]" />Your workforce is ready</div>
         <h2 className="mt-3 text-[clamp(24px,4vw,32px)] font-medium leading-tight tracking-tight text-foreground">What should we move forward?</h2>
         <p className="mt-3 max-w-[560px] text-sm leading-relaxed text-muted-foreground">Start with a direction. Your team can help research, find signals, and turn the right insight into action.</p>
         <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Suggestion categories">
@@ -59,11 +60,13 @@ export default function EmptyState({ onPickPrompt }: Props) {
           <p className="text-xs text-muted-foreground">{loading ? 'Starter ideas · loading company context' : error ? 'Starter ideas · company context unavailable' : industry || persona ? 'Inspired by your Company Brain' : 'A few places to start'}</p>
           {category === 'For you' && <button type="button" onClick={() => { setRound((value) => value + 1); setSelected(''); }} className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"><RefreshCw size={12} />More ideas</button>}
         </div>
-        <ul className="divide-y divide-white/[0.06]">
-          {visible.map((idea) => <li key={idea.title}><button type="button" onClick={() => pick(idea)} className="group flex w-full items-center gap-4 rounded-lg px-3 py-4 text-left transition-colors hover:bg-white/[0.035] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 motion-reduce:transition-none">
-            <div className="min-w-0 flex-1"><span className="block text-[14px] font-medium text-[#F2EFEA]">{idea.title}</span><span className="mt-1 block text-[12px] leading-relaxed text-[#8B8F96]"><span className="text-[#B5B8BD]">{idea.team}</span> · {idea.detail}</span></div>
-            {category === 'For you' && <span className="hidden sm:block shrink-0 text-[11px] text-[#6E7278]">{idea.category}</span>}
-            {selected === idea.title ? <Check size={16} className="shrink-0 text-emerald-400" /> : <ArrowUpRight size={16} className="shrink-0 text-[#6E7278] group-hover:text-[#F2EFEA]" />}
+        <ul className="ag-ideas">
+          {visible.map((idea) => <li key={idea.title}><button type="button" onClick={() => pick(idea)} className="ag-idea group">
+            {/* the specialist who leads it, in the same character art as the dashboard (a hint; routing stays Pilot's) */}
+            <AgentAvatar slug={idea.team.split(' ')[0].toLowerCase()} size="sm" ring={false} />
+            <div className="min-w-0 flex-1"><span className="block text-[14px] font-medium text-[var(--ag-fg)]">{idea.title}</span><span className="mt-1 block text-[12px] leading-relaxed text-[var(--ag-fg-3)]"><span className="text-[var(--ag-fg-2)]">{idea.team}</span> · {idea.detail}</span></div>
+            {category === 'For you' && <span className="hidden sm:block shrink-0 text-[11px] text-[var(--ag-fg-3)]">{idea.category}</span>}
+            {selected === idea.title ? <Check size={16} className="shrink-0 text-[var(--ag-primary)]" /> : <ArrowUpRight size={16} className="ag-idea__arrow shrink-0" />}
           </button></li>)}
         </ul>
         <p className="mt-4 text-xs leading-relaxed text-muted-foreground" role="status">{selected ? 'Added to your message. Adjust the details, then send when ready.' : 'Choose an idea to customize it below. Nothing runs until you send.'}</p>

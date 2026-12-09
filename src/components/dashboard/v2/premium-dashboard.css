@@ -156,18 +156,12 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
 .pd-header__status { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ── B. composer: ONE glass surface — the input, its controls and the suggestion chips all sit directly on it.
-   The shared composer's own inner box is made clear here (dashboard only), so nothing nests. ── */
+   The shared composer is `.ag-composer--embedded` here (agentory-foundation.css): no inner box, so nothing nests;
+   its send button and agent selector come from the same shared material as the chat's. ── */
 .pd-composer { padding: 6px 8px 10px; transition: border-color var(--ag-glass-t) ease, box-shadow var(--ag-glass-t) ease; }
 .pd-composer__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.pd-composer [data-testid='chat-composer'] {
-  border: 0; border-radius: 0; background: transparent; box-shadow: none;
-}
 /* focus lights the whole surface, not a box inside it */
 .pd-composer:focus-within { border-color: rgb(95 242 200 / 0.32); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 0 0 3px rgb(31 214 165 / 0.08), var(--ag-glass-shadow); }
-/* the send button: the page's one solid emerald, only when there is something to send */
-.pd-composer [data-testid='composer-send']:not(:disabled) { background: linear-gradient(180deg, var(--ag-glass-emerald-hi), var(--ag-glass-emerald)); color: #00180f; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35); }
-.pd-composer .ag-agent-selector { border-color: rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.03); }
-.pd-composer .ag-agent-selector:hover { border-color: rgb(255 255 255 / 0.22); }
 /* short chips, separated from the input by a hairline */
 .pd-composer [aria-label='Suggested requests'] { margin: 4px 6px 0; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 0.06); gap: 6px; }
 .pd-composer .ag-suggestion {

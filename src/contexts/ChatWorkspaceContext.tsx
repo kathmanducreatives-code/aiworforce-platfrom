@@ -119,6 +119,11 @@ interface Ctx {
   openHistory: () => void;
   closeHistory: () => void;
   toggleHistory: () => void;
+  /**
+   * True while the history is a column in the layout (desktop) rather than a drawer over the chat
+   * (mobile). A docked sidebar is not a layer: Escape then closes the chat, not the sidebar.
+   */
+  setHistoryDocked: (docked: boolean) => void;
   composerFocused: boolean;
   setComposerFocused: (v: boolean) => void;
 }
@@ -145,6 +150,8 @@ export const ChatWorkspaceProvider = ({ children }: { children: ReactNode }) => 
   // Read by the Escape handler, which is registered once.
   const historyOpenRef = useRef(historyOpen);
   historyOpenRef.current = historyOpen;
+  const historyDockedRef = useRef(false);
+  const setHistoryDocked = useCallback((docked: boolean) => { historyDockedRef.current = docked; }, []);
   const [composerFocused, setComposerFocusedState] = useState(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -221,7 +228,7 @@ export const ChatWorkspaceProvider = ({ children }: { children: ReactNode }) => 
         // the same dispatch; decide once the event has finished dispatching.
         setTimeout(() => {
           if (e.defaultPrevented) return;
-          if (historyOpenRef.current) { setHistoryOpen(false); return; }
+          if (historyOpenRef.current && !historyDockedRef.current) { setHistoryOpen(false); return; }
           setMode((m) => (m === 'closed' ? m : 'closed'));
         }, 0);
       }
@@ -232,7 +239,7 @@ export const ChatWorkspaceProvider = ({ children }: { children: ReactNode }) => 
 
   return (
     <ChatWorkspaceContext.Provider
-      value={{ mode, view, height, pending, workbenchOpen, workbenchClosing, workbenchWidth, selectedOutput, activeConversationId, historyOpen, open, close, toggleFullscreen, setHeight, setView, setPending, openWorkbench, closeWorkbench, setWorkbenchWidth, openHistory, closeHistory, toggleHistory, composerFocused, setComposerFocused }}
+      value={{ mode, view, height, pending, workbenchOpen, workbenchClosing, workbenchWidth, selectedOutput, activeConversationId, historyOpen, open, close, toggleFullscreen, setHeight, setView, setPending, openWorkbench, closeWorkbench, setWorkbenchWidth, openHistory, closeHistory, toggleHistory, setHistoryDocked, composerFocused, setComposerFocused }}
     >
       {children}
     </ChatWorkspaceContext.Provider>

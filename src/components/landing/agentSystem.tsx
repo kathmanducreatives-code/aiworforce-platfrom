@@ -83,7 +83,7 @@ export const AgentPortrait = memo(function AgentPortrait({
   active?: boolean;
   className?: string;
 }) {
-  return <SharedAgentPortrait agentId={employee.id} name={employee.name} size={size} active={active} className={className} />;
+  return <SharedAgentPortrait agentId={employee.id} name={employee.name} size={size} active={active} className={className} cutout={false} />;
 });
 
 /* ────────────────────────────────────────────────────────── AGENT IDENTITY ── */
