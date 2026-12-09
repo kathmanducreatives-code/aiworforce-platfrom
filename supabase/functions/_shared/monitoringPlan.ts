@@ -18,6 +18,7 @@ import type { RadarTargeting } from "./radarScanPlanner.ts";
 import { priceFor } from "./creditPricing.ts";
 import { MAX_SEARCHES_PER_SCAN } from "./signalScanBudget.ts";
 import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap, uniqueTerms } from "./monitorTargetGuard.ts";
+import { windowFromRequest } from "./lisa/window.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
 
 export const MONITORING_PLAN_VERSION = "monitoring-plan-v1" as const;
@@ -57,6 +58,8 @@ export interface ProviderReadiness {
   jobs: boolean;
   /** Fixture replay only (Brain TEST / local): sources are simulated, never real evidence. */
   fixture_mode: boolean;
+  /** V2.2: bounded original-source reading is enabled (LISA_SOURCE_READING_ENABLED). Absent = off. */
+  source_reading?: boolean;
 }
 export function sourcesFor(categories: readonly SignalCategory[], r: ProviderReadiness): PlanSource[] {
   return categories.map((category): PlanSource => {
@@ -78,9 +81,29 @@ export interface MonitoringPlanDraft {
   sources: PlanSource[];
   frequency: "once" | "daily" | "weekly";
   estimated_usage: { scans_per_week: number; max_searches_per_scan: number; credits_per_search: number;
-    max_credits_per_scan: number; max_credits_per_week: number; note: string; fixture_mode?: boolean };
+    max_credits_per_scan: number; max_credits_per_week: number; note: string; fixture_mode?: boolean;
+    /** V2.2: the four units, kept apart. Platform credits are what the workspace is charged. */
+    max_source_reads_per_scan?: number; platform_credits_per_source_read?: number;
+    max_firecrawl_credits_per_scan?: number; max_provider_usd_per_scan?: number; max_model_usd_per_scan?: number };
+  /** V2.2: what the request scoped (absent on plans drafted before V2.2 — they run as before). */
+  scope?: { window_days: number | null; facility_types: string[] | null };
   constraints: { requires_approval: true; provider_calls_before_approval: 0; respects_exclusions: string[];
     evidence_requirements: string[]; execution: string };
+}
+
+/** V2.2 per-scan source-reading bounds (the run enforces them; see lisa/costModel.ts). */
+export const SOURCE_READS_PER_SCAN = 6;
+export const MODEL_USD_PER_SCAN = 0.03;
+/** Firecrawl search with news + web sources at 5 results: 2 credits per source (lisa/costModel.ts). */
+const FIRECRAWL_CREDITS_PER_SEARCH = 4;
+const FIRECRAWL_USD_PER_CREDIT = 0.005;
+
+/** Facility classes the request is about ("manufacturing expansion" → plant). Null = not said. */
+export function facilityTypesFrom(text: string): string[] | null {
+  const out: string[] = [];
+  if (/\b(manufactur\w*|factor(y|ies)|plants?|production)\b/i.test(text)) out.push("plant");
+  if (/\b(distribution (cent(er|re)s?|hubs?)|warehous\w*|fulfil?ment|logistics (hubs?|cent(er|re)s?))\b/i.test(text)) out.push("distribution_center");
+  return out.length ? out : null;
 }
 
 export type PlanRefusal = "not_a_monitor_request" | "no_target" | "target_excluded" | "unresolved_company";
@@ -155,9 +178,17 @@ export function buildMonitoringPlan(input: {
   const scans_per_week = frequency === "daily" ? 7 : 1;
   const searches = Math.min(MAX_SEARCHES_PER_SCAN, signal_categories.length * 3);
   const credits = priceFor("signal_search");
+  // V2.2: bounded original-source reading. Platform credits count searches AND source reads; the
+  // Firecrawl credits, provider USD and model USD are internal estimates shown apart from them.
+  const reads = input.readiness.source_reading ? SOURCE_READS_PER_SCAN : 0, readCredits = priceFor("signal_source_read");
+  const firecrawl = searches * FIRECRAWL_CREDITS_PER_SEARCH + reads * 1;
+  const perScan = searches * credits + reads * readCredits;
   const estimated_usage = {
     scans_per_week, max_searches_per_scan: searches, credits_per_search: credits,
-    max_credits_per_scan: searches * credits, max_credits_per_week: searches * credits * scans_per_week,
+    max_credits_per_scan: perScan, max_credits_per_week: perScan * scans_per_week,
+    max_source_reads_per_scan: reads, platform_credits_per_source_read: readCredits,
+    max_firecrawl_credits_per_scan: firecrawl, max_provider_usd_per_scan: Math.round(firecrawl * FIRECRAWL_USD_PER_CREDIT * 1000) / 1000,
+    max_model_usd_per_scan: reads ? MODEL_USD_PER_SCAN : 0,
     note: input.readiness.fixture_mode
       ? "Upper bound for a REAL provider. In fixture mode runs use synthetic test data and charge 0 credits."
       : "Upper bound from the price table and the scan cap; the workspace's monitoring budget ceiling still applies.",
@@ -176,6 +207,11 @@ export function buildMonitoringPlan(input: {
   };
 
   const said = requestTargeting(part, targeting);
+  // V2.2: the requested window ("within the last 90 days") and facility scope, enforced after extraction.
+  const scope = {
+    window_days: windowFromRequest((part.requirements ?? []).map((r) => r.recency_days), input.message),
+    facility_types: facilityTypesFrom([...(part.requirements ?? []).map((r) => `${r.event ?? ""} ${r.phrase ?? ""}`), input.message].join(" ")),
+  };
   constraints.respects_exclusions = uniqueTerms([...constraints.respects_exclusions, ...said.excluded]);
   const excludedAll = constraints.respects_exclusions;
 
@@ -190,7 +226,7 @@ export function buildMonitoringPlan(input: {
     return { ok: true, plan: {
       version: MONITORING_PLAN_VERSION, kind: "company", title: `Watch ${company.label}`,
       target: { label: company.label, identifier: company.identifier },
-      signal_categories, sources: sourcesFor(signal_categories, input.readiness), frequency, estimated_usage, constraints,
+      signal_categories, sources: sourcesFor(signal_categories, input.readiness), frequency, estimated_usage, constraints, scope,
     } };
   }
   // ICP-wide: the Brain's targeting is the market; industries, regions and size the request states
@@ -209,7 +245,7 @@ export function buildMonitoringPlan(input: {
       qualification: targeting?.qualification ?? { required_evidence: [], reject_if: [], manual_review_if: [] },
       // NEGATIVE criteria, kept apart from the positive target above.
       excluded_industries: excludedAll },
-    signal_categories, sources: sourcesFor(signal_categories, input.readiness), frequency, estimated_usage, constraints,
+    signal_categories, sources: sourcesFor(signal_categories, input.readiness), frequency, estimated_usage, constraints, scope,
   } };
 }
 
@@ -230,7 +266,8 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
     `- Sources: ${p.sources.map((s) => `${categoryLabel(s.category)} → ${s.source}${s.ready ? "" : ` (not available: ${s.why})`}`).join("; ")}`,
     p.estimated_usage.fixture_mode
       ? `- Estimated usage: 0 credits here — fixture mode uses synthetic test data and is never charged (with a real provider: up to ${p.estimated_usage.max_searches_per_scan} searches, ${p.estimated_usage.max_credits_per_scan} credits per scan)`
-      : `- Estimated usage: up to ${p.estimated_usage.max_searches_per_scan} searches (${p.estimated_usage.max_credits_per_scan} credits) per scan${p.frequency === "once" ? "" : `, ${p.estimated_usage.max_credits_per_week} credits per week at most`}`,
+      : `- Estimated usage: up to ${p.estimated_usage.max_searches_per_scan} searches${p.estimated_usage.max_source_reads_per_scan ? ` and ${p.estimated_usage.max_source_reads_per_scan} source reads` : ""} (${p.estimated_usage.max_credits_per_scan} credits) per scan${p.frequency === "once" ? "" : `, ${p.estimated_usage.max_credits_per_week} credits per week at most`}`,
+    ...(p.scope?.window_days ? [`- Time window: announcements from the last ${p.scope.window_days} days (older ones are shown separately)`] : []),
     ...(p.kind === "icp" ? [`- Target: ${p.target.label}`] : [`- Company: ${p.target.label}`]),
     ...(p.constraints.respects_exclusions.length ? [`- Excludes: ${p.constraints.respects_exclusions.join(", ")}`] : []),
     `- Evidence required for every signal: ${p.constraints.evidence_requirements.join(", ")}`,

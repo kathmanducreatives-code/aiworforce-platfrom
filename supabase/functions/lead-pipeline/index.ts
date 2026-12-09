@@ -11,6 +11,9 @@
 // 20261031120000_lead_pipeline_checkpoints.sql. Logic: _shared/leadPipeline/service.ts.
 // Nothing here sends a message or places a call.
 
+import type { LisaHeldForLead } from "../_shared/leadPipeline/lisaHeldEvidence.ts";
+import { evidenceLevel, heldFacts, type CanonicalSignalRow } from "../_shared/signalHandoff.ts";
+import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateUser, defaultAuthDeps } from "../_shared/requestAuth.ts";
@@ -58,7 +61,7 @@ async function persist(admin: SupabaseClient, rows: PipelineRow[], transactional
  * membership check). Two scoped reads, never a join across workspaces.
  */
 async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySelection): Promise<VerifyLead[]> {
-  const cols = "id, account_id, contact_id, status, plan_id, lead_type, raw, created_at";
+  const cols = "id, account_id, contact_id, status, plan_id, lead_type, raw, created_at, signal_id";
   let q = admin.from("lead_candidates").select(cols).eq("workspace_id", ws).eq("lead_type", "lead_pipeline");
   if (sel.kind === "lead_ids") q = q.in("id", sel.ids);
   else if (sel.kind === "account_ids") q = q.in("account_id", sel.ids);
@@ -66,7 +69,7 @@ async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySel
   else q = q.eq("status", "new").eq("raw->agentory_pipeline->statuses->>qualification", "pending");
   const { data, error } = await q.order("created_at", { ascending: false }).limit(sel.kind === "pending_batch" ? 100 : 26);
   if (error) throw new Error(`leads read: ${error.message}`);
-  let rows = (data ?? []) as { id: string; account_id: string | null; contact_id: string | null; status: string; plan_id: string | null; lead_type: string | null; raw: Record<string, unknown> | null }[];
+  let rows = (data ?? []) as { id: string; account_id: string | null; contact_id: string | null; status: string; plan_id: string | null; lead_type: string | null; raw: Record<string, unknown> | null; signal_id?: string | null }[];
   if (sel.kind === "pending_batch") {
     // A bounded batch from ONE discovery (each discovery has its own criteria): the most recent.
     const planOf = (r: typeof rows[number]) => r.plan_id ?? ((r.raw?.agentory_pipeline as { plan_id?: string } | undefined)?.plan_id ?? null);
@@ -79,6 +82,7 @@ async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySel
     : { data: [], error: null };
   if (aerr) throw new Error(`accounts read: ${aerr.message}`);
   const byId = new Map(((accs ?? []) as Record<string, unknown>[]).map((a) => [String(a.id), a]));
+  const lisaFor = await lisaHeldForLeads(admin, ws, rows);
   return rows.filter((r) => r.account_id && byId.has(r.account_id)).map((r) => {
     const a = byId.get(r.account_id!)!;
     const emp = Number(String(a.employee_count ?? "").replace(/[^0-9.]/g, ""));
@@ -87,8 +91,40 @@ async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySel
       name: (a.name as string | null) ?? null, domain: (a.domain as string | null) ?? null, linkedinUrl: (a.linkedin_url as string | null) ?? null,
       providerIndustry: (a.industry as string | null) ?? null, providerEmployees: Number.isFinite(emp) && String(a.employee_count ?? "").trim() ? emp : null,
       providerLocation: (a.location as string | null) ?? null, leadRaw: r.raw ?? {}, accountRaw: (a.raw as Record<string, unknown> | null) ?? {},
+      lisa: lisaFor.get(r.id) ?? null,
     };
   });
+}
+
+/**
+ * LISA V2.2: the grounded facts of the signal each lead came from (the lead's signal_id, else its
+ * discovery plan's source signal), resolved to the event's canonical row. Read-only; a failed read
+ * means no reuse (ATLAS researches as before), never an error.
+ */
+async function lisaHeldForLeads(admin: SupabaseClient, ws: string,
+  rows: { id: string; plan_id: string | null; signal_id?: string | null }[]): Promise<Map<string, LisaHeldForLead>> {
+  const out = new Map<string, LisaHeldForLead>();
+  try {
+    const planIds = [...new Set(rows.filter((r) => !r.signal_id && r.plan_id).map((r) => r.plan_id!))];
+    const { data: plans } = planIds.length
+      ? await admin.from("task_plans").select("id, plan").eq("workspace_id", ws).in("id", planIds)
+      : { data: [] };
+    const planSignal = new Map(((plans ?? []) as { id: string; plan: { lead_pipeline?: { source_signal?: { id?: string } } } | null }[])
+      .map((p) => [p.id, p.plan?.lead_pipeline?.source_signal?.id ?? null]));
+    const cache = new Map<string, LisaHeldForLead | null>();
+    for (const r of rows) {
+      const sid = r.signal_id ?? (r.plan_id ? planSignal.get(r.plan_id) ?? null : null);
+      if (!sid) continue;
+      if (!cache.has(sid)) {
+        const row = await canonicalSignalById<CanonicalSignalRow>(admin as never, ws, sid, SIGNAL_ROW_COLUMNS);
+        const held = row ? heldFacts(row) : null;
+        cache.set(sid, row && held ? { signal_id: row.id, held, contradicted: evidenceLevel(row) === "contradicted" } : null);
+      }
+      const v = cache.get(sid);
+      if (v) out.set(r.id, v);
+    }
+  } catch { /* no reuse */ }
+  return out;
 }
 
 // Every response (an unauthenticated OPTIONS too) names the build: x-agentory-build.
@@ -211,10 +247,8 @@ Deno.serve(withBuildStamp(async (req) => {
         // The run's Workbench plan: one task_plans row in THIS workspace (the same shape
         // continue-workflow writes). Its id is what the saved leads carry.
         // SIGNAL HANDOFF: the canonical row, read in THIS workspace only (after the membership check).
-        loadSignal: async (ws, id) => {
-          const { data, error } = await admin.from("signal_events").select(SIGNAL_ROW_COLUMNS).eq("workspace_id", ws).eq("id", id).maybeSingle();
-          return error ? null : (data as never);
-        },
+        // V2.2: a duplicate of a stored event resolves to the event's representative (one qualification per event).
+        loadSignal: async (ws, id) => (await canonicalSignalById(admin as never, ws, id, SIGNAL_ROW_COLUMNS)) as never,
         // LISA Fixture Lab and any other synthetic-only workspace: plans yes, provider runs never.
         syntheticOnlyWorkspaces: new Set([...(env("LISA_FIXTURE_WORKSPACES") ?? "").split(","), ...(env("ATLAS_SYNTHETIC_ONLY_WORKSPACES") ?? "").split(",")]
           .map((x) => x.trim().toLowerCase()).filter(Boolean)),

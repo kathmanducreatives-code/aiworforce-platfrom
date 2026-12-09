@@ -10,6 +10,8 @@
 
 import type { DropReason, JobPosting, LisaCategory, Observation, SearchHit, WatchSubject } from "./types.ts";
 import { isWireService, normalizeUrl } from "./sourceQuality.ts";
+import { assessCandidateName } from "./identity.ts";
+import { datesIn } from "./eventFacts.ts";
 
 const JOB_BOARDS = ["linkedin.com", "indeed.com", "glassdoor.com", "greenhouse.io", "lever.co", "ashbyhq.com", "workable.com", "wellfound.com"];
 const MONTHS: Record<string, number> = {
@@ -71,12 +73,14 @@ const ROLE_FAMILIES: Array<[string, RegExp]> = [
   ["customer", /\b(customer success|support|service)\b/i],
 ];
 
-const EXPANSION_VERB = /\b(opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
+const EXPANSION_VERB = /\b(announc(?:es|ed|ing)? (?:a |an |its )?(?:new|planned)|opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
 const FACILITY = /\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant|facility|office|headquarters|hq|warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
 const PLACE = /\b(?:in|into)\s+(?:the\s+)?((?:[A-Z][a-zA-Z.'-]+)(?:[ ,]+(?:[A-Z][a-zA-Z.'-]+)){0,3})/;
 // Not a confirmed event: a company considering, exploring or rumoured to expand.
 const SPECULATION = /\b(considering|consider(?:s|ed)? (?:opening|building)|exploring|explores|may (?:open|build|expand)|might|could (?:open|build|expand)|rumou?red|reportedly|in talks|weighing|eyeing|seeking (?:tax )?incentives|potential(?:ly)? (?:new|open))\b/i;
 const MARKET_ENTRY = /\b(enters?|entered|entering|expands? into|expanded into|expanding into|launch(?:es|ed)? operations in|begins? (?:operations|serving) in)\b/i;
+/** V2.2: "begins manufacturing in Zeeland" / "to start production in Texas" — a production start is a plant event. */
+const PRODUCTION_START = /\b(begins?|beginning|began|starts?|starting|started|will (?:begin|start)|to (?:begin|start)|launch(?:es|ed)?|commenc(?:es|ed|ing)) (?:local |its |u\.?s\.? )?(manufacturing|production|assembly)\b/i;
 const ACQUIRES = /\b(acquires?|acquired|completes? (?:the )?acquisition of|completed (?:the )?acquisition of)\b/i;
 const CAPACITY = /\b(adds?|added|adding|expands?|expanded|doubles?|doubled|increases?|increased)\b[^.]{0,40}\b(capacity|production lines?|square feet|sq\.? ft)\b/i;
 const STAGE_COMPLETED = /\b(opened|officially opens?|grand opening|ribbon[- ]cutting|began operations|begins operations|now (?:open|operational)|completed construction|has opened|cut the ribbon)\b/i;
@@ -86,6 +90,9 @@ function facilityClass(text: string): string {
   const t = text.toLowerCase();
   if (/\b(warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|logistics (?:hub|center|centre))\b/.test(t)) return "distribution_center";
   if (/\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant)\b/.test(t)) return "plant";
+  // V2.2: "a new manufacturing site / production campus / facility to build X" is a plant. The same
+  // project described as a "site" in one headline and a "plant" in another must be one event.
+  if (/\b(manufactur\w*|production|assembly|fabrication)\b[^.]{0,40}\b(site|campus|facility|hub|center|centre)\b|\b(site|campus|facility)\b[^.]{0,40}\b(manufactur\w*|production|assembly)\b/.test(t)) return "plant";
   if (/\b(headquarters|hq|office|campus)\b/.test(t)) return "office";
   if (/\br&d (?:center|centre)\b/.test(t)) return "r_and_d";
   if (/\bstore\b/.test(t)) return "store";
@@ -233,10 +240,13 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   // Who is it about?
   let company_name: string;
   let company_domain: string | null = null;
+  let identity: Observation["identity"] = { status: "candidate", role_hint: "company", reason: null };
   if (subject.kind === "market") {
+    // V2.2: a malformed or missing headline name does NOT reject the hit. It is kept as an UNRESOLVED
+    // candidate for bounded source reading; it can never become a canonical company on its own.
     const c = companyFromHeadline(title) ?? companyFromText(description);
-    if (!c) return drop("no_company");
-    company_name = c;
+    identity = assessCandidateName(c, { text: `${title}. ${description}`, sourceDomain: domain });
+    company_name = c ?? "";
   } else {
     if (!mentionsSubject(text, subject)) return drop("no_company");
     company_name = subject.name;
@@ -247,12 +257,19 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   const find = (re: RegExp) => sents.find((s) => re.test(s)) ?? null;
   const provDate = (typeof hit.published_at === "string" && /^\d{4}-\d{2}-\d{2}/.test(hit.published_at)) ? hit.published_at.slice(0, 10) : null;
   // An approximate provider date ("3 months ago") yields to a date stated in the text itself.
-  const event_date = hit.published_precision === "approximate" ? (dateInText(text) ?? provDate) : (provDate ?? dateInText(text));
+  const textDate = dateInText(text);
+  const event_date = hit.published_precision === "approximate" ? (textDate ?? provDate) : (provDate ?? textDate);
+  // V2.2: how exact the date is. A relative provider date ("3 months ago") is approximate and can
+  // neither prove a window nor make an event stale on its own.
+  const date_precision: Observation["date_precision"] = !event_date ? null
+    : event_date === provDate && hit.published_precision !== "approximate" ? "day"
+    : event_date === textDate ? (datesIn(text).find((d) => d.iso === textDate && d.precision !== "year")?.precision ?? "day")
+    : "approximate";
   const negationSentence = find(NEGATION_RE);
   const negation = negationSentence ? (negationSentence.match(NEGATION_RE)?.[0] ?? null) : null;
   const base = {
     category, company_name, company_domain, source_url: url, source_domain: domain,
-    source_type: sourceType(domain, subject, company_name), event_date, negation,
+    source_type: sourceType(domain, subject, company_name), event_date, negation, identity, date_precision,
   };
 
   if (category === "funding") {
@@ -290,8 +307,9 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   if (category === "expansion") {
     // Facility opening / building / capacity, market entry, or an acquisition of a facility.
     const facilitySent = sents.find((x) => (EXPANSION_VERB.test(x) || ACQUIRES.test(x) || CAPACITY.test(x)) && FACILITY.test(x)) ?? null;
-    const entrySent = facilitySent ? null : (sents.find((x) => MARKET_ENTRY.test(x) && PLACE.test(x)) ?? null);
-    const s = facilitySent ?? entrySent;
+    const startSent = facilitySent ? null : (sents.find((x) => PRODUCTION_START.test(x) && PLACE.test(x)) ?? null);
+    const entrySent = facilitySent || startSent ? null : (sents.find((x) => MARKET_ENTRY.test(x) && PLACE.test(x)) ?? null);
+    const s = facilitySent ?? startSent ?? entrySent;
     if (!s) return drop("not_an_event");
     // Speculation is not an event: "considering a plant", "may open", "in talks".
     if (SPECULATION.test(s)) return drop("speculative");
@@ -299,7 +317,7 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const place = (s.match(PLACE) ?? sents.map((x) => x.match(PLACE)).find(Boolean))?.[1]?.replace(/[,.]+$/, "") ?? null;
     if (!place) return drop("below_significance");
     const kind = entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
-    const facility = entrySent ? "market" : facilityClass(s);
+    const facility = entrySent ? "market" : startSent ? "plant" : facilityClass(s);
     const inv = s.match(AMOUNT_CCY);
     const invCcy = inv ? currencyOf(inv[1]) : null;
     const invM = inv ? Number(inv[2]) * (/^b/i.test(inv[3]) ? 1000 : 1) : null;

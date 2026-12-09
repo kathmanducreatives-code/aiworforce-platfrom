@@ -33,6 +33,7 @@ import { apifyPageFetcher, checkBusinessModels, type BusinessModelFinding, type 
 import { WEBSITE_PAGES_WORST_USD } from "./apifyInvoker.ts";
 import { isFresh, type CachedCompanyRecord, type EvidenceCache } from "./evidenceCache.ts";
 import { canonicalDomain, linkedinCompanySlug } from "./identity.ts";
+import { lisaEvidence, type LisaEvidence, type LisaHeldForLead } from "./lisaHeldEvidence.ts";
 
 export const VERIFY_VERSION = "lead-verify-v1" as const;
 /** One verification covers at most this many companies (one record run, one website run). */
@@ -65,6 +66,8 @@ export interface VerifyLead {
   name: string | null; domain: string | null; linkedinUrl: string | null;
   providerIndustry: string | null; providerEmployees: number | null; providerLocation: string | null;
   leadRaw: Record<string, unknown>; accountRaw: Record<string, unknown>;
+  /** LISA V2.2: facts LISA already read for the signal this lead came from (lisaHeldEvidence.ts). */
+  lisa?: LisaHeldForLead | null;
 }
 
 export type IndustryStatus = "unknown" | "provider_reported" | "source_backed" | "corroborated" | "contested";
@@ -127,6 +130,8 @@ const siteSlug = (domain: string) => `site:${domain}`.slice(0, 200);
 export interface Available {
   record: { source: "stored" | "cache"; value: StoredRecord } | null;
   website: { source: "stored" | "cache"; value: StoredWebsite } | null;
+  /** LISA V2.2: grounded company facts reused before anything is bought, and what they cannot answer. */
+  lisa?: LisaEvidence;
 }
 
 export async function availableEvidence(
@@ -156,7 +161,7 @@ export async function availableEvidence(
       if (hit && hit.workspaceId === workspaceId && w?.item && isFresh(hit, now, VERIFY_FRESHNESS_DAYS.business_model)) website = { source: "cache", value: w };
     } catch (e) { cacheErrors.push(`cache read: ${(e as Error)?.message ?? e}`); }
   }
-  return { record, website, cacheErrors };
+  return { record, website, lisa: lisaEvidence(l, l.lisa, now), cacheErrors };
 }
 
 // ── the plan ─────────────────────────────────────────────────────────────────
@@ -178,13 +183,33 @@ export interface VerifyEstimate { apifyUsd: number; modelUsd: number; leadoceanR
 
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** The record dimensions the hard criteria need (geography, size, industry, …). */
+const recordDims = (criteria: readonly MissionCriterion[]) =>
+  [...new Set(criteria.filter((c) => c.kind === "hard" && RECORD_DIMS[c.dimension] !== undefined).map((c) => c.dimension))];
+
 export function planLead(l: VerifyLead, criteria: readonly MissionCriterion[], av: Available, now: Date): LeadPlan {
   const needs = criteriaNeeds(criteria);
   const blockers: string[] = [];
   const reused: string[] = [];
+  const lisa = av.lisa ?? null;
+  // LISA V2.2: what LISA already read decides first. A hard mismatch it proves ends the lead's
+  // verification with nothing bought; facts covering every record dimension make the record unnecessary.
+  const lisaFirst = lisa?.items.length ? qualifyWith(l, criteria, av.record?.value ?? null, av.website?.value ?? null, now, lisa.items) : null;
+  const lisaMismatch = !!lisaFirst && lisaFirst.eligibility === "ineligible"
+    && lisaFirst.checks.some((c) => c.result === "fail" && lisa!.covers.includes(c.dimension));
+  if (lisaMismatch) {
+    reused.push(`${lisa!.summary}: already proves a hard mismatch — nothing bought`);
+    return { leadId: l.leadId, accountId: l.accountId, name: l.name, domain: domainOf(l), record: "not_needed", website: "not_needed",
+      reused, blockers, gaps: openGaps(lisaFirst!) };
+  }
+  // "Covers" is what the engine actually DECIDES with LISA's facts, not what LISA states: a dimension
+  // whose check stays unknown (e.g. a provider label outranks the extracted industry) is still researched.
+  const lisaCoversRecord = !!lisaFirst && !needs.website && recordDims(criteria).every((d) => lisa!.covers.includes(d)
+    && lisaFirst.checks.some((c) => c.dimension === d && c.result !== "unknown"));
   let record: LeadPlan["record"] = "not_needed";
   if (needs.record) {
     if (av.record) { record = "reuse"; reused.push(`company record (${av.record.source}, observed ${av.record.value.observed_at.slice(0, 10)})`); }
+    else if (lisaCoversRecord) { record = "not_needed"; reused.push(`${lisa!.summary}: covers every record dimension — company record not bought`); }
     else if (!l.linkedinUrl) { record = "impossible"; blockers.push("no LinkedIn company URL: identity, HQ and size cannot be verified"); }
     else record = "buy";
   }
@@ -198,8 +223,11 @@ export function planLead(l: VerifyLead, criteria: readonly MissionCriterion[], a
     else if (identity === "none" && record === "reuse") { website = "impossible"; blockers.push("the company record does not confirm this domain — kept for review, website not read"); }
     else website = identity === "match" ? "buy" : "if_identity_matches";
   }
-  const q = qualifyWith(l, criteria, av.record?.value ?? null, av.website?.value ?? null, now);
-  return { leadId: l.leadId, accountId: l.accountId, name: l.name, domain: domainOf(l), record, website, reused, blockers, gaps: openGaps(q) };
+  if (lisa?.summary && !reused.some((r) => r.startsWith(lisa.summary!))) reused.push(lisa.summary);
+  const q = qualifyWith(l, criteria, av.record?.value ?? null, av.website?.value ?? null, now, lisa?.items ?? []);
+  // What LISA could not answer stays an explicit research gap (identity, stale, contradictory, partial scope, HQ).
+  const gaps = [...openGaps(q), ...(lisa?.gaps ?? []).filter((g) => q.checks.some((c) => c.result === "unknown" && (c.dimension === g.dimension || g.dimension === "identity")))];
+  return { leadId: l.leadId, accountId: l.accountId, name: l.name, domain: domainOf(l), record, website, reused, blockers, gaps };
 }
 
 export function estimate(plans: readonly LeadPlan[]): VerifyEstimate {
@@ -253,10 +281,15 @@ export function verifyRecordEvidence(record: StoredRecord | null, now?: Date): E
   });
 }
 
-export function qualifyWith(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now: Date): SharedQualification {
+export function qualifyWith(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now: Date,
+  lisa: readonly EvidenceItem[] = []): SharedQualification {
   // The website reading rides on the record's PROVEN identity: never admitted otherwise.
   const site = record?.identity === "match" && website?.item ? [website.item] : [];
-  const evidence = [...verifyRecordEvidence(record, now), ...site];
+  // LISA V2.2: grounded company facts (identity = the source states this lead's domain; lisaHeldEvidence).
+  // Never beside a record whose identity is in conflict or unconfirmed: LISA's identity item must not
+  // lend that record's facts an identity it does not have.
+  const lisaOk = !record || record.identity === "match";
+  const evidence = [...verifyRecordEvidence(record, now), ...site, ...(lisaOk ? lisa : [])];
   return qualifyCompany(canonicalFromLead(l), [], { criteria: [...criteria], missionId: null, now, canonicalEvidence: () => evidence });
 }
 
@@ -296,9 +329,11 @@ export function industryStatus(l: VerifyLead, criteria: readonly MissionCriterio
   return { ...base, status: "source_backed", reason: `the company declares "${value}" on its LinkedIn record; its website neither confirms nor contradicts it` };
 }
 
-export function factsView(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now?: Date): FactsView {
+export function factsView(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now?: Date,
+  lisa: readonly EvidenceItem[] = []): FactsView {
   const matched = record?.identity === "match";
   const f = matched ? record!.facts : null;
+  const lisaSize = lisa.find((e) => e.dimension === "company_size_band" && e.status === "proven") ?? null;
   return {
     headquarters: f?.hq
       ? { value: f.hq.text, country: f.hq.country, status: "verified", source: COMPANY_RECORD_ACTOR.key, observed_at: record!.observed_at }
@@ -306,6 +341,7 @@ export function factsView(l: VerifyLead, criteria: readonly MissionCriterion[], 
         ...(l.providerLocation ? { note: `the provider's location "${l.providerLocation}" may be the contact's, not the company's headquarters` } : {}) },
     company_size: f?.sizeBand
       ? { value: f.sizeBand, status: "verified", source: COMPANY_RECORD_ACTOR.key, observed_at: record!.observed_at }
+      : lisaSize ? { value: lisaSize.value, status: "verified", source: `${lisaSize.source.actor} (${lisaSize.source.url})`, observed_at: lisaSize.observed_at }
       : l.providerEmployees != null ? { value: l.providerEmployees, status: "provider_reported", source: "leadocean", observed_at: null } : { value: null, status: "unknown", source: null, observed_at: null },
     industry: industryStatus(l, criteria, record, website, now),
     business_model: website && matched
@@ -432,15 +468,16 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
   const outcomes: LeadOutcome[] = input.leads.map((l) => {
     const record = recordOf(l);
     const website = websiteOf(l);
-    const q = qualifyWith(l, input.criteria, record, website, now());
-    const s = step.get(l.leadId);
     const a = avail.get(l.leadId)!;
+    const q = qualifyWith(l, input.criteria, record, website, now(), a.lisa?.items ?? []);
+    const s = step.get(l.leadId);
     const rs = recordStatus.get(l.leadId);
     const steps: CompanyVerification["steps"] = [
       { step: "record", ...(fresh.has(l.leadId) ? { outcome: "bought" as const, reason: rs?.reason ?? null }
         : a.record ? { outcome: "reused" as const, reason: `${a.record.source} evidence observed ${a.record.value.observed_at.slice(0, 10)}` }
         : s?.record === "buy" ? { outcome: "failed" as const, reason: rs?.reason ?? "not read" }
         : s?.record === "impossible" ? { outcome: "skipped" as const, reason: "no LinkedIn company URL" }
+        : a.lisa?.summary ? { outcome: "not_needed" as const, reason: `answered by ${a.lisa.summary}` }
         : { outcome: "not_needed" as const, reason: null }) },
       { step: "website", ...(freshSite.get(l.leadId)?.item ? { outcome: "bought" as const, reason: null }
         : a.website ? { outcome: "reused" as const, reason: `${a.website.source} reading observed ${a.website.value.observed_at.slice(0, 10)}` }
@@ -452,7 +489,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
     ];
     const verification: CompanyVerification = {
       version: VERIFY_VERSION, verified_at: at, plan_hash: input.planHash, criteria_hash: input.criteriaHash,
-      record, website, facts: factsView(l, input.criteria, record, website, now()),
+      record, website, facts: factsView(l, input.criteria, record, website, now(), a.lisa?.items ?? []),
       eligibility: q.eligibility, verdict: verdictOf(q.eligibility), checks: q.checks, remaining_gaps: openGaps(q), steps,
     };
     // CONTESTED EVIDENCE IS A REVIEW, whatever the engine concluded from the parts.

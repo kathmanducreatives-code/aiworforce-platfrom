@@ -1,8 +1,9 @@
 // LISA · REAL-WORLD ENGINE · VIEW MODEL (2026-12-01). PURE: every string the Signals page shows about
 // sources, verification, qualification, cost, schedule and provider readiness. No fetches here.
 //
-//   * Confidence (is the event true?) and ICP relevance (does it matter to you?) are different
-//     questions and are labelled as such; qualification gaps (size unknown…) are stated, not hidden.
+//   * Confidence (is the event true?), market relevance (does the event matter to your market?) and
+//     prospect fit (is the company a prospect? — pending until qualified) are different questions and
+//     are labelled as such; qualification gaps (size unknown…) are stated, not hidden.
 //   * Every source is shown with its CLASS: official announcement, independent reporting, syndicated
 //     copy (never counted as independent), structured provider data, synthetic fixture.
 //   * A feed made only of fixture rows says so: "Test fixture — no verified real market events".
@@ -58,8 +59,35 @@ export function verificationExplanation(s: FeedSignal): string | null {
   }
 }
 
+// ── V2.2 · prospect fit and timing, kept apart from market relevance ─────────────────────────
+type Assessment = { prospect_status?: string; icp_fit?: { status?: string; mismatches?: string[]; gaps?: string[] }; timing?: { status?: string; explanation?: string } };
+const assessmentOf = (s: FeedSignal) => ((lisaOf(s) ?? {}).assessment ?? null) as Assessment | null;
+
+/** The prospect chip. Pending is NEVER shown as a fit: LISA does not know the buyer. */
+export function prospectView(s: FeedSignal): { label: string; tone: 'mismatch' | 'pending' | 'qualified'; detail: string | null } | null {
+  const a = assessmentOf(s);
+  if (!a?.prospect_status) return null;
+  if (a.prospect_status === 'not_a_prospect') return { label: 'Not a prospect', tone: 'mismatch', detail: (a.icp_fit?.mismatches ?? []).join('; ') || null };
+  if (a.prospect_status === 'qualified') return { label: 'Qualified prospect', tone: 'qualified', detail: null };
+  return { label: 'Prospect fit: pending', tone: 'pending', detail: (a.icp_fit?.gaps ?? []).slice(0, 3).join('; ') || null };
+}
+
+const TIMING_LABEL: Record<string, string> = {
+  in_window: 'In requested window', before_window: 'Older announcement (outside window)',
+  date_unconfirmed: 'Date not confirmed', date_unknown: 'Date unknown',
+};
+/** The timing chip against the scan's requested window; null when no window was requested. */
+export function timingView(s: FeedSignal): { label: string; inWindow: boolean; detail: string | null } | null {
+  const t = assessmentOf(s)?.timing;
+  if (!t?.status || t.status === 'no_window') return null;
+  return { label: TIMING_LABEL[t.status] ?? t.status.replace(/_/g, ' '), inWindow: t.status === 'in_window', detail: str(t.explanation) };
+}
+
 /** Qualification gaps: relevant signals are kept even when these are unknown. */
 export function qualificationGaps(s: FeedSignal): string[] {
+  const a = assessmentOf(s);
+  // V2.2: the assessment's own gaps (grounded in the read source) replace the generic list.
+  if (a?.icp_fit?.gaps?.length) return a.icp_fit.gaps.slice(0, 6);
   const raw = rawOf(s);
   const lisa = lisaOf(s) ?? {};
   const company = (lisa.company ?? {}) as Record<string, unknown>;
@@ -110,7 +138,7 @@ export function planScheduleLine(p: PlanScheduleRow, scheduleEnabled: boolean | 
   return parts.length ? parts.join(' · ') : null;
 }
 
-export interface RunCost { provider_requests?: number; firecrawl_credits?: number; job_results?: number; provider_usd?: number | null; model_usd?: number }
+export interface RunCost { provider_requests?: number; firecrawl_credits?: number; job_results?: number; provider_usd?: number | null; model_usd?: number | null; pages_read?: number; scrape_credits?: number }
 const usd = (n: number) => `$${n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
 
 /** Scan-history cost: requests, credits, job results, provider USD, model USD, cost per verified signal. */
@@ -119,7 +147,8 @@ export function scanCostLine(counts: Record<string, unknown> | null | undefined,
   const c = (counts?.cost ?? null) as RunCost | null;
   const verified = Number(counts?.verified ?? 0);
   if (!c) return `${credits} credits`;
-  const parts = [`${c.provider_requests ?? 0} provider requests`, `${c.firecrawl_credits ?? 0} search credits`];
+  const parts = [`${c.provider_requests ?? 0} provider requests`, `${c.firecrawl_credits ?? 0} ${(c.scrape_credits ?? 0) > 0 ? 'Firecrawl' : 'search'} credits`];
+  if ((c.pages_read ?? 0) > 0) parts.push(`${c.pages_read} source page${c.pages_read === 1 ? '' : 's'} read`);
   if ((c.job_results ?? 0) > 0) parts.push(`${c.job_results} job results`);
   parts.push(c.provider_usd == null ? 'provider cost unknown' : `${usd(c.provider_usd)} provider`);
   parts.push(`${usd(c.model_usd ?? 0)} model`);

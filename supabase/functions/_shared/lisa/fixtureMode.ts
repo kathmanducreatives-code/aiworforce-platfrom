@@ -36,12 +36,19 @@ export function fixtureModeAllowed(env: (k: string) => string | undefined, works
  * this workspace in LISA_PROVIDER_WORKSPACES. (The project-wide LISA_FIXTURE_MODE flag and the shared
  * FIRECRAWL_API_KEY used to decide this, so a real workspace's plan was labelled "fixture mode, 0 credits".)
  */
-export function lisaPlanReadiness(env: (k: string) => string | undefined, workspaceId: string): { lisa: boolean; fixture_mode: boolean } {
-  if (env("LISA_V2_ENABLED") !== "true") return { lisa: false, fixture_mode: false };
-  if (fixtureModeAllowed(env, workspaceId)) return { lisa: true, fixture_mode: true };
+export function lisaPlanReadiness(env: (k: string) => string | undefined, workspaceId: string): { lisa: boolean; fixture_mode: boolean; source_reading: boolean } {
+  if (env("LISA_V2_ENABLED") !== "true") return { lisa: false, fixture_mode: false, source_reading: false };
+  if (fixtureModeAllowed(env, workspaceId)) return { lisa: true, fixture_mode: true, source_reading: false };
   const key = env(LISA_SEARCH_KEY);
   const authorized = lisaProviderAuthorized({ LISA_PROVIDER_WORKSPACES: env("LISA_PROVIDER_WORKSPACES"), LISA_FIXTURE_WORKSPACES: env("LISA_FIXTURE_WORKSPACES") }, workspaceId).ok;
-  return { lisa: !!(key && key.trim()) && authorized, fixture_mode: false };
+  const lisa = !!(key && key.trim()) && authorized;
+  // V2.2: original-source reading is a separate switch (off unless explicitly enabled).
+  return { lisa, fixture_mode: false, source_reading: lisa && sourceReadingEnabled(env) };
+}
+
+/** V2.2: bounded original-source reading (paid page reads + grounded model extraction). Default OFF. */
+export function sourceReadingEnabled(env: (k: string) => string | undefined): boolean {
+  return env("LISA_SOURCE_READING_ENABLED") === "true";
 }
 
 export function selectLisaSource(env: (k: string) => string | undefined, workspaceId: string, injected?: SearchSource): SourceChoice {
@@ -115,6 +122,16 @@ export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; n
   const list = (v: unknown) => Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
   const industries = list(plan.target.industries);
   const geographies = list(plan.target.locations ?? plan.target.geographies);
+  // V2.2: the plan's requested window, facility scope and size (absent on older plans → V2.1 behaviour).
+  const sc = (plan.target.scope ?? {}) as Record<string, unknown>;
+  const days = Number(sc.window_days);
+  const facility_types = list(sc.facility_types);
+  const sz = (plan.target.company_size ?? null) as Record<string, unknown> | null;
+  const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
+  const company_size = sz && (num(sz.min) != null || num(sz.max) != null) ? { min: num(sz.min), max: num(sz.max) } : null;
   return { ok: true, not_collected, watch: { kind: "market", domain: null, name: `ICP: ${industries.slice(0, 2).join(", ") || plan.title}`,
-    origin: "icp", categories, cadence_minutes: 7 * 24 * 60, scope: { industries, geographies } } };
+    origin: "icp", categories, cadence_minutes: 7 * 24 * 60, scope: { industries, geographies,
+      ...(Number.isFinite(days) && days > 0 ? { window_days: days } : {}),
+      ...(facility_types.length ? { facility_types } : {}),
+      ...(company_size ? { company_size } : {}) } } };
 }

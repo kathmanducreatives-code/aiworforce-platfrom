@@ -157,8 +157,11 @@ export async function runWatch(i: {
   try {
     const { data, error } = await i.db.rpc("lisa_finish_scan_run", {
       p_run_id: claim.run_id, p_attempt: claim.attempts, p_status: pass.status,
-      p_counts: pass.counts, p_provider_calls: pass.counts.queries_sent, p_credits: Math.round(pass.counts.credits),
-      p_model_usd: 0, p_error: pass.errors.length ? pass.errors.slice(0, 5).join("; ") : null,
+      // V2.2: provider calls and Firecrawl credits include original-source page reads; model USD is the
+      // grounded-extraction spend the meter recorded (0 when reading is off).
+      p_counts: pass.counts, p_provider_calls: pass.counts.cost?.provider_requests ?? pass.counts.queries_sent,
+      p_credits: Math.round(pass.counts.cost?.firecrawl_credits ?? pass.counts.credits),
+      p_model_usd: pass.counts.cost?.model_usd ?? 0, p_error: pass.errors.length ? pass.errors.slice(0, 5).join("; ") : null,
       p_cadence_minutes: i.watch.cadence_minutes,
     });
     finish = error ? "finish_failed" : String(data ?? "unknown");

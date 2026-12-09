@@ -47,6 +47,28 @@ export interface CollectContext {
   year: number;
   /** Titles whose HIRING is a buying signal: jobs_to_watch ∪ hiring triggers. Never buyer personas. */
   jobTitles?: string[];
+  /** V2.2: the requested discovery window (days). Overrides each category's default recency. */
+  window_days?: number | null;
+  /** V2.2: facility classes the request is about (["plant"]). Absent = the industry decides. */
+  facility_types?: string[] | null;
+}
+
+/**
+ * V2.2 · INDUSTRY-SPECIFIC EXPANSION THEMES. The V2.1 plan asked every industry for a "new
+ * distribution center warehouse" — a manufacturing request then surfaced warehouses. Distribution
+ * themes are planned only for logistics-type industries or when the request names that facility.
+ * The industry phrase is the noun a headline uses for its companies ("Manufacturing" → "manufacturer").
+ */
+const LOGISTICS_INDUSTRY = /\b(distribut\w*|logistic\w*|warehous\w*|wholesal\w*|3pl|fulfil\w*|supply chain|freight|e-?commerce)\b/i;
+export function wantsDistribution(industry: string, facilityTypes: string[] | null | undefined): boolean {
+  if (facilityTypes?.length) return facilityTypes.includes("distribution_center");
+  return LOGISTICS_INDUSTRY.test(industry);
+}
+export function industryNoun(industry: string): string {
+  const i = industry.trim();
+  if (/^manufacturing$/i.test(i)) return "manufacturer";
+  if (/ manufacturing$/i.test(i)) return `${i.replace(/ manufacturing$/i, "")} manufacturer`;
+  return `${i} company`;
 }
 
 export const MAX_QUERIES_PER_CATEGORY = 2;
@@ -65,12 +87,14 @@ const firstIndustry = (c: CollectContext) => industries(c)[0] ?? "";
 const COLLECTORS: Record<LisaCategory, Collector> = {
   expansion: {
     category: "expansion", status: "implemented", window_days: 90,
-    // Themes, not companies: a new plant, a new distribution centre, a capacity expansion.
+    // Themes, not companies: a new plant, a capacity expansion, and (logistics only) a distribution centre.
     queries: (s, c) => s.kind === "market"
       ? (industries(c).length ? [
-        ...industries(c).map((i) => q(`${i} company opens new plant facility ${firstGeo(c)}`)),
-        q(`${firstIndustry(c)} new distribution center warehouse opening ${firstGeo(c)}`),
-        q(`${firstIndustry(c)} expands production capacity new facility ${firstGeo(c)}`),
+        ...industries(c).map((i) => q(`${industryNoun(i)} announces new manufacturing plant ${firstGeo(c)}`)),
+        q(`${industryNoun(firstIndustry(c))} expands production capacity new facility jobs ${firstGeo(c)}`),
+        ...(industries(c).some((i) => wantsDistribution(i, c.facility_types)) && !(c.facility_types?.length && !c.facility_types.includes("distribution_center"))
+          ? [q(`${industryNoun(industries(c).find((i) => wantsDistribution(i, c.facility_types)) ?? firstIndustry(c))} new distribution center warehouse opening ${firstGeo(c)}`)]
+          : []),
       ] : [])
       : [q(`${named(s)} opens new facility plant office`), q(`${named(s)} expansion new location`)],
   },
@@ -130,7 +154,9 @@ export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{
     for (const query of c.queries(subject, ctx).slice(0, maxFor(c.category))) {
       if (!query || seen.has(query) || out.length >= MAX_QUERIES_PER_PLAN) continue;
       seen.add(query);
-      out.push({ category: c.category, query, window_days: c.window_days });
+      // A requested window replaces the category default (the provider applies its nearest covering
+      // preset; the exact window is enforced after extraction — window.ts).
+      out.push({ category: c.category, query, window_days: ctx.window_days && ctx.window_days > 0 ? ctx.window_days : c.window_days });
     }
   }
   return out;

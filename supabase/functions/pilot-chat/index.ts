@@ -3,6 +3,7 @@
 // Input: { message, workspace_id, conversation_id? }
 // Auth:  verify_jwt = true (user identity needed for conversations.user_id)
 
+import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
 import { freezeCriteria } from "../_shared/missionCriteriaReader.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
 import {
@@ -2477,7 +2478,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       const assessment = focus ? assessQualification(focus, contract) : null;
       let handoff = null as null | ReturnType<typeof planningHandoff>;
       if (focus) {
-        const { data: row } = await admin.from("signal_events").select("*").eq("id", focus.id).eq("workspace_id", workspaceId).maybeSingle();
+        // V2.2: a duplicate of a stored event plans against the event's representative (canonicalRead.ts).
+        const row = await canonicalSignalById(admin as never, workspaceId, focus.id, "*");
         if (row) handoff = planningHandoff(row as CanonicalSignalRow, workspaceId, contract);
       }
       const ai = await generateText({
@@ -3293,6 +3295,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             lisa: lisaReady.lisa,
             jobs: !!readEnv("APIFY_API_TOKEN"),
             fixture_mode: fixtureMode,
+            source_reading: lisaReady.source_reading,
           },
         });
         if (!draft.ok) {
@@ -3305,7 +3308,9 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         }
         const p = draft.plan;
         const { data: row, error: planErr } = await admin.from("monitoring_plans").insert({
-          workspace_id: workspaceId, kind: p.kind, status: "draft", title: p.title, target: p.target,
+          workspace_id: workspaceId, kind: p.kind, status: "draft", title: p.title,
+          // V2.2: the requested window and facility scope ride in the target JSON (no schema change).
+          target: p.scope ? { ...p.target, scope: p.scope } : p.target,
           signal_categories: p.signal_categories, sources: p.sources.map((x) => `${x.category}:${x.source}`),
           frequency: p.frequency, estimated_usage: p.estimated_usage, constraints: p.constraints,
           source_ref: `conversation:${conversationId}`, created_by: userId,

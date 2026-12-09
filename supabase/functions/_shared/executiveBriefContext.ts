@@ -22,6 +22,7 @@
 //   A FAILED READ IS REPORTED, NOT HIDDEN. It lands in `unavailable_sources`
 //   and the section is empty, so the brief can say what it could not see.
 
+import { canonicalRows } from "./lisa/canonical.ts";
 import { isFixtureRow } from "./signalHandoff.ts";
 import { isStale } from "./lisa/verify.ts";
 import {
@@ -245,7 +246,7 @@ export async function collectExecutiveContext(
   })
     .catch(() => null);
   const signalQ = db.from("signal_events")
-    .select("id, account_id, lead_candidate_id, signal_type, signal_category, evidence_category, occurred_at, observed_at, confidence, freshness, verification_status, lifecycle_status, normalized_value, dedupe_key, source_url, provider, created_at")
+    .select("id, account_id, lead_candidate_id, signal_type, signal_category, evidence_category, subject_type, subject_key, occurred_at, observed_at, confidence, freshness, verification_status, lifecycle_status, normalized_value, dedupe_key, source_url, provider, created_at")
     .eq("workspace_id", workspaceId).eq("lifecycle_status", "active").gte("created_at", since)
     .order("created_at", { ascending: false }).limit(BRIEF_LIMITS.signals);
   const leadQ = db.from("lead_candidates")
@@ -270,7 +271,7 @@ export async function collectExecutiveContext(
     .eq("workspace_id", workspaceId).eq("status", "failed").gte("created_at", since)
     .order("created_at", { ascending: false }).limit(BRIEF_LIMITS.failed_tasks);
 
-  const [loaded, signalRows, leadRows, contentRows, approvalRows, planRows, failedTaskRows] = await Promise.all([
+  const [loaded, rawSignalRows, leadRows, contentRows, approvalRows, planRows, failedTaskRows] = await Promise.all([
     brainLoad,
     read("signal_events", signalQ, unavailable),
     read("lead_candidates", leadQ, unavailable),
@@ -280,6 +281,8 @@ export async function collectExecutiveContext(
     read("tasks", failedTaskQ, unavailable),
   ]);
 
+  // One real-world event = one brief item and one count (V2.2 read-time canonicalisation, canonical.ts).
+  const signalRows = canonicalRows(rawSignalRows as Array<typeof rawSignalRows[number] & { id: string }>);
   const shared: SharedBrainContext | null = loaded && loaded.ok ? loaded.context : null;
   if (!shared || shared.warnings.includes("brain_unavailable")) unavailable.push("company_brain");
   const memory: OrionBrainView | null = shared ? orionView(shared, nowDate) : null;

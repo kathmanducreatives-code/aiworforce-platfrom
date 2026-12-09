@@ -15,7 +15,11 @@ const market = (categories: LisaCategory[]): WatchSubject => ({ kind: "market", 
   categories, cadence_minutes: 10080, scope: { industries: ["Manufacturing", "Distribution"], geographies: ["United States"] } });
 const hit = (title: string, description = "", url = `https://news.example/${encodeURIComponent(title).slice(0, 40)}`): SearchHit =>
   ({ url, title, description, published_at: "2026-11-25", kind: "news" });
-const company = (h: SearchHit, c: LisaCategory) => extract(h, market([c]), c).observations[0]?.company_name ?? null;
+// V2.2: a hit with no usable name is kept as an UNRESOLVED candidate (for source reading), never as a company.
+const company = (h: SearchHit, c: LisaCategory) => {
+  const o = extract(h, market([c]), c).observations[0];
+  return o && o.identity?.status !== "unresolved" ? o.company_name : null;
+};
 
 Deno.test("yield · Title Case expansion headline names the company", () => {
   assertEquals(company(hit("Acme Foods Opens New $50 Million Plant in Ohio", "The plant will employ 120 people."), "expansion"), "Acme Foods");
@@ -57,7 +61,8 @@ Deno.test("yield · diagnostics: exact queries, raw hit counts and a bounded fun
   const f = r.counts.funnel!;
   assert(f.length <= FUNNEL_SAMPLE_MAX);
   assertEquals(f[0].outcome, "observation"); assertEquals(f[0].company, "Acme Foods");
-  assertEquals(f[1].outcome, "no_company"); assertEquals(f[1].company, null);
+  // V2.2: a missing name no longer rejects a hit on its own; this one is dropped because it is not an event.
+  assertEquals(f[1].outcome, "not_an_event"); assertEquals(f[1].company, null);
   assert(r.counts.events >= 1, "the real-style headline now produces an event");
 });
 

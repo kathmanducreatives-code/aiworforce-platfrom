@@ -59,8 +59,10 @@ Deno.test("UI · qualification gaps are stated (size unknown) and kept separate 
   assertEquals(qualificationGaps(row("q")), ["employee count unknown", "industry not confirmed", "company website not confirmed"]);
   const card = Deno.readTextFileSync(new URL("../../src/components/signals/workspace/CanonicalSignalCard.tsx", import.meta.url));
   assertStringIncludes(card, "Confidence the event is real");
-  assertStringIncludes(card, "ICP relevance");
-  assertStringIncludes(card, "ICP relevance is not the same as a qualified account");
+  // V2.2: the event's relevance is labelled MARKET relevance; prospect fit is a separate chip.
+  assertStringIncludes(card, "Market relevance");
+  assertStringIncludes(card, "market relevance is not the same as a qualified account");
+  assertStringIncludes(card, "prospect-chip");
   assertStringIncludes(card, 'data-testid="signal-sources"');
   assertStringIncludes(card, 'data-testid="verification-why"');
 });

@@ -29,6 +29,7 @@
 // again, so a misconfigured client or join can never contribute another
 // workspace's row. Reads only; $0; no provider is reachable from here.
 
+import { canonicalRows } from "./lisa/canonical.ts";
 import { isFixtureRow } from "./signalHandoff.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
 
@@ -111,6 +112,10 @@ export function renderSignalTable(rows: readonly Row[], total: number, now: Date
     const url = s(r.source_url) ?? s(lisa.source_url);
     const level = s(o2(lisa.verification).level);
     const title = s(lisa.title) ?? s(nv.title);
+    // V2.2: prospect status and timing are separate from verification; pending is never a confirmed fit.
+    const a = o2(lisa.assessment);
+    const prospect = s(a.prospect_status);
+    const timing = s(o2(a.timing).status);
     const fixture = isFixtureRow({ id: String(r.id ?? ""), workspace_id: "", signal_type: String(r.signal_type ?? ""),
       provider: s(r.provider), source_url: url, normalized_value: nv });
     return `  [S${n + 1}] ${fixture ? "TEST FIXTURE (synthetic, not market evidence) · " : ""}${s(r.signal_type) ?? "unknown type"} · ${who}` +
@@ -118,6 +123,8 @@ export function renderSignalTable(rows: readonly Row[], total: number, now: Date
       ` · event date: ${ev ? ev.slice(0, 10) : "not recorded"}` +
       ` · source URL: ${url ?? "not stored"}` +
       ` · verification: ${level ?? "none recorded"} (status ${s(r.verification_status) ?? "not recorded"})` +
+      (prospect ? ` · prospect: ${prospect === "not_a_prospect" ? "NOT a prospect (confirmed ICP mismatch)" : prospect === "qualified" ? "qualified" : "unqualified (ICP fit pending — not a confirmed fit)"}` : "") +
+      (timing && timing !== "no_window" ? ` · timing: ${timing.replace(/_/g, " ")}` : "") +
       (title ? ` · title: ${title.slice(0, 90)}` : "");
   });
   const header = `LISA SIGNAL TABLE — ${shown.length} of ${total} stored signals for this workspace` +
@@ -158,6 +165,14 @@ async function readAll(db: FactsDb, table: string, columns: string, workspaceId:
   } catch {
     return { ok: false };
   }
+}
+
+/** Collapse duplicate stored rows of one event; the exact count drops by the rows folded away. */
+export function canonicalSignalRead(r: { ok: true; rows: Row[]; count: number } | { ok: false }):
+  { ok: true; rows: Row[]; count: number } | { ok: false } {
+  if (!r.ok) return r;
+  const rows = canonicalRows(r.rows as unknown as Array<Row & { id: string }>) as unknown as Row[];
+  return { ok: true, rows, count: Math.max(rows.length, r.count - (r.rows.length - rows.length)) };
 }
 
 const ok = (value: number, truncated = false): Count => (truncated ? { status: "ok", value, truncated } : { status: "ok", value });
@@ -312,13 +327,16 @@ const COMMON = new Set(["Company", "Brain", "ORION", "ATLAS", "LISA", "LYRA", "T
 export async function loadWorkspaceFacts(db: FactsDb, i: { workspaceId: string; message: string; now?: Date }): Promise<WorkspaceFacts> {
   const now = i.now ?? new Date();
   const ws = i.workspaceId;
-  const [accounts, leads, contacts, signals, monitoring] = await Promise.all([
+  const [accounts, leads, contacts, rawSignals, monitoring] = await Promise.all([
     readAll(db, "accounts", "id, workspace_id, name, domain, stage, industry, location, employee_count, created_at", ws),
     readAll(db, "lead_candidates", "id, workspace_id, account_id, contact_id, status, fit_score, next_action", ws),
     readAll(db, "contacts", "id, workspace_id, account_id", ws),
-    readAll(db, "signal_events", "id, workspace_id, signal_type, observed_at, occurred_at, subject_key, source_url, provider, verification_status, lifecycle_status, normalized_value", ws),
+    readAll(db, "signal_events", "id, workspace_id, signal_type, subject_type, dedupe_key, observed_at, occurred_at, subject_key, source_url, provider, verification_status, lifecycle_status, normalized_value", ws),
     readAll(db, "monitoring_subjects", "id, workspace_id, enabled", ws),
   ]);
+  // One real-world event = one signal (V2.2 read-time canonicalisation): ORION never counts, lists or
+  // analyses a V2.1 duplicate or a superseded key as a separate opportunity.
+  const signals = canonicalSignalRead(rawSignals);
   const totals = computeTotals({ accounts, leads, contacts, signals, monitoring, now });
 
   const named: NamedAccount[] = [];

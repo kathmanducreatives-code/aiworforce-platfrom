@@ -130,7 +130,12 @@ export default function LiveIntelligenceBar({ workspaceId, feed, watchlist = [] 
   const onArrivals = useCallback((batch: FeedSignal[]) => {
     pending.current = { ids: new Set(batch.map((s) => s.id)), count: batch.length };
     setArrivals((prev) => mergeArrivals(prev, batch));
+    // A LISA arrival may cover an event already on screen (V2.2 `supersedes_keys`, or a historical
+    // duplicate): re-read the feed so the read-time canonicalisation shows it once.
+    if (batch.some((s) => (s.raw as { lisa?: unknown } | null | undefined)?.lisa)) void feedRef.current.refresh();
   }, []);
+  const feedRef = useRef(feed);
+  feedRef.current = feed;
   const onReconcile = useCallback(() => { void feed.refresh(); }, [feed]);
   useSignalEventInserts(workspaceId, onArrivals, onReconcile);
 
