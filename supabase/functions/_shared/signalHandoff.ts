@@ -201,9 +201,12 @@ export interface SignalAtlasHandoffV1 {
     paid_discovery: "requires_mission_approval";
   };
   guardrails: { contact_enrichment: false; outreach: false; note: string };
+  /** V2.2: reuse these instead of paying to find them again; research only `research_needs`. */
+  held_facts?: HeldFactsV1 | null;
+  research_needs?: ResearchNeed[];
 }
 
-export type HandoffRefusal = "wrong_workspace" | "not_active" | "not_verified" | "no_company" | "excluded" | "not_a_discovery_signal";
+export type HandoffRefusal = "wrong_workspace" | "not_active" | "not_verified" | "no_company" | "excluded" | "not_a_discovery_signal" | "icp_mismatch";
 
 export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: string, scope: HandoffBrainScope | null):
   { ok: true; handoff: SignalAtlasHandoffV1 } | { ok: false; reason: HandoffRefusal; detail: string } {
@@ -216,6 +219,11 @@ export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: str
   if (!company.name) return { ok: false, reason: "no_company", detail: "The signal does not identify a company." };
   const ex = exclusionMatch(r, scope);
   if (ex) return { ok: false, reason: "excluded", detail: `Excluded by your Company Brain (${ex}).` };
+  // V2.2: a CONFIRMED hard mismatch (stated in the read source) prevents qualification.
+  const held = heldFacts(r);
+  if (held?.assessment?.prospect_status === "not_a_prospect") {
+    return { ok: false, reason: "icp_mismatch", detail: `Not a prospect for your ICP: ${held.assessment.mismatches.join("; ") || "a confirmed mismatch"}.` };
+  }
   const nv = obj(r.normalized_value);
   const lisaEv = Array.isArray(obj(nv.lisa).evidence) ? obj(nv.lisa).evidence as Array<Record<string, unknown>> : [];
   const evRows = (r.evidence ?? []).length ? r.evidence! : lisaEv.map((e) => ({ url: s(e.url), excerpt: s(e.excerpt), source_type: s(e.source_type) }));
@@ -244,6 +252,8 @@ export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: str
     },
     guardrails: { contact_enrichment: false, outreach: false,
       note: "A signal is a reason to research a company, not permission to contact anyone." },
+    held_facts: heldFacts(r),
+    research_needs: researchNeeds(r),
   } };
 }
 
@@ -279,6 +289,14 @@ export interface SignalBrief {
    * match ("Matches your target industry: Manufacturing" → "Manufacturing"). Empty = none recorded.
    */
   industry_evidence: string[];
+  /** V2.2: facts LISA read from the original source (null when never read) and what is still to research. */
+  held_facts?: HeldFactsV1 | null;
+  research_needs?: ResearchNeed[];
+  /**
+   * V2.2: the prospect assessment, kept apart from market relevance. `pending` is never a confirmed fit:
+   * LISA does not know the buyer, so a LISA row is at best `unqualified` until ATLAS qualifies it.
+   */
+  prospect?: { status: string; icp_fit: string | null; timing: string | null; event_confidence: string | null } | null;
   allowed_actions: string[];
   prohibited_actions: string[];
 }
@@ -295,20 +313,108 @@ export function scoreContributions(reasons: readonly unknown[]): { contributions
   return { contributions, other };
 }
 
+// ── LISA V2.2 · HELD FACTS: what LISA already read, for ATLAS and ORION to reuse ──────────────
+//
+// A LISA row read from its original source carries `lisa.facts` (lisa-event-facts-v1): every fact
+// with a verbatim excerpt and its source URL, validated against the page. ATLAS must not buy again
+// what is already held: `heldFacts` exposes the reusable facts and `researchNeeds` lists ONLY what is
+// missing, stale, contradictory, ungrounded or of the wrong scope. Rows without facts (V2.1 and
+// earlier) simply have no held facts — every field is a research need, as before.
+
+export const HELD_FACTS_VERSION = "signal-held-facts-v1" as const;
+/** A fact read more than this many days ago is re-checked, not reused. */
+export const HELD_FACT_MAX_AGE_DAYS = 180;
+/** The facts ATLAS qualification uses, in the order it needs them. */
+export const ATLAS_FACT_FIELDS = ["company_name", "company_domain", "employee_count", "facility_country", "facility_region",
+  "facility_city", "industry", "event_type", "announcement_date", "investment", "planned_jobs", "operating_partner"] as const;
+
+export interface HeldFact {
+  value: string | number; unit: string | null; scope: string | null; qualifier: string | null; precision: string | null;
+  excerpt: string; source_url: string;
+}
+export interface HeldFactsV1 {
+  version: typeof HELD_FACTS_VERSION;
+  read_at: string | null;
+  source_url: string | null;
+  /** The company's own announcement is never independent corroboration. */
+  source_class: string | null;
+  facts: Record<string, HeldFact>;
+  /** LISA's separated assessment (event confidence ≠ ICP fit ≠ timing ≠ opportunity). */
+  assessment: { prospect_status: string | null; icp_fit: string | null; event_confidence: string | null; timing: string | null;
+    mismatches: string[]; gaps: string[] } | null;
+}
+export interface ResearchNeed { field: string; reason: "missing" | "stale" | "contradictory" | "ungrounded" | "partial_scope"; detail: string }
+
+/** The facts LISA holds for this row (null when it was never read from its source). PURE. */
+export function heldFacts(r: CanonicalSignalRow): HeldFactsV1 | null {
+  const lisa = obj(obj(r.normalized_value).lisa);
+  const f = obj(lisa.facts);
+  const a = obj(lisa.assessment);
+  const list = Array.isArray(f.facts) ? f.facts as Array<Record<string, unknown>> : [];
+  const assessment = Object.keys(a).length ? {
+    prospect_status: s(a.prospect_status), icp_fit: s(obj(a.icp_fit).status), event_confidence: s(obj(a.event_confidence).level),
+    timing: s(obj(a.timing).status),
+    mismatches: (Array.isArray(obj(a.icp_fit).mismatches) ? obj(a.icp_fit).mismatches as unknown[] : []).filter((x): x is string => typeof x === "string"),
+    gaps: (Array.isArray(obj(a.icp_fit).gaps) ? obj(a.icp_fit).gaps as unknown[] : []).filter((x): x is string => typeof x === "string"),
+  } : null;
+  if (!list.length && !assessment) return null;
+  const facts: Record<string, HeldFact> = {};
+  for (const x of list) {
+    const field = s(x.field), excerpt = s(x.excerpt), url = s(x.source_url) ?? s(f.source_url);
+    const value = typeof x.value === "number" || typeof x.value === "string" ? x.value : null;
+    // Grounded only: a value with its verbatim passage and source. Anything else is not held.
+    if (!field || value === null || !excerpt || !url || field in facts) continue;
+    facts[field] = { value, unit: s(x.unit), scope: s(x.scope), qualifier: s(x.qualifier), precision: s(x.precision), excerpt, source_url: url };
+  }
+  return { version: HELD_FACTS_VERSION, read_at: s(f.read_at), source_url: s(f.source_url), source_class: s(f.source_class), facts, assessment };
+}
+
+/** What ATLAS still has to research for this row — never what LISA already holds and is current. PURE. */
+export function researchNeeds(r: CanonicalSignalRow, now: Date = new Date()): ResearchNeed[] {
+  const h = heldFacts(r);
+  const needs: ResearchNeed[] = [];
+  const read = h?.read_at ? Date.parse(h.read_at) : NaN;
+  const stale = Number.isFinite(read) && (now.getTime() - read) / 86_400_000 > HELD_FACT_MAX_AGE_DAYS;
+  const contradicted = evidenceLevel(r) === "contradicted";
+  for (const field of ATLAS_FACT_FIELDS) {
+    const f = h?.facts[field];
+    if (!f) {
+      // A domain verified some other way (company site / account) is not a need.
+      if (field === "company_domain" && signalCompany(r).domain_verified) continue;
+      // Optional event detail: only the core identity/size/geography/industry fields are needs when absent.
+      if (["facility_city", "facility_region", "investment", "planned_jobs", "operating_partner"].includes(field)) continue;
+      needs.push({ field, reason: h ? "missing" : "ungrounded", detail: h ? "the read source does not state it" : "LISA has not read this event's original source" });
+      continue;
+    }
+    if (contradicted) { needs.push({ field, reason: "contradictory", detail: "the event's sources contradict each other" }); continue; }
+    if (stale) { needs.push({ field, reason: "stale", detail: `read on ${h!.read_at!.slice(0, 10)}, more than ${HELD_FACT_MAX_AGE_DAYS} days ago` }); continue; }
+    if (field === "employee_count" && f.scope !== "company" && f.scope !== "global") {
+      needs.push({ field, reason: "partial_scope", detail: `the source gives ${f.value} ${f.scope ?? ""} employees, not the whole company`.replace(/\s+/g, " ") });
+    }
+  }
+  return needs;
+}
+
 /** What the target market requires that this row cannot establish (never guessed). */
 function gapsFor(r: CanonicalSignalRow, scope: { size?: { min: number | null; max: number | null } | null; requiresDomain?: boolean } | null): string[] {
   const nv = obj(r.normalized_value);
   const lisa = obj(nv.lisa);
   const gaps: string[] = [];
   const employees = nv.employee_count ?? obj(lisa.company).employee_count ?? null;
-  if (typeof employees !== "number") {
+  const held = heldFacts(r);
+  // V2.2: a confirmed mismatch from LISA's assessment is stated first — it prevents qualification.
+  for (const m of held?.assessment?.mismatches ?? []) gaps.push(`ICP mismatch: ${m}`);
+  if (typeof employees !== "number" && held?.facts.employee_count && held.facts.employee_count.scope !== "company" && held.facts.employee_count.scope !== "global") {
+    gaps.push(`company-wide employee count unknown (the source gives ${held.facts.employee_count.value} ${held.facts.employee_count.scope ?? ""} employees only)`.replace(/\s+/g, " ").replace(" )", ")"));
+  } else if (typeof employees !== "number") {
     const size = scope?.size;
     gaps.push(size && (size.min != null || size.max != null)
       ? `employee count unknown — cannot confirm the ${size.min ?? "?"}–${size.max ?? "?"} employee target`
       : "employee count unknown");
   }
   const c = signalCompany(r);
-  if (!c.domain_verified) gaps.push("company domain not verified from the company's own site");
+  if (!c.domain_verified && !held?.facts.company_domain) gaps.push("company domain not verified from the company's own site");
+  if (held?.facts.operating_partner) gaps.push(`operated by a partner (${held.facts.operating_partner.value}) — confirm which company is the buyer`);
   gaps.push("no buyer or decision-maker identified");
   if (!s(r.occurred_at) && !s(lisa.event_date)) gaps.push("event date unknown");
   return gaps;
@@ -356,7 +462,11 @@ export function signalBrief(r: CanonicalSignalRow, scope: { size?: { min: number
       why_now: s(rel.why_now), why_it_matters: s(rel.why_it_matters) },
     qualification_gaps: gapsFor(r, scope),
     industry_evidence: [...new Set([s(nv.company_industry), s(nv.industry), s(obj(obj(nv.lisa).company).industry),
-      ...contributions.map((c) => /target industry:\s*(.+)$/i.exec(c.label)?.[1]?.trim() ?? null)].filter((x): x is string => !!x))],
+      ...contributions.map((c) => /target industry:\s*(.+)$/i.exec(c.label)?.[1]?.trim() ?? null),
+      typeof heldFacts(r)?.facts.industry?.value === "string" ? String(heldFacts(r)!.facts.industry.value) : null].filter((x): x is string => !!x))],
+    held_facts: heldFacts(r),
+    research_needs: researchNeeds(r),
+    prospect: (() => { const a = heldFacts(r)?.assessment; return a ? { status: a.prospect_status ?? "unqualified", icp_fit: a.icp_fit, timing: a.timing, event_confidence: a.event_confidence } : null; })(),
     allowed_actions: allowed,
     prohibited_actions: prohibited,
   };

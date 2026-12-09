@@ -9,7 +9,7 @@ import { ArrowUpRight, BookmarkCheck, Check, ChevronDown, EyeOff, FlaskConical, 
 import { cn } from '@/lib/utils';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import { signalView } from '@/lib/signalCardView';
-import { evidenceSources, qualificationGaps, verificationExplanation } from '@/lib/lisaRealView';
+import { evidenceSources, prospectView, qualificationGaps, timingView, verificationExplanation } from '@/lib/lisaRealView';
 
 export type CardReview = 'reviewed' | 'saved' | 'ignored';
 
@@ -35,6 +35,8 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
   const sources = evidenceSources(signal);
   const why = verificationExplanation(signal);
   const qualGaps = v.store === 'signal_events' ? qualificationGaps(signal) : [];
+  const prospect = v.store === 'signal_events' ? prospectView(signal) : null;
+  const timing = v.store === 'signal_events' ? timingView(signal) : null;
 
   return (
     <article
@@ -46,7 +48,19 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
     >
       <header className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.16em]">
         <span style={{ color: `${accentHex}CC` }}>{v.typeLabel}</span>
-        {v.relevance.band && <span className="rounded-full border border-white/10 px-2 py-0.5 normal-case tracking-normal text-foreground/75">ICP relevance: {v.relevance.band}</span>}
+        {v.relevance.band && <span className="rounded-full border border-white/10 px-2 py-0.5 normal-case tracking-normal text-foreground/75" title="How much the event matters to your market — not whether the company is a qualified prospect">Market relevance: {v.relevance.band}</span>}
+        {prospect && (
+          <span
+            className={cn('rounded-full border px-2 py-0.5 normal-case tracking-normal',
+              prospect.tone === 'mismatch' ? 'border-red-400/40 text-red-200' : prospect.tone === 'qualified' ? 'border-emerald-400/40 text-emerald-200' : 'border-white/10 text-foreground/60')}
+            title={prospect.detail ?? undefined}
+            data-testid="prospect-chip"
+          >{prospect.label}</span>
+        )}
+        {timing && (
+          <span className={cn('rounded-full border px-2 py-0.5 normal-case tracking-normal', timing.inWindow ? 'border-white/10 text-foreground/75' : 'border-amber-400/40 text-amber-200')}
+            title={timing.detail ?? undefined} data-testid="timing-chip">{timing.label}</span>
+        )}
         {v.isFixture && (
           <span className="inline-flex items-center gap-1 rounded-full border border-fuchsia-400/40 bg-fuchsia-400/10 px-2 py-0.5 normal-case tracking-normal text-fuchsia-200" data-testid="fixture-badge">
             <FlaskConical className="h-3 w-3" /> Test fixture — not market evidence
@@ -121,7 +135,7 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
           )}
           {v.eventDateBasis && <p className="text-muted-foreground">Event date basis: {v.eventDateBasis.replace(/_/g, ' ')}</p>}
           {v.gaps.length > 0 && <p className="text-amber-300/80">Not established: {v.gaps.join(', ')}.</p>}
-          {qualGaps.length > 0 && <p className="text-muted-foreground" data-testid="qualification-gaps">Qualification not yet checked: {qualGaps.join(', ')}. Kept because the event is relevant; ICP relevance is not the same as a qualified account.</p>}
+          {qualGaps.length > 0 && <p className="text-muted-foreground" data-testid="qualification-gaps">Qualification not yet checked: {qualGaps.join(', ')}. Kept because the event is relevant; market relevance is not the same as a qualified account.</p>}
           {v.actionsHeld.length > 0 && <p className="text-muted-foreground">Held: {v.actionsHeld.join('; ')}.</p>}
           <p className="text-muted-foreground">Stored in: {v.store === 'signal_events' ? 'canonical signal store' : 'legacy radar table'}</p>
         </div>

@@ -3293,6 +3293,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             lisa: lisaReady.lisa,
             jobs: !!readEnv("APIFY_API_TOKEN"),
             fixture_mode: fixtureMode,
+            source_reading: lisaReady.source_reading,
           },
         });
         if (!draft.ok) {
@@ -3305,7 +3306,9 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         }
         const p = draft.plan;
         const { data: row, error: planErr } = await admin.from("monitoring_plans").insert({
-          workspace_id: workspaceId, kind: p.kind, status: "draft", title: p.title, target: p.target,
+          workspace_id: workspaceId, kind: p.kind, status: "draft", title: p.title,
+          // V2.2: the requested window and facility scope ride in the target JSON (no schema change).
+          target: p.scope ? { ...p.target, scope: p.scope } : p.target,
           signal_categories: p.signal_categories, sources: p.sources.map((x) => `${x.category}:${x.source}`),
           frequency: p.frequency, estimated_usage: p.estimated_usage, constraints: p.constraints,
           source_ref: `conversation:${conversationId}`, created_by: userId,

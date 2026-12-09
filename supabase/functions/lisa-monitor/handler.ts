@@ -49,7 +49,12 @@ import { countingBudget, firecrawlSource, ledgerBudget } from "../_shared/lisa/p
 import { toAgentSignal, weeklyDigest } from "../_shared/lisa/weekly.ts";
 import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import type { SearchSource } from "../_shared/lisa/types.ts";
-import { selectLisaSource, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
+import { selectLisaSource, sourceReadingEnabled, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
+import { cachedSourceFacts } from "../_shared/lisa/reads.ts";
+import { firecrawlPageSource, type PageSource } from "../_shared/lisa/providers.ts";
+import type { FactModel, SourceReader } from "../_shared/lisa/sourceReading.ts";
+import { sharedFactModel } from "../_shared/lisa/factModel.ts";
+import type { EventFactsV1 } from "../_shared/lisa/eventFacts.ts";
 import { apifyJobsSource, LISA_JOBS_KEY, LISA_SEARCH_KEY, providerReadiness } from "../_shared/lisa/providers.ts";
 import { estimateRun, PRICE_TABLE, priceFor as usdPriceFor, RunCostMeter, type RunCaps } from "../_shared/lisa/costModel.ts";
 import { planJobSearch, planQueries } from "../_shared/lisa/collectors.ts";
@@ -76,6 +81,9 @@ export interface LisaDeps {
   source?: SearchSource;
   /** Structured job-postings provider (test seam; production builds it from the env). */
   jobSource?: JobPostingSource;
+  /** V2.2 test seams: the page reader and the fact model (production: Firecrawl scrape + the shared model). */
+  pageSource?: PageSource;
+  factModel?: FactModel;
   now?: () => Date;
 }
 
@@ -88,12 +96,21 @@ export function runCaps(env: (k: string) => string | undefined): RunCaps {
   const n = Number(env("LISA_RUN_MAX_REQUESTS"));
   const usdRaw = env("LISA_RUN_MAX_USD");
   const usd = usdRaw === undefined || usdRaw === "" ? 1 : Number(usdRaw);
+  // V2.2 source reading: pages are a HARD cap (default 6, at most 20); model USD an ESTIMATED cap
+  // (default $0.03, at most $0.50). Both are 0 while LISA_SOURCE_READING_ENABLED is not "true".
+  const reading = sourceReadingEnabled(env);
+  const pRaw = env("LISA_RUN_MAX_PAGES"), p = Number(pRaw);
+  const mRaw = env("LISA_RUN_MAX_MODEL_USD"), m = Number(mRaw);
   return {
     max_requests: Number.isInteger(n) && n > 0 && n <= 50 ? n : 15,
     // A malformed USD cap is treated as the strictest safe value (0): nothing paid runs.
     max_usd: Number.isFinite(usd) && usd >= 0 ? usd : 0,
+    max_pages: !reading ? 0 : pRaw === undefined || pRaw === "" ? DEFAULT_MAX_PAGES : Number.isInteger(p) && p >= 0 && p <= 20 ? p : 0,
+    max_model_usd: !reading ? 0 : mRaw === undefined || mRaw === "" ? DEFAULT_MAX_MODEL_USD : Number.isFinite(m) && m >= 0 && m <= 0.5 ? m : 0,
   };
 }
+export const DEFAULT_MAX_PAGES = 6;
+export const DEFAULT_MAX_MODEL_USD = 0.03;
 /** Candidate cap per run (LISA_RUN_MAX_CANDIDATES, default 30, 1–200). */
 export function maxCandidates(env: (k: string) => string | undefined): number {
   const n = Number(env("LISA_RUN_MAX_CANDIDATES"));
@@ -113,8 +130,9 @@ function lisaEnv(env: (k: string) => string | undefined): Record<string, string 
   };
 }
 
-function providerExtras(deps: LisaDeps, workspaceId: string, watch: WatchSubject, brain: SharedBrainContext | null, now: Date, mode: "provider" | "fixture"):
-  { extras: Pick<PassInput, "jobSource" | "job_max_results" | "meter" | "shouldStop" | "limit" | "sources_per_query" | "max_candidates">; estimate: ReturnType<typeof estimateRun> | null } {
+function providerExtras(deps: LisaDeps, workspaceId: string, watch: WatchSubject, brain: SharedBrainContext | null, now: Date, mode: "provider" | "fixture",
+  reading?: { run_key: string; cached: Map<string, EventFactsV1> | null; price: number } | null):
+  { extras: Pick<PassInput, "jobSource" | "job_max_results" | "meter" | "shouldStop" | "limit" | "sources_per_query" | "max_candidates" | "reader" | "max_pages">; estimate: ReturnType<typeof estimateRun> | null } {
   const env = (k: string) => deps.env(k);
   const shouldStop = () => emergencyStopped(env);
   if (mode === "fixture") return { extras: { shouldStop }, estimate: null };
@@ -124,14 +142,33 @@ function providerExtras(deps: LisaDeps, workspaceId: string, watch: WatchSubject
     ? apifyJobsSource(env(LISA_JOBS_KEY), fetch, { actorId: env("APIFY_ACTOR_JOBS") || undefined }) : null);
   const ctx = collectContext(brain, now, watch);
   const jobPlanned = jobSource ? planJobSearch(watch, ctx, JOB_MAX_RESULTS) : null;
-  const caps = runCaps(env);
   const priceEnv = { LISA_FIRECRAWL_USD_PER_CREDIT: env("LISA_FIRECRAWL_USD_PER_CREDIT") };
-  const estimate = estimateRun({ queries: planQueries(watch, ctx).length, limit: SEARCH_LIMIT, sources: SOURCES_PER_QUERY,
-    job_max_results: jobPlanned?.max_results ?? 0, now, caps, env: priceEnv });
+  const queries = planQueries(watch, ctx).length;
+  const jobRequests = jobPlanned ? 1 : 0;
+  // Pages share the request cap with searches: reading never pushes a run over it (pages shrink instead).
+  const base = runCaps(env);
+  const reader = reading && (base.max_pages ?? 0) > 0 && (deps.pageSource || env(LISA_SEARCH_KEY)) ? sourceReaderFor(deps, workspaceId, reading, now) : null;
+  const caps: RunCaps = { ...base, max_pages: reader ? Math.max(0, Math.min(base.max_pages ?? 0, base.max_requests - queries - jobRequests)) : 0,
+    max_model_usd: reader ? base.max_model_usd : 0 };
+  const estimate = estimateRun({ queries, limit: SEARCH_LIMIT, sources: SOURCES_PER_QUERY,
+    job_max_results: jobPlanned?.max_results ?? 0, now, caps, env: priceEnv, pages: caps.max_pages ?? 0 });
   return {
     extras: { jobSource, job_max_results: JOB_MAX_RESULTS, meter: new RunCostMeter(caps, now, priceEnv), shouldStop,
-      limit: SEARCH_LIMIT, sources_per_query: SOURCES_PER_QUERY, max_candidates: maxCandidates(env) },
+      limit: SEARCH_LIMIT, sources_per_query: SOURCES_PER_QUERY, max_candidates: maxCandidates(env),
+      reader: reader && (caps.max_pages ?? 0) > 0 ? reader : null, max_pages: caps.max_pages ?? 0 },
     estimate,
+  };
+}
+
+/** V2.2: the bounded source reader — Firecrawl scrape (LISA's own key), the shared model, the ledger. */
+function sourceReaderFor(deps: LisaDeps, workspaceId: string, r: { run_key: string; cached: Map<string, EventFactsV1> | null; price: number }, now: Date): SourceReader {
+  const env = (k: string) => deps.env(k);
+  return {
+    pages: deps.pageSource ?? firecrawlPageSource(env(LISA_SEARCH_KEY), fetch),
+    model: deps.factModel ?? sharedFactModel({ now: () => now }),
+    budget: ledgerBudget({ db: deps.admin as unknown as CreditDb, workspace_id: workspaceId, run_key: r.run_key,
+      mode: resolveCreditEnforcement(env), scheduled: false, remainingPeriodCredits: null, price: r.price, capability: "signal_source_read" }),
+    cached: r.cached ?? undefined,
   };
 }
 
@@ -268,6 +305,14 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
   const required = permissionFor(r.action);
   if (!canBrain(role, required)) return json({ error: "lisa_role_forbidden", role, required }, 403);
 
+  // V2.2: reading context for a provider run — facts already held are reused before any paid read.
+  let cachedFacts: Map<string, EventFactsV1> | null = null;
+  const readingFor = async (run_key: string) => {
+    if (!choice.ok || choice.mode !== "provider" || !sourceReadingEnabled((k) => deps.env(k))) return null;
+    cachedFacts ??= await cachedSourceFacts(admin, r.workspace_id);
+    return { run_key, cached: cachedFacts, price: priceFor("signal_source_read") };
+  };
+
   try {
     if (r.action === "status") {
       const env = (k: string) => deps.env(k);
@@ -276,7 +321,10 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       const priceEnv = { LISA_FIRECRAWL_USD_PER_CREDIT: env("LISA_FIRECRAWL_USD_PER_CREDIT") };
       return json({ ok: true, mode: choice.ok ? choice.mode : "unavailable", providers: ready,
         caps: runCaps(env), emergency_stop: emergencyStopped(env), schedule_enabled: env("LISA_V2_SCHEDULE_ENABLED") === "true",
-        model_usd_per_run: 0,
+        // V2.2: source reading is separately switched and capped (pages hard, model USD estimated).
+        source_reading: { enabled: sourceReadingEnabled(env), max_pages: runCaps(env).max_pages ?? 0,
+          max_model_usd: runCaps(env).max_model_usd ?? 0, platform_credits_per_read: priceFor("signal_source_read") },
+        model_usd_per_run: runCaps(env).max_model_usd ?? 0,
         prices: Object.values(PRICE_TABLE).map((e) => {
           const p = usdPriceFor(e.key, now, priceEnv);
           return { key: e.key, unit: e.unit, usd_per_unit: p.ok ? p.usd_per_unit : null, status: p.ok ? "ok" : p.reason,
@@ -323,7 +371,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       if (!w.ok) return json({ ok: false, error: "plan_not_collectable", detail: w.reason }, 409);
       const brain = await loadBrain(admin, r.workspace_id, now);
       const run_key = `plan:${plan.id}:${r.request_id}`;
-      const px = providerExtras(deps, r.workspace_id, w.watch, brain, now, choice.mode);
+      const px = providerExtras(deps, r.workspace_id, w.watch, brain, now, choice.mode, await readingFor(run_key));
       // Worst-case estimate BEFORE anything is claimed: over a cap, or a price unknown → refused.
       if (px.estimate && !px.estimate.within_caps) return json({ ok: false, error: "cost_cap", detail: px.estimate.refusal, estimate: px.estimate }, 409);
       const res = await runWatch({
@@ -344,7 +392,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     const results: WatchRunResult[] = [];
     for (const w of chosen) {
       const run_key = onDemandRunKey(w, r.request_id);
-      const px = providerExtras(deps, r.workspace_id, w, brain, now, choice.mode);
+      const px = providerExtras(deps, r.workspace_id, w, brain, now, choice.mode, await readingFor(run_key));
       if (px.estimate && !px.estimate.within_caps) return json({ ok: false, error: "cost_cap", detail: px.estimate.refusal, estimate: px.estimate }, 409);
       const res = await runWatch({
         extras: px.extras,

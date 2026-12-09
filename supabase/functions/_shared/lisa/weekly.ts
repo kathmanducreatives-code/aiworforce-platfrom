@@ -42,6 +42,8 @@ export interface StoredSignalRow {
   subject_type: string | null;
   subject_key: string | null;
   normalized_value: Record<string, unknown> | null;
+  /** The event key (selected since V2.2; absent in older callers). */
+  dedupe_key?: string | null;
 }
 
 export interface AgentSignal {
@@ -68,6 +70,13 @@ export interface AgentSignal {
   why_now: string;
   why_it_matters: string;
   suggested_action: string;
+  /**
+   * V2.2: the separated assessment, when the row has one. `unqualified` = ICP fit pending (never a
+   * confirmed fit); `not_a_prospect` = a confirmed hard mismatch. Market relevance is `relevance`.
+   */
+  prospect_status?: "not_a_prospect" | "unqualified" | "qualified" | null;
+  /** V2.2: the event's timing against the window the scan requested (absent without a window). */
+  timing_status?: string | null;
 }
 
 const isLisa = (r: StoredSignalRow) => !!(r.normalized_value as { lisa?: unknown } | null)?.lisa;
@@ -129,6 +138,8 @@ export function toAgentSignal(r: StoredSignalRow, brain: SharedBrainContext | nu
     currency: currencyOf(r, s.category, s.event_date, now), confidence: (ver.confidence ?? "low"),
     relevance, relevance_recomputed: recomputed, relevance_outdated: outdated, brain_influence,
     why_now: relevance.why_now, why_it_matters: relevance.why_it_matters, suggested_action: relevance.suggested_action,
+    prospect_status: (lisa.assessment as { prospect_status?: AgentSignal["prospect_status"] } | undefined)?.prospect_status ?? null,
+    timing_status: (lisa.assessment as { timing?: { status?: string } } | undefined)?.timing?.status ?? null,
   };
 }
 
@@ -160,7 +171,7 @@ export interface WeeklyDigest {
   brain_fingerprint: string | null;
   items: WeeklyItem[];
   considered: number;
-  excluded: Partial<Record<"not_current" | "unverified" | "no_source" | "excluded" | "low_relevance" | "outside_window", number>>;
+  excluded: Partial<Record<"not_current" | "unverified" | "no_source" | "excluded" | "low_relevance" | "outside_window" | "not_a_prospect" | "outside_requested_window" | "superseded", number>>;
   note: string | null;
 }
 
@@ -171,13 +182,23 @@ export function weeklyDigest(workspace_id: string, rows: StoredSignalRow[], brai
   const cutoff = now.getTime() - WEEKLY_WINDOW_DAYS * 86_400_000;
   const items: Array<WeeklyItem & { _t: number }> = [];
   let considered = 0;
+  // V2.2: a V2.1 row whose key a V2.2 event now covers (same project, grounded identity) is not shown twice.
+  const superseded = new Set(rows.flatMap((r) => {
+    const k = ((r.normalized_value as { lisa?: { supersedes_keys?: unknown } } | null)?.lisa?.supersedes_keys);
+    return Array.isArray(k) ? k.filter((x): x is string => typeof x === "string") : [];
+  }));
   for (const r of rows) {
+    if (r.dedupe_key && superseded.has(r.dedupe_key)) { bump("superseded"); continue; }
     const a = toAgentSignal(r, brain, now, evidenceFor(r.id));
     if (!a) continue;
     considered++;
     if (Date.parse(a.discovered_at) < cutoff) { bump("outside_window"); continue; }
     if (a.currency !== "current") { bump("not_current"); continue; }
     if (a.relevance.band === "excluded") { bump("excluded"); continue; }
+    // V2.2: a confirmed ICP mismatch is not a weekly opportunity; an event the scan's window could not
+    // confirm (older, undated, approximate) is not presented as a recent one.
+    if (a.prospect_status === "not_a_prospect") { bump("not_a_prospect"); continue; }
+    if (a.timing_status && a.timing_status !== "in_window" && a.timing_status !== "no_window") { bump("outside_requested_window"); continue; }
     if (a.verification !== "corroborated" && a.verification !== "self_reported") { bump("unverified"); continue; }
     if (!a.source_url || !/^https?:\/\//.test(a.source_url)) { bump("no_source"); continue; }
     if (a.relevance.score < WEEKLY_MIN_SCORE) { bump("low_relevance"); continue; }

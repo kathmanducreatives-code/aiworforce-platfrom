@@ -164,6 +164,11 @@ export interface GptRequest {
    * only on the legacy one. The builder decides which; no caller does.
    */
   reasoningEffort?: ReasoningEffort | null;
+  /**
+   * Send at most ONE request, even on a transient failure. For callers that meter every paid call
+   * against a hard budget (LISA source reading): a retry would be a second charge nobody reserved.
+   */
+  noTransientRetry?: boolean;
 }
 
 /**
@@ -502,7 +507,8 @@ export async function gptStructured<T>(
   // BOUNDED RETRY, NOT A LOOP. The bound is a constant, so the worst case is
   // two calls whatever the provider does — see MAX_TRANSIENT_RETRIES.
   let failure: Extract<GptResult<T>, { ok: false }> | null = null;
-  for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt++) {
+  const maxRetries = req.noTransientRetry ? 0 : MAX_TRANSIENT_RETRIES;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     attempts = attempt + 1;
     let transientWaitMs: number | null = null;
     try {
@@ -559,7 +565,7 @@ export async function gptStructured<T>(
       transientWaitMs = DEFAULT_RETRY_WAIT_MS;
     }
 
-    if (transientWaitMs == null || attempt === MAX_TRANSIENT_RETRIES) break;
+    if (transientWaitMs == null || attempt === maxRetries) break;
     log("gpt_transient_retry", {
       purpose: req.purpose, model, attempt: attempts,
       code: failure.code, wait_ms: transientWaitMs,

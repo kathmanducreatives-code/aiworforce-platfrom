@@ -11,27 +11,80 @@
 import { evidenceFingerprint, FRESH_DAYS } from "./verify.ts";
 import type { SignalStore, StoreOutcome } from "./pipeline.ts";
 import type { LisaSignal } from "./types.ts";
+import { companyHeadcount, type EventFactsV1 } from "./eventFacts.ts";
 
-export const LISA_SCHEMA_VERSION = "lisa-v2.1";
+export const LISA_SCHEMA_VERSION = "lisa-v2.2";
 
-// ── NO PERSONAL CONTACT DATA ────────────────────────────────────────────────
-// Source text (titles, excerpts) can quote a press contact's email or phone.
-// It is REDACTED before storage. The shared signalsV2Writer sanitizer cannot be
-// reused here as-is: its phone pattern also matches ISO dates
-// ("2026-11-10T12:00"), which every LISA row carries, so it would refuse all of
-// them. Dates are kept; anything else phone-shaped with ≥ 9 digits is removed.
+// ── NO PERSONAL CONTACT DATA — field by field (V2.2) ─────────────────────────
+// Source text (titles, excerpts) can quote a press contact's email or phone. It is REDACTED in the
+// TEXT fields before storage; URLs, dates, ids and numbers are never run through the text redactor.
+//
+// THE V2.1 DEFECT (Brain TEST): the phone pattern was "any 9+ digits with separators", applied to the
+// whole serialised event. A legitimate article URL (".../2026-10-02-1234567") and a milestone list
+// ("2026 2031 2034") matched, and the WHOLE event was refused (`sanitization_rejected`). Now:
+//   * a phone must LOOK like one: grouped digits (area/exchange/line) or a leading "+", 9–15 digits,
+//     and not a run of years;
+//   * URLs inside text are left intact (they are checked as URLs, below);
+//   * URLs keep their path; query parameters that can carry identity or secrets are removed and an
+//     email in the path is redacted (safeUrl);
+//   * nothing rejects a whole event: each field is cleaned on its own.
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const PHONEISH = /\+?\d[\d\s().-]{7,}\d/g;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+Z?)?$/;
+const PHONE = /(?<![\w/=.#-])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?|\d{2,4}[\s.-])\d{3,4}[\s.-]\d{3,5}(?![\w/-])|(?<![\w/=.#-])\+\d{9,14}\b|\b(?:tel|phone|call|mobile|fax)\b[:.]?\s*\d{9,15}\b/gi;
+const EMAIL_ONE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+const URL_IN_TEXT = /\bhttps?:\/\/[^\s)\]>"']+/gi;
+const YEAR_RUN = /^(?:(?:19|20)\d{2}[\s.,/-]*)+$/;
+function redactPhones(t: string): string {
+  return t.replace(PHONE, (m) => {
+    const digits = m.replace(/\D/g, "");
+    if (digits.length < 9 || digits.length > 15) return m;
+    const bare = m.replace(/^\D+/, "");
+    if (YEAR_RUN.test(bare.trim())) return m;
+    return m.replace(/[+(]?\d[\d\s().-]*\d/, "[redacted]");
+  });
+}
+/** Redact emails and phone numbers in free text; URLs inside the text are left for safeUrl. */
 export function redactContactData(text: string): string {
-  return text.replace(EMAIL, "[redacted]").replace(PHONEISH, (m) =>
-    ISO_DATE.test(m) || m.replace(/\D/g, "").length < 9 ? m : "[redacted]");
+  let out = "", last = 0;
+  for (const m of text.matchAll(URL_IN_TEXT)) {
+    out += redactPhones(text.slice(last, m.index).replace(EMAIL, "[redacted]")) + (safeUrl(m[0]) ?? "[redacted-url]");
+    last = m.index! + m[0].length;
+  }
+  return out + redactPhones(text.slice(last).replace(EMAIL, "[redacted]"));
 }
 const clean = (t: string | null | undefined) => (typeof t === "string" ? redactContactData(t) : t ?? null);
-/** True when no email or non-date phone number survives anywhere in the value. */
+/** Query parameters that can carry a person's identity or a secret. */
+const SENSITIVE_PARAM = /^(e-?mail|email_?address|token|access_?token|id_?token|auth|authorization|key|api_?key|apikey|sig|signature|secret|password|pwd|pass|session|sessionid|sid|code|otp|phone|tel|mobile|user|username|login|jwt)$/i;
+/** A URL safe to store: http(s), no credentials, no sensitive query parameters, no email in the path. */
+export function safeUrl(u: string | null | undefined): string | null {
+  if (typeof u !== "string" || !u.trim()) return null;
+  let url: URL;
+  try { url = new URL(u.trim()); } catch { return null; }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  url.username = ""; url.password = "";
+  for (const k of [...url.searchParams.keys()]) if (SENSITIVE_PARAM.test(k) || EMAIL_ONE.test(url.searchParams.get(k) ?? "")) url.searchParams.delete(k);
+  url.pathname = url.pathname.replace(/[^/]*%40[^/]*|[^/]*@[^/]*/g, "redacted");
+  return url.toString();
+}
+/** True when an email or phone number survives in any TEXT value (URL-valued keys are checked by safeUrl). */
 export function containsContactData(v: unknown): boolean {
-  const flat = JSON.stringify(v ?? null);
-  return redactContactData(flat) !== flat;
+  const walk = (x: unknown, key: string): boolean => {
+    if (typeof x === "string") return /url$/i.test(key) ? safeUrl(x) !== x && safeUrl(x) !== null : redactContactData(x) !== x;
+    if (Array.isArray(x)) return x.some((y) => walk(y, key));
+    if (x && typeof x === "object") return Object.entries(x as Record<string, unknown>).some(([k, y]) => walk(y, k));
+    return false;
+  };
+  return walk(v ?? null, "");
+}
+
+/** Facts as stored: text redacted, URLs made safe, everything else as validated. */
+function storedFacts(f: EventFactsV1 | null | undefined): Record<string, unknown> | null {
+  if (!f) return null;
+  return {
+    ...f,
+    source_url: safeUrl(f.source_url) ?? f.source_domain,
+    facts: f.facts.map((x) => ({ ...x, value: typeof x.value === "string" && x.field !== "company_domain" && !/_date$|milestone/.test(x.field) ? clean(x.value) : x.value,
+      what: clean(x.what), entity: clean(x.entity), excerpt: clean(x.excerpt), source_url: safeUrl(x.source_url) ?? null })),
+  };
 }
 
 const EVIDENCE_CATEGORY: Record<LisaSignal["category"], string> = {
@@ -52,18 +105,28 @@ export function lisaBlock(s: LisaSignal): Record<string, unknown> {
   return {
     schema: LISA_SCHEMA_VERSION,
     category: s.category,
-    company: { name: s.company_name, domain: s.company_domain },
+    company: {
+      name: s.company_name, domain: s.company_domain,
+      // V2.2: only the subject company's OWN headcount (company/global scope) — never a site's or a partner's.
+      ...(companyHeadcount(s.facts, s.company_name) ? { employee_count: Number(companyHeadcount(s.facts, s.company_name)!.value),
+        employee_count_qualifier: companyHeadcount(s.facts, s.company_name)!.qualifier } : {}),
+    },
     title: clean(s.title),
     description: clean(s.description),
     event_date: s.event_date,
     discovered_at: s.discovered_at,
     event_instance: s.event_instance,
-    source_url: s.source_url,
+    source_url: safeUrl(s.source_url) ?? s.source_url,
     source_type: s.source_type,
     collection_method: s.collection_method,
     watch_origin: s.watch_origin,
     verification: s.verification,
     relevance: s.relevance,
+    // ── V2.2 (additive; absent on V2.1 rows) ──
+    ...(s.facts !== undefined ? { facts: storedFacts(s.facts) } : {}),
+    ...(s.assessment ? { assessment: { ...s.assessment, summary: clean(s.assessment.summary) } } : {}),
+    ...(s.window !== undefined ? { window: s.window } : {}),
+    ...(s.supersedes_keys?.length ? { supersedes_keys: s.supersedes_keys } : {}),
   };
 }
 
@@ -77,11 +140,11 @@ export async function recordArgs(s: LisaSignal): Promise<{ p_workspace_id: strin
   };
   const p_evidence = await Promise.all(s.evidence.map(async (e) => ({
     fingerprint: await evidenceFingerprint(e.url),
-    source_url: e.url,
+    source_url: safeUrl(e.url) ?? e.url,
     observed_at: e.observed_at,
     normalized_value: {
       domain: e.domain, source_type: e.source_type, excerpt: clean(e.excerpt.slice(0, 400)), negation: e.negation,
-      attributes: e.attributes,
+      attributes: Object.fromEntries(Object.entries(e.attributes ?? {}).map(([k, v]) => [k, typeof v === "string" ? clean(v) : v])),
     },
   })));
   return {
@@ -92,7 +155,7 @@ export async function recordArgs(s: LisaSignal): Promise<{ p_workspace_id: strin
       occurred_at: s.event_date ? `${s.event_date}T00:00:00Z` : null,
       occurred_at_basis: s.event_date ? "source_reported" : "unknown",
       observed_at: s.discovered_at, expires_at: expires, dedupe_key: s.dedupe_key,
-      provider: s.provider, source_url: s.source_url, normalized_value,
+      provider: s.provider, source_url: safeUrl(s.source_url) ?? s.source_url, normalized_value,
     },
     p_evidence,
   };
@@ -118,11 +181,8 @@ export function rpcSignalStore(db: RpcClient): SignalStore {
           if (Array.isArray(data) && data.length) s = { ...s, dedupe_key: s.legacy_dedupe_key };
         } catch { /* the lookup is a compatibility aid; the new key is still correct */ }
       }
+      // V2.2: every text field was redacted and every URL made safe in recordArgs; no whole-event refusal.
       const args = await recordArgs(s);
-      // Text-bearing values only: fingerprints are hex and may hold long digit runs.
-      if (containsContactData(args.p_event.normalized_value) || containsContactData(args.p_evidence.map((e) => e.normalized_value))) {
-        return { status: "failed", event_id: null, error: "sanitization_rejected" };
-      }
       try {
         const { data, error } = await db.rpc("lisa_record_signal", args);
         if (error) return { status: "failed", event_id: null, error: "database_rejected" };

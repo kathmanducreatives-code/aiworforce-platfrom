@@ -13,6 +13,40 @@
 
 import { atlasResultFromMission, type AtlasResearchResult } from "./atlasToOrion.ts";
 import type { HandoffStatus } from "./contract.ts";
+import type { HeldFact, HeldFactsV1, ResearchNeed } from "../signalHandoff.ts";
+
+// ── LISA V2.2 · REUSE BEFORE RESEARCH ────────────────────────────────────────────────────────────
+// A research handoff that carries LISA's held facts (signalHandoff.heldFacts) tells ATLAS what is
+// already established, with the quoted passage and source for each, and which fields remain to be
+// researched. ATLAS plans paid research ONLY for `research` — never for a fact already held, current
+// and of the right scope. With nothing left to research, no paid lookup is planned at all.
+export interface AtlasReusePlan {
+  version: "atlas-reuse-plan-v1";
+  /** Facts reused as-is (each cites LISA's source). */
+  reuse: Array<{ field: string; value: string | number; scope: string | null; qualifier: string | null; source_url: string; excerpt: string }>;
+  /** Fields ATLAS still has to establish, and why. */
+  research: ResearchNeed[];
+  /** True when at least one field needs research (which may need a paid step, under mission approval). */
+  paid_research_needed: boolean;
+}
+
+export function atlasReusePlan(payload: Record<string, unknown> | null | undefined): AtlasReusePlan | null {
+  const sh = (payload?.signal_handoff ?? null) as { held_facts?: HeldFactsV1 | null; research_needs?: ResearchNeed[] } | null;
+  const held = sh?.held_facts ?? (payload?.held_facts as HeldFactsV1 | null | undefined) ?? null;
+  const needs = sh?.research_needs ?? (payload?.research_needs as ResearchNeed[] | undefined) ?? null;
+  if (!held && !needs) return null;
+  const needed = new Set((needs ?? []).map((n) => n.field));
+  const reuse = Object.entries(held?.facts ?? {}).filter(([field]) => !needed.has(field))
+    .map(([field, f]: [string, HeldFact]) => ({ field, value: f.value, scope: f.scope, qualifier: f.qualifier, source_url: f.source_url, excerpt: f.excerpt }));
+  return { version: "atlas-reuse-plan-v1", reuse, research: needs ?? [], paid_research_needed: (needs ?? []).length > 0 };
+}
+
+function reuseText(plan: AtlasReusePlan): string {
+  const known = plan.reuse.slice(0, 8).map((r) => `${r.field.replace(/_/g, " ")}: ${r.qualifier === "approximate" ? "≈" : ""}${r.value}${r.scope && r.scope !== "company" && r.scope !== "global" ? ` (${r.scope})` : ""}`);
+  const todo = plan.research.map((n) => `${n.field.replace(/_/g, " ")} (${n.reason.replace(/_/g, " ")})`);
+  return [known.length ? ` Already established by LISA from the source (reuse, do not re-buy): ${known.join("; ")}.` : "",
+    todo.length ? ` Research only: ${todo.join("; ")}.` : " Nothing else needs research."].join("");
+}
 
 export const ATLAS_MISSION_LINK_VERSION = "atlas-mission-link-v1" as const;
 
@@ -34,6 +68,8 @@ export interface LaunchPacket {
   requested_count: 1;
   company_domain: string | null;
   guardrails: { mission_approval_required: true; contact_enrichment: false; outreach: false };
+  /** V2.2: what LISA already holds (reused) and what is left to research. Absent without LISA facts. */
+  reuse?: AtlasReusePlan;
 }
 
 export type LaunchRefusal = { ok: false; reason: "not_research" | "not_approved" | "no_prefill"; status?: string };
@@ -44,13 +80,15 @@ export function launchPacketFor(h: LinkableHandoff): { ok: true; packet: LaunchP
   const pre = (h.payload?.prefilled_mission ?? null) as { query?: unknown; company_domain?: unknown } | null;
   const query = typeof pre?.query === "string" ? pre.query.trim() : "";
   if (!query) return { ok: false, reason: "no_prefill" };
+  const reuse = atlasReusePlan(h.payload);
   return {
     ok: true,
     packet: {
       version: ATLAS_MISSION_LINK_VERSION, collab_handoff_id: h.id,
-      message: query.slice(0, 500), requested_count: 1,
+      message: (query.slice(0, 500) + (reuse ? reuseText(reuse) : "")).slice(0, 1200), requested_count: 1,
       company_domain: typeof pre?.company_domain === "string" ? pre.company_domain : null,
       guardrails: { mission_approval_required: true, contact_enrichment: false, outreach: false },
+      ...(reuse ? { reuse } : {}),
     },
   };
 }

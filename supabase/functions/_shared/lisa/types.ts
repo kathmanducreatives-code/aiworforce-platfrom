@@ -85,7 +85,22 @@ export interface WatchSubject {
   /** Minutes between scans (default weekly). */
   cadence_minutes: number;
   /** Market watches from an approved ICP plan: the plan's own target, which overrides the Brain's. */
-  scope?: { industries: string[]; geographies: string[] };
+  scope?: WatchScope;
+}
+
+/**
+ * What an approved plan asked for, carried to the run (V2.2). Every field is optional: a watch built
+ * before V2.2 (or from the Brain alone) behaves exactly as before.
+ */
+export interface WatchScope {
+  industries: string[];
+  geographies: string[];
+  /** The requested discovery window in days ("last 90 days"). Null/absent = no strict window. */
+  window_days?: number | null;
+  /** Facility classes the request is about (e.g. ["plant"] for manufacturing expansions). Absent = any. */
+  facility_types?: string[] | null;
+  /** The target company size (employees), when the plan states one. */
+  company_size?: { min: number | null; max: number | null } | null;
 }
 
 /** A claim extracted from one source. Never invented: every field comes from the hit text. */
@@ -112,6 +127,23 @@ export interface Observation {
   excerpt: string;
   /** Denial / retraction / contradiction language found in the source. */
   negation: string | null;
+  /**
+   * V2.2 · How sure the headline-derived company name is. `unresolved` names (a government body, a
+   * publisher, a category word, a stray capitalised word) are KEPT as candidates for source reading
+   * but can never become a canonical company identity on their own.
+   */
+  identity?: CandidateIdentity;
+  /** V2.2: the URL exactly as the provider returned it (fetched for source reading); source_url is normalised. */
+  fetch_url?: string;
+  /** V2.2 · Precision of `event_date`: a provider date, a relative "3 months ago", or a date stated in text. */
+  date_precision?: "day" | "month" | "year" | "approximate" | null;
+}
+
+export interface CandidateIdentity {
+  status: "candidate" | "unresolved";
+  /** What the name looks like: a company, a government announcer, a publisher, a generic word. */
+  role_hint: "company" | "government" | "publisher" | "generic";
+  reason: string | null;
 }
 
 export type VerificationLevel =
@@ -186,6 +218,14 @@ export interface LisaSignal {
   provider: string;
   processing_status: "new" | "updated" | "duplicate";
   watch_origin: WatchSubject["origin"];
+  /** V2.2 · Grounded facts read from the original source (null when no source was read). */
+  facts?: import("./eventFacts.ts").EventFactsV1 | null;
+  /** V2.2 · Event confidence, ICP fit, timing and opportunity, judged separately. */
+  assessment?: import("./assessment.ts").AssessmentV1 | null;
+  /** V2.2: earlier (snippet-stage / V2.1) event keys this event covers; readers hide rows stored under them. */
+  supersedes_keys?: string[];
+  /** V2.2 · The discovery window the run was asked for (null = none stated). */
+  window?: { days: number; start: string; end: string } | null;
 }
 
 /** Why an observation or signal was not kept — every drop is counted, none is silent. */
@@ -199,4 +239,7 @@ export type DropReason =
   | "expired_posting"             // closed, or older than the posting window
   | "duplicate_posting"           // the same posting reached twice
   | "undated"                     // a job posting with no posting date cannot be shown as current
-  | "out_of_window";              // dated before the scan window
+  | "out_of_window"               // dated before the scan window
+  // V2.2
+  | "identity_unresolved"         // no company could be established (headline and, if read, source)
+  | "facility_out_of_scope";      // e.g. a warehouse on a request about manufacturing plants

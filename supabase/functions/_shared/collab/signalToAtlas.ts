@@ -18,7 +18,9 @@ export function signalToAtlasHandoff(row: CanonicalSignalRow, workspace_id: stri
   const verification: Verification = {
     level: (["corroborated", "self_reported", "single_source", "contradicted"] as const).includes(level as never) ? level as Verification["level"] : "unknown",
     confidence: (h.verification.confidence === "high" || h.verification.confidence === "medium") ? h.verification.confidence : "low",
-    confirmed: [`${h.company.name}: ${h.signal.kind} signal${h.signal.event_date ? ` on ${h.signal.event_date}` : ""}`],
+    confirmed: [`${h.company.name}: ${h.signal.kind} signal${h.signal.event_date ? ` on ${h.signal.event_date}` : ""}`,
+      // V2.2: facts LISA read and quoted from the source (each in held_facts with its passage and URL).
+      ...Object.entries(h.held_facts?.facts ?? {}).slice(0, 6).map(([k, f]) => `${k.replace(/_/g, " ")}: ${f.value}${f.scope && f.scope !== "company" && f.scope !== "global" ? ` (${f.scope})` : ""} — quoted from ${f.source_url}`)],
     inferred: [`${h.company.name} may fit your ICP — ATLAS has not checked yet`],
   };
   return { ok: true, handoff: {
@@ -30,6 +32,7 @@ export function signalToAtlasHandoff(row: CanonicalSignalRow, workspace_id: stri
     evidence: h.evidence.map((e) => ({ ref: `signal_events:${h.signal.id}`, url: e.url, excerpt: e.excerpt })),
     verification, requires_approval: true,
     idempotency_key: `atlas_research:signal:${h.signal.id}`,
+    // V2.2: h carries held_facts + research_needs; atlasReusePlan(payload) reads them (atlasMissionLink.ts).
     payload: { signal_handoff: h },
   } };
 }

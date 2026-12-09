@@ -20,6 +20,7 @@ import type { CallBudget } from "./pipeline.ts";
 import type { JobPosting, JobPostingSource, JobSearchResult, SearchHit, SearchResult, SearchSource } from "./types.ts";
 import { buildLinkedInJobsSearchUrls, JOBS_ACTOR_MAX_COUNT, JOBS_ACTOR_MIN_COUNT } from "../curiousCoderJobsInput.ts";
 import { normalizeApifyJobRow } from "../apifyJobsNormalizer.ts";
+import { allowedScrapeUrl } from "../firecrawlRequestGuard.ts";
 
 /** Firecrawl `tbs` for a date window (days). Verified values: qdr:d / qdr:w / qdr:m / qdr:y. */
 export function tbsForWindow(days: number | undefined): string | null {
@@ -107,6 +108,78 @@ export function firecrawlSource(apiKey: string | undefined, fetchImpl: typeof fe
       }
     },
   };
+}
+
+// ── V2.2 · ORIGINAL-SOURCE PAGES ────────────────────────────────────────────────────────────
+/** One fetched page. `credits` is what Firecrawl bills for it (1 per page that produced a document). */
+export interface PageFetchResult {
+  status: "ok" | "empty" | "blocked" | "not_found" | "timeout" | "error" | "refused";
+  markdown: string;
+  final_url: string | null;
+  credits: number;
+  detail: string | null;
+}
+/** The page seam: Firecrawl /v2/scrape in production, recorded pages in tests. */
+export interface PageSource {
+  readonly provider: string;
+  fetch(url: string, opts: { signal?: AbortSignal }): Promise<PageFetchResult>;
+}
+/** Pages larger than this are cut before they reach the model (the model sees MAX_PAGE_CHARS of them). */
+export const PAGE_MAX_BYTES = 400_000;
+
+/**
+ * Firecrawl /v2/scrape with LISA's OWN key (never the shared FIRECRAWL_API_KEY). Main content only,
+ * markdown only, no PDF parsing, no actions, no screenshots — one credit per page. The URL passes the
+ * same SSRF guard the browser-facing scrape uses. ONE attempt: a failed page is reported, never retried.
+ */
+export function firecrawlPageSource(apiKey: string | undefined, fetchImpl: typeof fetch = fetch): PageSource {
+  return {
+    provider: "firecrawl",
+    async fetch(url, { signal }): Promise<PageFetchResult> {
+      const none = (status: PageFetchResult["status"], detail: string | null, credits = 0): PageFetchResult => ({ status, markdown: "", final_url: null, credits, detail });
+      if (!apiKey) return none("refused", "not_configured");
+      const safe = allowedScrapeUrl(url);
+      if (!safe) return none("refused", "url_not_allowed");
+      try {
+        const res = await fetchImpl("https://api.firecrawl.dev/v2/scrape", {
+          method: "POST", signal,
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ url: safe.toString(), formats: ["markdown"], onlyMainContent: true, parsers: [], blockAds: true, timeout: 20_000 }),
+        });
+        if (res.status === 404) return none("not_found", "http_404");
+        if (res.status === 401 || res.status === 403) return none("blocked", `http_${res.status}`);
+        if (res.status === 408) return none("timeout", "http_408");
+        if (!res.ok) return none("error", `http_${res.status}`);
+        const data = await res.json().catch(() => null);
+        const md = typeof data?.data?.markdown === "string" ? data.data.markdown.slice(0, PAGE_MAX_BYTES) : "";
+        const finalUrl = typeof data?.data?.metadata?.sourceURL === "string" ? data.data.metadata.sourceURL
+          : typeof data?.data?.metadata?.url === "string" ? data.data.metadata.url : null;
+        const code = Number(data?.data?.metadata?.statusCode);
+        if (code === 404) return { ...none("not_found", "page_404", 1) };
+        if (!md.trim()) return { ...none("empty", "no_content", 1), final_url: finalUrl };
+        return { status: "ok", markdown: md, final_url: finalUrl, credits: 1, detail: null };
+      } catch (_e) {
+        return signal?.aborted ? none("timeout", "timeout") : none("error", "transport_error");
+      }
+    },
+  };
+}
+
+/** Recorded pages for tests and offline replays (url → markdown, or a status). */
+export function fixturePageSource(pages: Record<string, string | PageFetchResult["status"]>, provider = "fixture"): PageSource & { fetched: string[] } {
+  const src = {
+    provider, fetched: [] as string[],
+    fetch(url: string) {
+      src.fetched.push(url);
+      const v = pages[url];
+      if (v === undefined) return Promise.resolve({ status: "not_found" as const, markdown: "", final_url: null, credits: 0, detail: "fixture_missing" });
+      if (typeof v === "string" && !["ok", "empty", "blocked", "not_found", "timeout", "error", "refused"].includes(v)) {
+        return Promise.resolve({ status: "ok" as const, markdown: v, final_url: url, credits: 1, detail: null });
+      }
+      return Promise.resolve({ status: v as PageFetchResult["status"], markdown: "", final_url: null, credits: v === "empty" ? 1 : 0, detail: "fixture" });
+    },
+  };
+  return src;
 }
 
 /** The jobs actor LISA may call (the same one ATLAS's registry names; overridable by env). */
@@ -269,15 +342,18 @@ export function countingBudget(n: number): CallBudget & { authorized: number; se
 export function ledgerBudget(i: {
   db: CreditDb; workspace_id: string; run_key: string; mode: CreditEnforcementMode;
   scheduled: boolean; remainingPeriodCredits: number | null; price: number;
+  /** V2.2: `signal_source_read` for original-source page reads; searches stay `signal_search`. */
+  capability?: "signal_search" | "signal_source_read";
 }): CallBudget {
   let remaining = i.remainingPeriodCredits;
   let seq = 0;
   return {
     async authorize(query) {
       if (remaining !== null && remaining < i.price) return { ok: false, reason: "monitoring_period_ceiling" };
-      const key = `lisa:${i.run_key}:${seq++}:${query.slice(0, 80)}`;
+      const cap = i.capability ?? "signal_search";
+      const key = `lisa:${i.run_key}:${cap === "signal_search" ? "" : "read:"}${seq++}:${query.slice(0, 80)}`;
       const auth = await authorizeProviderCall({
-        db: i.db, workspace_id: i.workspace_id, logical_call_key: key, task_id: null, capability: "signal_search",
+        db: i.db, workspace_id: i.workspace_id, logical_call_key: key, task_id: null, capability: cap,
         mode: i.mode, amount: i.price, persistence_authority: i.scheduled ? "monitoring_engine" : null,
       });
       if (!auth.allowed) return { ok: false, reason: auth.reason };

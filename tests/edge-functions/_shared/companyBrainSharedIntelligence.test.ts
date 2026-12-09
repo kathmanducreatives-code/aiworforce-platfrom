@@ -72,7 +72,9 @@ Deno.test("B2.4: the id never contains digits beyond its version, so no contact-
   const { containsContactData } = await import("../../../supabase/functions/_shared/lisa/persistence.ts");
   // The bug this pins: a hex id can carry a digit run the guard reads as a phone number,
   // and LISA then refused to store the signal ("sanitization_rejected").
-  assertEquals(containsContactData({ relevance: { brain_context_id: "bctx1-8070238491234567" } }), true, "the old hex form could trip the guard");
+  // LISA V2.2 tightened the phone shape (grouped digits or a leading "+"), so even the old hex form no
+  // longer trips it; the id format stays digit-free regardless.
+  assertEquals(containsContactData({ relevance: { brain_context_id: "bctx1-8070238491234567" } }), false, "an unseparated digit run in an id is not a phone");
   for (let i = 0; i < 500; i++) {
     const id = brainContextId({ ...base, brain_updated_at: `2026-11-22T00:00:${String(i % 60).padStart(2, "0")}.${i}Z` });
     assert(/^bctx1-[a-p]{16}$/.test(id), id);

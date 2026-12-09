@@ -54,7 +54,11 @@ export type UnlockCapability =
   // scan: a scan fans out across sources and stages, so a flat per-scan price
   // would charge once for a scan that made ninety provider calls — which is
   // how an unmetered path stays unmetered while appearing to be metered.
-  | "signal_search";
+  | "signal_search"
+  // One ORIGINAL-SOURCE page LISA reads after cheap filtering (V2.2): a separate capability so a
+  // workspace's usage shows searches and page reads apart, even though one person-facing action
+  // (a scan) can spend both.
+  | "signal_source_read";
 
 /**
  * Credits per row, per unlock.
@@ -108,6 +112,8 @@ export const UNLOCK_PRICES: Readonly<Record<UnlockCapability, number>> = Object.
    * behind a single per-scan charge.
    */
   signal_search: 1,
+  /** One original-source page read and grounded extraction (Firecrawl scrape + a bounded model call). */
+  signal_source_read: 1,
 });
 
 /**

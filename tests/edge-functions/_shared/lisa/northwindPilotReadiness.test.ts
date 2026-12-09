@@ -13,15 +13,15 @@ const PILOT = { ...TODAY, LISA_V2_WORKSPACES: `${FIXTURE},${NORTHWIND}`, LISA_PR
 const env = (m: Record<string, string>) => (k: string) => m[k];
 
 Deno.test("today: a Northwind plan is NOT labelled fixture mode (it used to be, from the project-wide flag)", () => {
-  assertEquals(lisaPlanReadiness(env(TODAY), NORTHWIND), { lisa: false, fixture_mode: false });
-  assertEquals(lisaPlanReadiness(env(TODAY), FIXTURE), { lisa: true, fixture_mode: true });
+  assertEquals(lisaPlanReadiness(env(TODAY), NORTHWIND), { lisa: false, fixture_mode: false, source_reading: false });
+  assertEquals(lisaPlanReadiness(env(TODAY), FIXTURE), { lisa: true, fixture_mode: true, source_reading: false });
 });
 
 Deno.test("pilot settings: Northwind plans and runs are live Firecrawl; the Fixture Lab stays synthetic-only", () => {
-  assertEquals(lisaPlanReadiness(env(PILOT), NORTHWIND), { lisa: true, fixture_mode: false });
+  assertEquals(lisaPlanReadiness(env(PILOT), NORTHWIND), { lisa: true, fixture_mode: false, source_reading: false });
   const nw = selectLisaSource(env(PILOT), NORTHWIND);
   assert(nw.ok && nw.mode === "provider");
-  assertEquals(lisaPlanReadiness(env(PILOT), FIXTURE), { lisa: true, fixture_mode: true });
+  assertEquals(lisaPlanReadiness(env(PILOT), FIXTURE), { lisa: true, fixture_mode: true, source_reading: false });
   const fx = selectLisaSource(env(PILOT), FIXTURE);
   assert(fx.ok && fx.mode === "fixture", "the Fixture Lab never reaches the live provider");
   const st = providerReadiness(PILOT, false, NORTHWIND);
