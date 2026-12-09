@@ -3,6 +3,7 @@ import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from 
 import { WEEKLY_WINDOW_DAYS, type StoredSignalRow } from "./weekly.ts";
 import { EVENT_FACTS_VERSION, type EventFactsV1 } from "./eventFacts.ts";
 import { normalizeUrl } from "./sourceQuality.ts";
+import { canonicalEvents } from "./canonical.ts";
 
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -16,20 +17,30 @@ export async function loadBrain(admin: ReadClient, ws: string, now: Date): Promi
   } catch { return null; }
 }
 
-/** LISA V2 rows (actor_key lisa_v2) observed in the window, or the named ids, plus their evidence links. */
+/**
+ * LISA V2 rows (actor_key lisa_v2) observed in the window, or the named ids, plus their evidence links —
+ * ONE ROW PER REAL-WORLD EVENT (canonical.ts). A named id that is a duplicate of another stored row
+ * resolves to that event's representative, whose evidence includes the duplicates' sources, so ATLAS,
+ * ORION and mission handoffs never receive the same event twice.
+ */
 export async function storedLisaRows(admin: ReadClient, ws: string, now: Date, ids?: string[]): Promise<{ rows: StoredSignalRow[]; evidence: Map<string, Array<{ url: string; domain: string }>> }> {
   const since = new Date(now.getTime() - WEEKLY_WINDOW_DAYS * 86_400_000).toISOString();
-  let q = admin.from("signal_events")
-    .select("id, workspace_id, signal_type, lifecycle_status, verification_status, confidence, occurred_at, observed_at, source_url, subject_type, subject_key, normalized_value, dedupe_key")
-    .eq("workspace_id", ws).eq("actor_key", "lisa_v2");
-  q = ids ? q.in("id", ids) : q.gte("observed_at", since);
-  const { data } = await q.order("observed_at", { ascending: false }).limit(200);
-  const rows = (data ?? []) as StoredSignalRow[];
+  const cols = "id, workspace_id, signal_type, lifecycle_status, verification_status, confidence, occurred_at, observed_at, source_url, subject_type, subject_key, normalized_value, dedupe_key";
+  const read = async (named: boolean) => {
+    let q = admin.from("signal_events").select(cols).eq("workspace_id", ws).eq("actor_key", "lisa_v2");
+    q = named ? q.in("id", ids) : q.gte("observed_at", since);
+    const { data } = await q.order("observed_at", { ascending: false }).limit(200);
+    return (data ?? []) as StoredSignalRow[];
+  };
+  // Named ids are read WITH the window's rows: a duplicate can only be recognised beside its siblings.
+  const all = new Map<string, StoredSignalRow>();
+  for (const r of [...(ids ? await read(true) : []), ...await read(false)]) if (!all.has(r.id)) all.set(r.id, r);
+  const raw = [...all.values()];
   const evidence = new Map<string, Array<{ url: string; domain: string }>>();
-  if (rows.length) {
+  if (raw.length) {
     const { data: ev } = await admin.from("signal_event_evidence")
       .select("signal_event_id, source_url, normalized_value")
-      .eq("workspace_id", ws).in("signal_event_id", rows.map((r) => r.id)).limit(1000);
+      .eq("workspace_id", ws).in("signal_event_id", raw.map((r) => r.id)).limit(1000);
     for (const e of (ev ?? []) as Array<{ signal_event_id: string; source_url: string | null; normalized_value: { domain?: string } | null }>) {
       if (!e.source_url) continue;
       const list = evidence.get(e.signal_event_id) ?? [];
@@ -37,9 +48,20 @@ export async function storedLisaRows(admin: ReadClient, ws: string, now: Date, i
       evidence.set(e.signal_event_id, list);
     }
   }
-  return { rows, evidence };
+  const groups = canonicalEvents(raw as Array<StoredSignalRow & { id: string }>, (r) => evidence.get(r.id)?.length ?? 0)
+    .filter((g) => !ids || [g.row, ...g.duplicates].some((r) => ids.includes(r.id)));
+  const rows: StoredSignalRow[] = [];
+  const out = new Map<string, Array<{ url: string; domain: string }>>();
+  for (const g of groups) {
+    const list = [...(evidence.get(g.row.id) ?? [])];
+    for (const d of g.duplicates) for (const e of evidence.get(d.id) ?? []) if (!list.some((x) => x.url === e.url)) list.push(e);
+    if (list.length) out.set(g.row.id, list);
+    if (!g.duplicates.length) { rows.push(g.row); continue; }
+    const nv = (g.row.normalized_value ?? {}) as Record<string, unknown>;
+    rows.push({ ...g.row, normalized_value: { ...nv, lisa: { ...(nv.lisa as Record<string, unknown> ?? {}), duplicate_ids: g.duplicate_ids } } } as StoredSignalRow);
+  }
+  return { rows, evidence: out };
 }
-
 
 /**
  * V2.2 · facts already read for this workspace, by normalised source URL. A page read once is never

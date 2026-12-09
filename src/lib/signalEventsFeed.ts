@@ -40,6 +40,8 @@ import {
 import {
   clusterSignalEvents, type SignalCluster,
 } from "../../supabase/functions/_shared/signalCluster.ts";
+// One real-world event = one card, on every surface (V2.2 read-time canonicalisation; no migration).
+import { canonicalRows } from "../../supabase/functions/_shared/lisa/canonical.ts";
 
 export interface SignalFeedResult {
   signals: FeedSignal[];
@@ -104,7 +106,9 @@ export async function fetchSignalFeed(
     };
   }
 
-  const rows = await withStoredEvidence(workspaceId, (events ?? []) as unknown as RawSignalEventRow[]);
+  const rows = canonicalRows(
+    await withStoredEvidence(workspaceId, (events ?? []) as unknown as RawSignalEventRow[]) as never[],
+  ) as unknown as RawSignalEventRow[];
   const legacy = await fetchLegacySignals(workspaceId, limit);
   const merged = mergeSignalFeed(rows, legacy);
 

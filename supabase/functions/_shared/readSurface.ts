@@ -29,6 +29,7 @@
 // and the subjects watched. That is the honest answer to "what companies do I
 // have", and it is never wrong in the way a guess would be.
 
+import { canonicalRows } from "./lisa/canonical.ts";
 import type { RequestV1, RequestPart } from "./requestV1.ts";
 import {
   readPersistedRunOutcome, renderRunHeadline,
@@ -378,14 +379,15 @@ export async function executeRead(
       let events: Array<Record<string, unknown>> = [];
       if (subj.subject_keys.length > 0) {
         let q = db.from("signal_events")
-          .select("signal_type, subject_key, occurred_at, confidence, freshness, origin, source_url, verification_status, lifecycle_status, normalized_value")
+          .select("id, dedupe_key, subject_type, signal_type, subject_key, occurred_at, observed_at, confidence, freshness, origin, source_url, verification_status, lifecycle_status, normalized_value")
           .eq("workspace_id", workspaceId)
           .in("subject_key", subj.subject_keys)
           .order("occurred_at", { ascending: false })
           .limit(plan.limit);
         if (sinceIso) q = q.gte("occurred_at", sinceIso);
         const { data } = await q;
-        events = (data ?? []) as Array<Record<string, unknown>>;
+        // One real-world event = one signal (V2.2 read-time canonicalisation).
+        events = canonicalRows((data ?? []) as Array<Record<string, unknown> & { id: string }>);
       }
 
       // WATCH STATUS. `identifier` holds a domain or a LinkedIn company URL,
@@ -427,7 +429,7 @@ export async function executeRead(
       // null on most rows, and Postgres sorts nulls first in descending order,
       // so "latest" used to mean "undated first".
       let q = db.from("signal_events")
-        .select("signal_type, subject_key, occurred_at, observed_at, confidence, freshness, origin, source_url, verification_status, lifecycle_status, normalized_value",
+        .select("id, dedupe_key, subject_type, signal_type, subject_key, occurred_at, observed_at, confidence, freshness, origin, source_url, verification_status, lifecycle_status, normalized_value",
           { count: "exact" })
         .eq("workspace_id", workspaceId)
         .order("observed_at", { ascending: false })
@@ -435,7 +437,10 @@ export async function executeRead(
       if (sinceIso) q = q.gte("occurred_at", sinceIso);
       const { data, error: signalError, count: signalCount } = await q;
       if (signalError) return { target: "signals", counts: {}, items: [], empty: false, failed: true, gaps: [] };
-      const items = (data ?? []) as Array<Record<string, unknown>>;
+      const page = (data ?? []) as Array<Record<string, unknown> & { id: string }>;
+      // One real-world event = one signal; the exact total drops by the duplicates folded on this page.
+      const items = canonicalRows(page);
+      const folded = page.length - items.length;
       const byType: Record<string, number> = {};
       for (const r of items) {
         const t = String(r.signal_type ?? "unknown");
@@ -446,7 +451,7 @@ export async function executeRead(
       return {
         target: "signals",
         counts: {
-          total: typeof signalCount === "number" ? signalCount : items.length,
+          total: typeof signalCount === "number" ? Math.max(items.length, signalCount - folded) : items.length,
           shown: items.length,
           ...byType,
         },

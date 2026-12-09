@@ -77,7 +77,12 @@ export type AuthorityField =
   /** A dated funding record (rounds, completeness). */
   | "funding_record"
   /** An open job posting. */
-  | "job_posting";
+  | "job_posting"
+  /**
+   * LISA V2.2: a company-level fact LISA read from an original source and validated against the page
+   * (verbatim passage + URL; lisa/eventFacts.ts). Company/global scope only — a site's headcount never.
+   */
+  | "grounded_company_statement";
 
 /** The evidence dimension each claim is read from — whose validity applies. */
 const CLAIM_DIMENSION: Readonly<Record<AuthorityClaim, EvidenceDimension>> = Object.freeze({
@@ -99,6 +104,7 @@ const FIELD_SPEAKS_TO: Readonly<Record<AuthorityField, readonly AuthorityClaim[]
   grounded_statement: ["business_model", "industry"],
   funding_record: ["funding_stage", "recently_funded"],
   job_posting: ["open_role"],
+  grounded_company_statement: ["company_size", "industry"],
 });
 
 export interface AuthorityQuality {
@@ -113,6 +119,12 @@ export interface AuthorityQuality {
    * (leadPipeline/verifyExisting.ts `verifyRecordEvidence`). Never set by discovery.
    */
   verify_identity_matched?: boolean;
+  /**
+   * LISA V2.2: the fact is about the WHOLE company (scope company/global), its passage was found verbatim
+   * on the page, it is not contradicted by another source, and its company is the lead's (same domain, or
+   * the same name with no conflicting domain). Set only by leadPipeline/lisaHeldEvidence.ts.
+   */
+  lisa_company_grounded?: boolean;
 }
 
 /** One proving rule: this source's field proves this claim, given this quality. */
@@ -163,6 +175,12 @@ export const AUTHORITY_RULES: readonly AuthorityRule[] = Object.freeze([
     why: "the canonical funding route (atomus completeness, pvalyou citation)" },
   { id: "job_evidence", sources: ["apify_linkedin_job_search", "apify_yc_companies_memo23", "job_board"], field: "job_posting",
     claims: ["open_role"], why: "a dated open job posting" },
+  // LISA V2.2 · EVIDENCE REUSE (2026-12-09; needs owner sign-off like the rules above). ATLAS verification
+  // may reuse what LISA already read: a company-wide size or industry stated in an original source, quoted
+  // verbatim, for the SAME company. Only for verification of an existing lead; never discovery.
+  { id: "lisa_grounded_company_statement", sources: ["lisa_source_read"], field: "grounded_company_statement", claims: ["company_size", "industry"],
+    requires: (q) => q.lisa_company_grounded === true && q.verify_identity_matched === true,
+    why: "a company-wide fact LISA read from an original source, quoted verbatim, about this same company" },
 ]);
 
 /**

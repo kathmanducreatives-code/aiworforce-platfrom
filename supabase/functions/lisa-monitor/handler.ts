@@ -101,12 +101,15 @@ export function runCaps(env: (k: string) => string | undefined): RunCaps {
   const reading = sourceReadingEnabled(env);
   const pRaw = env("LISA_RUN_MAX_PAGES"), p = Number(pRaw);
   const mRaw = env("LISA_RUN_MAX_MODEL_USD"), m = Number(mRaw);
+  // Combined provider + model ceiling (estimated, reserved at worst case). Unset = none; malformed = 0.
+  const tRaw = env("LISA_RUN_MAX_TOTAL_USD"), t = Number(tRaw);
   return {
     max_requests: Number.isInteger(n) && n > 0 && n <= 50 ? n : 15,
     // A malformed USD cap is treated as the strictest safe value (0): nothing paid runs.
     max_usd: Number.isFinite(usd) && usd >= 0 ? usd : 0,
     max_pages: !reading ? 0 : pRaw === undefined || pRaw === "" ? DEFAULT_MAX_PAGES : Number.isInteger(p) && p >= 0 && p <= 20 ? p : 0,
     max_model_usd: !reading ? 0 : mRaw === undefined || mRaw === "" ? DEFAULT_MAX_MODEL_USD : Number.isFinite(m) && m >= 0 && m <= 0.5 ? m : 0,
+    max_total_usd: tRaw === undefined || tRaw === "" ? null : Number.isFinite(t) && t >= 0 && t <= 5 ? t : 0,
   };
 }
 export const DEFAULT_MAX_PAGES = 6;

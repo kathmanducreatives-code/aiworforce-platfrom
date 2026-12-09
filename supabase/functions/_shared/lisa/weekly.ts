@@ -20,6 +20,7 @@
 //
 // PURE.
 
+import { canonicalEvents } from "./canonical.ts";
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { evaluateRelevance } from "./relevance.ts";
 import { isStale } from "./verify.ts";
@@ -182,14 +183,19 @@ export function weeklyDigest(workspace_id: string, rows: StoredSignalRow[], brai
   const cutoff = now.getTime() - WEEKLY_WINDOW_DAYS * 86_400_000;
   const items: Array<WeeklyItem & { _t: number }> = [];
   let considered = 0;
-  // V2.2: a V2.1 row whose key a V2.2 event now covers (same project, grounded identity) is not shown twice.
-  const superseded = new Set(rows.flatMap((r) => {
-    const k = ((r.normalized_value as { lisa?: { supersedes_keys?: unknown } } | null)?.lisa?.supersedes_keys);
-    return Array.isArray(k) ? k.filter((x): x is string => typeof x === "string") : [];
-  }));
+  // V2.2: one real-world event = one item. A V2.1 row a V2.2 event covers (supersedes_keys), or a
+  // historical duplicate of another stored row, is folded into its event (canonical.ts — the same rule
+  // the Signals page, ORION, ATLAS and mission handoffs use).
+  const groups = canonicalEvents(rows as Array<StoredSignalRow & { id: string }>, (r) => evidenceFor(r.id).length);
+  const reps = new Map(groups.map((g) => [g.row.id, g]));
+  const folded = groups.reduce((n, g) => n + g.duplicates.length, 0);
+  if (folded) excluded.superseded = folded;
   for (const r of rows) {
-    if (r.dedupe_key && superseded.has(r.dedupe_key)) { bump("superseded"); continue; }
-    const a = toAgentSignal(r, brain, now, evidenceFor(r.id));
+    const g = reps.get(r.id);
+    if (!g) continue;
+    const ev = [...evidenceFor(r.id)];
+    for (const d of g.duplicates) for (const e of evidenceFor(d.id)) if (!ev.some((x) => x.url === e.url)) ev.push(e);
+    const a = toAgentSignal(r, brain, now, ev);
     if (!a) continue;
     considered++;
     if (Date.parse(a.discovered_at) < cutoff) { bump("outside_window"); continue; }

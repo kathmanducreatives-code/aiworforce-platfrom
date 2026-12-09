@@ -30,8 +30,11 @@ import { SCRAPE_CREDITS_PER_PAGE, type RunCostMeter } from "./costModel.ts";
 import type { PageSource } from "./providers.ts";
 import type { Observation } from "./types.ts";
 import {
-  buildExtractionUser, EXTRACTION_MAX_OUTPUT_TOKENS, EXTRACTION_SCHEMA, EXTRACTION_SYSTEM, type EventFactsV1, pageText, parseEventFacts,
+  buildExtractionUser, EXTRACTION_MAX_OUTPUT_TOKENS, EXTRACTION_SCHEMA, EXTRACTION_SYSTEM, type EventFactsV1, MAX_PAGE_CHARS, pageText, parseEventFacts,
 } from "./eventFacts.ts";
+
+/** The extraction prompt's fields around the page text (URL, headline, guess, note), at their largest. */
+const PROMPT_OVERHEAD_CHARS = 1_500;
 import { domainOf } from "./extract.ts";
 import { normalizeUrl } from "./sourceQuality.ts";
 
@@ -128,6 +131,10 @@ export async function readSources(i: {
     // ── page: run meter (hard page cap + USD estimate), then the platform ledger ──
     const res = i.meter ? i.meter.reserve("firecrawl_scrape", 1) : null;
     if (res && !res.ok) { report.stopped = res.reason; break; }
+    // A page is bought only if the model call that reads it (a full page, at its worst case) still fits.
+    const fullWorst = i.reader.model.worstCaseUsd(EXTRACTION_SYSTEM.length + MAX_PAGE_CHARS + JSON.stringify(EXTRACTION_SCHEMA).length + PROMPT_OVERHEAD_CHARS,
+      EXTRACTION_MAX_OUTPUT_TOKENS);
+    if (res?.ok && !i.meter!.modelWouldFit(fullWorst)) { i.meter!.settle(res.id, 0, false); report.stopped = "model_budget_before_page"; break; }
     const auth = await i.reader.budget.authorize(`read:${url}`);
     if (!auth.ok) { if (res?.ok) i.meter!.settle(res.id, 0, false); report.stopped = `platform: ${auth.reason}`; break; }
     // Fetch the URL as the provider returned it (normalisation can drop a "www." a site needs); cache by the normalised form.

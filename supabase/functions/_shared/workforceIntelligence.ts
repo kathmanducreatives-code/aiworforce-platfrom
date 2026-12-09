@@ -9,6 +9,7 @@
 // Durable business context stays in the Company Brain (loaded separately); market events are NOT
 // copied into Brain memory. Workspace-scoped on every query; the caller has already verified
 // membership. Read-only, no provider call, no model call.
+import { canonicalRows } from "./lisa/canonical.ts";
 import { atlasVerification } from "./executiveBriefContext.ts";
 import { signalBrief, renderSignalBriefs, FIXTURE_RULES, type SignalBrief, type CanonicalSignalRow, withEvidenceRows, type EvidenceRowLike } from "./signalHandoff.ts";
 
@@ -100,7 +101,8 @@ export async function loadWorkforceIntelligence(db: IntelDb, workspaceId: string
     Promise.resolve(q).catch(() => ({ data: null, error: true as unknown }));
   const signalQ = db.from("signal_events").select(SIGNAL_COLUMNS)
     .eq("workspace_id", workspaceId).eq("lifecycle_status", "active")
-    .order("observed_at", { ascending: false }).limit(limit);
+    // Read past the limit so duplicates of one event are folded before the limit applies (V2.2).
+    .order("observed_at", { ascending: false }).limit(Math.min(limit * 3, 90));
   const runQ = db.from("lisa_scan_runs").select("run_key, subject_key, trigger, status, counts, credits, provider_calls, started_at, finished_at")
     .eq("workspace_id", workspaceId)
     .order("started_at", { ascending: false }).limit(5);
@@ -120,7 +122,8 @@ export async function loadWorkforceIntelligence(db: IntelDb, workspaceId: string
     ? await safe(db.from("signal_event_evidence").select("signal_event_id, source_url, normalized_value")
       .eq("workspace_id", workspaceId).in("signal_event_id", ids).limit(500))
     : { data: [], error: null };
-  const withEvidence = withEvidenceRows(rows, ev.error ? [] : (ev.data ?? []) as EvidenceRowLike[]);
+  // One real-world event = one signal (canonical.ts): duplicates' sources join the representative.
+  const withEvidence = canonicalRows(withEvidenceRows(rows, ev.error ? [] : (ev.data ?? []) as EvidenceRowLike[])).slice(0, limit);
   // Workspace isolation, enforced again on the output.
   const signals = withEvidence.map((r) => signalBrief(r, { size: opts.size ?? null }));
   const scans = runs.error ? null : ((runs.data ?? []) as Array<Record<string, unknown>>).map((r): ScanBrief => {

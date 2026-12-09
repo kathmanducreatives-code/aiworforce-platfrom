@@ -5,6 +5,7 @@
 // read with the service client but filtered to the caller's workspace AFTER the
 // membership check; a table that cannot be read is reported `unavailable`.
 
+import { canonicalRows } from "../_shared/lisa/canonical.ts";
 import { loadCompanyBrainContext, type LoaderDb } from "../_shared/companyBrainContextLoader.ts";
 import { buildWorkforceDashboard, type DashboardInputs } from "../_shared/workforceDashboard.ts";
 
@@ -63,8 +64,10 @@ export async function handleDashboard(req: Request, deps: DashDeps): Promise<Res
     rows(a, "approvals", "id, workspace_id, title, summary, type, status, created_at", ws, "created_at", 100),
     rows(a, "lead_model_calls", "workspace_id, model, actual_cost_usd, estimated_cost_usd, cost_source, attempt_number, started_at, finished_at, status", ws, "started_at", 1000),
     rows(a, "agent_handoffs", "id, workspace_id, kind, status, created_at", ws, "created_at", 200),
-    rows(a, "signal_events", "id, workspace_id, lifecycle_status, verification_status, observed_at, normalized_value", ws, "observed_at", 300),
+    rows(a, "signal_events", "id, workspace_id, signal_type, subject_type, subject_key, dedupe_key, lifecycle_status, verification_status, observed_at, normalized_value", ws, "observed_at", 300),
     rows(a, "company_brain_memory", "id, workspace_id, approval_status, updated_at", ws, "updated_at", 300),
   ]);
-  return json({ ok: true, dashboard: buildWorkforceDashboard({ now, brainStatus, tasks, approvals, modelCalls, handoffs, signals, proposals }) });
+  return json({ ok: true, dashboard: buildWorkforceDashboard({ now, brainStatus, tasks, approvals, modelCalls, handoffs,
+    // One real-world event = one signal in every count (V2.2 read-time canonicalisation).
+    signals: canonicalRows(signals as never[]) as typeof signals, proposals }) });
 }

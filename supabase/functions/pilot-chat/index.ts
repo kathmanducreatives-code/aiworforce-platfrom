@@ -3,6 +3,7 @@
 // Input: { message, workspace_id, conversation_id? }
 // Auth:  verify_jwt = true (user identity needed for conversations.user_id)
 
+import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
 import { freezeCriteria } from "../_shared/missionCriteriaReader.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
 import {
@@ -2477,7 +2478,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       const assessment = focus ? assessQualification(focus, contract) : null;
       let handoff = null as null | ReturnType<typeof planningHandoff>;
       if (focus) {
-        const { data: row } = await admin.from("signal_events").select("*").eq("id", focus.id).eq("workspace_id", workspaceId).maybeSingle();
+        // V2.2: a duplicate of a stored event plans against the event's representative (canonicalRead.ts).
+        const row = await canonicalSignalById(admin as never, workspaceId, focus.id, "*");
         if (row) handoff = planningHandoff(row as CanonicalSignalRow, workspaceId, contract);
       }
       const ai = await generateText({

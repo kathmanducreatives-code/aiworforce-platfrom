@@ -226,6 +226,31 @@ const APPROX = /\b(approximately|about|around|roughly|nearly|almost|some|an esti
 const AT_LEAST = /\b(more than|over|at least|upwards of|in excess of)\b/i;
 const LESS_THAN = /\b(less than|below|under|fewer than)\b/i;
 const PLANNED = /\b(will|plans?|planned|expects?|expected|to create|to add|to hire|by (?:the end of )?(?:19|20)\d\d|growing to|grow to)\b/i;
+/**
+ * A workforce number described as a FUTURE state ("is expected to grow to approximately 40 by the end of
+ * 2027", "plans to employ 120", "will have 300 staff") is a projection, never a current headcount. Judged
+ * on the CLAIMED number's own clause: in "currently numbers approximately 30 people and is expected to grow
+ * to approximately 40 by 2027", 30 is current and 40 is projected.
+ */
+const PROJECTION_BEFORE = /\b(grow(?:s|ing)?\s+(?:\w+\s+){0,3}to|expects?\s+(?:\w+\s+){0,4}to\s+(?:have|employ|reach|grow|hire|add)|expected\s+to|plans?\s+to|planned|will|to\s+reach|forecasts?|projected)\b/i;
+const PROJECTION_AFTER = /^\s*(?:[a-z-]+\s+){0,3}by\s+(?:the\s+end\s+of\s+)?(?:19|20)\d\d\b/i;
+const CLAUSE_BREAK = /(?:[.;:!?]|,\s*(?:and|but|while|whereas)\b|\b(?:and|but|while|whereas)\b)(?![\s\S]*(?:[.;:!?]|\b(?:and|but|while|whereas)\b))/i;
+export function projectedCount(excerpt: string, n: number): boolean {
+  const re = /\d[\d,. ]*\d|\d/g;
+  let m: RegExpExecArray | null;
+  let any = false, allProjected = true;
+  while ((m = re.exec(excerpt))) {
+    const v = Number(m[0].replace(/[, ]/g, ""));
+    if (!Number.isFinite(v) || Math.abs(v - n) >= 0.5) continue;
+    any = true;
+    let before = excerpt.slice(Math.max(0, m.index - 90), m.index);
+    const cut = before.search(CLAUSE_BREAK);
+    if (cut >= 0) before = before.slice(cut + 1);
+    const after = excerpt.slice(m.index + m[0].length, m.index + m[0].length + 40);
+    if (!(PROJECTION_BEFORE.test(before) || PROJECTION_AFTER.test(after))) allProjected = false;
+  }
+  return any && allProjected;
+}
 const WORKFORCE = /\b(employees?|employs|staff|workforce|workers|people|team members|headcount|personnel)\b/i;
 const JOBS = /\b(jobs?|positions|roles|hires|employees|workers|people)\b/i;
 const GLOBAL = /\b(global(?:ly)?|worldwide|around the world|across the world|in \d+ countries|internationally|in total|company-wide|group-wide)\b/i;
@@ -339,12 +364,17 @@ export function validateFact(raw: RawFact, page: { text: string; url: string; ho
       if (!Number.isFinite(n) || n <= 0 || n > 5_000_000) return { ok: false, reason: "bad_count" };
       if (!numbersIn(excerpt).some((x) => Math.abs(x - n) < 0.5)) return { ok: false, reason: "count_not_in_excerpt" };
       if (!(field === "employee_count" ? WORKFORCE : JOBS).test(excerpt)) return { ok: false, reason: "count_not_about_workforce" };
+      // A projected workforce is not the company's current size (it is planned_jobs at most).
+      if (field === "employee_count" && projectedCount(excerpt, n)) return { ok: false, reason: "projected_not_current" };
       // Scope is read from the passage: a claimed scope the passage does not state is downgraded, never kept.
       const claimed = (["company", "global", "country", "region", "site", "unspecified"] as const).find((x) => x === raw.scope) ?? "unspecified";
       const scope: FactScope = claimed === "global" ? (GLOBAL.test(excerpt) ? "global" : "unspecified")
         : claimed === "site" ? (SITE.test(excerpt) ? "site" : "unspecified")
         : claimed === "country" ? (COUNTRY_WORD.test(excerpt) || US_CAPS.test(excerpt) ? "country" : "unspecified")
-        : claimed === "company" ? (GLOBAL.test(excerpt) ? "global" : "company")
+        // "company" is kept only when the passage does not tie the number to a country, a site or a team
+        // in one place ("its US team", "at the plant"): those are partial scopes, whatever the model said.
+        : claimed === "company" ? (GLOBAL.test(excerpt) ? "global" : COUNTRY_WORD.test(excerpt) || US_CAPS.test(excerpt) ? "country"
+          : SITE.test(excerpt) ? "site" : /\bteam\b/i.test(excerpt) ? "unspecified" : "company")
         : claimed;
       return { ok: true, fact: { ...base, value: n, unit: field === "employee_count" ? "employees" : "jobs", scope } };
     }

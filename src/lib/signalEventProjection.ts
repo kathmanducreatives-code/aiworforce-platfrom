@@ -43,7 +43,7 @@ export interface RawSignalEventRow {
 export const EVENT_COLUMNS =
   "id, workspace_id, signal_type, signal_category, origin, subject_type, subject_key, " +
   "occurred_at, occurred_at_basis, observed_at, verification_status, confidence, " +
-  "provider, source_url, legacy_signal_id, normalized_value, lifecycle_status";
+  "provider, source_url, legacy_signal_id, normalized_value, lifecycle_status, dedupe_key";
 
 /**
  * How a canonical type reads in the feed.

@@ -95,6 +95,12 @@ export interface RunCaps {
   max_pages?: number;
   /** V2.2 · ESTIMATED cap on model USD in one run (grounded extraction). */
   max_model_usd?: number;
+  /**
+   * V2.2 · ESTIMATED cap on provider USD + model USD together (LISA_RUN_MAX_TOTAL_USD). Null/absent =
+   * no combined cap (each part still has its own). Every reservation (search, page or model call)
+   * must fit what is left of it at its worst case.
+   */
+  max_total_usd?: number | null;
 }
 
 export interface RunEstimate {
@@ -136,6 +142,10 @@ export function estimateRun(i: {
   if (requests > i.caps.max_requests) refusal = `requests ${requests} exceed the per-run cap ${i.caps.max_requests}`;
   else if (i.caps.max_usd !== null && provider_usd === null) refusal = "a USD cap is set and a price is unknown or expired (fail-closed)";
   else if (i.caps.max_usd !== null && provider_usd! > i.caps.max_usd) refusal = `estimated $${provider_usd} exceeds the per-run cap $${i.caps.max_usd}`;
+  else if (i.caps.max_total_usd != null && provider_usd === null) refusal = "a combined USD cap is set and a price is unknown or expired (fail-closed)";
+  else if (i.caps.max_total_usd != null && provider_usd! + (pages > 0 ? (i.caps.max_model_usd ?? 0) : 0) > i.caps.max_total_usd + 1e-9) {
+    refusal = `estimated provider $${provider_usd} + model $${pages > 0 ? i.caps.max_model_usd ?? 0 : 0} exceeds the combined per-run cap $${i.caps.max_total_usd}`;
+  }
   const row = (k: PriceKey, p: PriceLookup) => ({
     key: k, usd_per_unit: p.ok ? p.usd_per_unit : null, status: p.ok ? "ok" as const : p.reason, verified_on: p.entry?.verified_on ?? null,
   });
@@ -210,14 +220,34 @@ export class RunCostMeter {
     if (this.requests + this.open.size + 1 > this.caps.max_requests) return refuse("run_request_cap");
     if (key === "firecrawl_scrape" && this.pages + this.openPages + 1 > (this.caps.max_pages ?? 0)) return refuse("run_page_cap");
     const p = priceFor(key, this.now, this.env);
-    if (!p.ok && this.caps.max_usd !== null) return refuse(p.reason);
+    if (!p.ok && (this.caps.max_usd !== null || this.caps.max_total_usd != null)) return refuse(p.reason);
     const worstUsd = p.ok ? worstUnits * p.usd_per_unit : 0;
     if (this.caps.max_usd !== null && this.usd + this.reservedUsd + worstUsd > this.caps.max_usd + 1e-9) return refuse("run_usd_cap");
+    if (!this.fitsTotal(worstUsd)) return refuse("run_total_usd_cap");
     const id = `r${++this.seq}`;
     this.open.set(id, { key, usd: worstUsd });
     this.reservedUsd += worstUsd;
     if (key === "firecrawl_scrape") this.openPages++;
     return { ok: true, id };
+  }
+
+  /**
+   * Would a model call costing `worst` still fit (model cap and combined cap), given what is spent and
+   * reserved now? Reserves nothing. Used BEFORE paying for a page, so a page is never bought for a
+   * reading the model budget could not afford.
+   */
+  modelWouldFit(worst: number | null): boolean {
+    if (this.stopped || worst === null || !Number.isFinite(worst)) return false;
+    const cap = this.caps.max_model_usd ?? 0;
+    if (cap <= 0 || this.modelUsd + this.reservedModelUsd + worst > cap + 1e-9) return false;
+    return this.fitsTotal(worst);
+  }
+
+  /** Provider + model USD spent and reserved, plus `worst`, within the combined cap (no cap: true). */
+  private fitsTotal(worst: number): boolean {
+    const cap = this.caps.max_total_usd;
+    if (cap == null) return true;
+    return this.usd + this.reservedUsd + this.modelUsd + this.reservedModelUsd + worst <= cap + 1e-9;
   }
 
   /** Pages read so far (hard-capped by max_pages). */
@@ -234,6 +264,7 @@ export class RunCostMeter {
     if (cap <= 0) return refuse("model_budget_not_set");
     if (worstUsd === null || !Number.isFinite(worstUsd)) return refuse("model_price_unknown");
     if (this.modelUsd + this.reservedModelUsd + worstUsd > cap + 1e-9) return refuse("run_model_usd_cap");
+    if (!this.fitsTotal(worstUsd)) return refuse("run_total_usd_cap");
     const id = `m${++this.seq}`;
     this.openModel.set(id, worstUsd);
     this.reservedModelUsd += worstUsd;

@@ -247,14 +247,17 @@ Deno.test("V2.2 cost · the page cap is hard and reading stops when it is reache
 
 Deno.test("V2.2 cost · the model budget is reserved at worst case BEFORE the call; over budget → no call", async () => {
   const model = F.fakeModel(ALL_FACTS, { worst: 0.02, usd: 0.02 });
-  const { r } = await scan([...F.BAYER_HITS, ...F.GOV_HITS], { model, meterCaps: caps({ max_model_usd: 0.03 }) });
+  const { r, pages } = await scan([...F.BAYER_HITS, ...F.GOV_HITS], { model, meterCaps: caps({ max_model_usd: 0.03 }) });
   assertEquals(model.calls.length, 1, "the second $0.02 worst case does not fit in $0.03");
-  assertEquals(r.counts.reading!.stopped, "run_model_usd_cap");
+  // The check happens BEFORE the page is bought: no page is paid for that the model budget cannot read.
+  assertEquals(r.counts.reading!.stopped, "model_budget_before_page");
+  assertEquals(pages.fetched.length, 1, "the second page is never fetched");
   assert((r.counts.cost!.model_usd ?? 1) <= 0.03);
   const unpriced = F.fakeModel(ALL_FACTS, { worst: null });
   const u = await scan(F.GOV_HITS, { model: unpriced });
   assertEquals(unpriced.calls.length, 0, "an unpriced model is refused (fail-closed)");
-  assertEquals(u.r.counts.reading!.stopped, "model_price_unknown");
+  assertEquals(u.r.counts.reading!.stopped, "model_budget_before_page");
+  assertEquals(u.pages.fetched.length, 0, "and no page is bought for it");
 });
 
 Deno.test("V2.2 cost · a failed model call is not retried; a ledger refusal stops all reading", async () => {

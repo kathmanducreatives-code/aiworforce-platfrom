@@ -140,6 +140,8 @@ export function firecrawlPageSource(apiKey: string | undefined, fetchImpl: typeo
       if (!apiKey) return none("refused", "not_configured");
       const safe = allowedScrapeUrl(url);
       if (!safe) return none("refused", "url_not_allowed");
+      // A PDF is not read: Firecrawl's `parsers: []` returns it as base64 (1 credit), never as text.
+      if (/\.pdf$/i.test(safe.pathname)) return none("refused", "pdf_not_read");
       try {
         const res = await fetchImpl("https://api.firecrawl.dev/v2/scrape", {
           method: "POST", signal,
@@ -148,6 +150,8 @@ export function firecrawlPageSource(apiKey: string | undefined, fetchImpl: typeo
         });
         if (res.status === 404) return none("not_found", "http_404");
         if (res.status === 401 || res.status === 403) return none("blocked", `http_${res.status}`);
+        // Firecrawl bills a document only; an outright failure / timeout returns none. LISA's meter
+        // still settles a timed-out page at 1 credit (conservative: it cannot see Firecrawl's ledger).
         if (res.status === 408) return none("timeout", "http_408");
         if (!res.ok) return none("error", `http_${res.status}`);
         const data = await res.json().catch(() => null);
@@ -156,6 +160,10 @@ export function firecrawlPageSource(apiKey: string | undefined, fetchImpl: typeo
           : typeof data?.data?.metadata?.url === "string" ? data.data.metadata.url : null;
         const code = Number(data?.data?.metadata?.statusCode);
         if (code === 404) return { ...none("not_found", "page_404", 1) };
+        // A document that turned out to be a PDF (content type, or base64 instead of text) cost its credit
+        // but is never sent to the model.
+        const ctype = String(data?.data?.metadata?.contentType ?? "").toLowerCase();
+        if (ctype.includes("pdf") || /^(?:JVBERi|data:application\/pdf)/.test(md.trim())) return { ...none("empty", "pdf_not_parsed", 1), final_url: finalUrl };
         if (!md.trim()) return { ...none("empty", "no_content", 1), final_url: finalUrl };
         return { status: "ok", markdown: md, final_url: finalUrl, credits: 1, detail: null };
       } catch (_e) {
