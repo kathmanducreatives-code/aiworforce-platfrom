@@ -61,7 +61,7 @@ function ActionBtn({
   title?: string;
 }) {
   const cls = disabled
-    ? "border-white/[0.06] bg-white/[0.01] text-neutral-600 cursor-not-allowed"
+    ? "border-white/[0.06] bg-white/[0.01] text-[var(--ag-fg-3)] cursor-not-allowed"
     : primary
       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/[0.16]"
       : active

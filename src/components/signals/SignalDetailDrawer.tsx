@@ -75,7 +75,7 @@ export default function SignalDetailDrawer({
 
         <div className="px-5 py-4 space-y-5 text-[var(--ag-fg-body)]">
           <Section title="Why this matters">
-            <p className="text-[14px] leading-relaxed text-neutral-200">{whyMatters ?? <span className="text-neutral-500 italic">No reason saved — verify before acting.</span>}</p>
+            <p className="text-[14px] leading-relaxed text-neutral-200">{whyMatters ?? <span className="text-[var(--ag-fg-3)] italic">No reason saved — verify before acting.</span>}</p>
           </Section>
 
           {brainRelevance && (
@@ -96,7 +96,7 @@ export default function SignalDetailDrawer({
               <div className="rounded-lg border border-white/[0.06] bg-white/[0.015] divide-y divide-white/[0.04]">
                 {detailRows.map((r, i) => (
                   <div key={i} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-neutral-500">{r.icon}{r.label}</span>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)]">{r.icon}{r.label}</span>
                     {r.href ? (
                       <a href={r.href} target="_blank" rel="noreferrer" className="text-[12px] text-sky-300 hover:underline truncate max-w-[260px] inline-flex items-center gap-1">
                         {r.value} <ExternalLink className="h-3 w-3 shrink-0" />
@@ -148,7 +148,7 @@ export default function SignalDetailDrawer({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-500 mb-2">{title}</h3>
+      <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ag-fg-3)] mb-2">{title}</h3>
       {children}
     </section>
   );

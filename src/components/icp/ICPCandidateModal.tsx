@@ -1,3 +1,4 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -30,14 +31,14 @@ export const ICPCandidateModal = ({ candidate, open, onOpenChange, onApprove }: 
                             </AvatarFallback>
                         </Avatar>
                         <div>
-                            <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
+                            <DialogPrimitive.Title asChild><h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
                                 {candidate.name}
                                 <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30 hover:bg-primary/20">
                                     {candidate.match_score}% Match
                                 </Badge>
-                            </h2>
+                            </h2></DialogPrimitive.Title>
                             <p className="text-lg text-muted-foreground mt-1">{candidate.headline}</p>
-                            <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground/80">
+                            <div className="flex items-center gap-4 mt-2 text-sm text-[var(--ag-fg-3)]">
                                 <span className="flex items-center gap-1.5">
                                     <Building2 className="w-4 h-4" />
                                     {candidate.current_company}
@@ -74,7 +75,7 @@ export const ICPCandidateModal = ({ candidate, open, onOpenChange, onApprove }: 
                                                 {exp.title}
                                             </h4>
                                             <div className="text-sm text-primary font-medium">{exp.company}</div>
-                                            <div className="text-xs text-muted-foreground/60 font-mono">{exp.duration}</div>
+                                            <div className="text-xs text-[var(--ag-fg-3)] font-mono">{exp.duration}</div>
                                         </div>
                                     </div>
                                 ))}

@@ -178,7 +178,7 @@ const ClientMetrics = () => {
                 </Table>
               ) : (
                 <div className="px-5 py-12 text-center">
-                  <Building2 className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" aria-hidden />
+                  <Building2 className="mx-auto mb-3 h-10 w-10 text-[var(--ag-fg-3)]" aria-hidden />
                   <p className="text-[14px] text-foreground">No clients yet</p>
                   <p className="mt-1 text-[13px] text-muted-foreground">Add clients to start tracking placements and fill times.</p>
                 </div>

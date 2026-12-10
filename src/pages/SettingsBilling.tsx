@@ -40,19 +40,19 @@ export default function SettingsBilling() {
         <section className="ag-glass rounded-2xl p-6" aria-labelledby="billing-plan">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Current plan</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">Current plan</div>
               <div id="billing-plan" className="mt-0.5 text-xl font-semibold text-foreground">{plan.name}</div>
               <div className="text-[13px] text-muted-foreground">{plan.description}</div>
-              <div className="mt-1 text-[12px] capitalize text-muted-foreground/70">Billing status: {state?.billing_status ?? 'trial'}</div>
+              <div className="mt-1 text-[12px] capitalize text-[var(--ag-fg-3)]">Billing status: {state?.billing_status ?? 'trial'}</div>
             </div>
             <div className="text-right" aria-live="polite">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Credits remaining</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">Credits remaining</div>
               {loading ? (
                 <div className="mt-1 ml-auto h-9 w-20 animate-pulse rounded-md bg-white/[0.06]" aria-label="Loading credits" />
               ) : known ? (
                 <>
                   <div className="text-3xl font-semibold tabular-nums text-foreground">{formatCredits(balance)}</div>
-                  <div className="text-[12px] text-muted-foreground/70">
+                  <div className="text-[12px] text-[var(--ag-fg-3)]">
                     of {formatCredits(allowance)} monthly credits
                     {state?.current_period_end && (
                       <> · resets {new Date(state.current_period_end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</>
@@ -74,13 +74,13 @@ export default function SettingsBilling() {
               <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/[0.05]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Credits used this period">
                 <div className="h-full bg-[var(--ag-primary)]" style={{ width: `${pct}%` }} />
               </div>
-              <div className="mt-2 flex items-center justify-between text-[12px] tabular-nums text-muted-foreground/70">
+              <div className="mt-2 flex items-center justify-between text-[12px] tabular-nums text-[var(--ag-fg-3)]">
                 <span>{formatCredits(used)} credits used this period</span>
                 <span>{pct}%</span>
               </div>
             </>
           )}
-          <div className="mt-4 text-[12px] text-muted-foreground/70">
+          <div className="mt-4 text-[12px] text-[var(--ag-fg-3)]">
             Overage: ${plan.overagePerCredit.toFixed(2)} per credit on {plan.name}.
           </div>
         </section>
@@ -102,7 +102,7 @@ export default function SettingsBilling() {
                   <div className="mt-1 text-[12px] text-muted-foreground">{p.description}</div>
                   <div className="mt-3">
                     <span className="text-2xl font-semibold tabular-nums text-foreground">€{p.priceMonthly}</span>
-                    <span className="text-[12px] text-muted-foreground/70">/mo</span>
+                    <span className="text-[12px] text-[var(--ag-fg-3)]">/mo</span>
                   </div>
                   <div className="mt-1 text-[12px] tabular-nums text-[var(--ag-mint)]">
                     {formatCredits(p.credits)} credits · {p.seats} seat{p.seats > 1 ? 's' : ''}
@@ -121,7 +121,7 @@ export default function SettingsBilling() {
               );
             })}
           </div>
-          <p className="mt-3 text-[11.5px] text-muted-foreground/70">
+          <p className="mt-3 text-[11.5px] text-[var(--ag-fg-3)]">
             Checkout coming soon. Email founders@agentory.space to upgrade or buy overage credits.
           </p>
         </section>
@@ -139,7 +139,7 @@ export default function SettingsBilling() {
             ) : (
               <table className="w-full text-[12.5px]">
                 <thead>
-                  <tr className="border-b border-[var(--ag-hairline)] text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground/70">
+                  <tr className="border-b border-[var(--ag-hairline)] text-left text-[11px] uppercase tracking-[0.12em] text-[var(--ag-fg-3)]">
                     <th className="px-4 py-2 font-semibold">When</th>
                     <th className="px-4 py-2 font-semibold">Workflow</th>
                     <th className="px-4 py-2 font-semibold">Type</th>

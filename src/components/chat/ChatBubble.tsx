@@ -27,7 +27,7 @@ export default function ChatBubble({ role, agentName, text, timestamp, nested }:
   if (isSystem) {
     return (
       <div className="flex justify-center py-1.5">
-        <span className="text-[10px] uppercase tracking-widest text-muted-foreground/70 px-3 py-1 rounded-full border border-border/40 bg-background/40">
+        <span className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] px-3 py-1 rounded-full border border-border/40 bg-background/40">
           {text}
         </span>
       </div>
@@ -63,7 +63,7 @@ export default function ChatBubble({ role, agentName, text, timestamp, nested }:
             </>
           ) : null}
           {timestamp && (
-            <span className="text-[10px] text-muted-foreground/60">{formatTime(timestamp)}</span>
+            <span className="text-[10px] text-[var(--ag-fg-3)]">{formatTime(timestamp)}</span>
           )}
         </div>
         <div

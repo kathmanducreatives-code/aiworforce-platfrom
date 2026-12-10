@@ -59,7 +59,7 @@ export function IcpHero({ companyName, category, stage, lastUpdated, onEditSecti
                 <h1 className="text-[20px] font-semibold leading-tight tracking-tight text-foreground sm:text-[24px]">
                   Company Brain
                 </h1>
-                <span className="text-[14px] font-medium text-muted-foreground/60">/ ICP / Targeting</span>
+                <span className="text-[14px] font-medium text-[var(--ag-fg-3)]">/ ICP / Targeting</span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
@@ -68,10 +68,10 @@ export function IcpHero({ companyName, category, stage, lastUpdated, onEditSecti
                 <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                   <ShieldCheck className="h-3 w-3 text-primary/70" /> Approval-first
                 </span>
-                {meta && <span className="text-[11px] text-muted-foreground/70">{meta}</span>}
-                {lastUpdated && <span className="text-[11px] text-muted-foreground/55">· updated {lastUpdated}</span>}
+                {meta && <span className="text-[11px] text-[var(--ag-fg-3)]">{meta}</span>}
+                {lastUpdated && <span className="text-[11px] text-[var(--ag-fg-3)]">· updated {lastUpdated}</span>}
               </div>
-              <p className="mt-1.5 max-w-[56ch] text-[12.5px] leading-relaxed text-muted-foreground/85">
+              <p className="mt-1.5 max-w-[56ch] text-[12.5px] leading-relaxed text-muted-foreground">
                 Who Agentory should research, prioritize, and contact — and how it should speak for you.
               </p>
             </div>
@@ -106,7 +106,7 @@ export function IcpHero({ companyName, category, stage, lastUpdated, onEditSecti
                           <Ic className="h-4 w-4 shrink-0 text-primary/80" />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate">{f.title}</span>
-                            <span className="truncate text-[11px] text-muted-foreground/70">{f.explanation}</span>
+                            <span className="truncate text-[11px] text-[var(--ag-fg-3)]">{f.explanation}</span>
                           </span>
                         </button>
                       );
@@ -122,7 +122,7 @@ export function IcpHero({ companyName, category, stage, lastUpdated, onEditSecti
         </div>
 
         {/* safety line — once, quiet */}
-        <p className="relative mt-3.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground/65">
+        <p className="relative mt-3.5 flex items-center gap-1.5 text-[11.5px] text-[var(--ag-fg-3)]">
           <ShieldCheck className="h-3.5 w-3.5 text-primary/55" />
           Nothing sends automatically. You stay in control.
         </p>

@@ -241,7 +241,7 @@ export const ProfileResultCard = ({
         {/* Avatar */}
         <div className="relative flex-shrink-0">
           <div className="w-14 h-14 rounded-xl bg-muted/50 border border-border/60 flex items-center justify-center overflow-hidden ring-1 ring-border/20">
-            {resolvePhotoUrl(profile.photo_url) ? <img src={resolvePhotoUrl(profile.photo_url)} alt={profile.name} className="w-full h-full object-cover" /> : <User className="w-6 h-6 text-muted-foreground/40" />}
+            {resolvePhotoUrl(profile.photo_url) ? <img src={resolvePhotoUrl(profile.photo_url)} alt={profile.name} className="w-full h-full object-cover" /> : <User className="w-6 h-6 text-[var(--ag-fg-3)]" />}
           </div>
           {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noopener noreferrer" className="absolute -bottom-1.5 -right-1.5 bg-[#0077b5] p-1 rounded-md text-white hover:scale-110 transition-transform shadow-md" title="View on LinkedIn" onClick={e => e.stopPropagation()}>
             <Linkedin className="w-3 h-3 fill-current" />
@@ -257,7 +257,7 @@ export const ProfileResultCard = ({
             {profile.current_title}
             {profile.current_company && <span className="text-primary/80 font-medium"> · {profile.current_company}</span>}
           </p>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground/70 pt-0.5">
+          <div className="flex items-center gap-3 text-xs text-[var(--ag-fg-3)] pt-0.5">
             {profile.location && <span className="flex items-center gap-1 truncate">
               <MapPin className="w-3 h-3 flex-shrink-0" />
               <span className="truncate">{profile.location}</span>
@@ -293,7 +293,7 @@ export const ProfileResultCard = ({
               {profile.work_history.slice(0, 3).map((job, idx) => <div key={idx} className="pl-3 relative">
                 <div className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-muted-foreground/30" />
                 <div className="text-sm font-medium text-foreground">{job?.title || 'Unknown Title'}</div>
-                <div className="text-xs text-muted-foreground">{job?.company || 'Unknown Company'} <span className="text-muted-foreground/40">•</span> {job?.duration || ''}</div>
+                <div className="text-xs text-muted-foreground">{job?.company || 'Unknown Company'} <span className="text-[var(--ag-fg-3)]">•</span> {job?.duration || ''}</div>
               </div>)}
             </div>
           </div>}
@@ -305,7 +305,7 @@ export const ProfileResultCard = ({
             <div className="space-y-2">
               {profile.education.map((edu, idx) => <div key={idx} className="bg-muted/30 rounded-md p-2 text-xs flex justify-between items-center">
                 <span className="text-muted-foreground truncate">{edu?.school || 'Unknown School'}</span>
-                <Badge variant="outline" className="text-[10px] border-border/40 text-muted-foreground/60 scale-90">{edu?.degree || 'Degree'}</Badge>
+                <Badge variant="outline" className="text-[10px] border-border/40 text-[var(--ag-fg-3)] scale-90">{edu?.degree || 'Degree'}</Badge>
               </div>)}
             </div>
           </div>}

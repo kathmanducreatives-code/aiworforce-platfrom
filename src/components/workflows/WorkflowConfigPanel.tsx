@@ -1,3 +1,4 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useMemo, useState, useEffect } from 'react';
 import { X, Play, Wrench, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -95,13 +96,13 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
               {workflow.agents.map((a) => (
                 <AgentAvatar key={a} agentId={a} size={22} />
               ))}
-              <span className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider">
+              <span className="text-[10px] font-mono text-[var(--ag-fg-3)] uppercase tracking-wider">
                 {workflow.agents.map((a) => AGENT_BY_ID[a]?.name || a).join(' → ')}
               </span>
             </div>
-            <h2 className="text-[15px] font-medium text-foreground leading-tight truncate">{workflow.title}</h2>
+            <DialogPrimitive.Title asChild><h2 className="text-[15px] font-medium text-foreground leading-tight truncate">{workflow.title}</h2></DialogPrimitive.Title>
           </div>
-          <button onClick={onClose} className="p-1 rounded text-neutral-500 hover:text-foreground hover:bg-white/[0.05]">
+          <button onClick={onClose} className="p-1 rounded text-[var(--ag-fg-3)] hover:text-foreground hover:bg-white/[0.05]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -130,7 +131,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
             <div className="space-y-3">
               {workflow.fields.map((f) => (
                 <div key={f.id} className="space-y-1.5">
-                  <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-500">
+                  <label className="text-[11px] font-mono uppercase tracking-wider text-[var(--ag-fg-3)]">
                     {f.label}{f.required && <span className="text-amber-400 ml-0.5">*</span>}
                   </label>
                   {f.type === 'select' && f.options ? (
@@ -150,7 +151,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
                       onChange={(e) => setValues((v) => ({ ...v, [f.id]: e.target.value }))}
                       placeholder={f.placeholder}
                       rows={3}
-                      className="w-full px-3 py-2 rounded-md bg-white/[0.03] border border-white/[0.08] text-[13px] text-foreground placeholder:text-neutral-600 focus:outline-none focus:border-emerald-500/40"
+                      className="w-full px-3 py-2 rounded-md bg-white/[0.03] border border-white/[0.08] text-[13px] text-foreground placeholder:text-[var(--ag-fg-3)] focus:outline-none focus:border-emerald-500/40"
                     />
                   ) : (
                     <input
@@ -158,10 +159,10 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
                       value={String(values[f.id] ?? '')}
                       onChange={(e) => setValues((v) => ({ ...v, [f.id]: f.type === 'number' ? Number(e.target.value) : e.target.value }))}
                       placeholder={f.placeholder}
-                      className="w-full h-9 px-3 rounded-md bg-white/[0.03] border border-white/[0.08] text-[13px] text-foreground placeholder:text-neutral-600 focus:outline-none focus:border-emerald-500/40"
+                      className="w-full h-9 px-3 rounded-md bg-white/[0.03] border border-white/[0.08] text-[13px] text-foreground placeholder:text-[var(--ag-fg-3)] focus:outline-none focus:border-emerald-500/40"
                     />
                   )}
-                  {f.help && <p className="text-[10.5px] text-neutral-600">{f.help}</p>}
+                  {f.help && <p className="text-[10.5px] text-[var(--ag-fg-3)]">{f.help}</p>}
                 </div>
               ))}
             </div>
@@ -169,7 +170,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
 
           {/* Expected Output */}
           <div className="space-y-1">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-500">Expected Output</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--ag-fg-3)]">Expected Output</span>
             <p className="text-[12.5px] text-neutral-300 font-medium">
               {workflow.outputType === 'lead_table'
                 ? 'Account opportunities in Workbench'
@@ -190,7 +191,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
         </div>
 
         <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-white/[0.05] bg-black/40">
-          <div className="text-[11px] text-neutral-500 font-mono">{workflow.estimatedCredits}</div>
+          <div className="text-[11px] text-[var(--ag-fg-3)] font-mono">{workflow.estimatedCredits}</div>
           <button
             onClick={handleRun}
             disabled={!canRun || !requiredOk || running}
@@ -198,7 +199,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
               'inline-flex items-center gap-1.5 px-3.5 h-9 rounded-md text-[12.5px] font-medium transition-all',
               canRun && requiredOk && !running
                 ? 'bg-emerald-500/90 text-black hover:bg-emerald-400 shadow-[0_0_16px_-4px_rgba(16,185,129,0.6)]'
-                : 'bg-white/[0.04] text-neutral-500 cursor-not-allowed',
+                : 'bg-white/[0.04] text-[var(--ag-fg-3)] cursor-not-allowed',
             )}
           >
             {running ? <>Dispatching… <ArrowRight className="w-3.5 h-3.5" /></> : <><Play className="w-3.5 h-3.5" /> Run workflow</>}

@@ -226,7 +226,7 @@ function Row({ icon, label, value }: { icon: React.ReactNode; label: string; val
     <div className="flex items-start gap-2.5 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
       <div className="mt-0.5 shrink-0">{icon}</div>
       <div className="min-w-0">
-        <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-neutral-500">{label}</div>
+        <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[var(--ag-fg-3)]">{label}</div>
         <div className="text-[12.5px] text-neutral-200 leading-snug mt-0.5">{value}</div>
       </div>
     </div>

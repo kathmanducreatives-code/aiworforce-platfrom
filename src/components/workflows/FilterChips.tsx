@@ -36,7 +36,7 @@ export default function FilterChips({ active, onChange, counts }: Props) {
           >
             {c.label}
             {typeof n === 'number' && (
-              <span className={cn('font-mono text-[11px] tabular-nums', isActive ? 'text-emerald-300/80' : 'text-neutral-500')}>{n}</span>
+              <span className={cn('font-mono text-[11px] tabular-nums', isActive ? 'text-emerald-300/80' : 'text-[var(--ag-fg-3)]')}>{n}</span>
             )}
           </button>
         );

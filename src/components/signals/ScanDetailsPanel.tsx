@@ -47,7 +47,7 @@ export default function ScanDetailsPanel({ diagnostics, scanRunId, ranAt }: { di
                   <p className="mt-1 text-[11px] text-muted-foreground">Rejections: {reasons.map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(", ")}</p>
                 )}
                 {(d.queries_attempted?.length ?? 0) > 0 && (
-                  <p className="mt-1 text-[11px] text-muted-foreground/70 truncate">Queries: {d.queries_attempted!.slice(0, 3).join(" · ")}</p>
+                  <p className="mt-1 text-[11px] text-[var(--ag-fg-3)] truncate">Queries: {d.queries_attempted!.slice(0, 3).join(" · ")}</p>
                 )}
               </div>
             );

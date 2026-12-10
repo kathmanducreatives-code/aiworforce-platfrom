@@ -146,7 +146,7 @@ export default function AgentBubble({ msg }: Props) {
           </TooltipTrigger>
           <TooltipContent side="top">{new Date(msg.ts).toLocaleString()}</TooltipContent>
         </Tooltip>
-        <div className="text-[10px] text-muted-foreground/70 mt-1">{rel}</div>
+        <div className="text-[10px] text-[var(--ag-fg-3)] mt-1">{rel}</div>
       </div>
     </div>
   );

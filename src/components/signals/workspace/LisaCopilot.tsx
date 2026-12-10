@@ -120,7 +120,7 @@ export default function LisaCopilot({
           {active.label}
         </p>
         <p className="text-[13px] leading-relaxed text-foreground/85">{active.does}</p>
-        <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground/75">
+        <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--ag-fg-3)]">
           {agentName} reports only signals recorded with a source, and calls one verified only when the evidence says so.
         </p>
       </div>
@@ -152,7 +152,7 @@ export default function LisaCopilot({
 
       {/* Prompts */}
       <div className="flex-1 overflow-y-auto px-4 py-3">
-        <p className="mb-2 text-[11px] uppercase tracking-wide text-muted-foreground/70">Suggested</p>
+        <p className="mb-2 text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)]">Suggested</p>
         <div className="space-y-1.5">
           {active.prompts.map((p) => (
             <button
@@ -169,7 +169,7 @@ export default function LisaCopilot({
 
         {(onRunRadarScan || onEditRadar) && (
           <div className="mt-4 space-y-1.5">
-            <p className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground/70">Quick actions</p>
+            <p className="mb-1 text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)]">Quick actions</p>
             {onRunRadarScan && (
               <button
                 onClick={onRunRadarScan}
@@ -209,8 +209,9 @@ export default function LisaCopilot({
               }
             }}
             placeholder={`${active.label}: ask ${agentName} about signals…`}
+            aria-label={`Message ${agentName} (${active.label})`}
             rows={1}
-            className="min-w-0 flex-1 resize-none bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
+            className="min-w-0 flex-1 resize-none bg-transparent text-[13px] text-foreground placeholder:text-[var(--ag-fg-3)] focus:outline-none"
           />
           <button
             onClick={() => void dispatch(value)}

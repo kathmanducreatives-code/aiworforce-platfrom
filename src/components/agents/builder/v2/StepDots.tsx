@@ -27,7 +27,7 @@ export default function StepDots({ current, completed, onJump, badges }: Props) 
               className="group flex-1 flex flex-col items-center gap-1.5 min-w-0"
               disabled={!canJump}
             >
-              <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground/70 truncate w-full text-center">
+              <span className="text-[10px] uppercase tracking-wider font-bold text-[var(--ag-fg-3)] truncate w-full text-center">
                 {label}
                 {badges?.[step] && (
                   <span className="ml-1 text-emerald-400 normal-case font-semibold">{badges[step]}</span>

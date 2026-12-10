@@ -45,7 +45,7 @@ export default function AgentStatus({ agentId, name, role, src, status = null, s
           <p className={cn('truncate font-semibold text-foreground', sm ? 'text-[12.5px]' : 'text-[14px]')}>{name}</p>
           {status && <AgentStatusPill label={status} />}
         </div>
-        <p className={cn('mt-0.5 truncate text-muted-foreground/75', sm ? 'text-[11px]' : 'text-[12px]')}>{role}</p>
+        <p className={cn('mt-0.5 truncate text-[var(--ag-fg-3)]', sm ? 'text-[11px]' : 'text-[12px]')}>{role}</p>
         {meta && <div className="mt-1 truncate text-[11px] text-muted-foreground tabular-nums">{meta}</div>}
       </div>
       {trailing}

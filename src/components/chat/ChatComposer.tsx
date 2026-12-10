@@ -177,7 +177,7 @@ export default function ChatComposer({
           onSelect={(e) => detectMention(value, (e.target as HTMLTextAreaElement).selectionStart ?? value.length)}
           placeholder={placeholder ?? 'Message your AI workforce — type @ to mention an agent'}
           disabled={disabled}
-          className="flex-1 resize-none bg-transparent outline-none text-sm leading-relaxed placeholder:text-muted-foreground/70 max-h-[220px] min-h-[24px] py-1.5 px-2 disabled:opacity-50"
+          className="flex-1 resize-none bg-transparent outline-none text-sm leading-relaxed placeholder:text-[var(--ag-fg-3)] max-h-[220px] min-h-[24px] py-1.5 px-2 disabled:opacity-50"
         />
         <button
           type="button"
@@ -187,7 +187,7 @@ export default function ChatComposer({
             'ag-btn h-9 w-9 shrink-0 rounded-lg flex items-center justify-center',
             value.trim() && !submitting && !disabled
               ? 'ag-btn-primary'
-              : 'ag-btn-secondary text-muted-foreground/50 cursor-not-allowed',
+              : 'ag-btn-secondary text-[var(--ag-fg-3)] cursor-not-allowed',
           )}
           aria-label="Send"
         >

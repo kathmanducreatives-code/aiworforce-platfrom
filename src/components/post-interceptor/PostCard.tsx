@@ -28,7 +28,7 @@ const PostCard = ({ post, onIntercept, isIntercepting }: PostCardProps) => {
                         <p className="text-xs text-muted-foreground truncate mt-0.5">{post.author_headline}</p>
                     )}
                     {post.posted_at && (
-                        <p className="text-xs text-muted-foreground/60 mt-0.5">{post.posted_at}</p>
+                        <p className="text-xs text-[var(--ag-fg-3)] mt-0.5">{post.posted_at}</p>
                     )}
                 </div>
                 {post.post_url && (

@@ -162,7 +162,7 @@ export const CandidateCard = ({
                         </>
                       )}
                       {company && title && <span className="text-border">•</span>}
-                      {company && <span className="truncate text-muted-foreground/80">{company}</span>}
+                      {company && <span className="truncate text-[var(--ag-fg-3)]">{company}</span>}
                     </p>
                   ) : (
                     <p className="text-muted-foreground text-sm truncate mt-0.5">

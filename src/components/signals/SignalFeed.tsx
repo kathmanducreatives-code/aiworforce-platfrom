@@ -477,7 +477,7 @@ export default function SignalFeed() {
       {/* Current scan vs. history — counters default to the current run */}
       {scanRuns.filter((r) => r.scan_run_id !== "legacy").length > 1 && (
         <div className="flex items-center gap-2 text-[12px]">
-          <span className="text-neutral-500">Showing:</span>
+          <span className="text-[var(--ag-fg-3)]">Showing:</span>
           <button onClick={() => setScanScope("current")} className={`px-2 py-1 rounded-md border ${scanScope === "current" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-white/[0.08] text-neutral-400 hover:text-neutral-200"}`}>Current scan</button>
           <button onClick={() => setScanScope("all")} className={`px-2 py-1 rounded-md border ${scanScope === "all" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-white/[0.08] text-neutral-400 hover:text-neutral-200"}`}>All scans ({scanRuns.filter((r) => r.scan_run_id !== "legacy").length})</button>
         </div>
@@ -515,7 +515,7 @@ export default function SignalFeed() {
 
       {/* Existing toolbar */}
       <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-white/[0.04]">
-        <span className="text-[11px] text-neutral-500">{signals.length} saved signals</span>
+        <span className="text-[11px] text-[var(--ag-fg-3)]">{signals.length} saved signals</span>
         <div className="ml-auto flex items-center gap-2">
           <button onClick={() => { setSelectMode((v) => !v); clearSelection(); }}
             className={`inline-flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-md border ${selectMode ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04]"}`}>
@@ -554,7 +554,7 @@ export default function SignalFeed() {
             <button key={t.key} onClick={() => { setTab(t.key); clearFilters(); setReviewFilter(t.key === "reviewed" ? "reviewed" : "all"); }}
               className={`text-[14px] font-medium px-3 py-1.5 rounded-md transition-colors ${active ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.03] border border-transparent"}`}>
               {t.label}
-              {c > 0 && <span className={`ml-1.5 text-[11px] ${active ? "text-emerald-300/70" : "text-neutral-500"}`}>{c}</span>}
+              {c > 0 && <span className={`ml-1.5 text-[11px] ${active ? "text-emerald-300/70" : "text-[var(--ag-fg-3)]"}`}>{c}</span>}
             </button>
           );
         })}
@@ -585,7 +585,7 @@ export default function SignalFeed() {
             </button>
           )}
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search signals…"
-            className="h-8 text-[12px] px-2.5 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] placeholder:text-neutral-500 w-44 focus:outline-none focus:border-emerald-500/30" />
+            className="h-8 text-[12px] px-2.5 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] placeholder:text-[var(--ag-fg-3)] w-44 focus:outline-none focus:border-emerald-500/30" />
           <select value={priority} onChange={(e) => setPriority(e.target.value)}
             className="h-8 text-[12px] px-2 rounded-md border border-white/[0.08] bg-[#0d1117] text-[#C9D1D9]">
             <option value="">Any priority</option>
@@ -705,7 +705,7 @@ export default function SignalFeed() {
                 <div className="flex items-center justify-between gap-2 flex-wrap text-[13px]">
                   <span className="text-neutral-300 font-medium">
                     {showAll ? `All ${filtered.length} verified signals` : `Top ${topSignals.length} signals`}
-                    <span className="text-neutral-500 font-normal"> · ranked by fit &amp; freshness</span>
+                    <span className="text-[var(--ag-fg-3)] font-normal"> · ranked by fit &amp; freshness</span>
                   </span>
                   {filtered.length > topSignals.length && (
                     <button onClick={() => setShowAll((v) => !v)}
@@ -760,12 +760,12 @@ function SavedOutputCard({ output }: { output: SavedOutputRow }) {
         {meta.competitor_related && (
           <span className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">competitor</span>
         )}
-        {output.created_at && <span className="ml-auto text-[10px] text-neutral-500">{new Date(output.created_at).toLocaleDateString()}</span>}
+        {output.created_at && <span className="ml-auto text-[10px] text-[var(--ag-fg-3)]">{new Date(output.created_at).toLocaleDateString()}</span>}
       </div>
       {output.title && <div className="text-[12px] text-[#F0F6FC] mt-1 font-medium">{output.title}</div>}
 
       {(meta.topic || meta.audience || meta.angle) && (
-        <div className="text-[10px] text-neutral-500 mt-1 space-y-0.5">
+        <div className="text-[10px] text-[var(--ag-fg-3)] mt-1 space-y-0.5">
           {meta.topic && <div>topic: <span className="text-neutral-400">{meta.topic}</span></div>}
           {meta.audience && <div>audience: <span className="text-neutral-400">{meta.audience}</span></div>}
           {meta.angle && <div>angle: <span className="text-neutral-400">{meta.angle}</span></div>}
@@ -802,7 +802,7 @@ function BulkBtn({ onClick, icon: Icon, label, disabled }: { onClick: () => void
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 py-12 text-center text-neutral-500">
+    <div className="flex flex-col items-center gap-2 py-12 text-center text-[var(--ag-fg-3)]">
       <Inbox className="h-6 w-6" />
       <div className="text-[12px] max-w-sm">{text}</div>
     </div>

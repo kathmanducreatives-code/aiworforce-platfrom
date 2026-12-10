@@ -25,7 +25,7 @@ export default function WorkforceHandoffStrip({ activeId }: Props) {
             <span
               className={cn(
                 'inline-flex items-center gap-1.5 h-6 px-2 rounded text-[10.5px] uppercase tracking-[0.06em] font-medium transition-colors',
-                'bg-white/[0.02] border border-white/[0.05] text-neutral-500',
+                'bg-white/[0.02] border border-white/[0.05] text-[var(--ag-fg-3)]',
               )}
               style={
                 active

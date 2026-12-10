@@ -85,7 +85,7 @@ export function WorkforceCollaboration({ active = true, complete = false, source
               transition={{ duration: 0.3 }}
             >
               <p className="text-[13px] font-medium text-foreground/90">All four agents contributed.</p>
-              <p className="mt-0.5 text-[11.5px] text-muted-foreground/70">Your Company Brain is assembled and ready for review.</p>
+              <p className="mt-0.5 text-[11.5px] text-[var(--ag-fg-3)]">Your Company Brain is assembled and ready for review.</p>
             </motion.div>
           ) : (
             <motion.div
@@ -96,7 +96,7 @@ export function WorkforceCollaboration({ active = true, complete = false, source
               transition={{ duration: 0.3 }}
             >
               <p className="text-[13px] font-medium text-foreground/90">{current.profile.name}</p>
-              <p className="mt-0.5 text-[11.5px] leading-snug text-muted-foreground/75">{current.statement}</p>
+              <p className="mt-0.5 text-[11.5px] leading-snug text-[var(--ag-fg-3)]">{current.statement}</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -121,7 +121,7 @@ export function WorkforceCollaboration({ active = true, complete = false, source
 
       {/* Honest source label */}
       {sourceLabel && (
-        <p className="mt-3 text-[11px] text-muted-foreground/55">{sourceLabel}</p>
+        <p className="mt-3 text-[11px] text-[var(--ag-fg-3)]">{sourceLabel}</p>
       )}
     </div>
   );
@@ -230,7 +230,7 @@ function AgentNode({ agent, active, dimmed, reduce }: { agent: CollabAgent; acti
           )}
         </div>
       </div>
-      <span className={`text-[10px] font-medium tracking-tight ${active ? 'text-foreground/85' : 'text-muted-foreground/60'}`} style={{ transition: 'color 0.4s' }}>
+      <span className={`text-[10px] font-medium tracking-tight ${active ? 'text-foreground/85' : 'text-[var(--ag-fg-3)]'}`} style={{ transition: 'color 0.4s' }}>
         {profile.name}
       </span>
     </motion.div>

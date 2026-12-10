@@ -249,12 +249,14 @@ export default function Workflows() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search workflows…"
-                className="w-full h-12 pl-11 pr-4 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[15px] text-foreground placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/35 focus:bg-white/[0.04] transition-colors"
+                aria-label="Search workflows"
+                className="w-full h-12 pl-11 pr-4 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[15px] text-foreground placeholder:text-[var(--ag-fg-3)] focus:outline-none focus:border-emerald-500/35 focus:bg-white/[0.04] transition-colors"
               />
             </div>
             <select
               value={agentFilter}
               onChange={(e) => setAgentFilter(e.target.value)}
+              aria-label="Filter by department"
               className="h-12 px-4 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[14px] text-foreground focus:outline-none focus:border-emerald-500/35"
             >
               {AGENT_FILTERS.map((a) => (
@@ -264,6 +266,7 @@ export default function Workflows() {
             <select
               value={sortKey}
               onChange={(e) => setSortKey(e.target.value as SortKey)}
+              aria-label="Sort workflows"
               className="h-12 px-4 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[14px] text-foreground focus:outline-none focus:border-emerald-500/35"
             >
               {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
@@ -278,7 +281,7 @@ export default function Workflows() {
           {/* Sidebar */}
           <aside className="col-span-12 lg:col-span-3 space-y-7">
             <div>
-              <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-neutral-500 mb-3 px-1">Departments</p>
+              <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[var(--ag-fg-3)] mb-3 px-1">Departments</p>
               <CategoryRail
                 active={cat}
                 onChange={setCat}
@@ -288,7 +291,7 @@ export default function Workflows() {
             </div>
 
             <div>
-              <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-neutral-500 mb-3 px-1 flex items-center gap-2">
+              <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[var(--ag-fg-3)] mb-3 px-1 flex items-center gap-2">
                 <History className="w-3 h-3" /> Recent runs
               </p>
               {recent.length === 0 ? (
@@ -308,9 +311,9 @@ export default function Workflows() {
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-[13.5px] text-foreground truncate">{r.workflowTitle}</p>
-                        <p className="text-[11.5px] text-neutral-500 truncate mt-0.5">{r.inputSummary}</p>
+                        <p className="text-[11.5px] text-[var(--ag-fg-3)] truncate mt-0.5">{r.inputSummary}</p>
                       </div>
-                      <ExternalLink className="w-3.5 h-3.5 text-neutral-600 group-hover:text-emerald-400 shrink-0" />
+                      <ExternalLink className="w-3.5 h-3.5 text-[var(--ag-fg-3)] group-hover:text-emerald-400 shrink-0" />
                     </div>
                   ))}
                 </div>
@@ -326,7 +329,7 @@ export default function Workflows() {
                 <div className="flex items-center gap-2 mb-4">
                   <Sparkles className="w-4 h-4 text-emerald-400" />
                   <h2 className="text-[20px] font-semibold text-foreground tracking-tight">Start here</h2>
-                  <span className="text-[12px] font-mono text-neutral-500 ml-1">Picked from your Company Brain</span>
+                  <span className="text-[12px] font-mono text-[var(--ag-fg-3)] ml-1">Picked from your Company Brain</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                   {featured.map(({ workflow: w, reason }) => (
@@ -347,7 +350,7 @@ export default function Workflows() {
               <section className="animate-fade-in">
                 <div className="flex items-baseline gap-2 mb-4">
                   <h2 className="text-[20px] font-semibold text-foreground tracking-tight">Recommended for your company</h2>
-                  <span className="text-[12.5px] text-neutral-500">Based on your onboarding and readiness</span>
+                  <span className="text-[12.5px] text-[var(--ag-fg-3)]">Based on your onboarding and readiness</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                   {recommended.slice(featured.length).map(({ workflow: w, reason }) => (
@@ -376,7 +379,7 @@ export default function Workflows() {
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-[20px] font-semibold text-foreground tracking-tight flex items-center gap-2.5">
                       {c.charAt(0).toUpperCase() + c.slice(1)}
-                      <span className="text-[12px] font-mono text-neutral-500">{items.length}</span>
+                      <span className="text-[12px] font-mono text-[var(--ag-fg-3)]">{items.length}</span>
                     </h2>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -396,7 +399,7 @@ export default function Workflows() {
 
             {filtered.length === 0 && (
               <div className="text-center py-16 px-6 rounded-2xl border border-dashed border-white/[0.10] bg-white/[0.02] backdrop-blur-xl">
-                <Search className="w-6 h-6 text-neutral-500 mx-auto mb-3" />
+                <Search className="w-6 h-6 text-[var(--ag-fg-3)] mx-auto mb-3" />
                 <p className="text-[15px] text-foreground font-medium">No workflows match your filters</p>
                 <p className="text-[13.5px] text-neutral-400 mt-1">Try a different search or clear filters to see everything.</p>
                 <button

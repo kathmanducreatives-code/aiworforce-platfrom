@@ -205,7 +205,7 @@ const NotificationCenter = ({ collapsed = false }: NotificationCenterProps) => {
     return (
         <Popover>
             <PopoverTrigger asChild>
-                <button className={cn(
+                <button aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'} className={cn(
                     'relative p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground',
                     collapsed && 'mx-auto'
                 )}>
@@ -255,9 +255,9 @@ const NotificationCenter = ({ collapsed = false }: NotificationCenterProps) => {
                                             {n.title}
                                         </p>
                                         <p className="text-xs text-muted-foreground truncate">{n.description}</p>
-                                        <p className="text-[10px] text-muted-foreground/60 mt-1">{n.time}</p>
+                                        <p className="text-[10px] text-[var(--ag-fg-3)] mt-1">{n.time}</p>
                                     </div>
-                                    <button onClick={() => dismissNotification(n.id)} className="p-0.5 rounded hover:bg-muted text-muted-foreground/40 hover:text-muted-foreground transition-colors flex-shrink-0">
+                                    <button onClick={() => dismissNotification(n.id)} aria-label="Dismiss notification" className="p-0.5 rounded hover:bg-muted text-[var(--ag-fg-3)] hover:text-muted-foreground transition-colors flex-shrink-0">
                                         <X className="h-3 w-3" />
                                     </button>
                                 </div>

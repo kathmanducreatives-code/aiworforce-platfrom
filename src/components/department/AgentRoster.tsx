@@ -32,7 +32,7 @@ export default function AgentRoster({ department }: Props) {
       <div className="px-6 py-3 border-b border-border/40">
         <div className="flex items-center gap-2 mb-2">
           <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground">Agent roster</span>
-          <span className="text-[10px] text-muted-foreground/60">· {list.length}</span>
+          <span className="text-[10px] text-[var(--ag-fg-3)]">· {list.length}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {list.map((a) => {

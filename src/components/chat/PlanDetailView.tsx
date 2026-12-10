@@ -141,7 +141,7 @@ function StepIcon({ status }: { status: DBTask['status'] }) {
   if (status === 'complete') return <CheckCircle2 className="h-5 w-5 text-primary shrink-0 mt-0.5" />;
   if (status === 'running') return <Loader2 className="h-5 w-5 text-primary shrink-0 mt-0.5 animate-spin" />;
   if (status === 'failed') return <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />;
-  return <Circle className="h-5 w-5 text-muted-foreground/50 shrink-0 mt-0.5" />;
+  return <Circle className="h-5 w-5 text-[var(--ag-fg-3)] shrink-0 mt-0.5" />;
 }
 
 function StatusPill({ status }: { status: string }) {

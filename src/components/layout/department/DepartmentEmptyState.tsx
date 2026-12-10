@@ -37,7 +37,7 @@ export default function DepartmentEmptyState({ icon: Icon, title, description, a
       {kicker && <p className="text-[12px] font-medium text-emerald-300/90">{kicker}</p>}
       <p className={cn('font-semibold tracking-[-0.01em] text-foreground', lg ? 'mt-2 text-[22px]' : 'text-[14px]')}>{title}</p>
       {description && (
-        <p className={cn('max-w-[46ch] text-muted-foreground/70', lg ? 'mt-2 text-[14px] leading-relaxed' : 'mt-1 text-[12.5px]')}>{description}</p>
+        <p className={cn('max-w-[46ch] text-[var(--ag-fg-3)]', lg ? 'mt-2 text-[14px] leading-relaxed' : 'mt-1 text-[12.5px]')}>{description}</p>
       )}
       {actions && <div className={cn('flex gap-2', lg ? 'mt-6' : 'mt-4')}>{actions}</div>}
     </div>

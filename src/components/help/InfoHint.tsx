@@ -23,7 +23,7 @@ export default function InfoHint({ topic, size = 'xs', className }: InfoHintProp
           type="button"
           aria-label={`About ${entry.label}`}
           className={
-            'inline-flex items-center justify-center rounded-full text-neutral-500 hover:text-emerald-300 transition-colors align-middle ' +
+            'inline-flex items-center justify-center rounded-full text-[var(--ag-fg-3)] hover:text-emerald-300 transition-colors align-middle ' +
             (className ?? '')
           }
           onClick={(e) => e.stopPropagation()}

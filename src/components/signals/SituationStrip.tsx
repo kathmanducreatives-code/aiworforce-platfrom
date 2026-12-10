@@ -66,7 +66,7 @@ const BAND_TINT: Record<string, string> = {
   high: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
   medium: "text-sky-300 border-sky-500/30 bg-sky-500/10",
   low: "text-neutral-400 border-border bg-muted/30",
-  none: "text-neutral-500 border-border bg-muted/20",
+  none: "text-[var(--ag-fg-3)] border-border bg-muted/20",
 };
 
 export interface SituationStripProps {

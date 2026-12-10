@@ -194,7 +194,7 @@ export const LookalikeForm = ({ value, onChange, sessionId }: LookalikeFormProps
                                                         onError={() => setImageError(true)}
                                                     />
                                                 ) : (
-                                                    <User className="w-8 h-8 text-muted-foreground/50" />
+                                                    <User className="w-8 h-8 text-[var(--ag-fg-3)]" />
                                                 )}
                                             </div>
                                         </div>
@@ -302,7 +302,7 @@ export const LookalikeForm = ({ value, onChange, sessionId }: LookalikeFormProps
                                                         <div key={index} className="text-xs group/job">
                                                             <div className="font-medium text-foreground flex justify-between">
                                                                 <span>{job.title}</span>
-                                                                <span className="text-muted-foreground/50 text-[10px] ml-2 shrink-0">{job.date_range || job.duration}</span>
+                                                                <span className="text-[var(--ag-fg-3)] text-[10px] ml-2 shrink-0">{job.date_range || job.duration}</span>
                                                             </div>
                                                             <div className="text-muted-foreground group-hover/job:text-primary/80 transition-colors">
                                                                 {job.company}
@@ -310,7 +310,7 @@ export const LookalikeForm = ({ value, onChange, sessionId }: LookalikeFormProps
                                                         </div>
                                                     ))}
                                                     {scrapedProfile.work_history.length > 3 && (
-                                                        <div className="text-[10px] text-muted-foreground/50 italic mt-1">
+                                                        <div className="text-[10px] text-[var(--ag-fg-3)] italic mt-1">
                                                             +{scrapedProfile.work_history.length - 3} more roles
                                                         </div>
                                                     )}

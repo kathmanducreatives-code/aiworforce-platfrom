@@ -22,7 +22,7 @@ export default function WorkflowTimeline({ items }: { items: TimelineItem[] }) {
       </header>
 
       {items.length === 0 ? (
-        <p className="text-[12.5px] text-neutral-500 px-5 py-6">
+        <p className="text-[12.5px] text-[var(--ag-fg-3)] px-5 py-6">
           Nothing has happened yet today. Once your agents start working, a live log appears here.
         </p>
       ) : (
@@ -32,7 +32,7 @@ export default function WorkflowTimeline({ items }: { items: TimelineItem[] }) {
               key={t.id}
               className="grid grid-cols-[88px_28px_1fr] items-center gap-3 px-5 h-9 hover:bg-white/[0.015] transition-colors"
             >
-              <span className="text-[11px] font-mono text-neutral-500 num">{t.time}</span>
+              <span className="text-[11px] font-mono text-[var(--ag-fg-3)] num">{t.time}</span>
               <AgentAvatar id={t.agentId} size={20} withRing={false} />
               <p className="text-[12.5px] text-neutral-200 truncate">{t.text}</p>
             </li>

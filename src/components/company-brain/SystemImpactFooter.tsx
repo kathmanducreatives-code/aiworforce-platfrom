@@ -52,7 +52,7 @@ export function SystemImpactFooter() {
       )}
 
       <div className="relative flex flex-col items-center gap-3 px-5 py-4 sm:flex-row sm:justify-between sm:px-6">
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/60">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ag-fg-3)]">
           <Sparkles className="h-3 w-3 text-emerald-400/50" />
           Powered by this Company Brain
         </p>

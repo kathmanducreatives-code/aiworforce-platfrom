@@ -80,7 +80,7 @@ export default function NeedsAttentionPanel({
           >
             <div className={"p-2 rounded-lg " + toneClass[it.tone ?? "primary"]}>{it.icon}</div>
             <p className="flex-1 text-sm font-medium text-foreground">{it.title}</p>
-            <ChevronRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-primary transition-colors" />
+            <ChevronRight className="h-4 w-4 text-[var(--ag-fg-3)] group-hover:text-primary transition-colors" />
           </button>
         ))}
       </div>

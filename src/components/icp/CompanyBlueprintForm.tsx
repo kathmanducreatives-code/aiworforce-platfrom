@@ -33,7 +33,7 @@ export const CompanyBlueprintForm = ({ value, onChange }: CompanyBlueprintFormPr
                                 placeholder="e.g., Enterprise SaaS Companies"
                                 value={value.name}
                                 onChange={(e) => onChange({ ...value, name: e.target.value })}
-                                className="h-14 bg-card border border-border/40 rounded-xl hover:border-primary/40 focus:border-primary focus:ring-0 focus:shadow-[0_0_0_3px_hsl(var(--primary)/0.1)] transition-all pl-4 text-base text-foreground placeholder:text-muted-foreground/50"
+                                className="h-14 bg-card border border-border/40 rounded-xl hover:border-primary/40 focus:border-primary focus:ring-0 focus:shadow-[0_0_0_3px_hsl(var(--primary)/0.1)] transition-all pl-4 text-base text-foreground placeholder:text-[var(--ag-fg-3)]"
                             />
                             <div className="absolute -top-2.5 left-3 bg-background px-1 text-xs font-semibold text-primary tracking-wide transition-colors">
                                 Profile Name

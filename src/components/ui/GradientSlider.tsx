@@ -62,7 +62,7 @@ const GradientSlider = React.forwardRef<
 
             {/* Markers */}
             {markers && (
-                <div className="absolute bottom-0 left-0 w-full h-4 flex justify-between px-1 text-[9px] text-muted-foreground/40 font-medium select-none pointer-events-none">
+                <div className="absolute bottom-0 left-0 w-full h-4 flex justify-between px-1 text-[9px] text-[var(--ag-fg-3)] font-medium select-none pointer-events-none">
                     {milestoneMarkers.map((m) => {
                         const pos = ((m - min) / (max - min)) * 100;
                         return (

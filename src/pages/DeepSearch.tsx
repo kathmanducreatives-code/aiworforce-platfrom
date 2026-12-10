@@ -549,7 +549,7 @@ export default function DeepSearch() {
                       <Card className="border-dashed border-2 bg-card/30 backdrop-blur-sm">
                         <CardContent className="text-center py-12">
                           <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-4">
-                            <Users className="w-8 h-8 text-muted-foreground/50" />
+                            <Users className="w-8 h-8 text-[var(--ag-fg-3)]" />
                           </div>
                           <h3 className="text-lg font-semibold mb-2">No LinkedIn Candidates</h3>
                           <p className="text-muted-foreground text-sm max-w-md mx-auto mb-4">
@@ -601,7 +601,7 @@ export default function DeepSearch() {
                       <Card className="border-dashed border-2 bg-card/30 backdrop-blur-sm">
                         <CardContent className="text-center py-12">
                           <div className="w-16 h-16 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-4">
-                            <FileText className="w-8 h-8 text-muted-foreground/50" />
+                            <FileText className="w-8 h-8 text-[var(--ag-fg-3)]" />
                           </div>
                           <h3 className="text-lg font-semibold mb-2">No Resume Candidates</h3>
                           <p className="text-muted-foreground text-sm max-w-md mx-auto mb-4">

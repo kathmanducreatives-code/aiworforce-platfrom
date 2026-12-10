@@ -306,7 +306,7 @@ export const SavedSearches = ({
       {sessions.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
           <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mb-3">
-            <Folder className="w-6 h-6 text-muted-foreground/60" />
+            <Folder className="w-6 h-6 text-[var(--ag-fg-3)]" />
           </div>
           <h3 className="text-sm font-medium text-foreground mb-1">No saved searches</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">

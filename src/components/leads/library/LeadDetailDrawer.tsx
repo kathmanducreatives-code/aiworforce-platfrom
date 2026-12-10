@@ -1,3 +1,4 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -77,7 +78,7 @@ export function LeadDetailDrawer({
         <div className="sticky top-0 z-10 flex items-center justify-between px-7 py-5 border-b border-white/[0.08] bg-gradient-to-r from-[#0a0d12]/70 via-[#0f1419]/55 to-[#0a1210]/70 backdrop-blur-2xl">
           <div className="min-w-0">
             <div className="text-[13px] uppercase tracking-wider text-muted-foreground">Lead detail</div>
-            <div className="text-[21px] font-semibold text-foreground truncate mt-0.5">{lead.name}</div>
+            <DialogPrimitive.Title className="text-[21px] font-semibold text-foreground truncate mt-0.5">{lead.name}</DialogPrimitive.Title>
             <div className="flex flex-wrap gap-2 mt-3">
               <Chip tone="info">{ACCOUNT_STATUS_LABEL[lead.accountStatus]}</Chip>
               <Chip tone={lead.contactReadiness === "verified" ? "success" : "muted"}>

@@ -45,7 +45,7 @@ export function DraftBrainScene({ busy, onDraft, onBack }: {
           >
             <Sparkles className="h-4 w-4" /> Draft my Company Brain
           </Button>
-          <Button variant="ghost" size="sm" onClick={onBack} className="text-muted-foreground/80 transition-colors hover:text-foreground">
+          <Button variant="ghost" size="sm" onClick={onBack} className="text-[var(--ag-fg-3)] transition-colors hover:text-foreground">
             <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
           </Button>
         </div>
@@ -70,13 +70,13 @@ function DraftingState({ onBack }: { onBack: () => void }) {
           <h2 className="mt-2 text-[22px] font-semibold leading-tight tracking-tight text-foreground sm:text-[26px]">
             Building your Company Brain
           </h2>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground/85">
+          <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
             Agentory's AI workforce is turning your company and founder context into a first ICP.
           </p>
 
           {/* honest area checklist — no fake sequential completion */}
           <div className="mt-5">
-            <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/60">
+            <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">
               Building these parts of your Company Brain
             </p>
             <ul className="space-y-1.5">
@@ -96,7 +96,7 @@ function DraftingState({ onBack }: { onBack: () => void }) {
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary/70" />
             <div className="min-w-0">
               <p className="text-[12.5px] font-medium text-foreground/85">Drafting your Company Brain…</p>
-              <p className="text-[11px] leading-snug text-muted-foreground/60">
+              <p className="text-[11px] leading-snug text-[var(--ag-fg-3)]">
                 This takes a moment. Your active Company Brain stays unchanged until you approve.
               </p>
             </div>
@@ -124,7 +124,7 @@ function DraftingFrame({ children, onBack }: { children: React.ReactNode; onBack
         variant="ghost"
         size="sm"
         onClick={onBack}
-        className="absolute -top-2 left-0 z-10 text-muted-foreground/70 transition-colors hover:text-foreground sm:-left-2"
+        className="absolute -top-2 left-0 z-10 text-[var(--ag-fg-3)] transition-colors hover:text-foreground sm:-left-2"
       >
         <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
       </Button>
@@ -241,7 +241,7 @@ export function DraftSummaryScene({ brain, onReview, onBack }: {
             {counts.map((c) => (
               <div key={c.label} className="rounded-xl border border-border/50 bg-background/30 px-3 py-3 text-center">
                 <p className="text-xl font-semibold tabular-nums text-primary">{c.n}</p>
-                <p className="mt-0.5 text-[10px] uppercase tracking-[0.13em] text-muted-foreground/80">{c.label}</p>
+                <p className="mt-0.5 text-[10px] uppercase tracking-[0.13em] text-[var(--ag-fg-3)]">{c.label}</p>
               </div>
             ))}
           </div>
@@ -255,7 +255,7 @@ export function DraftSummaryScene({ brain, onReview, onBack }: {
             >
               Review my Brain
             </Button>
-            <Button variant="ghost" size="sm" onClick={onBack} className="text-muted-foreground/80 transition-colors hover:text-foreground">
+            <Button variant="ghost" size="sm" onClick={onBack} className="text-[var(--ag-fg-3)] transition-colors hover:text-foreground">
               <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
             </Button>
           </div>

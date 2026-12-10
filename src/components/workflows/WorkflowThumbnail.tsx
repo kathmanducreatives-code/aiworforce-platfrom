@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useId } from 'react';
 import { AGENT_ACCENT, getThumbnailVariant, type ThumbnailVariant } from '@/lib/workflows/visualMeta';
 import type { WorkflowDefinition } from '@/lib/workflows/registry';
 
@@ -13,6 +13,8 @@ interface Props {
  * Each variant communicates what the workflow produces.
  */
 function WorkflowThumbnailImpl({ workflow, height = 112, className }: Props) {
+  // The same workflow can render twice on a page (featured + grid); ids must stay unique.
+  const gridId = `wf-grid-${useId().replace(/:/g, '')}`;
   const variant = getThumbnailVariant(workflow);
   const accent = AGENT_ACCENT[workflow.primaryAgent];
   return (
@@ -26,11 +28,11 @@ function WorkflowThumbnailImpl({ workflow, height = 112, className }: Props) {
       {/* Faint grid underlay */}
       <svg className="absolute inset-0 w-full h-full opacity-[0.06]" aria-hidden>
         <defs>
-          <pattern id={`wf-grid-${workflow.id}`} width="22" height="22" patternUnits="userSpaceOnUse">
+          <pattern id={gridId} width="22" height="22" patternUnits="userSpaceOnUse">
             <path d="M 22 0 L 0 0 0 22" fill="none" stroke="white" strokeWidth="0.5" />
           </pattern>
         </defs>
-        <rect width="100%" height="100%" fill={`url(#wf-grid-${workflow.id})`} />
+        <rect width="100%" height="100%" fill={`url(#${gridId})`} />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-200 opacity-90 group-hover:opacity-100">
         <Glyph variant={variant} color={accent.hex} />

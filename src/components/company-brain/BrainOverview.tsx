@@ -83,7 +83,7 @@ export function BrainOverview({ brain, active, activatedAt, saved, syncing, onEd
         <div className="min-w-0">
           {scopeSwitcher && <div className="mb-3">{scopeSwitcher}</div>}
           <p className="brain-eyebrow">{clientName ? 'Client Brain' : 'Company Brain'}</p>
-          <h1 className="brain-title">{clientName ? <>{clientName}<span className="text-muted-foreground/60"> · go-to-market intelligence</span></> : 'Your go-to-market intelligence'}</h1>
+          <h1 className="brain-title">{clientName ? <>{clientName}<span className="text-[var(--ag-fg-3)]"> · go-to-market intelligence</span></> : 'Your go-to-market intelligence'}</h1>
           <p className="brain-lede">{clientName
             ? 'Everything your AI team knows about this client — who it sells to, when to reach out, how to sound. It never mixes with your company or other clients.'
             : 'Everything your AI team knows about who you sell to, when to reach out, and how to sound.'}{editable ? ' Click anything to change it.' : ''}</p>

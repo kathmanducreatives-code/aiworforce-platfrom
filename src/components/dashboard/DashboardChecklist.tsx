@@ -229,7 +229,7 @@ export default function DashboardChecklist() {
             type="button"
             onClick={handleDismiss}
             aria-label="Dismiss checklist"
-            className="h-6 w-6 rounded-md flex items-center justify-center text-neutral-500 hover:text-white hover:bg-white/[0.06] transition-colors"
+            className="h-6 w-6 rounded-md flex items-center justify-center text-[var(--ag-fg-3)] hover:text-white hover:bg-white/[0.06] transition-colors"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -259,9 +259,9 @@ export default function DashboardChecklist() {
                   {task.checked ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-400 fill-emerald-950/20" />
                   ) : task.blocked && task.blockedReason ? (
-                    <Lock className="h-4 w-4 text-neutral-500" />
+                    <Lock className="h-4 w-4 text-[var(--ag-fg-3)]" />
                   ) : (
-                    <Circle className="h-5 w-5 text-neutral-600 hover:text-emerald-500" />
+                    <Circle className="h-5 w-5 text-[var(--ag-fg-3)] hover:text-emerald-500" />
                   )}
                 </button>
 

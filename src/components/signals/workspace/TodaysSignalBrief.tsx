@@ -43,7 +43,7 @@ export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-[16px] font-semibold text-foreground">No verified signals yet</h3>
-            <p className="mt-1 max-w-[64ch] text-[13.5px] text-muted-foreground/85">
+            <p className="mt-1 max-w-[64ch] text-[13.5px] text-muted-foreground">
               {agentName} has no verified signals recorded for your ICP yet. Run a radar scan, or ask {agentName} which signals to watch.
             </p>
             {fixtureCount > 0 && (
@@ -51,7 +51,7 @@ export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview
                 {fixtureCount} test fixture{fixtureCount === 1 ? ' is' : 's are'} listed below — synthetic data, not market evidence, so not part of this brief.
               </p>
             )}
-            <p className="mt-1 text-[12px] text-muted-foreground/60" data-testid="monitoring-status">{monitoringLine}</p>
+            <p className="mt-1 text-[12px] text-[var(--ag-fg-3)]" data-testid="monitoring-status">{monitoringLine}</p>
             {brief.missingSources.length > 0 && (
               <p className="mt-2 text-[12px] text-amber-300/80">
                 Missing sources: {brief.missingSources.join(', ')}
@@ -69,19 +69,20 @@ export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview
         </div>
       ) : (
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          {/* basis: on a phone the button wraps below instead of squeezing the headline into a column */}
+          <div className="min-w-0 flex-1 basis-[240px]">
             <h3 className="text-[16px] font-semibold text-foreground">
               {brief.strongestType
                 ? `${brief.strongestType.count} ${brief.strongestType.label.toLowerCase()} ${brief.strongestType.count === 1 ? 'signal' : 'signals'} lead the day`
                 : `${brief.usefulCount} verified ${brief.usefulCount === 1 ? 'signal' : 'signals'} available`}
             </h3>
             {brief.topAction && (
-              <p className="mt-1 text-[13.5px] text-muted-foreground/85">
+              <p className="mt-1 text-[13.5px] text-muted-foreground">
                 <span className="text-foreground/90">{brief.topAction.company ?? 'Top opportunity'}:</span>{' '}
                 {brief.topAction.action}
               </p>
             )}
-            <p className="mt-1 text-[12.5px] text-muted-foreground/60">
+            <p className="mt-1 text-[12.5px] text-[var(--ag-fg-3)]">
               {brief.usefulCount} verified · {monitoringLine}
             </p>
           </div>

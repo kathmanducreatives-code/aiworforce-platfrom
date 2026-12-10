@@ -116,11 +116,12 @@ export function Toolbar({ tab, onTab, rows, filters, onFilters, onSaveView, sort
       {/* Row 2: search + filters */}
       <div className="flex items-center gap-1.5 flex-wrap">
         <div className="relative flex-1 min-w-[240px] max-w-md">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ag-fg-3)]" />
           <Input
             value={filters.q}
             onChange={(e) => set("q", e.target.value)}
             placeholder="Search account, buyer, why-now…"
+            aria-label="Search leads"
             className="h-8 pl-8 text-xs"
           />
         </div>

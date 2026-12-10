@@ -74,7 +74,7 @@ export default function CharacterCard({ form, hoverColor, completedSteps, avatar
               {form.name}
             </motion.h2>
           ) : (
-            <motion.h2 key="placeholder" {...reveal} className="text-2xl font-display font-black text-muted-foreground/50 italic">
+            <motion.h2 key="placeholder" {...reveal} className="text-2xl font-display font-black text-[var(--ag-fg-3)] italic">
               Unnamed Agent
             </motion.h2>
           )}

@@ -152,7 +152,7 @@ export function FloatingBrainCard({
           />
           <p className="text-[11px] font-medium tracking-[0.02em] text-foreground/85">{label}</p>
         </div>
-        {subtext && <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-muted-foreground/60">{subtext}</p>}
+        {subtext && <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-[var(--ag-fg-3)]">{subtext}</p>}
       </div>
     </div>
   );

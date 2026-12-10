@@ -86,13 +86,13 @@ export default function ManualSourceInput({ firecrawlState }: ManualSourceInputP
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-3">
         <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] px-3">
-          <Link2 className="h-4 w-4 text-neutral-500" />
+          <Link2 className="h-4 w-4 text-[var(--ag-fg-3)]" />
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://example.com/careers/executive-assistant"
             disabled={!needsFirecrawl}
-            className="flex-1 h-11 bg-transparent text-[14px] text-foreground placeholder:text-neutral-500 focus:outline-none disabled:opacity-40"
+            className="flex-1 h-11 bg-transparent text-[14px] text-foreground placeholder:text-[var(--ag-fg-3)] focus:outline-none disabled:opacity-40"
           />
         </div>
         <select
@@ -112,7 +112,7 @@ export default function ManualSourceInput({ firecrawlState }: ManualSourceInputP
           onChange={(e) => setText(e.target.value)}
           rows={4}
           placeholder="Paste text here (e.g. a LinkedIn post you copied)…"
-          className="w-full text-[14px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] text-foreground placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/40 resize-none"
+          className="w-full text-[14px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] text-foreground placeholder:text-[var(--ag-fg-3)] focus:outline-none focus:border-emerald-500/40 resize-none"
         />
       )}
 
@@ -121,7 +121,7 @@ export default function ManualSourceInput({ firecrawlState }: ManualSourceInputP
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
           Analyze source
         </Button>
-        <span className="text-[12px] text-neutral-500">
+        <span className="text-[12px] text-[var(--ag-fg-3)]">
           Analysis is preview-only. Nothing is saved as a signal without source proof.
         </span>
       </div>

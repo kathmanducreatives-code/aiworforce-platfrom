@@ -318,7 +318,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
                 </h2>
               </DialogPrimitive.Title>
               <DialogPrimitive.Description asChild>
-                <p className="mt-1 max-w-[68ch] text-[13.5px] leading-relaxed text-muted-foreground/85">
+                <p className="mt-1 max-w-[68ch] text-[13.5px] leading-relaxed text-muted-foreground">
                   {meta.description}
                 </p>
               </DialogPrimitive.Description>
@@ -340,9 +340,9 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
           </header>
 
           {/* Section context strip */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-border/20 bg-background/20 px-7 py-2.5 text-[11.5px] text-muted-foreground/80">
+          <div className="flex flex-wrap items-center gap-2 border-b border-border/20 bg-background/20 px-7 py-2.5 text-[11.5px] text-[var(--ag-fg-3)]">
             <span className="font-medium text-foreground/70">Section {sectionIndex} of {SECTION_ORDER.length}</span>
-            <span className="text-muted-foreground/40">·</span>
+            <span className="text-[var(--ag-fg-3)]">·</span>
             <div className="flex flex-wrap items-center gap-1.5">
               {SECTION_ORDER.map((s) => {
                 const active = s === activeSection;
@@ -356,7 +356,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
                       'rounded-full border px-2 py-0.5 text-[11px] transition-colors',
                       active
                         ? 'border-emerald-400/40 bg-emerald-400/[0.10] text-emerald-200'
-                        : 'border-border/30 bg-background/20 text-muted-foreground/70 hover:border-emerald-400/30 hover:text-foreground',
+                        : 'border-border/30 bg-background/20 text-[var(--ag-fg-3)] hover:border-emerald-400/30 hover:text-foreground',
                     )}
                   >
                     {TITLES[s].short}
@@ -399,7 +399,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
             data-testid="cb-editor-footer"
             className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-border/25 bg-card/50 px-7 py-4 backdrop-blur-xl"
           >
-            <div className="min-w-0 text-[12px] text-muted-foreground/80">
+            <div className="min-w-0 text-[12px] text-[var(--ag-fg-3)]">
               {backgroundUpdate ? (
                 <span className="inline-flex items-center gap-1.5 text-amber-200/90">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
@@ -416,7 +416,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
                   Unsaved changes
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-muted-foreground/60">
+                <span className="inline-flex items-center gap-1.5 text-[var(--ag-fg-3)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/70" />
                   All changes saved
                 </span>
@@ -479,7 +479,7 @@ function FieldGroup({ title, hint, children, cols = 1 }: { title: string; hint?:
     <section className="mb-5 rounded-2xl border border-border/30 bg-background/25 p-5 backdrop-blur-sm">
       <div className="mb-4 flex items-baseline justify-between gap-3">
         <h3 className="text-[13px] font-semibold uppercase tracking-[0.14em] text-foreground/85">{title}</h3>
-        {hint && <p className="text-[11.5px] text-muted-foreground/70">{hint}</p>}
+        {hint && <p className="text-[11.5px] text-[var(--ag-fg-3)]">{hint}</p>}
       </div>
       <div className={cn('grid gap-4', cols === 2 && 'md:grid-cols-2', cols === 3 && 'md:grid-cols-3')}>
         {children}
@@ -496,7 +496,7 @@ function Field({ label, children, helper, error, className }: { label: string; c
       {error ? (
         <p className="mt-1.5 text-[11.5px] text-red-400/90">{error}</p>
       ) : helper ? (
-        <p className="mt-1.5 text-[11.5px] text-muted-foreground/65">{helper}</p>
+        <p className="mt-1.5 text-[11.5px] text-[var(--ag-fg-3)]">{helper}</p>
       ) : null}
     </div>
   );

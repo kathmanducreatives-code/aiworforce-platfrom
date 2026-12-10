@@ -65,12 +65,12 @@ export default function ContentSourcesPanel({
       </nav>
 
       <div className="mt-4 min-h-0 flex-1 overflow-y-auto pb-6 pr-1">
-        {loading && <p className="px-2 text-[12.5px] text-muted-foreground/55">Loading…</p>}
+        {loading && <p className="px-2 text-[12.5px] text-[var(--ag-fg-3)]">Loading…</p>}
 
         {!loading && nav === "drafts" && (
           <div>
             <ul className="space-y-0.5">
-              {drafts.length === 0 && <li className="px-2 py-3 text-[12.5px] text-muted-foreground/60">No drafts yet. Pick a source or start from an idea.</li>}
+              {drafts.length === 0 && <li className="px-2 py-3 text-[12.5px] text-[var(--ag-fg-3)]">No drafts yet. Pick a source or start from an idea.</li>}
               {drafts.map((it) => {
                 const src = describeContentSource(it);
                 return (
@@ -83,7 +83,7 @@ export default function ContentSourcesPanel({
                         <StatusDot status={it.status} />
                         <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/90">{it.title || "Untitled draft"}</span>
                       </span>
-                      <span className="mt-0.5 block truncate pl-4 text-[11.5px] text-muted-foreground/55">
+                      <span className="mt-0.5 block truncate pl-4 text-[11.5px] text-[var(--ag-fg-3)]">
                         {STATUS_LABEL[it.status] ?? it.status} · {CONTENT_TYPE_LABEL[it.format] ?? it.format} · {src.label}
                       </span>
                     </button>
@@ -92,7 +92,7 @@ export default function ContentSourcesPanel({
               })}
             </ul>
             <button onClick={() => setShowArchived((v) => !v)}
-              className="mt-3 inline-flex items-center gap-1.5 px-3 text-[12px] text-muted-foreground/55 hover:text-foreground/80">
+              className="mt-3 inline-flex items-center gap-1.5 px-3 text-[12px] text-[var(--ag-fg-3)] hover:text-foreground/80">
               <Archive className="h-3 w-3" /> {showArchived ? "Hide archived" : "Show archived"}
             </button>
           </div>
@@ -110,7 +110,7 @@ export default function ContentSourcesPanel({
               <SourceCardView key={s.id} signal={s} selected={s.id === selectedSignalId} onSelect={() => onSelectSignal(s)} />
             ))}
             {(nav === "foryou" ? forYou : nav === "trends" ? trends : ideas).length === 0 && (
-              <p className="px-3 py-3 text-[12.5px] text-muted-foreground/60">
+              <p className="px-3 py-3 text-[12.5px] text-[var(--ag-fg-3)]">
                 {nav === "ideas" ? "Signals you save appear here." : "Nothing ranked yet — signals appear here once Radar has run."}
               </p>
             )}
@@ -120,7 +120,7 @@ export default function ContentSourcesPanel({
         {!loading && nav === "comments" && (
           <div className="space-y-1">
             {comments.length === 0 && (
-              <p className="px-3 py-3 text-[12.5px] text-muted-foreground/60">
+              <p className="px-3 py-3 text-[12.5px] text-[var(--ag-fg-3)]">
                 {commentDiscoveryReady ? "No comment opportunities yet." : "Connect LinkedIn discovery to find posts worth commenting on."}
               </p>
             )}
@@ -131,12 +131,12 @@ export default function ContentSourcesPanel({
                   c.id === openId ? ROW_SELECTED : ROW_IDLE
                 } disabled:cursor-default disabled:opacity-70`}>
                 <span className="block truncate text-[13px] font-medium text-foreground/90">{c.title}</span>
-                {c.preview && <span className="mt-0.5 line-clamp-2 block text-[12px] text-muted-foreground/60">{c.preview}</span>}
+                {c.preview && <span className="mt-0.5 line-clamp-2 block text-[12px] text-[var(--ag-fg-3)]">{c.preview}</span>}
               </button>
             ))}
             {commentDiscoveryReady && (
               <button onClick={onFindComments}
-                className="mt-2 inline-flex items-center gap-1.5 px-3 text-[12.5px] text-muted-foreground/70 hover:text-foreground">
+                className="mt-2 inline-flex items-center gap-1.5 px-3 text-[12.5px] text-[var(--ag-fg-3)] hover:text-foreground">
                 <Search className="h-3.5 w-3.5" /> Find posts to comment on
               </button>
             )}
@@ -153,18 +153,18 @@ function SourceCardView({ signal, selected, onSelect }: { signal: SourceSignalLi
     <div className={`group rounded-xl px-3.5 py-3 ${selected ? `border transition-colors ${ROW_SELECTED}` : GLASS_CARD}`}>
       <button onClick={onSelect} className="block w-full text-left" aria-pressed={selected}>
         <p className="line-clamp-2 text-[13.5px] font-medium leading-snug text-foreground/95">{c.title}</p>
-        <p className="mt-1 truncate text-[11.5px] text-muted-foreground/60">
+        <p className="mt-1 truncate text-[11.5px] text-[var(--ag-fg-3)]">
           {[c.about, c.relevance !== null ? `Relevance ${c.relevance}` : null].filter(Boolean).join(" · ")}
         </p>
-        {c.context && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground/70">{c.context}</p>}
-        {c.angle && <p className="mt-1.5 line-clamp-2 text-[12.5px] text-foreground/75"><span className="text-muted-foreground/55">Angle · </span>{c.angle}</p>}
+        {c.context && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-[var(--ag-fg-3)]">{c.context}</p>}
+        {c.angle && <p className="mt-1.5 line-clamp-2 text-[12.5px] text-foreground/75"><span className="text-[var(--ag-fg-3)]">Angle · </span>{c.angle}</p>}
       </button>
       <div className="mt-2 flex items-center gap-3">
         <button onClick={onSelect} className={`text-[12.5px] font-medium ${ACCENT.accentText} hover:brightness-110`}>Open in Studio</button>
         {c.why.length > 0 && (
           <Popover>
             <PopoverTrigger asChild>
-              <button className="inline-flex items-center gap-1 text-[12px] text-muted-foreground/55 hover:text-foreground/80">
+              <button className="inline-flex items-center gap-1 text-[12px] text-[var(--ag-fg-3)] hover:text-foreground/80">
                 <Info className="h-3 w-3" /> Why this?
               </button>
             </PopoverTrigger>

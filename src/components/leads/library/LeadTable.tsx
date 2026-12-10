@@ -108,7 +108,7 @@ function Row({ r, state, selected, onToggle, onOpen }: {
                     target="_blank"
                     rel="noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="text-muted-foreground/70 hover:text-primary shrink-0"
+                    className="text-[var(--ag-fg-3)] hover:text-primary shrink-0"
                     aria-label="Open website"
                   >
                     <ExternalLink className="h-3 w-3" />

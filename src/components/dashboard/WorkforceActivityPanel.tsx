@@ -46,7 +46,7 @@ export default function WorkforceActivityPanel({ m }: { m: DashboardMetrics }) {
               <div className="text-sm font-semibold text-foreground">{r.name}</div>
               <div className="text-[12px] text-muted-foreground truncate">{r.activity}</div>
             </div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-primary transition-colors shrink-0" />
+            <ChevronRight className="h-4 w-4 text-[var(--ag-fg-3)] group-hover:text-primary transition-colors shrink-0" />
           </button>
         ))}
       </div>

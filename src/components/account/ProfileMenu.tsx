@@ -76,16 +76,16 @@ export default function ProfileMenu({ collapsed }: Props) {
             <p className="text-[13.5px] font-medium text-foreground truncate">
               {profile?.full_name || 'Agentory'}
             </p>
-            <p className="text-[11.5px] text-neutral-500 truncate">{user?.email ?? '—'}</p>
+            <p className="text-[11.5px] text-[var(--ag-fg-3)] truncate">{user?.email ?? '—'}</p>
           </div>
 
           {/* Workspace: which one is active, and a switcher when the account has several. */}
           <div className="px-3 py-2.5 border-b border-white/[0.05]" data-testid="workspace-section">
-            <p className="text-[11px] uppercase tracking-[0.12em] font-mono text-neutral-500">Workspace</p>
+            <p className="text-[11px] uppercase tracking-[0.12em] font-mono text-[var(--ag-fg-3)]">Workspace</p>
             <p className="text-[12.5px] text-foreground truncate" data-testid="active-workspace">
               {active?.name ?? 'Workspace'}{active?.onboarding_completed === false ? ' · setup not finished' : ''}
             </p>
-            {showIds && workspaceId && <p className="text-[10.5px] font-mono text-neutral-500 break-all" data-testid="active-workspace-id">{workspaceId}</p>}
+            {showIds && workspaceId && <p className="text-[10.5px] font-mono text-[var(--ag-fg-3)] break-all" data-testid="active-workspace-id">{workspaceId}</p>}
             {workspaces.length > 1 && (
               <div className="mt-1.5 space-y-0.5" role="group" aria-label="Switch workspace">
                 {workspaces.map((w) => (
@@ -93,7 +93,7 @@ export default function ProfileMenu({ collapsed }: Props) {
                     className="text-[12px] cursor-pointer focus:bg-white/[0.05] flex items-center gap-1.5">
                     <Check className={`h-3.5 w-3.5 ${w.workspace_id === workspaceId ? 'text-emerald-300' : 'opacity-0'}`} />
                     <span className="truncate">{w.name ?? 'Workspace'}</span>
-                    <span className="ml-auto text-[10.5px] text-neutral-500">
+                    <span className="ml-auto text-[10.5px] text-[var(--ag-fg-3)]">
                       {w.onboarding_completed ? 'set up' : 'not set up'}{showIds ? ` · ${w.workspace_id.slice(0, 8)}` : ''}
                     </span>
                   </DropdownMenuItem>
@@ -105,7 +105,7 @@ export default function ProfileMenu({ collapsed }: Props) {
           {/* Subscription summary */}
           <div className="px-3 py-3 border-b border-white/[0.05] space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-[0.12em] font-mono text-neutral-500">Current plan</span>
+              <span className="text-[11px] uppercase tracking-[0.12em] font-mono text-[var(--ag-fg-3)]">Current plan</span>
               <span className="text-[12.5px] font-semibold text-emerald-300">{plan.name}</span>
             </div>
             <div className="flex items-center justify-between">

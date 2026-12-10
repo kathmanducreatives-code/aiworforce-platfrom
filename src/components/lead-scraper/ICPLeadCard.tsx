@@ -60,7 +60,7 @@ export const ICPLeadCard = ({ lead, onClick }: ICPLeadCardProps) => {
                         <p className="text-xs text-muted-foreground truncate flex items-center gap-1.5 mt-0.5">
                             <span className="truncate">{lead.job_title}</span>
                         </p>
-                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-muted-foreground/70">
+                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-[var(--ag-fg-3)]">
                             <span className="flex items-center gap-1 truncate max-w-[100px]">
                                 <Building2 className="w-3 h-3" />
                                 {lead.company}
@@ -107,7 +107,7 @@ export const ICPLeadCard = ({ lead, onClick }: ICPLeadCardProps) => {
                                 </div>
                             ))}
                         </div>
-                        <div className="flex justify-between text-[10px] text-muted-foreground/70 px-0.5">
+                        <div className="flex justify-between text-[10px] text-[var(--ag-fg-3)] px-0.5">
                             {lead.work_history.slice(0, 3).map((job, i) => (
                                 <span key={i} className="truncate max-w-[60px]">{job.company}</span>
                             ))}

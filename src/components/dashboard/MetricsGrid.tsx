@@ -55,7 +55,7 @@ function Card({ label, value, sub, icon, to, emphasized }: CardProps) {
       <div className="flex items-center justify-between mt-3">
         <span className="text-[12px] text-muted-foreground">{sub}</span>
         {interactive && (
-          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-primary transition-colors" />
+          <ChevronRight className="h-3.5 w-3.5 text-[var(--ag-fg-3)] group-hover:text-primary transition-colors" />
         )}
       </div>
     </button>

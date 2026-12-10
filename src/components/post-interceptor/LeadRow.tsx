@@ -122,8 +122,8 @@ const LeadRow = ({ lead, onMarkSent }: LeadRowProps) => {
                         )}
                         {lead.commenter_company && (
                             <div className="flex items-center gap-1 mt-0.5">
-                                <Building2 className="h-3 w-3 text-muted-foreground/60 flex-shrink-0" />
-                                <p className="text-xs text-muted-foreground/80 truncate">{lead.commenter_company}</p>
+                                <Building2 className="h-3 w-3 text-[var(--ag-fg-3)] flex-shrink-0" />
+                                <p className="text-xs text-[var(--ag-fg-3)] truncate">{lead.commenter_company}</p>
                             </div>
                         )}
 

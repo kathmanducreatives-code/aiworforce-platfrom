@@ -156,7 +156,7 @@ export default function ContentStudioEditor({
   return (
     <article className="flex min-h-full flex-col">
       {/* ── meta: type, status, source, whose news ─────────────────────── */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted-foreground/70">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-[var(--ag-fg-3)]">
         <span>{strategy.label} · LinkedIn</span>
         <Dot />
         <StatusText status={item.status} />
@@ -164,12 +164,12 @@ export default function ContentStudioEditor({
         <Dot />
         <span className="min-w-0 truncate">{source.label}{source.about ? ` — ${source.about}` : ""}</span>
         {source.subject && source.kind !== "idea" && (
-          <span className="rounded-md border border-white/[0.06] bg-white/[0.03] px-1.5 py-0.5 text-[11px] text-muted-foreground/85">
+          <span className="rounded-md border border-white/[0.06] bg-white/[0.03] px-1.5 py-0.5 text-[11px] text-muted-foreground">
             About: {subjectText(source.subject)} — not us
           </span>
         )}
         {source.url && (
-          <a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-muted-foreground/70 hover:text-foreground">
+          <a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[var(--ag-fg-3)] hover:text-foreground">
             <ExternalLink className="h-3 w-3" /> post
           </a>
         )}
@@ -202,13 +202,13 @@ export default function ContentStudioEditor({
         <section className="mt-5 ag-glass rounded-xl px-4 py-3.5" aria-label="Lyra's strategy">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[12px] font-medium text-muted-foreground/70">{decided ? "Lyra chose" : "Format"}</p>
+              <p className="text-[12px] font-medium text-[var(--ag-fg-3)]">{decided ? "Lyra chose" : "Format"}</p>
               <p className="mt-0.5 text-[15px] font-semibold text-foreground">
                 {strategy.label}
                 {strategy.audience && <span className="font-normal text-muted-foreground"> · for {strategy.audience}</span>}
               </p>
-              {strategy.angle && <p className="mt-1 text-[13px] text-foreground/85"><span className="text-muted-foreground/70">Angle: </span>{strategy.angle}</p>}
-              {strategy.reason && <p className="mt-1 text-[12.5px] text-muted-foreground/75">{strategy.reason}</p>}
+              {strategy.angle && <p className="mt-1 text-[13px] text-foreground/85"><span className="text-[var(--ag-fg-3)]">Angle: </span>{strategy.angle}</p>}
+              {strategy.reason && <p className="mt-1 text-[12.5px] text-[var(--ag-fg-3)]">{strategy.reason}</p>}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {formats.length > 0 && onChangeFormat && (
@@ -256,7 +256,7 @@ export default function ContentStudioEditor({
               }}>
               <input value={angleDraft} onChange={(e) => setAngleDraft(e.target.value)} autoFocus
                 placeholder='e.g. "coordination beats more AI tools"' aria-label="New angle"
-                className="ag-field h-8 min-w-0 flex-1 rounded-lg px-3 text-[13px] text-foreground placeholder:text-muted-foreground/50" />
+                className="ag-field h-8 min-w-0 flex-1 rounded-lg px-3 text-[13px] text-foreground placeholder:text-[var(--ag-fg-3)]" />
               <button type="submit" disabled={!angleDraft.trim() || busy !== null}
                 className={`inline-flex h-8 items-center rounded-lg px-3 text-[12.5px] ${PRIMARY_BUTTON}`}>Rewrite</button>
             </form>
@@ -266,12 +266,12 @@ export default function ContentStudioEditor({
           <button onClick={() => setStrategyOpen((v) => !v)} aria-expanded={strategyOpen}
             className="mt-3 flex w-full items-center justify-between gap-3 border-t border-[var(--ag-line)] pt-2.5 text-left">
             <span className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 text-[12px] font-medium text-muted-foreground/70">Your overrides</span>
-              <span className="truncate text-[12.5px] text-muted-foreground/70">
+              <span className="shrink-0 text-[12px] font-medium text-[var(--ag-fg-3)]">Your overrides</span>
+              <span className="truncate text-[12.5px] text-[var(--ag-fg-3)]">
                 {strategySummary || "Optional — audience, objective, angle, call to action"}
               </span>
             </span>
-            <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform ${strategyOpen ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--ag-fg-3)] transition-transform ${strategyOpen ? "rotate-180" : ""}`} />
           </button>
           {strategyOpen && (
             <div className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -279,7 +279,7 @@ export default function ContentStudioEditor({
               <Field label="Objective" value={fields.objective} onChange={(v) => setFields({ ...fields, objective: v })} placeholder="What should it achieve?" />
               <Field label="Angle" value={fields.angle} onChange={(v) => setFields({ ...fields, angle: v })} placeholder="Our point of view" />
               <Field label="Call to action" value={fields.cta} onChange={(v) => setFields({ ...fields, cta: v })} placeholder="What should a reader do?" />
-              <p className="text-[12px] text-muted-foreground/55 sm:col-span-2">
+              <p className="text-[12px] text-[var(--ag-fg-3)] sm:col-span-2">
                 Leave these empty and Lyra decides from the Company Brain. Saved overrides are used the next time Lyra writes.
               </p>
             </div>
@@ -289,9 +289,9 @@ export default function ContentStudioEditor({
 
       {/* ── hook ────────────────────────────────────────────────────────── */}
       <section className="mt-7">
-        <p className="text-[12px] font-medium text-muted-foreground/70">Hook</p>
+        <p className="text-[12px] font-medium text-[var(--ag-fg-3)]">Hook</p>
         <p className="mt-2 text-[19px] font-semibold leading-snug tracking-[-0.01em] text-foreground">
-          {hook ?? <span className="font-normal text-muted-foreground/50">The draft's opening line appears here.</span>}
+          {hook ?? <span className="font-normal text-[var(--ag-fg-3)]">The draft's opening line appears here.</span>}
         </p>
       </section>
 
@@ -303,7 +303,7 @@ export default function ContentStudioEditor({
       {/* ── the draft — the thing this page exists for ──────────────────── */}
       <section className="mt-5">
         {artifact && FORMAT_SPECS[artifact.format].visual === "required" && (
-          <p className="mb-2 text-[12px] font-medium text-muted-foreground/70">Caption</p>
+          <p className="mb-2 text-[12px] font-medium text-[var(--ag-fg-3)]">Caption</p>
         )}
         <textarea
           value={shownBody}
@@ -322,11 +322,11 @@ export default function ContentStudioEditor({
       {!previewing && (
         <section className="mt-6">
           <div className="flex items-center justify-between">
-            <p className="text-[12px] font-medium text-muted-foreground/70">Visual</p>
-            {readyAssets.length > 1 && <span className="text-[12px] text-muted-foreground/55">{readyAssets.length} images · earlier ones kept</span>}
+            <p className="text-[12px] font-medium text-[var(--ag-fg-3)]">Visual</p>
+            {readyAssets.length > 1 && <span className="text-[12px] text-[var(--ag-fg-3)]">{readyAssets.length} images · earlier ones kept</span>}
           </div>
           {visualFormat && strategy.visual_direction && (
-            <p className="mt-1.5 text-[12.5px] text-muted-foreground/75">
+            <p className="mt-1.5 text-[12.5px] text-[var(--ag-fg-3)]">
               <span className="text-foreground/70">Lyra's visual brief · </span>{strategy.visual_direction}
             </p>
           )}
@@ -335,7 +335,7 @@ export default function ContentStudioEditor({
               className="mt-3 w-full max-w-[420px] rounded-xl border border-white/[0.07] shadow-[0_24px_60px_-32px_rgba(0,0,0,0.95)]" />
           ) : (
             <div className="mt-3 flex max-w-[420px] items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--ag-line-strong)] bg-[var(--ag-fill)] px-4 py-5 backdrop-blur-xl">
-              <span className="text-[13px] text-muted-foreground/65">No visual yet.</span>
+              <span className="text-[13px] text-[var(--ag-fg-3)]">No visual yet.</span>
               <ActionButton onClick={() => run("image", onImage, "Image ready. The text is unchanged.")}
                 disabled={!actions.image.enabled} busy={busy === "image"} icon={ImageIcon} title={actions.image.reason ?? undefined}>
                 Generate image
@@ -369,7 +369,7 @@ export default function ContentStudioEditor({
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button aria-label="More actions" className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-muted-foreground/70 hover:border-white/[0.08] hover:bg-white/[0.04] hover:text-foreground">
+            <button aria-label="More actions" className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[var(--ag-fg-3)] hover:border-white/[0.08] hover:bg-white/[0.04] hover:text-foreground">
               <MoreHorizontal className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
@@ -389,7 +389,7 @@ export default function ContentStudioEditor({
         </DropdownMenu>
         <div className="basis-full px-1 text-[12px] empty:-mt-2" aria-live="polite">
           {actions.writeText.reason && (dirtyBody || dirtyBrief) && !previewing && (
-            <p className="text-muted-foreground/65">{actions.writeText.reason}</p>
+            <p className="text-[var(--ag-fg-3)]">{actions.writeText.reason}</p>
           )}
           {notice && !error && <p className="text-emerald-300/85">{notice}</p>}
           {error && <p className="text-amber-300/90">{error}</p>}
@@ -407,7 +407,7 @@ function subjectText(s: SignalSubject): string {
 function Dot() { return <span className="h-0.5 w-0.5 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />; }
 
 function StatusText({ status }: { status: string }) {
-  const tone = status === "approved" ? "text-emerald-300/85" : status === "archived" ? "text-muted-foreground/50" : "text-foreground/80";
+  const tone = status === "approved" ? "text-emerald-300/85" : status === "archived" ? "text-[var(--ag-fg-3)]" : "text-foreground/80";
   return <span className={tone}>{STATUS_LABEL[status] ?? status}</span>;
 }
 
@@ -416,9 +416,9 @@ function Field({ label, value, onChange, placeholder }: {
 }) {
   return (
     <label className="block">
-      <span className="text-[12px] text-muted-foreground/65">{label}</span>
+      <span className="text-[12px] text-[var(--ag-fg-3)]">{label}</span>
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-[13.5px] text-foreground/90 outline-none transition-colors placeholder:text-muted-foreground/40 hover:border-white/[0.14] focus:border-emerald-500/35 focus:ring-1 focus:ring-primary/30" />
+        className="mt-1.5 w-full rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-[13.5px] text-foreground/90 outline-none transition-colors placeholder:text-[var(--ag-fg-3)] hover:border-white/[0.14] focus:border-emerald-500/35 focus:ring-1 focus:ring-primary/30" />
     </label>
   );
 }
