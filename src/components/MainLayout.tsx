@@ -4,7 +4,7 @@ import Sidebar from "./Sidebar";
 import MobileHeader from "./MobileHeader";
 import CommandPalette from "./shared/CommandPalette";
 import CommandBar from "./dock/CommandBar";
-import CommandDock from "./dock/CommandDock";
+import ChatLauncher from "./dock/ChatLauncher";
 import ChatWorkspace from "./chat/workspace/ChatWorkspace";
 import AgentBuilderModal from "./agents/AgentBuilderModal";
 import RouteErrorBoundary from "./RouteErrorBoundary";
@@ -73,12 +73,13 @@ const MainLayout = ({ children }: MainLayoutProps) => {
         >
           {/* Top Command Bar */}
           {!isMobile && location.pathname !== '/dashboard' && (
-            <div className="sticky top-0 z-30 backdrop-blur-md bg-[#030303]/40 border-b border-white/[0.03] px-6 py-2.5 flex items-center justify-end">
+            <div className="ag-shell-bar sticky top-0 z-30 px-6 py-2.5 flex items-center justify-end gap-2">
               <CommandBar onOpen={() => setCommandOpen(true)} />
+              <ChatLauncher />
             </div>
           )}
 
-          <div className={isMobile ? 'px-4 py-6 pb-32' : 'pb-32'}>
+          <div className={isMobile ? 'px-4 py-6 pb-12' : 'pb-12'}>
             <PageTransition routeKey={location.pathname}>
               <RouteErrorBoundary>
                 <WorkspaceGate>
@@ -90,11 +91,6 @@ const MainLayout = ({ children }: MainLayoutProps) => {
             </PageTransition>
           </div>
         </main>
-
-        {/* Persistent command dock — unified composer + agent surface */}
-        <ChatErrorBoundary>
-          <CommandDock sidebarCollapsed={isSidebarCollapsed} />
-        </ChatErrorBoundary>
 
         {/* Full Chat Workspace drawer / fullscreen */}
         <ChatErrorBoundary>

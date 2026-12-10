@@ -20,3 +20,38 @@ Deno.test("one page-header pattern: shared PageHeader keeps the department heade
   }
   assert(shared.includes('aria-label="Breadcrumb"') && shared.includes('aria-current="page"'), "breadcrumbs stay navigable");
 });
+
+Deno.test("Stage E: one compact chat launcher replaces the floating composer", () => {
+  const layout = read("src/components/MainLayout.tsx");
+  assert(!layout.includes("CommandDock"), "the floating dock is gone from the shell");
+  assert(/<CommandBar onOpen=\{\(\) => setCommandOpen\(true\)\} \/>\s*<ChatLauncher \/>/.test(layout), "desktop: the launcher sits beside the ⌘K bar in the top bar");
+  assert(read("src/components/MobileHeader.tsx").includes("<ChatLauncher compact />"), "mobile: an icon in the header, nothing floating");
+  const launcher = read("src/components/dock/ChatLauncher.tsx");
+  assert(launcher.includes("chat.open()") && launcher.includes("⌘J"), "it only opens the chat, and says how to from the keyboard");
+  assert(launcher.includes('data-tour="command-dock"'), "the product tour keeps its anchor");
+  assert(!/className="[^"]*\bfixed\b/.test(launcher), "the launcher never floats over content");
+  const ctx = read("src/contexts/ChatWorkspaceContext.tsx");
+  assert(ctx.includes("e.key === '\\\\'"), "the old dock's Cmd+\\ still opens the chat");
+});
+
+Deno.test("Stage E: no placeholder roster or fake activity behind the palette", () => {
+  const palette = read("src/components/shared/CommandPalette.tsx");
+  assert(!palette.includes("dockAgents") && palette.includes("PUBLIC_AGENT_LIST"), "the palette names agents from the registry");
+  assert(palette.includes("<AgentPortrait agentId={reply.agent.id}"), "replies show the shared portrait, not an initial on a gradient");
+  for (const gone of ["src/data/dockAgents.ts", "src/components/dock/OperativeDock.tsx", "src/components/dock/CommandDock.tsx"]) {
+    let exists = true;
+    try { read(gone); } catch { exists = false; }
+    assert(!exists, `${gone} stays deleted`);
+  }
+});
+
+Deno.test("Stage E: small repeated controls carry no backdrop blur", () => {
+  const css = read("src/index.css");
+  const btn = css.slice(css.indexOf("  .ag-btn {"), css.indexOf("}", css.indexOf("  .ag-btn {")));
+  assert(!/backdrop-filter/.test(btn), ".ag-btn");
+  const pd = read("src/components/dashboard/v2/premium-dashboard.css");
+  for (const sel of [".pd-chip {", ".pd-agent__action {"]) {
+    const rule = pd.slice(pd.indexOf(sel), pd.indexOf("}", pd.indexOf(sel)));
+    assert(!/backdrop-filter:/.test(rule), sel);
+  }
+});

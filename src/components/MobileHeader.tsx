@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import NotificationCenter from "./shared/NotificationCenter";
+import ChatLauncher from "./dock/ChatLauncher";
 import { LogOut, Menu, X, Command } from "lucide-react";
 import {
   IconDashboard, IconSignals, IconAwaiting, IconLeads, IconContent,
@@ -45,7 +46,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#050505]/65 backdrop-blur-lg border-b border-white/[0.03]">
+      <header className="ag-shell-bar fixed top-0 left-0 right-0 z-50">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
             <button onClick={() => setMenuOpen(true)} className="p-1.5 rounded-lg hover:bg-white/[0.04] transition-colors border border-transparent hover:border-white/[0.04]">
@@ -57,6 +58,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
             <button onClick={onOpenCommandPalette} className="p-2 rounded-lg hover:bg-white/[0.04] transition-colors text-neutral-400 hover:text-foreground">
               <Command className="h-4 w-4" />
             </button>
+            <ChatLauncher compact />
             <NotificationCenter collapsed />
           </div>
         </div>
@@ -85,7 +87,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
       </header>
 
       {menuOpen && (
-        <div className="fixed inset-0 z-[60] bg-[#050505]/95 backdrop-blur-xl animate-in slide-in-from-left duration-200">
+        <div className="ag-shell-panel--solid fixed inset-0 z-[60] animate-in slide-in-from-left duration-200">
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.04]">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-emerald-500/5 border border-emerald-500/10 flex items-center justify-center text-sm font-bold text-emerald-400">
@@ -120,7 +122,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
               </NavLink>
             ))}
           </nav>
-          <div className="absolute bottom-0 left-0 right-0 px-3 py-4 border-t border-white/[0.04] bg-[#050505]/40 backdrop-blur-md">
+          <div className="absolute bottom-0 left-0 right-0 px-3 py-4 border-t border-white/[0.04]">
             <button onClick={async () => { await signOut(); navigate('/'); }} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-neutral-400 hover:text-rose-400 hover:bg-rose-500/5 w-full transition-colors border border-transparent hover:border-rose-500/10">
               <LogOut className="h-4 w-4" />
               Sign Out

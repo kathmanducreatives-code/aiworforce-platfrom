@@ -185,7 +185,7 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
       <aside
         id="department-agent-chat"
         aria-label={`${agent.name} chat`}
-        className={cn("sticky top-0 hidden h-screen w-[360px] shrink-0 border-l border-white/[0.06] bg-[#050505]/80", (!collapsibleRail || railOpen) && "lg:flex lg:flex-col", "xl:w-[380px]", collapsibleRail && "h-[calc(100dvh-52px)]")}
+        className={cn("sticky top-0 hidden h-screen w-[360px] shrink-0 border-l border-white/[0.06] ag-shell-panel", (!collapsibleRail || railOpen) && "lg:flex lg:flex-col", "xl:w-[380px]", collapsibleRail && "h-[calc(100dvh-52px)]")}
       >
         {collapsibleRail && <div className="flex justify-end border-b border-white/[0.05] px-4 py-2">
           <button onClick={() => setRailOpen(false)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-white/[0.04] hover:text-foreground" aria-label={`Close ${agent.name} chat`}>
@@ -212,7 +212,7 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
               {collapsibleRail ? `Open ${agent.name} chat` : agent.name}
             </button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-full max-w-[380px] border-l-white/10 bg-[#050505]/95 p-0 backdrop-blur-2xl sm:max-w-[400px]">
+          <SheetContent side="right" className="w-full max-w-[380px] border-l-white/10 ag-shell-panel--solid p-0 sm:max-w-[400px]">
             <SheetTitle className="sr-only">{agent.name} chat</SheetTitle>
             <SheetDescription className="sr-only">Ask {agent.name} about this workspace. Close with the close button or Escape.</SheetDescription>
             {rail}

@@ -215,6 +215,10 @@ export const ChatWorkspaceProvider = ({ children }: { children: ReactNode }) => 
       if (meta && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'j') {
         e.preventDefault();
         setMode((m) => (m === 'closed' ? 'fullscreen' : 'closed'));
+      } else if (meta && e.key === '\\') {
+        // Cmd/Ctrl+\ only opens (the old dock's shortcut, kept when the dock became the top-bar launcher).
+        e.preventDefault();
+        setMode((m) => (m === 'closed' ? 'fullscreen' : m));
       } else if (e.key === 'Escape') {
         // ESCAPE CLOSES THE TOPMOST THING, NOT EVERYTHING. Escape closing the
         // workspace is the dock's shortcut and stays. But it used to close the

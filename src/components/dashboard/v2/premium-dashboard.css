@@ -71,9 +71,9 @@
 .pd-chip {
   display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px;
   border-radius: 999px; font-size: 11.5px; font-weight: 500; white-space: nowrap;
-  color: var(--ag-glass-text-2); background: rgb(14 17 19 / 0.5);
+  color: var(--ag-glass-text-2); background: rgb(14 17 19 / 0.62);
   box-shadow: inset 0 0 0 1px rgb(214 255 240 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%);
+  /* no backdrop blur: ten 22px chips, nothing legible behind them (Stage E) */
 }
 .pd-chip i { width: 6px; height: 6px; border-radius: 999px; background: #737373; flex: none; }
 .pd-chip[data-tone='success'] i { background: var(--ag-glass-emerald-hi); }
@@ -341,8 +341,8 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
 .pd-agent__action {
   flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 999px;
   font-size: 12.5px; font-weight: 500; color: var(--ag-glass-text);
-  background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.10);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.10);
+  /* sits on .pd-agent__glass, which already blurs; a second blur on top added cost, not look (Stage E) */
   transition: background-color var(--ag-glass-t) ease, box-shadow var(--ag-glass-t) ease;
 }
 .pd-agent__action:hover { background: rgb(255 255 255 / 0.14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.12); }
