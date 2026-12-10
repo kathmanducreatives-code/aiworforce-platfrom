@@ -84,6 +84,9 @@ function storedFacts(f: EventFactsV1 | null | undefined): Record<string, unknown
     source_url: safeUrl(f.source_url) ?? f.source_domain,
     facts: f.facts.map((x) => ({ ...x, value: typeof x.value === "string" && x.field !== "company_domain" && !/_date$|milestone/.test(x.field) ? clean(x.value) : x.value,
       what: clean(x.what), entity: clean(x.entity), excerpt: clean(x.excerpt), source_url: safeUrl(x.source_url) ?? null })),
+    ...(f.conflicts?.length ? { conflicts: f.conflicts.map((c) => ({ ...c, statements: c.statements.map((st) => ({
+      value: typeof st.value === "string" && !/_date$|milestone|_start$/.test(c.field) ? clean(st.value) : st.value,
+      excerpt: clean(st.excerpt), source_url: safeUrl(st.source_url) ?? null })) })) } : {}),
   };
 }
 

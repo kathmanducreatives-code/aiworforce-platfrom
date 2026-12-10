@@ -1,4 +1,4 @@
-// LISA · READ-TIME CANONICAL EVENTS (V2.2, 2026-12-09). PURE, no imports beyond a pure helper, so the
+// LISA · READ-TIME CANONICAL EVENTS (V2.2, 2026-12-09). PURE, no imports beyond pure helpers, so the
 // Signals page (src/), ORION, ATLAS, mission handoffs, counts and briefs all use this one rule.
 //
 // THE DEFECT: V2.1 stored one real-world event under several dedupe keys (e.g. Bayer's plant as
@@ -13,13 +13,17 @@
 //        same subject_type and signal_type; same company (normalised name, or the same domain) that is not
 //        an unresolved candidate; no two different stated domains; and a compatible event instance —
 //        identical, or (expansion only) a state-only place ("plant-ohio-2026") and exactly ONE city-level
-//        event of the same facility class and year whose text names that state.
+//        event of the same facility class and year whose text names that state; or a PLACELESS instance
+//        (its place is only facility words, e.g. V2.1's "site-new-manufacturing-site-2026" taken from a
+//        title-case headline) and exactly ONE event of the same year whose city the placeless row's own
+//        text names ("…in New Albany, Ohio" → "site-new-albany-2026"; historical audit 2026-12-09).
 //      Rows whose stored facts state different investments (>10% apart) or different cities never merge.
 //   3. The representative is the V2.2 row with grounded facts, else the row with the most evidence
 //      sources, else the newest. The others are listed in `duplicate_ids` and never shown as separate
 //      opportunities, counted twice or handed off twice.
 // Rows without a `normalized_value.lisa` block (Lead missions, Radar) pass through unchanged.
 
+import { factDisagreements, type EventFactsV1, type FactConflictV1 } from "./eventFacts.ts";
 import { normalizeCompany } from "./sourceQuality.ts";
 
 export const US_STATE_NAMES = ["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"];
@@ -82,6 +86,39 @@ function stateOnlyInstance(inst: string): { facility: string; state: string; yea
     if (m[1].endsWith(`-${s}`) && m[1].length > s.length + 1) return { facility: m[1].slice(0, -(s.length + 1)), state: st, year: m[2] };
   }
   return null;
+}
+
+/** An expansion instance "<facility class>-<place>-<year>" split into its parts (known classes only). */
+const FACILITY_CLASSES = ["distribution-center", "r-and-d", "plant", "site", "office", "store", "market"];
+function instanceParts(inst: string): { facility: string; place: string; year: string } | null {
+  const m = /^(.+)-(\d{4})$/.exec(inst);
+  if (!m) return null;
+  const facility = FACILITY_CLASSES.find((c) => m[1].startsWith(`${c}-`));
+  return facility ? { facility, place: m[1].slice(facility.length + 1), year: m[2] } : null;
+}
+/** A place made only of facility / headline words names no place ("new-manufacturing-site"). */
+const NOT_A_PLACE = new Set(["new", "the", "a", "its", "first", "largest", "next", "generation", "advanced", "manufacturing", "production",
+  "site", "sites", "plant", "facility", "factory", "warehouse", "distribution", "logistics", "center", "centre", "campus", "hub",
+  "headquarters", "hq", "office", "operations", "investment", "expansion", "billion", "million", "jobs"]);
+const placeless = (inst: string) => { const p = instanceParts(inst); return !!p && p.place.split("-").every((w) => NOT_A_PLACE.has(w)); };
+
+/**
+ * A folded duplicate whose read facts state a figure or date differently from the representative's
+ * (same field and scope) must not lose it: the disagreement is added to the representative's
+ * `lisa.facts.conflicts`, so no reader holds either value. Rows that state different projects never fold.
+ */
+function withDisagreements<T extends CanonicalInputRow>(rep: T, duplicates: T[]): T {
+  const facts = lisaOf(rep)?.facts as EventFactsV1 | null | undefined;
+  if (!facts || !Array.isArray(facts.facts)) return rep;
+  const found: FactConflictV1[] = [];
+  for (const d of duplicates) {
+    const df = lisaOf(d)?.facts as EventFactsV1 | null | undefined;
+    if (df && Array.isArray(df.facts)) found.push(...factDisagreements(facts, df));
+  }
+  if (!found.length) return rep;
+  const nv = rep.normalized_value as Record<string, unknown>;
+  const lisa = lisaOf(rep) as Record<string, unknown>;
+  return { ...rep, normalized_value: { ...nv, lisa: { ...lisa, facts: { ...facts, conflicts: [...(facts.conflicts ?? []), ...found] } } } };
 }
 
 /** Do the stored facts of two rows state a different project? */
@@ -177,6 +214,21 @@ export function canonicalEvents<T extends CanonicalInputRow>(rows: T[], evidence
     const roots = new Set(targets.map((t) => find(t.id)));
     if (roots.size === 1) union(targets[0], g, "historical_duplicate");
   }
+  // 2c. A placeless expansion folds into exactly ONE event of the same year whose city its own text names.
+  for (const g of lisa) {
+    if (!placeless(instanceOf(g))) continue;
+    const gp = instanceParts(instanceOf(g))!;
+    const text = textOf(g);
+    const targets = lisa.filter((m) => {
+      if (m === g || find(m.id) === find(g.id) || (m.workspace_id ?? null) !== (g.workspace_id ?? null)) return false;
+      if (m.subject_type !== g.subject_type || m.signal_type !== g.signal_type || !sameCompany(m, g)) return false;
+      const mp = instanceParts(instanceOf(m));
+      if (!mp || mp.year !== gp.year || placeless(instanceOf(m)) || stateOnlyInstance(instanceOf(m))) return false;
+      return new RegExp(`\\b${mp.place.replace(/-/g, "[ -]")}\\b`).test(text);
+    });
+    const roots = new Set(targets.map((t) => find(t.id)));
+    if (roots.size === 1) union(targets[0], g, "historical_duplicate");
+  }
   // 3. Representatives, in input order.
   const groups = new Map<string, T[]>();
   for (const r of rows) {
@@ -185,8 +237,9 @@ export function canonicalEvents<T extends CanonicalInputRow>(rows: T[], evidence
   }
   const out: CanonicalGroup<T>[] = [];
   for (const g of groups.values()) {
-    const rep = g.reduce((best, r) => (better(r, best, evidenceCount) ? r : best), g[0]);
-    const duplicates = g.filter((r) => r !== rep);
+    const best = g.reduce((b, r) => (better(r, b, evidenceCount) ? r : b), g[0]);
+    const duplicates = g.filter((r) => r !== best);
+    const rep = withDisagreements(best, duplicates);
     const reasons: CanonicalGroup<T>["reasons"] = {};
     for (const d of duplicates) reasons[d.id] = reason.get(d.id) ?? "historical_duplicate";
     out.push({ row: rep, duplicates, duplicate_ids: duplicates.map((d) => d.id), reasons });

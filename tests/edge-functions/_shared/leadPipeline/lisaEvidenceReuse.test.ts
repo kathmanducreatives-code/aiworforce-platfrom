@@ -5,6 +5,7 @@
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handleVerifyRequest } from "../../../../supabase/functions/_shared/leadPipeline/verifyService.ts";
 import { lisaEvidence, sizeBand, type LisaHeldForLead } from "../../../../supabase/functions/_shared/leadPipeline/lisaHeldEvidence.ts";
+import { factsView, qualifyWith, verdictOf, type VerifyLead } from "../../../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
 import { authorityForEvidence } from "../../../../supabase/functions/_shared/evidenceAuthority.ts";
 import { HELD_FACTS_VERSION, type HeldFact } from "../../../../supabase/functions/_shared/signalHandoff.ts";
 import { CRITERIA, PLAN, planReq, runReq, world, type PlanCompany, type Res, type RunCompany } from "../../../fixtures/verifyWorld.ts";
@@ -127,4 +128,26 @@ Deno.test("reuse 4 · the authority rule admits ONLY grounded, company-scope, id
   assertEquals(size.source.excerpt, "Kettle Valve Works … 85 …", "the verbatim passage travels with the evidence");
   assertEquals(size.source.url, URL);
   assertEquals(size.status, "proven");
+});
+
+Deno.test("reuse 5 · one criterion LISA satisfies never verifies the whole ICP: LISA evidence alone leaves the company PENDING", async () => {
+  // Full ICP (geography + industry + size + exclusions). LISA proves the size (85, company-wide) and
+  // states an industry. The planner still buys the record (geography stays a gap)…
+  const lisa = held({ employee_count: fact(85), industry: fact("Industrial Machinery Manufacturing") });
+  const w = withLisa(lisa);
+  const { by } = await plan(w);
+  assertEquals(by[KETTLE].record, "buy", "LISA covers only part of the record dimensions");
+  assert(by[KETTLE].gaps.some((g) => g.dimension === "geography"), "geography stays an explicit gap");
+  assertFalse(by[KETTLE].gaps.some((g) => g.dimension === "company_size"), "the size LISA proved is not a gap");
+  // …and the verdict on LISA's evidence ALONE (no record, no website) is pending, never qualified.
+  const now = new Date("2026-12-05T00:00:00Z");
+  const lead = { ...(w.rows.find((r) => r.name === KETTLE)! as unknown as VerifyLead), lisa };
+  const items = lisaEvidence({ leadId: lead.leadId, name: KETTLE, domain: lead.domain }, lisa, now).items;
+  const q = qualifyWith(lead, CRITERIA as never, null, null, now, items);
+  assertEquals(verdictOf(q.eligibility), "pending", JSON.stringify(q.checks.map((c) => [c.dimension, c.result])));
+  assertEquals(q.checks.find((c) => c.dimension === "company_size")?.result, "pass", "the satisfied criterion is decided");
+  assertEquals(q.checks.find((c) => c.dimension === "geography")?.result, "unknown", "geography is not decided by LISA");
+  const facts = factsView(lead, CRITERIA as never, null, null, now, items);
+  assertEquals(facts.company_size.status, "verified");
+  assert(facts.headquarters.status !== "verified", "a facility location is never the verified headquarters");
 });

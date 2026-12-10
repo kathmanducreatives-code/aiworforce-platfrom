@@ -175,7 +175,7 @@ case "$cmd" in
       *) fns+=("$1"); shift ;;
     esac; done
     [ -n "$src" ] && [ ${#fns[@]} -gt 0 ] || die "usage: brain-test deploy-fn --ref <commit> [--confirm $REF] <function>..." 2
-    ALLOWED=" generate-company-brain-draft setup-company-brain company-brain-memory pilot-chat daily-brief run-radar-scan run-monitoring-scan lead-pipeline provider-connections lisa-monitor "
+    ALLOWED=" generate-company-brain-draft setup-company-brain company-brain-memory pilot-chat daily-brief run-radar-scan run-monitoring-scan lead-pipeline provider-connections lisa-monitor workforce-dashboard "
     for f in "${fns[@]}"; do case "$ALLOWED" in *" $f "*) ;; *) die "refusing: $f is not a Brain TEST function this tool deploys" ;; esac; done
     sha="$(git -C "$root" rev-parse --verify --quiet "$src^{commit}")" || die "unknown commit $src (git fetch first)"
     for f in "${fns[@]}"; do git -C "$root" cat-file -e "$sha:supabase/functions/$f/index.ts" 2>/dev/null || die "refusing: $f does not exist at $src"; done

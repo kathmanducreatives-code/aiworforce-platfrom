@@ -71,5 +71,10 @@ Deno.test("brain-test deploy writes only model-spend / delegation-off / evidence
   const wrapper = read("scripts/test-env/brain-test");
   const fn = wrapper.slice(wrapper.indexOf("  deploy-fn)"), wrapper.indexOf(";;", wrapper.indexOf('echo "deployed from')));
   assert(fn.length > 100 && !/secrets (set|unset)/.test(fn), "deploy-fn never changes a secret");
-  assert(/ALLOWED=" generate-company-brain-draft .* lisa-monitor "/.test(fn), "allowlisted functions only");
+  assert(/ALLOWED=" generate-company-brain-draft .* lisa-monitor workforce-dashboard "/.test(fn), "allowlisted functions only");
+  // LISA V2.2 deploys workforce-dashboard (canonical counts); the guarded path must accept it, and a
+  // rollback to an earlier commit uses the same allowlist (read from this checkout).
+  const allowed = /ALLOWED="([^"]+)"/.exec(fn)![1].trim().split(/\s+/);
+  for (const f of ["lisa-monitor", "pilot-chat", "lead-pipeline", "daily-brief", "workforce-dashboard"]) assert(allowed.includes(f), `${f} is deployable`);
+  assert(!allowed.includes("agent-collaboration"), "agent-collaboration is not part of the guarded Brain TEST set");
 });

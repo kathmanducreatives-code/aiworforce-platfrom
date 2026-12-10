@@ -72,6 +72,13 @@ export interface FactV1 {
   source_url: string;
 }
 
+/** One disagreement between read sources of the same event (both verbatim statements kept). */
+export interface FactConflictV1 {
+  field: FactField;
+  scope: FactScope | null;
+  statements: Array<{ value: string | number; source_url: string; excerpt: string }>;
+}
+
 export interface EventFactsV1 {
   version: typeof EVENT_FACTS_VERSION;
   source_url: string;
@@ -87,6 +94,8 @@ export interface EventFactsV1 {
   unknown: FactField[];
   /** Facts the model returned that failed validation, by reason (counts only; nothing stored from them). */
   rejected: Record<string, number>;
+  /** Fields two read sources of the same event state differently: both statements kept, neither held. */
+  conflicts?: FactConflictV1[];
   /** True when the page text was cut at MAX_PAGE_CHARS. */
   truncated: boolean;
 }
@@ -428,6 +437,31 @@ export function firstFact(f: EventFactsV1 | null | undefined, field: FactField):
 }
 /** The subject company's own headcount (global/company scope, not a partner's, not a site's). */
 export function companyHeadcount(f: EventFactsV1 | null | undefined, subject: string | null): FactV1 | null {
+  // Sources of the same event that disagree on the company-wide headcount: neither figure is the company's.
+  if (f?.conflicts?.some((c) => c.field === "employee_count" && (c.scope === "global" || c.scope === "company"))) return null;
   const mine = factsOf(f, "employee_count").filter((x) => !x.entity || !subject || foldForMatch(x.entity) === foldForMatch(subject));
   return mine.find((x) => x.scope === "global" || x.scope === "company") ?? null;
+}
+
+/**
+ * Figures and dates two read sources of the SAME project state differently (same field, scope, qualifier
+ * and precision; numbers more than 10% apart). The merge is still right, but neither value may silently
+ * win: both facts are kept and the disagreement is recorded, so every reader treats them as a gap.
+ * Different scopes ("30 in the US" vs "1,000 worldwide") or qualifiers ("planned") are different facts.
+ */
+const DISAGREEMENT_FIELDS = ["employee_count", "planned_jobs", "announcement_date", "implementation_start"] as const;
+export function factDisagreements(a: EventFactsV1 | null, b: EventFactsV1 | null): FactConflictV1[] {
+  if (!a || !b) return [];
+  const out: FactConflictV1[] = [];
+  for (const field of DISAGREEMENT_FIELDS) {
+    for (const x of factsOf(a, field)) for (const y of factsOf(b, field)) {
+      if ((x.scope ?? null) !== (y.scope ?? null) || x.qualifier !== y.qualifier || (x.precision ?? null) !== (y.precision ?? null)) continue;
+      const differ = typeof x.value === "number" && typeof y.value === "number"
+        ? !(x.value > 0 && y.value > 0 && Math.abs(x.value - y.value) / Math.min(x.value, y.value) <= 0.1)
+        : String(x.value) !== String(y.value);
+      if (differ) out.push({ field, scope: x.scope ?? null, statements: [
+        { value: x.value, source_url: x.source_url, excerpt: x.excerpt }, { value: y.value, source_url: y.source_url, excerpt: y.excerpt }] });
+    }
+  }
+  return out;
 }

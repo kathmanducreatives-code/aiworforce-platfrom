@@ -86,8 +86,26 @@ const CAPACITY = /\b(adds?|added|adding|expands?|expanded|doubles?|doubled|incre
 const STAGE_COMPLETED = /\b(opened|officially opens?|grand opening|ribbon[- ]cutting|began operations|begins operations|now (?:open|operational)|completed construction|has opened|cut the ribbon)\b/i;
 const STAGE_BUILDING = /\b(breaks? ground|broke ground|groundbreaking|under construction|construction (?:began|begins|is underway))\b/i;
 
+/**
+ * The first "in <Place>" that names a place. A title-case headline ("…Invest $2.2 Billion in New
+ * Manufacturing Site in Ohio") also capitalises the facility phrase: a capture containing a facility
+ * or money word is not a place, so the next one ("Ohio") is taken (historical Bayer duplicate).
+ */
+const NOT_A_PLACE_WORD = /^(manufacturing|production|site|sites|plant|plants|facility|facilities|factory|factories|warehouse|distribution|logistics|center|centre|campus|hub|headquarters|hq|office|operations|investment|expansion|billion|million|jobs|footprint)$/i;
+const PLACE_ALL = new RegExp(PLACE.source, "g");
+function placeIn(text: string): string | null {
+  for (const m of text.matchAll(PLACE_ALL)) {
+    const cand = m[1].replace(/[,.]+$/, "");
+    if (!cand.split(/[ ,]+/).some((w) => NOT_A_PLACE_WORD.test(w))) return cand;
+  }
+  return null;
+}
+
 function facilityClass(text: string): string {
   const t = text.toLowerCase();
+  // A logistics site CONVERTED into manufacturing is a plant (historical Framery: "logistics center
+  // converted into full-scale manufacturing operations" was stored as a distribution center).
+  if (/\b(convert\w*|transform\w*|repurpos\w*)\b[^.]{0,60}\b(manufactur\w*|production|factory|plant)\b/.test(t)) return "plant";
   if (/\b(warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|logistics (?:hub|center|centre))\b/.test(t)) return "distribution_center";
   if (/\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant)\b/.test(t)) return "plant";
   // V2.2: "a new manufacturing site / production campus / facility to build X" is a plant. The same
@@ -134,6 +152,11 @@ function sourceType(domain: string, subject: WatchSubject, companyName: string):
     const compact = companyName.toLowerCase().replace(/[^a-z0-9]/g, "");
     const firstWord = companyName.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, "");
     if (label.length >= 4 && (label === compact || label === firstWord || compact.startsWith(label))) return "company_site";
+    // Initials ("Johnson & Johnson" → jnj.com, "&"/"and" read as "n"): historical audit 2026-12-09
+    // stored jnj.com's own press release as one INDEPENDENT news source.
+    const words = companyName.toLowerCase().split(/\s+/).filter(Boolean);
+    const initials = words.map((w) => (w === "&" || w === "and" ? "n" : w.replace(/[^a-z0-9]/g, "")[0] ?? "")).join("");
+    if (words.length >= 2 && label.length >= 3 && label === initials) return "company_site";
   }
   if (JOB_BOARDS.some((j) => domain === j || domain.endsWith(`.${j}`))) return "job_board";
   // A wire service carries the company's OWN release: official, never independent press.
@@ -314,7 +337,7 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     // Speculation is not an event: "considering a plant", "may open", "in talks".
     if (SPECULATION.test(s)) return drop("speculative");
     // Location from the event sentence, else from another sentence of the same hit (headline vs snippet).
-    const place = (s.match(PLACE) ?? sents.map((x) => x.match(PLACE)).find(Boolean))?.[1]?.replace(/[,.]+$/, "") ?? null;
+    const place = placeIn(s) ?? sents.map(placeIn).find(Boolean) ?? null;
     if (!place) return drop("below_significance");
     const kind = entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
     const facility = entrySent ? "market" : startSent ? "plant" : facilityClass(s);

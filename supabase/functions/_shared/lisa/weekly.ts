@@ -195,7 +195,7 @@ export function weeklyDigest(workspace_id: string, rows: StoredSignalRow[], brai
     if (!g) continue;
     const ev = [...evidenceFor(r.id)];
     for (const d of g.duplicates) for (const e of evidenceFor(d.id)) if (!ev.some((x) => x.url === e.url)) ev.push(e);
-    const a = toAgentSignal(r, brain, now, ev);
+    const a = toAgentSignal(g.row, brain, now, ev); // the representative (carries any read-time fact disagreements)
     if (!a) continue;
     considered++;
     if (Date.parse(a.discovered_at) < cutoff) { bump("outside_window"); continue; }

@@ -22,7 +22,7 @@
 // PURE.
 
 import { assessCandidateName } from "./identity.ts";
-import { factsOf, firstFact, type EventFactsV1, type FactV1 } from "./eventFacts.ts";
+import { factDisagreements, factsOf, firstFact, type EventFactsV1, type FactV1 } from "./eventFacts.ts";
 import { slug } from "./extract.ts";
 import { dedupeKeyFor, eventInstance, legacyDedupeKey, SIGNAL_TYPE, subjectKeyFor } from "./verify.ts";
 import { normalizeCompany, normalizeUrl } from "./sourceQuality.ts";
@@ -167,7 +167,9 @@ export function refineGroups(
     const st = o.category === "expansion" ? stateOnly(o.attributes.location) : null;
     if (!st) { out.push(g); continue; }
     const prefix = (x: ObsGroup) => `${companyKey(x)}|${x.signalType}|${String(x.obs[0].attributes.facility ?? "site")}|${x.instance.slice(-4)}`;
-    const targets = merged.filter((m) => m !== g && m.obs[0].category === "expansion" && prefix(m) === prefix(g)
+    // A group already absorbed by an earlier fold is empty: never a target (it crashed a run with two
+    // state-only expansions when the first of them merged).
+    const targets = merged.filter((m) => m !== g && m.obs.length > 0 && m.obs[0].category === "expansion" && prefix(m) === prefix(g)
       && !stateOnly(m.obs[0].attributes.location)
       // Any report of the city-level event may name the state ("New Albany" + "New Albany, Ohio").
       && m.obs.some((x) => typeof x.attributes.location === "string" && stateIn(String(x.attributes.location)) === st));
@@ -189,8 +191,16 @@ function sameCompanyEvent(a: ObsGroup, b: ObsGroup): boolean {
   return !(da && db && da !== db);
 }
 
+/** Both read sources' facts, each keeping its own source and passage (exact repeats once), and every disagreement. */
+function mergeFacts(into: EventFactsV1, from: EventFactsV1): EventFactsV1 {
+  const same = (x: FactV1, y: FactV1) => x.field === y.field && String(x.value) === String(y.value) && (x.scope ?? null) === (y.scope ?? null) && x.qualifier === y.qualifier;
+  const conflicts = [...(into.conflicts ?? []), ...(from.conflicts ?? []), ...factDisagreements(into, from)];
+  return { ...into, facts: [...into.facts, ...from.facts.filter((y) => !into.facts.some((x) => same(x, y)))], ...(conflicts.length ? { conflicts } : {}) };
+}
+
 /** Merge `from` into `into`. The side established by a read source (facts, a stated domain) gives the key. */
 function absorb(into: ObsGroup, from: ObsGroup) {
+  if (into.facts && from.facts) into.facts = mergeFacts(into.facts, from.facts);
   if (!into.facts && from.facts) {
     into.key = from.key; into.subjectKey = from.subjectKey; into.instance = from.instance; into.signalType = from.signalType;
     into.obs = [...from.obs, ...into.obs.filter((o) => !from.obs.some((x) => x.source_url === o.source_url))];

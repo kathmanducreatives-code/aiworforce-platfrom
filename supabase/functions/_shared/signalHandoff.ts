@@ -346,6 +346,12 @@ export interface HeldFactsV1 {
 export interface ResearchNeed { field: string; reason: "missing" | "stale" | "contradictory" | "ungrounded" | "partial_scope"; detail: string }
 
 /** The facts LISA holds for this row (null when it was never read from its source). PURE. */
+/** Fields the event's read sources state differently (`lisa.facts.conflicts`, V2.2). PURE. */
+export function conflictedFields(r: CanonicalSignalRow): Set<string> {
+  const c = obj(obj(obj(r.normalized_value).lisa).facts).conflicts;
+  return new Set((Array.isArray(c) ? c : []).map((x) => s(obj(x).field)).filter((x): x is string => !!x));
+}
+
 export function heldFacts(r: CanonicalSignalRow): HeldFactsV1 | null {
   const lisa = obj(obj(r.normalized_value).lisa);
   const f = obj(lisa.facts);
@@ -359,8 +365,11 @@ export function heldFacts(r: CanonicalSignalRow): HeldFactsV1 | null {
   } : null;
   if (!list.length && !assessment) return null;
   const facts: Record<string, HeldFact> = {};
+  // A field the event's read sources state differently is never held (it stays a research need).
+  const disputed = conflictedFields(r);
   for (const x of list) {
     const field = s(x.field), excerpt = s(x.excerpt), url = s(x.source_url) ?? s(f.source_url);
+    if (field && disputed.has(field)) continue;
     const value = typeof x.value === "number" || typeof x.value === "string" ? x.value : null;
     // Grounded only: a value with its verbatim passage and source. Anything else is not held.
     if (!field || value === null || !excerpt || !url || field in facts) continue;
@@ -376,8 +385,10 @@ export function researchNeeds(r: CanonicalSignalRow, now: Date = new Date()): Re
   const read = h?.read_at ? Date.parse(h.read_at) : NaN;
   const stale = Number.isFinite(read) && (now.getTime() - read) / 86_400_000 > HELD_FACT_MAX_AGE_DAYS;
   const contradicted = evidenceLevel(r) === "contradicted";
+  const disputed = conflictedFields(r);
   for (const field of ATLAS_FACT_FIELDS) {
     const f = h?.facts[field];
+    if (disputed.has(field)) { needs.push({ field, reason: "contradictory", detail: "the event's read sources state different values" }); continue; }
     if (!f) {
       // A domain verified some other way (company site / account) is not a need.
       if (field === "company_domain" && signalCompany(r).domain_verified) continue;
