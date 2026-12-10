@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { X, PanelLeft, MessageSquare, FlaskConical, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -109,8 +109,20 @@ export default function ChatWorkspace() {
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, toggleHistory]);
 
+  // `inert` (React 18 has no prop for it): set before paint, so a closing chat never keeps focus or clicks.
+  const exitGuardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = exitGuardRef.current;
+    if (!el) return;
+    if (mode === 'closed') el.setAttribute('inert', ''); else el.removeAttribute('inert');
+  }, [mode]);
+
   return (
     <TooltipProvider delayDuration={300}>
+      {/* Once the chat is closed, its exiting overlay must not take a click or focus meant for the page under
+          it: the exit animation (180ms, or stalled while the tab is hidden) keeps it mounted. `pointer-events`
+          and `inert` on a stable wrapper apply at once, with no animation frame. */}
+      <div ref={exitGuardRef} style={{ display: 'contents' }} className={mode === 'closed' ? 'pointer-events-none' : undefined}>
       <AnimatePresence>
         {mode !== 'closed' && (
           <motion.div
@@ -276,6 +288,7 @@ export default function ChatWorkspace() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </TooltipProvider>
   );
 }

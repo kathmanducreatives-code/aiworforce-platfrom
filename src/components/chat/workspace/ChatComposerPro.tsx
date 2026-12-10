@@ -155,11 +155,14 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     if (!autoFocus) return;
     const el = taRef.current;
     if (!el) return;
+    if (mode === 'closed') return;
     // Continue a handed-off draft: focus at once (no waiting for the entrance animation), caret at the end.
+    // Keyed on `mode` too: reopening while the close animation still runs reverses that same element instead of
+    // remounting it, so a mount-only effect would leave focus on the dashboard.
     el.focus({ preventScroll: true });
     const end = el.value.length;
     el.setSelectionRange(end, end);
-  }, [autoFocus]);
+  }, [autoFocus, mode]);
 
   /** Entry point → Workforce Chat. Records where it started, so the chat can grow out of this composer. */
   const handOff = useCallback(() => {

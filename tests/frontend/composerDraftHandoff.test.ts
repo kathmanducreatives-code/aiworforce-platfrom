@@ -63,3 +63,11 @@ Deno.test("desktop history is a docked column; Escape then closes the chat, not 
   const ctx = read("src/contexts/ChatWorkspaceContext.tsx");
   assertStringIncludes(ctx, "if (historyOpenRef.current && !historyDockedRef.current) { setHistoryOpen(false); return; }");
 });
+
+Deno.test("a closing chat never takes the next click or focus, and reopening mid-exit refocuses the chat input", () => {
+  const ws = Deno.readTextFileSync(new URL("../../src/components/chat/workspace/ChatWorkspace.tsx", import.meta.url));
+  assert(/className=\{mode === 'closed' \? 'pointer-events-none' : undefined\}/.test(ws), "the exiting overlay ignores pointer input");
+  assert(/el\.setAttribute\('inert', ''\)/.test(ws) && /useLayoutEffect/.test(ws), "and is inert before paint");
+  const composer = Deno.readTextFileSync(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
+  assert(/\}, \[autoFocus, mode\]\);/.test(composer), "focus follows every closed→open transition, not only mount");
+});
