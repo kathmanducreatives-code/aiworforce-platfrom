@@ -29,7 +29,7 @@ export default function DepartmentTabs<T extends string>({ tabs, active, onChang
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(t.id)}
-            className="ag-tab-line px-3.5 py-2 text-[13px] font-medium focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-400/60"
+            className="ag-tab-line shrink-0 whitespace-nowrap px-2 sm:px-3.5 py-2 text-[13px] font-medium focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-400/60"
           >
             <span className="inline-flex items-center gap-1.5">
               {t.label}

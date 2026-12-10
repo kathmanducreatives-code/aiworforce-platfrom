@@ -79,13 +79,6 @@ export interface CreditState {
   current_period_end?: string;
 }
 
-const EMPTY: CreditState = {
-  plan_id: 'free_trial',
-  credit_balance: 0,
-  reserved_credits: 0,
-  transactions: [],
-};
-
 const LABEL: Record<CreditTxnType, string> = {
   founder_unlock: 'Decision-maker unlock',
   contact_unlock: 'Contact unlock',
@@ -154,14 +147,21 @@ async function getWorkspaceId(userId: string): Promise<string | null> {
  * granted credits, and is reported as zero rather than as a default allowance —
  * showing 30 free credits that the server will not honour is worse than showing
  * none.
+ *
+ * A read that could not happen is different: no session yet (the page mounted
+ * before auth restored it), no workspace, or a failed query THROWS
+ * CreditStateUnavailable, so the UI says "unavailable" instead of a 0 the
+ * workspace does not have.
  */
+export class CreditStateUnavailable extends Error {}
+
 export async function getCreditState(): Promise<CreditState> {
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return EMPTY;
+  if (!user) throw new CreditStateUnavailable('no session');
   const workspaceId = await getWorkspaceId(user.id);
-  if (!workspaceId) return EMPTY;
+  if (!workspaceId) throw new CreditStateUnavailable('no workspace');
 
-  const [{ data: balance }, { data: txns }] = await Promise.all([
+  const [{ data: balance, error: balanceError }, { data: txns, error: txnsError }] = await Promise.all([
     supabase
       .from('workspace_credit_balances')
       .select('balance_credits, reserved_credits, plan_id')
@@ -176,6 +176,8 @@ export async function getCreditState(): Promise<CreditState> {
       .order('created_at', { ascending: false })
       .limit(50),
   ]);
+
+  if (balanceError || txnsError) throw new CreditStateUnavailable((balanceError ?? txnsError)!.message);
 
   const b = balance as {
     balance_credits?: number; reserved_credits?: number; plan_id?: string;

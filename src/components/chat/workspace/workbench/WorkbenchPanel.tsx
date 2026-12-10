@@ -159,7 +159,7 @@ export default function WorkbenchPanel() {
   };
 
   return (
-    <div className="h-full w-full flex flex-col min-w-0 min-h-0 overflow-hidden bg-[#0a0d12] relative">
+    <div className="h-full w-full flex flex-col min-w-0 min-h-0 overflow-hidden bg-[var(--ag-graphite)] relative">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-emerald-500/[0.03] to-transparent" />
 
       {!leadsPanel || tab !== 'table' ? (

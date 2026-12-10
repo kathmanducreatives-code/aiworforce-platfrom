@@ -1,434 +1,222 @@
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, Building2, Clock, DollarSign, TrendingUp, Award, ExternalLink, Eye } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "@/hooks/use-toast";
+import { Award, Building2, Clock, DollarSign, Eye, RefreshCw } from "lucide-react";
 
-interface ClientMetric {
-  id: string;
-  clientName: string;
-  placements: number;
-  avgTimeToFill: number;
-  costPerHire: number;
-  activePositions: number;
+import PageHeader from "@/components/shared/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  clientAverages, clientTotals, fastestToFill, formatDays, formatMoney, topByPlacements,
+  type ClientMetric,
+} from "@/lib/clientMetricsModel";
+
+/** A label from the client's own record only — never a claim about data we do not have. */
+function performanceOf(c: ClientMetric): { label: string; strong: boolean } {
+  if (c.placements === 0) return { label: "New", strong: false };
+  if (c.placements >= 10 && c.avgTimeToFill !== null && c.avgTimeToFill <= 21) return { label: "Excellent", strong: true };
+  if (c.placements >= 8) return { label: "Good", strong: true };
+  return { label: "Developing", strong: false };
+}
+
+function Kpi({ icon: Icon, label, value, unit, note }: { icon: typeof Award; label: string; value: string; unit?: string; note: string }) {
+  return (
+    <div className="ag-glass rounded-2xl p-5">
+      <div className="flex items-center gap-2 text-[12px] font-medium text-muted-foreground">
+        <span className="rounded-lg bg-[var(--ag-primary)]/10 p-1.5"><Icon className="h-3.5 w-3.5 text-[var(--ag-primary)]" aria-hidden /></span>
+        {label}
+      </div>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="text-[28px] font-semibold leading-none tabular-nums text-foreground">{value}</span>
+        {unit && value !== "—" && <span className="text-[13px] text-muted-foreground">{unit}</span>}
+      </div>
+      <p className="mt-2 text-[12.5px] text-muted-foreground">{note}</p>
+    </div>
+  );
 }
 
 const ClientMetrics = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [clients, setClients] = useState<ClientMetric[]>([]);
 
-  useEffect(() => {
-    fetchClientMetrics();
-  }, []);
-
-  const fetchClientMetrics = async () => {
+  const fetchClientMetrics = useCallback(async () => {
+    setLoading(true);
+    setFailed(false);
     try {
-      setLoading(true);
-      
-      // Fetch all clients
       const { data: clientsData, error: clientsError } = await supabase
-        .from('clients')
-        .select('*')
-        .order('created_at', { ascending: false });
-
+        .from("clients")
+        .select("*")
+        .order("created_at", { ascending: false });
       if (clientsError) throw clientsError;
 
-      if (!clientsData || clientsData.length === 0) {
-        setLoading(false);
-        return;
-      }
-
-      // Fetch placements and active positions for each client
-      const clientMetrics = await Promise.all(
-        clientsData.map(async (client) => {
-          // Get placements count and metrics
+      const rows = await Promise.all(
+        (clientsData ?? []).map(async (client) => {
           const { data: placementsData, error: placementsError } = await supabase
-            .from('client_placements')
-            .select('time_to_fill_days, cost_per_hire')
-            .eq('client_id', client.id);
-
+            .from("client_placements")
+            .select("time_to_fill_days, cost_per_hire")
+            .eq("client_id", client.id);
           if (placementsError) throw placementsError;
 
-          // Get active positions count
           const { count: activeCount, error: activeError } = await supabase
-            .from('client_active_positions')
-            .select('*', { count: 'estimated', head: true })
-            .eq('client_id', client.id)
-            .eq('status', 'open');
-
+            .from("client_active_positions")
+            .select("*", { count: "estimated", head: true })
+            .eq("client_id", client.id)
+            .eq("status", "open");
           if (activeError) throw activeError;
-
-          // Calculate metrics
-          const placements = placementsData?.length || 0;
-          const avgTimeToFill = placements > 0
-            ? Math.round(
-                placementsData.reduce((sum, p) => sum + (p.time_to_fill_days || 0), 0) / placements
-              )
-            : 0;
-          const costPerHire = placements > 0
-            ? Math.round(
-                placementsData.reduce((sum, p) => sum + (Number(p.cost_per_hire) || 0), 0) / placements
-              )
-            : 0;
 
           return {
             id: client.id,
             clientName: client.client_name,
-            placements,
-            avgTimeToFill,
-            costPerHire,
-            activePositions: activeCount || 0,
-          };
-        })
+            placements: placementsData?.length ?? 0,
+            ...clientAverages(placementsData ?? []),
+            activePositions: activeCount ?? 0,
+          } satisfies ClientMetric;
+        }),
       );
-
-      setClients(clientMetrics);
-      setLoading(false);
+      setClients(rows);
     } catch (error) {
-      console.error('Error fetching client metrics:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load client metrics. Please try again.",
-        variant: "destructive",
-      });
+      console.error("Error fetching client metrics:", error);
+      setFailed(true);
+    } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const totalPlacements = clients.reduce((sum, client) => sum + client.placements, 0);
-  const avgTimeToFillAll = clients.length > 0
-    ? Math.round(clients.reduce((sum, client) => sum + client.avgTimeToFill, 0) / clients.length)
-    : 0;
-  const avgCostPerHire = clients.length > 0
-    ? Math.round(clients.reduce((sum, client) => sum + client.costPerHire, 0) / clients.length)
-    : 0;
-  const totalActivePositions = clients.reduce((sum, client) => sum + client.activePositions, 0);
+  useEffect(() => { void fetchClientMetrics(); }, [fetchClientMetrics]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="max-w-7xl mx-auto px-6 py-12">
-          <Skeleton className="h-12 w-64 mb-8" />
-          <div className="grid gap-6 md:grid-cols-4 mb-8">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-32" />
-            ))}
-          </div>
-          <Skeleton className="h-96" />
-        </div>
-      </div>
-    );
-  }
+  const totals = useMemo(() => clientTotals(clients), [clients]);
+  const top = useMemo(() => topByPlacements(clients), [clients]);
+  const fastest = useMemo(() => fastestToFill(clients), [clients]);
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        {/* Header */}
-        <div className="mb-12 animate-fade-in-down">
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <div className="flex items-center gap-3 mb-3">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => navigate('/data-dashboard')}
-                  className="gap-2 hover:bg-muted hover:text-foreground"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Back to Analytics
-                </Button>
-              </div>
-              <h1 className="text-4xl font-bold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent mb-3">
-                Client-Centric Metrics
-              </h1>
-              <p className="text-muted-foreground text-lg font-medium">
-                Track performance and outcomes across all client relationships
-              </p>
+    <div className="min-h-screen w-full">
+      <main className="max-w-[1280px] mx-auto px-6 lg:px-8 py-6 space-y-6">
+        <PageHeader
+          title="Client Metrics"
+          subtitle="Placements, time-to-fill and cost per hire across your client relationships."
+          breadcrumbs={[{ label: "Analytics", href: "/data-dashboard" }, { label: "Client Metrics" }]}
+          secondaryActions={[{ label: "Refresh", onClick: () => void fetchClientMetrics(), icon: <RefreshCw className="h-4 w-4" />, variant: "outline" }]}
+        />
+
+        {loading ? (
+          <div className="space-y-6" aria-busy="true" aria-label="Loading client metrics">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[132px] rounded-2xl" />)}
             </div>
-            <Button
-              onClick={fetchClientMetrics}
-              variant="outline"
-              className="gap-2"
-            >
-              <TrendingUp className="h-4 w-4" />
-              Refresh
+            <Skeleton className="h-80 rounded-2xl" />
+          </div>
+        ) : failed ? (
+          <div role="alert" className="ag-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 text-[13.5px]">
+            <span className="text-[var(--ag-attention)]">Client metrics could not be loaded.</span>
+            <Button size="sm" variant="outline" onClick={() => void fetchClientMetrics()}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Try again
             </Button>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <Kpi icon={Award} label="Total placements" value={String(totals.placements)}
+                note={`Across ${totals.clients} client${totals.clients === 1 ? "" : "s"}`} />
+              <Kpi icon={Clock} label="Avg. time-to-fill" value={totals.avgTimeToFill === null ? "—" : String(totals.avgTimeToFill)} unit="days"
+                note={totals.avgTimeToFill === null ? "No placements with a fill time yet" : "Opening to placement, per placement"} />
+              <Kpi icon={DollarSign} label="Avg. cost per hire" value={formatMoney(totals.avgCostPerHire)}
+                note={totals.avgCostPerHire === null ? "No placements with a cost yet" : "Per placement"} />
+              <Kpi icon={Building2} label="Active positions" value={String(totals.activePositions)}
+                note={`${totals.clientsHiring} client${totals.clientsHiring === 1 ? "" : "s"} hiring`} />
+            </div>
 
-        {/* Top KPI Cards */}
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-          <Card className="backdrop-blur-sm bg-card/90 border border-border/60 shadow-sm hover:shadow-md transition-all duration-300 rounded-2xl overflow-hidden hover-lift animate-fade-in-up group">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <div className="p-2 bg-primary/10 rounded-lg group-hover:scale-110 transition-transform">
-                  <Award className="h-4 w-4 text-primary" />
-                </div>
-                Total Placements
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-primary mb-2">
-                {totalPlacements}
+            <section className="ag-glass rounded-2xl" aria-labelledby="cm-overview">
+              <div className="px-5 pb-2 pt-5">
+                <h2 id="cm-overview" className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
+                  <Building2 className="h-4 w-4 text-[var(--ag-primary)]" aria-hidden /> Client performance
+                </h2>
+                <p className="mt-1 text-[12.5px] text-muted-foreground">Open a client for the full breakdown.</p>
               </div>
-              <p className="text-sm text-muted-foreground">Across {clients.length} client{clients.length !== 1 ? 's' : ''}</p>
-              <div className="mt-3">
-                <Progress
-                  value={clients.length > 0 ? (totalPlacements / (clients.length * 15)) * 100 : 0}
-                  className="h-2"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="backdrop-blur-sm bg-card/90 border border-border/60 shadow-sm hover:shadow-md transition-all duration-300 rounded-2xl overflow-hidden hover-lift animate-fade-in-up animate-delay-100 group">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <div className="p-2 bg-primary/10 rounded-lg group-hover:scale-110 transition-transform">
-                  <Clock className="h-4 w-4 text-primary" />
-                </div>
-                Avg. Time-to-Fill
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-baseline gap-2 mb-2">
-                <div className="text-3xl font-bold text-primary">
-                  {avgTimeToFillAll}
-                </div>
-                <span className="text-sm text-muted-foreground">days</span>
-              </div>
-              <p className="text-sm text-muted-foreground mb-2">Opening to placement</p>
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 rounded-lg">
-                <TrendingUp className="h-3.5 w-3.5 text-primary" />
-                <span className="text-sm font-medium text-primary">Fast turnaround</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="backdrop-blur-sm bg-card/90 border border-border/60 shadow-sm hover:shadow-md transition-all duration-300 rounded-2xl overflow-hidden hover-lift animate-fade-in-up animate-delay-200 group">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <div className="p-2 bg-primary/10 rounded-lg group-hover:scale-110 transition-transform">
-                  <DollarSign className="h-4 w-4 text-primary" />
-                </div>
-                Avg. Cost Per Hire
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-primary mb-2">
-                ${avgCostPerHire > 0 ? avgCostPerHire.toLocaleString() : 'N/A'}
-              </div>
-              <p className="text-sm text-muted-foreground">Per placement</p>
-              {avgCostPerHire === 0 && (
-                <Badge className="mt-3 bg-muted text-muted-foreground hover:bg-muted/80">
-                  No data yet
-                </Badge>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="backdrop-blur-sm bg-card/90 border border-border/60 shadow-sm hover:shadow-md transition-all duration-300 rounded-2xl overflow-hidden hover-lift animate-fade-in-up animate-delay-300 group">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <div className="p-2 bg-primary/10 rounded-lg group-hover:scale-110 transition-transform">
-                  <Building2 className="h-4 w-4 text-primary" />
-                </div>
-                Active Positions
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-primary mb-2">
-                {totalActivePositions}
-              </div>
-              <p className="text-sm text-muted-foreground mb-2">Currently open</p>
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 rounded-lg">
-                <Building2 className="h-3.5 w-3.5 text-primary" />
-                <span className="text-sm font-medium text-primary">
-                  {clients.filter(c => c.activePositions > 0).length} clients hiring
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Client Performance Table */}
-        <Card className="backdrop-blur-sm bg-card/90 border border-border/60 shadow-sm rounded-2xl animate-fade-in-up animate-delay-200">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-primary" />
-              Client Performance Overview
-            </CardTitle>
-            <CardDescription>Click on any client to view detailed breakdown</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {clients.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Client Name</TableHead>
-                    <TableHead className="text-center">Placements</TableHead>
-                    <TableHead className="text-center">Avg. Time-to-Fill</TableHead>
-                    <TableHead className="text-center">Cost Per Hire</TableHead>
-                    <TableHead className="text-center">Active Positions</TableHead>
-                    <TableHead className="text-center">Performance</TableHead>
-                    <TableHead className="text-center">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {clients.map((client) => (
-                    <TableRow
-                      key={client.id}
-                      className="hover:bg-muted/40 cursor-pointer transition-colors group"
-                      onClick={() => navigate(`/client/${client.id}`)}
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <div className="p-2 bg-muted rounded-lg group-hover:bg-primary/10 transition-colors">
-                            <Building2 className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
-                          </div>
-                          <span className="group-hover:text-primary transition-colors">{client.clientName}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <span className="font-semibold text-primary">{client.placements}</span>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span className={client.avgTimeToFill <= 21 && client.avgTimeToFill > 0 ? "text-primary font-medium" : "text-muted-foreground"}>
-                            {client.avgTimeToFill > 0 ? `${client.avgTimeToFill} days` : 'N/A'}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <span className="font-medium text-foreground">
-                          {client.costPerHire > 0 ? `$${client.costPerHire.toLocaleString()}` : 'N/A'}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="outline" className={client.activePositions > 0 ? "border-primary/40 text-primary bg-primary/10" : ""}>
-                          {client.activePositions}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          className={
-                            client.avgTimeToFill <= 21 && client.placements >= 10
-                              ? "bg-primary/20 text-primary hover:bg-primary/25"
-                              : client.placements >= 8
-                              ? "bg-primary/15 text-primary hover:bg-primary/20"
-                              : client.placements > 0
-                              ? "bg-primary/10 text-primary hover:bg-primary/15"
-                              : "bg-muted text-muted-foreground hover:bg-muted/80"
-                          }
-                        >
-                          {client.avgTimeToFill <= 21 && client.placements >= 10
-                            ? "Excellent"
-                            : client.placements >= 8
-                            ? "Good"
-                            : client.placements > 0
-                            ? "Developing"
-                            : "New"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="gap-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/client/${client.id}`);
-                          }}
-                        >
-                          <Eye className="h-4 w-4" />
-                          View Details
-                        </Button>
-                      </TableCell>
+              {clients.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-[var(--ag-hairline)]">
+                      <TableHead>Client</TableHead>
+                      <TableHead className="text-right">Placements</TableHead>
+                      <TableHead className="text-right">Avg. time-to-fill</TableHead>
+                      <TableHead className="text-right">Cost per hire</TableHead>
+                      <TableHead className="text-right">Open positions</TableHead>
+                      <TableHead>Performance</TableHead>
+                      <TableHead><span className="sr-only">Actions</span></TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <div className="text-center py-12 text-muted-foreground">
-                <Building2 className="h-12 w-12 mx-auto mb-3 text-muted-foreground/60" />
-                <p className="mb-4">No clients found</p>
-                <p className="text-sm">Add clients to start tracking metrics</p>
+                  </TableHeader>
+                  <TableBody>
+                    {clients.map((client) => {
+                      const perf = performanceOf(client);
+                      return (
+                        <TableRow key={client.id} className="group cursor-pointer border-[var(--ag-hairline)] hover:bg-white/[0.025]"
+                          onClick={() => navigate(`/client/${client.id}`)}>
+                          <TableCell className="font-medium text-foreground">{client.clientName}</TableCell>
+                          <TableCell className="text-right tabular-nums text-foreground">{client.placements}</TableCell>
+                          <TableCell className="text-right tabular-nums text-[var(--ag-fg-body)]">{formatDays(client.avgTimeToFill)}</TableCell>
+                          <TableCell className="text-right tabular-nums text-[var(--ag-fg-body)]">{formatMoney(client.costPerHire)}</TableCell>
+                          <TableCell className="text-right tabular-nums text-[var(--ag-fg-body)]">{client.activePositions}</TableCell>
+                          <TableCell>
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-[11.5px] font-medium ${perf.strong ? "bg-[var(--ag-primary)]/12 text-[var(--ag-mint)]" : "bg-white/[0.05] text-muted-foreground"}`}>
+                              {perf.label}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground group-hover:text-foreground"
+                              onClick={(e) => { e.stopPropagation(); navigate(`/client/${client.id}`); }}
+                              aria-label={`View ${client.clientName}`}>
+                              <Eye className="h-3.5 w-3.5" aria-hidden /> View
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="px-5 py-12 text-center">
+                  <Building2 className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" aria-hidden />
+                  <p className="text-[14px] text-foreground">No clients yet</p>
+                  <p className="mt-1 text-[13px] text-muted-foreground">Add clients to start tracking placements and fill times.</p>
+                </div>
+              )}
+            </section>
+
+            {(top.length > 0 || fastest.length > 0) && (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <section className="ag-glass rounded-2xl p-5" aria-labelledby="cm-top">
+                  <h2 id="cm-top" className="text-[15px] font-semibold text-foreground">Most placements</h2>
+                  <ol className="mt-3 space-y-2">
+                    {top.length ? top.map((c, i) => (
+                      <li key={c.id} className="flex items-center justify-between rounded-xl bg-white/[0.03] px-3 py-2.5">
+                        <span className="flex items-center gap-3 text-[13.5px] text-foreground">
+                          <span className="grid h-6 w-6 place-items-center rounded-full bg-white/[0.06] text-[12px] font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
+                          {c.clientName}
+                        </span>
+                        <span className="text-[12.5px] tabular-nums text-[var(--ag-mint)]">{c.placements} placement{c.placements === 1 ? "" : "s"}</span>
+                      </li>
+                    )) : <li className="text-[13px] text-muted-foreground">No placements recorded yet.</li>}
+                  </ol>
+                </section>
+                <section className="ag-glass rounded-2xl p-5" aria-labelledby="cm-fastest">
+                  <h2 id="cm-fastest" className="text-[15px] font-semibold text-foreground">Fastest time-to-fill</h2>
+                  <ol className="mt-3 space-y-2">
+                    {fastest.length ? fastest.map((c) => (
+                      <li key={c.id} className="flex items-center justify-between rounded-xl bg-white/[0.03] px-3 py-2.5">
+                        <span className="text-[13.5px] text-foreground">{c.clientName}</span>
+                        <span className="text-[12.5px] tabular-nums text-[var(--ag-mint)]">{formatDays(c.avgTimeToFill)}</span>
+                      </li>
+                    )) : <li className="text-[13px] text-muted-foreground">No fill times recorded yet.</li>}
+                  </ol>
+                </section>
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Additional Insights */}
-        <div className="grid gap-6 lg:grid-cols-2 mt-8">
-          <Card className="backdrop-blur-sm bg-card/90 border border-border/60 shadow-sm rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-primary" />
-                Top Performing Clients
-              </CardTitle>
-              <CardDescription>Based on total placements</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {clients
-                  .sort((a, b) => b.placements - a.placements)
-                  .slice(0, 3)
-                  .map((client, index) => (
-                    <div key={index} className="flex items-center justify-between p-3 bg-muted/40 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                          index === 0 ? 'bg-amber-500/15 text-amber-500' :
-                          index === 1 ? 'bg-muted text-foreground' :
-                          'bg-orange-500/15 text-orange-500'
-                        }`}>
-                          {index + 1}
-                        </div>
-                        <span className="text-sm font-medium text-foreground">{client.clientName}</span>
-                      </div>
-                      <Badge className="bg-primary/15 text-primary hover:bg-primary/20">
-                        {client.placements} placements
-                      </Badge>
-                    </div>
-                  ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="backdrop-blur-sm bg-card/90 border border-border/60 shadow-sm rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-primary" />
-                Fastest Time-to-Fill
-              </CardTitle>
-              <CardDescription>Most efficient placement processes</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {clients
-                  .sort((a, b) => a.avgTimeToFill - b.avgTimeToFill)
-                  .slice(0, 3)
-                  .map((client, index) => (
-                    <div key={index} className="flex items-center justify-between p-3 bg-muted/40 rounded-lg">
-                      <span className="text-sm font-medium text-foreground">{client.clientName}</span>
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-primary" />
-                        <span className="text-sm font-semibold text-primary">{client.avgTimeToFill} days</span>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+          </>
+        )}
+      </main>
     </div>
   );
 };

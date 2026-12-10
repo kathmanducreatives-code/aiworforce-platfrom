@@ -165,7 +165,7 @@ export default function ResizableWorkspaceSplit({ chat, workbench, workbenchOpen
         </div>
       </div>
 
-      <div className={cn('min-w-0 min-h-0 overflow-hidden flex flex-col bg-[#0a0d12] transition-opacity duration-200', isCollapsed && 'opacity-0')}>
+      <div className={cn('min-w-0 min-h-0 overflow-hidden flex flex-col bg-[var(--ag-graphite)] transition-opacity duration-200', isCollapsed && 'opacity-0')}>
         {workbench}
       </div>
     </div>

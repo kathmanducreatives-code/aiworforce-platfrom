@@ -121,15 +121,14 @@ const App = () => (
                     <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
 
                     {/* Protected Routes with MainLayout */}
-                    {WorkforceDashboard && (
-                      <Route path="/workforce" element={
-                        <ProtectedRoute>
-                          <MainLayout>
-                            <WorkforceDashboard />
-                          </MainLayout>
-                        </ProtectedRoute>
-                      } />
-                    )}
+                    {/* With the flag off, an old /workforce link lands on the dashboard, not a dark 404. */}
+                    <Route path="/workforce" element={WorkforceDashboard ? (
+                      <ProtectedRoute>
+                        <MainLayout>
+                          <WorkforceDashboard />
+                        </MainLayout>
+                      </ProtectedRoute>
+                    ) : <Navigate to="/dashboard" replace />} />
                     <Route path="/dashboard" element={
                       <ProtectedRoute>
                         <MainLayout>

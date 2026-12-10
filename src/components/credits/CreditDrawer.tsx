@@ -25,7 +25,9 @@ export default function CreditDrawer({ open, onClose }: Props) {
   const { state, loading } = useCreditBalance();
   const navigate = useNavigate();
   const plan = getPlan(state?.plan_id ?? 'free_trial');
-  const balance = state?.credit_balance ?? 0;
+  // Unknown is not 0: the figures and the usage bar only render from a real balance.
+  const known = typeof state?.credit_balance === 'number';
+  const balance = known ? (state!.credit_balance as number) : 0;
   const allowance = state?.monthly_credit_allowance ?? plan.credits;
   const used = Math.max(0, allowance - balance);
   const pct = allowance > 0 ? Math.min(100, Math.round((used / allowance) * 100)) : 0;
@@ -36,9 +38,9 @@ export default function CreditDrawer({ open, onClose }: Props) {
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" className="w-full sm:max-w-md bg-[#070708]/95 border-l border-white/[0.06] text-[#E6EBF0] overflow-y-auto">
+      <SheetContent side="right" className="w-full sm:max-w-md bg-[#070708]/95 border-l border-white/[0.06] text-foreground overflow-y-auto">
         <SheetHeader className="text-left">
-          <SheetTitle className="flex items-center gap-2 text-[#F0F6FC]">
+          <SheetTitle className="flex items-center gap-2 text-foreground">
             <Sparkles className="h-4 w-4 text-emerald-300" /> Credits
           </SheetTitle>
           <SheetDescription className="text-neutral-400 text-[13px]">
@@ -50,8 +52,8 @@ export default function CreditDrawer({ open, onClose }: Props) {
           <div className="flex items-end justify-between gap-3">
             <div>
               <div className="text-[11px] uppercase tracking-[0.14em] font-mono text-neutral-500">Credits remaining</div>
-              <div className="text-3xl font-semibold tabular-nums text-[#F0F6FC]">
-                {loading ? '—' : formatCredits(balance)}
+              <div className="text-3xl font-semibold tabular-nums text-foreground">
+                {loading || !known ? '—' : formatCredits(balance)}
               </div>
               <div className="text-[12px] text-neutral-400 mt-1">
                 of {formatCredits(allowance)} monthly credits · next reset {resetDate}
@@ -64,13 +66,17 @@ export default function CreditDrawer({ open, onClose }: Props) {
             </div>
           </div>
 
-          <div className="mt-4 h-2 rounded-full bg-white/[0.04] overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500" style={{ width: `${pct}%` }} />
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-500 tabular-nums">
-            <span>{formatCredits(used)} credits used this period</span>
-            <span>{pct}%</span>
-          </div>
+          {known && !loading && (
+            <>
+              <div className="mt-4 h-2 rounded-full bg-white/[0.04] overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500" style={{ width: `${pct}%` }} />
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-500 tabular-nums">
+                <span>{formatCredits(used)} credits used this period</span>
+                <span>{pct}%</span>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2">
@@ -115,7 +121,7 @@ export default function CreditDrawer({ open, onClose }: Props) {
                 return (
                   <div key={t.id} className="flex items-center gap-3 rounded-md border border-white/[0.05] bg-white/[0.015] px-3 py-2">
                     <div className="flex-1 min-w-0">
-                      <div className="text-[13px] text-[#E6EBF0] truncate">
+                      <div className="text-[13px] text-foreground truncate">
                         {t.workflow_title || t.workflow_id || labelForType(t.transaction_type)}
                       </div>
                       <div className="text-[11px] text-neutral-500 flex items-center gap-1.5">

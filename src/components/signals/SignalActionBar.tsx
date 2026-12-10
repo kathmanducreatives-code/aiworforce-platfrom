@@ -66,7 +66,7 @@ function ActionBtn({
       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/[0.16]"
       : active
         ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-        : "border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.05] hover:text-[#F0F6FC]";
+        : "border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-white/[0.05] hover:text-foreground";
   return (
     <button
       type="button"

@@ -17,7 +17,7 @@ import {
 const invoke = invokeFunction as unknown as Invoke;
 const RECORD_WORDS: Record<string, string> = { buy: 'read LinkedIn record', reuse: 'record reused', not_needed: 'record not needed', impossible: 'record impossible' };
 const SITE_WORDS: Record<string, string> = { buy: 'read website', if_identity_matches: 'website if identity matches', reuse: 'website reading reused', not_needed: 'website not needed', impossible: 'website impossible' };
-const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-[#8B8F96]' } as const;
+const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-muted-foreground' } as const;
 
 export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selection: VerifySelection; title?: string; invokeOverride?: Invoke }) {
   const call = invokeOverride ?? invoke;

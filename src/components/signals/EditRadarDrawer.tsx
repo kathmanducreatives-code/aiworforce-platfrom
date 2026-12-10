@@ -92,7 +92,7 @@ export default function EditRadarDrawer({ open, onOpenChange, workspaceId, brain
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-md overflow-y-auto">
         <SheetHeader>
-          <SheetTitle className="text-[#F0F6FC]">Edit Radar</SheetTitle>
+          <SheetTitle className="text-foreground">Edit Radar</SheetTitle>
           <SheetDescription className="text-neutral-400 text-[12px]">
             Tell Lisa what to watch. Stored in your Company Brain.
           </SheetDescription>
@@ -110,7 +110,7 @@ export default function EditRadarDrawer({ open, onOpenChange, workspaceId, brain
 
           <div className="flex items-center justify-between rounded-md border border-white/[0.08] bg-white/[0.02] px-3 py-2">
             <div>
-              <div className="text-[12px] text-[#F0F6FC]">Strict geography</div>
+              <div className="text-[12px] text-foreground">Strict geography</div>
               <div className="text-[11px] text-neutral-500">Reject signals outside listed geographies</div>
             </div>
             <Switch checked={prefs.strict_geography} onCheckedChange={(v) => setPrefs({ ...prefs, strict_geography: v })} />

@@ -32,7 +32,9 @@ export default function ProfileMenu({ collapsed }: Props) {
 
   const planId = state?.plan_id ?? 'free_trial';
   const plan = getPlan(planId);
-  const balance = state?.credit_balance ?? (planId === 'free_trial' ? 30 : 0);
+  // Unknown is not 30 (or 0): show it as unavailable.
+  const known = typeof state?.credit_balance === 'number';
+  const balance = known ? (state!.credit_balance as number) : 0;
   const allowance = state?.monthly_credit_allowance ?? plan.credits;
   const isTrial = planId === 'free_trial' || state?.billing_status === 'trial';
   const billingConfigured = Boolean(state?.plan_id && state?.billing_status && state.billing_status !== 'trial');
@@ -67,11 +69,11 @@ export default function ProfileMenu({ collapsed }: Props) {
           side="right"
           align="end"
           sideOffset={8}
-          className="w-[280px] bg-[#0a0a0b]/98 border-white/[0.08] text-[#E6EBF0] backdrop-blur-xl p-0"
+          className="w-[280px] bg-[#0a0a0b]/98 border-white/[0.08] text-foreground backdrop-blur-xl p-0"
         >
           {/* Identity */}
           <div className="px-3 py-3 border-b border-white/[0.05]">
-            <p className="text-[13.5px] font-medium text-[#F0F6FC] truncate">
+            <p className="text-[13.5px] font-medium text-foreground truncate">
               {profile?.full_name || 'Agentory'}
             </p>
             <p className="text-[11.5px] text-neutral-500 truncate">{user?.email ?? '—'}</p>
@@ -80,7 +82,7 @@ export default function ProfileMenu({ collapsed }: Props) {
           {/* Workspace: which one is active, and a switcher when the account has several. */}
           <div className="px-3 py-2.5 border-b border-white/[0.05]" data-testid="workspace-section">
             <p className="text-[11px] uppercase tracking-[0.12em] font-mono text-neutral-500">Workspace</p>
-            <p className="text-[12.5px] text-[#F0F6FC] truncate" data-testid="active-workspace">
+            <p className="text-[12.5px] text-foreground truncate" data-testid="active-workspace">
               {active?.name ?? 'Workspace'}{active?.onboarding_completed === false ? ' · setup not finished' : ''}
             </p>
             {showIds && workspaceId && <p className="text-[10.5px] font-mono text-neutral-500 break-all" data-testid="active-workspace-id">{workspaceId}</p>}
@@ -108,8 +110,8 @@ export default function ProfileMenu({ collapsed }: Props) {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-[12px] text-neutral-400">Credits remaining</span>
-              <span className="text-[12.5px] font-mono tabular-nums text-[#F0F6FC]">
-                {loading ? '—' : formatCredits(balance)}
+              <span className="text-[12.5px] font-mono tabular-nums text-foreground">
+                {loading || !known ? '—' : formatCredits(balance)}
               </span>
             </div>
             {isTrial ? (

@@ -71,7 +71,7 @@ export default function RadarSummaryCards({ counts, verifiedCounts, status, topK
 
             <div className="mt-3">
               <div className="text-[13px] font-medium text-neutral-300">{m.label}</div>
-              <div className="text-[34px] leading-none font-bold text-[#F0F6FC] mt-2 tracking-tight">{detected}</div>
+              <div className="text-[34px] leading-none font-bold text-foreground mt-2 tracking-tight">{detected}</div>
               <div className="text-[12px] text-neutral-500 mt-1">
                 <span className="text-emerald-300">{verified} verified</span>
                 <span className="text-neutral-600"> · </span>

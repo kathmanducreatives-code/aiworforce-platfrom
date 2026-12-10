@@ -68,7 +68,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
   return (
     <div className="absolute inset-0 z-30 flex justify-end pointer-events-none">
       <div className="absolute inset-0 bg-black/40 pointer-events-auto" onClick={onClose} aria-hidden />
-      <aside className="relative w-[640px] max-w-full h-full bg-[#0a0d12] border-l border-white/[0.08] shadow-2xl overflow-y-auto pointer-events-auto">
+      <aside className="relative w-[640px] max-w-full h-full bg-[var(--ag-graphite)] border-l border-white/[0.08] shadow-2xl overflow-y-auto pointer-events-auto">
         <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/[0.06] bg-[#0a0d12]/95 backdrop-blur">
           <div className="min-w-0">
             <div className="text-[11px] uppercase tracking-wider text-[var(--ag-fg-3)]">Lead detail</div>

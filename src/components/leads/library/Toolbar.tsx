@@ -89,7 +89,7 @@ export function Toolbar({ tab, onTab, rows, filters, onFilters, onSaveView, sort
     <div className="space-y-2">
       {/* Row 1: tabs + sort + save */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <DepartmentTabs label="Library views" layoutId="leads-tab-underline" tabs={TABS} active={tab} onChange={onTab} className="flex-1 min-w-0" />
+        <DepartmentTabs label="Library views" layoutId="leads-tab-underline" tabs={TABS} active={tab} onChange={onTab} className="basis-full min-w-0 sm:basis-0 sm:flex-1" />
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Sort</span>
           <Select value={sort} onValueChange={(v) => onSort(v as SortKey)}>
