@@ -150,13 +150,19 @@ Ceilings below are the offline planner's signed worst cases at `00e2cb8` plus th
 1. **Functions:** `lead-pipeline` only, built from this revision with the guarded helper. The shared modules change no other deployed function's behaviour (they are not imported elsewhere).
 2. **Secrets:** none added. Keep `APIFY_API_TOKEN` unset. Do not set `DISCOVERY_EVIDENCE_CACHE_ENABLED`. Do not touch the LeadOcean or Firecrawl secrets.
 3. **Flags:**
-   - Verification: `LEAD_PIPELINE_ENABLED`, `LEAD_PIPELINE_WORKSPACES=<test workspace>`, `LEAD_PIPELINE_VERIFY_ENABLED`.
-   - Discovery: `PROVIDER_APIFY_DISCOVERY_ENABLED`; for B2B, `LEAD_PIPELINE_BUSINESS_MODEL_CHECK=enabled`.
+   - All tests (lead-pipeline answers 404/403 otherwise): `LEAD_PIPELINE_ENABLED`, `LEAD_PIPELINE_WORKSPACES=<test workspace>`.
+   - Connecting the key (provider-connections answers 404 unless all three are set): `PROVIDER_DISCOVERY_ENABLED`, `PROVIDER_DISCOVERY_WORKSPACES=<test workspace>`, `PROVIDER_APIFY_DISCOVERY_ENABLED`.
+   - Verification (A, B): `LEAD_PIPELINE_VERIFY_ENABLED`.
+   - Discovery (C): `PROVIDER_DISCOVERY_ENABLED` and `PROVIDER_APIFY_DISCOVERY_ENABLED` (the strategy planner treats Apify as enabled only when both are on); for B2B, `LEAD_PIPELINE_BUSINESS_MODEL_CHECK=enabled`.
+   - Leave unset: `LEAD_PIPELINE_SYNC_RUNS` (rollback only), `LEAD_PIPELINE_COMPANY_SEARCH`, `LEAD_PIPELINE_SIGNALS_ENABLED`, `DISCOVERY_EVIDENCE_CACHE_ENABLED`. No change to any LeadOcean flag or secret.
+   - Correction: the first version of this section (commit b6924dd) left out `PROVIDER_DISCOVERY_ENABLED` and `PROVIDER_DISCOVERY_WORKSPACES`.
 4. **Migrations:** the two listed in §6 must already exist (confirm read-only). The evidence cache is not required.
 5. **Workspace connection:** the owner connects their own Apify key in Integrations → Lead data providers. `provider-connections` already verifies Apify keys.
 6. **Rollback:** redeploy `lead-pipeline` from `00e2cb8`. Note that the old code reads the platform token, so leave it unset; discovery then reports Apify unavailable.
 
 ## 9. Purchase-readiness checklist
+
+Detailed purchase-day steps, the read-only Brain TEST SQL checks, the actor compatibility script and the A/B/C1/C2 ceiling reconciliation are in `docs/integration/atlas-readiness/`.
 
 - [x] Discovery uses the workspace's own Apify connection; no platform token; no cross-workspace use (tested)
 - [x] Approval, authorisation, allowlist and reviewed build, ceilings, ledger, idempotency and failure handling on both paths (tested; sync-path build pin added)
