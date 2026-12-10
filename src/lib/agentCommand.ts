@@ -33,7 +33,7 @@ export async function sendAgentCommand(
   if (ok) {
     if (opts.success) toast.success(opts.success);
   } else {
-    toast.error("Couldn't reach Pilot. Open the chat and try again.");
+    toast.error("Couldn't reach Orion. Open the chat and try again.");
   }
   return ok;
 }

@@ -98,7 +98,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
   if (submitted) {
     return (
       <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
-        Brief sent to Scout — results will save to the Signal Feed. Nothing will be sent.
+        Brief sent to Atlas — results will save to the Signal Feed. Nothing will be sent.
       </div>
     );
   }
@@ -114,7 +114,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
       <p className="text-[12px] text-[var(--ag-fg-3)] leading-relaxed mb-3">{payload.subtitle}</p>
       {payload.brain_missing && (
         <p className="text-[11px] text-amber-300/80 mb-3">
-          Tip: completing your Company Brain lets Scout prefill this and rank results to your ICP.
+          Tip: completing your Company Brain lets Atlas prefill this and rank results to your ICP.
         </p>
       )}
 
@@ -126,7 +126,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
                 <div>
                   <Label className="text-[12px] text-[var(--ag-fg-body)]">{f.label}</Label>
                   <div className="text-[11px] text-[var(--ag-fg-3)]">
-                    {values[f.key] ? 'Also draft outreach (Penn, approval required — no send)' : 'Just find leads'}
+                    {values[f.key] ? 'Also draft outreach (Lyra, approval required — no send)' : 'Just find leads'}
                   </div>
                 </div>
                 <Switch checked={Boolean(values[f.key])} onCheckedChange={(c) => set(f.key, c)} />

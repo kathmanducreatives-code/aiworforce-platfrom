@@ -59,7 +59,7 @@ export function getRecommendedNextStep({
       return {
         action_id: 'find_decision_makers',
         label: 'Find decision-makers',
-        reason: 'Scout will search LinkedIn for Founder, CEO, Head of Growth, or VP Sales contacts at these accounts.',
+        reason: 'Atlas will search LinkedIn for Founder, CEO, Head of Growth, or VP Sales contacts at these accounts.',
         agent_team: ['scout'],
         enabled: !!isApifyPeopleReady,
         blocked_reason: isApifyPeopleReady ? undefined : 'Setup needed: Apify'
@@ -73,7 +73,7 @@ export function getRecommendedNextStep({
       return {
         action_id: 'enrich_companies',
         label: 'Enrich companies',
-        reason: 'Hawk will research the target company websites and prepare personalization angles.',
+        reason: 'Atlas will research the target company websites and prepare personalization angles.',
         agent_team: ['hawk'],
         enabled: !!isFirecrawlReady,
         blocked_reason: isFirecrawlReady ? undefined : 'Setup needed: Firecrawl'
@@ -86,7 +86,7 @@ export function getRecommendedNextStep({
       return {
         action_id: 'draft_outreach',
         label: 'Draft outreach',
-        reason: 'Penn will draft personalized outreach emails/openers. Nothing will be sent without your approval.',
+        reason: 'Lyra will draft personalized outreach emails/openers. Nothing will be sent without your approval.',
         agent_team: ['penn'],
         enabled: true
       };
@@ -107,7 +107,7 @@ export function getRecommendedNextStep({
     return {
       action_id: 'linkedin_post_from_signals',
       label: 'Create LinkedIn post',
-      reason: 'Scribe will create LinkedIn content from your Company Brain context.',
+      reason: 'Lyra will create LinkedIn content from your Company Brain context.',
       agent_team: ['scribe'],
       enabled: true
     };
@@ -119,7 +119,7 @@ export function getRecommendedNextStep({
     return {
       action_id: 'website_audit',
       label: 'Audit website',
-      reason: 'Hawk will research the website and Aria will prioritize recommendations.',
+      reason: 'Atlas will research the website and prioritize recommendations.',
       agent_team: ['hawk', 'aria', 'scribe'],
       enabled: !!isFirecrawlReady,
       blocked_reason: isFirecrawlReady ? undefined : 'Setup needed: Firecrawl'
@@ -131,7 +131,7 @@ export function getRecommendedNextStep({
     return {
       action_id: 'competitor_snapshot',
       label: 'Snapshot competitor',
-      reason: 'Hawk will find competitor signals and Aria will summarize changes.',
+      reason: 'Lisa will find competitor signals and summarize the changes.',
       agent_team: ['hawk', 'aria'],
       enabled: true
     };

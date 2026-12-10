@@ -108,7 +108,7 @@ export default function SignalCard({
 
   const runAction = async (a: ActionDef) => {
     const ok = await sendAgentCommand(buildActionCommand(a.action, signal), {
-      success: `Sent to Pilot: ${a.label}`,
+      success: `Sent to Orion: ${a.label}`,
       action_source: "signal_feed_action",
     });
     if (ok && a.drafts) onDraftAction?.(signal.id);

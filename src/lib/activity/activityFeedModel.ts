@@ -238,7 +238,7 @@ export function fromActivity(row: ActivityRow, e: Enrichment): ActivityItem | nu
 
   switch (row.event_type) {
     case "plan_created":
-      return { ...base, agent: "pilot", kind: "plan_created", action: "Pilot planned a mission", detail: asked ?? clip(str(row.body)), outcome: null, tone: "info", route: planRoute };
+      return { ...base, agent: "pilot", kind: "plan_created", action: "Orion planned a mission", detail: asked ?? clip(str(row.body)), outcome: null, tone: "info", route: planRoute };
 
     case "plan_complete":
     case "plan_checkpointed": {

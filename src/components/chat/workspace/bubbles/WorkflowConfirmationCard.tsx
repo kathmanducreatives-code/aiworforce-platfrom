@@ -109,7 +109,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
   const blocked = payload.blocked || isFirecrawlMissing || isApifyPeopleMissing;
   const setupNeeded = payload.setup_needed || (isFirecrawlMissing ? 'Firecrawl' : isApifyPeopleMissing ? 'People/company employee provider' : null);
   const blockedReason = payload.blocked_reason || (
-    isFirecrawlMissing ? 'This workflow needs website scraping before Hawk can run it.'
+    isFirecrawlMissing ? 'This workflow needs website scraping before Atlas can run it.'
     : isApifyPeopleMissing ? 'This workflow needs individual people/profile sourcing, which isn\'t set up yet.'
     : null
   );

@@ -132,7 +132,7 @@ export default function SummaryView({ task, toolCall, agentName, planTitle, work
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
           <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Recommended next</div>
           <div className="mt-1 text-[13px] text-[var(--ag-fg-body)] leading-relaxed">
-            No results to act on. Try refining the request with Pilot.
+            No results to act on. Try refining the request with Orion.
           </div>
         </div>
       )}
@@ -148,7 +148,7 @@ export default function SummaryView({ task, toolCall, agentName, planTitle, work
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
           <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Recommended next</div>
           <div className="mt-1 text-[13px] text-[var(--ag-fg-body)] leading-relaxed">
-            Use a recovery action above, or ask Pilot for an alternative path.
+            Use a recovery action above, or ask Orion for an alternative path.
           </div>
         </div>
       )}

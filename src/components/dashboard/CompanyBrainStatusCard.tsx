@@ -57,7 +57,7 @@ export default function CompanyBrainStatusCard() {
                 Teach Agentory your business so your AI workforce can work in context.
               </h2>
               <p className="text-[13px] text-muted-foreground mt-1 max-w-2xl">
-                Pilot, Scout, Hawk, Aria, Penn and Scribe use this to find signals, write content, track competitors, and draft outreach. Nothing is sent without your approval.
+                Orion, Atlas, Lisa and Lyra use this to find signals, write content, track competitors, and draft outreach. Nothing is sent without your approval.
               </p>
               {completeness.missing.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-3">

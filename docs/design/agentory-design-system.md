@@ -62,6 +62,13 @@ instead of a fabricated "0 / Low".
 - **Shortcuts.** Cmd/Ctrl+K opens the command palette, as the top bar's hint says. Cmd/Ctrl+J toggles Workforce Chat, which is also the palette's first quick action.
 - **One header pattern.** `layout/department/DepartmentHeader` (Signals, Leads, Content), and `shared/PageHeader` with the same proportions: tracked eyebrow (or breadcrumbs on that line), 24px semibold title, 13.5px muted description, agent or status plus actions on the right.
 
+## 1d. Agent identity (Stage D, 2026-12-10)
+
+- The public workforce is four departments: **Orion** (Executive Intelligence, the coordinator), **Atlas** (Sales & Lead Intelligence), **Lisa** (Signals & Market Intelligence), **Lyra** (Content & Marketing). Names, titles and portraits come from `src/config/agentRegistry.ts`; render `profile.name`, don't hard-code it.
+- Legacy names (Pilot, Scout, Aria, Hawk, Penn, Scribe, Mira) are backend slugs only: DB rows, task types, routing. Never rename the slugs; never show the names. Mapping: Pilot → Orion; Scout / Aria / Hawk → Atlas (Scout's signal radar → Lisa); Penn / Scribe / Mira → Lyra.
+- Canned prompts sent to chat carry no agent name. The backend treats `@orion`, `Orion,` and `ask orion` as an explicit address, so naming an agent in a canned prompt changes routing.
+- `tests/frontend/agentIdentityDisplay.test.ts` fails on any legacy name in UI copy, outside comments.
+
 ## 2. Audit — what is inconsistent today
 
 Measured across `src/components` (`.tsx`):

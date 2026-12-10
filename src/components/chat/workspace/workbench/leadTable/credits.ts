@@ -128,7 +128,7 @@ export function recommendNextAction(rows: LeadTableRow[], partial = false): Reco
     return {
       action: 'find_contacts',
       label: 'Find decision-makers',
-      reason: 'Scout can look for Founder, CEO, Head of Growth, or VP Sales contacts at these accounts.',
+      reason: 'Atlas can look for Founder, CEO, Head of Growth, or VP Sales contacts at these accounts.',
       estimated_credits: estimateCredits('find_contacts', rows),
     };
   }
@@ -144,12 +144,12 @@ export function recommendNextAction(rows: LeadTableRow[], partial = false): Reco
     return {
       action: 'draft_outreach',
       label: 'Generate approval-ready outreach',
-      reason: 'Penn can now write personalized messages using company context.',
+      reason: 'Lyra can now write personalized messages using company context.',
       estimated_credits: estimateCredits('draft_outreach', rows),
     };
   }
   if (partial) {
-    return { action: 'find_contacts', label: 'Broaden search', reason: 'Scout returned a partial result.', estimated_credits: 0 };
+    return { action: 'find_contacts', label: 'Broaden search', reason: 'Atlas returned a partial result.', estimated_credits: 0 };
   }
   if (missingWebsite > 0) {
     return {

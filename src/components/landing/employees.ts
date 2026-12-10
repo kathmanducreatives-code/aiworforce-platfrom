@@ -69,7 +69,7 @@ export const EMPLOYEES: Employee[] = [
     tag: 'PILOT',
     specialty: 'Turns a request into a mission, delegates it, and brings the result back for review.',
     status: 'Coordinating',
-    headlineClaim: 'Pilot turned your request into a live workflow.',
+    headlineClaim: 'Orion turned your request into a live workflow.',
     capabilities: ['DELEGATION', 'MISSION SETUP', 'PROGRESS', 'FOUNDER REVIEW'],
     handsOffTo: 'atlas',
     accent: PUBLIC_AGENTS.pilot.accentHex,

@@ -52,11 +52,11 @@ export default function ScribePanel({
   if (collapsed) {
     return (
       <aside className="flex h-full w-12 shrink-0 flex-col items-center gap-2 border-l border-white/[0.06] bg-[rgba(8,11,10,0.62)] py-4 backdrop-blur-2xl">
-        <button onClick={onToggle} aria-label="Open Scribe panel" title="Open Scribe"
+        <button onClick={onToggle} aria-label="Open Lyra panel" title="Open Lyra"
           className="rounded-lg p-2 text-muted-foreground/70 hover:bg-white/[0.05] hover:text-foreground">
           <PanelRightOpen className="h-4 w-4" />
         </button>
-        <button onClick={() => { setTab("scribe"); onToggle(); }} aria-label="Scribe" title="Scribe"
+        <button onClick={() => { setTab("scribe"); onToggle(); }} aria-label="Lyra" title="Lyra"
           className="rounded-lg p-2 text-muted-foreground/60 hover:text-foreground"><Sparkles className="h-4 w-4" /></button>
         <button onClick={() => { setTab("history"); onToggle(); }} aria-label="History" title="History"
           className="rounded-lg p-2 text-muted-foreground/60 hover:text-foreground"><HistoryIcon className="h-4 w-4" /></button>
@@ -65,9 +65,9 @@ export default function ScribePanel({
   }
 
   const hasCopy = !!item && (item.body ?? "").trim().length > 0;
-  const blocked = !item ? "Open a draft — Scribe works on the one you are editing."
+  const blocked = !item ? "Open a draft — Lyra works on the one you are editing."
     : item.status === "archived" ? "This draft is archived. Restore it to keep working."
-    : dirty ? "Save your edit first — Scribe would write over it."
+    : dirty ? "Save your edit first — Lyra would write over it."
     : null;
 
   const run = async (key: string, fn: () => Promise<void>, done: string) => {
@@ -79,16 +79,16 @@ export default function ScribePanel({
   };
 
   return (
-    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-white/[0.06] bg-[rgba(8,11,10,0.62)] backdrop-blur-2xl" aria-label="Scribe panel">
+    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-white/[0.06] bg-[rgba(8,11,10,0.62)] backdrop-blur-2xl" aria-label="Lyra panel">
       {/* identity + tabs */}
       <AgentStatus
         className="px-4 pb-3 pt-4"
         agentId="scribe"
-        name="Scribe"
-        role="Content Strategist"
+        name="Lyra"
+        role="Content & Marketing"
         status={status}
         trailing={
-          <button onClick={onToggle} aria-label="Collapse Scribe panel" title="Collapse"
+          <button onClick={onToggle} aria-label="Collapse Lyra panel" title="Collapse"
             className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-white/[0.05] hover:text-foreground">
             <PanelRightClose className="h-4 w-4" />
           </button>
@@ -98,7 +98,7 @@ export default function ScribePanel({
         {(["scribe", "history"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className="ag-tab-line flex-1 py-2 text-[12.5px] font-medium">
-            {t === "scribe" ? "Scribe" : `History${versions.length ? ` · ${versions.length}` : ""}`}
+            {t === "scribe" ? "Lyra" : `History${versions.length ? ` · ${versions.length}` : ""}`}
             {tab === t && <span className="ag-tab-underline absolute inset-x-3 -bottom-px h-[2px] rounded-full" aria-hidden />}
           </button>
         ))}
@@ -120,7 +120,7 @@ export default function ScribePanel({
                 return (
                   <button key={a.id} disabled={disabled}
                     onClick={() => a.revision
-                      ? run(a.id, () => onRevise(a.revision!), "Scribe wrote a new version.")
+                      ? run(a.id, () => onRevise(a.revision!), "Lyra wrote a new version.")
                       : run(a.id, onImage, "New image ready. The text is unchanged.")}
                     className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-left text-[13px] text-foreground/85 transition-colors hover:border-white/[0.06] hover:bg-emerald-500/[0.04] disabled:cursor-not-allowed disabled:text-muted-foreground/40 disabled:hover:border-transparent disabled:hover:bg-transparent">
                     {busy === a.id
@@ -136,17 +136,17 @@ export default function ScribePanel({
                 e.preventDefault();
                 const text = ask.trim();
                 if (!text) return;
-                void run("ask", async () => { await onRevise(text); setAsk(""); }, "Scribe wrote a new version.");
+                void run("ask", async () => { await onRevise(text); setAsk(""); }, "Lyra wrote a new version.");
               }}
               className={`rounded-xl ${FIELD}`}>
               <textarea value={ask} onChange={(e) => setAsk(e.target.value)} rows={3}
                 disabled={!!blocked || !hasCopy}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement)?.requestSubmit(); } }}
-                placeholder={hasCopy ? "Ask Scribe… e.g. “open with the customer’s pain”" : "Ask Scribe once there is a draft."}
-                aria-label="Ask Scribe"
+                placeholder={hasCopy ? "Ask Lyra… e.g. “open with the customer’s pain”" : "Ask Lyra once there is a draft."}
+                aria-label="Ask Lyra"
                 className="block w-full resize-none bg-transparent px-3 pt-2.5 text-[13px] text-foreground/90 outline-none placeholder:text-muted-foreground/40 disabled:cursor-not-allowed" />
               <div className="flex justify-end px-2 pb-2">
-                <button type="submit" disabled={!!blocked || !ask.trim() || !!busy} aria-label="Send to Scribe"
+                <button type="submit" disabled={!!blocked || !ask.trim() || !!busy} aria-label="Send to Lyra"
                   className={`inline-flex h-7 w-7 items-center justify-center rounded-md border ${ACCENT.accentBorder} ${ACCENT.accentBg} ${ACCENT.accentText} hover:bg-emerald-500/15 disabled:border-white/[0.06] disabled:bg-transparent disabled:text-muted-foreground/40`}>
                   {busy === "ask" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUp className="h-3.5 w-3.5" />}
                 </button>
@@ -154,7 +154,7 @@ export default function ScribePanel({
             </form>
             <div className="text-[12px]" aria-live="polite">
               {blocked && <p className="text-muted-foreground/60">{blocked}</p>}
-              {!blocked && !hasCopy && item && <p className="text-muted-foreground/60">Draft the post first — then Scribe can revise it.</p>}
+              {!blocked && !hasCopy && item && <p className="text-muted-foreground/60">Draft the post first — then Lyra can revise it.</p>}
               {notice && !error && <p className="text-emerald-300/85">{notice}</p>}
               {error && <p className="text-amber-300/90">{error}</p>}
             </div>

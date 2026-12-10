@@ -39,7 +39,7 @@ export const HELP_CONTENT: Record<HelpTopic, { label: string; text: string }> = 
   },
   locked_columns: {
     label: 'Locked columns',
-    text: 'These unlock after the right workflow runs — for example, contacts appear once Scout finds decision-makers, and emails appear after enrichment.',
+    text: 'These unlock after the right workflow runs — for example, contacts appear once Atlas finds decision-makers, and emails appear after enrichment.',
   },
   credits: {
     label: 'Credits',
@@ -47,6 +47,6 @@ export const HELP_CONTENT: Record<HelpTopic, { label: string; text: string }> = 
   },
   agent_role: {
     label: 'Agent role',
-    text: 'Each AI employee has one job: Scout sources, Aria ranks, Hawk researches, Penn writes outreach, Scribe writes content, and Pilot coordinates.',
+    text: 'Each AI employee owns one department: Atlas finds and qualifies leads, Lisa watches your market, Lyra writes content and outreach drafts, and Orion coordinates.',
   },
 };

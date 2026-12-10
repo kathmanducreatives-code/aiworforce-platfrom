@@ -199,10 +199,10 @@ export default function ContentStudioEditor({
 
       {/* ── what Scribe decided — shown, never asked for first ─────────── */}
       {!previewing && (
-        <section className="mt-5 ag-glass rounded-xl px-4 py-3.5" aria-label="Scribe's strategy">
+        <section className="mt-5 ag-glass rounded-xl px-4 py-3.5" aria-label="Lyra's strategy">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[12px] font-medium text-muted-foreground/70">{decided ? "Scribe chose" : "Format"}</p>
+              <p className="text-[12px] font-medium text-muted-foreground/70">{decided ? "Lyra chose" : "Format"}</p>
               <p className="mt-0.5 text-[15px] font-semibold text-foreground">
                 {strategy.label}
                 {strategy.audience && <span className="font-normal text-muted-foreground"> · for {strategy.audience}</span>}
@@ -222,8 +222,8 @@ export default function ContentStudioEditor({
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-60">
-                    <DropdownMenuItem onSelect={() => run("format", () => onChangeFormat("auto"), "Scribe chose the format again. The previous version is kept.")}>
-                      Auto — let Scribe decide
+                    <DropdownMenuItem onSelect={() => run("format", () => onChangeFormat("auto"), "Lyra chose the format again. The previous version is kept.")}>
+                      Auto — let Lyra decide
                     </DropdownMenuItem>
                     {formats.map((f) => (
                       <DropdownMenuItem key={f} disabled={f === strategy.format}
@@ -252,7 +252,7 @@ export default function ContentStudioEditor({
                 const a = angleDraft.trim();
                 if (!a) return;
                 void run("angle", async () => { await onChangeAngle(a); setAngleOpen(false); setAngleDraft(""); },
-                  "Scribe rewrote it from your angle. The previous version is kept.");
+                  "Lyra rewrote it from your angle. The previous version is kept.");
               }}>
               <input value={angleDraft} onChange={(e) => setAngleDraft(e.target.value)} autoFocus
                 placeholder='e.g. "coordination beats more AI tools"' aria-label="New angle"
@@ -280,7 +280,7 @@ export default function ContentStudioEditor({
               <Field label="Angle" value={fields.angle} onChange={(v) => setFields({ ...fields, angle: v })} placeholder="Our point of view" />
               <Field label="Call to action" value={fields.cta} onChange={(v) => setFields({ ...fields, cta: v })} placeholder="What should a reader do?" />
               <p className="text-[12px] text-muted-foreground/55 sm:col-span-2">
-                Leave these empty and Scribe decides from the Company Brain. Saved overrides are used the next time Scribe writes.
+                Leave these empty and Lyra decides from the Company Brain. Saved overrides are used the next time Lyra writes.
               </p>
             </div>
           )}
@@ -310,7 +310,7 @@ export default function ContentStudioEditor({
           readOnly={previewing || item.status === "archived"}
           onChange={(e) => { setDraftBody(e.target.value); setNotice(null); }}
           rows={14}
-          placeholder="Write your draft, or ask Scribe to draft it. It is saved to this workspace — never posted."
+          placeholder="Write your draft, or ask Lyra to draft it. It is saved to this workspace — never posted."
           aria-label="Draft"
           className={`w-full resize-y ag-glass rounded-2xl px-6 py-5 text-[15px] leading-[1.75] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_30px_70px_-40px_rgba(0,0,0,0.95)] outline-none backdrop-blur-xl transition-[border-color,box-shadow] duration-200 hover:border-white/[0.1] focus:border-emerald-500/35 focus:shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_0_0_4px_rgba(16,185,129,0.07),0_30px_70px_-40px_rgba(16,185,129,0.35)] ${
             previewing ? "text-foreground/70" : "text-foreground/95"
@@ -327,7 +327,7 @@ export default function ContentStudioEditor({
           </div>
           {visualFormat && strategy.visual_direction && (
             <p className="mt-1.5 text-[12.5px] text-muted-foreground/75">
-              <span className="text-foreground/70">Scribe's visual brief · </span>{strategy.visual_direction}
+              <span className="text-foreground/70">Lyra's visual brief · </span>{strategy.visual_direction}
             </p>
           )}
           {current?.url ? (
@@ -350,7 +350,7 @@ export default function ContentStudioEditor({
         <ActionButton primary onClick={save} disabled={!actions.save.enabled} busy={busy === "save"} icon={Save}>
           Save
         </ActionButton>
-        <ActionButton onClick={() => run("text", onWriteText, "Scribe wrote a new version. The previous one is kept.")}
+        <ActionButton onClick={() => run("text", onWriteText, "Lyra wrote a new version. The previous one is kept.")}
           disabled={!actions.writeText.enabled} busy={busy === "text"}
           icon={(item.body ?? "").trim() ? RefreshCw : Sparkles} title={actions.writeText.reason ?? undefined}>
           {actions.writeText.label}

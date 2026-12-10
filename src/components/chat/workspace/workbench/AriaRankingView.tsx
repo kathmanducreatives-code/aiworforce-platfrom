@@ -32,7 +32,7 @@ export default function AriaRankingView({ output }: { output: any }) {
     }
     return (
       <div className="space-y-3">
-        <div className="text-[12px] text-[var(--ag-fg-3)]">Aria has no structured rankings yet.</div>
+        <div className="text-[12px] text-[var(--ag-fg-3)]">Atlas has no structured rankings yet.</div>
         <RawJsonView data={output} defaultOpen />
       </div>
     );

@@ -8,25 +8,25 @@ export interface PagePrompt {
 
 const ENTRIES: { match: (path: string) => boolean; value: PagePrompt }[] = [
   { match: (p) => p === '/' || p === '/dashboard',
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain the Dashboard and tell me what I should do first today, based on my Company Brain.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain the Dashboard and tell me what I should do first today, based on my Company Brain.' } },
   { match: (p) => p.startsWith('/workflows'),
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain the Workflows page and what I should do first. Reference my Company Brain and recommend a starting workflow.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain the Workflows page and what I should do first. Reference my Company Brain and recommend a starting workflow.' } },
   { match: (p) => p.startsWith('/awaiting-you'),
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain the Awaiting You queue and how I should review and approve items safely.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain the Awaiting You queue and how I should review and approve items safely.' } },
   { match: (p) => p.startsWith('/leads'),
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain the Workbench leads view: what the columns mean, what unlocks them, and what I should do next based on my Company Brain.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain the Workbench leads view: what the columns mean, what unlocks them, and what I should do next based on my Company Brain.' } },
   { match: (p) => p.startsWith('/outreach-engine') || p.startsWith('/email-sequences'),
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain this outreach surface and how drafts, approvals, and sending work. Recommend a safe first action.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain this outreach surface and how drafts, approvals, and sending work. Recommend a safe first action.' } },
   { match: (p) => p.startsWith('/agents'),
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain my AI workforce on this page — who each agent is and when to use them, based on my Company Brain.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain my AI workforce on this page — who each agent is and when to use them, based on my Company Brain.' } },
   { match: (p) => p.startsWith('/signals'),
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain the Signals page and what I should act on first, based on my ICP.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain the Signals page and what I should act on first, based on my ICP.' } },
   { match: (p) => p.startsWith('/onboarding/company-brain'),
-    value: { label: 'Ask Pilot about this page', prompt: 'Explain Company Brain and which sections matter most to keep updated for my goals.' } },
+    value: { label: 'Ask Orion about this page', prompt: 'Explain Company Brain and which sections matter most to keep updated for my goals.' } },
 ];
 
 const DEFAULT: PagePrompt = {
-  label: 'Ask Pilot about this page',
+  label: 'Ask Orion about this page',
   prompt: 'Explain what this page is for in Agentory and what I should do here first.',
 };
 

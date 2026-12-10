@@ -29,37 +29,37 @@ export default function OutputActionBar({ agentSlug, status }: Props) {
 
   if (failed) {
     actions.push(
-      { label: 'Retry run', icon: RefreshCw, prompt: '@Pilot retry the last step', tone: 'danger' },
-      { label: 'Reconnect tool', icon: Plug, prompt: '@Pilot help me reconnect the failed tool', tone: 'danger' },
-      { label: 'Ask Pilot alternative', icon: Sparkles, prompt: '@Pilot suggest an alternative approach for this task', tone: 'danger' },
-      { label: 'Switch sourcing', icon: ArrowLeftRight, prompt: '@Pilot use an alternative sourcing method', tone: 'danger' },
+      { label: 'Retry run', icon: RefreshCw, prompt: 'Retry the last step', tone: 'danger' },
+      { label: 'Reconnect tool', icon: Plug, prompt: 'Help me reconnect the failed tool', tone: 'danger' },
+      { label: 'Ask Orion for an alternative', icon: Sparkles, prompt: 'Suggest an alternative approach for this task', tone: 'danger' },
+      { label: 'Switch sourcing', icon: ArrowLeftRight, prompt: 'Use an alternative sourcing method', tone: 'danger' },
     );
   } else {
     if (agentSlug === 'scout' || agentSlug == null) {
       actions.push(
-        { label: 'Send to Aria for ranking', icon: Sparkles, prompt: '@Aria please rank the latest Scout results by fit.' },
-        { label: 'Enrich top 3', icon: Send, prompt: '@Hawk enrich the top 3 results from Scout with company intel.' },
-        { label: 'Draft outreach', icon: Mail, prompt: '@Penn draft personalized outreach for the top Scout results.' },
+        { label: 'Rank by fit', icon: Sparkles, prompt: 'Please rank the latest sourced results by fit.' },
+        { label: 'Enrich top 3', icon: Send, prompt: 'Enrich the top 3 sourced results with company intel.' },
+        { label: 'Draft outreach', icon: Mail, prompt: 'Draft personalized outreach for the top sourced results.' },
       );
     }
     if (agentSlug === 'aria') {
       actions.push(
-        { label: 'Draft outreach for Hot tier', icon: Mail, prompt: "@Penn draft outreach for Aria's Hot tier results." },
-        { label: 'Enrich Hot leads', icon: Send, prompt: "@Hawk enrich Aria's Hot tier with company intel." },
+        { label: 'Draft outreach for Hot tier', icon: Mail, prompt: 'Draft outreach for the Hot tier results.' },
+        { label: 'Enrich Hot leads', icon: Send, prompt: 'Enrich the Hot tier with company intel.' },
       );
     }
     if (agentSlug === 'hawk') {
       actions.push(
-        { label: 'Summarize for outreach', icon: Mail, prompt: "@Penn use Hawk's intel to draft outreach." },
+        { label: 'Summarize for outreach', icon: Mail, prompt: 'Use the company research to draft outreach.' },
       );
     }
     if (agentSlug === 'penn') {
       actions.push(
-        { label: 'Refine tone', icon: Sparkles, prompt: '@Penn make the drafts shorter and more direct.' },
+        { label: 'Refine tone', icon: Sparkles, prompt: 'Make the drafts shorter and more direct.' },
       );
     }
     actions.push(
-      { label: 'Export results', icon: Download, prompt: '@Scribe export these results as a CSV.' },
+      { label: 'Export results', icon: Download, prompt: 'Export these results as a CSV.' },
       { label: 'Save to leads', icon: Bookmark, prompt: '', disabled: true },
     );
   }

@@ -48,10 +48,10 @@ export interface DeptMeta {
 }
 
 export const DEPARTMENTS: DeptMeta[] = [
-  { key: 'talent',       label: 'Talent',       description: 'Sourcing, screening, and hiring',          emoji: '🧠', agents: ['Scout', 'Aria'], accent: 'text-emerald-300', border: 'border-emerald-500/50', glow: 'shadow-[0_0_40px_-12px_rgba(16,185,129,0.6)]' },
-  { key: 'growth',       label: 'Growth',       description: 'Outreach, leads, and sales',                emoji: '📈', agents: ['Penn'],          accent: 'text-blue-300',    border: 'border-blue-500/50',    glow: 'shadow-[0_0_40px_-12px_rgba(59,130,246,0.6)]' },
-  { key: 'intelligence', label: 'Intelligence', description: 'Research, monitoring, and analysis',        emoji: '🔭', agents: ['Hawk'],          accent: 'text-amber-300',   border: 'border-amber-500/50',   glow: 'shadow-[0_0_40px_-12px_rgba(245,158,11,0.6)]' },
-  { key: 'content',      label: 'Content',      description: 'Writing, posting, and publishing',          emoji: '✍️', agents: ['Scribe'],        accent: 'text-violet-300',  border: 'border-violet-500/50',  glow: 'shadow-[0_0_40px_-12px_rgba(139,92,246,0.6)]' },
+  { key: 'talent',       label: 'Talent',       description: 'Sourcing, screening, and hiring',          emoji: '🧠', agents: ['Atlas'], accent: 'text-emerald-300', border: 'border-emerald-500/50', glow: 'shadow-[0_0_40px_-12px_rgba(16,185,129,0.6)]' },
+  { key: 'growth',       label: 'Growth',       description: 'Outreach, leads, and sales',                emoji: '📈', agents: ['Lyra'],          accent: 'text-blue-300',    border: 'border-blue-500/50',    glow: 'shadow-[0_0_40px_-12px_rgba(59,130,246,0.6)]' },
+  { key: 'intelligence', label: 'Intelligence', description: 'Research, monitoring, and analysis',        emoji: '🔭', agents: ['Lisa'],          accent: 'text-amber-300',   border: 'border-amber-500/50',   glow: 'shadow-[0_0_40px_-12px_rgba(245,158,11,0.6)]' },
+  { key: 'content',      label: 'Content',      description: 'Writing, posting, and publishing',          emoji: '✍️', agents: ['Lyra'],        accent: 'text-violet-300',  border: 'border-violet-500/50',  glow: 'shadow-[0_0_40px_-12px_rgba(139,92,246,0.6)]' },
   { key: 'operations',   label: 'Operations',   description: 'Workflows, admin, and coordination',        emoji: '⚙️', agents: [],                accent: 'text-slate-300',   border: 'border-slate-500/50',   glow: 'shadow-[0_0_40px_-12px_rgba(100,116,139,0.6)]' },
 ];
 

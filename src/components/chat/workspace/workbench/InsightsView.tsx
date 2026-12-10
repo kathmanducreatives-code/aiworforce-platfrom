@@ -17,7 +17,7 @@ export default function InsightsView({ data, panel }: Props) {
     if (panel) {
       const n = panel.lead_count ?? 0;
       const type = (panel.source_type ?? '').replace(/_/g, ' ');
-      return `${data.agentName ?? 'Scout'} found ${n} ${n === 1 ? 'opportunity' : 'opportunities'}${type ? ` from ${type}` : ''}.`;
+      return `${data.agentName ?? 'Atlas'} found ${n} ${n === 1 ? 'opportunity' : 'opportunities'}${type ? ` from ${type}` : ''}.`;
     }
     return data.task?.description || data.planTitle || 'Execution complete.';
   }, [panel, data]);

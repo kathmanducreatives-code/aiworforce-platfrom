@@ -36,7 +36,7 @@ export default function NoResultsCard({ mode = 'generic', location, role }: Prop
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-semibold text-[var(--ag-fg)]">No results found for this exact search.</div>
           <div className="mt-1 text-[12px] text-[var(--ag-fg-3)] leading-relaxed">
-            Pilot can re-run with a different angle — pick one:
+            Orion can re-run with a different angle — pick one:
           </div>
           <div className="mt-3 grid sm:grid-cols-2 gap-1.5">
             {suggestions.map((s) => (

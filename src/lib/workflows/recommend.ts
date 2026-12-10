@@ -132,7 +132,7 @@ const GOAL_FIRST_MOVE: Record<string, FirstMove> = {
   },
   draft_outreach: {
     headline: 'Draft outreach to 5 prospects',
-    body: 'Mira will write approval-ready drafts using your voice. Nothing is sent automatically.',
+    body: 'Lyra will write approval-ready drafts using your voice. Nothing is sent automatically.',
     workflowId: 'draft_outreach',
     workflowName: 'Draft outreach',
     why: 'Matches your goal of drafting personalized outreach sequences.',
@@ -187,7 +187,7 @@ const GOAL_FIRST_MOVE: Record<string, FirstMove> = {
   },
   organize_founder_ops: {
     headline: 'Get your daily workforce briefing',
-    body: 'Pilot summarizes what changed, what needs approval, and what to do next.',
+    body: 'Orion summarizes what changed, what needs approval, and what to do next.',
     workflowId: 'daily_workforce_briefing',
     workflowName: 'Daily workforce briefing',
     why: 'Matches your goal of organizing founder operations.',

@@ -142,7 +142,7 @@ export default function ContentComposer({
               <div>
                 <h3 id="composer-title" className="text-[19px] font-semibold tracking-[-0.015em] text-foreground">Create content</h3>
                 <p className="mt-1 text-[13.5px] text-muted-foreground">
-                  Tell Scribe what you want to say. It chooses the angle, format and structure from your Company Brain.
+                  Tell Lyra what you want to say. It chooses the angle, format and structure from your Company Brain.
                 </p>
               </div>
               <button
@@ -176,7 +176,7 @@ export default function ContentComposer({
               rows={chosenSignal ? 2 : 4}
               autoFocus
               placeholder={chosenSignal
-                ? 'e.g. "focus on what this means for founders" — or leave it to Scribe'
+                ? 'e.g. "focus on what this means for founders" — or leave it to Lyra'
                 : 'An idea, a goal or a belief — e.g. "Why companies need an AI workforce, not more disconnected AI tools"'}
               className="ag-field w-full resize-y rounded-lg p-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/55"
             />
@@ -211,7 +211,7 @@ export default function ContentComposer({
               {!chosenSignal && (
                 <Toggle
                   id="composer-signals" label="Use current market signals"
-                  hint={signals.length ? 'Scribe may draw on what is happening in your market.' : 'No signals in this workspace yet.'}
+                  hint={signals.length ? 'Lyra may draw on what is happening in your market.' : 'No signals in this workspace yet.'}
                   checked={useMarketSignals && signals.length > 0}
                   disabled={busy || signals.length === 0}
                   onChange={setUseMarketSignals}
@@ -237,7 +237,7 @@ export default function ContentComposer({
                     <button key={f} onClick={() => setFormat(f)} disabled={busy}
                       aria-pressed={format === f}
                       className="ag-chip h-7 rounded-md px-2.5 text-[12px] font-medium">
-                      {f === 'auto' ? 'Auto — Scribe decides' : FORMAT_SPECS[f].label}
+                      {f === 'auto' ? 'Auto — Lyra decides' : FORMAT_SPECS[f].label}
                     </button>
                   ))}
                 </div>
@@ -258,7 +258,7 @@ export default function ContentComposer({
                 className="ag-btn ag-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-[13.5px] font-medium disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                {busy ? 'Scribe is thinking…' : 'Create'}
+                {busy ? 'Lyra is thinking…' : 'Create'}
               </button>
             </div>
           </motion.div>

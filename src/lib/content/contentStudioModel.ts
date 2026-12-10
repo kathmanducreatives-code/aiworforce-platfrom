@@ -201,8 +201,8 @@ export function reviewFlagsOf(item: StudioItem): string[] {
 }
 
 export const REVIEW_FLAG_TEXT: Record<string, string> = {
-  claims_someone_elses_news: "Scribe wrote this as if their news were ours. Regenerate, or fix the wording before approving.",
-  plan_unusable: "Scribe's plan came back incomplete, so only the text was kept. Regenerate to get the full structure.",
+  claims_someone_elses_news: "Lyra wrote this as if their news were ours. Regenerate, or fix the wording before approving.",
+  plan_unusable: "Lyra's plan came back incomplete, so only the text was kept. Regenerate to get the full structure.",
 };
 
 /** The formats a draft can be switched to — a reply stays a reply. */
@@ -226,8 +226,8 @@ export const STATUS_LABEL: Record<string, string> = {
 /** What each version says produced it. */
 export const GENERATION_LABEL: Record<string, string> = {
   manual_edit: "Edited by you",
-  scribe_generation: "Written by Scribe",
-  scribe_regeneration: "Rewritten by Scribe",
+  scribe_generation: "Written by Lyra",
+  scribe_regeneration: "Rewritten by Lyra",
 };
 
 /**
@@ -246,11 +246,11 @@ export function studioActions(i: {
   return {
     save: { enabled: !i.busy && (i.dirtyBody || i.dirtyBrief), reason: null as string | null },
     writeText: {
-      label: hasCopy ? "Regenerate text" : "Draft with Scribe",
+      label: hasCopy ? "Regenerate text" : "Draft with Lyra",
       enabled: !i.busy && !i.dirtyBody && !i.dirtyBrief && !archived,
       reason: i.dirtyBody
         ? "Save or discard your edit first — regenerating would replace it."
-        : i.dirtyBrief ? "Save the brief first — Scribe writes from the saved brief." : null,
+        : i.dirtyBrief ? "Save the brief first — Lyra writes from the saved brief." : null,
     },
     image: {
       label: i.assetCount > 0 ? "Regenerate image" : "Generate image",

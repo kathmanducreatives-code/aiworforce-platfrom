@@ -115,5 +115,5 @@ export function buildTurnIntoCommand(
   opts: { title: string; sourceUrl?: string | null },
 ): string {
   const src = opts.sourceUrl ? ` Source: ${opts.sourceUrl}` : "";
-  return `Scribe, turn signal "${opts.title}" into a ${kind} — draft only.${src}`;
+  return `Turn signal "${opts.title}" into a ${kind} — draft only.${src}`;
 }

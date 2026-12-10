@@ -257,5 +257,5 @@ Deno.test("PART 11 regression: the account-only request keeps its own shape", ()
   assertFalse(blob.includes("contact_ready_lead"), "claimed a CONTACT-ready quota");
 
   // Account-only Workbench copy keeps the legacy provider-centric plan.
-  assertEquals(executionStages(r.workflowKind)[0].label, "Scout sources signals through Apify");
+  assertEquals(executionStages(r.workflowKind)[0].label, "Atlas sources signals through Apify");
 });

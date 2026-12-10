@@ -94,7 +94,7 @@ export default function EditRadarDrawer({ open, onOpenChange, workspaceId, brain
         <SheetHeader>
           <SheetTitle className="text-[#F0F6FC]">Edit Radar</SheetTitle>
           <SheetDescription className="text-neutral-400 text-[12px]">
-            Tell Scout what to watch. Stored in your Company Brain.
+            Tell Lisa what to watch. Stored in your Company Brain.
           </SheetDescription>
         </SheetHeader>
         <div className="mt-4 space-y-4">

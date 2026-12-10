@@ -106,7 +106,7 @@ export default function ClarificationCard({
           <HelpCircle className="h-3.5 w-3.5 text-emerald-300" />
         </span>
         <div className="text-[10px] uppercase tracking-widest text-emerald-300/90 font-semibold">
-          Pilot needs one decision
+          Orion needs one decision
         </div>
       </div>
       {question && (
@@ -138,7 +138,7 @@ export default function ClarificationCard({
             sub={agencyAction.tool_name ? preview(agencyAction) : 'No dedicated sourcing yet'}
             reply="agencies"
             disabled={!agencyAction.tool_name}
-            disabledHint="Dedicated agency sourcing isn't configured — Pilot will offer a workaround."
+            disabledHint="Dedicated agency sourcing isn't configured — Orion will offer a workaround."
             conversationId={conversationId}
           />
         )}

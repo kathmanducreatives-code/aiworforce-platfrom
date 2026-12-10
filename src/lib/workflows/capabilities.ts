@@ -389,7 +389,7 @@ export const WORKFLOW_CAPABILITIES: WorkflowCapability[] = [
   {
     id: 'onboarding_update',
     name: 'Onboarding update',
-    description: 'Continue onboarding to give Pilot more context.',
+    description: 'Continue onboarding to give Orion more context.',
     example_prompts: ['Help me finish setup'],
     required_context: [],
     optional_context: [],
@@ -443,8 +443,8 @@ export const WORKFLOW_CAPABILITIES: WorkflowCapability[] = [
   {
     id: 'general_qa',
     name: 'General Q&A',
-    description: 'Pilot answers conversationally from registry + context.',
-    example_prompts: ['What can you do?', 'How does this work?', 'What does Scout do?'],
+    description: 'Orion answers conversationally from registry + context.',
+    example_prompts: ['What can you do?', 'How does this work?', 'What does Atlas do?'],
     required_context: [],
     optional_context: [],
     agents: ['pilot'],

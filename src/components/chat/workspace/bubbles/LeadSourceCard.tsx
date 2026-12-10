@@ -102,7 +102,7 @@ function Brief({ option, onBack, conversationId }: { option: LeadSourceOption; o
   if (sent) {
     return (
       <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
-        Brief sent to Scout ({option.title}) — results will save to the Signal Feed. Nothing will be sent.
+        Brief sent to Atlas ({option.title}) — results will save to the Signal Feed. Nothing will be sent.
       </div>
     );
   }
@@ -169,7 +169,7 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
       </div>
       <p className="text-[13.5px] text-[var(--ag-fg-2)] leading-relaxed mb-4 break-words">{payload.subtitle}</p>
       {payload.brain_missing && (
-        <p className="text-[12.5px] text-amber-300/85 mb-3 break-words">Completing your Company Brain lets Scout prefill these and rank results to your ICP.</p>
+        <p className="text-[12.5px] text-amber-300/85 mb-3 break-words">Completing your Company Brain lets Atlas prefill these and rank results to your ICP.</p>
       )}
       <div className="grid gap-2.5" style={{ gridTemplateColumns: twoCol ? 'repeat(2, minmax(0,1fr))' : '1fr' }}>
         {payload.sources.map((s) => {

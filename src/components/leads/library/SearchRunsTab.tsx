@@ -36,7 +36,7 @@ export function SearchRunsTab({ rows, onOpenRun }: { rows: LeadRow[]; onOpenRun:
       <div className="rounded-xl border border-dashed border-border/60 bg-card/30 p-10 text-center">
         <div className="text-sm text-foreground">No search runs recorded</div>
         <p className="mt-1 text-xs text-muted-foreground">
-          Search runs will appear here once Scout or a workflow discovers new accounts.
+          Search runs will appear here once Atlas or a workflow discovers new accounts.
         </p>
       </div>
     );

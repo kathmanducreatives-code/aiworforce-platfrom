@@ -906,16 +906,16 @@ function LeadActionOutcomeCard({ outcome, onClose }: { outcome: { kind: LeadActi
 function getActionDescription(action: LeadResultPanelAction, rows: number): string {
   switch (action) {
     case 'find_contacts':
-      return `Scout will search decision-makers for ${rows} account rows.`;
+      return `Atlas will search decision-makers for ${rows} account rows.`;
     case 'research_company':
     case 'enrich':
-      return `Hawk will enrich company context for ${rows} account ${rows === 1 ? 'row' : 'rows'}.`;
+      return `Atlas will enrich company context for ${rows} account ${rows === 1 ? 'row' : 'rows'}.`;
     case 'draft_outreach':
-      return `Penn will draft outreach sequences for ${rows} account ${rows === 1 ? 'row' : 'rows'}.`;
+      return `Lyra will draft outreach sequences for ${rows} account ${rows === 1 ? 'row' : 'rows'}.`;
     case 'enrich_and_draft':
-      return `Hawk and Penn will enrich and draft outreach for ${rows} account ${rows === 1 ? 'row' : 'rows'}.`;
+      return `Atlas and Lyra will enrich and draft outreach for ${rows} account ${rows === 1 ? 'row' : 'rows'}.`;
     case 'rank':
-      return `Aria will rank ${rows} account ${rows === 1 ? 'row' : 'rows'} against your ICP.`;
+      return `Atlas will rank ${rows} account ${rows === 1 ? 'row' : 'rows'} against your ICP.`;
     default:
       return `${action.replace(/_/g, ' ')} will run for ${rows} account ${rows === 1 ? 'row' : 'rows'}.`;
   }

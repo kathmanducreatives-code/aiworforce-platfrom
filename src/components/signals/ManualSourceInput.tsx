@@ -64,7 +64,7 @@ export default function ManualSourceInput({ firecrawlState }: ManualSourceInputP
           <h2 className="text-lg font-semibold text-[#F0F6FC]">Analyze a source manually</h2>
           <p className="text-[14px] text-neutral-400 mt-0.5 max-w-2xl">
             Paste a company website, job page, LinkedIn post URL, competitor page, or text snippet.
-            Scout will analyze it and save it as a signal only if source proof exists.
+            Lisa will analyze it and save it as a signal only if source proof exists.
           </p>
         </div>
         <div className="flex items-center gap-2 text-[12px] text-neutral-400">

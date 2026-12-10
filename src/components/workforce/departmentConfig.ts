@@ -38,7 +38,7 @@ export interface DeptConfig {
 
 export const DEPT_CONFIG: Record<AgentId, DeptConfig> = {
   pilot: {
-    title: 'Pilot Department',
+    title: 'Orion · Executive Intelligence',
     subtitle: 'Briefing, approvals and workforce command.',
     ringHex: '#10b981',
     glowRgba: 'rgba(16,185,129,0.35)',
