@@ -80,7 +80,7 @@ const ACTION_COMMAND: Record<LeadResultPanelAction, (n: number) => string> = {
   save_to_signal_feed: () => `Save these leads to the Signal Feed for later review.`,
   find_contacts: (n) => `Find decision-makers for the selected ${n} ${n === 1 ? 'account' : 'accounts'}.`,
   find_contact_details: (n) => `Find contact details for the selected ${n} ${n === 1 ? 'person' : 'people'}.`,
-  research_company: (n) => `Research company context for the selected ${n} ${n === 1 ? 'account' : 'accounts'} using Hawk + Firecrawl.`,
+  research_company: (n) => `Research company context for the selected ${n} ${n === 1 ? 'account' : 'accounts'} using Firecrawl.`,
 };
 
 export interface ResultActionDetail {

@@ -92,10 +92,10 @@ export async function pilotChat(input: PilotChatInput): Promise<PilotChatResult>
     } catch (parseError) {
       if (parseError instanceof Error && parseError.message !== error.message) throw parseError;
     }
-    throw new Error(error.message || 'Pilot chat failed to respond.');
+    throw new Error(error.message || 'Orion chat failed to respond.');
   }
   if (!data || typeof (data as { conversation_id?: unknown }).conversation_id !== 'string') {
-    throw new Error('Pilot chat returned an invalid response.');
+    throw new Error('Orion chat returned an invalid response.');
   }
   return data as PilotChatResult;
 }

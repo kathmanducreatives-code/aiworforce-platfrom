@@ -20,7 +20,7 @@ export default function LoadMoreConfirmDialog({ open, onOpenChange, onConfirm, e
             <Sparkles className="h-4 w-4 text-emerald-300" /> Load 10 more signals?
           </DialogTitle>
           <DialogDescription className="text-neutral-400">
-            Scout will scan additional sources based on your radar settings.
+            Lisa will scan additional sources based on your radar settings.
           </DialogDescription>
         </DialogHeader>
         <div className="rounded-md border border-white/[0.08] bg-white/[0.02] p-3 text-[12px] text-neutral-300 space-y-1">

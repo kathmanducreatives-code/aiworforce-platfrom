@@ -132,7 +132,7 @@ export default function GuideCard({
       <div className="relative px-5 pt-5 pb-2.5 flex items-center gap-3">
         <div className="relative h-9 w-9 rounded-full overflow-hidden ring-1 ring-emerald-500/40 bg-emerald-500/10 shrink-0">
           {PILOT_PROFILE.image ? (
-            <img src={PILOT_PROFILE.image} alt="Pilot" className="h-full w-full object-cover" />
+            <img src={PILOT_PROFILE.image} alt={PILOT_PROFILE.name} className="h-full w-full object-cover" />
           ) : (
             <div className="h-full w-full flex items-center justify-center text-emerald-300 font-semibold text-sm">P</div>
           )}
@@ -140,7 +140,7 @@ export default function GuideCard({
         </div>
         <div className="flex-1 min-w-0">
           <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-emerald-300/80 flex items-center gap-1">
-            <Sparkles className="h-3 w-3" /> Pilot · Guide
+            <Sparkles className="h-3 w-3" /> Orion · Guide
           </div>
           <div className="text-[11.5px] text-neutral-400 mt-0.5 tabular-nums">{index + 1} of {total}</div>
         </div>

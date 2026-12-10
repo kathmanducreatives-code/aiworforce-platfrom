@@ -55,9 +55,9 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
           <Radar className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold text-[#F0F6FC]">Ask Scout what to watch</h2>
+          <h2 className="text-lg font-semibold text-[#F0F6FC]">Ask Lisa what to watch</h2>
           <p className="text-[14px] text-neutral-400 mt-0.5">
-            Describe what Scout should scan — a role, a topic, a competitor, or a workflow trend.
+            Describe what Lisa should scan — a role, a topic, a competitor, or a workflow trend.
           </p>
         </div>
       </div>
@@ -96,7 +96,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
             <div>
               <div className="text-[14px] font-semibold text-[#F0F6FC]">Confirm scan</div>
               <div className="text-[13px] text-neutral-400">
-                Nothing will be sent, DM'd, commented, or posted. Scout only reads and saves signals.
+                Nothing will be sent, DM'd, commented, or posted. Lisa only reads and saves signals.
               </div>
             </div>
           </div>
@@ -131,7 +131,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
           {blockedProviders.length > 0 && (
             <div className="text-[12px] text-amber-200/80">
               {blockedProviders.length} provider{blockedProviders.length > 1 ? "s" : ""} not ready:{" "}
-              {blockedProviders.map((p) => p.label).join(", ")}. Scout will skip those categories.
+              {blockedProviders.map((p) => p.label).join(", ")}. Lisa will skip those categories.
             </div>
           )}
 

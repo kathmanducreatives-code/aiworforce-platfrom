@@ -19,7 +19,7 @@ export default function TrustSummary({ totalRaw, verified, needsVerification, la
       <div className="rounded-xl border border-red-500/20 bg-red-500/[0.04] p-4 flex items-start gap-3">
         <div className="p-2 rounded-lg bg-red-500/10 text-red-300"><AlertTriangle className="h-4 w-4" /></div>
         <div className="text-[14px] text-neutral-200">
-          <div className="font-semibold text-[#F0F6FC]">Scout could not run this source</div>
+          <div className="font-semibold text-[#F0F6FC]">Lisa could not run this source</div>
           <div className="text-neutral-400 text-[13px] mt-0.5">
             No providers were ready. No credits were used.
           </div>
@@ -40,7 +40,7 @@ export default function TrustSummary({ totalRaw, verified, needsVerification, la
         <div className="text-[14px] text-neutral-200 min-w-0">
           <div className="font-semibold text-[#F0F6FC]">Last scan summary</div>
           <div className="text-neutral-300 text-[13px] mt-0.5">
-            Scout reviewed <span className="text-[#F0F6FC] font-medium">{found}</span> raw results ·{" "}
+            Lisa reviewed <span className="text-[#F0F6FC] font-medium">{found}</span> raw results ·{" "}
             <span className="text-emerald-300 font-medium">{accepted} accepted</span> ·{" "}
             <span className="text-neutral-400">{rejected} rejected</span>.
           </div>
@@ -59,7 +59,7 @@ export default function TrustSummary({ totalRaw, verified, needsVerification, la
       <div className="text-[14px] text-neutral-200 min-w-0">
         <div className="font-semibold text-[#F0F6FC]">Last scan summary</div>
         <div className="text-neutral-300 text-[13px] mt-0.5">
-          Scout reviewed <span className="text-[#F0F6FC] font-medium">{totalRaw}</span> raw signals ·{" "}
+          Lisa reviewed <span className="text-[#F0F6FC] font-medium">{totalRaw}</span> raw signals ·{" "}
           <span className="text-emerald-300 font-medium">{verified} verified</span> ·{" "}
           <span className="text-amber-300">{needsVerification} need verification</span>.
         </div>

@@ -188,7 +188,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'depth', label: 'Depth', type: 'select', defaultValue: 'standard',
         options: [{ value: 'standard', label: 'Standard' }, { value: 'detailed', label: 'Detailed' }] },
     ],
-    buildPrompt: (v) => `Aria, re-rank my current Workbench accounts by ICP fit (${v.depth}).`,
+    buildPrompt: (v) => `Re-rank my current Workbench accounts by ICP fit (${v.depth}).`,
     buildMetadata: (v) => ({ workflow_id: 'rank_accounts', workflow_inputs: v }),
   },
   {
@@ -229,7 +229,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'depth', label: 'Depth', type: 'select', defaultValue: 'short',
         options: [{ value: 'short', label: 'Short' }, { value: 'detailed', label: 'Detailed' }] },
     ],
-    buildPrompt: (v) => `Hawk, enrich my current Workbench accounts. Pages: ${v.pages}. Depth: ${v.depth}.`,
+    buildPrompt: (v) => `Enrich my current Workbench accounts. Pages: ${v.pages}. Depth: ${v.depth}.`,
     buildMetadata: (v) => ({ workflow_id: 'enrich_companies', workflow_inputs: v }),
   },
   {
@@ -254,7 +254,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
           { value: 'news', label: 'Recent news' },
         ] },
     ],
-    buildPrompt: (v) => `Hawk, research ${v.domain}. Focus: ${v.focus}.`,
+    buildPrompt: (v) => `Research ${v.domain}. Focus: ${v.focus}.`,
     buildMetadata: (v) => ({ workflow_id: 'research_company', workflow_inputs: v }),
   },
   {
@@ -276,7 +276,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'depth', label: 'Depth', type: 'select', defaultValue: 'quick',
         options: [{ value: 'quick', label: 'Quick' }, { value: 'detailed', label: 'Detailed' }] },
     ],
-    buildPrompt: (v) => `Audit ${v.url} for ${v.type}. Depth: ${v.depth}. Hawk researches, Aria scores issues, Scribe writes recommendations.`,
+    buildPrompt: (v) => `Audit ${v.url} for ${v.type}. Depth: ${v.depth}. Research it, score the issues, and write recommendations.`,
     buildMetadata: (v) => ({ workflow_id: 'website_audit', workflow_inputs: v }),
   },
   {
@@ -294,7 +294,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     fields: [
       { id: 'domain', label: 'Competitor website', type: 'text', required: true, placeholder: 'competitor.com' },
     ],
-    buildPrompt: (v) => `Hawk, build a competitor snapshot for ${v.domain}.`,
+    buildPrompt: (v) => `Build a competitor snapshot for ${v.domain}.`,
     buildMetadata: (v) => ({ workflow_id: 'competitor_snapshot', workflow_inputs: v }),
   },
   {
@@ -320,7 +320,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     id: 'draft_outreach',
     title: 'Draft personalized outreach',
     category: 'outreach',
-    description: 'Mira writes approval-ready personalized drafts. Nothing is sent automatically.',
+    description: 'Lyra writes approval-ready personalized drafts. Nothing is sent automatically.',
     primaryAgent: 'penn',
     agents: ['penn'],
     outputType: 'draft_list',
@@ -346,14 +346,14 @@ export const WORKFLOWS: WorkflowDefinition[] = [
         options: [{ value: 'book demo', label: 'Book demo' }, { value: 'start conversation', label: 'Start conversation' }] },
     ],
     buildPrompt: (v) =>
-      `Penn, draft ${v.channel} outreach for ${v.source === 'workbench' ? 'my current contacts' : 'my selected list'}. Tone: ${v.tone}. Goal: ${v.goal}. Draft only — do not send.`,
+      `Draft ${v.channel} outreach for ${v.source === 'workbench' ? 'my current contacts' : 'my selected list'}. Tone: ${v.tone}. Goal: ${v.goal}. Draft only — do not send.`,
     buildMetadata: (v) => ({ workflow_id: 'draft_outreach', workflow_inputs: v, draft_only: true }),
   },
   {
     id: 'cold_call_openers',
     title: 'Generate cold-call openers',
     category: 'outreach',
-    description: 'Mira writes 3 cold-call openers per contact, ready for review.',
+    description: 'Lyra writes 3 cold-call openers per contact, ready for review.',
     primaryAgent: 'penn',
     agents: ['penn'],
     outputType: 'draft_list',
@@ -364,14 +364,14 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'tone', label: 'Tone', type: 'select', defaultValue: 'direct',
         options: ['direct', 'warm', 'founder-led'].map((v) => ({ value: v, label: v })) },
     ],
-    buildPrompt: (v) => `Penn, generate cold-call openers for my current contacts. Tone: ${v.tone}.`,
+    buildPrompt: (v) => `Generate cold-call openers for my current contacts. Tone: ${v.tone}.`,
     buildMetadata: (v) => ({ workflow_id: 'cold_call_openers', workflow_inputs: v, draft_only: true }),
   },
   {
     id: 'followup_messages',
     title: 'Create follow-up messages',
     category: 'outreach',
-    description: 'Mira writes step-2 / step-3 follow-ups based on the original draft.',
+    description: 'Lyra writes step-2 / step-3 follow-ups based on the original draft.',
     primaryAgent: 'penn',
     agents: ['penn'],
     outputType: 'draft_list',
@@ -382,14 +382,14 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'step', label: 'Follow-up step', type: 'select', defaultValue: '2',
         options: [{ value: '2', label: 'Step 2' }, { value: '3', label: 'Step 3' }] },
     ],
-    buildPrompt: (v) => `Penn, write follow-up step ${v.step} messages for my current sequence.`,
+    buildPrompt: (v) => `Write follow-up step ${v.step} messages for my current sequence.`,
     buildMetadata: (v) => ({ workflow_id: 'followup_messages', workflow_inputs: v, draft_only: true }),
   },
   {
     id: 'objection_handling',
     title: 'Build objection-handling notes',
     category: 'outreach',
-    description: 'Mira writes short objection-handling notes for the rep to use live.',
+    description: 'Lyra writes short objection-handling notes for the rep to use live.',
     primaryAgent: 'penn',
     agents: ['penn'],
     outputType: 'draft_list',
@@ -397,7 +397,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     status: 'coming_soon',
     safety: 'Internal notes only.',
     fields: [],
-    buildPrompt: () => `Penn, build objection-handling notes for our offer.`,
+    buildPrompt: () => `Build objection-handling notes for our offer.`,
   },
 
   // ─────────── Content ───────────
@@ -420,7 +420,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'length', label: 'Length', type: 'select', defaultValue: 'short',
         options: [{ value: 'short', label: 'Short' }, { value: 'medium', label: 'Medium' }] },
     ],
-    buildPrompt: (v) => `Scribe, write a ${v.length} LinkedIn post in ${v.style} style${v.topic ? ` about ${v.topic}` : ' from my current Workbench signals'}.`,
+    buildPrompt: (v) => `Write a ${v.length} LinkedIn post in ${v.style} style${v.topic ? ` about ${v.topic}` : ' from my current Workbench signals'}.`,
     buildMetadata: (v) => ({ workflow_id: 'linkedin_post_from_signals', workflow_inputs: v }),
   },
   {
@@ -437,7 +437,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     fields: [
       { id: 'angle', label: 'Angle', type: 'text', placeholder: 'Founder-led GTM, AI agents…' },
     ],
-    buildPrompt: (v) => `Scribe, generate 10 content ideas${v.angle ? ` around ${v.angle}` : ''}.`,
+    buildPrompt: (v) => `Generate 10 content ideas${v.angle ? ` around ${v.angle}` : ''}.`,
     buildMetadata: (v) => ({ workflow_id: 'content_ideas', workflow_inputs: v }),
   },
   {
@@ -455,7 +455,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
       { id: 'tone', label: 'Tone', type: 'select', defaultValue: 'transparent',
         options: ['transparent', 'celebratory', 'analytical'].map((v) => ({ value: v, label: v })) },
     ],
-    buildPrompt: (v) => `Scribe, write this week's founder update in a ${v.tone} tone.`,
+    buildPrompt: (v) => `Write this week's founder update in a ${v.tone} tone.`,
     buildMetadata: (v) => ({ workflow_id: 'founder_weekly_update', workflow_inputs: v }),
   },
   {
@@ -472,7 +472,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     fields: [
       { id: 'competitor', label: 'Competitor', type: 'text', placeholder: 'competitor.com' },
     ],
-    buildPrompt: (v) => `Hawk surfaces recent moves by ${v.competitor || 'tracked competitors'}, Scribe turns them into a positioning post.`,
+    buildPrompt: (v) => `Surface recent moves by ${v.competitor || 'tracked competitors'} and turn them into a positioning post.`,
     buildMetadata: (v) => ({ workflow_id: 'competitor_signal_post', workflow_inputs: v }),
   },
 
@@ -492,7 +492,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     fields: [
       { id: 'post_url', label: 'Post URL', type: 'text', required: true, placeholder: 'https://www.linkedin.com/posts/…' },
     ],
-    buildPrompt: (v) => `Hawk, surface engaged commenters on ${v.post_url}.`,
+    buildPrompt: (v) => `Surface engaged commenters on ${v.post_url}.`,
     buildMetadata: (v) => ({ workflow_id: 'competitor_engagement', workflow_inputs: v }),
   },
   {
@@ -510,7 +510,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     fields: [
       { id: 'domain', label: 'Competitor website', type: 'text', required: true, placeholder: 'competitor.com' },
     ],
-    buildPrompt: (v) => `Hawk, analyze ${v.domain} for positioning and ICP cues. Aria prioritizes findings.`,
+    buildPrompt: (v) => `Analyze ${v.domain} for positioning and ICP cues, then prioritize the findings.`,
     buildMetadata: (v) => ({ workflow_id: 'competitor_website_analysis', workflow_inputs: v }),
   },
   {
@@ -525,7 +525,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     status: 'coming_soon',
     safety: 'Read-only.',
     fields: [],
-    buildPrompt: () => `Hawk, summarize recent competitor pricing and messaging changes.`,
+    buildPrompt: () => `Summarize recent competitor pricing and messaging changes.`,
   },
   {
     id: 'comparison_angle',
@@ -550,7 +550,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     id: 'daily_workforce_briefing',
     title: 'Daily workforce briefing',
     category: 'operations',
-    description: 'Pilot summarizes what your AI workforce found, drafted, blocked, and needs approval on.',
+    description: 'Orion summarizes what your AI workforce found, drafted, blocked, and needs approval on.',
     primaryAgent: 'pilot',
     agents: ['pilot'],
     outputType: 'briefing',
@@ -566,14 +566,14 @@ export const WORKFLOWS: WorkflowDefinition[] = [
           { value: 'this week', label: 'This week' },
         ] },
     ],
-    buildPrompt: (v) => `Pilot, give me the workforce briefing for ${v.range}. Include signals, drafts, approvals, and recent workflow runs.`,
+    buildPrompt: (v) => `Give me the workforce briefing for ${v.range}. Include signals, drafts, approvals, and recent workflow runs.`,
     buildMetadata: (v) => ({ workflow_id: 'daily_workforce_briefing', workflow_inputs: v }),
   },
   {
     id: 'review_approvals',
     title: 'Review approvals',
     category: 'operations',
-    description: 'Pilot lists items awaiting your approval and recommends next actions.',
+    description: 'Orion lists items awaiting your approval and recommends next actions.',
     primaryAgent: 'pilot',
     agents: ['pilot'],
     outputType: 'briefing',
@@ -581,7 +581,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     status: 'ready',
     safety: 'Read-only.',
     fields: [],
-    buildPrompt: () => `Pilot, list everything currently awaiting my approval and recommend next actions.`,
+    buildPrompt: () => `List everything currently awaiting my approval and recommend next actions.`,
     buildMetadata: () => ({ workflow_id: 'review_approvals' }),
   },
   {
@@ -596,7 +596,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     status: 'ready',
     safety: 'Read-only.',
     fields: [],
-    buildPrompt: () => `Pilot, summarize all pending and blocked work across the workforce.`,
+    buildPrompt: () => `Summarize all pending and blocked work across the workforce.`,
     buildMetadata: () => ({ workflow_id: 'summarize_pending_work' }),
   },
   {
@@ -611,7 +611,7 @@ export const WORKFLOWS: WorkflowDefinition[] = [
     status: 'ready',
     safety: 'Internal report. Nothing sent.',
     fields: [],
-    buildPrompt: () => `Scribe, write this week's workforce performance report.`,
+    buildPrompt: () => `Write this week's workforce performance report.`,
     buildMetadata: () => ({ workflow_id: 'weekly_report' }),
   },
 ];

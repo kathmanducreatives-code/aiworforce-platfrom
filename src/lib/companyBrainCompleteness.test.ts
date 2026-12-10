@@ -8,16 +8,16 @@ import {
   BRAIN_POWERS, AGENT_ROSTER,
 } from "./companyBrainCompleteness.ts";
 
-/** Agents that do NOT exist in this product — onboarding must never name them. */
-const INVENTED_AGENTS = ["Lyra", "Atlas", "Mira", "Orion"];
+/** Legacy backend slugs and hidden aliases — public copy must never name them (Workforce V2). */
+const INVENTED_AGENTS = ["Pilot", "Scout", "Aria", "Hawk", "Penn", "Scribe", "Mira"];
 
 Deno.test("1. BRAIN_POWERS names only agents that exist in the backend roster", () => {
   const copy = BRAIN_POWERS.map((p) => `${p.label} ${p.blurb}`).join(" ");
   for (const fake of INVENTED_AGENTS) {
     assert(!new RegExp(`\\b${fake}\\b`, "i").test(copy), `onboarding must not claim agent "${fake}" exists`);
   }
-  // The real roster, per agentorySystemPrompt.ts
-  assertEquals([...AGENT_ROSTER], ["Pilot", "Scout", "Aria", "Hawk", "Scribe"]);
+  // The public roster, per supabase/functions/_shared/departments.ts
+  assertEquals([...AGENT_ROSTER], ["Orion", "Atlas", "Lisa", "Lyra"]);
   const agentsBlurb = BRAIN_POWERS.find((p) => p.key === "agents")!.blurb;
   for (const real of AGENT_ROSTER) {
     assert(agentsBlurb.includes(real), `agents blurb should mention ${real}`);

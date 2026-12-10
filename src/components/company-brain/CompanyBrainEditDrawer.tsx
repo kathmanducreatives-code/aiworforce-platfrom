@@ -62,9 +62,9 @@ const TITLES: Record<SectionKey, {
   icon: ComponentType<{ className?: string }>;
 }> = {
   company:       { eyebrow: 'COMPANY BRAIN', title: 'Edit Company Understanding', short: 'Company',        description: 'What Agentory tells other agents about your company.', influences: 'Grounds every agent in what you do and who you sell to.', icon: Brain },
-  targeting:     { eyebrow: 'COMPANY BRAIN', title: 'Edit ICP & Targeting',       short: 'Target Market', description: 'Define which accounts Agentory should research, prioritize, and prepare outreach for.', influences: 'Scout filters, Aria ranks, Outreach positions — all use this.', icon: Crosshair },
+  targeting:     { eyebrow: 'COMPANY BRAIN', title: 'Edit ICP & Targeting',       short: 'Target Market', description: 'Define which accounts Agentory should research, prioritize, and prepare outreach for.', influences: 'Atlas sourcing and ranking, and Lyra’s outreach positioning, all use this.', icon: Crosshair },
   buyers:        { eyebrow: 'COMPANY BRAIN', title: 'Edit Buyer Profile',         short: 'Buyer Profile', description: 'The roles you sell to and the pains you solve.', influences: 'Focuses outreach on the right decision-makers.', icon: Users },
-  signals:       { eyebrow: 'COMPANY BRAIN', title: 'Edit Buying Signals',        short: 'Buying Moments',description: 'What Scout Radar should watch for.', influences: 'Decides which timing signals are worth surfacing.', icon: Radar },
+  signals:       { eyebrow: 'COMPANY BRAIN', title: 'Edit Buying Signals',        short: 'Buying Moments',description: 'What Signal Radar should watch for.', influences: 'Decides which timing signals are worth surfacing.', icon: Radar },
   disqualifiers: { eyebrow: 'COMPANY BRAIN', title: 'Edit Qualification',         short: 'Qualification', description: 'Who and what to never target.', influences: 'Stops bad-fit leads and banned claims before anything sends.', icon: ShieldAlert },
   messaging:     { eyebrow: 'COMPANY BRAIN', title: 'Edit Messaging & Positioning', short: 'Messaging Fit', description: 'How Agentory should sound on your behalf.', influences: 'Shapes outreach drafts, content, and brand voice.', icon: Megaphone },
 };

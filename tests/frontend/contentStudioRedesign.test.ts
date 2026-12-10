@@ -91,9 +91,9 @@ Deno.test("a revision keeps the brief — and therefore who is writing and whose
 Deno.test("history says what produced each version, including what was asked", () => {
   assertEquals(versionLabel({ generation_source: "manual_edit" }), "Edited by you");
   assertEquals(versionLabel({ generation_source: "scribe_regeneration", prompt_context: { revision: SCRIBE_ACTIONS[1].revision } }),
-    "Rewritten by Scribe · Make more concise");
+    "Rewritten by Lyra · Make more concise");
   assertEquals(versionLabel({ generation_source: "scribe_regeneration", prompt_context: { revision: "open with the customer's pain" } }),
-    "Rewritten by Scribe · “open with the customer's pain”");
+    "Rewritten by Lyra · “open with the customer's pain”");
 });
 
 Deno.test("a source card shows the decision, and puts agent plumbing behind Why this?", () => {
@@ -111,7 +111,7 @@ Deno.test("a source card shows the decision, and puts agent plumbing behind Why 
 
 // ══════════ 3. one Content employee, no model calls from the UI ═════════════
 
-Deno.test("the Content page presents ONE Content employee: Scribe, Content Strategist", async () => {
+Deno.test("the Content page presents ONE Content employee: Lyra, Content & Marketing", async () => {
   const files = ["src/pages/Content.tsx", "src/components/content/ScribePanel.tsx",
     "src/components/content/ContentStudioEditor.tsx", "src/components/content/ContentSourcesPanel.tsx",
     "src/components/content/SourcePreview.tsx"];
@@ -120,7 +120,7 @@ Deno.test("the Content page presents ONE Content employee: Scribe, Content Strat
   }
   const panel = await read("src/components/content/ScribePanel.tsx");
   // The identity renders through the shared department AgentStatus.
-  assert(panel.includes('name="Scribe"') && panel.includes('role="Content Strategist"'));
+  assert(panel.includes('name="Lyra"') && panel.includes('role="Content & Marketing"') && !/\bScribe\b/.test(code(panel)));
 });
 
 Deno.test("no provider, model or key reaches the Content UI — every generation goes through the service", async () => {

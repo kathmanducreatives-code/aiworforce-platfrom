@@ -42,7 +42,7 @@ export default function RadarBrief({
           <div className="min-w-0">
             <div className="text-[17px] font-semibold text-[#F0F6FC]">No verified signals yet</div>
             <p className="text-[14px] text-neutral-400 mt-1 max-w-xl">
-              Scout hasn't confirmed market signals for your ICP yet. Run a radar scan to surface hiring,
+              Lisa hasn't confirmed market signals for your ICP yet. Run a radar scan to surface hiring,
               funding, competitor and workflow signals with source proof.
             </p>
             {brief.missingSources.length > 0 && (

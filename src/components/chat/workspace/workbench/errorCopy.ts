@@ -43,13 +43,13 @@ const MAP: Record<string, FriendlyError> = {
   },
   rate_limited: {
     title: 'Rate limit hit',
-    body: 'The provider temporarily blocked the request. Wait a moment and retry, or ask Pilot for an alternative path.',
+    body: 'The provider temporarily blocked the request. Wait a moment and retry, or ask Orion for an alternative path.',
     errorType: 'Rate limited',
     recovery: ['retry', 'ask_alternative'],
   },
   timeout: {
     title: 'Tool timed out',
-    body: 'The run exceeded the allowed time. Retry, or ask Pilot to try a narrower request.',
+    body: 'The run exceeded the allowed time. Retry, or ask Orion to try a narrower request.',
     errorType: 'Timeout',
     recovery: ['retry', 'ask_alternative'],
   },
@@ -78,8 +78,8 @@ export function friendlyError(code: string | null | undefined, fallbackTool?: st
   return {
     title: 'This step did not complete',
     body: code
-      ? 'The tool returned an error. Retry the run or ask Pilot for an alternative approach.'
-      : 'Agentory could not finish this step. Retry or ask Pilot for an alternative approach.',
+      ? 'The tool returned an error. Retry the run or ask Orion for an alternative approach.'
+      : 'Agentory could not finish this step. Retry or ask Orion for an alternative approach.',
     errorType: 'Tool error',
     recovery: ['retry', 'ask_alternative'],
   };

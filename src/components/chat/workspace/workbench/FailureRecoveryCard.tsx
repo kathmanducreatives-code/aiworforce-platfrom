@@ -25,27 +25,27 @@ export default function FailureRecoveryCard({ toolCall, task }: Props) {
   const actions: Array<{ key: string; label: string; icon: any; onClick: () => void }> = [];
   for (const r of info.recovery) {
     if (r === 'retry')
-      actions.push({ key: 'retry', label: 'Retry run', icon: RefreshCw, onClick: () => prefill('@Pilot retry the last step') });
+      actions.push({ key: 'retry', label: 'Retry run', icon: RefreshCw, onClick: () => prefill('Retry the last step') });
     if (r === 'reconnect')
       actions.push({
         key: 'reconnect',
         label: `Reconnect ${info.reconnectProvider ?? provider ?? 'tool'}`,
         icon: Plug,
-        onClick: () => prefill(`@Pilot help me reconnect ${info.reconnectProvider ?? provider ?? 'the tool'}`),
+        onClick: () => prefill(`Help me reconnect ${info.reconnectProvider ?? provider ?? 'the tool'}`),
       });
     if (r === 'switch_source')
       actions.push({
         key: 'switch',
         label: 'Switch sourcing method',
         icon: ArrowLeftRight,
-        onClick: () => prefill('@Pilot use an alternative sourcing method for this task'),
+        onClick: () => prefill('Use an alternative sourcing method for this task'),
       });
     if (r === 'ask_alternative')
       actions.push({
         key: 'alt',
-        label: 'Ask Pilot for alternative',
+        label: 'Ask Orion for an alternative',
         icon: Sparkles,
-        onClick: () => prefill('@Pilot suggest an alternative approach for this task'),
+        onClick: () => prefill('Suggest an alternative approach for this task'),
       });
   }
 

@@ -33,8 +33,8 @@ export const QUALIFIED_LEAD_STAGES: PlanStage[] = [
 
 /** The pre-existing account-opportunity copy. Unchanged on purpose. */
 export const ACCOUNT_OPPORTUNITY_STAGES: PlanStage[] = [
-  { id: 'source_signals', label: 'Scout sources signals through Apify', agent: 'scout' },
-  { id: 'rank_signals', label: 'Aria ranks signals', agent: 'aria' },
+  { id: 'source_signals', label: 'Atlas sources signals through Apify', agent: 'scout' },
+  { id: 'rank_signals', label: 'Atlas ranks signals', agent: 'aria' },
   { id: 'review_accounts', label: 'Review account opportunities in Workbench', agent: 'pilot' },
 ];
 

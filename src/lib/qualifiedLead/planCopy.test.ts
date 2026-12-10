@@ -47,10 +47,10 @@ Deno.test("PART 2 regression: the account-only workflow keeps its existing fast-
   assertEquals(executionStages(null), ACCOUNT_OPPORTUNITY_STAGES);
   assert(showsFastModeBadge("account_opportunity_sourcing"), "fast mode must still be available");
   assertEquals(executionModeBadge("account_opportunity_sourcing", "fast"), "fast");
-  // The original provider-centric lines are intentionally preserved here.
+  // The original provider-centric lines are preserved, under the public department name (Stage D).
   const text = ACCOUNT_OPPORTUNITY_STAGES.map((s) => s.label).join(" | ");
-  assert(text.includes("Scout sources signals through Apify"));
-  assert(text.includes("Aria ranks signals"));
+  assert(text.includes("Atlas sources signals through Apify"));
+  assert(text.includes("Atlas ranks signals"));
 });
 
 Deno.test("PART 2: running copy names the current stage", () => {

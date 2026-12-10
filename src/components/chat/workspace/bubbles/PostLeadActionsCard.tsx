@@ -79,7 +79,7 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
       <span className="inline-flex items-center gap-1.5 mr-1">
         <AgentAvatar slug="pilot" size="xs" />
-        <span className="text-[12px] text-[var(--ag-fg-2)]">Pilot</span>
+        <span className="text-[12px] text-[var(--ag-fg-2)]">Orion</span>
       </span>
       {(payload.plan_id || selectedOutput?.planId) && (
         <button

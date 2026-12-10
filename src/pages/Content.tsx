@@ -250,7 +250,7 @@ export default function Content() {
     });
     await reloadContentDrafts();
     // The draft exists either way; only the generation can fail.
-    return res.ok ? { ok: true } : { ok: false, error: res.error ?? 'Scribe could not write this draft' };
+    return res.ok ? { ok: true } : { ok: false, error: res.error ?? 'Lyra could not write this draft' };
   }, [workspaceId, createContentDraft, reloadContentDrafts, openInStudio, forYouSignals]);
 
   // SIGNAL -> CONTENT: Scribe decides what it becomes. A comment is only ever a
@@ -260,7 +260,7 @@ export default function Content() {
       surface: kind === 'comment' ? 'linkedin_comment' : 'linkedin_post',
       idea: '', signal: sg,
     });
-    if (!res.ok) toast.error(res.error ?? 'Scribe could not write this draft');
+    if (!res.ok) toast.error(res.error ?? 'Lyra could not write this draft');
   }, [startDraft]);
 
   // ── THE OPEN DRAFT ────────────────────────────────────────────────────
@@ -339,18 +339,18 @@ export default function Content() {
       const res = (studioItem.body ?? '').trim()
         ? await regenerateContentText(workspaceId, studioItem)
         : await draftContentText(workspaceId, studioItem);
-      if (!res.ok) throw new Error(res.error ?? 'Scribe could not write this draft');
+      if (!res.ok) throw new Error(res.error ?? 'Lyra could not write this draft');
       await refreshStudio();
     },
     // Scribe's decision, overridden by the user — a new version either way.
     onChangeFormat: async (format: ContentFormatKind | 'auto') => {
       const res = await changeContentFormat(workspaceId, studioItem, format);
-      if (!res.ok) throw new Error(res.error ?? 'Scribe could not remake this draft');
+      if (!res.ok) throw new Error(res.error ?? 'Lyra could not remake this draft');
       await refreshStudio();
     },
     onChangeAngle: async (angle: string) => {
       const res = await changeContentAngle(workspaceId, studioItem, angle);
-      if (!res.ok) throw new Error(res.error ?? 'Scribe could not rewrite this draft');
+      if (!res.ok) throw new Error(res.error ?? 'Lyra could not rewrite this draft');
       await refreshStudio();
     },
     onImage: async () => {
@@ -380,7 +380,7 @@ export default function Content() {
   const onRevise = useCallback(async (revision: string) => {
     if (!studioItem || !workspaceId) throw new Error('Open a draft first');
     const res = await reviseContentText(workspaceId, studioItem, revision);
-    if (!res.ok) throw new Error(res.error ?? 'Scribe could not revise this draft');
+    if (!res.ok) throw new Error(res.error ?? 'Lyra could not revise this draft');
     await refreshStudio();
   }, [studioItem, workspaceId, refreshStudio]);
 
@@ -410,7 +410,7 @@ export default function Content() {
           compact
           eyebrow="Growth · Content"
           title="Content"
-          description="Create and refine content with Scribe."
+          description="Create and refine content with Lyra."
           aside={
             <dl className={`hidden md:flex ${METRIC_STRIP}`}>
               <Stat label="Trends" value={stats.trends} />
@@ -429,7 +429,7 @@ export default function Content() {
 
       {/* ── small screens: one area at a time ──────────────────────────── */}
       <div className="flex shrink-0 gap-1 border-b border-white/[0.06] px-4 lg:hidden" role="tablist" aria-label="Content areas">
-        {([['sources', 'Sources', PanelLeft], ['studio', 'Studio', FileText], ['scribe', 'Scribe', Sparkles]] as const).map(([id, label, Icon]) => (
+        {([['sources', 'Sources', PanelLeft], ['studio', 'Studio', FileText], ['scribe', 'Lyra', Sparkles]] as const).map(([id, label, Icon]) => (
           <button key={id} role="tab" aria-selected={pane === id} onClick={() => setPane(id)}
             className="ag-tab-line inline-flex flex-1 items-center justify-center gap-1.5 py-2.5 text-[12.5px] font-medium">
             <Icon className="h-3.5 w-3.5" /> {label}
@@ -454,7 +454,7 @@ export default function Content() {
             selectedSignalId={selectedSignal?.id ?? null}
             onSelectSignal={(s) => selectSignal(s as FeedSignal)}
             onNewIdea={() => setCreateOpen(true)}
-            onFindComments={() => dispatch('Lyra, find 5 LinkedIn posts from ICP accounts to engage with — Scribe will draft comments, drafts only.')}
+            onFindComments={() => dispatch('Lyra, find 5 LinkedIn posts from ICP accounts to engage with and draft comments, drafts only.')}
             commentDiscoveryReady={commentDiscoveryReady}
             loading={loading}
           />
@@ -482,11 +482,11 @@ export default function Content() {
                   // THE PROVEN CHAT PATH: the signal's id as metadata, verified
                   // by Pilot against the workspace — never a title in a sentence.
                   const ok = await sendAgentCommand(`Context: Signal: ${selectedSignal.title}. ${text}`, {
-                    success: 'Sent to Pilot',
+                    success: 'Sent to Orion',
                     action_source: 'content_copilot',
                     metadata: buildSignalContextMetadata(selectedSignal),
                   });
-                  if (!ok) throw new Error("Couldn't reach Pilot. Open the chat and try again.");
+                  if (!ok) throw new Error("Couldn't reach Orion. Open the chat and try again.");
                 }}
               />
             ) : legacyOpen ? (
@@ -505,9 +505,9 @@ export default function Content() {
         {/* ── SCRIBE / HISTORY: inline on wide screens ───────────────── */}
         <div className="hidden min-h-0 xl:flex">{scribe}</div>
         {/* medium screens: a drawer over the Studio */}
-        <button onClick={() => setScribeOverlay(true)} aria-label="Open Scribe"
+        <button onClick={() => setScribeOverlay(true)} aria-label="Open Lyra"
           className={`fixed bottom-28 right-5 z-30 hidden items-center gap-1.5 rounded-full border ${ACCENT.accentBorder} bg-[#050505]/80 px-3.5 py-2 text-[12.5px] font-medium ${ACCENT.accentText} shadow-[0_0_22px_-10px_rgba(16,185,129,0.6)] backdrop-blur-xl lg:inline-flex xl:hidden`}>
-          <Sparkles className="h-3.5 w-3.5" /> Scribe
+          <Sparkles className="h-3.5 w-3.5" /> Lyra
         </button>
         {scribeOverlay && (
           <div className="fixed inset-0 z-40 hidden lg:block xl:hidden" onClick={() => setScribeOverlay(false)}>
@@ -564,7 +564,7 @@ export default function Content() {
             useMarketSignals: input.useMarketSignals,
             useCompanyBrain: input.useCompanyBrain,
           });
-          if (!res.ok) throw new Error(res.error ?? 'Scribe could not write this draft');
+          if (!res.ok) throw new Error(res.error ?? 'Lyra could not write this draft');
         }}
       />
     </div>
@@ -589,7 +589,7 @@ function EmptyStudio({ onNew, onSources }: { onNew: () => void; onSources: () =>
       icon={PenLine}
       kicker="Content Studio"
       title="Pick something to work on"
-      description="Open a draft, choose a source from For You or Trends, or start from your own idea. Scribe drafts it here for your review."
+      description="Open a draft, choose a source from For You or Trends, or start from your own idea. Lyra drafts it here for your review."
       actions={
         <>
           <button onClick={onNew} className={`${DEPT_ACTION} px-3.5 ${PRIMARY_BUTTON}`}>

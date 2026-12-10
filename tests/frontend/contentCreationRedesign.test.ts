@@ -90,9 +90,9 @@ Deno.test("Change format: any post shape, never for a reply; the revision says w
 
 Deno.test("history names the format of each version", () => {
   assertEquals(versionLabel({ generation_source: "scribe_generation", prompt_context: { content_format: "carousel" } }),
-    "Written by Scribe · Carousel");
+    "Written by Lyra · Carousel");
   assertEquals(versionLabel({ generation_source: "scribe_generation", prompt_context: { content_format: "text" } }),
-    "Written by Scribe", "the default shape is not noise in every row");
+    "Written by Lyra", "the default shape is not noise in every row");
 });
 
 Deno.test("revisions ask for the whole structure back, and the new tone actions exist", () => {
@@ -104,7 +104,7 @@ Deno.test("revisions ask for the whole structure back, and the new tone actions 
 
 Deno.test("the Studio shows the decision with optional overrides, and renders the structure", async () => {
   const e = code(await read("src/components/content/ContentStudioEditor.tsx"));
-  assert(e.includes('"Scribe chose"') && e.includes("Change format") && e.includes("Change angle"));
+  assert(e.includes('"Lyra chose"') && e.includes("Change format") && e.includes("Change angle"));
   assert(e.includes("Your overrides"), "the old strategy fields remain — optional");
   assert(e.includes("<ContentArtifactView artifact={artifact} />"));
   assert(e.includes("REVIEW_FLAG_TEXT"), "a flagged draft says so before approval");

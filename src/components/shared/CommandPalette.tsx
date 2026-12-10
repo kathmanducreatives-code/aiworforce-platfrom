@@ -38,9 +38,9 @@ const quickActions = [
 ];
 
 const SUGGESTED_COMMANDS = [
-  'Ask Scout to source 20 SaaS founders in London',
-  "Tell Penn to write outreach for today's leads",
-  'Show me what Aria did today',
+  'Source 20 SaaS founders in London',
+  "Draft outreach for today's leads",
+  'Show me what the workforce did today',
   'Deploy a new agent in Growth',
   "Summarize today's intel signals",
 ];
@@ -48,26 +48,6 @@ const SUGGESTED_COMMANDS = [
 const routeAgentForQuery = (q: string) => {
   const lc = q.toLowerCase();
   return DOCK_AGENTS.find((a) => lc.includes(a.name.toLowerCase())) ?? DOCK_AGENTS[0];
-};
-
-const generateMockReply = (q: string, agent: typeof DOCK_AGENTS[number]) => {
-  const lc = q.toLowerCase();
-  if (lc.includes('what') && lc.includes('today')) {
-    return `Today I ${agent.recentActivity.slice(0, 2).map(a => a.text.toLowerCase()).join(' and ')}. Currently ${agent.currentTask.toLowerCase()}.`;
-  }
-  if (lc.includes('source') || lc.includes('find')) {
-    return `On it. Spinning up a sourcing run now — I'll surface qualified leads in your CRM within ~3 minutes.`;
-  }
-  if (lc.includes('write') || lc.includes('draft')) {
-    return `Drafting now. I'll prep variants and drop them in Awaiting You for your approval.`;
-  }
-  if (lc.includes('summarize') || lc.includes('summary')) {
-    return `Quick read: 2 competitor signals, 1 hiring trend, 0 urgent alerts. Full brief is in Intelligence.`;
-  }
-  if (lc.includes('deploy')) {
-    return `Got it — opening the deploy panel. Pick a department and I'll provision the operative.`;
-  }
-  return `On it. I'll handle "${q}" and ping you when it's ready for review.`;
 };
 
 interface SearchResult {
@@ -194,7 +174,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
     <CommandDialog open={open} onOpenChange={onOpenChange}>
       <div onKeyDown={(e) => { if (e.key === 'Enter' && query.trim() && results.length === 0) { e.preventDefault(); runCommand(query); } }}>
         <CommandInput
-          placeholder="Command your workforce... try 'Ask Scout to source 20 SaaS founders'"
+          placeholder="Command your workforce... try 'Source 20 SaaS founders'"
           value={query}
           onValueChange={(v) => { setQuery(v); if (reply) setReply(null); }}
         />

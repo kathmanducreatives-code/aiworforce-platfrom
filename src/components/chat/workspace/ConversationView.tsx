@@ -143,10 +143,10 @@ export default function ConversationView({ planId }: { planId: string }) {
             const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'complete' || t.status === 'skipped');
             if (plan?.status === 'failed' || (!running && !awaiting && !allDone)) return null;
             const label = awaiting
-              ? "Penn is waiting for your approval — review and approve to send."
+              ? "Lyra is waiting for your approval — review and approve to send."
               : running
               ? 'Agents are working. Open the Workbench on the right to inspect outputs as they arrive.'
-              : 'All steps complete. Open the Workbench to inspect outputs or ask Pilot for the next move.';
+              : 'All steps complete. Open the Workbench to inspect outputs or ask Orion for the next move.';
             return (
               <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] px-4 py-3 text-[12px] text-[var(--ag-fg-body)] flex items-center gap-3">
                 <span className="relative flex h-2 w-2">

@@ -129,9 +129,9 @@ export const BRAIN_POWERS = [
   { key: 'leads', label: 'Leads', blurb: 'ICP-filtered lead search and qualification' },
   { key: 'radar', label: 'Signal Radar', blurb: 'Verified hiring, funding and competitor signals' },
   { key: 'content', label: 'Content', blurb: 'On-voice posts from your angles and proof' },
-  { key: 'agents', label: 'Agents', blurb: 'Pilot, Lyra, Atlas, Mira and Orion share this context' },
+  { key: 'agents', label: 'Agents', blurb: 'Orion, Atlas, Lisa and Lyra share this context' },
   { key: 'outreach', label: 'Outreach', blurb: 'Drafts that respect your disqualifiers' },
 ] as const;
 
 /** The real agent roster. Used by tests to guard against invented names. */
-export const AGENT_ROSTER = ['Pilot', 'Scout', 'Aria', 'Hawk', 'Scribe'] as const;
+export const AGENT_ROSTER = ['Orion', 'Atlas', 'Lisa', 'Lyra'] as const;

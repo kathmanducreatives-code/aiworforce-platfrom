@@ -17,6 +17,7 @@ import { sendAgentCommand } from '@/lib/agentCommand';
 import { workflowLaunchCommand } from '@/lib/workflows/launch';
 import { listRecentRuns, recordRun, summarizeInputs, type RecentRun } from '@/lib/workflows/recentRuns';
 import { AGENT_BY_ID } from '@/data/agentProfiles';
+import { PUBLIC_AGENTS, lookupPublicAgent } from '@/config/agentRegistry';
 import WorkflowCard from '@/components/workflows/WorkflowCard';
 import FeaturedWorkflowCard from '@/components/workflows/FeaturedWorkflowCard';
 import WorkflowConfigPanel from '@/components/workflows/WorkflowConfigPanel';
@@ -26,14 +27,14 @@ import FilterChips, { type WorkflowChip } from '@/components/workflows/FilterChi
 import InfoHint from '@/components/help/InfoHint';
 import AskPilotAboutPage from '@/components/help/AskPilotAboutPage';
 
+// One chip per public department. Workflows still carry their legacy backend slugs
+// (scout / aria / hawk / penn / scribe / pilot); the registry maps each to its department.
 const AGENT_FILTERS: { id: string; label: string }[] = [
   { id: 'all', label: 'All agents' },
-  { id: 'pilot', label: 'Pilot' },
-  { id: 'scout', label: 'Scout' },
-  { id: 'aria', label: 'Aria' },
-  { id: 'hawk', label: 'Hawk' },
-  { id: 'penn', label: 'Penn' },
-  { id: 'scribe', label: 'Scribe' },
+  // Only departments that actually own a workflow get a chip (no empty filters).
+  ...(['orion', 'atlas', 'lisa', 'lyra'] as const)
+    .filter((id) => WORKFLOWS.some((w) => w.agents.some((a) => lookupPublicAgent(a)?.id === id)))
+    .map((id) => ({ id, label: PUBLIC_AGENTS[id].name })),
 ];
 
 type SortKey = 'recommended' | 'most_used' | 'newest' | 'ready_first';
@@ -109,7 +110,7 @@ export default function Workflows() {
     const recentIds = new Set(recent.map((r) => r.workflowId));
     const list = WORKFLOWS.filter((w) => {
       if (cat !== 'all' && w.category !== cat) return false;
-      if (agentFilter !== 'all' && !w.agents.includes(agentFilter as never)) return false;
+      if (agentFilter !== 'all' && !w.agents.some((a) => lookupPublicAgent(a)?.id === agentFilter)) return false;
       if (q && !`${w.title} ${w.description}`.toLowerCase().includes(q)) return false;
       const s = statusByWorkflow[w.id];
       if (chip === 'recommended' && !w.recommended) return false;
@@ -191,7 +192,7 @@ export default function Workflows() {
     });
 
     const ok = await sendAgentCommand(cmd.text, {
-      success: `${workflow.title} sent to ${AGENT_BY_ID[workflow.primaryAgent]?.name || 'Pilot'} — review and start it in the chat`,
+      success: `${workflow.title} sent to ${AGENT_BY_ID[workflow.primaryAgent]?.name || 'Orion'} — review and start it in the chat`,
       action_source: cmd.action_source,
       metadata: cmd.metadata,
     });
