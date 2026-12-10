@@ -179,3 +179,15 @@
 }
 @keyframes ag-status-pulse { 0% { transform: scale(1); opacity: 0.55; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
 .ag-status--sm { height: 18px; padding: 0 7px 0 6px; gap: 5px; font-size: 10.5px; }
+
+/* ── Shell surfaces (Stage E). The chrome around every page reads from the tokens, not from
+   four slightly different near-blacks (#030303, #050505 at 40/65/80/95%). One blur, on the bars
+   only: they sit over scrolling content, where it is visible; panels are near-opaque and need none. */
+.ag-shell-bar {
+  background: color-mix(in srgb, var(--ag-obsidian) 62%, transparent);
+  border-bottom: 1px solid var(--ag-hairline);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+.ag-shell-panel { background: color-mix(in srgb, var(--ag-graphite) 94%, transparent); }
+.ag-shell-panel--solid { background: var(--ag-graphite); }

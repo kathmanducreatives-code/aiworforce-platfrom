@@ -69,6 +69,13 @@ instead of a fabricated "0 / Low".
 - Canned prompts sent to chat carry no agent name. The backend treats `@orion`, `Orion,` and `ask orion` as an explicit address, so naming an agent in a canned prompt changes routing.
 - `tests/frontend/agentIdentityDisplay.test.ts` fails on any legacy name in UI copy, outside comments.
 
+## 1e. Chat entry, shell surfaces, blur (Stage E, 2026-12-10)
+
+- Nothing floats over page content. Workforce Chat opens from the **top-bar launcher** (`ChatLauncher`, "Workforce chat ⌘J"), the sidebar's Workforce Chat item, ⌘J, ⌘\\ or the ⌘K palette. On mobile the launcher is an icon in the header. The dashboard keeps its own embedded composer. The old floating `CommandDock` is deleted.
+- Shell chrome uses `.ag-shell-bar` (top bar, mobile header: obsidian at 62% with the one shell blur) and `.ag-shell-panel` / `.ag-shell-panel--solid` (department rail, sheets, mobile menu: graphite, no blur). No raw near-black hex in the shell.
+- Backdrop blur only on large surfaces over moving or varied content (cards, agent glass, the composer, the bars). Never on small repeated controls: `.ag-btn`, chips, pill actions. Measured in the signed-in app: dashboard 31 → 16 blurred elements, Lead Library 8 → 6.
+- Placeholder data never renders: the palette names agents from the registry, and the mock dock roster (`dockAgents.ts`) is gone.
+
 ## 2. Audit — what is inconsistent today
 
 Measured across `src/components` (`.tsx`):

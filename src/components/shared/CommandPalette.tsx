@@ -10,8 +10,8 @@ import {
 import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { supabase } from '@/integrations/supabase/client';
 import { motion } from 'framer-motion';
-import { DOCK_AGENTS, deptColor } from '@/data/dockAgents';
-import { cn } from '@/lib/utils';
+import { PUBLIC_AGENTS, PUBLIC_AGENT_LIST, type PublicAgentProfile } from '@/config/agentRegistry';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { submitInstruction } from '@/lib/orchestration';
 import { toast } from 'sonner';
@@ -47,7 +47,8 @@ const SUGGESTED_COMMANDS = [
 
 const routeAgentForQuery = (q: string) => {
   const lc = q.toLowerCase();
-  return DOCK_AGENTS.find((a) => lc.includes(a.name.toLowerCase())) ?? DOCK_AGENTS[0];
+  // The planner answers as the coordinator unless the request names a department.
+  return PUBLIC_AGENT_LIST.find((a) => lc.includes(a.name.toLowerCase())) ?? PUBLIC_AGENTS.orion;
 };
 
 interface SearchResult {
@@ -63,7 +64,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [reply, setReply] = useState<{ agent: typeof DOCK_AGENTS[number]; text: string; q: string } | null>(null);
+  const [reply, setReply] = useState<{ agent: PublicAgentProfile; text: string; q: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { workspaceId } = useWorkspace();
   const chat = useOptionalChatWorkspace();
@@ -187,12 +188,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
           className="px-4 py-3 border-b border-border bg-emerald-500/5"
         >
           <div className="flex items-start gap-3">
-            <div className={cn(
-              'w-8 h-8 rounded-full ring-2 flex items-center justify-center text-[11px] font-bold text-white shrink-0 bg-gradient-to-br',
-              deptColor[reply.agent.department].ring, deptColor[reply.agent.department].bg,
-            )}>
-              {reply.agent.name[0]}
-            </div>
+            <AgentPortrait agentId={reply.agent.id} name={reply.agent.name} size={32} decorative interactive={false} />
             <div className="flex-1 min-w-0">
               <p className="text-[11px] font-semibold text-muted-foreground">
                 <span className="text-foreground">{reply.agent.name}</span> · replying

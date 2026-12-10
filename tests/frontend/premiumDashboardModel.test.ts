@@ -124,5 +124,6 @@ Deno.test("the dashboard composer is the premium composer and does not double-li
   assert(composer.includes("listen={false}"), "the chat workspace stays the one command listener");
   const pro = read("src/components/chat/workspace/ChatComposerPro.tsx");
   assert(/if \(!listen\) return;/.test(pro));
-  assert(read("src/components/dock/CommandDock.tsx").includes("location.pathname === '/dashboard'"), "no floating composer over the dashboard");
+  const layout = read("src/components/MainLayout.tsx");
+  assert(!layout.includes("CommandDock"), "no floating composer over any page, the dashboard included");
 });

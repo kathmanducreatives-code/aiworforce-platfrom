@@ -26,7 +26,6 @@ const UNMOUNTED = new Set([
   "InlineCommandBar", "LeadSourcingErrorCard", "PilotBriefing", "RecommendedMoves", "SignalFeed",
   "SystemImpactFooter", "SystemUsageStrip", "WorkforceActivityPanel", "WorkforceHandoffStrip",
   "departmentConfig", // only read by the unmounted WorkforceDock / DepartmentPreview / handoff strip
-  "dockAgents", // placeholder dock data; replaced with the live roster in the components stage
 ]);
 
 Deno.test("no legacy agent name reaches UI copy", () => {

@@ -2409,8 +2409,8 @@ section[id] {
   .ag-btn {
     position: relative;
     isolation: isolate;
-    -webkit-backdrop-filter: blur(14px) saturate(150%);
-    backdrop-filter: blur(14px) saturate(150%);
+    /* No backdrop blur (Stage E): a 32px control over a dark page shows nothing through it,
+       and every button was its own compositing layer. The tint and lip carry the glass. */
     transition: background-color 180ms ease, background-image 180ms ease, box-shadow 220ms ease,
       color 160ms ease, translate 120ms ease, filter 160ms ease;
   }
