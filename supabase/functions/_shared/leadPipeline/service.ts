@@ -117,8 +117,14 @@ export interface PipelineDeps {
   checkpoints: CheckpointStore;
   loadExisting(workspaceId: string): Promise<ExistingRecord[]>;
   leadoceanFor(apiKey: string): { adapter: DiscoveryAdapter; deps: AdapterDeps };
-  /** The Apify invoker when this deployment holds an Apify token; null = canonical and signals unavailable. */
-  apify: ActorInvoker | null;
+  /**
+   * WORKSPACE-SCOPED APIFY (ATLAS provider readiness, 2026-12-10). Builds the Apify clients from ONE
+   * workspace's own key, read from its Vault-backed connection (`store.secret(workspaceId, "apify")`)
+   * after the membership and role checks — the same credential path verification uses. There is no
+   * deployment-wide Apify token: a workspace without its own connection cannot run an Apify step.
+   * `apifyRuns` null = run-sync (rollback switch LEAD_PIPELINE_SYNC_RUNS).
+   */
+  apifyFor(apiKey: string, workspaceId: string): { apify: ActorInvoker; apifyRuns: StrategyRunInput["apifyRuns"] | null };
   /** Writes the rows; returns what was written (persistRows.ts) when the store reports it. */
   persist(rows: PipelineRow[], contactValuesWritten: number): Promise<PersistResult | void>;
   /** Per-workspace company-record cache; null unless DISCOVERY_EVIDENCE_CACHE_ENABLED (needs held migration 20261101120000). */
@@ -181,9 +187,15 @@ export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps):
     signals: a && a.signalsMaxUsd > 0 && d.flags.signals ? { ...SIGNAL_PLAN, maxUsd: a.signalsMaxUsd } : null,
     phoneLookups: a && a.phoneLookups > 0 && d.flags.phones ? { maxLookups: a.phoneLookups, approvedBy: d.userId, approvedAt: now().toISOString() } : null,
   };
+  // THE WORKSPACE'S OWN APIFY KEY, read only for an approved run that buys an Apify step.
+  const buysApify = req.action === "run" && !!a && (a.canonicalMaxUsd > 0 || (a.signalsMaxUsd > 0 && d.flags.signals));
+  const apifyKey = buysApify ? await d.store.secret(req.workspaceId, "apify") : null;
+  if (buysApify && !apifyKey) {
+    return { status: 409, body: { error: "Apify is not connected for this workspace: connect your own Apify key in Integrations → Lead data providers, then approve again — nothing ran", stage: "execution", code: "apify_not_connected" } };
+  }
   const base = {
     workspaceId: req.workspaceId, walkId: req.walkId, icp, connections, approvals,
-    leadocean: lo?.adapter ?? null, leadoceanDeps: lo?.deps ?? null, apify: d.apify, ledger: d.ledger, checkpoints: d.checkpoints,
+    leadocean: lo?.adapter ?? null, leadoceanDeps: lo?.deps ?? null, apify: apifyKey ? d.apifyFor(apifyKey, req.workspaceId).apify : null, ledger: d.ledger, checkpoints: d.checkpoints,
     existing: new ExclusionIndex(req.action === "run" ? await d.loadExisting(req.workspaceId) : [], now), now,
     evidenceCache: d.evidenceCache ?? null,
   };
@@ -230,7 +242,7 @@ export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps):
 // Same switches as the ICP walk (LEAD_PIPELINE_ENABLED + workspace allowlist),
 // plus each provider's own flag: LeadOcean via PROVIDER_LEADOCEAN_ENABLED and
 // its commercial terms, Apify discovery via PROVIDER_APIFY_DISCOVERY_ENABLED and
-// a deployment token. Apollo is never planned (APOLLO_ACCESS_VALIDATED).
+// the WORKSPACE'S OWN Apify connection (no deployment token). Apollo is never planned (APOLLO_ACCESS_VALIDATED).
 
 
 export interface StrategyRequest {
@@ -362,8 +374,6 @@ export interface StrategyDeps extends PipelineDeps {
    * never reach a provider. Read from the deployment (LISA_FIXTURE_WORKSPACES, ATLAS_SYNTHETIC_ONLY_WORKSPACES).
    */
   syntheticOnlyWorkspaces?: ReadonlySet<string>;
-  /** Asynchronous Apify runs with recorded run ids and receipts (V5 Phase C); null/absent = run-sync. */
-  apifyRuns?: StrategyRunInput["apifyRuns"];
 }
 
 /** Words by which a request asks for VERIFIED companies (then likely matches never count). */
@@ -507,11 +517,13 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   const rows = await d.store.list(req.workspaceId);
   const lo = rows.find((x) => x.provider === "leadocean");
   const ap = rows.find((x) => x.provider === "apollo");
+  // Apify is "connected" only by THIS workspace's own connection row — never by a deployment token.
+  const apifyRow = rows.find((x) => x.provider === "apify");
   const f = d.discoveryFlags;
   const ctx: StrategyContext = {
     providers: {
       leadocean: { enabled: f.enabled && f.provider.leadocean && f.commercialTerms.leadocean, connected: lo?.status === "connected", authorized: true, remaining: lo?.usage?.remaining ?? null },
-      apify: { enabled: f.enabled && f.provider.apify, connected: !!d.apify, authorized: true },
+      apify: { enabled: f.enabled && f.provider.apify, connected: apifyRow?.status === "connected", authorized: true },
       apollo: { enabled: f.enabled && f.provider.apollo && f.commercialTerms.apollo, connected: ap?.status === "connected", authorized: true },
     },
     budget: effectiveBudget(req), user: req.user, businessModelGrounding: !!d.groundBusinessModel, companySearch: !!d.flags.companySearch,
@@ -589,6 +601,12 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     return { status: 409, body: { error: "LeadOcean is connected but its API key is missing for this workspace; nothing ran — reconnect LeadOcean in Settings → Integrations, then approve again", plan, stage: "execution", code: "provider_key_missing" } };
   }
   const usesApify = plan.steps.some((s) => s.provider === "apify");
+  // THE WORKSPACE'S OWN APIFY KEY (Vault-backed connection, read after the role check). No fallback.
+  const apifyKey = usesApify ? await d.store.secret(req.workspaceId, "apify") : null;
+  if (usesApify && !apifyKey) {
+    return { status: 409, body: { error: "Apify is not connected for this workspace: connect your own Apify key in Integrations → Lead data providers, then approve again — nothing ran", plan, stage: "execution", code: "apify_not_connected" } };
+  }
+  const apifyClients = apifyKey ? d.apifyFor(apifyKey, req.workspaceId) : null;
   const connections: ProviderConnectionState[] = [{
     provider: "leadocean", connected: lo?.status === "connected", enabled: !!ctx.providers.leadocean?.enabled,
     commercialTermsConfirmed: f.commercialTerms.leadocean, remainingCredits: lo?.usage?.remaining ?? null,
@@ -599,12 +617,12 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     approval: { planHash: req.approval.planHash, leadoceanRecords: req.approval.leadoceanRecords, apifyUsd: req.approval.apifyUsd, approvedBy: d.userId, approvedAt: now().toISOString() },
     // G3: a provider with no step in the APPROVED plan is never handed to the executor, so it
     // cannot be called — zero calls, zero records, zero charges — whatever the executor does.
-    leadocean: key ? d.leadoceanFor(key).adapter : null, apify: usesApify ? d.apify : null, connections,
+    leadocean: key ? d.leadoceanFor(key).adapter : null, apify: apifyClients?.apify ?? null, connections,
     ledger: d.ledger, checkpoints: d.checkpoints, existing: new ExclusionIndex(await d.loadExisting(req.workspaceId), now), now,
     evidenceCache: d.evidenceCache ?? null,
     groundBusinessModel: d.groundBusinessModel ?? null,
     acceptLikely: req.user?.acceptLikely === true,
-    apifyRuns: usesApify ? d.apifyRuns ?? null : null,
+    apifyRuns: apifyClients?.apifyRuns ?? null,
   }).catch((e) => {
     // A RUN STILL GOING (Phase C): nothing is lost and nothing is bought again — the run id is
     // recorded on its reservation, and calling strategy_run again with the SAME approval token

@@ -97,9 +97,12 @@ export function deps(o: { ground?: boolean; failPages?: boolean } = {}) {
   const modelCalls: string[] = [];
   const d: StrategyDeps = {
     userId: "u-owner", flags: readPipelineFlags((k) => ENV[k]), discoveryFlags: readFlags((k) => ENV[k]),
-    store: { memberRole: (u: string, w: string) => Promise.resolve(w === WS && u === "u-owner" ? "owner" : null), list: () => Promise.resolve([]), secret: () => Promise.resolve(null) } as never,
+    store: { memberRole: (u: string, w: string) => Promise.resolve(w === WS && u === "u-owner" ? "owner" : null), list: () => Promise.resolve([{ provider: "apify", status: "connected", usage: null }]),
+      // THE WORKSPACE'S OWN APIFY KEY only; LeadOcean is never connected here.
+      secret: (w: string, p: string) => Promise.resolve(w === WS && p === "apify" ? "ws-apify-key" : null) } as never,
     ledger: memoryLedger(), checkpoints: memoryCheckpointStore(), loadExisting: () => Promise.resolve([]),
-    leadoceanFor: () => { throw new Error("LeadOcean is never used here"); }, apify: ap.invoke,
+    leadoceanFor: () => { throw new Error("LeadOcean is never used here"); },
+    apifyFor: (key: string, ws: string) => { if (key !== "ws-apify-key" || ws !== WS) throw new Error("another workspace's key"); return { apify: ap.invoke, apifyRuns: null }; },
     persist: (rows) => { written.push(...rows); return Promise.resolve(); }, now: NOW,
     interpret: async (query) => {
       const { contract } = contractFromProposal(query, ANSWER as never);

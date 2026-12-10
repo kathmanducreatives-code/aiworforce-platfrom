@@ -148,19 +148,22 @@ Deno.serve(withBuildStamp(async (req) => {
   const workspaceId = (verifyReq ?? strategyReq ?? parsed)!.workspaceId;
   const admin = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const f = (u: string, i: RequestInit) => fetch(u, i);
-  const apifyToken = env("APIFY_API_TOKEN");
+  // WORKSPACE-SCOPED APIFY (2026-12-10): discovery uses the workspace's OWN key from its Vault-backed
+  // connection, exactly like verification below. APIFY_API_TOKEN is no longer read by this function.
+  const runWaitMs = Number(env("LEAD_PIPELINE_RUN_WAIT_MS") ?? "") || 90_000;
+  const syncRuns = (env("LEAD_PIPELINE_SYNC_RUNS") ?? "").trim().toLowerCase() === "enabled";
   const deps = {
     userId: auth.userId, flags, discoveryFlags: readFlags(env),
     store: supabaseConnectionStore(admin), ledger: supabaseLedger(admin, workspaceId), checkpoints: supabaseCheckpointStore(admin),
     loadExisting: (ws: string) => loadExistingRecords(admin, ws, new Date()),
     leadoceanFor: (apiKey: string) => { const d = { apiKey, fetch: f }; return { adapter: leadOceanAdapter(d), deps: d }; },
-    apify: apifyToken ? pipelineApifyInvoker({ token: apifyToken, fetch: f }) : null,
+    // The key and the ledger are bound to the SAME workspace the service authorised.
     // V5 PHASE C: asynchronous runs — start, record the run id on its reservation, poll, read
     // Apify's receipt. LEAD_PIPELINE_SYNC_RUNS=enabled restores run-sync for one release (rollback).
-    apifyRuns: apifyToken && (env("LEAD_PIPELINE_SYNC_RUNS") ?? "").trim().toLowerCase() !== "enabled"
-      ? { transport: apifyHttpTransport({ token: apifyToken, fetch: f }), ledger: supabaseRunLedger(admin, workspaceId, supabaseLedger(admin, workspaceId)),
-        deadlineMs: Number(env("LEAD_PIPELINE_RUN_WAIT_MS") ?? "") || 90_000 }
-      : null,
+    apifyFor: (apiKey: string, ws: string) => ({
+      apify: pipelineApifyInvoker({ token: apiKey, fetch: f }),
+      apifyRuns: syncRuns ? null : { transport: apifyHttpTransport({ token: apiKey, fetch: f }), ledger: supabaseRunLedger(admin, ws, supabaseLedger(admin, ws)), deadlineMs: runWaitMs },
+    }),
     persist: (rows: PipelineRow[]) => persist(admin, rows, (env("LEAD_PIPELINE_PERSIST_TX") ?? "").trim().toLowerCase() === "enabled"),
     // Off unless DISCOVERY_EVIDENCE_CACHE_ENABLED and the held cache migration is applied.
     evidenceCache: ["1", "true", "yes", "on"].includes((env("DISCOVERY_EVIDENCE_CACHE_ENABLED") ?? "").trim().toLowerCase()) ? supabaseEvidenceCache(admin) : null,
@@ -221,7 +224,7 @@ Deno.serve(withBuildStamp(async (req) => {
         // THE WORKSPACE'S OWN APIFY KEY (from its Vault-backed connection), asynchronous runs with
         // recorded run ids, every run reserved in the usage ledger first and capped at the approval.
         apifyFor: (apiKey, scope) => asyncLedgeredInvoker(apifyHttpTransport({ token: apiKey, fetch: f }), supabaseRunLedger(admin, scope.workspaceId, supabaseLedger(admin, scope.workspaceId)), scope,
-          { deadlineMs: Number(env("LEAD_PIPELINE_RUN_WAIT_MS") ?? "") || 90_000 }),
+          { deadlineMs: runWaitMs }),
         groundFor: groundingFor,
         evidenceCache: deps.evidenceCache,
         writeVerification: (ws, leads, outcomes) => persistVerification(supabaseVerificationStore(admin), ws, leads, outcomes),

@@ -86,7 +86,7 @@ function deps(over: Partial<PipelineDeps> = {}, env = ENV) {
     } as never,
     ledger: memoryLedger(), checkpoints: memoryCheckpointStore(),
     loadExisting: () => Promise.resolve([{ leadId: "lc-delta", kind: "lead_candidate", companyDomain: "deltaflow.example" }]),
-    leadoceanFor: () => ({ adapter: lo.adapter, deps: lo.deps }), apify: apifyMock().invoke,
+    leadoceanFor: () => ({ adapter: lo.adapter, deps: lo.deps }), apifyFor: () => ({ apify: apifyMock().invoke, apifyRuns: null }),
     persist: (rows) => { written.push(...rows); return Promise.resolve(); }, now: NOW, ...over,
   };
   return { d, written, lo };

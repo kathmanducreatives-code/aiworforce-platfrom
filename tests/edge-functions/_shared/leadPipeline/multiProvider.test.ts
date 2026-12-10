@@ -555,11 +555,11 @@ function sdeps(over: Partial<StrategyDeps> = {}, env = SENV) {
     userId: "u-owner", flags: readPipelineFlags((k) => env[k]), discoveryFlags: readFlags((k) => env[k]),
     store: {
       memberRole: (u: string, w: string) => Promise.resolve(w === WS ? (u === "u-owner" ? "owner" : u === "u-member" ? "member" : null) : null),
-      list: () => Promise.resolve([{ provider: "leadocean", status: "connected", usage: { remaining: 955, restrictions: [] } }, { provider: "apollo", status: "connected", usage: null }]),
+      list: () => Promise.resolve([{ provider: "leadocean", status: "connected", usage: { remaining: 955, restrictions: [] } }, { provider: "apollo", status: "connected", usage: null }, { provider: "apify", status: "connected", usage: null }]),
       secret: () => Promise.resolve("offline-key"),
     } as never,
     ledger: memoryLedger(), checkpoints: memoryCheckpointStore(), loadExisting: () => Promise.resolve([]),
-    leadoceanFor: () => ({ adapter: lo.adapter, deps: null as never }), apify: ap.invoke,
+    leadoceanFor: () => ({ adapter: lo.adapter, deps: null as never }), apifyFor: () => ({ apify: ap.invoke, apifyRuns: null }),
     persist: (rows) => { written.push(...rows); return Promise.resolve(); }, now: NOW,
     interpret: (query, ws, n) => { interpretations++; return fromProposal(HIRING_PROPOSAL)(query, ws, n); },
     recompile: recompileFromReplay, signer: SIGNER,
@@ -1266,7 +1266,7 @@ const contractChain = (answer: unknown, brain: ContractBrainInput | null = null)
 type Verdicts = { leadKey: string; verdicts: { requirementId: string; necessity: string; status: string; decision: string; evidence: unknown[] }[] }[];
 async function e2e(answer: unknown, o: { brain?: ContractBrainInput | null; ap?: ReturnType<typeof apifyMock>; query?: string } = {}) {
   const chain = contractChain(answer, o.brain ?? null);
-  const m = sdeps({ interpret: chain.interpret as never, recompile: chain.recompile as never, ...(o.ap ? { apify: o.ap.invoke } : {}) });
+  const m = sdeps({ interpret: chain.interpret as never, recompile: chain.recompile as never, ...(o.ap ? { apifyFor: () => ({ apify: o.ap!.invoke, apifyRuns: null }) } : {}) });
   const query = o.query ?? E2E_Q;
   const planned = await handleStrategyRequest(sreq({ action: "strategy_plan", query }), m.d);
   if (planned.status !== 200) return { planned, ran: null, m, contract: null as MissionContract | null };

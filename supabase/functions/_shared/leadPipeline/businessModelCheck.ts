@@ -27,14 +27,20 @@ import { matchBusinessModel } from "../businessModelMatch.ts";
 import type { EvidenceItem } from "../candidateObservation.ts";
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import { canonicalDomain } from "./identity.ts";
-import { WEBSITE_PAGES_WORST_USD } from "./apifyInvoker.ts";
+import { WEBSITE_COMPANIES_PER_RUN, WEBSITE_PAGES_PER_COMPANY, WEBSITE_PAGES_PER_RUN, WEBSITE_PAGES_WORST_USD } from "./apifyInvoker.ts";
 import { rethrowPending } from "./runErrors.ts";
 
 export const WEBSITE_PAGES_ACTOR_KEY = "apify_website_content" as const;
-export const BUSINESS_MODEL_PAGES_PER_COMPANY = 3;
+export const BUSINESS_MODEL_PAGES_PER_COMPANY = WEBSITE_PAGES_PER_COMPANY;
 
 export interface WebPage { companyKey: string; url: string; intent: "home" | "about" | "customers"; text: string; fetchedAt: string }
-export interface PageFetch { pages: WebPage[]; runId: string | null; spentUsd: number; stopped: string | null }
+export interface PageFetch {
+  pages: WebPage[]; runId: string | null; spentUsd: number; stopped: string | null;
+  /** Every batch run (bounded website batches); `runId` is the first. */
+  runIds?: string[];
+  /** Companies whose batch never ran (budget) or failed: they stay explicitly unread, never "silent". */
+  unread?: { companyKey: string; reason: string }[];
+}
 export type PageFetcher = (targets: readonly { companyKey: string; domain: string }[], opts: { maxUsd: number; idempotencyKey: string }) => Promise<PageFetch>;
 export type Grounder = (registry: EvidenceRegistry, company: { name: string | null; domain: string }) => Promise<GroundedVerification | null>;
 
@@ -94,7 +100,7 @@ export async function checkBusinessModels(
   targets: readonly BusinessModelTarget[], required: string,
   io: { fetchPages: PageFetcher; ground: Grounder },
   opts: { maxUsd: number; idempotencyKey: string; missionId: string | null; now: () => Date },
-): Promise<{ findings: BusinessModelFinding[]; spentUsd: number; stopped: string | null; runId: string | null }> {
+): Promise<{ findings: BusinessModelFinding[]; spentUsd: number; stopped: string | null; runId: string | null; runIds?: string[] }> {
   if (!targets.length) return { findings: [], spentUsd: 0, stopped: null, runId: null };
   let fetched: PageFetch;
   try {
@@ -108,7 +114,10 @@ export async function checkBusinessModels(
   }
   const at = opts.now().toISOString();
   const findings: BusinessModelFinding[] = [];
+  const unread = new Map((fetched.unread ?? []).map((u) => [u.companyKey, u.reason]));
   for (const t of targets) {
+    const notRead = unread.get(t.companyKey);
+    if (notRead) { findings.push({ companyKey: t.companyKey, status: "unknown", quote: null, url: null, fetchedAt: null, reason: notRead, item: null }); continue; }
     const pages = fetched.pages.filter((p) => p.companyKey === t.companyKey && p.text.trim());
     if (!pages.length) { findings.push({ companyKey: t.companyKey, status: "unknown", quote: null, url: null, fetchedAt: null, reason: "no readable first-party page", item: null }); continue; }
     const registry = buildEvidenceRegistry({
@@ -134,39 +143,74 @@ export async function checkBusinessModels(
       item,
     });
   }
-  return { findings, spentUsd: fetched.spentUsd, stopped: fetched.stopped, runId: fetched.runId };
+  return { findings, spentUsd: fetched.spentUsd, stopped: fetched.stopped, runId: fetched.runId, ...(fetched.runIds && fetched.runIds.length > 1 ? { runIds: fetched.runIds } : {}) };
 }
 
 /**
- * The production page fetcher: ONE Apify Website Content Crawler run for every target,
- * the exact page list (depth 0, no link following), plain HTTP (cheerio), through the
- * pipeline's ledgered invoker (reserve before spend, no retry, single use per key).
+ * The production page fetcher: Apify Website Content Crawler runs of WHOLE companies, ≤100 pages
+ * each (bounded website batches), the exact page list (depth 0, no link following), plain HTTP
+ * (cheerio), through the pipeline's ledgered invoker (reserve before spend, no retry, single use
+ * per key). Batch 1 keeps the step's idempotency key (a run in flight is adopted, never re-bought);
+ * batch k > 1 uses `<key>:b<k>`. A batch starts only if its worst case still fits `maxUsd` — the
+ * caller's share of the ONE approval. A failed later batch keeps the pages already read; companies
+ * in a batch that did not run are reported unread (pending), never silently dropped.
  */
 export function apifyPageFetcher(invoke: ActorInvoker | null, now: () => Date): PageFetcher {
   return async (targets, opts) => {
     if (!invoke) return { pages: [], runId: null, spentUsd: 0, stopped: "apify_unavailable" };
-    const listed = targets.flatMap((t) => businessModelPages(t.domain).map((p) => ({ ...p, companyKey: t.companyKey, host: canonicalDomain(t.domain)! })));
-    if (!listed.length) return { pages: [], runId: null, spentUsd: 0, stopped: null };
-    const run = await invoke(WEBSITE_PAGES_ACTOR_KEY, {
-      startUrls: listed.map((p) => ({ url: p.url })), crawlerType: "cheerio", maxCrawlDepth: 0, maxCrawlPages: listed.length,
-      maxResults: listed.length, saveMarkdown: false, saveHtml: false, removeCookieWarnings: true,
-    }, { maxItems: Math.min(100, listed.length), idempotencyKey: opts.idempotencyKey });
-    const at = now().toISOString();
+    const companies = targets.map((t) => ({ t, listed: businessModelPages(t.domain).map((p) => ({ ...p, companyKey: t.companyKey, host: canonicalDomain(t.domain)! })) }))
+      .filter((c) => c.listed.length);
+    if (!companies.length) return { pages: [], runId: null, spentUsd: 0, stopped: null };
+    const batches: (typeof companies)[] = [];
+    for (let i = 0; i < companies.length; i += WEBSITE_COMPANIES_PER_RUN) batches.push(companies.slice(i, i + WEBSITE_COMPANIES_PER_RUN));
     const pages: WebPage[] = [];
-    for (const raw of run.items) {
-      const r = (raw ?? {}) as { url?: string; text?: string; crawl?: { loadedUrl?: string; httpStatusCode?: number } };
-      const url = String(r.crawl?.loadedUrl ?? r.url ?? "");
-      if ((r.crawl?.httpStatusCode ?? 200) >= 400 || !r.text) continue;
-      const host = canonicalDomain(url);
-      // THE COMPANY'S OWN SITE ONLY: a page that redirected to another host is not its words.
-      const owner = listed.find((p) => p.host === host && (p.url === r.url || url.replace(/\/$/, "").endsWith(new URL(p.url).pathname.replace(/\/$/, ""))))
-        ?? listed.find((p) => p.host === host);
-      if (!owner) continue;
-      pages.push({ companyKey: owner.companyKey, url, intent: owner.intent, text: String(r.text), fetchedAt: at });
+    const runIds: string[] = [];
+    const unread: { companyKey: string; reason: string }[] = [];
+    let spentUsd = 0;
+    let stopped: string | null = null;
+    for (let b = 0; b < batches.length; b++) {
+      const batch = batches[b];
+      const listed = batch.flatMap((c) => c.listed);
+      if (stopped) { unread.push(...batch.map((c) => ({ companyKey: c.t.companyKey, reason: stopped! }))); continue; }
+      if (spentUsd + WEBSITE_PAGES_WORST_USD > opts.maxUsd + 1e-9) {
+        stopped = `website batch ${b + 1} of ${batches.length} not run: its worst case $${WEBSITE_PAGES_WORST_USD} exceeds the remaining approved $${Math.max(0, opts.maxUsd - spentUsd).toFixed(5)}; not read, stays pending`;
+        unread.push(...batch.map((c) => ({ companyKey: c.t.companyKey, reason: stopped! })));
+        continue;
+      }
+      let run: Awaited<ReturnType<ActorInvoker>>;
+      try {
+        run = await invoke(WEBSITE_PAGES_ACTOR_KEY, {
+          startUrls: listed.map((p) => ({ url: p.url })), crawlerType: "cheerio", maxCrawlDepth: 0, maxCrawlPages: listed.length,
+          maxResults: listed.length, saveMarkdown: false, saveHtml: false, removeCookieWarnings: true,
+        }, { maxItems: Math.min(WEBSITE_PAGES_PER_RUN, listed.length), idempotencyKey: b === 0 ? opts.idempotencyKey : `${opts.idempotencyKey}:b${b + 1}` });
+      } catch (e) {
+        rethrowPending(e);
+        // The first batch failing is the whole step failing (checkBusinessModels reports it).
+        if (b === 0) throw e;
+        // A later batch: what was read stays; this batch may have billed (worst case); never retried.
+        spentUsd += WEBSITE_PAGES_WORST_USD;
+        stopped = `website batch ${b + 1} of ${batches.length} failed (${(e as Error)?.name ?? "error"}); not retried, its companies stay pending`;
+        unread.push(...batch.map((c) => ({ companyKey: c.t.companyKey, reason: stopped! })));
+        continue;
+      }
+      const at = now().toISOString();
+      for (const raw of run.items) {
+        const r = (raw ?? {}) as { url?: string; text?: string; crawl?: { loadedUrl?: string; httpStatusCode?: number } };
+        const url = String(r.crawl?.loadedUrl ?? r.url ?? "");
+        if ((r.crawl?.httpStatusCode ?? 200) >= 400 || !r.text) continue;
+        const host = canonicalDomain(url);
+        // THE COMPANY'S OWN SITE ONLY: a page that redirected to another host is not its words.
+        const owner = listed.find((p) => p.host === host && (p.url === r.url || url.replace(/\/$/, "").endsWith(new URL(p.url).pathname.replace(/\/$/, ""))))
+          ?? listed.find((p) => p.host === host);
+        if (!owner) continue;
+        pages.push({ companyKey: owner.companyKey, url, intent: owner.intent, text: String(r.text), fetchedAt: at });
+      }
+      if (run.runId) runIds.push(run.runId);
+      // The crawler is billed by compute; run-sync returns no charge. Report each run's worst case
+      // (what the ledger settles), never $0 — found with dev:atlas (unknown-actual-spend).
+      spentUsd += run.chargedUsd ?? WEBSITE_PAGES_WORST_USD;
     }
-    // The crawler is billed by compute; run-sync returns no charge. Report the run's worst case
-    // (what the ledger settles), never $0 — found with dev:atlas (unknown-actual-spend).
-    return { pages, runId: run.runId ?? null, spentUsd: run.chargedUsd ?? WEBSITE_PAGES_WORST_USD, stopped: null };
+    return { pages, runId: runIds[0] ?? null, spentUsd: Math.round(spentUsd * 1e6) / 1e6, stopped, ...(runIds.length > 1 ? { runIds } : {}), ...(unread.length ? { unread } : {}) };
   };
 }
 
