@@ -6,15 +6,15 @@ import type { LeadResultsPanelMeta } from '@/contexts/ChatWorkspaceContext';
 import { workflowTypeFromToolCall, WORKFLOW_LABELS } from './workflowType';
 
 const STATUS_TONE: Record<string, string> = {
-  pending: 'bg-white/[0.04] text-[#7D8590] border-white/[0.08]',
+  pending: 'bg-white/[0.04] text-[var(--ag-fg-3)] border-white/[0.08]',
   running: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
-  queued: 'bg-white/[0.04] text-[#7D8590] border-white/[0.08]',
+  queued: 'bg-white/[0.04] text-[var(--ag-fg-3)] border-white/[0.08]',
   complete: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
   succeeded: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
   failed: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
   unavailable: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
   awaiting_approval: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
-  skipped: 'bg-white/[0.04] text-[#7D8590] border-white/[0.08]',
+  skipped: 'bg-white/[0.04] text-[var(--ag-fg-3)] border-white/[0.08]',
 };
 
 const PROVIDER_LABEL: Record<string, string> = {
@@ -63,11 +63,11 @@ export default function WorkbenchHeader({
           <div className="text-[10px] uppercase tracking-[0.18em] text-emerald-300/70 font-medium">
             Workbench
           </div>
-          <h2 className="mt-0.5 text-[15px] text-[#F0F6FC] font-medium leading-snug truncate" title={conciseTitle}>
+          <h2 className="mt-0.5 text-[15px] text-[var(--ag-fg)] font-medium leading-snug truncate" title={conciseTitle}>
             {conciseTitle}
           </h2>
           {subtitle && (
-            <div className="mt-0.5 text-[12px] text-[#7D8590] truncate" title={subtitle}>{subtitle}</div>
+            <div className="mt-0.5 text-[12px] text-[var(--ag-fg-3)] truncate" title={subtitle}>{subtitle}</div>
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -77,7 +77,7 @@ export default function WorkbenchHeader({
             title="Refresh output"
             aria-label="Refresh output"
             className={cn(
-              'h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/[0.06] text-[#7D8590] hover:text-[#F0F6FC] transition-colors',
+              'h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/[0.06] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)] transition-colors',
               data.loading && 'opacity-60 cursor-not-allowed'
             )}
           >
@@ -86,7 +86,7 @@ export default function WorkbenchHeader({
           <button
             onClick={onClose}
             aria-label="Close workbench"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/[0.06] text-[#7D8590] hover:text-[#F0F6FC] transition-colors"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-white/[0.06] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)] transition-colors"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -96,7 +96,7 @@ export default function WorkbenchHeader({
       <div className="mt-2 flex items-center gap-1.5 flex-wrap text-[11px]">
         {agentSlug && <AgentBadge slug={agentSlug} />}
         {provider && (
-          <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.07] bg-white/[0.03] text-[#C9D1D9]">
+          <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.07] bg-white/[0.03] text-[var(--ag-fg-body)]">
             {provider}
           </span>
         )}
@@ -107,12 +107,12 @@ export default function WorkbenchHeader({
           {status.replace('_', ' ')}
         </span>
         {apifyTotal !== null && (
-          <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.07] bg-white/[0.02] text-[#C9D1D9]">
+          <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.07] bg-white/[0.02] text-[var(--ag-fg-body)]">
             {apifyTotal} result{apifyTotal === 1 ? '' : 's'}
           </span>
         )}
         {ts && (
-          <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.06] bg-white/[0.02] text-[#7D8590]">
+          <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.06] bg-white/[0.02] text-[var(--ag-fg-3)]">
             Updated {new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
         )}
@@ -122,15 +122,15 @@ export default function WorkbenchHeader({
           </span>
         )}
         {toolLabel && (
-          <span className="font-mono text-[10px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.06] bg-white/[0.02] text-[#7D8590]">
+          <span className="font-mono text-[10px] px-2 h-5 inline-flex items-center rounded-md border border-white/[0.06] bg-white/[0.02] text-[var(--ag-fg-3)]">
             {toolLabel}
           </span>
         )}
       </div>
 
       {showRequestLine && (
-        <div className="mt-2 text-[11px] text-[#7D8590] truncate" title={rawTaskTitle ?? undefined}>
-          <span className="text-[#484F58]">Request:</span> {truncatedRequest}
+        <div className="mt-2 text-[11px] text-[var(--ag-fg-3)] truncate" title={rawTaskTitle ?? undefined}>
+          <span className="text-[var(--ag-fg-4)]">Request:</span> {truncatedRequest}
         </div>
       )}
     </div>

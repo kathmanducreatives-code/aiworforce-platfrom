@@ -27,7 +27,7 @@ export default function LiveProgressLine({ stage, longRunning = false, intervalM
 
   return (
     <div
-      className="mt-2 flex items-center gap-2 text-[12px] text-[#9aa4af]"
+      className="mt-2 flex items-center gap-2 text-[12px] text-[var(--ag-fg-2)]"
       aria-live="polite"
       role="status"
     >

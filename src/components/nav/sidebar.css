@@ -32,25 +32,27 @@
   --sb-radius: 9px;
 
   /* surface */
-  --sb-bg: var(--ag-ws-sidebar, #0b0d0c);
-  --sb-edge: rgba(255, 255, 255, 0.045);
-  --sb-divider: rgba(255, 255, 255, 0.032);
+  /* graphite (#0D1111), a touch translucent so the page's light reaches its edge; no blur */
+  --sb-bg: rgb(13 17 17 / 0.94);
+  --sb-edge: rgba(255, 255, 255, 0.05);
+  --sb-divider: rgba(255, 255, 255, 0.04);
 
   /* ink — inactive icons sit a step below inactive text, per the spec */
-  --sb-text: #8e9491;
-  --sb-text-hover: #dfe5e2;
-  --sb-text-active: #f3f6f4;
-  --sb-icon: #6d7671;
-  --sb-icon-hover: #c3cbc7;
+  --sb-text: #8f9896;
+  --sb-text-hover: #e4e9e7;
+  --sb-text-active: #f4f7f6;
+  --sb-icon: #6a7472;
+  --sb-icon-hover: #c6cecb;
 
   /* accent */
-  --sb-accent: var(--ag-accent, #75c8b1);
-  --sb-surface-active: rgba(117, 200, 177, 0.08);
+  --sb-accent: var(--ag-primary, #1fd6a5);
+  --sb-surface-active: rgb(255 255 255 / 0.045);
   --sb-surface-hover: rgba(255, 255, 255, 0.035);
+  --sb-focus: 0 0 0 1px rgb(31 214 165 / 0.6), 0 0 0 4px rgb(31 214 165 / 0.12);
 
   /* motion */
   --sb-t-color: 140ms;
-  --sb-t-struct: 240ms;
+  --sb-t-struct: 220ms;
   --sb-ease: cubic-bezier(0.32, 0.72, 0, 1);
 
   position: fixed;
@@ -101,11 +103,7 @@
   .sb__account-trigger:hover .sb__account-chevron { color: #9aa29e; }
 }
 .sb__account-trigger[data-state='open'] { background: rgba(255, 255, 255, 0.035); }
-.sb__account-trigger:focus-visible {
-  box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.55),
-    0 0 0 4px rgba(52, 211, 153, 0.12);
-}
+.sb__account-trigger:focus-visible { box-shadow: var(--sb-focus); }
 
 .sb__avatar {
   flex: 0 0 auto;
@@ -114,9 +112,9 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #103326;
-  box-shadow: inset 0 0 0 1px rgba(110, 231, 183, 0.16);
-  color: #bdeed6;
+  background: #151a1b;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+  color: #dfe7e4;
   font-size: 12px;
   font-weight: 600;
 }
@@ -170,7 +168,7 @@
 }
 .sb__nav::-webkit-scrollbar { display: none; }
 
-.sb__group + .sb__group { margin-top: 14px; }
+.sb__group + .sb__group { margin-top: 18px; }
 
 /* Section labels: present, quiet, never competing with a row. They collapse
    their own height so the groups close up cleanly in the narrow rail. */
@@ -180,11 +178,11 @@
   padding: 0 var(--sb-row-pad-x);
   display: flex;
   align-items: center;
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #5c6360;
+  color: #586160;
   white-space: nowrap;
   overflow: hidden;
   transition:
@@ -233,15 +231,13 @@
 }
 .sb__row[data-active='true']::before { opacity: 0; }
 
-.sb__row:focus-visible {
-  box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.55),
-    0 0 0 4px rgba(52, 211, 153, 0.12);
-}
+.sb__row:focus-visible { box-shadow: var(--sb-focus); }
 
 /* The one always-on emerald: the active row's icon. */
 .sb__row[data-active='true'] { color: var(--sb-text-active); }
-.sb__row[data-active='true'] .sb__icon { color: #6ee7b7; filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.35)); }
+.sb__row[data-active='true'] .sb__icon { color: var(--sb-accent); }
+/* the chat row has no shared indicator (it is not a route): a quiet surface while the chat is open */
+.sb__button[data-active='true']::before { opacity: 1; }
 
 .sb__icon {
   position: relative;
@@ -334,13 +330,9 @@
   inset: 0;
   z-index: 0;
   border-radius: var(--sb-radius);
-  background:
-    linear-gradient(90deg, rgba(52, 211, 153, 0.11), rgba(52, 211, 153, 0.035) 55%, rgba(52, 211, 153, 0.02)),
-    var(--sb-surface-active);
-  box-shadow:
-    inset 0 0 0 1px rgba(110, 231, 183, 0.10),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    inset 10px 0 18px -14px rgba(52, 211, 153, 0.35);
+  /* neutral lit pane; the emerald is the rail and the icon, not the fill */
+  background: linear-gradient(90deg, rgb(31 214 165 / 0.07), rgb(31 214 165 / 0.015) 60%, transparent), var(--sb-surface-active);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
 }
 
 /* Aligned to the row, not the section: 20px of rail against a 40px row. */
@@ -352,8 +344,8 @@
   width: 2px;
   height: 20px;
   border-radius: 0 2px 2px 0;
-  background: linear-gradient(180deg, #a7f3d0, var(--sb-accent));
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.55), 0 0 2px rgba(167, 243, 208, 0.8);
+  background: var(--sb-accent);
+  box-shadow: 0 0 6px rgb(31 214 165 / 0.35);
 }
 
 /* ── footer ──────────────────────────────────────────────────────────────── */
@@ -383,11 +375,11 @@
    just a quieter row that happens to be emerald-inked. */
 .sb__credits {
   width: 100%;
-  color: #8fbfa8;
+  color: var(--sb-text);
 }
-.sb__credits .sb__icon { color: #4f9c7a; }
+.sb__credits .sb__icon { color: var(--sb-icon); }
 @media (hover: hover) and (pointer: fine) {
-  .sb__credits:hover { color: #b9e2cd; }
+  .sb__credits:hover { color: var(--sb-text-hover); }
   .sb__credits:hover .sb__icon { color: var(--sb-accent); }
 }
 .sb__credits--low { color: #d7b47f; }
@@ -418,4 +410,11 @@
     animation-duration: 1ms !important;
   }
   .sb__row:hover .sb__icon { transform: none; }
+}
+
+/* collapsed-rail tooltips (Sidebar.tsx RailTip) */
+.sb-tip {
+  border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 500;
+  color: #eef3f1; background: #151a1b; border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.8);
 }

@@ -553,12 +553,12 @@ export default function LeadResultsView({
               key={t.id}
               onClick={() => setTab(t.id)}
               className={`relative px-3 py-3 text-[13px] transition-colors ${
-                active ? 'text-[#F0F6FC] font-medium' : 'text-[#8b949e] hover:text-[#C9D1D9]'
+                active ? 'text-[var(--ag-fg)] font-medium' : 'text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'
               }`}
             >
               {t.label}
               {t.count !== null && (
-                <span className={`ml-1.5 tabular-nums ${active ? 'text-emerald-300' : 'text-[#6e7681]'}`}>
+                <span className={`ml-1.5 tabular-nums ${active ? 'text-emerald-300' : 'text-[var(--ag-fg-3)]'}`}>
                   {t.count}
                 </span>
               )}
@@ -607,7 +607,7 @@ export default function LeadResultsView({
           nothing about them can affect the space the leads get. */}
       {tab === 'in_review' && tabCounts.pendingEvidence.length > 0 && partition.inReview.length === 0 ? (
         <div className="flex-1 min-h-0 overflow-auto px-6 py-5">
-          <p className="text-[13px] text-[#8b949e] leading-relaxed mb-4 max-w-xl">
+          <p className="text-[13px] text-[var(--ag-fg-2)] leading-relaxed mb-4 max-w-xl">
             These {tabCounts.pendingEvidence.length} companies match everything we could check so
             far, but a required fact is still unproven. They are not matches yet and not ruled out.
           </p>
@@ -615,18 +615,18 @@ export default function LeadResultsView({
             {tabCounts.pendingEvidence.map((c) => (
               <li key={c.company_key} className="py-2.5 border-b border-white/[0.04]">
                 <div className="flex items-baseline justify-between gap-4">
-                  <span className="text-[13.5px] text-[#C9D1D9] truncate">{c.company_name}</span>
-                  <span className="text-[12px] text-[#6e7681] shrink-0 truncate max-w-[55%]">
+                  <span className="text-[13.5px] text-[var(--ag-fg-body)] truncate">{c.company_name}</span>
+                  <span className="text-[12px] text-[var(--ag-fg-3)] shrink-0 truncate max-w-[55%]">
                     {bucketReasonFor(c)}
                   </span>
                 </div>
                 {(c.canonical?.missing_evidence.length ?? 0) > 0 && (
-                  <div className="text-[11.5px] text-[#6e7681] mt-0.5">
+                  <div className="text-[11.5px] text-[var(--ag-fg-3)] mt-0.5">
                     Missing: {c.canonical!.missing_evidence.slice(0, 3).join('; ')}
                   </div>
                 )}
                 {(c.canonical?.evidence_gaps ?? []).map((g) => (
-                  <div key={g.dimension} className="text-[11.5px] text-[#6e7681] mt-0.5">
+                  <div key={g.dimension} className="text-[11.5px] text-[var(--ag-fg-3)] mt-0.5">
                     {g.next === 'verify'
                       ? <>Next check ({g.dimension.replace(/_/g, ' ')}): {g.route}</>
                       : <>Can't verify {g.dimension.replace(/_/g, ' ')} yet — {g.blocked_by.join('; ') || 'no source can establish it'}</>}
@@ -638,7 +638,7 @@ export default function LeadResultsView({
         </div>
       ) : tab === 'not_reached' ? (
         <div className="flex-1 min-h-0 overflow-auto px-6 py-5">
-          <p className="text-[13px] text-[#8b949e] leading-relaxed mb-4 max-w-xl">
+          <p className="text-[13px] text-[var(--ag-fg-2)] leading-relaxed mb-4 max-w-xl">
             The run stopped before checking these {notReached.length} companies.
             Resuming picks up exactly here — nothing already paid for is bought
             again.
@@ -649,8 +649,8 @@ export default function LeadResultsView({
                 key={c.company_key}
                 className="flex items-baseline justify-between gap-4 py-2.5 border-b border-white/[0.04]"
               >
-                <span className="text-[13.5px] text-[#C9D1D9] truncate">{c.company_name}</span>
-                <span className="text-[12px] text-[#6e7681] shrink-0 truncate max-w-[45%]">
+                <span className="text-[13.5px] text-[var(--ag-fg-body)] truncate">{c.company_name}</span>
+                <span className="text-[12px] text-[var(--ag-fg-3)] shrink-0 truncate max-w-[45%]">
                   {c.strongest_signal ?? 'Not checked yet'}
                 </span>
               </li>
@@ -659,7 +659,7 @@ export default function LeadResultsView({
         </div>
       ) : tab === 'rejected' ? (
         <div className="flex-1 min-h-0 overflow-auto px-6 py-5">
-          <p className="text-[13px] text-[#8b949e] leading-relaxed mb-4 max-w-xl">
+          <p className="text-[13px] text-[var(--ag-fg-2)] leading-relaxed mb-4 max-w-xl">
             The run checked these {ruledOut.length} companies against what you asked
             for and they did not match. Nothing was bought for them beyond the
             search that found them.
@@ -670,17 +670,17 @@ export default function LeadResultsView({
                 key={c.company_key}
                 className="flex items-baseline justify-between gap-4 py-2.5 border-b border-white/[0.04]"
               >
-                <span className="text-[13.5px] text-[#C9D1D9] truncate">
+                <span className="text-[13.5px] text-[var(--ag-fg-body)] truncate">
                   {c.company_name}
                   {companySizeText(readCompanySizeFacts(c as unknown as Record<string, unknown>)) && (
-                    <span className="text-[11.5px] text-[#6e7681] ml-2 tabular-nums">
+                    <span className="text-[11.5px] text-[var(--ag-fg-3)] ml-2 tabular-nums">
                       {companySizeText(readCompanySizeFacts(c as unknown as Record<string, unknown>))}
                     </span>
                   )}
                 </span>
                 {/* WHY, not just THAT. A bucket with no reason is the same
                     silence in a smaller place. */}
-                <span className="text-[12px] text-[#6e7681] shrink-0 truncate max-w-[55%]">
+                <span className="text-[12px] text-[var(--ag-fg-3)] shrink-0 truncate max-w-[55%]">
                   {bucketReasonFor(c)}
                 </span>
               </li>
@@ -692,12 +692,12 @@ export default function LeadResultsView({
       ) : tab === 'activity' ? (
         <div className="flex-1 min-h-0 overflow-auto px-6 py-5">
           {activitySlot ?? (
-            <p className="text-[13px] text-[#8b949e]">{LEAD_TAB_EMPTY.activity}</p>
+            <p className="text-[13px] text-[var(--ag-fg-2)]">{LEAD_TAB_EMPTY.activity}</p>
           )}
         </div>
       ) : /* Body — the two lead tabs */
       loading && items.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center text-[12px] text-[#7D8590]">
+        <div className="flex-1 flex items-center justify-center text-[12px] text-[var(--ag-fg-3)]">
           <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> Loading leads…
         </div>
       ) : error ? (
@@ -708,7 +708,7 @@ export default function LeadResultsView({
         // THIS WORKFLOW, not "some workflow". The distinction matters: the panel
         // used to show a previous chat's rows here, so an empty current run was
         // indistinguishable from a full one.
-        <div className="flex-1 flex items-center justify-center text-[12px] text-[#7D8590]">
+        <div className="flex-1 flex items-center justify-center text-[12px] text-[var(--ag-fg-3)]">
           {EMPTY_WORKBENCH_MESSAGE}
         </div>
       ) : tabRows.length === 0 ? (
@@ -716,7 +716,7 @@ export default function LeadResultsView({
         // reader unable to tell a run that found nothing from a tab that does
         // not apply to their request.
         <div className="flex-1 flex items-center justify-center px-8">
-          <p className="text-[13px] text-[#8b949e] text-center max-w-sm leading-relaxed">
+          <p className="text-[13px] text-[var(--ag-fg-2)] text-center max-w-sm leading-relaxed">
             {LEAD_TAB_EMPTY[tab]}
           </p>
         </div>
@@ -725,13 +725,13 @@ export default function LeadResultsView({
         // offers the one action that helps — an empty state that only reports
         // emptiness leaves the reader hunting for what they set three tabs ago.
         <div className="flex-1 flex flex-col items-center justify-center px-8 gap-3">
-          <p className="text-[13px] text-[#8b949e] text-center max-w-sm leading-relaxed">
+          <p className="text-[13px] text-[var(--ag-fg-2)] text-center max-w-sm leading-relaxed">
             None of the {tabRows.length} {tab === 'qualified' ? 'qualified leads' : 'companies'} on
             this tab match {activeFilters === 1 ? 'this filter' : `these ${activeFilters} filters`}.
           </p>
           <button
             onClick={() => setFilters({ ...EMPTY_WORKBENCH_FILTERS })}
-            className="px-2.5 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[12.5px] text-[#8b949e] hover:text-[#C9D1D9] transition-colors"
+            className="px-2.5 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[12.5px] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)] transition-colors"
           >
             Clear filters
           </button>
@@ -771,7 +771,7 @@ export default function LeadResultsView({
           closing a panel belongs. */}
       {selectedRows.length > 0 && (tab === 'qualified' || tab === 'in_review') && (
         <div className="shrink-0 px-7 py-3 border-t border-white/[0.06] bg-[#0d1117] flex flex-wrap items-center gap-2">
-          <span className="text-[13px] text-[#8b949e] mr-1">
+          <span className="text-[13px] text-[var(--ag-fg-2)] mr-1">
             {selectedRows.length} selected
           </span>
           <ActionButton
@@ -813,7 +813,7 @@ export default function LeadResultsView({
           />
           <button
             onClick={() => setSelected(new Set())}
-            className="ml-auto text-[13px] text-[#8b949e] hover:text-[#C9D1D9] transition-colors"
+            className="ml-auto text-[13px] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)] transition-colors"
           >
             Clear
           </button>
@@ -872,7 +872,7 @@ function ActionButton({ label, busyLabel, onClick, disabled, busy, primary, titl
       disabled={off}
       className={`ag-btn h-9 px-3.5 rounded-lg text-[13px] font-medium inline-flex items-center gap-1.5 ${
         off
-          ? 'ag-btn-secondary text-[#6e7681] opacity-60 cursor-not-allowed'
+          ? 'ag-btn-secondary text-[var(--ag-fg-3)] opacity-60 cursor-not-allowed'
           : primary
           ? 'ag-btn-primary'
           : 'ag-btn-secondary'
@@ -891,13 +891,13 @@ function LeadActionOutcomeCard({ outcome, onClose }: { outcome: { kind: LeadActi
   const title = outcome.kind === 'research_company' ? 'Company research'
     : outcome.kind === 'find_decision_makers' ? 'Decision-makers' : 'Outreach draft';
   return (
-    <div className={`mx-4 mt-2 mb-1 rounded-lg border p-2.5 text-[12px] relative ${ok ? 'border-emerald-500/25 bg-emerald-500/[0.05] text-[#C9D1D9]' : 'border-amber-500/30 bg-amber-500/[0.06] text-amber-200'}`}>
-      <button onClick={onClose} className="absolute top-2 right-2 text-[#7D8590] hover:text-[#C9D1D9]"><X className="h-3.5 w-3.5" /></button>
+    <div className={`mx-4 mt-2 mb-1 rounded-lg border p-2.5 text-[12px] relative ${ok ? 'border-emerald-500/25 bg-emerald-500/[0.05] text-[var(--ag-fg-body)]' : 'border-amber-500/30 bg-amber-500/[0.06] text-amber-200'}`}>
+      <button onClick={onClose} className="absolute top-2 right-2 text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]"><X className="h-3.5 w-3.5" /></button>
       <div className="flex items-center gap-1.5 font-semibold pr-6">
         {ok ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />}
         {title}
       </div>
-      <div className="mt-0.5 text-[#9aa4af]">{outcome.error ?? outcome.summary}</div>
+      <div className="mt-0.5 text-[var(--ag-fg-2)]">{outcome.error ?? outcome.summary}</div>
     </div>
   );
 }
@@ -981,17 +981,17 @@ function ConfirmDialog({ action, rows, credits, onCancel, onConfirm }: { action:
         <div className="mt-3.5 space-y-3">
           {/* Task description */}
           <div>
-            <div className="text-[11px] font-mono text-[#7D8590] uppercase tracking-wider">Task:</div>
-            <p className="text-[13px] text-[#C9D1D9] mt-0.5 leading-relaxed">{desc}</p>
+            <div className="text-[11px] font-mono text-[var(--ag-fg-3)] uppercase tracking-wider">Task:</div>
+            <p className="text-[13px] text-[var(--ag-fg-body)] mt-0.5 leading-relaxed">{desc}</p>
           </div>
 
           {/* Agent team */}
           <div>
-            <div className="text-[11px] font-mono text-[#7D8590] uppercase tracking-wider mb-1">Agent team:</div>
-            <div className="flex items-center gap-1.5 text-[12.5px] text-[#C9D1D9] font-semibold bg-white/[0.02] border border-white/[0.06] rounded-lg p-2">
+            <div className="text-[11px] font-mono text-[var(--ag-fg-3)] uppercase tracking-wider mb-1">Agent team:</div>
+            <div className="flex items-center gap-1.5 text-[12.5px] text-[var(--ag-fg-body)] font-semibold bg-white/[0.02] border border-white/[0.06] rounded-lg p-2">
               {team.map((slug, idx) => (
                 <div key={slug} className="flex items-center gap-1.5">
-                  <span className="text-[#C9D1D9] capitalize">{slug}</span>
+                  <span className="text-[var(--ag-fg-body)] capitalize">{slug}</span>
                   {idx < team.length - 1 && (
                     <span className="text-neutral-600 text-[10px]">→</span>
                   )}
@@ -1002,16 +1002,16 @@ function ConfirmDialog({ action, rows, credits, onCancel, onConfirm }: { action:
 
           {/* Expected Output */}
           <div>
-            <div className="text-[11px] font-mono text-[#7D8590] uppercase tracking-wider">Expected Output:</div>
-            <p className="text-[12.5px] text-[#C9D1D9] mt-0.5 leading-relaxed">{outputDesc}</p>
+            <div className="text-[11px] font-mono text-[var(--ag-fg-3)] uppercase tracking-wider">Expected Output:</div>
+            <p className="text-[12.5px] text-[var(--ag-fg-body)] mt-0.5 leading-relaxed">{outputDesc}</p>
           </div>
 
           {/* Footer */}
           <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[12px]">
-            <div className="text-[#7D8590]">
+            <div className="text-[var(--ag-fg-3)]">
               Estimated: <span className="font-mono text-emerald-300">~{credits} credits</span>
             </div>
-            <div className="flex items-center gap-1 text-[#7D8590]">
+            <div className="flex items-center gap-1 text-[var(--ag-fg-3)]">
               <svg className="h-3.5 w-3.5 text-emerald-400/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
               Nothing will be sent
             </div>

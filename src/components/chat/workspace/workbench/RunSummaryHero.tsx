@@ -50,17 +50,17 @@ export default function RunSummaryHero({ summary, cta, funnel }: Props) {
                 ticks up during a live run. */}
             <h1
               className={`text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] tabular-nums ${
-                none ? 'text-[#C9D1D9]' : 'text-[#F0F6FC]'
+                none ? 'text-[var(--ag-fg-body)]' : 'text-[var(--ag-fg)]'
               }`}
             >
               {summaryHeadline(summary)}
             </h1>
           </div>
-          <p className="mt-1.5 text-[13.5px] text-[#8b949e]">
+          <p className="mt-1.5 text-[13.5px] text-[var(--ag-fg-2)]">
             {summaryCaption(summary)}
           </p>
           {funnel && funnel.discovered > 0 && (
-            <p className="mt-1 text-[12.5px] text-[#8b949e] tabular-nums">
+            <p className="mt-1 text-[12.5px] text-[var(--ag-fg-2)] tabular-nums">
               {funnelCaption(funnel)}
             </p>
           )}

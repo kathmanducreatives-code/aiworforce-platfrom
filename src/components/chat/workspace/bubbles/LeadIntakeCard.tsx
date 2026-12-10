@@ -109,9 +109,9 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
         <span className="h-6 w-6 rounded-md bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center">
           <Target className="h-3.5 w-3.5 text-emerald-300" />
         </span>
-        <div className="text-[13px] font-semibold text-[#F0F6FC]">{payload.title}</div>
+        <div className="text-[13px] font-semibold text-[var(--ag-fg)]">{payload.title}</div>
       </div>
-      <p className="text-[12px] text-[#7D8590] leading-relaxed mb-3">{payload.subtitle}</p>
+      <p className="text-[12px] text-[var(--ag-fg-3)] leading-relaxed mb-3">{payload.subtitle}</p>
       {payload.brain_missing && (
         <p className="text-[11px] text-amber-300/80 mb-3">
           Tip: completing your Company Brain lets Scout prefill this and rank results to your ICP.
@@ -124,8 +124,8 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
             return (
               <div key={f.key} className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 sm:col-span-2">
                 <div>
-                  <Label className="text-[12px] text-[#C9D1D9]">{f.label}</Label>
-                  <div className="text-[11px] text-[#7D8590]">
+                  <Label className="text-[12px] text-[var(--ag-fg-body)]">{f.label}</Label>
+                  <div className="text-[11px] text-[var(--ag-fg-3)]">
                     {values[f.key] ? 'Also draft outreach (Penn, approval required — no send)' : 'Just find leads'}
                   </div>
                 </div>
@@ -136,7 +136,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
           if (f.type === 'select') {
             return (
               <div key={f.key} className="space-y-1">
-                <Label className="text-[12px] text-[#C9D1D9]">{f.label}{f.required ? ' *' : ''}</Label>
+                <Label className="text-[12px] text-[var(--ag-fg-body)]">{f.label}{f.required ? ' *' : ''}</Label>
                 <Select value={String(values[f.key] ?? '')} onValueChange={(val) => set(f.key, val)}>
                   <SelectTrigger className="h-9 text-[13px]">
                     <SelectValue placeholder={`Select ${f.label.toLowerCase()}`} />
@@ -152,7 +152,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
           }
           return (
             <div key={f.key} className="space-y-1">
-              <Label className="text-[12px] text-[#C9D1D9]">{f.label}</Label>
+              <Label className="text-[12px] text-[var(--ag-fg-body)]">{f.label}</Label>
               <Input
                 value={String(values[f.key] ?? '')}
                 placeholder={f.placeholder}
@@ -176,7 +176,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
           <Sparkles className="h-3.5 w-3.5" /> Use recommended search
         </Button>
       </div>
-      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#7D8590]">
+      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[var(--ag-fg-3)]">
         <ShieldCheck className="h-3 w-3 text-emerald-400/70" /> {payload.safety_note}
       </div>
     </div>

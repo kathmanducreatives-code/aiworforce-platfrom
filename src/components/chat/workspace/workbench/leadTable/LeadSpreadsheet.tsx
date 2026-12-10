@@ -98,13 +98,13 @@ const ROW_BG = {
 const STATE_DOT: Record<string, string> = {
   ready: 'bg-emerald-400',
   needs_contact: 'bg-amber-400',
-  in_review: 'bg-[#6e7681]',
+  in_review: 'bg-[var(--ag-fg-3)]',
 };
 
 const FIT_TONE: Record<string, string> = {
   'Strong match': 'text-emerald-300',
   'Good match': 'text-emerald-200/80',
-  'Possible match': 'text-[#8b949e]',
+  'Possible match': 'text-[var(--ag-fg-2)]',
 };
 
 interface Props {
@@ -132,7 +132,7 @@ export default function LeadSpreadsheet({
   );
 
   const TH = ({ w, children }: { w: string; children?: React.ReactNode }) => (
-    <th className={`${w} text-left font-normal text-[11.5px] text-[#6e7681] px-3 py-2.5`}>
+    <th className={`${w} text-left font-normal text-[11.5px] text-[var(--ag-fg-3)] px-3 py-2.5`}>
       {children}
     </th>
   );
@@ -153,7 +153,7 @@ export default function LeadSpreadsheet({
                 className="h-3.5 w-3.5 rounded accent-emerald-500 cursor-pointer align-middle"
               />
             </th>
-            <th className={`${COL.company} sticky left-9 z-[4] bg-[#0a0d12] text-left font-normal text-[11.5px] text-[#6e7681] px-3 py-2.5 border-b border-r border-white/[0.07]`}>
+            <th className={`${COL.company} sticky left-9 z-[4] bg-[#0a0d12] text-left font-normal text-[11.5px] text-[var(--ag-fg-3)] px-3 py-2.5 border-b border-r border-white/[0.07]`}>
               Company
             </th>
             <TH w={COL.fit}>Fit</TH>
@@ -228,7 +228,7 @@ export default function LeadSpreadsheet({
                 <td className={`${COL.company} sticky left-9 z-[2] ${rowBg} px-3 border-b border-r border-white/[0.04] overflow-hidden`}>
                   <button
                     onClick={() => onOpen(r)}
-                    className="text-left w-full text-[14px] font-medium text-[#F0F6FC] hover:text-emerald-300 transition-colors truncate block leading-snug"
+                    className="text-left w-full text-[14px] font-medium text-[var(--ag-fg)] hover:text-emerald-300 transition-colors truncate block leading-snug"
                   >
                     {card.company}
                   </button>
@@ -238,13 +238,13 @@ export default function LeadSpreadsheet({
                         href={card.websiteHref}
                         target="_blank" rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-[12px] text-[#6e7681] hover:text-[#C9D1D9] transition-colors truncate max-w-full"
+                        className="inline-flex items-center gap-1 text-[12px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)] transition-colors truncate max-w-full"
                       >
                         <Globe className="h-2.5 w-2.5 shrink-0" />
                         <span className="truncate">{card.websiteLabel}</span>
                       </a>
                     ) : (
-                      <span className="text-[12px] text-[#6e7681]">{card.websiteLabel}</span>
+                      <span className="text-[12px] text-[var(--ag-fg-3)]">{card.websiteLabel}</span>
                     )
                   )}
                 </td>
@@ -252,19 +252,19 @@ export default function LeadSpreadsheet({
                 <td className={`${COL.fit} px-3 border-b border-white/[0.04] overflow-hidden`}>
                   {card.fit !== null ? (
                     <>
-                      <div className={`text-[13px] tabular-nums ${FIT_TONE[card.fitLabel ?? ''] ?? 'text-[#8b949e]'}`}>
+                      <div className={`text-[13px] tabular-nums ${FIT_TONE[card.fitLabel ?? ''] ?? 'text-[var(--ag-fg-2)]'}`}>
                         {card.fit}
                       </div>
-                      <div className="text-[12px] text-[#6e7681]">{card.fitLabel}</div>
+                      <div className="text-[12px] text-[var(--ag-fg-3)]">{card.fitLabel}</div>
                     </>
                   ) : (
-                    <span className="text-[12px] text-[#6e7681]">Not scored</span>
+                    <span className="text-[12px] text-[var(--ag-fg-3)]">Not scored</span>
                   )}
                 </td>
 
                 <td className={`${COL.signal} px-3 border-b border-white/[0.04] overflow-hidden`}>
-                  <div className="text-[13px] text-[#C9D1D9] truncate leading-snug">
-                    {card.signal ?? <span className="text-[#6e7681]">No signal recorded</span>}
+                  <div className="text-[13px] text-[var(--ag-fg-body)] truncate leading-snug">
+                    {card.signal ?? <span className="text-[var(--ag-fg-3)]">No signal recorded</span>}
                   </div>
                   {/* WHY, in one line, with the evidence link on the same row.
                       It was a third stacked line, which made this column the
@@ -272,7 +272,7 @@ export default function LeadSpreadsheet({
                       paragraphs of evidence in every row is what made the
                       original table unreadable. */}
                   <div className="flex items-baseline gap-2 min-w-0">
-                    <span className="text-[12px] text-[#6e7681] truncate">
+                    <span className="text-[12px] text-[var(--ag-fg-3)] truncate">
                       {card.reason ?? card.whyLine}
                     </span>
                     {card.signalHref && (
@@ -301,7 +301,7 @@ export default function LeadSpreadsheet({
                           rendered blank. `current_title` is the field's real name.
                           Same access LeadResultsView already uses. */}
                       <div className="flex items-baseline gap-1.5 min-w-0">
-                        <span className="text-[13px] text-[#F0F6FC] truncate">{dm.primary_decision_maker?.full_name}</span>
+                        <span className="text-[13px] text-[var(--ag-fg)] truncate">{dm.primary_decision_maker?.full_name}</span>
                         {dm.primary_decision_maker?.linkedin_url && (
                           <a
                             href={dm.primary_decision_maker.linkedin_url}
@@ -314,7 +314,7 @@ export default function LeadSpreadsheet({
                           </a>
                         )}
                       </div>
-                      <div className="text-[12px] text-[#6e7681] truncate">{dm.primary_decision_maker?.current_title}</div>
+                      <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{dm.primary_decision_maker?.current_title}</div>
                     </>
                   ) : (
                     <UnlockCell
@@ -337,7 +337,7 @@ export default function LeadSpreadsheet({
                     // anyone does with it is copy it, and `truncate` on a
                     // single unbreakable token still yields a copyable string.
                     <span
-                      className="block truncate text-[12.5px] text-[#C9D1D9] select-all"
+                      className="block truncate text-[12.5px] text-[var(--ag-fg-body)] select-all"
                       title={contact.business_email}
                     >
                       {contact.business_email}
@@ -353,7 +353,7 @@ export default function LeadSpreadsheet({
                     // exists to prevent. Its `reason` says why a retry would
                     // change nothing.
                     <span
-                      className="inline-flex items-center gap-1.5 text-[12px] text-[#6e7681]"
+                      className="inline-flex items-center gap-1.5 text-[12px] text-[var(--ag-fg-3)]"
                       title={contact?.reason ?? undefined}
                     >
                       No email found
@@ -374,7 +374,7 @@ export default function LeadSpreadsheet({
 
                 <td className={`${COL.research} px-3 border-b border-white/[0.04] overflow-hidden`}>
                   {researchState === 'unlocked' && research ? (
-                    <div className="text-[12.5px] text-[#C9D1D9] line-clamp-2 leading-snug">
+                    <div className="text-[12.5px] text-[var(--ag-fg-body)] line-clamp-2 leading-snug">
                       {research.summary ?? 'Researched'}
                     </div>
                   ) : (
@@ -395,7 +395,7 @@ export default function LeadSpreadsheet({
                   {outreachState === 'unlocked' && outreach ? (
                     <button
                       onClick={() => onOpen(r)}
-                      className="text-left text-[12.5px] text-[#C9D1D9] line-clamp-2 hover:text-emerald-300 transition-colors leading-snug"
+                      className="text-left text-[12.5px] text-[var(--ag-fg-body)] line-clamp-2 hover:text-emerald-300 transition-colors leading-snug"
                     >
                       {/* `opener` is what leadActionExecutor persists; there is no
                           `preview` field, so this always fell through to the hint.
@@ -416,8 +416,8 @@ export default function LeadSpreadsheet({
                 </td>
 
                 <td className={`${COL.status} px-3 border-b border-white/[0.04] overflow-hidden`}>
-                  <span className="inline-flex items-center gap-1.5 text-[12.5px] text-[#8b949e]">
-                    <span className={`h-1.5 w-1.5 rounded-full ${STATE_DOT[card.state] ?? 'bg-[#6e7681]'}`} />
+                  <span className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--ag-fg-2)]">
+                    <span className={`h-1.5 w-1.5 rounded-full ${STATE_DOT[card.state] ?? 'bg-[var(--ag-fg-3)]'}`} />
                     {card.stateLabel}
                   </span>
                 </td>

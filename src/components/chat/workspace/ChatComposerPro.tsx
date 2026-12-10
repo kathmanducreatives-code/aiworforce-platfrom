@@ -1,5 +1,6 @@
 import { subscribeChatDraft } from '@/lib/chatDraft';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { setComposerDraft, setHandoffOrigin, useComposerDraft, type ComposerAgentChoice } from '@/lib/chat/composerDraft';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowUp, Hash, Loader2, Slash, X, AtSign, ChevronDown, Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -63,6 +64,11 @@ interface Props {
   restrictDepartment?: AgentDept;
   placeholder?: string;
   autoFocus?: boolean;
+  /**
+   * An ENTRY POINT into Workforce Chat (the dashboard's composer, the bar on other pages): an intentional
+   * focus — click, tap or keyboard — opens the chat, whose composer continues with this draft and agent.
+   * Hover never opens it. Closing the chat returns focus here without reopening it.
+   */
   openOnFocus?: boolean;
   /**
    * Take part in the app-wide command delivery (`chat:send`, `chat:prefill`, the
@@ -87,7 +93,13 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   const { count: pendingApprovalCount } = useApprovals(workspaceId);
   const { open, mode, view, setView, setPending, setComposerFocused } = useChatWorkspace();
 
-  const [value, setValue] = useState('');
+  // The draft is SHARED between an entry composer and the workspace composer (lib/chat/composerDraft.ts),
+  // so text and the chosen specialist survive opening and closing the chat. Other composers keep their own.
+  const shareDraft = listen || !!openOnFocus;
+  const shared = useComposerDraft();
+  const [localValue, setLocalValue] = useState('');
+  const value = shareDraft ? shared.text : localValue;
+  const setValue = useCallback((v: string) => { if (shareDraft) setComposerDraft({ text: v }); else setLocalValue(v); }, [shareDraft]);
   const [popup, setPopup] = useState<null | 'mention' | 'channel' | 'command'>(null);
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -96,8 +108,19 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   const [focused, setFocused] = useState(false);
   // The specialist the person CHOSE in the selector. 'auto' leaves routing to the server, exactly as
   // before; a choice is sent as the existing explicit `agent` (the same field an @mention sends).
-  const [chosenAgent, setChosenAgent] = useState<'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra'>('auto');
+  const [localAgent, setLocalAgent] = useState<ComposerAgentChoice>('auto');
+  const chosenAgent = shareDraft ? shared.agent : localAgent;
+  const setChosenAgent = useCallback((a: ComposerAgentChoice) => { if (shareDraft) setComposerDraft({ agent: a }); else setLocalAgent(a); }, [shareDraft]);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  // The workspace's composer keeps the canonical id; any other composer on screen (the dashboard's) gets
+  // its own, so the label, the hint and focus never resolve to the wrong one.
+  const uid = useId();
+  const inputId = listen ? 'chat-composer-input' : `chat-composer-input-${uid.replace(/:/g, '')}`;
+  const hintId = `${inputId}-hint`;
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  // Entry point: set while the chat it opened is showing; a focus WE restore on close must not reopen it.
+  const handedOffRef = useRef(false);
+  const restoringFocusRef = useRef(false);
   const composingRef = useRef(false); // IME composition guard
   const autosizeRafRef = useRef<number | null>(null);
 
@@ -129,18 +152,54 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   }, [value]);
 
   useEffect(() => {
-    if (autoFocus) taRef.current?.focus();
-  }, [autoFocus]);
+    if (!autoFocus) return;
+    const el = taRef.current;
+    if (!el) return;
+    if (mode === 'closed') return;
+    // Continue a handed-off draft: focus at once (no waiting for the entrance animation), caret at the end.
+    // Keyed on `mode` too: reopening while the close animation still runs reverses that same element instead of
+    // remounting it, so a mount-only effect would leave focus on the dashboard.
+    el.focus({ preventScroll: true });
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+  }, [autoFocus, mode]);
+
+  /** Entry point → Workforce Chat. Records where it started, so the chat can grow out of this composer. */
+  const handOff = useCallback(() => {
+    const r = surfaceRef.current?.getBoundingClientRect();
+    setHandoffOrigin(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+    handedOffRef.current = true;
+    open();
+  }, [open]);
 
   useEffect(() => {
     if (!draft) return;
     setValue(draft.text);
+    // An entry composer hands a prepared request to the chat (prefilled, focused, not sent).
+    if (openOnFocus) { handOff(); return; }
     requestAnimationFrame(() => {
       const el = taRef.current;
       el?.focus();
       el?.setSelectionRange(draft.text.length, draft.text.length);
     });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-apply only for a new draft (its nonce)
   }, [draft]);
+
+  // The chat closed: hand keyboard focus back to the entry composer, caret at the end, without reopening.
+  const prevModeRef = useRef(mode);
+  useEffect(() => {
+    const was = prevModeRef.current;
+    prevModeRef.current = mode;
+    if (!openOnFocus || was === 'closed' || mode !== 'closed' || !handedOffRef.current) return;
+    handedOffRef.current = false;
+    const el = taRef.current;
+    if (!el) return;
+    restoringFocusRef.current = true;
+    el.focus({ preventScroll: true });
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+    restoringFocusRef.current = false;
+  }, [mode, openOnFocus]);
 
   // Stable ref to the latest submit() so window listeners never go stale
   // (and StrictMode double-mount can't drop/duplicate dispatched sends).
@@ -213,6 +272,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const v = e.target.value;
     setValue(v);
+    // Typing into an entry composer that already had focus (returned to it when the chat closed) is intent too.
+    if (openOnFocus && mode === 'closed') handOff();
     if (showSuggestions) setShowSuggestions(false);
     // Only run popup detection when a trigger char is at/near the caret or
     // a popup is already open. Avoids per-keystroke state churn on plain text.
@@ -432,12 +493,12 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
       {/* Quick suggestions (plain text, middle dot) */}
       {!embedded && showSuggestions && !value && (
         <div className="hidden sm:block absolute bottom-full left-0 right-0 mb-3 px-1 pointer-events-auto">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[#6e7681]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[var(--ag-fg-3)]">
             {suggestions.map((s, i) => (
               <span key={s} className="flex items-center gap-2">
                 <button
                   onMouseDown={(e) => { e.preventDefault(); setValue(s); setShowSuggestions(false); taRef.current?.focus(); }}
-                  className="hover:text-[#7D8590] transition-colors"
+                  className="hover:text-[var(--ag-fg-3)] transition-colors"
                 >
                   {s}
                 </button>
@@ -463,8 +524,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
               >
                 <InitialCircle slug={a.id} name={a.name} size={20} />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[13px] text-[#F0F6FC]">{a.name}</div>
-                  <div className="text-[12px] text-[#7D8590] truncate">{a.role}</div>
+                  <div className="text-[13px] text-[var(--ag-fg)]">{a.name}</div>
+                  <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{a.role}</div>
                 </div>
                 {running && <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />}
               </PopupRow>
@@ -478,10 +539,10 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             <PopupRow key={d.id} active={i === activeIdx}
               onPick={() => { replaceTrigger('#', ''); setView({ kind: 'channel', dept: d.id }); open(); }}
               onHover={() => setActiveIdx(i)}>
-              <Hash className="h-3.5 w-3.5 text-[#7D8590]" />
+              <Hash className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] text-[#F0F6FC]">#{d.label}</div>
-                <div className="text-[12px] text-[#7D8590] truncate">{d.description}</div>
+                <div className="text-[13px] text-[var(--ag-fg)]">#{d.label}</div>
+                <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{d.description}</div>
               </div>
             </PopupRow>
           ))}
@@ -493,24 +554,18 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             <PopupRow key={c.id} active={i === activeIdx}
               onPick={() => { replaceTrigger('/', ''); runCommand(c.id); }}
               onHover={() => setActiveIdx(i)}>
-              <Slash className="h-3.5 w-3.5 text-[#7D8590]" />
+              <Slash className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] text-[#F0F6FC] font-mono">{c.label}</div>
-                <div className="text-[12px] text-[#7D8590] truncate">{c.desc}</div>
+                <div className="text-[13px] text-[var(--ag-fg)] font-mono">{c.label}</div>
+                <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{c.desc}</div>
               </div>
             </PopupRow>
           ))}
         </Popup>
       )}
 
-      <div
-        className={cn(
-          'rounded-[22px] bg-[var(--ag-composer,#191B20)] border border-[var(--ag-border,#2B2E35)]',
-          'transition-[border-color,box-shadow] duration-150',
-          'focus-within:border-[var(--ag-border-strong,#3A3E47)] focus-within:shadow-[0_0_0_3px_rgb(117_200_177/0.12)]',
-        )}
-        data-testid="chat-composer"
-      >
+      {/* One shared material (agentory-chat.css `.ag-composer`): neutral translucent glass, thin edge, emerald focus. */}
+      <div ref={surfaceRef} className={cn('ag-composer', embedded && 'ag-composer--embedded')} data-testid="chat-composer">
         {contextLabel && (
           <div className="flex items-center gap-1 px-4 pt-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)]">
             <span className="inline-flex items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]">
@@ -525,18 +580,19 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
           </div>
         )}
 
-        <label htmlFor="chat-composer-input" className="sr-only">Message {recipientLabel}</label>
+        <label htmlFor={inputId} className="sr-only">Message {recipientLabel}</label>
         <textarea
-          id="chat-composer-input"
+          id={inputId}
           ref={taRef}
           rows={1}
           value={value}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
+          onClick={() => { if (openOnFocus && mode === 'closed') handOff(); }}
           onCompositionStart={() => { composingRef.current = true; }}
           onCompositionEnd={() => { composingRef.current = false; }}
           onFocus={() => {
-            if (openOnFocus && mode === 'closed') open();
+            if (openOnFocus && mode === 'closed' && !restoringFocusRef.current) handOff();
             setComposerFocused(true);
             setFocused(true);
             if (!value) setShowSuggestions(true);
@@ -547,13 +603,19 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             setTimeout(() => setShowSuggestions(false), 100);
           }}
           placeholder={placeholder ?? (view.kind === 'channel' ? `Message #${view.dept}…` : 'Ask your AI workforce anything…')}
-          aria-describedby="chat-composer-hint"
+          aria-describedby={hintId}
           className="block w-full resize-none bg-transparent outline-none text-[15.5px] leading-[1.6] text-[var(--ag-text,#ECEDEF)] placeholder:text-[var(--ag-text-3,#6B717C)] max-h-[240px] min-h-[26px] px-4 pt-3.5 pb-1"
         />
 
         <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
-          {!contextLabel && <AgentSelector value={chosenAgent} onChange={setChosenAgent} replyingAs={view.kind === 'chat' ? view.agentSlug : null} />}
-          <span id="chat-composer-hint" className={cn('ml-auto hidden sm:inline text-[12px] text-[var(--ag-text-3,#6B717C)] transition-opacity', focused || hasText ? 'opacity-100' : 'opacity-0')}>
+          {!contextLabel && <AgentSelector
+            value={chosenAgent}
+            onChange={setChosenAgent}
+            replyingAs={view.kind === 'chat' ? view.agentSlug : null}
+            // in the chat, keep writing; on the dashboard, focusing the input would open the chat, so leave focus be
+            onPicked={openOnFocus ? undefined : () => { const el = taRef.current; if (!el) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }}
+          />}
+          <span id={hintId} className={cn('ml-auto hidden sm:inline text-[12px] text-[var(--ag-text-3,#6B717C)] transition-opacity', focused || hasText ? 'opacity-100' : 'opacity-0')}>
             <span className="text-[var(--ag-text-2,#9298A3)]">Enter</span> to send · <span className="text-[var(--ag-text-2,#9298A3)]">Shift</span>+<span className="text-[var(--ag-text-2,#9298A3)]">Enter</span> new line
           </span>
           <button
@@ -580,8 +642,13 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             <button
               key={s}
               type="button"
-              onClick={() => { setValue(s); requestAnimationFrame(() => { const el = taRef.current; el?.focus(); el?.setSelectionRange(s.length, s.length); }); }}
-              className="h-8 max-w-full truncate rounded-full border border-[var(--ag-border,#2B2E35)] px-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)] transition-colors hover:border-[var(--ag-border-strong,#3A3E47)] hover:text-[var(--ag-text,#ECEDEF)]"
+              onClick={() => {
+                setValue(s);
+                // An entry composer opens the chat with the suggestion in place, focused, not sent.
+                if (openOnFocus) { handOff(); return; }
+                requestAnimationFrame(() => { const el = taRef.current; el?.focus(); el?.setSelectionRange(s.length, s.length); });
+              }}
+              className="ag-suggestion h-8 max-w-full truncate rounded-full border border-[var(--ag-border,#2B2E35)] px-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)] transition-colors hover:border-[var(--ag-border-strong,#3A3E47)] hover:text-[var(--ag-text,#ECEDEF)]"
             >
               {s}
             </button>
@@ -595,18 +662,22 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
 const SELECTABLE: Array<{ id: 'orion' | 'atlas' | 'lisa' | 'lyra' }> = [{ id: 'orion' }, { id: 'atlas' }, { id: 'lisa' }, { id: 'lyra' }];
 
 /** Auto (server routing) or one specialist — sent as the existing explicit `agent`. */
-function AgentSelector({ value, onChange, replyingAs }: {
-  value: 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra';
-  onChange: (v: 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra') => void;
+function AgentSelector({ value, onChange, replyingAs, onPicked }: {
+  value: ComposerAgentChoice;
+  onChange: (v: ComposerAgentChoice) => void;
   replyingAs: string | null;
+  /** After a choice (not an Escape), hand focus back to the text being written. */
+  onPicked?: () => void;
 }) {
   const current = value === 'auto' ? null : resolveAgent(value);
+  const pickedRef = useRef(false);
+  const pick = (v: ComposerAgentChoice) => { pickedRef.current = true; onChange(v); };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--ag-border,#2B2E35)] px-2.5 text-[12.5px] text-[var(--ag-text-2,#9298A3)] hover:text-[var(--ag-text,#ECEDEF)] hover:bg-white/[0.04] transition-colors"
+          className="ag-agent-selector inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--ag-border,#2B2E35)] px-2.5 text-[12.5px] text-[var(--ag-text-2,#9298A3)] hover:text-[var(--ag-text,#ECEDEF)] hover:bg-white/[0.04] transition-colors"
           aria-label={`Send to: ${current ? current.name : 'Auto'}`}
           data-testid="agent-selector"
         >
@@ -615,9 +686,12 @@ function AgentSelector({ value, onChange, replyingAs }: {
           <ChevronDown className="h-3.5 w-3.5" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" sideOffset={8} className="ag-chat w-64 rounded-xl border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-1">
+      <DropdownMenuContent
+        align="start" side="top" sideOffset={8}
+        onCloseAutoFocus={(e) => { if (pickedRef.current && onPicked) { e.preventDefault(); onPicked(); } pickedRef.current = false; }}
+        className="ag-chat w-64 rounded-xl border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-1">
         <DropdownMenuLabel className="px-2 py-1.5 text-[11.5px] font-normal text-[var(--ag-text-3,#6B717C)]">Send to</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => onChange('auto')} className="gap-2.5 rounded-lg px-2 py-2">
+        <DropdownMenuItem onSelect={() => pick('auto')} className="gap-2.5 rounded-lg px-2 py-2">
           <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--ag-text-3,#6B717C)]" />
           <div className="min-w-0 flex-1">
             <div className="text-[13px] text-[var(--ag-text,#ECEDEF)]">Auto</div>
@@ -629,7 +703,7 @@ function AgentSelector({ value, onChange, replyingAs }: {
         {SELECTABLE.map(({ id }) => {
           const a = resolveAgent(id);
           return (
-            <DropdownMenuItem key={id} onSelect={() => onChange(id)} className="gap-2.5 rounded-lg px-2 py-2">
+            <DropdownMenuItem key={id} onSelect={() => pick(id)} className="gap-2.5 rounded-lg px-2 py-2">
               <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: a.accentHex }} />
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] text-[var(--ag-text,#ECEDEF)]">{a.name}</div>

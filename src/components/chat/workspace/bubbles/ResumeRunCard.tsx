@@ -72,9 +72,9 @@ export default function ResumeRunCard({
             <PauseCircle className="h-3 w-3" /> Paused
           </div>
           {summary && (
-            <div className="mt-1 text-[12.5px] text-[#C9D1D9]">{summary}</div>
+            <div className="mt-1 text-[12.5px] text-[var(--ag-fg-body)]">{summary}</div>
           )}
-          <div className="mt-1 text-[11.5px] text-[#7D8590]">
+          <div className="mt-1 text-[11.5px] text-[var(--ag-fg-3)]">
             Continuing uses the work already paid for — it does not search again.
           </div>
         </div>

@@ -19,7 +19,7 @@ export default function ChatHeaderMenu({ conversationId, currentTitle }: Props) 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
-            className="h-7 w-7 inline-flex items-center justify-center rounded text-[#7D8590] hover:text-[#F0F6FC] hover:bg-white/[0.06] transition-colors"
+            className="h-7 w-7 inline-flex items-center justify-center rounded text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)] hover:bg-white/[0.06] transition-colors"
             aria-label="Chat options"
             type="button"
           >

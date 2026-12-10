@@ -66,7 +66,7 @@ export default function BetaAccessCard() {
       <div className="text-[10px] font-mono uppercase tracking-[0.18em] flex items-center gap-1.5">
         <Icon className="h-3 w-3" /> {view.title}
       </div>
-      <div className="mt-1 text-[12.5px] text-[#C9D1D9]">{view.body}</div>
+      <div className="mt-1 text-[12.5px] text-[var(--ag-fg-body)]">{view.body}</div>
       {view.canRequest && (
         <div className="mt-2.5 flex flex-col gap-2">
           <textarea
@@ -77,7 +77,7 @@ export default function BetaAccessCard() {
             placeholder="Optional: what would you like to run?"
             aria-label="Note for your beta access request"
             className="w-full rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5
-                       text-[12.5px] text-[#E6EDF3] placeholder:text-[#6E7681] resize-none"
+                       text-[12.5px] text-[var(--ag-fg)] placeholder:text-[var(--ag-fg-3)] resize-none"
           />
           <button
             onClick={request}

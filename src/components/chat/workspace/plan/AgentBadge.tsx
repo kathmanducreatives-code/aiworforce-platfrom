@@ -12,7 +12,7 @@ export default function AgentBadge({ slug, size = 18 }: { slug: string | null | 
     <span className="inline-flex items-center gap-1.5 align-middle">
       <AgentAvatar slug={profile.id} size="xs" />
       <span className="text-[12px] font-medium" style={{ color: hex }}>{profile.name}</span>
-      <span className="text-[11px] text-[#7D8590]">· {profile.role}</span>
+      <span className="text-[11px] text-[var(--ag-fg-3)]">· {profile.role}</span>
     </span>
   );
 }

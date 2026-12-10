@@ -21,11 +21,11 @@ interface Props {
 function Section({ icon: Icon, title, children }: { icon: any; title: string; children: React.ReactNode }) {
   return (
     <section className="border-b border-white/[0.06] px-6 py-5">
-      <div className="flex items-center gap-2 text-[12px] uppercase tracking-wider text-[#7D8590] mb-3">
+      <div className="flex items-center gap-2 text-[12px] uppercase tracking-wider text-[var(--ag-fg-3)] mb-3">
         <Icon className="h-4 w-4 text-emerald-300/70" />
         {title}
       </div>
-      <div className="text-[14px] leading-relaxed text-[#C9D1D9] space-y-2">{children}</div>
+      <div className="text-[14px] leading-relaxed text-[var(--ag-fg-body)] space-y-2">{children}</div>
     </section>
   );
 }
@@ -34,8 +34,8 @@ function Field({ k, v }: { k: string; v: React.ReactNode }) {
   if (v == null || v === '' || (Array.isArray(v) && v.length === 0)) return null;
   return (
     <div className="flex items-baseline gap-3">
-      <span className="text-[11.5px] uppercase tracking-wider text-[#7D8590] w-24 shrink-0">{k}</span>
-      <span className="text-[14px] leading-relaxed text-[#C9D1D9] min-w-0 break-words">{v}</span>
+      <span className="text-[11.5px] uppercase tracking-wider text-[var(--ag-fg-3)] w-24 shrink-0">{k}</span>
+      <span className="text-[14px] leading-relaxed text-[var(--ag-fg-body)] min-w-0 break-words">{v}</span>
     </div>
   );
 }
@@ -71,10 +71,10 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
       <aside className="relative w-[640px] max-w-full h-full bg-[#0a0d12] border-l border-white/[0.08] shadow-2xl overflow-y-auto pointer-events-auto">
         <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/[0.06] bg-[#0a0d12]/95 backdrop-blur">
           <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wider text-[#7D8590]">Lead detail</div>
-            <div className="text-[16px] font-medium text-[#F0F6FC] truncate">{row.company_name ?? 'Lead'}</div>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--ag-fg-3)]">Lead detail</div>
+            <div className="text-[16px] font-medium text-[var(--ag-fg)] truncate">{row.company_name ?? 'Lead'}</div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded hover:bg-white/[0.06] text-[#9aa4af] hover:text-[#F0F6FC]">
+          <button onClick={onClose} className="p-1.5 rounded hover:bg-white/[0.06] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)]">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -84,8 +84,8 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
           <div className="flex items-start gap-2 mb-1">
             {row.company_logo && <img src={row.company_logo} alt="" className="h-8 w-8 rounded object-contain bg-white/[0.04] shrink-0" />}
             <div className="min-w-0">
-              <div className="text-[12.5px] text-[#F0F6FC]">{row.company_name}</div>
-              {row.company_slogan && <div className="text-[10.5px] text-[#7D8590] italic">{row.company_slogan}</div>}
+              <div className="text-[12.5px] text-[var(--ag-fg)]">{row.company_name}</div>
+              {row.company_slogan && <div className="text-[10.5px] text-[var(--ag-fg-3)] italic">{row.company_slogan}</div>}
             </div>
           </div>
           <Field k="Website" v={<Link href={row.website} label={row.website?.replace(/^https?:\/\//, '') ?? ''} />} />
@@ -116,7 +116,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
           <Field k="Salary" v={row.salary} />
           <Field k="Applicants" v={typeof row.applicants_count === 'number' ? `${row.applicants_count}` : null} />
           <Field k="Quality" v={row.source_quality} />
-          {row.job_description && <div className="text-[11.5px] text-[#9aa4af] mt-1">{excerpt(row.job_description, 500)}</div>}
+          {row.job_description && <div className="text-[11.5px] text-[var(--ag-fg-2)] mt-1">{excerpt(row.job_description, 500)}</div>}
         </Section>
 
         {/* Part D.3 — Why Agentory selected this lead */}
@@ -141,12 +141,12 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
             <div className="flex items-center gap-2">
               {row.poster_photo && <img src={row.poster_photo} alt="" className="h-7 w-7 rounded-full object-cover" />}
               <div className="min-w-0">
-                <div className="text-[12px] text-[#F0F6FC] truncate">{row.poster_name ?? '—'}</div>
-                <div className="text-[10.5px] text-[#7D8590] truncate">{row.poster_title ?? 'Job poster'}</div>
+                <div className="text-[12px] text-[var(--ag-fg)] truncate">{row.poster_name ?? '—'}</div>
+                <div className="text-[10.5px] text-[var(--ag-fg-3)] truncate">{row.poster_title ?? 'Job poster'}</div>
               </div>
             </div>
             <Field k="Profile" v={<Link href={row.poster_profile_url} label="LinkedIn" />} />
-            <div className="text-[10px] text-[#7D8590] italic mt-1">Hint from the job post — not a verified decision-maker.</div>
+            <div className="text-[10px] text-[var(--ag-fg-3)] italic mt-1">Hint from the job post — not a verified decision-maker.</div>
           </Section>
         )}
 
@@ -170,13 +170,13 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
             {decisionMakers.slice(0, 6).map((d: any, i: number) => (
               <div key={i} className="rounded border border-white/[0.06] bg-white/[0.02] p-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] text-[#F0F6FC] truncate">{d.name}{d.title ? <span className="text-[#7D8590]"> · {d.title}</span> : null}</span>
-                  <span className="text-[9px] uppercase tracking-wide text-[#7D8590] shrink-0">{d.confidence}</span>
+                  <span className="text-[12px] text-[var(--ag-fg)] truncate">{d.name}{d.title ? <span className="text-[var(--ag-fg-3)]"> · {d.title}</span> : null}</span>
+                  <span className="text-[9px] uppercase tracking-wide text-[var(--ag-fg-3)] shrink-0">{d.confidence}</span>
                 </div>
-                <div className="text-[10px] text-[#7D8590] mt-0.5">
+                <div className="text-[10px] text-[var(--ag-fg-3)] mt-0.5">
                   {d.source}{d.source === 'job_poster' ? <span className="text-amber-300/80"> — poster hint, not a verified buyer</span> : null} · {d.contact_status}
                 </div>
-                {d.why_this_person && <div className="text-[10.5px] text-[#9aa4af] mt-0.5">{d.why_this_person}</div>}
+                {d.why_this_person && <div className="text-[10.5px] text-[var(--ag-fg-2)] mt-0.5">{d.why_this_person}</div>}
                 {d.linkedinUrl && <a href={d.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-sky-300 hover:text-sky-200 inline-flex items-center gap-0.5 mt-0.5">LinkedIn<ExternalLink className="h-2.5 w-2.5" /></a>}
               </div>
             ))}
@@ -192,7 +192,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
               <>
                 <Field k="Name" v={detail.selectedRecipientName} />
                 <Field k="Title" v={detail.selectedRecipientTitle} />
-                <div className="text-[10.5px] text-[#7D8590] mt-0.5">Used for this personalized opener</div>
+                <div className="text-[10.5px] text-[var(--ag-fg-3)] mt-0.5">Used for this personalized opener</div>
               </>
             ) : (
               <div className="text-[11px] text-amber-200/80 italic">{RECIPIENT_UNKNOWN_COPY}</div>
@@ -238,11 +238,11 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
           ) : (
             <>
               <Field k="Status" v={OUTREACH_STATE_COPY[detail.outreach]} />
-              <pre className="whitespace-pre-wrap text-[12px] text-[#C9D1D9] bg-white/[0.02] rounded p-2 border border-white/[0.06]">{detail.opener?.opener ?? row.personalized_message}</pre>
+              <pre className="whitespace-pre-wrap text-[12px] text-[var(--ag-fg-body)] bg-white/[0.02] rounded p-2 border border-white/[0.06]">{detail.opener?.opener ?? row.personalized_message}</pre>
               {detail.opener?.generated_at && (
-                <div className="text-[10px] text-[#7D8590] mt-1">Generated {new Date(detail.opener.generated_at).toLocaleString()}</div>
+                <div className="text-[10px] text-[var(--ag-fg-3)] mt-1">Generated {new Date(detail.opener.generated_at).toLocaleString()}</div>
               )}
-              <div className="text-[10px] text-[#7D8590] mt-0.5">Approval required · Nothing sent</div>
+              <div className="text-[10px] text-[var(--ag-fg-3)] mt-0.5">Approval required · Nothing sent</div>
             </>
           )}
         </Section>
@@ -253,7 +253,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
         </Section>
 
         <Section icon={Code2} title="Raw source">
-          <pre className="whitespace-pre-wrap text-[10.5px] text-[#7D8590] bg-black/40 rounded p-2 border border-white/[0.06] max-h-64 overflow-auto">
+          <pre className="whitespace-pre-wrap text-[10.5px] text-[var(--ag-fg-3)] bg-black/40 rounded p-2 border border-white/[0.06] max-h-64 overflow-auto">
 {JSON.stringify(meta ?? row, null, 2)}
           </pre>
         </Section>

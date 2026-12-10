@@ -11,8 +11,11 @@ interface Props {
 export default function CreditPill({ collapsed }: Props) {
   const [open, setOpen] = useState(false);
   const { state, loading, refresh } = useCreditBalance();
-  const balance = state?.credit_balance ?? 0;
-  const low = balance < 20;
+  // A failed read is "unavailable", never a fabricated 0 / "Low".
+  const known = typeof state?.credit_balance === 'number';
+  const balance = known ? (state!.credit_balance as number) : 0;
+  const low = known && balance < 20;
+  const text = loading ? '…' : !known ? 'Credits unavailable' : low ? `Low · ${formatCredits(balance)} credits left` : `${formatCredits(balance)} credits`;
 
   return (
     <>
@@ -23,12 +26,12 @@ export default function CreditPill({ collapsed }: Props) {
         onClick={() => setOpen(true)}
         data-tour="sidebar-credits"
         className={low ? 'sb__row sb__button sb__credits sb__credits--low' : 'sb__row sb__button sb__credits'}
-        title={`${formatCredits(balance)} credits remaining`}
-        aria-label={collapsed ? `${formatCredits(balance)} credits remaining` : undefined}
+        title={collapsed ? undefined : known ? `${formatCredits(balance)} credits remaining` : undefined}
+        aria-label={collapsed ? (known ? `${formatCredits(balance)} credits remaining` : 'Credits unavailable') : undefined}
       >
         <IconCredits className="sb__icon" size={18} />
         <span className="sb__label sb__credits-value">
-          {loading ? '…' : low ? `Low · ${formatCredits(balance)} credits left` : `${formatCredits(balance)} credits`}
+          {text}
         </span>
         {state?.billing_status === 'trial' && <span className="sb__credits-tag">Trial</span>}
       </button>

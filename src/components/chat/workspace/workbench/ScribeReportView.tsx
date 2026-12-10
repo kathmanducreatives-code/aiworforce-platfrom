@@ -13,18 +13,18 @@ export default function ScribeReportView({ output }: { output: any }) {
       {text ? (
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <div className="text-[10px] uppercase tracking-widest text-[#7D8590]">Report</div>
+            <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Report</div>
             <button
               onClick={() => { navigator.clipboard.writeText(text); toast.success('Copied'); }}
-              className="inline-flex items-center gap-1 text-[11px] text-[#7D8590] hover:text-[#C9D1D9]"
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]"
             >
               <Copy className="h-3 w-3" /> Copy
             </button>
           </div>
-          <div className="text-[13px] text-[#C9D1D9] whitespace-pre-wrap leading-relaxed">{text}</div>
+          <div className="text-[13px] text-[var(--ag-fg-body)] whitespace-pre-wrap leading-relaxed">{text}</div>
         </div>
       ) : (
-        <div className="text-[12px] text-[#7D8590]">No report content yet.</div>
+        <div className="text-[12px] text-[var(--ag-fg-3)]">No report content yet.</div>
       )}
       <RawJsonView data={output} />
     </div>

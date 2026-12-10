@@ -26,12 +26,12 @@ export function ContactStatusChip({ status }: { status: ContactStatus }) {
 export function RowStatusChip({ value }: { value: string }) {
   const v = (value || 'new').toLowerCase();
   const tone =
-    v === 'new' ? 'border-white/10 bg-white/[0.04] text-[#C9D1D9]'
+    v === 'new' ? 'border-white/10 bg-white/[0.04] text-[var(--ag-fg-body)]'
     : v === 'saved' ? 'border-sky-500/30 bg-sky-500/[0.06] text-sky-200'
     : v === 'enriched' ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-200'
     : v === 'drafted' ? 'border-violet-500/30 bg-violet-500/[0.08] text-violet-200'
     : v === 'reviewed' ? 'border-emerald-500/40 bg-emerald-500/[0.15] text-emerald-100'
-    : 'border-white/10 bg-white/[0.04] text-[#9aa4af]';
+    : 'border-white/10 bg-white/[0.04] text-[var(--ag-fg-2)]';
   return (
     <span className={`inline-flex items-center text-[10px] px-1.5 py-0.5 rounded border ${tone}`}>{v}</span>
   );

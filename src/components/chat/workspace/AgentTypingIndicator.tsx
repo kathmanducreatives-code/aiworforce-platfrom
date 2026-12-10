@@ -63,7 +63,8 @@ interface Props {
 export default function AgentTypingIndicator({ slug, verb, hint, className, compact }: Props) {
   const profile = resolveAgent(slug);
   const state = liveStateLabel(slug, verb, hint);
-  const accent = profile.accentHex ?? '#10B981';
+  // activity uses the shared "working" colour (agentStatus.ts), not the agent's identity hue
+  const accent = '#5aa9ff';
 
   return (
     <div className={cn('flex items-center gap-2.5', className)} role="status" aria-live="polite" data-testid="agent-typing">

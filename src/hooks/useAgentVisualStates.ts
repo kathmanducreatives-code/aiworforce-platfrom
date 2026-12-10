@@ -32,7 +32,7 @@ const WORKING_HEARTBEAT_MS = 30_000;
  * every 30 s only while some agent is actually running. Time-based changes
  * (a run going stale, a finish leaving its window) use one timer, no reads.
  */
-export function useAgentVisualStates(workspaceId: string | null): { states: Record<VisualAgentKey, AgentVisualState>; ready: boolean } {
+export function useAgentVisualStates(workspaceId: string | null): { states: Record<VisualAgentKey, AgentVisualState>; ready: boolean; failed: boolean } {
   const { approvals } = useApprovals(workspaceId);
   const { data: brain } = useCompanyBrain();
   const { pending, view } = useChatWorkspace();
@@ -43,19 +43,21 @@ export function useAgentVisualStates(workspaceId: string | null): { states: Reco
   const [olderTaskSlugs, setOlderTaskSlugs] = useState<Record<string, string | null>>({});
   const [now, setNow] = useState(() => Date.now());
   const [ready, setReady] = useState(false);
+  // the live read failed and nothing has succeeded since: status is unknown, never "Ready"
+  const [failed, setFailed] = useState(false);
   const reload = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
-    setTasks([]); setPlans([]); setAgentSlugs({}); setOlderTaskSlugs({}); setReady(false);
+    setTasks([]); setPlans([]); setAgentSlugs({}); setOlderTaskSlugs({}); setReady(false); setFailed(false);
     if (!workspaceId) return;
     let cancelled = false;
     const load = coalesceLoads(async () => {
       const [t, p] = await Promise.all([fetchLiveTasks(workspaceId, Date.now()), fetchPlanningPlans(workspaceId)]);
       if (cancelled) return;
-      setTasks(t); setPlans(p); setNow(Date.now()); setReady(true);
+      setTasks(t); setPlans(p); setNow(Date.now()); setReady(true); setFailed(false);
     }, {
       isCancelled: () => cancelled,
-      onError: (e) => { if (import.meta.env.DEV) console.warn('[agent-visual] live read failed', e); },
+      onError: (e) => { if (!cancelled) setFailed(true); if (import.meta.env.DEV) console.warn('[agent-visual] live read failed', e); },
     });
     reload.current = load;
     void load();
@@ -125,5 +127,5 @@ export function useAgentVisualStates(workspaceId: string | null): { states: Reco
     return () => window.clearInterval(id);
   }, [working]);
 
-  return { states, ready };
+  return { states, ready, failed };
 }

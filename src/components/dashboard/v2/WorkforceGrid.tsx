@@ -1,27 +1,23 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { PUBLIC_AGENT_LIST, type PublicAgentId } from '@/config/agentRegistry';
-import { statusWordOf, type VisualAgentKey } from '@/lib/agent3d/visualState';
+import type { AgentVisualState, VisualAgentKey } from '@/lib/agent3d/visualState';
+import { agentStatusOf } from '@/lib/agent3d/agentStatus';
+import { AgentStatusChip } from '@/components/agents/AgentStatusChip';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
 import { formatAgo } from '@/lib/liveIntelligence';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
+import { attachCardTilt } from '@/lib/dashboard/cardTilt';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
-
-const BASE_TONE: Record<string, string> = { working: 'info', thinking: 'info', awaiting: 'attention', blocked: 'danger', idle: 'neutral' };
+import { dashboardPortrait } from './dashboardPortraits';
+import { agentPrimary, type Primary } from './agentPrimary';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 interface Metric { label: string; value: string }
-interface Primary { label: string; route?: string; chat?: boolean }
 
-/**
- * F. The AI workforce, compact. Identity — portrait, name, role — comes ONLY
- * from the canonical registry (PUBLIC_AGENT_LIST: Orion, Atlas, Lisa, Lyra), so a
- * card can no longer pair one agent's portrait with another's name. Availability
- * is the live visual state (tasks, approvals, plans), not a count of outputs.
- */
-export default function WorkforceGrid({ data, activity }: { data: PremiumDashboardData; activity: ActivityItem[] }) {
-  const navigate = useNavigate();
-  const chat = useChatWorkspace();
+/** Each specialist's two live numbers, from the same sources the dashboard already reads. */
+function agentMetrics(data: PremiumDashboardData): (id: PublicAgentId) => Metric[] {
   const outreachDrafts = data.signalFeed.drafts?.length ?? 0;
   const contentDrafts = (data.signalFeed.savedOutputs ?? []).filter((o: { type?: string | null }) => /content|post/i.test(o.type ?? '')).length;
 
@@ -46,59 +42,142 @@ export default function WorkforceGrid({ data, activity }: { data: PremiumDashboa
       default: return [];
     }
   };
-  const primaryFor = (id: PublicAgentId): Primary => {
-    switch (id) {
-      case 'orion': return { label: 'Ask Orion', chat: true };
-      case 'atlas': return { label: 'Lead Library', route: '/leads' };
-      case 'lisa': return { label: 'Signals', route: '/signals' };
-      case 'lyra': return { label: 'Content', route: '/content' };
-      default: return { label: 'Open', route: '/agents' };
-    }
-  };
+  return metricsFor;
+}
+
+/**
+ * The AI workforce — the first thing on the page: four large cinematic portraits. Identity — portrait, name, role — comes ONLY
+ * from the canonical registry (PUBLIC_AGENT_LIST: Orion, Atlas, Lisa, Lyra), so a
+ * card can no longer pair one agent's portrait with another's name. Availability
+ * is the live visual state (tasks, approvals, plans), not a count of outputs. A card carries only portrait, name,
+ * role, status and one action; the latest activity and live numbers are in WorkforceDetail, below the fold.
+ */
+export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) {
+  const navigate = useNavigate();
+  const chat = useChatWorkspace();
+  // Cursor depth on the portrait cards: DOM-only pointer tracking, no re-renders (lib/dashboard/cardTilt.ts).
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
   const talk = (id: PublicAgentId) => { chat.setView({ kind: 'agent', slug: id }); chat.open(); };
 
   return (
-    <>
-      <div className="pd-card__head pd-full" style={{ marginBottom: -4 }}>
-        <div><h2 className="pd-card-title">AI workforce</h2><p className="pd-meta">Four specialists sharing one Company Brain</p></div>
+    <section className="pd-workforce" aria-label="AI workforce">
+      <div className="pd-workforce__head">
+        <p className="pd-meta">Four specialists sharing one Company Brain</p>
         <button type="button" className="pd-link" onClick={() => navigate('/agents')}>All agents <ArrowRight size={13} aria-hidden /></button>
       </div>
+      <div className="pd-workforce__grid" ref={gridRef}>
       {PUBLIC_AGENT_LIST.map((agent) => {
         const state = data.visual[agent.id as VisualAgentKey];
-        const base = state?.base ?? 'idle';
-        const recent = activity.find((a) => a.agent === agent.id);
-        const metrics = metricsFor(agent.id);
-        const primary = primaryFor(agent.id);
+        const primary = agentPrimary(agent.id);
+        // A supplied soft-3D cut-out (keyed by public id) wins; otherwise the registry's own portrait.
+        const cutout = dashboardPortrait(agent.id);
         return (
-          <article key={agent.id} className="pd-agent pd-span-agent" style={{ '--agent-accent': agent.accentHex } as CSSProperties} aria-label={`${agent.name}, ${agent.title}`}>
-            <div className="pd-agent__top">
-              <div className="pd-agent__portrait">
-                <img src={agent.portrait ?? agent.avatar} alt="" loading="lazy" decoding="async" style={agent.imageCrop?.objectPosition ? { objectPosition: agent.imageCrop.objectPosition } : undefined} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="pd-agent__name">
-                  <h3 className="pd-card-title truncate">{agent.name}</h3>
-                  {data.visualReady
-                    ? <span className="pd-chip" data-tone={BASE_TONE[base] ?? 'neutral'} title={state?.reason}><i aria-hidden />{statusWordOf(state)}</span>
-                    : <span className="pd-skel" style={{ width: 52, height: 18 }} aria-hidden />}
-                </div>
-                <p className="pd-meta mt-0.5 truncate">{agent.title}</p>
-                <p className="pd-agent__recent" title={recent ? `${recent.action}${recent.detail ? ` — ${recent.detail}` : ''}` : undefined}>
-                  {recent ? <>{recent.action}{recent.detail ? ` — ${recent.detail}` : ''} · {formatAgo(recent.at, data.now)}</> : 'No recent activity recorded.'}
-                </p>
-              </div>
-            </div>
-            <div className="pd-agent__foot">
-              {metrics.length > 0
-                ? <dl className="pd-agent__metrics">{metrics.map((m) => <div key={m.label}><dt className="sr-only">{m.label}</dt><dd><b className="pd-num">{m.value}</b> <span>{m.label}</span></dd></div>)}</dl>
-                : <span className="pd-meta">No data yet</span>}
-              <button type="button" className="pd-link shrink-0" onClick={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}>
-                {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
-              </button>
-            </div>
-          </article>
+          <AgentCard
+            key={agent.id}
+            agent={agent}
+            state={state}
+            live={data.visualFailed ? 'failed' : data.visualReady ? 'ok' : 'loading'}
+            cutout={cutout}
+            primary={primary}
+            onPrimary={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}
+          />
         );
       })}
-    </>
+      </div>
+    </section>
+  );
+}
+
+type PublicAgent = (typeof PUBLIC_AGENT_LIST)[number];
+
+/**
+ * One agent card, built in separate layers (back to front):
+ *   1. ambient light — the page's shared aurora, seen through the card (nothing is drawn here);
+ *   2. neutral glass — `.pd-agent__glass`: a clear fill, an edge lit from the top, and a backdrop blur that
+ *      turns the aurora behind the card into soft light inside it;
+ *   3. the character — a transparent portrait on the glass, never under a blur;
+ *   4. reflections — a fixed diagonal sheen that slides against the tilt, and a highlight under the cursor;
+ *   5. text — name, role, status, one action, on a graphite fade.
+ * With an opaque registry portrait (no alpha) the card keeps the plain cinematic treatment: a solid image
+ * cannot show light through it. The glass material applies only to a transparent portrait (`cutout`).
+ */
+export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
+  agent: PublicAgent;
+  state: AgentVisualState | undefined;
+  live: 'loading' | 'ok' | 'failed';
+  cutout: string | null;
+  primary: Primary;
+  onPrimary: () => void;
+}) {
+  const status = agentStatusOf(state, live);
+  const src = cutout ?? agent.portrait ?? agent.avatar;
+  return (
+    <article
+      className="pd-agent ag-emerald-glass ag-emerald-glass--interactive"
+      data-material={cutout ? 'glass' : undefined}
+      data-agent={agent.id}
+      aria-label={`${agent.name}, ${agent.title}`}
+      style={cutout ? ({ '--pd-portrait': `url("${cutout}")` } as CSSProperties) : undefined}
+    >
+      <div className="pd-agent__glass" aria-hidden />
+      <div className="pd-agent__portrait" aria-hidden>
+        <img src={src} alt="" decoding="async" />
+        {/* the environment's light on the character: a faint mint rim from the ribbon's side, clipped to the figure */}
+        {cutout && <i className="pd-agent__rim" />}
+      </div>
+      <div className="pd-agent__sheen" aria-hidden />
+      {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
+      <div className="pd-agent__glare" aria-hidden />
+      <div className="pd-agent__status">
+        {status
+          ? <AgentStatusChip status={status} />
+          : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
+      </div>
+      <div className="pd-agent__body">
+        <div className="min-w-0">
+          <h3 className="pd-agent__name">{agent.name}</h3>
+          <p className="pd-agent__role">{agent.title}</p>
+        </div>
+        <button type="button" className="pd-agent__action" onClick={onPrimary}>
+          {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Below the fold: what each specialist did last and its two live numbers — the detail the hero cards
+ * no longer carry. Same data, same sources (activity feed, approvals, brief, funnel, signals, drafts).
+ */
+export function WorkforceDetail({ data, activity }: { data: PremiumDashboardData; activity: ActivityItem[] }) {
+  const navigate = useNavigate();
+  const metricsFor = agentMetrics(data);
+  return (
+    <section className="pd-card ag-emerald-glass pd-crew" aria-label="Workforce today">
+      <div className="pd-card__head">
+        <div><h2 className="pd-card-title">Workforce today</h2><p className="pd-meta">Latest work and live numbers for each specialist</p></div>
+        <button type="button" className="pd-link" onClick={() => navigate('/agents')}>All agents <ArrowRight size={13} aria-hidden /></button>
+      </div>
+      <ul className="pd-crew__list">
+        {PUBLIC_AGENT_LIST.map((agent) => {
+          const recent = activity.find((a) => a.agent === agent.id);
+          const metrics = metricsFor(agent.id);
+          return (
+            <li key={agent.id} className="pd-crew__row">
+              <AgentPortrait agentId={agent.id} name={agent.name} size={32} className="pd-crew__avatar" decorative interactive={false} />
+              <div className="pd-crew__who"><b>{agent.name}</b><span className="pd-meta">{agent.title}</span></div>
+              <p className="pd-crew__recent" title={recent ? `${recent.action}${recent.detail ? ` — ${recent.detail}` : ''}` : undefined}>
+                {recent ? <>{recent.action}{recent.detail ? ` — ${recent.detail}` : ''} <span className="pd-meta">· {formatAgo(recent.at, data.now)}</span></> : <span className="pd-meta">No recent activity recorded.</span>}
+              </p>
+              {metrics.length > 0
+                ? <dl className="pd-crew__metrics">{metrics.map((m) => <div key={m.label}><dt>{m.label}</dt><dd className="pd-num">{m.value}</dd></div>)}</dl>
+                : <span className="pd-meta pd-crew__metrics">No data yet</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

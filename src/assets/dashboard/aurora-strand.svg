@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <!-- a fainter second strand that trails the ribbon on a different curve, for the flow -->
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="1600" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset=".02" stop-color="#1FD6A5" stop-opacity="0"/>
+      <stop offset=".30" stop-color="#1FD6A5" stop-opacity=".28"/>
+      <stop offset=".58" stop-color="#5FF2C8" stop-opacity=".22"/>
+      <stop offset=".86" stop-color="#087F69" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#087F69" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="b" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="l" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="2.5"/></filter>
+  </defs>
+  <path filter="url(#b)" fill="none" stroke="url(#s)" stroke-width="54" stroke-linecap="round"
+    d="M -60 880 C 260 860 470 680 720 620 C 940 568 1080 600 1260 520 C 1420 450 1520 380 1660 360"/>
+  <path filter="url(#l)" fill="none" stroke="url(#s)" stroke-width="1.6" stroke-linecap="round" opacity=".8"
+    d="M -60 862 C 260 842 470 662 720 602 C 940 550 1080 582 1260 502 C 1420 432 1520 362 1660 342"/>
+</svg>

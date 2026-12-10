@@ -17,7 +17,7 @@ export default function ConversationRowMenu({ onRename, onDelete, className }: P
         <button
           onClick={(e) => { e.stopPropagation(); }}
           className={cn(
-            'h-6 w-6 inline-flex items-center justify-center rounded text-[#7D8590] hover:text-[#F0F6FC] hover:bg-white/[0.06] transition-colors',
+            'h-6 w-6 inline-flex items-center justify-center rounded text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)] hover:bg-white/[0.06] transition-colors',
             className,
           )}
           aria-label="More options"

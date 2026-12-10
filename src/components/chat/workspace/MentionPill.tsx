@@ -14,7 +14,7 @@ export default function MentionPill({ text }: { text: string }) {
             return (
               <span
                 key={i}
-                className="inline-flex items-center px-1 rounded-sm text-[#F0F6FC] bg-white/[0.06]"
+                className="inline-flex items-center px-1 rounded-sm text-[var(--ag-fg)] bg-white/[0.06]"
               >
                 {p}
               </span>

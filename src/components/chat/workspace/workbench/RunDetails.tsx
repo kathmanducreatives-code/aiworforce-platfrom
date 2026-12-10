@@ -58,7 +58,7 @@ export default function RunDetails({ summary, portfolio, progress, evaluationRow
     <div className="border-t border-white/[0.06] shrink-0 flex flex-col min-h-0 max-h-[60%]">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center gap-2 px-6 py-3 text-[12.5px] text-[#8b949e] hover:text-[#C9D1D9] transition-colors shrink-0"
+        className="w-full flex items-center gap-2 px-6 py-3 text-[12.5px] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)] transition-colors shrink-0"
       >
         <ChevronRight
           className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-90' : ''}`}
@@ -78,7 +78,7 @@ export default function RunDetails({ summary, portfolio, progress, evaluationRow
         <div className="px-6 pb-6 space-y-6 overflow-auto min-h-0">
           {summary.hasDisagreement && (
             <Section title="Counts that disagree">
-              <p className="text-[12.5px] text-[#8b949e] leading-relaxed mb-3">
+              <p className="text-[12.5px] text-[var(--ag-fg-2)] leading-relaxed mb-3">
                 Different records of this run report different totals. The
                 headline uses the {SOURCE_LABEL[summary.qualified.source]}.
               </p>
@@ -93,17 +93,17 @@ export default function RunDetails({ summary, portfolio, progress, evaluationRow
               <dl className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-3">
                 {progressLines(progress).map((l) => (
                   <div key={l.label} className="flex items-baseline justify-between gap-3">
-                    <dt className="text-[12.5px] text-[#8b949e]">{l.label}</dt>
+                    <dt className="text-[12.5px] text-[var(--ag-fg-2)]">{l.label}</dt>
                     {/* A stage that has not run shows "—", never "0": "we have
                         not looked" and "we found none" are different facts. */}
-                    <dd className={`text-[13px] tabular-nums ${l.reached ? 'text-[#C9D1D9]' : 'text-[#4a5058]'}`}>
+                    <dd className={`text-[13px] tabular-nums ${l.reached ? 'text-[var(--ag-fg-body)]' : 'text-[var(--ag-fg-4)]'}`}>
                       {l.reached ? l.value : '—'}
                     </dd>
                   </div>
                 ))}
               </dl>
               {exclusionSummary(progress).length > 0 && (
-                <p className="mt-3 text-[12px] text-[#6e7681]">
+                <p className="mt-3 text-[12px] text-[var(--ag-fg-3)]">
                   Skipped before any paid lookup: {exclusionSummary(progress).join(', ')}.
                 </p>
               )}
@@ -125,7 +125,7 @@ export default function RunDetails({ summary, portfolio, progress, evaluationRow
 
           {evaluationRows.length > 0 && (
             <Section title={`Companies that didn't make the list (${evaluationRows.length})`}>
-              <p className="text-[12.5px] text-[#8b949e] leading-relaxed mb-3">
+              <p className="text-[12.5px] text-[var(--ag-fg-2)] leading-relaxed mb-3">
                 Reviewed and set aside. There is no action to take on these — they
                 are here so you can check nothing was missed.
               </p>
@@ -143,7 +143,7 @@ export default function RunDetails({ summary, portfolio, progress, evaluationRow
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="text-[11px] uppercase tracking-[0.08em] text-[#6e7681] mb-3">{title}</h3>
+      <h3 className="text-[11px] uppercase tracking-[0.08em] text-[var(--ag-fg-3)] mb-3">{title}</h3>
       {children}
     </section>
   );
@@ -152,8 +152,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Cell({ label, v }: { label: string; v: number }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[12.5px] text-[#8b949e]">{label}</span>
-      <span className="text-[13px] tabular-nums text-[#C9D1D9]">{v}</span>
+      <span className="text-[12.5px] text-[var(--ag-fg-2)]">{label}</span>
+      <span className="text-[13px] tabular-nums text-[var(--ag-fg-body)]">{v}</span>
     </div>
   );
 }
@@ -161,12 +161,12 @@ function Cell({ label, v }: { label: string; v: number }) {
 function Disagreement({ label, n }: { label: string; n: SummaryNumber }) {
   if (n.disagreements.length === 0) return null;
   return (
-    <div className="text-[12.5px] text-[#C9D1D9] py-1">
-      <span className="text-[#8b949e]">{label}:</span>{' '}
+    <div className="text-[12.5px] text-[var(--ag-fg-body)] py-1">
+      <span className="text-[var(--ag-fg-2)]">{label}:</span>{' '}
       <span className="tabular-nums">{n.value}</span>{' '}
-      <span className="text-[#6e7681]">({SOURCE_LABEL[n.source]})</span>
+      <span className="text-[var(--ag-fg-3)]">({SOURCE_LABEL[n.source]})</span>
       {n.disagreements.map((d) => (
-        <span key={d.source} className="text-[#6e7681]">
+        <span key={d.source} className="text-[var(--ag-fg-3)]">
           {' · '}
           <span className="tabular-nums text-amber-300/80">{d.value}</span>{' '}
           ({SOURCE_LABEL[d.source]})

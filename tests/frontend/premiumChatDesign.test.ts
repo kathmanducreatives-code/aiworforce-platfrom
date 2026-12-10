@@ -34,14 +34,17 @@ Deno.test("renderer builds elements, never HTML strings; links open safely", () 
 
 Deno.test("agent selector: Auto sends no agent; a choice sends the existing explicit `agent`; an @mention still wins", () => {
   const src = read("src/components/chat/workspace/ChatComposerPro.tsx");
-  assertStringIncludes(src, "useState<'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra'>('auto')");
+  // The choice lives in the shared composer draft (lib/chat/composerDraft.ts) so it survives opening/closing chat.
+  assertStringIncludes(src, "useState<ComposerAgentChoice>('auto')");
+  assertStringIncludes(read("src/lib/chat/composerDraft.ts"), "export type ComposerAgentChoice = 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra';");
   assertStringIncludes(src, "const chosen = chosenAgent !== 'auto' ? chosenAgent : null;");
   assertStringIncludes(src, "const addressedAgent = mentioned ? mentioned.id : department ? department : chosen ? chosen :");
   assertStringIncludes(src, "...(addressedAgent ? { agent: addressedAgent } : {})");
   // No decorative controls for unsupported features (no stop, no attachments in the composer).
   assertFalse(/Paperclip|attachment|Stop generating|StopCircle/i.test(src));
   assertStringIncludes(src, 'aria-label={submitting ? \'Sending\' : \'Send message\'}');
-  assertStringIncludes(src, '<label htmlFor="chat-composer-input" className="sr-only">');
+  assertStringIncludes(src, '<label htmlFor={inputId} className="sr-only">');
+  assertStringIncludes(src, "const inputId = listen ? 'chat-composer-input' :");
 });
 
 Deno.test("conversation: every workflow card still renders; one execution path; composer below the thread", () => {
@@ -56,7 +59,7 @@ Deno.test("conversation: every workflow card still renders; one execution path; 
   assertStringIncludes(view, 'data-testid="jump-to-latest"');
   assertStringIncludes(view, "prefers-reduced-motion: reduce");
   const ws = read("src/components/chat/workspace/ChatWorkspace.tsx");
-  assertStringIncludes(ws, "'ag-chat fixed inset-0 z-40'");
+  assertStringIncludes(ws, '"ag-chat ag-chat-shell fixed inset-0 z-40 flex flex-col"');
   assertStringIncludes(ws, "The composer sits BELOW the scrolling thread (never over it)");
 });
 

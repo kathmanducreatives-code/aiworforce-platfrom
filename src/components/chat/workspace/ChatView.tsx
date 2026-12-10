@@ -205,7 +205,6 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
         const slug = msgProfile.id;
         const name = msgProfile.name;
         const role = msgProfile.role;
-        const accent = msgProfile.accentHex ?? '#7D8590';
 
         const meta = meta0;
         const planMeta = meta && meta.type === 'execution_plan' && typeof meta.plan_id === 'string'
@@ -244,7 +243,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 <header className="flex items-center gap-2.5 mb-2">
                   <AgentAvatar slug={slug} size="sm" />
                   <span className="text-[14px] font-semibold text-[var(--ag-text)]" data-testid="agent-name">{name}</span>
-                  <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: accent }} />
+                  <span aria-hidden className="h-1 w-1 rounded-full bg-[var(--ag-fg-4)]" />
                   <span className="text-[12px] text-[var(--ag-text-2)] truncate">{role}</span>
                 </header>
               )}
@@ -296,7 +295,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                         key={i}
                         type="button"
                         onClick={() => dispatchChatAction({ text: a.message, conversation_id: m.conversation_id, action_source: 'ui_actions_button' })}
-                        className="inline-flex items-center rounded-full border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/[0.16] px-3.5 py-1.5 text-[13.5px] font-medium text-[#ECE9E4] transition-colors"
+                        className="inline-flex items-center rounded-full border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/[0.16] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--ag-fg)] transition-colors"
                       >
                         {a.label}
                       </button>
@@ -402,7 +401,7 @@ function HandoffDivider({ fromSlug, toSlug }: { fromSlug: string; toSlug: string
       <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />
       <AgentAvatar slug={from.id} size="xs" ring={false} />
       <span>{from.name}</span>
-      <ArrowRight className="h-3 w-3 text-[#5C6067]" aria-hidden />
+      <ArrowRight className="h-3 w-3 text-[var(--ag-fg-4)]" aria-hidden />
       <AgentAvatar slug={to.id} size="xs" ring={false} />
       <span className="text-[var(--ag-text)]">{to.name}</span>
       <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />

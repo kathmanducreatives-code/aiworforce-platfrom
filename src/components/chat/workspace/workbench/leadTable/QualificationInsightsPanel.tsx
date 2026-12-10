@@ -31,7 +31,7 @@ export default function QualificationInsightsPanel({ insights, processing = null
     return (
       <div
         data-testid="insights-empty"
-        className="mx-3 mt-3 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-[12px] text-[#9aa4af]"
+        className="mx-3 mt-3 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-[12px] text-[var(--ag-fg-2)]"
       >
         No companies have been evaluated yet.
       </div>
@@ -42,11 +42,11 @@ export default function QualificationInsightsPanel({ insights, processing = null
     <div data-testid="qualification-insights" className="mx-3 mt-3 rounded-lg border border-white/10 bg-white/[0.02]">
       <div className="flex items-center gap-3 p-2.5">
         <div className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.04] flex items-center justify-center shrink-0">
-          <Filter className="h-3.5 w-3.5 text-[#9aa4af]" />
+          <Filter className="h-3.5 w-3.5 text-[var(--ag-fg-2)]" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-wider text-[#9aa4af]">Qualification insights</div>
-          <div data-testid="insights-counts" className="text-[12px] text-[#c7cdd4] mt-0.5">
+          <div className="text-[11px] uppercase tracking-wider text-[var(--ag-fg-2)]">Qualification insights</div>
+          <div data-testid="insights-counts" className="text-[12px] text-[var(--ag-fg-body)] mt-0.5">
             <span data-testid="companies-evaluated">{insights.companies_evaluated} evaluated</span>
             {' · '}
             <span data-testid="companies-qualified">{insights.companies_qualified} qualified</span>
@@ -60,12 +60,12 @@ export default function QualificationInsightsPanel({ insights, processing = null
             </div>
           )}
           {insights.rejection_summary && (
-            <div data-testid="rejection-summary" className="text-[11.5px] text-[#9aa4af] mt-1 leading-relaxed">
+            <div data-testid="rejection-summary" className="text-[11.5px] text-[var(--ag-fg-2)] mt-1 leading-relaxed">
               {insights.rejection_summary}
             </div>
           )}
           {bottleneck && (
-            <div data-testid="insights-bottleneck" className="text-[11px] text-[#7f8a95] mt-1">
+            <div data-testid="insights-bottleneck" className="text-[11px] text-[var(--ag-fg-3)] mt-1">
               Bottleneck: {bottleneck.replace(/_/g, ' ')}
             </div>
           )}
@@ -74,7 +74,7 @@ export default function QualificationInsightsPanel({ insights, processing = null
           <button
             data-testid="insights-toggle"
             onClick={() => setOpen((v) => !v)}
-            className="shrink-0 inline-flex items-center gap-1 text-[11.5px] px-2 py-1 rounded-md border border-white/10 text-[#c7cdd4] hover:bg-white/[0.04] transition-colors"
+            className="shrink-0 inline-flex items-center gap-1 text-[11.5px] px-2 py-1 rounded-md border border-white/10 text-[var(--ag-fg-body)] hover:bg-white/[0.04] transition-colors"
           >
             {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
             {open ? 'Hide' : 'Show'} rejected
@@ -106,15 +106,15 @@ export default function QualificationInsightsPanel({ insights, processing = null
             >
               <div className="flex items-baseline gap-2 min-w-0">
                 <span className="text-[12px] text-[#e6e9ec] truncate">{c.company_name || c.company_key}</span>
-                {c.company_domain && <span className="text-[11px] text-[#7f8a95] truncate">{c.company_domain}</span>}
+                {c.company_domain && <span className="text-[11px] text-[var(--ag-fg-3)] truncate">{c.company_domain}</span>}
                 <span className="ml-auto shrink-0 text-[10.5px] uppercase tracking-wider text-amber-300/80">
                   {c.company_brain_status === 'fail' ? 'Rejected' : c.company_brain_status.replace(/_/g, ' ')}
                 </span>
               </div>
               {c.hiring_signal_title && (
-                <div className="text-[11.5px] text-[#9aa4af] mt-0.5 truncate">
+                <div className="text-[11.5px] text-[var(--ag-fg-2)] mt-0.5 truncate">
                   {c.hiring_signal_title}
-                  {c.hiring_signal_date && <span className="text-[#7f8a95]"> · {c.hiring_signal_date}</span>}
+                  {c.hiring_signal_date && <span className="text-[var(--ag-fg-3)]"> · {c.hiring_signal_date}</span>}
                 </div>
               )}
               {c.failed_gates.length > 0 && (

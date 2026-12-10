@@ -219,8 +219,9 @@ Deno.test("the dashboard hands cards the live visual state, and the card shows t
   const grid = read("src/components/dashboard/v2/WorkforceGrid.tsx");
   assert(/PUBLIC_AGENT_LIST\.map\(\(agent\)/.test(grid));
   assert(/const state = data\.visual\[agent\.id as VisualAgentKey\]/.test(grid));
-  assert(/src=\{agent\.portrait \?\? agent\.avatar\}/.test(grid), "the card renders the public profile's portrait");
-  assert(/statusWordOf\(state\)/.test(grid), "the status word rests on the live state, not on counts");
+  assert(/const src = cutout \?\? agent\.portrait \?\? agent\.avatar/.test(grid) && /<img src=\{src\}/.test(grid), "the card renders the public profile's portrait (or its supplied 3D cut-out)");
+  assert(/const cutout = dashboardPortrait\(agent\.id\)/.test(grid), "a cut-out is chosen by the canonical public id, never a legacy slug");
+  assert(/agentStatusOf\(state, live\)/.test(grid), "the status word rests on the live state, not on counts");
 });
 
 Deno.test("the card's attention dot and announced status rest on the visual state, not on counts", () => {
