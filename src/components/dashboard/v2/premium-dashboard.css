@@ -1,7 +1,7 @@
 /* PREMIUM DASHBOARD — layout and type for the command-center home page.
  * Vercel-inspired graphite with Agentory's emerald as ambient light: surfaces come from
  * src/styles/agentory-glass.css (.ag-emerald-canvas, .ag-emerald-glass + --elevated / --interactive / --exec / --composer).
- * The colour light on the page is the aurora below, behind the hero — never a halo on a card.
+ * The colour light on the page is the app backdrop's `dashboard` variant — never a halo on a card.
  *
  * First viewport: header · four agents (portrait, name, role, status, one action) · the workforce composer · a scroll cue.
  * Below the fold: KPIs, workforce today, ORION, actions | approvals, activity | growth. */
@@ -21,66 +21,8 @@
   --ag-ws-text-3: var(--ag-glass-text-3);
 }
 
-/* ── the aurora: one flowing, asymmetric ribbon of emerald light behind the hero ──
- * Four layers on a graphite room (#080B0C): soft diffused illumination (deep teal #087F69 with an emerald
- * core), the ribbon itself (src/assets/dashboard/aurora-ribbon.svg — thin at its left tail, widest right of
- * centre, rising to the upper right, a brighter mint #5FF2C8 upper edge), a fainter trailing strand
- * (aurora-strand.svg) and a localized mint highlight. The SVGs carry their own blur, so the browser only
- * moves finished bitmaps: transform-only drift on different periods, static under reduced motion.
- * It fades to graphite before the business-intelligence sections. No card has light of its own. */
-.pd__aura {
-  position: absolute; inset: 0 0 auto 0; height: min(1100px, 125vh); z-index: -1; overflow: hidden; pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-}
-.pd__aura-view { position: absolute; inset: 0; }
-.pd__aura i { position: absolute; display: block; will-change: transform; pointer-events: none; }
-/* diffused illumination: the room is lit where the ribbon passes */
-.pd__aura i:nth-child(1) {
-  inset: -18% -10% 10% -10%;
-  background:
-    radial-gradient(ellipse 34% 26% at 58% 34%, rgb(31 214 165 / 0.13), transparent 70%),
-    radial-gradient(ellipse 16% 10% at 66% 30%, rgb(95 242 200 / 0.10), transparent 70%), /* a brighter mint core, localized */
-    radial-gradient(ellipse 52% 40% at 50% 40%, rgb(8 127 105 / 0.26), rgb(8 127 105 / 0.08) 55%, transparent 80%);
-  animation: pd-aura-air 40s ease-in-out infinite alternate;
-}
-/* the ribbon */
-.pd__aura i:nth-child(2) {
-  inset: -12% -6% 8% -6%;
-  background: url('@/assets/dashboard/aurora-ribbon.svg') center top / cover no-repeat;
-  transform-origin: 40% 40%;
-  animation: pd-aura-ribbon 34s ease-in-out infinite alternate;
-}
-/* its trailing strand */
-.pd__aura i:nth-child(3) {
-  inset: -10% -8% 8% -8%;
-  background: url('@/assets/dashboard/aurora-strand.svg') center top / cover no-repeat;
-  opacity: 0.9;
-  animation: pd-aura-strand 46s ease-in-out infinite alternate;
-}
-/* a localized mint highlight where the ribbon's edge is brightest */
-.pd__aura i:nth-child(4) {
-  width: 26vw; height: 10vw; left: 50%; top: 11vw; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(95 242 200 / 0.24), rgb(31 214 165 / 0.07) 60%, transparent);
-  animation: pd-aura-glint 28s ease-in-out infinite alternate;
-}
-@keyframes pd-aura-air {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(-4%, 2%, 0) scale(1.06); }
-}
-@keyframes pd-aura-ribbon {
-  0%   { transform: translate3d(-2.5%, 0.5%, 0) rotate(-1deg) scale(1); }
-  50%  { transform: translate3d(1.5%, -1%, 0) rotate(1.2deg) scale(1.04, 1.08); }
-  100% { transform: translate3d(3%, 1.5%, 0) rotate(-0.4deg) scale(1.02, 0.96); }
-}
-@keyframes pd-aura-strand {
-  0%   { transform: translate3d(3%, 1%, 0) rotate(0.6deg); }
-  100% { transform: translate3d(-3%, -1.5%, 0) rotate(-1.2deg) scale(1.04); }
-}
-@keyframes pd-aura-glint {
-  0%   { transform: translate3d(-12vw, 2vw, 0) scale(0.9); }
-  100% { transform: translate3d(8vw, -2vw, 0) scale(1.15); }
-}
-@media (prefers-reduced-motion: reduce) { .pd__aura i { animation: none; } }
+/* The light on this page is the app's one backdrop (AmbientBackdrop, `dashboard` variant: the Lead Library
+ * room with a stronger pool behind the agent row). The page paints no light of its own and no card has a halo. */
 
 .pd__grid {
   display: grid;

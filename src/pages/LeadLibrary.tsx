@@ -19,7 +19,6 @@ import { ListsTab } from "@/components/leads/library/ListsTab";
 import { SearchRunsTab } from "@/components/leads/library/SearchRunsTab";
 import { ActivityTab } from "@/components/leads/library/ActivityTab";
 import { downloadCsv, leadsToCsv } from "@/lib/leadLibrary/types";
-import { CommandBackdrop } from "@/components/leads/library/premium/CommandBackdrop";
 import { PremiumSkeleton } from "@/components/leads/library/premium/PremiumSkeleton";
 import { LibraryHeader } from "@/components/leads/library/LibraryHeader";
 import { AtlasStrip } from "@/components/leads/library/AtlasStrip";
@@ -126,7 +125,6 @@ export default function LeadLibrary() {
 
   return (
     <div className="relative h-[calc(100vh-190px)] min-h-[640px]">
-      <CommandBackdrop />
 
       <div className="h-full max-w-[1440px] mx-auto px-6 lg:px-8 pt-4 flex flex-col gap-3 min-h-0">
         <LibraryHeader

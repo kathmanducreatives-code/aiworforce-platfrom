@@ -55,6 +55,13 @@ a neutral lit active pane with a 2px emerald rail and emerald icon, real tooltip
 (keyboard focus shows them), 220ms collapse. Credits are neutral; a failed read says "Credits unavailable"
 instead of a fabricated "0 / Low".
 
+## 1c. Shell rules (Stage B, 2026-12-10; full audit in `ui-audit-2026-12-10.md`)
+
+- **One background.** `AmbientBackdrop` (`components/layout/AmbientBackdrop.tsx`) is the only background in the app. `MainLayout` mounts it once and `backdropFor(pathname)` picks the variant: `dashboard`, `leads`, `signals`, `content`, or `app` for every other page. Pages never mount a backdrop and never paint an opaque page background (`.ag-emerald-canvas` is transparent). The variants share the Lead Library base, grid and palette and differ only in where the light falls. The dashboard adds one stronger, diffused pool behind the agent row. Nothing animates. The ribbon aurora (`DashboardAurora`, `aurora-*.svg`) is retired.
+- **One sidebar width.** `lib/sidebarPolicy.ts`: the same width on every route. Until the person toggles it, it is open at viewport ≥ 1440px and compact below. A toggle is one preference, kept in localStorage and applied everywhere.
+- **Shortcuts.** Cmd/Ctrl+K opens the command palette, as the top bar's hint says. Cmd/Ctrl+J toggles Workforce Chat, which is also the palette's first quick action.
+- **One header pattern.** `layout/department/DepartmentHeader` (Signals, Leads, Content), and `shared/PageHeader` with the same proportions: tracked eyebrow (or breadcrumbs on that line), 24px semibold title, 13.5px muted description, agent or status plus actions on the right.
+
 ## 2. Audit — what is inconsistent today
 
 Measured across `src/components` (`.tsx`):

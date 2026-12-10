@@ -5,8 +5,9 @@ import {
 } from '@/components/ui/command';
 import {
   LayoutDashboard, Activity, Calendar, Search, Brain, Target, TrendingUp,
-  Mail, BarChart3, Plus, Zap, Users, Loader2, Sparkles,
+  Mail, BarChart3, Plus, Zap, Users, Loader2, Sparkles, MessageSquare,
 } from 'lucide-react';
+import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { supabase } from '@/integrations/supabase/client';
 import { motion } from 'framer-motion';
 import { DOCK_AGENTS, deptColor } from '@/data/dockAgents';
@@ -85,6 +86,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
   const [reply, setReply] = useState<{ agent: typeof DOCK_AGENTS[number]; text: string; q: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { workspaceId } = useWorkspace();
+  const chat = useOptionalChatWorkspace();
 
   // Global keyboard shortcut
   useEffect(() => {
@@ -272,6 +274,13 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
 
         {/* Quick Actions */}
         <CommandGroup heading="Quick Actions">
+          {chat && (
+            <CommandItem key="open-chat" onSelect={() => { onOpenChange(false); chat.open(); }} className="gap-3 cursor-pointer">
+              <MessageSquare className="h-4 w-4 text-primary" />
+              <span>Open Workforce Chat</span>
+              <kbd className="ml-auto text-[11px] text-muted-foreground">⌘J</kbd>
+            </CommandItem>
+          )}
           {quickActions.map((action) => (
             <CommandItem key={action.path + action.label} onSelect={() => handleSelect(action.path)} className="gap-3 cursor-pointer">
               <action.icon className="h-4 w-4 text-primary" />

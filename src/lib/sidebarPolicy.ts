@@ -1,35 +1,26 @@
 // ONE SIDEBAR RULE FOR THE WHOLE APP.
 //
-// Home is where you orient yourself, so the sidebar is open there. Every other
-// page is where you work, so it starts compact and gives the width to the work.
-// Decided HERE, once, from the route — no page carries its own collapse logic.
+// The sidebar is the same width on every page: moving from the Dashboard to
+// Signals to the Lead Library never opens or closes it. Its width is ONE
+// preference for the person, not a property of the route.
 //
-// A person's choice still wins for the rest of the session: expanding the
-// sidebar on Content keeps it expanded on Signals too, and collapsing it on the
-// Dashboard keeps the Dashboard compact. The preference is per KIND of page
-// (home vs work), because "I want room to work" is not a statement about the
-// home page and vice versa.
+// Until they choose, the screen decides: wide screens (>= 1440px) open it,
+// smaller ones keep it compact so tables and editors get the width. Once they
+// toggle it, that choice holds everywhere and is remembered on this device.
 //
 // PURE apart from the injected storage. Deno-testable.
 
-export type RouteKind = "home" | "work";
-
-/** The routes that are "home". The Dashboard is the app's home; `/` is the marketing site. */
-const HOME_ROUTES: ReadonlySet<string> = new Set(["/dashboard"]);
-
-export function routeKind(pathname: string): RouteKind {
-  const p = (pathname || "/").replace(/\/+$/, "") || "/";
-  return HOME_ROUTES.has(p) ? "home" : "work";
-}
+/** At or above this viewport width the sidebar opens by default. */
+export const SIDEBAR_OPEN_MIN_WIDTH = 1440;
 
 /** The default before anyone has touched the toggle. */
-export function defaultCollapsed(kind: RouteKind): boolean {
-  return kind === "work";
+export function defaultCollapsed(viewportWidth: number): boolean {
+  return !(viewportWidth >= SIDEBAR_OPEN_MIN_WIDTH);
 }
 
-export type SidebarPrefs = Partial<Record<RouteKind, boolean>>;
+export interface SidebarPrefs { collapsed?: boolean }
 
-export const SIDEBAR_PREFS_KEY = "agentory.sidebar.collapsed.v1";
+export const SIDEBAR_PREFS_KEY = "agentory.sidebar.v2";
 
 export interface PrefsStore {
   getItem(key: string): string | null;
@@ -41,26 +32,22 @@ export function readPrefs(store: PrefsStore | null | undefined): SidebarPrefs {
   try {
     const raw = store?.getItem(SIDEBAR_PREFS_KEY);
     const v = raw ? JSON.parse(raw) : {};
-    const out: SidebarPrefs = {};
-    if (typeof v?.home === "boolean") out.home = v.home;
-    if (typeof v?.work === "boolean") out.work = v.work;
-    return out;
+    return typeof v?.collapsed === "boolean" ? { collapsed: v.collapsed } : {};
   } catch {
     return {};
   }
 }
 
 export function writePrefs(store: PrefsStore | null | undefined, prefs: SidebarPrefs): void {
-  try { store?.setItem(SIDEBAR_PREFS_KEY, JSON.stringify(prefs)); } catch { /* storage blocked: session-less is fine */ }
+  try { store?.setItem(SIDEBAR_PREFS_KEY, JSON.stringify(prefs)); } catch { /* storage blocked: the session still works */ }
 }
 
-/** Collapsed or not, for this route, honouring the session's manual choice for its kind. */
-export function collapsedFor(pathname: string, prefs: SidebarPrefs): boolean {
-  const kind = routeKind(pathname);
-  return prefs[kind] ?? defaultCollapsed(kind);
+/** Collapsed or not — the same answer on every route. */
+export function collapsedFor(prefs: SidebarPrefs, viewportWidth: number): boolean {
+  return prefs.collapsed ?? defaultCollapsed(viewportWidth);
 }
 
-/** Record a manual toggle as the preference for the current kind of page. */
-export function withToggle(pathname: string, prefs: SidebarPrefs, collapsed: boolean): SidebarPrefs {
-  return { ...prefs, [routeKind(pathname)]: collapsed };
+/** Record a manual toggle: it applies to every page. */
+export function withToggle(prefs: SidebarPrefs, collapsed: boolean): SidebarPrefs {
+  return { ...prefs, collapsed };
 }

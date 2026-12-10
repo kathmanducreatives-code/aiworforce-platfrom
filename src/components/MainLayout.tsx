@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect } from "react";
+import { ReactNode, useState } from "react";
 import { useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import MobileHeader from "./MobileHeader";
@@ -9,7 +9,7 @@ import ChatWorkspace from "./chat/workspace/ChatWorkspace";
 import AgentBuilderModal from "./agents/AgentBuilderModal";
 import RouteErrorBoundary from "./RouteErrorBoundary";
 import PageTransition from "./layout/PageTransition";
-import { AmbientBackdrop } from "./layout/AmbientBackdrop";
+import { AmbientBackdrop, backdropFor } from "./layout/AmbientBackdrop";
 import WorkspaceGate from "./WorkspaceGate";
 import OnboardingGate from "./OnboardingGate";
 import ChatErrorBoundary from "./chat/workspace/ChatErrorBoundary";
@@ -18,11 +18,11 @@ import { ChatWorkspaceProvider } from "@/contexts/ChatWorkspaceContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { collapsedFor, readPrefs, withToggle, writePrefs } from "@/lib/sidebarPolicy";
 
-// The session's manual sidebar choices. sessionStorage, so a new session starts
-// from the route defaults again; guarded, because storage can be blocked.
-const sessionStore = (() => {
-  try { return typeof window !== "undefined" ? window.sessionStorage : null; } catch { return null; }
+// The person's sidebar choice, remembered on this device; guarded, because storage can be blocked.
+const prefsStore = (() => {
+  try { return typeof window !== "undefined" ? window.localStorage : null; } catch { return null; }
 })();
+const viewportWidth = () => (typeof window !== "undefined" ? window.innerWidth : 1440);
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -31,30 +31,24 @@ interface MainLayoutProps {
 const MainLayout = ({ children }: MainLayoutProps) => {
   const isMobile = useIsMobile();
   const location = useLocation();
-  // ONE RULE, FROM THE ROUTE (see `sidebarPolicy`): the Dashboard opens
-  // expanded, every working page opens compact, and a manual toggle is kept for
-  // that kind of page for the rest of the session. Seeded from the current path
-  // so the first paint is already right — no expand-then-collapse jump.
+  // ONE RULE (see `sidebarPolicy`): the same width on every page — never
+  // re-derived from the route. Seeded before the first paint, so it never jumps.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
-    () => collapsedFor(location.pathname, readPrefs(sessionStore)),
+    () => collapsedFor(readPrefs(prefsStore), viewportWidth()),
   );
   const [commandOpen, setCommandOpen] = useState(false);
 
-  useEffect(() => {
-    setIsSidebarCollapsed(collapsedFor(location.pathname, readPrefs(sessionStore)));
-  }, [location.pathname]);
-
   const toggleSidebar = () => {
     const next = !isSidebarCollapsed;
-    writePrefs(sessionStore, withToggle(location.pathname, readPrefs(sessionStore), next));
+    writePrefs(prefsStore, withToggle(readPrefs(prefsStore), next));
     setIsSidebarCollapsed(next);
   };
 
   return (
     <ChatWorkspaceProvider>
       <div className="min-h-screen w-full bg-transparent relative">
-        {/* The room light behind every working page (pages may bring their own). */}
-        <AmbientBackdrop variant="app" />
+        {/* The one room light of the app; the route picks where the light falls. */}
+        <AmbientBackdrop variant={backdropFor(location.pathname)} />
         {/* Command Palette (global) */}
         <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
 
