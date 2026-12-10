@@ -246,7 +246,7 @@ export default function ChatWorkspace() {
                       <ChatPane isMobile={isMobile} view={view} pending={pending} />
                     </ChatPaneWidthProvider>
                   </div>
-                  <div className={cn('absolute inset-0 flex flex-col bg-[#0a0d12]', tabbedView === 'workbench' ? '' : 'hidden')}>
+                  <div className={cn('absolute inset-0 flex flex-col bg-[var(--ag-graphite)]', tabbedView === 'workbench' ? '' : 'hidden')}>
                     <ChatErrorBoundary>
                       <WorkbenchPanel />
                     </ChatErrorBoundary>
@@ -266,7 +266,7 @@ export default function ChatWorkspace() {
 
             {/* Workbench (mobile fullscreen overlay) */}
             {workbenchOpen && isMobile && (
-              <div className="absolute inset-0 z-50 bg-[#0a0d12]">
+              <div className="absolute inset-0 z-50 bg-[var(--ag-graphite)]">
                 <ChatErrorBoundary>
                   <WorkbenchPanel />
                 </ChatErrorBoundary>

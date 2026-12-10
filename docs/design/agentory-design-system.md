@@ -148,3 +148,12 @@ and 390 wide; `npm run test:ui`, both ratchets and the build must pass.
 - Content — minimal creative workspace: drafts on plain surfaces, preview pane quiet.
 - Workflows — clear and functional: step states with the §1a tones; no continuous animation.
 - Settings / Integrations — quiet: tokens only; "connected" as a dot, not a green fill.
+
+## 1f. Stage F — remaining pages
+
+- **Billing** and **Client Metrics** use `PageHeader`, `.ag-glass` and tokens. A value the app could not read is shown as unavailable ("—", "Balance unavailable"), never as 0, a default 30, or "$N/A".
+- **Credits:** `getCreditState()` throws `CreditStateUnavailable` when there is no session or workspace yet, or when a query fails. `useCreditBalance` keeps the last good state and re-reads once auth restores the session. This fixes a page load that showed 0 credits before sign-in finished.
+- **Client Metrics** maths lives in `src/lib/clientMetricsModel.ts`. Averages are weighted by placements, and clients with no data are left out.
+- `/workforce` redirects to `/dashboard` while the workforce dashboard flag is off.
+- **Tabs (`DepartmentTabs`):** labels never wrap, and padding is tighter below `sm`. In Lead Library the tabs take their own row on phones.
+- **Neutral hex literals → tokens:** `text-foreground`, `text-muted-foreground`, `--ag-fg-body`, `--ag-fg-2`, `--ag-fg-3` and `--ag-graphite`. `tests/frontend/appColourTokens.test.ts` guards this. Out of scope: landing/marketing art, dev screens, brand colours, and the lead spreadsheet's pre-blended opaque rows.

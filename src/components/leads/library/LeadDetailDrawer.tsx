@@ -76,8 +76,8 @@ export function LeadDetailDrawer({
         {/* Sticky header */}
         <div className="sticky top-0 z-10 flex items-center justify-between px-7 py-5 border-b border-white/[0.08] bg-gradient-to-r from-[#0a0d12]/70 via-[#0f1419]/55 to-[#0a1210]/70 backdrop-blur-2xl">
           <div className="min-w-0">
-            <div className="text-[13px] uppercase tracking-wider text-[#7D8590]">Lead detail</div>
-            <div className="text-[21px] font-semibold text-[#F0F6FC] truncate mt-0.5">{lead.name}</div>
+            <div className="text-[13px] uppercase tracking-wider text-muted-foreground">Lead detail</div>
+            <div className="text-[21px] font-semibold text-foreground truncate mt-0.5">{lead.name}</div>
             <div className="flex flex-wrap gap-2 mt-3">
               <Chip tone="info">{ACCOUNT_STATUS_LABEL[lead.accountStatus]}</Chip>
               <Chip tone={lead.contactReadiness === "verified" ? "success" : "muted"}>
@@ -104,10 +104,10 @@ export function LeadDetailDrawer({
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <Button size="sm" variant="ghost" className="h-9 text-[13px] text-[#9aa4af] hover:text-[#F0F6FC]" onClick={onRefresh}>
+            <Button size="sm" variant="ghost" className="h-9 text-[13px] text-[#9aa4af] hover:text-foreground" onClick={onRefresh}>
               <RefreshCcw className="h-4 w-4 mr-1.5" />Refresh
             </Button>
-            <button onClick={onClose} className="p-2 rounded-md hover:bg-white/[0.06] text-[#9aa4af] hover:text-[#F0F6FC]">
+            <button onClick={onClose} className="p-2 rounded-md hover:bg-white/[0.06] text-[#9aa4af] hover:text-foreground">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -174,7 +174,7 @@ export function LeadDetailDrawer({
                     {CHECK_LABEL[c.outcome] ?? c.outcome}
                   </span>
                   <span className="text-[#D9E1E8]">{c.label}</span>
-                  {c.sources.length > 0 && <span className="text-[#7D8590]">· {c.sources.map((x) => PROVIDER_LABEL[x] ?? x).join(", ")}</span>}
+                  {c.sources.length > 0 && <span className="text-muted-foreground">· {c.sources.map((x) => PROVIDER_LABEL[x] ?? x).join(", ")}</span>}
                 </li>
               ))}
             </ul>
@@ -206,7 +206,7 @@ export function LeadDetailDrawer({
                       : <span className="text-amber-200/80">Needs review</span>}
               />
               {lead.alternateRecipients.length > 0 && (
-                <div className="text-[11.5px] text-[#7D8590]">
+                <div className="text-[11.5px] text-muted-foreground">
                   {lead.alternateRecipients.length} alternative contact{lead.alternateRecipients.length === 1 ? "" : "s"} available.
                 </div>
               )}
@@ -220,7 +220,7 @@ export function LeadDetailDrawer({
         <Section icon={Sparkles} title="Personalized opener">
           {lead.opener ? (
             <>
-              <pre className="whitespace-pre-wrap text-[13px] leading-relaxed text-[#C9D1D9] bg-white/[0.02] rounded p-3 border border-white/[0.06]">
+              <pre className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ag-fg-body)] bg-white/[0.02] rounded p-3 border border-white/[0.06]">
                 {lead.opener.fullBody}
               </pre>
               <div className="flex flex-wrap gap-1.5 mt-2">
@@ -232,14 +232,14 @@ export function LeadDetailDrawer({
               <div className="mt-2">
                 <Button
                   size="sm" variant="outline"
-                  className="h-7 text-xs bg-transparent border-white/[0.1] text-[#C9D1D9] hover:bg-white/[0.06]"
+                  className="h-7 text-xs bg-transparent border-white/[0.1] text-[var(--ag-fg-body)] hover:bg-white/[0.06]"
                   onClick={() => { navigator.clipboard.writeText(lead.opener!.fullBody); toast.success("Opener copied"); }}
                 >
                   <Copy className="h-3 w-3 mr-1" /> Copy
                 </Button>
               </div>
               {lead.opener.generatedAt && (
-                <div className="text-[10px] text-[#7D8590] mt-1">Generated {formatDistanceToNowStrict(new Date(lead.opener.generatedAt))} ago</div>
+                <div className="text-[10px] text-muted-foreground mt-1">Generated {formatDistanceToNowStrict(new Date(lead.opener.generatedAt))} ago</div>
               )}
             </>
           ) : (
@@ -301,7 +301,7 @@ export function LeadDetailDrawer({
               })
             }
           />
-          <p className="mt-1 text-[10.5px] text-[#7D8590] italic">
+          <p className="mt-1 text-[10.5px] text-muted-foreground italic">
             Delivery/open/reply and LinkedIn Connected are integration-confirmed only.
           </p>
         </Section>
@@ -319,7 +319,7 @@ export function LeadDetailDrawer({
         {/* Lists & tags */}
         <Section icon={Tag} title="Lists & tags">
           {lead.lists.length === 0 && lead.tags.length === 0 ? (
-            <div className="text-[11.5px] text-[#7D8590] italic">No lists or tags yet.</div>
+            <div className="text-[11.5px] text-muted-foreground italic">No lists or tags yet.</div>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {lead.lists.map((l) => <Chip key={l} tone="info">List · {l}</Chip>)}
@@ -336,8 +336,8 @@ export function LeadDetailDrawer({
             <ul className="space-y-2">
               {lead.sources.map((s, i) => (
                 <li key={i} className="rounded border border-white/[0.06] bg-white/[0.02] p-2">
-                  <div className="text-[12.5px] text-[#F0F6FC]">{s.headline ?? s.sourceType ?? "Source"}</div>
-                  <div className="text-[10.5px] text-[#7D8590]">{[s.discoveryMethod, s.sourceType].filter(Boolean).join(" · ")}</div>
+                  <div className="text-[12.5px] text-foreground">{s.headline ?? s.sourceType ?? "Source"}</div>
+                  <div className="text-[10.5px] text-muted-foreground">{[s.discoveryMethod, s.sourceType].filter(Boolean).join(" · ")}</div>
                   {s.url && (
                     <a href={s.url} target="_blank" rel="noreferrer" className="text-[10.5px] text-emerald-300 hover:text-emerald-200 inline-flex items-center gap-1 mt-1">
                       Open <ExternalLink className="h-3 w-3" />
@@ -351,7 +351,7 @@ export function LeadDetailDrawer({
 
         {/* Technical source data */}
         <Section icon={Code2} title="Technical source data">
-          <pre className="whitespace-pre-wrap text-[10.5px] text-[#7D8590] bg-black/40 rounded p-2 border border-white/[0.06] max-h-64 overflow-auto">
+          <pre className="whitespace-pre-wrap text-[10.5px] text-muted-foreground bg-black/40 rounded p-2 border border-white/[0.06] max-h-64 overflow-auto">
 {JSON.stringify({ id: lead.id, searchRunIds: lead.searchRunIds }, null, 2)}
           </pre>
         </Section>
@@ -378,7 +378,7 @@ function Field({ k, v }: { k: string; v: React.ReactNode }) {
   if (v == null || v === "" || (Array.isArray(v) && v.length === 0)) return null;
   return (
     <div className="flex items-baseline gap-4">
-      <span className="text-[13px] uppercase tracking-wider text-[#7D8590] w-28 shrink-0">{k}</span>
+      <span className="text-[13px] uppercase tracking-wider text-muted-foreground w-28 shrink-0">{k}</span>
       <span className="text-[16px] leading-relaxed text-[#D9E1E8] min-w-0 break-words">{v}</span>
     </div>
   );
@@ -396,7 +396,7 @@ function Link({ href, label }: { href?: string | null; label: string }) {
 }
 
 function Empty({ text }: { text: string }) {
-  return <div className="rounded border border-dashed border-white/[0.08] p-3 text-[12px] text-[#7D8590] italic">{text}</div>;
+  return <div className="rounded border border-dashed border-white/[0.08] p-3 text-[12px] text-muted-foreground italic">{text}</div>;
 }
 
 type ChipTone = "info" | "success" | "warning" | "muted";
@@ -426,7 +426,7 @@ function ManualRow({
   return (
     <div className="rounded border border-white/[0.06] bg-white/[0.02] p-2">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[11px] uppercase tracking-wider text-[#7D8590]">{label}</span>
+        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</span>
         <Chip tone="muted">{current}</Chip>
       </div>
       <div className="flex flex-wrap gap-1">
@@ -434,14 +434,14 @@ function ManualRow({
           <button
             key={v}
             onClick={() => onPick(v)}
-            className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] text-[#C9D1D9] hover:bg-emerald-400/10 hover:border-emerald-400/30 hover:text-emerald-200"
+            className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] text-[var(--ag-fg-body)] hover:bg-emerald-400/10 hover:border-emerald-400/30 hover:text-emerald-200"
           >
             {l}
           </button>
         ))}
         {blockedOptions.map((v) => (
           <span key={v} title="Requires connected integration"
-                className="rounded border border-dashed border-white/[0.08] px-2 py-0.5 text-[11px] text-[#7D8590] opacity-60">
+                className="rounded border border-dashed border-white/[0.08] px-2 py-0.5 text-[11px] text-muted-foreground opacity-60">
             {v} · integration-only
           </span>
         ))}
@@ -470,8 +470,8 @@ function ActivityList({ lead }: { lead: LeadRow }) {
       {base.map((e) => (
         <li key={e.id} className="rounded border border-white/[0.06] bg-white/[0.02] p-2">
           <div className="flex items-center justify-between">
-            <span className="text-[12.5px] text-[#F0F6FC]">{e.type}</span>
-            <span className="text-[10.5px] text-[#7D8590]">
+            <span className="text-[12.5px] text-foreground">{e.type}</span>
+            <span className="text-[10.5px] text-muted-foreground">
               {e.at ? `${formatDistanceToNowStrict(new Date(e.at))} ago` : "—"}
             </span>
           </div>

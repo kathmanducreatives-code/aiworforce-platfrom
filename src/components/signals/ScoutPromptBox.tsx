@@ -55,7 +55,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
           <Radar className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold text-[#F0F6FC]">Ask Lisa what to watch</h2>
+          <h2 className="text-lg font-semibold text-foreground">Ask Lisa what to watch</h2>
           <p className="text-[14px] text-neutral-400 mt-0.5">
             Describe what Lisa should scan — a role, a topic, a competitor, or a workflow trend.
           </p>
@@ -67,7 +67,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
         onChange={(e) => setPrompt(e.target.value)}
         placeholder="Find hiring signals, founder pain, competitor conversations, or workflow trends…"
         rows={2}
-        className="w-full text-[15px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[#0d1117] text-[#F0F6FC] placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/40 resize-none"
+        className="w-full text-[15px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] text-foreground placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/40 resize-none"
       />
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -94,7 +94,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
           <div className="flex items-start gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-300 mt-0.5" />
             <div>
-              <div className="text-[14px] font-semibold text-[#F0F6FC]">Confirm scan</div>
+              <div className="text-[14px] font-semibold text-foreground">Confirm scan</div>
               <div className="text-[13px] text-neutral-400">
                 Nothing will be sent, DM'd, commented, or posted. Lisa only reads and saves signals.
               </div>
@@ -121,7 +121,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
             </div>
             <div>
               <div className="text-[11px] uppercase tracking-wide text-neutral-500 mb-1.5">Estimated credits</div>
-              <div className="text-[24px] font-semibold text-[#F0F6FC]">{effectiveCredits}</div>
+              <div className="text-[24px] font-semibold text-foreground">{effectiveCredits}</div>
               {!anyReady && (
                 <div className="text-[12px] text-neutral-500 mt-0.5">No providers ready · no credits will be used.</div>
               )}

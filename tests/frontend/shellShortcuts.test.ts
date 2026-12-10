@@ -55,3 +55,9 @@ Deno.test("Stage E: small repeated controls carry no backdrop blur", () => {
     assert(!/backdrop-filter:/.test(rule), sel);
   }
 });
+
+Deno.test("Stage F: Lead Library tabs never overlap the sort row on phones", () => {
+  const toolbar = read("src/components/leads/library/Toolbar.tsx");
+  assert(toolbar.includes('className="basis-full min-w-0 sm:basis-0 sm:flex-1"'), "tabs take their own row below sm");
+  assert(read("src/components/layout/department/DepartmentTabs.tsx").includes("shrink-0 whitespace-nowrap"), "a tab label never wraps under its neighbour");
+});

@@ -1,7 +1,7 @@
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, Coins, Sparkles } from 'lucide-react';
+import { Check, RefreshCw, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import PageHeader from '@/components/shared/PageHeader';
 import { useCreditBalance } from '@/hooks/useCreditBalance';
 import { PRICING_PLANS, getPlan } from '@/lib/pricing/plans';
 import { formatCredits } from '@/lib/credits/ledger';
@@ -17,132 +17,134 @@ function relTime(iso: string): string {
 }
 
 export default function SettingsBilling() {
-  const navigate = useNavigate();
-  const { state, loading } = useCreditBalance();
+  const { state, loading, refresh } = useCreditBalance();
   const plan = getPlan(state?.plan_id ?? 'free_trial');
-  const balance = state?.credit_balance ?? 0;
+  // A balance we could not read is unknown, not zero: never show a number we do not have.
+  const known = typeof state?.credit_balance === 'number';
+  const balance = known ? (state!.credit_balance as number) : 0;
   const allowance = state?.monthly_credit_allowance ?? plan.credits;
   const used = Math.max(0, allowance - balance);
   const pct = allowance > 0 ? Math.min(100, Math.round((used / allowance) * 100)) : 0;
   const txns = state?.transactions ?? [];
 
   return (
-    <div className="min-h-screen">
-      <div className="max-w-5xl mx-auto p-6 md:p-8 space-y-8 text-[#E6EBF0]">
-        <button onClick={() => navigate(-1)} className="inline-flex items-center gap-1.5 text-[12.5px] text-neutral-400 hover:text-white">
-          <ArrowLeft className="h-3.5 w-3.5" /> Back
-        </button>
-
-        <header>
-          <h1 className="text-2xl font-semibold text-[#F0F6FC] tracking-tight flex items-center gap-2">
-            <Coins className="h-5 w-5 text-emerald-300" /> Billing & Credits
-          </h1>
-          <p className="text-[14px] text-neutral-400 mt-1.5 max-w-2xl">
-            Credits are consumed only when Agentory runs real work. You always see the estimated credits before starting.
-            If a workflow returns partial results, Agentory charges fairly.
-          </p>
-        </header>
+    <div className="min-h-screen w-full">
+      <main className="max-w-[1280px] mx-auto px-6 lg:px-8 py-6 space-y-8">
+        <PageHeader
+          eyebrow="Settings · Billing"
+          title="Billing & Credits"
+          subtitle="Credits are used only when Agentory runs real work, and you see the estimate before anything starts. If a workflow returns partial results, you are charged for what it delivered."
+        />
 
         {/* Plan & credits */}
-        <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6">
+        <section className="ag-glass rounded-2xl p-6" aria-labelledby="billing-plan">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="text-[11px] uppercase tracking-[0.14em] font-mono text-neutral-500">Current plan</div>
-              <div className="text-xl font-semibold text-[#F0F6FC] mt-0.5">{plan.name}</div>
-              <div className="text-[13px] text-neutral-400">{plan.description}</div>
-              <div className="text-[12px] text-neutral-500 mt-1 capitalize">Billing status: {state?.billing_status ?? 'trial'}</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Current plan</div>
+              <div id="billing-plan" className="mt-0.5 text-xl font-semibold text-foreground">{plan.name}</div>
+              <div className="text-[13px] text-muted-foreground">{plan.description}</div>
+              <div className="mt-1 text-[12px] capitalize text-muted-foreground/70">Billing status: {state?.billing_status ?? 'trial'}</div>
             </div>
-            <div className="text-right">
-              <div className="text-[11px] uppercase tracking-[0.14em] font-mono text-neutral-500">Credits remaining</div>
-              <div className="text-3xl font-semibold text-[#F0F6FC] tabular-nums">{loading ? '—' : formatCredits(balance)}</div>
-              <div className="text-[12px] text-neutral-500">
-                of {formatCredits(allowance)} monthly credits · next reset{' '}
-                {state?.current_period_end
-                  ? new Date(state.current_period_end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-                  : '—'}
+            <div className="text-right" aria-live="polite">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">Credits remaining</div>
+              {loading ? (
+                <div className="mt-1 ml-auto h-9 w-20 animate-pulse rounded-md bg-white/[0.06]" aria-label="Loading credits" />
+              ) : known ? (
+                <>
+                  <div className="text-3xl font-semibold tabular-nums text-foreground">{formatCredits(balance)}</div>
+                  <div className="text-[12px] text-muted-foreground/70">
+                    of {formatCredits(allowance)} monthly credits
+                    {state?.current_period_end && (
+                      <> · resets {new Date(state.current_period_end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="mt-1 flex items-center justify-end gap-2 text-[13px] text-[var(--ag-attention)]">
+                  Balance unavailable
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[12px]" onClick={() => void refresh()}>
+                    <RefreshCw className="mr-1 h-3 w-3" /> Retry
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+          {known && !loading && (
+            <>
+              <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/[0.05]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Credits used this period">
+                <div className="h-full bg-[var(--ag-primary)]" style={{ width: `${pct}%` }} />
               </div>
-            </div>
-          </div>
-          <div className="mt-5 h-2.5 rounded-full bg-white/[0.04] overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500" style={{ width: `${pct}%` }} />
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[12px] text-neutral-500 tabular-nums">
-            <span>{formatCredits(used)} credits used this period</span>
-            <span>{pct}%</span>
-          </div>
-          <div className="mt-4 text-[12px] text-neutral-500">
+              <div className="mt-2 flex items-center justify-between text-[12px] tabular-nums text-muted-foreground/70">
+                <span>{formatCredits(used)} credits used this period</span>
+                <span>{pct}%</span>
+              </div>
+            </>
+          )}
+          <div className="mt-4 text-[12px] text-muted-foreground/70">
             Overage: ${plan.overagePerCredit.toFixed(2)} per credit on {plan.name}.
           </div>
         </section>
 
         {/* Plans */}
-        <section>
-          <h2 className="text-[16px] font-semibold text-[#F0F6FC] mb-3">Plans</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <section aria-labelledby="billing-plans">
+          <h2 id="billing-plans" className="mb-3 text-[15px] font-semibold text-foreground">Plans</h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {PRICING_PLANS.map((p) => {
               const current = p.id === plan.id;
               return (
-                <div
-                  key={p.id}
-                  className={`rounded-xl border p-4 ${
-                    p.highlighted ? 'border-emerald-500/35 bg-emerald-500/[0.04]' : 'border-white/[0.07] bg-white/[0.02]'
-                  }`}
-                >
+                <div key={p.id} className={`ag-glass rounded-xl p-4 ${p.highlighted ? 'ring-1 ring-[var(--ag-primary)]/35' : ''}`}>
                   <div className="flex items-center justify-between">
-                    <div className="text-[14px] font-semibold text-[#F0F6FC]">{p.name}</div>
+                    <div className="text-[14px] font-semibold text-foreground">{p.name}</div>
                     {current && (
-                      <span className="text-[10px] uppercase tracking-wider font-mono text-emerald-300 border border-emerald-500/30 rounded px-1.5 py-0.5">Current</span>
+                      <span className="rounded border border-[var(--ag-primary)]/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ag-mint)]">Current</span>
                     )}
                   </div>
-                  <div className="mt-1 text-[12px] text-neutral-400">{p.description}</div>
+                  <div className="mt-1 text-[12px] text-muted-foreground">{p.description}</div>
                   <div className="mt-3">
-                    <span className="text-2xl font-semibold tabular-nums text-[#F0F6FC]">€{p.priceMonthly}</span>
-                    <span className="text-[12px] text-neutral-500">/mo</span>
+                    <span className="text-2xl font-semibold tabular-nums text-foreground">€{p.priceMonthly}</span>
+                    <span className="text-[12px] text-muted-foreground/70">/mo</span>
                   </div>
-                  <div className="text-[12px] text-emerald-300 mt-1 font-mono tabular-nums">
+                  <div className="mt-1 text-[12px] tabular-nums text-[var(--ag-mint)]">
                     {formatCredits(p.credits)} credits · {p.seats} seat{p.seats > 1 ? 's' : ''}
                   </div>
                   <ul className="mt-3 space-y-1.5">
                     {p.features.slice(0, 5).map((f) => (
-                      <li key={f} className="flex items-start gap-1.5 text-[12px] text-neutral-300">
-                        <Check className="h-3 w-3 text-emerald-400 mt-0.5 shrink-0" /> {f}
+                      <li key={f} className="flex items-start gap-1.5 text-[12px] text-[var(--ag-fg-body)]">
+                        <Check className="mt-0.5 h-3 w-3 shrink-0 text-[var(--ag-primary)]" /> {f}
                       </li>
                     ))}
                   </ul>
-                  <Button
-                    variant={p.highlighted ? 'default' : 'outline'}
-                    size="sm"
-                    className={`w-full mt-4 ${p.highlighted ? 'bg-emerald-600 hover:bg-emerald-500' : 'border-white/10 bg-white/[0.02]'}`}
-                    disabled={current}
-                  >
+                  <Button variant={p.highlighted ? 'default' : 'outline'} size="sm" className="mt-4 w-full" disabled={current}>
                     {current ? 'Current plan' : 'Contact us'}
                   </Button>
                 </div>
               );
             })}
           </div>
-          <p className="text-[11.5px] text-neutral-500 mt-3">
+          <p className="mt-3 text-[11.5px] text-muted-foreground/70">
             Checkout coming soon. Email founders@agentory.space to upgrade or buy overage credits.
           </p>
         </section>
 
         {/* Transactions */}
-        <section id="history">
-          <h2 className="text-[16px] font-semibold text-[#F0F6FC] mb-3 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-emerald-300" /> Recent credit activity
+        <section id="history" aria-labelledby="billing-history">
+          <h2 id="billing-history" className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-foreground">
+            <Sparkles className="h-4 w-4 text-[var(--ag-primary)]" /> Recent credit activity
           </h2>
-          <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] overflow-hidden">
+          <div className="ag-glass overflow-hidden rounded-xl">
             {txns.length === 0 ? (
-              <div className="p-6 text-[13px] text-neutral-500">No credit activity yet. Credits will appear here after workflows run.</div>
+              <div className="p-6 text-[13px] text-muted-foreground">
+                {known || loading ? 'No credit activity yet. Credits will appear here after workflows run.' : 'Credit activity could not be loaded.'}
+              </div>
             ) : (
               <table className="w-full text-[12.5px]">
                 <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-[0.12em] text-neutral-500 border-b border-white/[0.05]">
-                    <th className="px-4 py-2 font-mono">When</th>
-                    <th className="px-4 py-2 font-mono">Workflow</th>
-                    <th className="px-4 py-2 font-mono">Type</th>
-                    <th className="px-4 py-2 font-mono">Status</th>
-                    <th className="px-4 py-2 font-mono text-right">Credits</th>
+                  <tr className="border-b border-[var(--ag-hairline)] text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground/70">
+                    <th className="px-4 py-2 font-semibold">When</th>
+                    <th className="px-4 py-2 font-semibold">Workflow</th>
+                    <th className="px-4 py-2 font-semibold">Type</th>
+                    <th className="px-4 py-2 font-semibold">Status</th>
+                    <th className="px-4 py-2 text-right font-semibold">Credits</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -151,12 +153,12 @@ export default function SettingsBilling() {
                     const delta = t.delta_credits;
                     const positive = delta > 0;
                     return (
-                      <tr key={t.id} className="border-t border-white/[0.04] hover:bg-white/[0.015]">
-                        <td className="px-4 py-2.5 text-neutral-400">{relTime(t.created_at)}</td>
-                        <td className="px-4 py-2.5 text-neutral-200">{t.workflow_title || t.workflow_id || '—'}</td>
-                        <td className="px-4 py-2.5 text-neutral-400 capitalize">{t.transaction_type.replace('_', ' ')}</td>
-                        <td className="px-4 py-2.5 text-neutral-400 capitalize">{t.status.replace('_', ' ')}</td>
-                        <td className={`px-4 py-2.5 font-mono tabular-nums text-right ${positive ? 'text-emerald-300' : 'text-neutral-200'}`}>
+                      <tr key={t.id} className="border-t border-[var(--ag-hairline)] hover:bg-white/[0.02]">
+                        <td className="px-4 py-2.5 text-muted-foreground">{relTime(t.created_at)}</td>
+                        <td className="px-4 py-2.5 text-[var(--ag-fg-body)]">{t.workflow_title || t.workflow_id || '—'}</td>
+                        <td className="px-4 py-2.5 capitalize text-muted-foreground">{t.transaction_type.replace('_', ' ')}</td>
+                        <td className="px-4 py-2.5 capitalize text-muted-foreground">{t.status.replace('_', ' ')}</td>
+                        <td className={`px-4 py-2.5 text-right tabular-nums ${positive ? 'text-[var(--ag-mint)]' : 'text-[var(--ag-fg-body)]'}`}>
                           {positive ? '+' : ''}{delta}
                         </td>
                       </tr>
@@ -167,7 +169,7 @@ export default function SettingsBilling() {
             )}
           </div>
         </section>
-      </div>
+      </main>
     </div>
   );
 }

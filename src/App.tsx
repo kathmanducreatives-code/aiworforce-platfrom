@@ -130,6 +130,8 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                     )}
+                    {/* With the flag off, an old /workforce link lands on the dashboard, not a dark 404. */}
+                    {!WorkforceDashboard && <Route path="/workforce" element={<Navigate to="/dashboard" replace />} />}
                     <Route path="/dashboard" element={
                       <ProtectedRoute>
                         <MainLayout>

@@ -186,7 +186,7 @@ export default function LeadFilterBar({
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-[calc(100%+4px)] z-30 w-[290px] rounded-lg border border-white/[0.08] bg-[#0d1117] shadow-xl shadow-black/40 py-1"
+                className="absolute right-0 top-[calc(100%+4px)] z-30 w-[290px] rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] shadow-xl shadow-black/40 py-1"
               >
                 {(['current_view', 'qualified'] as ExportScope[]).map((scope) => (
                   <button

@@ -61,7 +61,7 @@ export default function ManualSourceInput({ firecrawlState }: ManualSourceInputP
     <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 space-y-4">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-lg font-semibold text-[#F0F6FC]">Analyze a source manually</h2>
+          <h2 className="text-lg font-semibold text-foreground">Analyze a source manually</h2>
           <p className="text-[14px] text-neutral-400 mt-0.5 max-w-2xl">
             Paste a company website, job page, LinkedIn post URL, competitor page, or text snippet.
             Lisa will analyze it and save it as a signal only if source proof exists.
@@ -85,20 +85,20 @@ export default function ManualSourceInput({ firecrawlState }: ManualSourceInputP
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-3">
-        <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0d1117] px-3">
+        <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] px-3">
           <Link2 className="h-4 w-4 text-neutral-500" />
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://example.com/careers/executive-assistant"
             disabled={!needsFirecrawl}
-            className="flex-1 h-11 bg-transparent text-[14px] text-[#F0F6FC] placeholder:text-neutral-500 focus:outline-none disabled:opacity-40"
+            className="flex-1 h-11 bg-transparent text-[14px] text-foreground placeholder:text-neutral-500 focus:outline-none disabled:opacity-40"
           />
         </div>
         <select
           value={type}
           onChange={(e) => setType(e.target.value as SourceType)}
-          className="h-11 px-3 rounded-lg border border-white/[0.08] bg-[#0d1117] text-[14px] text-[#F0F6FC]"
+          className="h-11 px-3 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] text-[14px] text-foreground"
         >
           {SOURCE_TYPES.map((t) => (
             <option key={t.key} value={t.key}>{t.label}</option>
@@ -112,7 +112,7 @@ export default function ManualSourceInput({ firecrawlState }: ManualSourceInputP
           onChange={(e) => setText(e.target.value)}
           rows={4}
           placeholder="Paste text here (e.g. a LinkedIn post you copied)…"
-          className="w-full text-[14px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[#0d1117] text-[#F0F6FC] placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/40 resize-none"
+          className="w-full text-[14px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] text-foreground placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/40 resize-none"
         />
       )}
 

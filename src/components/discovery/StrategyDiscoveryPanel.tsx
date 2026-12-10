@@ -35,7 +35,7 @@ const MOCK = strategyDiscoveryMockMode();
 const invoke: Invoke = !import.meta.env.DEV || MOCK === 'off' ? invokeFunction as unknown as Invoke : MOCK === 'server' ? serverInvoke(undefined, async () => (await supabase.auth.getSession()).data.session?.access_token ?? null)
   : simulatedInvoke(MOCK, (localSimulation ?? simulation) as unknown as Simulation);
 const nameOf = (p: string) => PROVIDER_LABEL[p] ?? p;
-const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-[#8B8F96]' } as const;
+const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-muted-foreground' } as const;
 
 export function StrategyDiscoveryPanel({ messageId, query, requestedCount, conversationId }: { messageId: string; query: string; requestedCount?: number | null; conversationId?: string | null }) {
   if ((!strategyDiscoveryUiEnabled() && MOCK === 'off') || !query.trim()) return null;
@@ -109,9 +109,9 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
       // so a fixed "Apify / LeadOcean" here read as if the restriction had been ignored (hosted
       // acceptance 2026-12-03).
       <button type="button" onClick={() => { setOpen(true); void makePlan('auto'); }} data-testid="strategy-discovery-open"
-        className="mt-3 w-full flex items-center gap-1.5 rounded-md border border-white/[0.08] px-2.5 py-1.5 text-[12px] text-[#C9CCD1] hover:bg-white/[0.04] hover:text-[#ECE9E4] transition-colors">
+        className="mt-3 w-full flex items-center gap-1.5 rounded-md border border-white/[0.08] px-2.5 py-1.5 text-[12px] text-[var(--ag-fg-body)] hover:bg-white/[0.04] hover:text-foreground transition-colors">
         <Layers className="h-3.5 w-3.5" aria-hidden /> Open the discovery plan
-        <span className="ml-auto text-[11px] text-[#6E7278]">provider, limits and approval</span>
+        <span className="ml-auto text-[11px] text-[var(--ag-fg-3)]">provider, limits and approval</span>
       </button>
     );
   }
@@ -134,7 +134,7 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
           ['flexible', 'Flexible', 'Industry and consumer-only rank results instead of blocking them. Headquarters, hiring and other requirements still apply.']] as const).map(([id, label, blurb]) => (
           <button key={id} type="button" title={blurb} onClick={() => void makePlan(choice, false, acceptLikely, id)} aria-pressed={mode === id} disabled={state !== 'idle'}
             data-testid={`strategy-mode-${id}`}
-            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${mode === id ? 'border-emerald-300/40 bg-emerald-300/[0.08] text-[#ECE9E4]' : 'border-white/[0.06] text-[#8B8F96] hover:text-[#ECE9E4]'}`}
+            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${mode === id ? 'border-emerald-300/40 bg-emerald-300/[0.08] text-foreground' : 'border-white/[0.06] text-muted-foreground hover:text-foreground'}`}
           >{label} Discovery</button>
         ))}
       </div>
@@ -142,11 +142,11 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
         {STRATEGY_CHOICES.map((o) => (
           <button
             key={o.id} type="button" title={o.blurb} onClick={() => void makePlan(o.id)} aria-pressed={choice === o.id} disabled={state !== 'idle'}
-            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${choice === o.id ? 'border-white/20 bg-white/[0.07] text-[#ECE9E4]' : 'border-white/[0.06] text-[#8B8F96] hover:text-[#ECE9E4]'}`}
+            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${choice === o.id ? 'border-white/20 bg-white/[0.07] text-foreground' : 'border-white/[0.06] text-muted-foreground hover:text-foreground'}`}
           >{o.label}</button>
         ))}
       </div>
-      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-[11px] text-[#8B8F96]" role="group" aria-label="Spending limits" data-testid="strategy-limits">
+      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-[11px] text-muted-foreground" role="group" aria-label="Spending limits" data-testid="strategy-limits">
         <span>Limits:</span>
         {([['totalUsd', 'Total $', 'Most the whole discovery may cost in USD (today only Apify is priced in USD)'],
           ['apifyUsd', 'Apify $', 'Apify ceiling in USD (default 0.25)'],
@@ -155,15 +155,15 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
             {label}
             <input type="number" min={0} step={k === 'leadoceanRecords' ? 1 : 0.01} inputMode="decimal" value={draft[k]} placeholder="default"
               onChange={(e) => setDraft((d) => ({ ...d, [k]: e.target.value }))} disabled={state !== 'idle'} data-testid={`strategy-limit-${k}`}
-              className="h-6 w-[72px] rounded border border-white/[0.08] bg-transparent px-1.5 text-[11px] text-[#ECE9E4]" />
+              className="h-6 w-[72px] rounded border border-white/[0.08] bg-transparent px-1.5 text-[11px] text-foreground" />
           </label>
         ))}
         <button type="button" onClick={applyLimits} disabled={state !== 'idle'} data-testid="strategy-limits-apply"
-          className="h-6 px-2 rounded border border-white/[0.08] text-[#C9CCD1] hover:bg-white/[0.06]">Apply and re-plan</button>
+          className="h-6 px-2 rounded border border-white/[0.08] text-[var(--ag-fg-body)] hover:bg-white/[0.06]">Apply and re-plan</button>
       </div>
 
-      {state === 'planning' && <p className="mt-2 text-[12px] text-[#8B8F96] flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Planning…</p>}
-      {state === 'running' && <p className="mt-2 text-[12px] text-[#8B8F96] flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Running — this can take a few minutes…</p>}
+      {state === 'planning' && <p className="mt-2 text-[12px] text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Planning…</p>}
+      {state === 'running' && <p className="mt-2 text-[12px] text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Running — this can take a few minutes…</p>}
       {runStatus && runStatus.state !== 'completed' && (
         <div className={`mt-2 rounded-md border px-2.5 py-1.5 text-[11.5px] ${runStatus.state === 'still_running' ? 'border-sky-300/25 text-sky-100/90' : 'border-amber-300/30 text-amber-100/90'}`}
           data-testid="strategy-run-status" data-state={runStatus.state}>
@@ -177,17 +177,17 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
 
       {plan && state === 'idle' && !run && (
         <div className="mt-2.5 space-y-2 text-[12px]" data-testid="strategy-plan">
-          <div className="text-[#ECE9E4]">
+          <div className="text-foreground">
             <span className="font-medium">{strategyLabel(plan.strategy)}</span>
-            {plan.selectedBy && <span className="text-[#6E7278]"> · {plan.selectedBy === 'request' ? 'chosen from your request' : `chosen by ${plan.selectedBy === 'model' ? 'Agentory' : plan.selectedBy}`}</span>}
+            {plan.selectedBy && <span className="text-[var(--ag-fg-3)]"> · {plan.selectedBy === 'request' ? 'chosen from your request' : `chosen by ${plan.selectedBy === 'model' ? 'Agentory' : plan.selectedBy}`}</span>}
           </div>
           {plan.steps.length > 0 && (
-            <ul className="space-y-0.5 text-[#A3A7AD]">
+            <ul className="space-y-0.5 text-[var(--ag-fg-2)]">
               {plan.steps.map((s) => (
                 <li key={`${s.capability}-${s.role}`} className="flex items-center gap-1.5">
-                  <span className="text-[#ECE9E4]">{nameOf(s.provider)}</span>
+                  <span className="text-foreground">{nameOf(s.provider)}</span>
                   <span className="truncate" title={s.why ?? undefined}>{s.capability.split('.').slice(1).join('.').replace(/_/g, ' ')}</span>
-                  {s.maxItems !== null && <span className="ml-auto shrink-0 text-[11px] text-[#6E7278]">≤{s.maxItems}</span>}
+                  {s.maxItems !== null && <span className="ml-auto shrink-0 text-[11px] text-[var(--ag-fg-3)]">≤{s.maxItems}</span>}
                 </li>
               ))}
             </ul>
@@ -196,16 +196,16 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
           {plan.budget && <AllocationLine budget={plan.budget} />}
           {plan.flexible && (
             <div className="rounded-lg border border-emerald-300/25 bg-emerald-300/[0.04] px-3 py-2 space-y-1" data-testid="strategy-relaxed">
-              <div className="text-[#ECE9E4] font-medium">Flexible Discovery relaxes {plan.flexible.relaxed.length === 1 ? 'one requirement' : `${plan.flexible.relaxed.length} requirements`}</div>
-              {plan.flexible.relaxed.length === 0 && <p className="text-[#A3A7AD]">Nothing in this request is relaxed; it runs as Strict would.</p>}
+              <div className="text-foreground font-medium">Flexible Discovery relaxes {plan.flexible.relaxed.length === 1 ? 'one requirement' : `${plan.flexible.relaxed.length} requirements`}</div>
+              {plan.flexible.relaxed.length === 0 && <p className="text-[var(--ag-fg-2)]">Nothing in this request is relaxed; it runs as Strict would.</p>}
               {plan.flexible.relaxed.map((r) => (
-                <p key={r.label} className="text-[#A3A7AD]" data-testid="strategy-relaxed-item"><span className="text-[#ECE9E4]">{r.label}</span>: required → preference. {r.why.charAt(0).toUpperCase() + r.why.slice(1)}.</p>
+                <p key={r.label} className="text-[var(--ag-fg-2)]" data-testid="strategy-relaxed-item"><span className="text-foreground">{r.label}</span>: required → preference. {r.why.charAt(0).toUpperCase() + r.why.slice(1)}.</p>
               ))}
               {plan.flexible.industries.related.length > 0 && (
-                <p className="text-[11px] text-[#8B8F96]" data-testid="strategy-related-industries">Related industries GPT suggested for ranking (not proof): {plan.flexible.industries.related.join(', ')}</p>
+                <p className="text-[11px] text-muted-foreground" data-testid="strategy-related-industries">Related industries GPT suggested for ranking (not proof): {plan.flexible.industries.related.join(', ')}</p>
               )}
-              {plan.flexible.industries.note && <p className="text-[11px] text-[#6E7278]">{plan.flexible.industries.note}</p>}
-              <p className="text-[11px] text-[#6E7278]">Only Strong and Close matches count toward the number you asked for. Every other requirement still applies.</p>
+              {plan.flexible.industries.note && <p className="text-[11px] text-[var(--ag-fg-3)]">{plan.flexible.industries.note}</p>}
+              <p className="text-[11px] text-[var(--ag-fg-3)]">Only Strong and Close matches count toward the number you asked for. Every other requirement still applies.</p>
             </div>
           )}
           {flexibleUnsupported && (
@@ -216,25 +216,25 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
           <RequirementList plan={plan} />
           {plan.status === 'blocked' && plan.questions.length > 0 && (
             <div className="rounded-lg border border-amber-300/20 bg-amber-300/[0.04] px-3 py-2 space-y-1.5" data-testid="strategy-questions">
-              <div className="text-[#ECE9E4] font-medium">This request can't run normally yet</div>
-              <p className="text-[11px] text-[#8B8F96]" data-testid="strategy-check-timing">
+              <div className="text-foreground font-medium">This request can't run normally yet</div>
+              <p className="text-[11px] text-muted-foreground" data-testid="strategy-check-timing">
                 Before you approve, Agentory only decides which tools will run and what each can prove. Each company is checked after research, against what those tools return.
                 {plan.questions.length === 1 ? ' The requirement below' : ' The requirements below'} can't be proven by any approved tool, before or after research.
               </p>
-              {plan.questions.map((q) => <p key={q} className="text-[#A3A7AD]" data-testid="strategy-question">{q}</p>)}
+              {plan.questions.map((q) => <p key={q} className="text-[var(--ag-fg-2)]" data-testid="strategy-question">{q}</p>)}
               <Button size="sm" variant="outline" onClick={() => void makePlan(choice, true)} className="h-7 px-3 rounded-lg text-[12px]" data-testid="strategy-review-only">
                 Run as review-only
               </Button>
-              <p className="text-[11px] text-[#6E7278]" data-testid="strategy-review-only-explainer">
+              <p className="text-[11px] text-[var(--ag-fg-3)]" data-testid="strategy-review-only-explainer">
                 Review-only buys the same research and keeps every requirement. Companies that fail a requirement that can be checked are still excluded. Companies that can't be proven on the requirement above are listed as “Needs verification” and never count toward the number you asked for. To make it a preference instead, edit your request.
               </p>
             </div>
           )}
           {plan.status === 'blocked' && plan.questions.length === 0 && (
-            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-[#A3A7AD]">{plan.blockedReason ?? 'This strategy cannot run for this request.'}</div>
+            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-[var(--ag-fg-2)]">{plan.blockedReason ?? 'This strategy cannot run for this request.'}</div>
           )}
           {plan.status === 'ready' && plan.steps.some((s) => s.capability === 'apify.website_business_model') && (
-            <label className="flex items-center gap-1.5 text-[11px] text-[#A3A7AD] cursor-pointer" data-testid="strategy-accept-likely">
+            <label className="flex items-center gap-1.5 text-[11px] text-[var(--ag-fg-2)] cursor-pointer" data-testid="strategy-accept-likely">
               <Checkbox checked={acceptLikely} onCheckedChange={(v) => void makePlan(choice, reviewOnly, v === true)} aria-label="Count likely B2B matches" />
               Count likely B2B matches toward the request (labelled “Likely B2B”, never verified)
             </label>
@@ -245,12 +245,12 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
           {plan.status === 'ready' && !flexibleUnsupported && (
             <div className="flex items-center gap-2 pt-1">
               {plan.worstCase.apifyUsd > 0 || plan.worstCase.leadoceanRecords > 0 ? (
-                <label className="flex items-center gap-1.5 text-[#A3A7AD] cursor-pointer">
+                <label className="flex items-center gap-1.5 text-[var(--ag-fg-2)] cursor-pointer">
                   <Checkbox checked={approved} onCheckedChange={(v) => setApproved(v === true)} aria-label="Approve the worst-case spend" />
                   Approve {worstCaseLine(plan.worstCase)}
                 </label>
               ) : (
-                <label className="flex items-center gap-1.5 text-[#8B8F96] cursor-pointer">
+                <label className="flex items-center gap-1.5 text-muted-foreground cursor-pointer">
                   <Checkbox checked={approved} onCheckedChange={(v) => setApproved(v === true)} aria-label="Approve this plan" />
                   <ShieldCheck className="h-3.5 w-3.5" /> No provider spend — approve to run
                 </label>
@@ -262,13 +262,13 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
       )}
 
       {run && (
-        <div className="mt-2.5 text-[12px] text-[#A3A7AD]" data-testid="strategy-run-result">
-          <div className="flex items-center gap-1.5 text-[#ECE9E4]">
+        <div className="mt-2.5 text-[12px] text-[var(--ag-fg-2)]" data-testid="strategy-run-result">
+          <div className="flex items-center gap-1.5 text-foreground">
             <span className="font-medium">{strategyLabel(run.strategy)}</span>
-            <span className="text-[#6E7278]">· {run.status}{run.written !== null ? ` · ${run.written} written to Leads` : ''}</span>
+            <span className="text-[var(--ag-fg-3)]">· {run.status}{run.written !== null ? ` · ${run.written} written to Leads` : ''}</span>
             {run.workbenchPlanId && openWorkbench && MOCK === 'off' && (
               <button type="button" data-testid="strategy-open-workbench"
-                className="ml-auto rounded border border-white/10 px-2 py-0.5 text-[11px] text-[#C9CCD1] hover:bg-white/[0.06]"
+                className="ml-auto rounded border border-white/10 px-2 py-0.5 text-[11px] text-[var(--ag-fg-body)] hover:bg-white/[0.06]"
                 onClick={() => openWorkbench({ planId: run.workbenchPlanId!, conversationId })}>
                 Open in Workbench
               </button>
@@ -278,10 +278,10 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
           {run.reason && <div className="mt-1 text-[11px] text-amber-300/90">{run.reason}</div>}
           {/* Flexible Discovery counts by match tier; the provider card's "qualified" is the strict count, so it is not shown there. */}
           {run.matches.length > 0 ? null : run.summary ? <ProviderRunSummaryCard response={run.response} /> : (
-            <div className="mt-1 text-[11px] text-[#8B8F96]" data-testid="strategy-run-no-summary">This run returned no provider summary; no totals are shown.</div>
+            <div className="mt-1 text-[11px] text-muted-foreground" data-testid="strategy-run-no-summary">This run returned no provider summary; no totals are shown.</div>
           )}
           {overlap && overlap.perProvider.length > 1 && (
-            <div className="mt-1.5 text-[11px] text-[#8B8F96]" data-testid="strategy-run-overlap">
+            <div className="mt-1.5 text-[11px] text-muted-foreground" data-testid="strategy-run-overlap">
               {overlap.perProvider.map((p) => `${nameOf(p.provider)} ${p.discovered} (${p.onlyHere} only there)`).join(' · ')} · {overlap.combinedUnique} unique combined · {overlap.overlap} found by both
             </div>
           )}
@@ -291,35 +291,35 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
             if (!rows.length) return null;
             return (
               <section key={group} className="mt-2" aria-label={group === 'qualified' ? 'Qualified companies' : 'Companies needing verification'} data-testid={`strategy-group-${group}`}>
-                <h4 className="text-[11px] uppercase tracking-wide text-[#6E7278]">{group === 'qualified' ? `Qualified (${rows.length})` : `Needs verification (${rows.length})`}</h4>
+                <h4 className="text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)]">{group === 'qualified' ? `Qualified (${rows.length})` : `Needs verification (${rows.length})`}</h4>
                 <ul className="mt-1 space-y-1.5">{rows.map((c) => <CompanyCard key={c.key} c={c} />)}</ul>
               </section>
             );
           })}
           {(run.excludedCount > 0 || run.companies.some((c) => c.verdict === 'rejected')) && (
-            <div className="mt-2 text-[11px] text-[#8B8F96]" data-testid="strategy-group-rejected">
+            <div className="mt-2 text-[11px] text-muted-foreground" data-testid="strategy-group-rejected">
               Rejected: {run.excludedCount + run.companies.filter((c) => c.verdict === 'rejected').length} {run.excludedCount === 1 ? 'company was' : 'companies were'} ruled out by your requirements (not written to Leads).
               {run.rejected.length > 0 && (
                 <ul className="mt-1 space-y-0.5" data-testid="strategy-rejected-list">
                   {run.rejected.map((r) => (
-                    <li key={`${r.name}:${r.domain ?? ''}`}><span className="text-[#ECE9E4]/80">{r.name}</span>{r.domain ? ` (${r.domain})` : ''}{r.reasons.length ? ` — ${r.reasons.join('; ')}` : ''}</li>
+                    <li key={`${r.name}:${r.domain ?? ''}`}><span className="text-foreground/80">{r.name}</span>{r.domain ? ` (${r.domain})` : ''}{r.reasons.length ? ` — ${r.reasons.join('; ')}` : ''}</li>
                   ))}
                 </ul>
               )}
             </div>
           )}
-          {run.companies.length === 0 && run.excludedCount === 0 && <div className="mt-1 text-[11px] text-[#8B8F96]">No companies were returned.</div>}
+          {run.companies.length === 0 && run.excludedCount === 0 && <div className="mt-1 text-[11px] text-muted-foreground">No companies were returned.</div>}
         </div>
       )}
 
       {history.length > 1 && (
-        <table className="mt-3 w-full text-left text-[11px] text-[#A3A7AD]" data-testid="strategy-comparison">
-          <caption className="text-left text-[#6E7278] pb-1">Runs from this card</caption>
-          <thead className="text-[#6E7278]"><tr><th className="font-normal">Strategy</th><th className="font-normal text-right">Companies</th><th className="font-normal text-right">Qualified</th><th className="font-normal text-right">Pending</th><th className="font-normal text-right">Rejected</th><th className="font-normal text-right">Spend</th></tr></thead>
+        <table className="mt-3 w-full text-left text-[11px] text-[var(--ag-fg-2)]" data-testid="strategy-comparison">
+          <caption className="text-left text-[var(--ag-fg-3)] pb-1">Runs from this card</caption>
+          <thead className="text-[var(--ag-fg-3)]"><tr><th className="font-normal">Strategy</th><th className="font-normal text-right">Companies</th><th className="font-normal text-right">Qualified</th><th className="font-normal text-right">Pending</th><th className="font-normal text-right">Rejected</th><th className="font-normal text-right">Spend</th></tr></thead>
           <tbody>
             {history.map((h) => (
               <tr key={h.strategy} className="tabular-nums">
-                <th scope="row" className="font-normal text-[#ECE9E4]">{strategyLabel(h.strategy)}{h.failed ? ' ⚠' : ''}</th>
+                <th scope="row" className="font-normal text-foreground">{strategyLabel(h.strategy)}{h.failed ? ' ⚠' : ''}</th>
                 <td className="text-right">{h.companies}</td><td className="text-right">{h.qualified}</td><td className="text-right">{h.pending}</td><td className="text-right">{h.rejected}</td>
                 <td className="text-right">{[h.spend.apifyUsd > 0 ? usd(h.spend.apifyUsd) : null, h.spend.leadoceanRecords > 0 ? `${h.spend.leadoceanRecords} rec` : null].filter(Boolean).join(' + ') || '—'}</td>
               </tr>
@@ -331,26 +331,26 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
   );
 }
 
-const ROUTE_TONE = { checked: 'text-[#A3A7AD]', ranked_only: 'text-[#6E7278]', not_checkable: 'text-amber-200/80', screened: 'text-[#A3A7AD]' } as const;
+const ROUTE_TONE = { checked: 'text-[var(--ag-fg-2)]', ranked_only: 'text-[var(--ag-fg-3)]', not_checkable: 'text-amber-200/80', screened: 'text-[var(--ag-fg-2)]' } as const;
 
 /** What Agentory will check, requirement by requirement, before anything is bought. */
 function RequirementList({ plan }: { plan: StrategyPlanView }) {
   if (!plan.requirements.length && !plan.interpretation.assumptions.length) return null;
   return (
     <div className="rounded-lg border border-white/[0.06] px-3 py-2" data-testid="strategy-requirements">
-      <div className="text-[11px] uppercase tracking-wide text-[#6E7278] mb-1">What Agentory will check</div>
+      <div className="text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)] mb-1">What Agentory will check</div>
       <ul className="space-y-0.5">
         {plan.requirements.map((r) => (
           <li key={r.label} className="flex items-start gap-1.5" data-testid="strategy-requirement">
-            <span className={`shrink-0 text-[10px] px-1 rounded border ${r.necessity === 'required' ? 'border-white/20 text-[#ECE9E4]' : 'border-white/[0.08] text-[#8B8F96]'}`}>{r.necessity === 'required' ? 'Required' : 'Preferred'}</span>
-            <span className="text-[#ECE9E4]">{r.label}</span>
+            <span className={`shrink-0 text-[10px] px-1 rounded border ${r.necessity === 'required' ? 'border-white/20 text-foreground' : 'border-white/[0.08] text-muted-foreground'}`}>{r.necessity === 'required' ? 'Required' : 'Preferred'}</span>
+            <span className="text-foreground">{r.label}</span>
             <span className={`ml-auto text-right text-[11px] ${ROUTE_TONE[r.route]}`} title={r.explanation}>{routeLine(r)}</span>
           </li>
         ))}
       </ul>
-      {plan.interpretation.assumptions.map((a) => <div key={a} className="mt-1 text-[11px] text-[#8B8F96]">Assumption: {a}</div>)}
+      {plan.interpretation.assumptions.map((a) => <div key={a} className="mt-1 text-[11px] text-muted-foreground">Assumption: {a}</div>)}
       {plan.interpretation.disclosures.map((d) => <div key={d} className="mt-1 text-[11px] text-amber-200/80">Not checked: {d}</div>)}
-      {plan.interpretation.merged.map((m) => <div key={m.span} className="mt-1 text-[11px] text-[#6E7278]">“{m.span}” is already covered: {m.reason}</div>)}
+      {plan.interpretation.merged.map((m) => <div key={m.span} className="mt-1 text-[11px] text-[var(--ag-fg-3)]">“{m.span}” is already covered: {m.reason}</div>)}
     </div>
   );
 }
@@ -359,10 +359,10 @@ const OUTCOME_TONE: Record<OutcomeView['status'], string> = {
   completed: 'border-emerald-300/25 bg-emerald-300/[0.05] text-emerald-200/90',
   completed_with_shortfall: 'border-amber-300/25 bg-amber-300/[0.05] text-amber-200/90',
   needs_verification: 'border-amber-300/25 bg-amber-300/[0.05] text-amber-200/90',
-  no_results: 'border-white/10 bg-white/[0.02] text-[#A3A7AD]',
-  blocked: 'border-white/10 bg-white/[0.02] text-[#A3A7AD]',
+  no_results: 'border-white/10 bg-white/[0.02] text-[var(--ag-fg-2)]',
+  blocked: 'border-white/10 bg-white/[0.02] text-[var(--ag-fg-2)]',
   failed: 'border-red-300/25 bg-red-300/[0.05] text-red-200/90',
-  cancelled: 'border-white/10 bg-white/[0.02] text-[#A3A7AD]',
+  cancelled: 'border-white/10 bg-white/[0.02] text-[var(--ag-fg-2)]',
 };
 
 /** The mission's outcome: only qualified companies count toward the number requested. */
@@ -377,17 +377,17 @@ function OutcomeBanner({ outcome }: { outcome: OutcomeView }) {
   );
 }
 
-const BM_TONE = { verified_b2b: 'text-emerald-300/90', likely_b2b: 'text-amber-200/80', mixed: 'text-amber-200/80', unknown: 'text-[#8B8F96]', not_b2b: 'text-[#8B8F96]' } as const;
+const BM_TONE = { verified_b2b: 'text-emerald-300/90', likely_b2b: 'text-amber-200/80', mixed: 'text-amber-200/80', unknown: 'text-muted-foreground', not_b2b: 'text-muted-foreground' } as const;
 
 function CompanyCard({ c }: { c: CompanyRow }) {
   return (
     <li className="rounded-md border border-white/[0.05] px-2.5 py-1.5" data-testid="strategy-company">
       <div className="flex items-center gap-1.5">
-        <span className="text-[#ECE9E4] font-medium truncate">{c.name}</span>
-        {c.domain && <span className="text-[11px] text-[#6E7278] truncate">{c.domain}</span>}
+        <span className="text-foreground font-medium truncate">{c.name}</span>
+        {c.domain && <span className="text-[11px] text-[var(--ag-fg-3)] truncate">{c.domain}</span>}
         <span className={`ml-auto shrink-0 text-[11px] ${VERDICT_TONE[c.verdict]}`}>{VERDICT_LABEL[c.verdict]}</span>
       </div>
-      <div className="text-[11px] text-[#6E7278]">
+      <div className="text-[11px] text-[var(--ag-fg-3)]">
         {c.location ?? 'Location unknown'} · {c.industry.length ? c.industry.join(', ') : 'Industry unknown'} · Found by {c.providers.map(nameOf).join(' + ') || 'unknown'}
         {c.mergedRecords ? ` · ${c.mergedRecords + 1} records merged` : ''}
         {c.gaps.length ? ` · missing: ${c.gaps.join(', ').replace(/_/g, ' ')}` : ''}{c.disproven.length ? ` · disproven: ${c.disproven.join(', ').replace(/_/g, ' ')}` : ''}
@@ -396,26 +396,26 @@ function CompanyCard({ c }: { c: CompanyRow }) {
         <div className="mt-0.5 text-[11px]" data-testid="strategy-business-model">
           <span className={BM_TONE[c.businessModel.status]}>{BUSINESS_MODEL_LABEL[c.businessModel.status]}</span>
           {c.countedAsLikely && <span className="ml-1 text-amber-200/80" data-testid="strategy-counted-likely">· counted as a likely match</span>}
-          {c.businessModel.quote ? <span className="text-[#A3A7AD]"> — “{c.businessModel.quote}”</span> : <span className="text-[#6E7278]"> — {c.businessModel.reason}</span>}
-          {c.businessModel.url && <a href={c.businessModel.url} target="_blank" rel="noreferrer noopener" className="ml-1 inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-[#ECE9E4]">source <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
-          {c.businessModel.fetchedAt && <span className="text-[#6E7278]"> · read {c.businessModel.fetchedAt.slice(0, 10)}</span>}
+          {c.businessModel.quote ? <span className="text-[var(--ag-fg-2)]"> — “{c.businessModel.quote}”</span> : <span className="text-[var(--ag-fg-3)]"> — {c.businessModel.reason}</span>}
+          {c.businessModel.url && <a href={c.businessModel.url} target="_blank" rel="noreferrer noopener" className="ml-1 inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-foreground">source <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
+          {c.businessModel.fetchedAt && <span className="text-[var(--ag-fg-3)]"> · read {c.businessModel.fetchedAt.slice(0, 10)}</span>}
         </div>
       )}
       {c.checks.map((k) => (
-        <div key={`${k.dimension}-${k.reason}`} className={`mt-0.5 text-[11px] ${k.result === 'pass' ? 'text-[#A3A7AD]' : 'text-[#6E7278]'}`} title={k.reason}>
+        <div key={`${k.dimension}-${k.reason}`} className={`mt-0.5 text-[11px] ${k.result === 'pass' ? 'text-[var(--ag-fg-2)]' : 'text-[var(--ag-fg-3)]'}`} title={k.reason}>
           {k.result === 'pass' ? '✓' : k.result === 'fail' ? '✗' : '…'} {k.dimension.replace(/_/g, ' ')}: <span className="truncate">{k.reason}</span>
         </div>
       ))}
       {(c.website || c.linkedinUrl) && (
         <div className="mt-0.5 flex items-center gap-2 text-[11px]">
-          {c.website && <a href={c.website} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-[#ECE9E4]">website <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
-          {c.linkedinUrl && <a href={c.linkedinUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-[#ECE9E4]">LinkedIn <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
+          {c.website && <a href={c.website} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-foreground">website <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
+          {c.linkedinUrl && <a href={c.linkedinUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-foreground">LinkedIn <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
         </div>
       )}
       {c.signals.map((sg, i) => (
-        <div key={`${sg.type}-${i}`} className="mt-0.5 flex items-center gap-1 text-[11px] text-[#A3A7AD]">
+        <div key={`${sg.type}-${i}`} className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--ag-fg-2)]">
           <span>{sg.type.replace(/_/g, ' ')}{sg.eventDate ? ` · ${sg.eventDate.slice(0, 10)}` : ' · undated'} · {nameOf(sg.provider)}</span>
-          {sg.sourceUrl && <a href={sg.sourceUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-[#ECE9E4]">source <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
+          {sg.sourceUrl && <a href={sg.sourceUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 underline decoration-white/20 hover:text-foreground">source <ExternalLink className="h-2.5 w-2.5" aria-hidden /></a>}
         </div>
       ))}
       {c.conflicts.map((x) => (
@@ -429,41 +429,41 @@ function CompanyCard({ c }: { c: CompanyRow }) {
 
 const TIER_TONE: Record<MatchTier, string> = {
   strong: 'text-emerald-300/90 border-emerald-300/30', close: 'text-sky-300/90 border-sky-300/30',
-  exploratory: 'text-amber-200/80 border-amber-200/25', insufficient: 'text-[#8B8F96] border-white/10',
+  exploratory: 'text-amber-200/80 border-amber-200/25', insufficient: 'text-muted-foreground border-white/10',
 };
-const STATUS_TONE = { verified: 'text-emerald-300/90', inferred: 'text-amber-200/80', unknown: 'text-[#6E7278]' } as const;
+const STATUS_TONE = { verified: 'text-emerald-300/90', inferred: 'text-amber-200/80', unknown: 'text-[var(--ag-fg-3)]' } as const;
 
 /** Flexible Discovery's companies by tier, each attribute marked verified / inferred / unknown, with sources. */
 function FlexibleMatches({ matches, originalRequest }: { matches: FlexibleMatchView[]; originalRequest: string | null }) {
   return (
     <div className="mt-2 space-y-2" data-testid="strategy-flexible-matches">
-      {originalRequest && <div className="text-[11px] text-[#6E7278]" data-testid="strategy-original-request">Your request: “{originalRequest}”</div>}
+      {originalRequest && <div className="text-[11px] text-[var(--ag-fg-3)]" data-testid="strategy-original-request">Your request: “{originalRequest}”</div>}
       {(['strong', 'close', 'exploratory', 'insufficient'] as const).map((tier) => {
         const rows = matches.filter((m) => m.tier === tier);
         if (!rows.length) return null;
         return (
           <section key={tier} aria-label={TIER_LABEL[tier]} data-testid={`strategy-tier-${tier}`}>
-            <h4 className="text-[11px] uppercase tracking-wide text-[#6E7278]">{TIER_LABEL[tier]} ({rows.length})</h4>
+            <h4 className="text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)]">{TIER_LABEL[tier]} ({rows.length})</h4>
             <ul className="mt-1 space-y-1.5">
               {rows.map((m) => (
                 <li key={m.leadKey || m.name} className="rounded-md border border-white/[0.05] px-2.5 py-1.5" data-testid="strategy-match">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[#ECE9E4] font-medium truncate">{m.name}</span>
-                    {m.domain && <span className="text-[11px] text-[#6E7278] truncate">{m.domain}</span>}
+                    <span className="text-foreground font-medium truncate">{m.name}</span>
+                    {m.domain && <span className="text-[11px] text-[var(--ag-fg-3)] truncate">{m.domain}</span>}
                     <span className={`ml-auto shrink-0 rounded border px-1 text-[10px] ${TIER_TONE[m.tier]}`}>{TIER_LABEL[m.tier]}</span>
                   </div>
-                  {m.why.length > 0 && <div className="text-[11px] text-[#8B8F96]">{m.why.join('; ')}</div>}
+                  {m.why.length > 0 && <div className="text-[11px] text-muted-foreground">{m.why.join('; ')}</div>}
                   <ul className="mt-0.5 grid grid-cols-1 gap-x-3 text-[11px] sm:grid-cols-2">
                     {m.attributes.map((a) => (
                       <li key={a.name} className="truncate" title={a.value} data-testid="strategy-match-attribute" data-status={a.status}>
-                        <span className="text-[#6E7278]">{ATTRIBUTE_LABEL[a.name] ?? a.name}:</span> <span className={STATUS_TONE[a.status]}>{a.status}</span> <span className="text-[#A3A7AD]">{a.value}</span>
+                        <span className="text-[var(--ag-fg-3)]">{ATTRIBUTE_LABEL[a.name] ?? a.name}:</span> <span className={STATUS_TONE[a.status]}>{a.status}</span> <span className="text-[var(--ag-fg-2)]">{a.value}</span>
                       </li>
                     ))}
                   </ul>
                   {m.sources.length > 0 && (
                     <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px]">
                       {m.sources.map((u) => (
-                        <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-[#8B8F96] hover:text-[#ECE9E4]">
+                        <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground">
                           <ExternalLink className="h-3 w-3" aria-hidden />{(() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'source'; } })()}
                         </a>
                       ))}
@@ -482,17 +482,17 @@ function FlexibleMatches({ matches, originalRequest }: { matches: FlexibleMatchV
 /** G3: who gets what, within which limits — one compact line per provider. */
 function AllocationLine({ budget }: { budget: NonNullable<StrategyPlanView['budget']> }) {
   return (
-    <div className="text-[11px] text-[#8B8F96] space-y-0.5" data-testid="strategy-allocation">
+    <div className="text-[11px] text-muted-foreground space-y-0.5" data-testid="strategy-allocation">
       {budget.providers.map((p) => (
         <div key={p.provider} data-testid={`strategy-allocation-${p.provider}`} data-used={p.used ? 'true' : 'false'}>
-          <span className="text-[#C9CCD1]">{p.provider === 'apify' ? 'Apify' : 'LeadOcean'}</span>{': '}
+          <span className="text-[var(--ag-fg-body)]">{p.provider === 'apify' ? 'Apify' : 'LeadOcean'}</span>{': '}
           {!p.used ? (p.provider === 'apify' ? 'not used — $0, 0 calls' : 'not used — 0 records, 0 calls')
             : p.provider === 'apify' ? `up to $${p.worstCase.apifyUsd.toFixed(4)} of a $${(p.ceiling.apifyUsd ?? 0).toFixed(2)} limit · ${p.steps} step${p.steps === 1 ? '' : 's'}`
             : `up to ${p.worstCase.leadoceanRecords} of ${p.ceiling.leadoceanRecords ?? 0} records · ${p.steps} step${p.steps === 1 ? '' : 's'}`}
         </div>
       ))}
       {budget.totalUsd !== null && <div>Total limit: ${budget.totalUsd.toFixed(2)} (caps Apify; LeadOcean is billed in records)</div>}
-      {budget.explanation && <div className="text-[#6E7278]">{budget.explanation}</div>}
+      {budget.explanation && <div className="text-[var(--ag-fg-3)]">{budget.explanation}</div>}
     </div>
   );
 }
@@ -511,30 +511,30 @@ function ProvenanceCard({ provenance }: { provenance: NonNullable<StrategyPlanVi
     <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 space-y-1 text-[11.5px]" data-testid="strategy-provenance">
       {groups.map(([g, es]) => (
         <div key={g} data-testid={`strategy-provenance-${g}`}>
-          <span className="text-[#8B8F96]">{PROVENANCE_QUESTION[g]}: </span>
+          <span className="text-muted-foreground">{PROVENANCE_QUESTION[g]}: </span>
           {es.map((e, i) => (
-            <span key={e.id} className="text-[#ECE9E4]" data-testid="strategy-provenance-item" data-necessity={e.necessity} data-relaxed={e.relaxed ? 'true' : 'false'}>
-              {i > 0 && <span className="text-[#6E7278]">; </span>}
+            <span key={e.id} className="text-foreground" data-testid="strategy-provenance-item" data-necessity={e.necessity} data-relaxed={e.relaxed ? 'true' : 'false'}>
+              {i > 0 && <span className="text-[var(--ag-fg-3)]">; </span>}
               {e.label}
-              {tag(e) && <span className="text-[#6E7278]"> ({tag(e)})</span>}
+              {tag(e) && <span className="text-[var(--ag-fg-3)]"> ({tag(e)})</span>}
             </span>
           ))}
         </div>
       ))}
       {provenance.notApplied.length > 0 && (
-        <div className="text-[#8B8F96]" data-testid="strategy-provenance-not-applied">
+        <div className="text-muted-foreground" data-testid="strategy-provenance-not-applied">
           Not applied: {provenance.notApplied.map((n) => `${n.values.join(', ')} — ${n.reason}`).join('; ')}
         </div>
       )}
       {provenance.refusedMemory.length > 0 && (
-        <div className="text-[#6E7278]" data-testid="strategy-provenance-refused-memory">
+        <div className="text-[var(--ag-fg-3)]" data-testid="strategy-provenance-refused-memory">
           Memories not used: {provenance.refusedMemory.map((r) => `${r.value} (${r.reason})`).join('; ')}
         </div>
       )}
-      <div className="pt-0.5 text-[#A3A7AD]" data-testid="strategy-search-for">
-        <span className="text-[#8B8F96]">ATLAS will search for: </span>
+      <div className="pt-0.5 text-[var(--ag-fg-2)]" data-testid="strategy-search-for">
+        <span className="text-muted-foreground">ATLAS will search for: </span>
         {provenance.searchFor.required.length ? provenance.searchFor.required.join(' · ') : 'no required filters'}
-        {provenance.searchFor.preferred.length > 0 && <span className="text-[#6E7278]"> · ranked by {provenance.searchFor.preferred.join(', ')}</span>}
+        {provenance.searchFor.preferred.length > 0 && <span className="text-[var(--ag-fg-3)]"> · ranked by {provenance.searchFor.preferred.join(', ')}</span>}
       </div>
     </div>
   );

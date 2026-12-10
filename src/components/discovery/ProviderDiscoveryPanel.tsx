@@ -70,7 +70,7 @@ function Panel({ messageId }: { messageId: string }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-3 w-full flex items-center gap-1.5 text-[12px] text-[#8B8F96] hover:text-[#ECE9E4] transition-colors">
+      <button type="button" onClick={() => setOpen(true)} className="mt-3 w-full flex items-center gap-1.5 text-[12px] text-muted-foreground hover:text-foreground transition-colors">
         <Database className="h-3.5 w-3.5" aria-hidden /> Search with your data providers
       </button>
     );
@@ -85,37 +85,37 @@ function Panel({ messageId }: { messageId: string }) {
         {OPTIONS.map((o) => (
           <button
             key={o.id} type="button" onClick={() => toggle(o.id)} aria-pressed={isOn(o.id)}
-            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${isOn(o.id) ? 'border-white/20 bg-white/[0.07] text-[#ECE9E4]' : 'border-white/[0.06] text-[#8B8F96] hover:text-[#ECE9E4]'}`}
+            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${isOn(o.id) ? 'border-white/20 bg-white/[0.07] text-foreground' : 'border-white/[0.06] text-muted-foreground hover:text-foreground'}`}
           >{o.label}</button>
         ))}
       </div>
 
-      {state === 'planning' && <p className="mt-2 text-[12px] text-[#8B8F96] flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Planning…</p>}
+      {state === 'planning' && <p className="mt-2 text-[12px] text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Planning…</p>}
       {error && <p className="mt-2 text-[12px] text-red-300/90">{error}</p>}
 
       {plan && state !== 'planning' && (
         <div className="mt-2.5 space-y-2.5 text-[12px]">
           {plan.steps.map((s) => (
             <div key={`${s.provider}-${s.role}`}>
-              <div className="flex items-center gap-1.5 text-[#ECE9E4]">
+              <div className="flex items-center gap-1.5 text-foreground">
                 <span className="font-medium">{nameOf(s.provider)}</span>
-                <span className="text-[#6E7278]">{s.role === 'fallback' ? 'fallback · only if the first fails' : s.kind.replace('_', ' ')}</span>
-                <span className="ml-auto text-[#8B8F96]">≤{s.maxRecords} rows{s.allowanceLimited ? ' · limited by allowance' : ''}</span>
+                <span className="text-[var(--ag-fg-3)]">{s.role === 'fallback' ? 'fallback · only if the first fails' : s.kind.replace('_', ' ')}</span>
+                <span className="ml-auto text-muted-foreground">≤{s.maxRecords} rows{s.allowanceLimited ? ' · limited by allowance' : ''}</span>
               </div>
               <ul className="mt-1 space-y-0.5">
                 {s.requirements.map((r) => (
-                  <li key={r.criterionId} className="flex items-center gap-1.5 text-[#A3A7AD]">
+                  <li key={r.criterionId} className="flex items-center gap-1.5 text-[var(--ag-fg-2)]">
                     <Check className="h-3 w-3 text-emerald-400/80 shrink-0" aria-hidden />
                     <span className="truncate">{r.label}</span>
-                    <span className="ml-auto shrink-0 text-[11px] text-[#6E7278]">{HANDLING_LABEL[r.handling]}{r.via ? ` · ${nameOf(r.via)}` : ''}</span>
+                    <span className="ml-auto shrink-0 text-[11px] text-[var(--ag-fg-3)]">{HANDLING_LABEL[r.handling]}{r.via ? ` · ${nameOf(r.via)}` : ''}</span>
                   </li>
                 ))}
               </ul>
             </div>
           ))}
           {plan.status === 'blocked' && (
-            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-[#A3A7AD]">
-              <div className="flex items-center gap-1.5 text-[#ECE9E4]"><CircleSlash className="h-3.5 w-3.5" /> Can't search without loosening your request</div>
+            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-[var(--ag-fg-2)]">
+              <div className="flex items-center gap-1.5 text-foreground"><CircleSlash className="h-3.5 w-3.5" /> Can't search without loosening your request</div>
               {plan.unsupportedRequirements.length > 0 && (
                 <div className="mt-1">Not supported by the selected providers: {plan.unsupportedRequirements.map((u) => u.label).join(', ')}</div>
               )}
@@ -123,18 +123,18 @@ function Panel({ messageId }: { messageId: string }) {
             </div>
           )}
           {plan.refused.length > 0 && (
-            <div className="text-[11px] text-[#6E7278]">{plan.refused.map((r) => `${nameOf(r.provider)}: ${r.reason}`).join(' · ')}</div>
+            <div className="text-[11px] text-[var(--ag-fg-3)]">{plan.refused.map((r) => `${nameOf(r.provider)}: ${r.reason}`).join(' · ')}</div>
           )}
 
           {plan.status === 'ready' && !run && (
             <div className="flex items-center gap-2 pt-1">
               {plan.requiresApproval ? (
-                <label className="flex items-center gap-1.5 text-[#A3A7AD] cursor-pointer">
+                <label className="flex items-center gap-1.5 text-[var(--ag-fg-2)] cursor-pointer">
                   <Checkbox checked={approved} onCheckedChange={(v) => setApproved(v === true)} aria-label="Approve provider credits" />
                   Approve {creditsLine(plan)}
                 </label>
               ) : (
-                <span className="flex items-center gap-1.5 text-[#8B8F96]"><ShieldCheck className="h-3.5 w-3.5" /> {creditsLine(plan)}</span>
+                <span className="flex items-center gap-1.5 text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" /> {creditsLine(plan)}</span>
               )}
               <Button size="sm" onClick={start} disabled={!canRun} className="ml-auto h-7 px-3 rounded-lg text-[12px]">
                 {state === 'running' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Search'}
@@ -145,9 +145,9 @@ function Panel({ messageId }: { messageId: string }) {
       )}
 
       {run && (
-        <div className="mt-2 text-[12px] text-[#A3A7AD]" data-testid="provider-discovery-result">
-          <span className="text-[#ECE9E4] font-medium">{run.run.counts.qualified}</span> qualified ·{' '}
-          <span className="text-[#ECE9E4] font-medium">{run.run.counts.needsVerification}</span> need verification ·{' '}
+        <div className="mt-2 text-[12px] text-[var(--ag-fg-2)]" data-testid="provider-discovery-result">
+          <span className="text-foreground font-medium">{run.run.counts.qualified}</span> qualified ·{' '}
+          <span className="text-foreground font-medium">{run.run.counts.needsVerification}</span> need verification ·{' '}
           {run.run.counts.rejected} rejected — {run.written} added to Leads
           {run.run.steps.filter((s) => s.status === 'failed').map((s) => (
             <div key={s.provider} className="text-[11px] text-amber-300/90">{nameOf(s.provider)}: {s.reason}</div>

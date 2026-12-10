@@ -506,7 +506,7 @@ export default function LeadResultsView({
   const isFirecrawlReady = tools.firecrawl?.configured && tools.firecrawl?.enabled;
 
   return (
-    <div className="h-full w-full min-w-0 flex flex-col bg-[#0a0d12] relative overflow-hidden">
+    <div className="h-full w-full min-w-0 flex flex-col bg-[var(--ag-graphite)] relative overflow-hidden">
 
       {/* ── THE ANSWER ────────────────────────────────────────────────────
           What stood here: a 13.5px title, a 6-chip counter row (ACCOUNTS
@@ -770,7 +770,7 @@ export default function LeadResultsView({
           It now appears on selection. `Done` moves to the header, where
           closing a panel belongs. */}
       {selectedRows.length > 0 && (tab === 'qualified' || tab === 'in_review') && (
-        <div className="shrink-0 px-7 py-3 border-t border-white/[0.06] bg-[#0d1117] flex flex-wrap items-center gap-2">
+        <div className="shrink-0 px-7 py-3 border-t border-white/[0.06] bg-[var(--ag-graphite)] flex flex-wrap items-center gap-2">
           <span className="text-[13px] text-[var(--ag-fg-2)] mr-1">
             {selectedRows.length} selected
           </span>

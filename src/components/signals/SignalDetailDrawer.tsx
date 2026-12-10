@@ -57,7 +57,7 @@ export default function SignalDetailDrawer({
   return (
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <aside className="absolute right-0 top-0 h-full w-full max-w-[520px] bg-[#0d1117] border-l border-white/[0.08] shadow-2xl overflow-y-auto">
+      <aside className="absolute right-0 top-0 h-full w-full max-w-[520px] bg-[var(--ag-graphite)] border-l border-white/[0.08] shadow-2xl overflow-y-auto">
         <div className="sticky top-0 z-10 bg-[#0d1117]/95 backdrop-blur border-b border-white/[0.06] px-5 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
@@ -67,13 +67,13 @@ export default function SignalDetailDrawer({
               </span>
               <span className="text-[10px] px-1.5 py-0.5 rounded border border-white/10 bg-white/5 text-neutral-400">{conf.label}</span>
             </div>
-            <h2 className="text-[17px] font-semibold text-[#F0F6FC] leading-snug">{signal.title}</h2>
+            <h2 className="text-[17px] font-semibold text-foreground leading-snug">{signal.title}</h2>
             {company && <div className="text-[13px] text-neutral-400 mt-0.5">{company}</div>}
           </div>
           <button onClick={onClose} className="shrink-0 p-1.5 rounded-md text-neutral-400 hover:text-neutral-100 hover:bg-white/[0.05]"><X className="h-4 w-4" /></button>
         </div>
 
-        <div className="px-5 py-4 space-y-5 text-[#C9D1D9]">
+        <div className="px-5 py-4 space-y-5 text-[var(--ag-fg-body)]">
           <Section title="Why this matters">
             <p className="text-[14px] leading-relaxed text-neutral-200">{whyMatters ?? <span className="text-neutral-500 italic">No reason saved — verify before acting.</span>}</p>
           </Section>

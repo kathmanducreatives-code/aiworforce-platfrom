@@ -16,7 +16,7 @@ export default function LoadMoreConfirmDialog({ open, onOpenChange, onConfirm, e
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-[#F0F6FC]">
+          <DialogTitle className="flex items-center gap-2 text-foreground">
             <Sparkles className="h-4 w-4 text-emerald-300" /> Load 10 more signals?
           </DialogTitle>
           <DialogDescription className="text-neutral-400">

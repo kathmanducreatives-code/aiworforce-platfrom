@@ -157,11 +157,11 @@ export default function SignalCard({
 
           {/* title */}
           {onOpenDetail ? (
-            <button onClick={onOpenDetail} className="text-left text-[13px] text-[#F0F6FC] font-medium leading-snug hover:text-emerald-200 hover:underline decoration-emerald-400/40 underline-offset-2 transition-colors">
+            <button onClick={onOpenDetail} className="text-left text-[13px] text-foreground font-medium leading-snug hover:text-emerald-200 hover:underline decoration-emerald-400/40 underline-offset-2 transition-colors">
               {signal.title}
             </button>
           ) : (
-            <div className="text-[13px] text-[#F0F6FC] font-medium leading-snug">{signal.title}</div>
+            <div className="text-[13px] text-foreground font-medium leading-snug">{signal.title}</div>
           )}
           {signal.signal_label && signal.signal_label !== signal.title && (
             <div className="text-[11px] text-neutral-400 mt-0.5">{signal.signal_label}</div>
@@ -187,7 +187,7 @@ export default function SignalCard({
 
           {/* description / snippet — falls back to the why/verification note so a
               card is never blank ("No detailed reason saved yet" is gone). */}
-          <div className="text-[12px] text-[#C9D1D9] mt-1.5 line-clamp-3 whitespace-pre-wrap">
+          <div className="text-[12px] text-[var(--ag-fg-body)] mt-1.5 line-clamp-3 whitespace-pre-wrap">
             {signal.post_snippet || signal.description || signal.why_text || (
               <span className="text-neutral-500 italic">Needs verification.</span>
             )}
@@ -272,7 +272,7 @@ export default function SignalCard({
               const Icon = a.icon;
               return (
                 <button key={a.action} onClick={() => runAction(a)}
-                  className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[#F0F6FC] transition-colors">
+                  className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-foreground transition-colors">
                   <Icon className="h-3 w-3" /> {a.label}
                 </button>
               );
