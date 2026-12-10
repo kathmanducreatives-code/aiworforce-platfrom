@@ -23,7 +23,7 @@ export function ActivityCard({ items, state, live, onRetry, now }: {
 }) {
   const navigate = useNavigate();
   return (
-    <section className="pd-card pd-span-activity" aria-label="Recent workforce activity">
+    <section className="pd-card ag-emerald-glass ag-emerald-glass--elevated pd-span-activity" aria-label="Recent workforce activity">
       <div className="pd-card__head">
         <div className="flex items-center gap-2">
           <h2 className="pd-card-title">Recent activity</h2>
@@ -85,7 +85,7 @@ export function GrowthCard({ data }: { data: PremiumDashboardData }) {
   const outcomes = workflows.completed + workflows.partial + workflows.failed + workflows.refused;
 
   return (
-    <section className="pd-card pd-span-growth" aria-label="Growth intelligence">
+    <section className="pd-card ag-emerald-glass ag-emerald-glass--elevated pd-span-growth" aria-label="Growth intelligence">
       <div className="pd-card__head">
         <div><h2 className="pd-card-title">Growth intelligence</h2><p className="pd-meta">Lead Library and Signals</p></div>
       </div>
@@ -98,9 +98,9 @@ export function GrowthCard({ data }: { data: PremiumDashboardData }) {
             ? 'Ask Atlas to plan an account discovery from your ICP, or open Signals to see what Lisa is watching. The funnel and signal trend appear here once there are records.'
             : 'Finish your Company Brain first — Atlas qualifies accounts and Lisa scores signals against it.'}
           <div className="mt-3 flex gap-2 flex-wrap">
-            {!data.brainReady && <button type="button" className="pd-btn pd-btn--primary" onClick={() => navigate('/onboarding/company-brain')}>Finish Company Brain</button>}
-            <button type="button" className="pd-btn" onClick={() => navigate('/leads')}>Open Lead Library</button>
-            <button type="button" className="pd-btn" onClick={() => navigate('/signals')}>Open Signals</button>
+            {!data.brainReady && <button type="button" className="pd-btn ag-emerald-btn-glow" onClick={() => navigate('/onboarding/company-brain')}>Finish Company Brain</button>}
+            <button type="button" className="pd-btn ag-emerald-btn-glass" onClick={() => navigate('/leads')}>Open Lead Library</button>
+            <button type="button" className="pd-btn ag-emerald-btn-glass" onClick={() => navigate('/signals')}>Open Signals</button>
           </div>
         </div>
       ) : (

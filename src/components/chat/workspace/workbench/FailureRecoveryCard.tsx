@@ -56,26 +56,26 @@ export default function FailureRecoveryCard({ toolCall, task }: Props) {
           <AlertTriangle className="h-4 w-4 text-amber-300" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold text-[#F0F6FC]">{info.title}</div>
-          <div className="mt-1 text-[12px] text-[#C9D1D9] leading-relaxed">{info.body}</div>
+          <div className="text-[13px] font-semibold text-[var(--ag-fg)]">{info.title}</div>
+          <div className="mt-1 text-[12px] text-[var(--ag-fg-body)] leading-relaxed">{info.body}</div>
 
           <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#7D8590]">Tool</div>
-              <div className="text-[#F0F6FC] mt-0.5 truncate">{provider ?? tool}</div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)]">Tool</div>
+              <div className="text-[var(--ag-fg)] mt-0.5 truncate">{provider ?? tool}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#7D8590]">Step</div>
-              <div className="text-[#F0F6FC] mt-0.5 truncate">{step}</div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)]">Step</div>
+              <div className="text-[var(--ag-fg)] mt-0.5 truncate">{step}</div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#7D8590]">Error type</div>
-              <div className="text-[#F0F6FC] mt-0.5 truncate">{info.errorType}</div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)]">Error type</div>
+              <div className="text-[var(--ag-fg)] mt-0.5 truncate">{info.errorType}</div>
             </div>
           </div>
 
           {rawCode && (
-            <div className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded border border-white/[0.08] bg-white/[0.03] text-[#7D8590]">
+            <div className="mt-3 inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded border border-white/[0.08] bg-white/[0.03] text-[var(--ag-fg-3)]">
               <span className="text-amber-300/80">code</span>
               <span>{String(rawCode)}</span>
             </div>

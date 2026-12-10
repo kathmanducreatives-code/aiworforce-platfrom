@@ -7,14 +7,14 @@ import { TOUR_TAG_BY_NAV_KEY } from './tour/tourSteps';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useApprovals } from '@/hooks/useApprovals';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
-import { MessageSquare } from 'lucide-react';
 import { approvalBadge } from '@/lib/nav/approvalBadge';
 import {
   IconDashboard, IconAwaiting, IconWorkflows,
   IconSignals, IconLeads, IconContent, IconSequences,
   IconAgents, IconCompanyBrain, IconIntegrations,
-  IconHelp, IconCollapse, IconExpand, type NavIconProps,
+  IconHelp, IconCollapse, IconExpand, IconChat, type NavIconProps,
 } from './nav/NavIcons';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import './nav/sidebar.css';
 
 interface NavItem {
@@ -137,28 +137,30 @@ const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
 
       <div className="sb__footer">
         <CreditPill collapsed={collapsed} />
-        <button
-          type="button"
-          className="sb__row sb__button"
-          aria-label="Help and support"
-          title={collapsed ? 'Help & Support' : undefined}
-        >
-          <IconHelp className="sb__icon" size={18} />
-          <span className="sb__label">Help &amp; Support</span>
-        </button>
-        <button
-          type="button"
-          className="sb__row sb__button"
-          onClick={onToggle}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          aria-expanded={!collapsed}
-          title={collapsed ? 'Expand' : 'Collapse'}
-        >
-          {collapsed
-            ? <IconExpand className="sb__icon" size={18} />
-            : <IconCollapse className="sb__icon" size={18} />}
-          <span className="sb__label">Collapse</span>
-        </button>
+        <RailTip collapsed={collapsed} label="Help & Support">
+          <button
+            type="button"
+            className="sb__row sb__button"
+            aria-label="Help and support"
+          >
+            <IconHelp className="sb__icon" size={18} />
+            <span className="sb__label">Help &amp; Support</span>
+          </button>
+        </RailTip>
+        <RailTip collapsed={collapsed} label="Expand sidebar">
+          <button
+            type="button"
+            className="sb__row sb__button"
+            onClick={onToggle}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+          >
+            {collapsed
+              ? <IconExpand className="sb__icon" size={18} />
+              : <IconCollapse className="sb__icon" size={18} />}
+            <span className="sb__label">Collapse</span>
+          </button>
+        </RailTip>
       </div>
     </aside>
   );
@@ -166,21 +168,36 @@ const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
 
 function SidebarFragment({ children }: { children: ReactNode }) { return <>{children}</>; }
 
+/**
+ * Collapsed, a row's label lives in a real tooltip (keyboard focus shows it too, unlike `title`).
+ * Expanded, the row is returned untouched.
+ */
+export function RailTip({ collapsed, label, children }: { collapsed: boolean; label: string; children: ReactNode }) {
+  if (!collapsed) return <>{children}</>;
+  return (
+    <Tooltip delayDuration={120}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={10} className="sb-tip">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** Opens the existing chat workspace (the same drawer every composer opens). */
 function ChatNavItem({ collapsed }: { collapsed: boolean }) {
   const { open, mode } = useChatWorkspace();
   return (
-    <button
-      type="button"
-      className="sb__row sb__button"
-      onClick={() => open()}
-      data-active={mode !== 'closed' ? 'true' : undefined}
-      aria-label={collapsed ? 'Workforce Chat' : undefined}
-      title={collapsed ? 'Workforce Chat' : undefined}
-    >
-      <MessageSquare className="sb__icon" size={19} strokeWidth={1.6} aria-hidden />
-      <span className="sb__label">Workforce Chat</span>
-    </button>
+    <RailTip collapsed={collapsed} label="Workforce Chat">
+      <button
+        type="button"
+        className="sb__row sb__button"
+        onClick={() => open()}
+        data-active={mode !== 'closed' ? 'true' : undefined}
+        aria-label={collapsed ? 'Workforce Chat' : undefined}
+      >
+        <IconChat className="sb__icon" size={20} />
+        <span className="sb__label">Workforce Chat</span>
+      </button>
+    </RailTip>
   );
 }
 
@@ -196,13 +213,13 @@ function SidebarNavItem({ item, active, collapsed, travel }: {
   const collapsedName = item.badge ? `${item.label}, ${item.badge} pending` : item.label;
 
   return (
+    <RailTip collapsed={collapsed} label={item.badge ? `${item.label} · ${item.badge}` : item.label}>
     <Link
       to={item.path}
       className="sb__row"
       data-active={active ? 'true' : undefined}
       aria-current={active ? 'page' : undefined}
       aria-label={collapsed ? collapsedName : undefined}
-      title={collapsed ? item.label : undefined}
       data-tour={TOUR_TAG_BY_KEY[item.key]}
     >
       {/* ONE indicator for the whole rail: the same layoutId mounts under
@@ -239,6 +256,7 @@ function SidebarNavItem({ item, active, collapsed, travel }: {
         </>
       )}
     </Link>
+    </RailTip>
   );
 }
 

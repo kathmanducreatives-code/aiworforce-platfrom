@@ -5,7 +5,7 @@ const TIER_TONE: Record<string, string> = {
   Hot: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
   Warm: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
   Maybe: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  Ignore: 'bg-white/[0.04] text-[#7D8590] border-white/[0.08]',
+  Ignore: 'bg-white/[0.04] text-[var(--ag-fg-3)] border-white/[0.08]',
 };
 
 function tierFromScore(score?: number): string | undefined {
@@ -25,14 +25,14 @@ export default function AriaRankingView({ output }: { output: any }) {
       const text = typeof output === 'string' ? output : (output.text ?? output.markdown);
       return (
         <div className="space-y-3">
-          <div className="text-[13px] text-[#C9D1D9] whitespace-pre-wrap leading-relaxed">{text}</div>
+          <div className="text-[13px] text-[var(--ag-fg-body)] whitespace-pre-wrap leading-relaxed">{text}</div>
           <RawJsonView data={output} />
         </div>
       );
     }
     return (
       <div className="space-y-3">
-        <div className="text-[12px] text-[#7D8590]">Aria has no structured rankings yet.</div>
+        <div className="text-[12px] text-[var(--ag-fg-3)]">Aria has no structured rankings yet.</div>
         <RawJsonView data={output} defaultOpen />
       </div>
     );
@@ -40,7 +40,7 @@ export default function AriaRankingView({ output }: { output: any }) {
 
   return (
     <div className="space-y-3">
-      <div className="text-[11px] text-[#7D8590]">{rankings.length} ranked</div>
+      <div className="text-[11px] text-[var(--ag-fg-3)]">{rankings.length} ranked</div>
       <ul className="space-y-2">
         {rankings.map((r, i) => {
           const tier = r.tier ?? tierFromScore(r.score);
@@ -52,11 +52,11 @@ export default function AriaRankingView({ output }: { output: any }) {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[13px] text-[#F0F6FC] font-medium truncate">
+                  <div className="text-[13px] text-[var(--ag-fg)] font-medium truncate">
                     {r.name ?? 'Unnamed'}
                   </div>
                   {r.company && (
-                    <div className="text-[11px] text-[#7D8590] truncate">{r.company}</div>
+                    <div className="text-[11px] text-[var(--ag-fg-3)] truncate">{r.company}</div>
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -72,9 +72,9 @@ export default function AriaRankingView({ output }: { output: any }) {
                   )}
                 </div>
               </div>
-              {r.fit && <div className="text-[12px] text-[#C9D1D9]"><span className="text-[#7D8590]">Fit:</span> {r.fit}</div>}
-              {r.risk && <div className="text-[12px] text-amber-300/90"><span className="text-[#7D8590]">Risk:</span> {r.risk}</div>}
-              {r.next && <div className="text-[12px] text-emerald-300/90"><span className="text-[#7D8590]">Next:</span> {r.next}</div>}
+              {r.fit && <div className="text-[12px] text-[var(--ag-fg-body)]"><span className="text-[var(--ag-fg-3)]">Fit:</span> {r.fit}</div>}
+              {r.risk && <div className="text-[12px] text-amber-300/90"><span className="text-[var(--ag-fg-3)]">Risk:</span> {r.risk}</div>}
+              {r.next && <div className="text-[12px] text-emerald-300/90"><span className="text-[var(--ag-fg-3)]">Next:</span> {r.next}</div>}
             </li>
           );
         })}

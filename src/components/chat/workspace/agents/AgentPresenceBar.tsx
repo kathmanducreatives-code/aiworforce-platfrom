@@ -49,10 +49,10 @@ export default function AgentPresenceBar({ activeSlug, working, className }: Pro
               </span>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-[12px]">
-              <span className="font-medium text-[#F2EFEA]">{profile.name}</span>
-              <span className="text-[#8B8F96]"> · {profile.role}</span>
+              <span className="font-medium text-[var(--ag-fg)]">{profile.name}</span>
+              <span className="text-[var(--ag-fg-2)]"> · {profile.role}</span>
               {status && (
-                <span className={cn('block mt-0.5', working ? 'text-emerald-300' : 'text-[#8B8F96]')}>{status}</span>
+                <span className={cn('block mt-0.5', working ? 'text-emerald-300' : 'text-[var(--ag-fg-2)]')}>{status}</span>
               )}
             </TooltipContent>
           </Tooltip>

@@ -23,7 +23,7 @@ const EVENT_LABEL: Record<string, string> = {
 
 export default function ActivityTimeline({ items }: { items: DBActivity[] }) {
   if (items.length === 0) {
-    return <div className="text-[12px] text-[#7D8590]">No activity yet.</div>;
+    return <div className="text-[12px] text-[var(--ag-fg-3)]">No activity yet.</div>;
   }
   return (
     <ol className="space-y-3">
@@ -39,12 +39,12 @@ export default function ActivityTimeline({ items }: { items: DBActivity[] }) {
             <AgentAvatar slug={profile.id} size="sm" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-[12.5px] font-semibold text-[#E6EDF3]">{profile.name}</span>
-                <span className="text-[12px] text-[#9aa4af]">{verb}</span>
-                <span className="ml-auto text-[10.5px] text-[#7D8590] font-mono">{time}</span>
+                <span className="text-[12.5px] font-semibold text-[var(--ag-fg)]">{profile.name}</span>
+                <span className="text-[12px] text-[var(--ag-fg-2)]">{verb}</span>
+                <span className="ml-auto text-[10.5px] text-[var(--ag-fg-3)] font-mono">{time}</span>
               </div>
-              <div className="text-[12.5px] text-[#E6EDF3] mt-0.5 truncate">{a.title}</div>
-              {a.body && <div className="text-[11.5px] text-[#9aa4af] mt-0.5 leading-relaxed">{a.body}</div>}
+              <div className="text-[12.5px] text-[var(--ag-fg)] mt-0.5 truncate">{a.title}</div>
+              {a.body && <div className="text-[11.5px] text-[var(--ag-fg-2)] mt-0.5 leading-relaxed">{a.body}</div>}
             </div>
           </li>
         );

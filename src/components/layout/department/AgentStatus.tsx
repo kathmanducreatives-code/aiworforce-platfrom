@@ -13,6 +13,8 @@
 import type { ReactNode } from 'react';
 import AgentPortrait from '@/components/agents/AgentPortrait';
 import { cn } from '@/lib/utils';
+import { AgentStatusChip } from '@/components/agents/AgentStatusChip';
+import { agentStatusToneOfLabel } from '@/lib/agent3d/agentStatus';
 
 interface Props {
   agentId?: string;
@@ -27,14 +29,10 @@ interface Props {
   className?: string;
 }
 
-/** The status pill: a soft emerald capsule with a dot. */
+/** The status pill — the shared status language (lib/agent3d/agentStatus.ts): emerald only for Ready / Completed. */
 export function AgentStatusPill({ label }: { label: string }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-emerald-300 ring-1 ring-inset ring-emerald-400/20">
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.7)]" aria-hidden />
-      {label}
-    </span>
-  );
+  const tone = agentStatusToneOfLabel(label);
+  return <AgentStatusChip className="ag-status--sm" status={{ tone, label, reason: label }} />;
 }
 
 export default function AgentStatus({ agentId, name, role, src, status = null, size = 'md', meta, trailing, className }: Props) {

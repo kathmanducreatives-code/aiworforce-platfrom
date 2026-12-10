@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { X, PanelLeft, MessageSquare, FlaskConical, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
@@ -21,12 +21,28 @@ import { ChatPaneWidthProvider } from './ChatPaneWidthContext';
 import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { useConversationActions } from '@/hooks/useConversationActions';
 import { resolveAgent } from '@/lib/agentResolver';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
+import { takeHandoffOrigin } from '@/lib/chat/composerDraft';
 
 const NARROW_SPLIT_THRESHOLD = 1000;
 
 export default function ChatWorkspace() {
-  const { mode, view, close, setView, pending, workbenchOpen, workbenchClosing, historyOpen, openHistory, closeHistory, toggleHistory, closeWorkbench } = useChatWorkspace();
+  const { mode, view, close, setView, pending, workbenchOpen, workbenchClosing, historyOpen, openHistory, closeHistory, toggleHistory, setHistoryDocked, closeWorkbench } = useChatWorkspace();
   const isMobile = useIsMobile();
+  const reduceMotion = useReducedMotion();
+  const { workspaceId, workspaces } = useWorkspace();
+  const workspaceName = workspaces?.find((w) => w.workspace_id === workspaceId)?.name ?? null;
+  // Desktop: the history is a column in the layout. Mobile: a drawer over the chat.
+  const docked = !isMobile;
+  useEffect(() => { setHistoryDocked(docked); }, [docked, setHistoryDocked]);
+  // The entrance grows out of the composer that opened it (lib/chat/composerDraft.ts), else from below.
+  const originRef = useRef('50% 100%');
+  const wasClosedRef = useRef(true);
+  if (mode !== 'closed' && wasClosedRef.current) {
+    const o = takeHandoffOrigin();
+    originRef.current = o ? `${Math.round(o.x)}px ${Math.round(o.y)}px` : '50% 100%';
+  }
+  wasClosedRef.current = mode === 'closed';
   const [viewportW, setViewportW] = useState<number>(() => (typeof window !== 'undefined' ? window.innerWidth : 1280));
   useEffect(() => {
     const onResize = () => setViewportW(window.innerWidth);
@@ -93,46 +109,58 @@ export default function ChatWorkspace() {
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, toggleHistory]);
 
+  // `inert` (React 18 has no prop for it): set before paint, so a closing chat never keeps focus or clicks.
+  const exitGuardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = exitGuardRef.current;
+    if (!el) return;
+    if (mode === 'closed') el.setAttribute('inert', ''); else el.removeAttribute('inert');
+  }, [mode]);
+
   return (
     <TooltipProvider delayDuration={300}>
+      {/* Once the chat is closed, its exiting overlay must not take a click or focus meant for the page under
+          it: the exit animation (180ms, or stalled while the tab is hidden) keeps it mounted. `pointer-events`
+          and `inert` on a stable wrapper apply at once, with no animation frame. */}
+      <div ref={exitGuardRef} style={{ display: 'contents' }} className={mode === 'closed' ? 'pointer-events-none' : undefined}>
       <AnimatePresence>
         {mode !== 'closed' && (
           <motion.div
             key="chat-workspace"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
-            className={cn(
-              'ag-chat fixed inset-0 z-40',
-              'bg-background',
-              'flex flex-col',
-            )}
-            style={{ height: '100dvh' }}
+            // The composer expands into the workspace: opacity + a short rise + a 2% scale from where it was,
+            // 240ms in / 180ms out. Reduced motion: a plain 120ms fade. Transform only, so typing never waits.
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.98 }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.99 }}
+            transition={{ duration: reduceMotion ? 0.12 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+            className="ag-chat ag-chat-shell fixed inset-0 z-40 flex flex-col"
+            style={{ height: '100dvh', transformOrigin: originRef.current }}
             role="dialog"
             aria-modal="true"
             aria-label="AI Workforce Chat"
           >
-            {/* Top bar */}
-            <div className="flex items-center justify-between px-3 h-12 border-b border-[var(--ag-border)]/70 bg-[var(--ag-bg)] shrink-0">
-              <div className="flex items-center gap-2">
+            {/* Header: history, who this is (Workforce Chat · the workspace), the team; Workbench, new chat, close. */}
+            <header className="ag-chat-header">
+              <div className="flex items-center gap-2 min-w-0">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
-                      onClick={openHistory}
-                      className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-white/[0.05] text-muted-foreground hover:text-foreground transition-colors"
-                      aria-label="Conversation history"
+                      onClick={docked ? toggleHistory : openHistory}
+                      className="ag-icon-btn"
+                      aria-label={docked && historyOpen ? 'Hide conversations' : 'Show conversations'}
+                      aria-expanded={historyOpen}
+                      aria-controls="ag-chat-history"
                     >
                       <PanelLeft className="h-4 w-4" />
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom">Conversation history</TooltipContent>
+                  <TooltipContent side="bottom">{docked ? 'Conversations (⌘B)' : 'Conversations'}</TooltipContent>
                 </Tooltip>
-                <div className="flex items-center gap-2 text-[14px] font-medium tracking-[-0.005em] text-foreground pl-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
-                  ScreeningPilot · AI Workforce
+                <div className="ag-chat-header__id min-w-0">
+                  <span className="ag-chat-header__title">Workforce Chat</span>
+                  {workspaceName && <span className="ag-chat-header__ws truncate">{workspaceName}</span>}
                 </div>
-                <div className="hidden md:flex pl-3 ml-1 border-l border-white/[0.06]">
+                <div className="hidden md:flex pl-3 ml-1 border-l border-[var(--ag-line)]">
                   <AgentPresenceBar
                     activeSlug={view.kind === 'chat' ? view.agentSlug : view.kind === 'agent' ? view.slug : 'pilot'}
                     working={view.kind === 'chat' && !!pending?.awaiting && pending.conversationId === view.conversationId}
@@ -146,15 +174,36 @@ export default function ChatWorkspace() {
 
                 <button
                   onClick={close}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-white/[0.05] text-muted-foreground hover:text-foreground transition-colors"
+                  className="ag-icon-btn"
                   title="Close (Esc)"
                   aria-label="Close chat (Esc)"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-            </div>
+            </header>
 
+            <div className="flex-1 flex min-h-0 overflow-hidden">
+            {/* Desktop: conversations as a collapsible column that shares the layout, never a dimmed overlay. */}
+            <AnimatePresence initial={false}>
+              {docked && historyOpen && (
+                <motion.aside
+                  key="history"
+                  id="ag-chat-history"
+                  aria-label="Conversations"
+                  className="ag-chat-sidebar"
+                  initial={{ width: 0, opacity: 0 }}
+                  animate={{ width: 300, opacity: 1 }}
+                  exit={{ width: 0, opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                >
+                  <div className="w-[300px] h-full flex flex-col">
+                    <ConversationsSidebar wide />
+                  </div>
+                </motion.aside>
+              )}
+            </AnimatePresence>
+            <div className="flex-1 min-w-0 flex flex-col min-h-0">
             {/* Body: resizable split (desktop wide), tabbed (desktop narrow), else chat fills */}
             {canSplit ? (
               <ResizableWorkspaceSplit
@@ -176,7 +225,7 @@ export default function ChatWorkspace() {
                     onClick={() => setTabbedView('chat')}
                     className={cn(
                       'inline-flex items-center gap-1.5 text-[12px] px-3 h-7 rounded-md transition-colors',
-                      tabbedView === 'chat' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'text-[#7D8590] hover:text-[#C9D1D9]',
+                      tabbedView === 'chat' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
                     )}
                   >
                     <MessageSquare className="h-3.5 w-3.5" /> Chat
@@ -185,7 +234,7 @@ export default function ChatWorkspace() {
                     onClick={() => setTabbedView('workbench')}
                     className={cn(
                       'inline-flex items-center gap-1.5 text-[12px] px-3 h-7 rounded-md transition-colors',
-                      tabbedView === 'workbench' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'text-[#7D8590] hover:text-[#C9D1D9]',
+                      tabbedView === 'workbench' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
                     )}
                   >
                     <FlaskConical className="h-3.5 w-3.5" /> Workbench
@@ -212,6 +261,9 @@ export default function ChatWorkspace() {
               </div>
             )}
 
+            </div>
+            </div>
+
             {/* Workbench (mobile fullscreen overlay) */}
             {workbenchOpen && isMobile && (
               <div className="absolute inset-0 z-50 bg-[#0a0d12]">
@@ -222,8 +274,8 @@ export default function ChatWorkspace() {
             )}
 
             {/* Conversation history drawer */}
-            <Sheet open={historyOpen} onOpenChange={(o) => (o ? openHistory() : closeHistory())}>
-              <SheetContent side="left" className="p-0 w-[300px] sm:max-w-[320px] bg-background border-r border-white/[0.06]">
+            <Sheet open={!docked && historyOpen} onOpenChange={(o) => (o ? openHistory() : closeHistory())}>
+              <SheetContent side="left" overlayClassName="ag-chat-drawer-overlay" className="ag-chat ag-chat-drawer p-0 w-[300px] sm:max-w-[320px]">
                 {/* The drawer is a dialog: it needs a name for screen readers. The
                     visible list already says what it is, so the title is sr-only. */}
                 <SheetTitle className="sr-only">Conversations</SheetTitle>
@@ -236,6 +288,7 @@ export default function ChatWorkspace() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </TooltipProvider>
   );
 }
@@ -341,7 +394,7 @@ function ChatPane({
       </div>
       {/* The composer sits BELOW the scrolling thread (never over it), aligned to the reading width. */}
       <div
-        className="px-3 sm:px-6 pt-1 pb-3 bg-background shrink-0"
+        className="ag-chat-composer-dock px-3 sm:px-6 pt-1 pb-3 shrink-0"
         style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       >
         <div className="ag-thread">

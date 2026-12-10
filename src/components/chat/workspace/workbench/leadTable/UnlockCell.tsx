@@ -84,7 +84,7 @@ export default function UnlockCell({
     // DISTINCT FROM NOT-YET-BOUGHT. This one the user has to go and fix.
     return (
       <span
-        className="inline-flex items-center gap-1.5 text-[12px] text-[#6e7681]"
+        className="inline-flex items-center gap-1.5 text-[12px] text-[var(--ag-fg-3)]"
         title={blockedReason ?? undefined}
       >
         <AlertTriangle className="h-3 w-3 text-amber-400/70" />
@@ -120,10 +120,10 @@ export default function UnlockCell({
     // about both what happened and what would happen next.
     return (
       <span
-        className="inline-flex items-center gap-1.5 text-[12px] text-[#6e7681]"
+        className="inline-flex items-center gap-1.5 text-[12px] text-[var(--ag-fg-3)]"
         title="This ran and found nothing. Running it again would return the same result at the same price."
       >
-        <MinusCircle className="h-3 w-3 text-[#6e7681]" />
+        <MinusCircle className="h-3 w-3 text-[var(--ag-fg-3)]" />
         None found
       </span>
     );
@@ -158,14 +158,14 @@ export default function UnlockCell({
       // attribute, not a layout fault. The three states that DO keep a title
       // carry something not otherwise on screen.
     >
-      <span className="block truncate text-[12px] text-[#6e7681] group-hover/cell:text-[#8b949e] transition-colors">
+      <span className="block truncate text-[12px] text-[var(--ag-fg-3)] group-hover/cell:text-[var(--ag-fg-2)] transition-colors">
         {notYet}
       </span>
       <span className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-emerald-300/70 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
         <Lock className="h-2.5 w-2.5" />
         {label}
         {cost != null && cost > 0 && (
-          <span className="text-[#6e7681]">
+          <span className="text-[var(--ag-fg-3)]">
             · {cost} {cost === 1 ? 'credit' : 'credits'}
           </span>
         )}

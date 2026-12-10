@@ -66,11 +66,24 @@ Deno.test("an ORION brief older than the window is never 'current'", () => {
 Deno.test("suggestions come from the Company Brain, and never pretend without one", () => {
   const brain = { target_customer: { industries: ["Commercial HVAC contractors"], geography: ["Texas"] }, triggers: ["Hiring field technicians"], content_angles: ["First-time fix rates"] };
   const s = brainSuggestions(brain, { approvals: 0, brainReady: true });
-  assertEquals(s[0], "Find companies matching our ICP: Commercial HVAC contractors, Texas");
-  assert(s.some((x) => x.includes("hiring field technicians")));
-  assertEquals(brainSuggestions(null, { approvals: 0, brainReady: false }), ["Help me finish my Company Brain"]);
-  assertEquals(brainSuggestions(brain, { approvals: 2, brainReady: true })[0], "What's waiting for my approval?");
+  assertEquals(s, ["Find commercial HVAC contractors in Texas", "Find companies hiring field technicians", "Draft a post about first-time fix rates"]);
+  assert(s.every((x) => x.length <= 42 && !x.includes("…")), "short chips, each a complete request");
+  assertEquals(brainSuggestions(null, { approvals: 0, brainReady: false }), ["Finish my Company Brain"]);
+  assertEquals(brainSuggestions(brain, { approvals: 2, brainReady: true })[0], "What needs my approval?");
+  const long = { target_customer: { industries: ["Independent commercial and residential HVAC service contractors"] }, triggers: ["New funding round"] };
+  assertEquals(brainSuggestions(long, { approvals: 0, brainReady: true }), ["Review new funding round signals"], "a request too long for a chip is left out, never truncated");
   assertEquals(brainSuggestions({}, { approvals: 0, brainReady: true }), [], "no Brain specifics → the composer's own defaults");
+});
+
+Deno.test("suggestions read as sentences, built only from the Brain's own words", () => {
+  const s = (b: Record<string, unknown>) => brainSuggestions(b, { approvals: 0, brainReady: true });
+  assertEquals(s({ target_customer: { industries: ["Manufacturing"], geography: ["United States"] } }), ["Find manufacturing companies in the US"]);
+  assertEquals(s({ target_customer: { industries: ["SaaS"] } }), ["Find SaaS companies"]);
+  assertEquals(s({ triggers: ["Hiring growth"] }), ["Review hiring growth signals"]);
+  assertEquals(s({ triggers: ["Expanding sales teams"] }), ["Find companies expanding sales teams"]);
+  assertEquals(s({ buyer_personas: ["CEO"] }), ["Draft outreach to a CEO"]);
+  assertEquals(s({ buyer_personas: ["Operations Director"] }), ["Draft outreach to an Operations Director"]);
+  assertEquals(s({ buyer_personas: ["Founders"] }), ["Draft outreach to founders"]);
 });
 
 Deno.test("recommendations rest on counts; planning is labelled as planning, nothing executes", () => {

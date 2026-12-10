@@ -79,7 +79,7 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
       <span className="inline-flex items-center gap-1.5 mr-1">
         <AgentAvatar slug="pilot" size="xs" />
-        <span className="text-[12px] text-[#9aa4af]">Pilot</span>
+        <span className="text-[12px] text-[var(--ag-fg-2)]">Pilot</span>
       </span>
       {(payload.plan_id || selectedOutput?.planId) && (
         <button
@@ -96,7 +96,7 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
           type="button"
           onClick={() => run(o)}
           title={o.description}
-          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] bg-white/[0.04] border border-white/[0.08] text-[#C9D1D9] hover:bg-emerald-500/[0.08] hover:border-emerald-500/30 hover:text-[#F0F6FC] transition-colors"
+          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] bg-white/[0.04] border border-white/[0.08] text-[var(--ag-fg-body)] hover:bg-emerald-500/[0.08] hover:border-emerald-500/30 hover:text-[var(--ag-fg)] transition-colors"
         >
           <span>{SHORT_LABEL[o.action] ?? o.label}</span>
           {o.credits > 0 && (
@@ -104,7 +104,7 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
           )}
         </button>
       ))}
-      <span className="inline-flex items-center gap-1 text-[11px] text-[#7D8590] ml-1">
+      <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] ml-1">
         <ShieldCheck className="h-3 w-3 text-emerald-400/60" /> draft-only
       </span>
     </div>

@@ -80,9 +80,9 @@ export default function MemoryOfferCard({ metadata }: { metadata: unknown }) {
             : <div className="mt-0.5 font-medium">{done === 'remembered' && live.data?.remembered && status === 'corrected'
               ? formatValue(live.data.remembered.value_type, live.data.remembered.value) : offer.summary}</div>}
           {done === 'remembered' && <p className="mt-1 inline-flex items-center gap-1 text-emerald-200"><Check className="h-3.5 w-3.5" aria-hidden />{status === 'corrected' ? 'Remembered with your edit.' : 'Remembered.'} Every agent uses it from its next run.</p>}
-          {done === 'declined' && <p className="mt-1 inline-flex items-center gap-1 text-[#9aa4af]"><X className="h-3.5 w-3.5" aria-hidden />Not remembered. ORION will not suggest it again.</p>}
-          {done === 'withdrawn' && <p className="mt-1 text-[#9aa4af]">This suggestion was withdrawn.</p>}
-          {!done && later && <p className="mt-1 inline-flex items-center gap-1 text-[#9aa4af]"><Clock className="h-3.5 w-3.5" aria-hidden />Waiting in your Company Brain review queue.</p>}
+          {done === 'declined' && <p className="mt-1 inline-flex items-center gap-1 text-[var(--ag-fg-2)]"><X className="h-3.5 w-3.5" aria-hidden />Not remembered. ORION will not suggest it again.</p>}
+          {done === 'withdrawn' && <p className="mt-1 text-[var(--ag-fg-2)]">This suggestion was withdrawn.</p>}
+          {!done && later && <p className="mt-1 inline-flex items-center gap-1 text-[var(--ag-fg-2)]"><Clock className="h-3.5 w-3.5" aria-hidden />Waiting in your Company Brain review queue.</p>}
           {!done && !later && conflict && (
             <div className="mt-2 text-foreground">
               <ConflictConfirm conflict={conflict.text} busy={act.isPending}
@@ -109,7 +109,7 @@ export default function MemoryOfferCard({ metadata }: { metadata: unknown }) {
                 </>
               )}
             </div>
-          ) : <p className="mt-1 text-[#9aa4af]">An editor, admin or owner can approve this in the Company Brain.</p>)}
+          ) : <p className="mt-1 text-[var(--ag-fg-2)]">An editor, admin or owner can approve this in the Company Brain.</p>)}
         </div>
       </div>
     </div>

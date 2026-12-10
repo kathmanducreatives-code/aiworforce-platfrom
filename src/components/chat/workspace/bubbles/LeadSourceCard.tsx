@@ -111,18 +111,18 @@ function Brief({ option, onBack, conversationId }: { option: LeadSourceOption; o
   const twoCol = paneW >= 520;
   return (
     <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 w-full min-w-0">
-      <button onClick={onBack} className="flex items-center gap-1 text-[11px] text-[#7D8590] hover:text-emerald-300 mb-2">
+      <button onClick={onBack} className="flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] hover:text-emerald-300 mb-2">
         <ArrowLeft className="h-3 w-3" /> Back to sources
       </button>
-      <div className="text-[13px] font-semibold text-[#F0F6FC] mb-0.5 break-words">Lead Search Brief · {option.title}</div>
-      <p className="text-[12px] text-[#7D8590] mb-3 break-words">{option.description}</p>
+      <div className="text-[13px] font-semibold text-[var(--ag-fg)] mb-0.5 break-words">Lead Search Brief · {option.title}</div>
+      <p className="text-[12px] text-[var(--ag-fg-3)] mb-3 break-words">{option.description}</p>
       {!option.available && option.fallback_note && (
         <p className="text-[11px] text-amber-300/80 mb-3 break-words">{option.fallback_note}</p>
       )}
       <div className="grid gap-3" style={{ gridTemplateColumns: twoCol ? 'repeat(2, minmax(0,1fr))' : '1fr' }}>
         {option.fields.map((f) => (
           <div key={f.key} className="space-y-1 min-w-0">
-            <Label className="text-[12px] text-[#C9D1D9]">{f.label}{f.required ? ' *' : ''}</Label>
+            <Label className="text-[12px] text-[var(--ag-fg-body)]">{f.label}{f.required ? ' *' : ''}</Label>
             {f.type === 'select' ? (
               <Select value={v[f.key] ?? ''} onValueChange={(val) => set(f.key, val)}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue placeholder={`Select ${f.label.toLowerCase()}`} /></SelectTrigger>
@@ -142,7 +142,7 @@ function Brief({ option, onBack, conversationId }: { option: LeadSourceOption; o
           <Sparkles className="h-3.5 w-3.5" /> Use recommended
         </Button>
       </div>
-      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#7D8590]">
+      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[var(--ag-fg-3)]">
         <ShieldCheck className="h-3 w-3 text-emerald-400/70" /> Nothing will be sent.
       </div>
     </div>
@@ -165,9 +165,9 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
         <span className="h-7 w-7 rounded-lg bg-emerald-500/12 border border-emerald-500/30 flex items-center justify-center shrink-0">
           <Target className="h-4 w-4 text-emerald-300" />
         </span>
-        <div className="text-[15.5px] font-semibold text-[#F0F6FC] truncate">{payload.title}</div>
+        <div className="text-[15.5px] font-semibold text-[var(--ag-fg)] truncate">{payload.title}</div>
       </div>
-      <p className="text-[13.5px] text-[#9aa4af] leading-relaxed mb-4 break-words">{payload.subtitle}</p>
+      <p className="text-[13.5px] text-[var(--ag-fg-2)] leading-relaxed mb-4 break-words">{payload.subtitle}</p>
       {payload.brain_missing && (
         <p className="text-[12.5px] text-amber-300/85 mb-3 break-words">Completing your Company Brain lets Scout prefill these and rank results to your ICP.</p>
       )}
@@ -188,18 +188,18 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
                 <Icon className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[14.5px] font-semibold text-[#F0F6FC] flex items-center gap-1.5 flex-wrap">
+                <div className="text-[14.5px] font-semibold text-[var(--ag-fg)] flex items-center gap-1.5 flex-wrap">
                   {s.title}
                   {suggested && <span className="text-[10px] uppercase tracking-wide text-emerald-300 border border-emerald-500/35 rounded px-1.5 py-0.5">suggested</span>}
                   {!s.available && <span className="text-[10px] uppercase tracking-wide text-amber-300/90 border border-amber-500/35 rounded px-1.5 py-0.5">fallback</span>}
                 </div>
-                <div className="text-[12.5px] text-[#9aa4af] mt-1 leading-relaxed">{s.description}</div>
+                <div className="text-[12.5px] text-[var(--ag-fg-2)] mt-1 leading-relaxed">{s.description}</div>
               </div>
             </button>
           );
         })}
       </div>
-      <div className="flex items-center gap-1.5 mt-4 text-[12.5px] text-[#9aa4af]">
+      <div className="flex items-center gap-1.5 mt-4 text-[12.5px] text-[var(--ag-fg-2)]">
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/80" /> {payload.safety_note}
       </div>
     </div>

@@ -19,7 +19,7 @@ export interface NavIconProps extends Omit<SVGProps<SVGSVGElement>, 'children'> 
 }
 
 /** The shared chassis. Every icon below is this plus its own paths. */
-function Glyph({ size = 20, strokeWidth = 1.7, children, ...rest }: NavIconProps & { children: ReactNode }) {
+function Glyph({ size = 20, strokeWidth = 1.5, children, ...rest }: NavIconProps & { children: ReactNode }) {
   return (
     <svg
       width={size}
@@ -47,6 +47,13 @@ export const IconDashboard = (p: NavIconProps) => (
     <rect x="3.25" y="3.25" width="7" height="17.5" rx="2" />
     <rect x="13.75" y="3.25" width="7" height="7" rx="2" />
     <rect x="13.75" y="13.75" width="7" height="7" rx="2" />
+  </Glyph>
+);
+
+/** Workforce Chat — a speech bubble on the same chassis as every other row. */
+export const IconChat = (p: NavIconProps) => (
+  <Glyph {...p}>
+    <path d="M20.25 11.6c0 4.06-3.69 7.15-8.25 7.15-1.06 0-2.07-.17-3-.47l-4.25 1.47 1.2-3.4C4.6 15.1 3.75 13.43 3.75 11.6 3.75 7.54 7.44 4.45 12 4.45s8.25 3.09 8.25 7.15z" />
   </Glyph>
 );
 

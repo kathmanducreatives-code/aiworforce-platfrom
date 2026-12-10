@@ -38,7 +38,7 @@ export function RecommendedActionsCard({ data, onPlan, onGenerateBrief }: {
   };
 
   return (
-    <section className="pd-card pd-span-half" aria-label="Recommended actions">
+    <section className="pd-card ag-emerald-glass ag-emerald-glass--elevated pd-span-half" aria-label="Recommended actions">
       <div className="pd-card__head">
         <div><h2 className="pd-card-title">Recommended actions</h2><p className="pd-meta">From your Company Brain and current workspace</p></div>
       </div>
@@ -50,9 +50,10 @@ export function RecommendedActionsCard({ data, onPlan, onGenerateBrief }: {
           : <div className="pd-empty pd-body"><b>You're up to date</b>Nothing in the workspace calls for action right now. Ask the workforce for something new above.</div>
       ) : (
         <ul>
-          {recs.map((r) => (
+          {recs.map((r, i) => (
             <li key={r.id}>
-              <button type="button" className="pd-row pd-hit" onClick={() => run(r)}>
+              {/* The first recommendation is the most consequential: lit from its edge. */}
+              <button type="button" className="pd-row pd-hit" data-priority={i === 0 || undefined} onClick={() => run(r)}>
                 <AgentPortrait agentId={r.agent} size={28} decorative interactive={false} />
                 <span className="min-w-0 flex-1">
                   <span className="pd-row__title">{r.title}</span>
@@ -78,7 +79,7 @@ export function ApprovalsCard({ data }: { data: PremiumDashboardData }) {
   const navigate = useNavigate();
   const items = [...data.approvals].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   return (
-    <section className="pd-card pd-span-half" aria-label="Pending approvals">
+    <section className="pd-card ag-emerald-glass ag-emerald-glass--elevated pd-span-half" aria-label="Pending approvals">
       <div className="pd-card__head">
         <div><h2 className="pd-card-title">Awaiting your decision</h2><p className="pd-meta">Work paused until you approve or decline</p></div>
         <button type="button" className="pd-link" onClick={() => navigate('/awaiting-you')}>Open Awaiting You <ArrowUpRight size={13} aria-hidden /></button>

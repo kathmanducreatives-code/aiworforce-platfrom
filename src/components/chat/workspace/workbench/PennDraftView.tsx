@@ -33,9 +33,9 @@ export default function PennDraftView({ output, approval }: { output: any; appro
       {approval && (
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 flex items-center justify-between gap-3 flex-wrap">
           <div className="min-w-0">
-            <div className="text-[12px] text-[#F0F6FC] truncate">{approval.title}</div>
+            <div className="text-[12px] text-[var(--ag-fg)] truncate">{approval.title}</div>
             {approval.description && (
-              <div className="text-[11px] text-[#7D8590] truncate">{approval.description}</div>
+              <div className="text-[11px] text-[var(--ag-fg-3)] truncate">{approval.description}</div>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export default function PennDraftView({ output, approval }: { output: any; appro
       )}
 
       {drafts.length === 0 && (
-        <div className="text-[12px] text-[#7D8590]">No structured draft detected.</div>
+        <div className="text-[12px] text-[var(--ag-fg-3)]">No structured draft detected.</div>
       )}
 
       {drafts.map((d, i) => {
@@ -75,28 +75,28 @@ export default function PennDraftView({ output, approval }: { output: any; appro
         return (
           <div key={i} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[10px] uppercase tracking-widest text-[#7D8590]">Draft {i + 1}</div>
+              <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Draft {i + 1}</div>
               <button
                 onClick={() => { navigator.clipboard.writeText(copyText); toast.success('Copied'); }}
-                className="inline-flex items-center gap-1 text-[11px] text-[#7D8590] hover:text-[#C9D1D9]"
+                className="inline-flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]"
               >
                 <Copy className="h-3 w-3" /> Copy
               </button>
             </div>
             {d.subject && (
-              <div className="text-[13px] text-[#F0F6FC] font-medium">{d.subject}</div>
+              <div className="text-[13px] text-[var(--ag-fg)] font-medium">{d.subject}</div>
             )}
             {d.body && (
-              <div className="text-[12px] text-[#C9D1D9] whitespace-pre-wrap leading-relaxed">{d.body}</div>
+              <div className="text-[12px] text-[var(--ag-fg-body)] whitespace-pre-wrap leading-relaxed">{d.body}</div>
             )}
             {d.linkedin && (
               <div className="border-t border-white/[0.06] pt-2 mt-2">
-                <div className="text-[10px] uppercase tracking-widest text-[#7D8590] mb-1">LinkedIn note</div>
-                <div className="text-[12px] text-[#C9D1D9] whitespace-pre-wrap">{d.linkedin}</div>
+                <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] mb-1">LinkedIn note</div>
+                <div className="text-[12px] text-[var(--ag-fg-body)] whitespace-pre-wrap">{d.linkedin}</div>
               </div>
             )}
             {d.personalization && (
-              <div className="text-[11px] text-[#7D8590] italic">Notes: {d.personalization}</div>
+              <div className="text-[11px] text-[var(--ag-fg-3)] italic">Notes: {d.personalization}</div>
             )}
           </div>
         );

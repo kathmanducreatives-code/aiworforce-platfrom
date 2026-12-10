@@ -1,0 +1,52 @@
+/**
+ * THE ONE UNSENT DRAFT — shared by the dashboard's composer and the chat workspace's composer.
+ *
+ * The dashboard composer is an entry point: focusing it (click, tap or keyboard) opens Workforce Chat,
+ * and the chat composer continues with the same text and the same chosen specialist. Closing the chat
+ * hands both back. Nothing here sends anything: only a composer's own Send (or Enter) submits, through
+ * its existing `submit` path, so one intentional send is exactly one `pilot-chat` call.
+ *
+ * A tiny external store (not React context) so a keystroke re-renders only the composers that read it.
+ */
+import { useSyncExternalStore } from 'react';
+
+export type ComposerAgentChoice = 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra';
+
+export interface ComposerDraft {
+  text: string;
+  agent: ComposerAgentChoice;
+}
+
+/** Where the hand-off started (viewport px), so the chat can grow out of the composer. */
+export interface HandoffOrigin { x: number; y: number }
+
+let draft: ComposerDraft = { text: '', agent: 'auto' };
+let origin: HandoffOrigin | null = null;
+const listeners = new Set<() => void>();
+
+function emit() { listeners.forEach((l) => l()); }
+
+export function getComposerDraft(): ComposerDraft { return draft; }
+
+export function setComposerDraft(next: Partial<ComposerDraft>) {
+  const merged = { ...draft, ...next };
+  if (merged.text === draft.text && merged.agent === draft.agent) return;
+  draft = merged;
+  emit();
+}
+
+export function subscribeComposerDraft(fn: () => void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+export function useComposerDraft(): ComposerDraft {
+  return useSyncExternalStore(subscribeComposerDraft, getComposerDraft, getComposerDraft);
+}
+
+/** Recorded by the entry composer just before it opens the chat; read once by the workspace's entrance. */
+export function setHandoffOrigin(o: HandoffOrigin | null) { origin = o; }
+export function takeHandoffOrigin(): HandoffOrigin | null { const o = origin; origin = null; return o; }
+
+/** Test-only reset. */
+export function __resetComposerDraft() { draft = { text: '', agent: 'auto' }; origin = null; emit(); }

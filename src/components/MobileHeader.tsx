@@ -8,6 +8,7 @@ import {
   IconAgents, IconCompanyBrain, IconIntegrations, IconSequences,
 } from "./nav/NavIcons";
 import { cn } from "@/lib/utils";
+import { useOptionalChatWorkspace } from "@/contexts/ChatWorkspaceContext";
 
 interface MobileHeaderProps {
   onOpenCommandPalette?: () => void;
@@ -37,6 +38,10 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
   const { signOut, profile } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Workforce Chat is fullscreen with its own header; this bar (z-50) used to sit on top of it and cover
+  // the chat's history and close buttons on phones. While the chat is open, the chat owns the screen.
+  const chat = useOptionalChatWorkspace();
+  if (chat && chat.mode !== "closed") return null;
 
   return (
     <>

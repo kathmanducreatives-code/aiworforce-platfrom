@@ -196,7 +196,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
 
   if (cancelled) {
     return (
-      <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2.5 text-[13px] text-[#7D8590] italic max-w-[640px]">
+      <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-3.5 py-2.5 text-[13px] text-[var(--ag-fg-3)] italic max-w-[640px]">
         No problem — I'll hold off. Just say the word when you're ready.
       </div>
     );
@@ -278,29 +278,29 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
       )}
 
       {/* Status (the PLAN's — nothing has run or been verified yet), title, one summary line, the team */}
-      <div className="flex items-center gap-1.5 text-[11.5px] text-[#8B8F96]">
+      <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--ag-fg-2)]">
         <span
           aria-hidden
-          className={`h-1.5 w-1.5 rounded-full ${blocked ? 'bg-amber-400/80' : refused ? 'bg-[#5C6067]' : 'bg-emerald-400'}`}
+          className={`h-1.5 w-1.5 rounded-full ${blocked ? 'bg-amber-400/80' : refused ? 'bg-[var(--ag-fg-4)]' : 'bg-emerald-400'}`}
         />
         {blocked ? 'Setup needed' : refused ? 'Needs changes' : 'Plan ready · not started'}
       </div>
       {/* The title comes from the CONTRACT for a qualified-lead request, so
           it can never disagree with what will execute. */}
-      <h4 className="mt-1.5 text-[16px] font-semibold text-[#F2EFEA] tracking-tight leading-snug">
+      <h4 className="mt-1.5 text-[16px] font-semibold text-[var(--ag-fg)] tracking-tight leading-snug">
         {title}
       </h4>
       {summaryParts.length > 0 && !isEditing && (
-        <p data-testid="mission-preview" title={summaryParts.join(' · ')} className="mt-1 text-[13px] text-[#A3A7AD] leading-relaxed line-clamp-3">
+        <p data-testid="mission-preview" title={summaryParts.join(' · ')} className="mt-1 text-[13px] text-[var(--ag-fg-2)] leading-relaxed line-clamp-3">
           {summaryParts.join(' · ')}
         </p>
       )}
       {teamNames.length > 0 && (
-        <div className="mt-2 flex items-center gap-1 text-[12px] text-[#8B8F96]">
+        <div className="mt-2 flex items-center gap-1 text-[12px] text-[var(--ag-fg-2)]">
           {teamNames.map((name, idx) => (
             <span key={name} className="flex items-center gap-1">
               {name}
-              {idx < teamNames.length - 1 && <ArrowRight className="h-3 w-3 text-[#5C6067]" aria-hidden />}
+              {idx < teamNames.length - 1 && <ArrowRight className="h-3 w-3 text-[var(--ag-fg-4)]" aria-hidden />}
             </span>
           ))}
         </div>
@@ -443,7 +443,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
               {payload.excluded_company?.length ? (
                 <CriteriaGroup title="Excluded">
                   {payload.excluded_company.map((t) => (
-                    <li key={t} className="text-[12.5px] text-[#8B8F96] line-through decoration-[#8B8F96]/40">{t}</li>
+                    <li key={t} className="text-[12.5px] text-[var(--ag-fg-2)] line-through decoration-[var(--ag-fg-2)]/40">{t}</li>
                   ))}
                 </CriteriaGroup>
               ) : null}
@@ -463,21 +463,21 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
                           <PreviewRow label="Execution" items={[preview.executionMode]} tone="neutral" />
                           <CriteriaGroup title="Plan" ordered>
                             {stages.map((s, i) => (
-                              <li key={s.id} className="text-[12.5px] text-[#A3A7AD] flex gap-1.5">
-                                <span className="text-[#6E7278] tabular-nums">{i + 1}.</span>
+                              <li key={s.id} className="text-[12.5px] text-[var(--ag-fg-2)] flex gap-1.5">
+                                <span className="text-[var(--ag-fg-3)] tabular-nums">{i + 1}.</span>
                                 <span>{s.label}</span>
                               </li>
                             ))}
                           </CriteriaGroup>
-                          <div className="text-[11.5px] text-[#6E7278]">{COMPOUND_STAGE_NOTE}</div>
+                          <div className="text-[11.5px] text-[var(--ag-fg-3)]">{COMPOUND_STAGE_NOTE}</div>
                         </div>
                       )}
 
                       {missionSteps.length > 0 && (
                         <CriteriaGroup title="What will run" testId="mission-capabilities" ordered>
                           {missionSteps.map((label, i) => (
-                            <li key={`${label}-${i}`} className="text-[12.5px] text-[#A3A7AD] flex gap-1.5">
-                              <span className="text-[#6E7278] tabular-nums">{i + 1}.</span>
+                            <li key={`${label}-${i}`} className="text-[12.5px] text-[var(--ag-fg-2)] flex gap-1.5">
+                              <span className="text-[var(--ag-fg-3)] tabular-nums">{i + 1}.</span>
                               <span>{label}</span>
                             </li>
                           ))}
@@ -486,17 +486,17 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
 
                       {dryRun && (
                         <div data-testid="mission-dry-run" className="space-y-1">
-                          <div className="text-[11.5px] font-medium text-[#8B8F96]">Before we spend anything</div>
-                          <div className="text-[12px] text-[#A3A7AD]">
+                          <div className="text-[11.5px] font-medium text-[var(--ag-fg-2)]">Before we spend anything</div>
+                          <div className="text-[12px] text-[var(--ag-fg-2)]">
                             First paid source:{' '}
                             <span data-testid="dry-run-first-provider" className="font-mono text-[11.5px]">
                               {dryRun.first_provider ?? 'none'}
                             </span>
                           </div>
-                          <div className="text-[12px] text-[#8B8F96]" data-testid="dry-run-input-summary">
+                          <div className="text-[12px] text-[var(--ag-fg-2)]" data-testid="dry-run-input-summary">
                             Input: {dryRun.input_summary || '(not compiled)'}
                           </div>
-                          <div className="text-[12px] text-[#8B8F96]">
+                          <div className="text-[12px] text-[var(--ag-fg-2)]">
                             Estimated cost: {dryRun.estimated_cost_units ?? 0} units ·{' '}
                             {(dryRun.capability_order ?? []).length} capabilities
                           </div>
@@ -512,7 +512,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
                               ESTABLISHED — the distinction that let a four-step card for
                               "companies hiring sales roles" prove no hiring at all. */}
                           {(dryRun.proves ?? []).length > 0 && (
-                            <div className="text-[12px] text-[#8B8F96]" data-testid="dry-run-proves">
+                            <div className="text-[12px] text-[var(--ag-fg-2)]" data-testid="dry-run-proves">
                               Proves:{' '}
                               {(dryRun.proves ?? []).map((p: { requirement: string; by_capability: string }) =>
                                 `${p.requirement} (${capabilityLabel(p.by_capability)})`).join(' · ')}
@@ -525,7 +525,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
                             </div>
                           )}
                           {(dryRun.requires_unlock ?? []).length > 0 && (
-                            <div className="text-[12px] text-[#8B8F96]" data-testid="dry-run-unlock">
+                            <div className="text-[12px] text-[var(--ag-fg-2)]" data-testid="dry-run-unlock">
                               Needs an explicit unlock:{' '}
                               {(dryRun.requires_unlock ?? []).map((u: { requirement: string }) => u.requirement).join(', ')}
                             </div>
@@ -534,15 +534,15 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
                       )}
 
                       {notBroadened.length > 0 && (
-                        <div data-testid="mission-not-broadened" className="text-[12px] text-[#8B8F96]">
-                          <span className="text-[#A3A7AD]">Not included:</span>{' '}
+                        <div data-testid="mission-not-broadened" className="text-[12px] text-[var(--ag-fg-2)]">
+                          <span className="text-[var(--ag-fg-2)]">Not included:</span>{' '}
                           {notBroadened.join('; ')}. Your Company Brain targets these, but you did not ask for
                           them — say so explicitly to widen the search.
                         </div>
                       )}
 
-                      <div className="text-[12px] text-[#8B8F96]">
-                        <span className="text-[#A3A7AD]">Output:</span> {preview ? preview.output : payload.output}
+                      <div className="text-[12px] text-[var(--ag-fg-2)]">
+                        <span className="text-[var(--ag-fg-2)]">Output:</span> {preview ? preview.output : payload.output}
                       </div>
                     </div>
                   )}
@@ -559,7 +559,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
       {/* The planning-only note sits directly ABOVE the discovery panel it points to (hosted acceptance
           2026-12-03: it used to sit under the panel and say "below", pointing at nothing). */}
       {discoveryOwnsRun && (
-        <div className="mt-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[12px] text-[#A3A7AD]" data-testid="planning-only">
+        <div className="mt-3 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[12px] text-[var(--ag-fg-2)]" data-testid="planning-only">
           Planning only — nothing has run. Open the discovery plan below to see the provider, limits and spend; it runs only after you approve its spend there.
         </div>
       )}
@@ -567,7 +567,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
       {mission && messageId && <StrategyDiscoveryPanel messageId={messageId} query={originalRequest} requestedCount={mission.requested_count ?? null} conversationId={conversationId ?? null} />}
 
       {/* Safety + credits — one quiet line */}
-      <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[12px] text-[#8B8F96]">
+      <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[12px] text-[var(--ag-fg-2)]">
         <div className="flex items-center gap-1.5 min-w-0">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="truncate">{payload.safety}</span>
@@ -579,7 +579,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
           // The discovery plan above states the real limits and allocation; a second figure here would contradict it.
           <span className="shrink-0 text-[11.5px]" data-testid="spend-in-plan">Spend: set and approved in the discovery plan above</span>
         ) : payload.estimated_credits != null ? (
-          <span className="shrink-0">~<span className="font-mono text-[#ECE9E4]">{payload.estimated_credits}</span> credits</span>
+          <span className="shrink-0">~<span className="font-mono text-[var(--ag-fg)]">{payload.estimated_credits}</span> credits</span>
         ) : (
           <span className="shrink-0 text-[11.5px]" data-testid="no-planned-spend">No planned provider spend</span>
         )}
@@ -604,7 +604,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
             size="sm"
             variant="ghost"
             onClick={() => setIsEditing(true)}
-            className="h-8 text-[12.5px] text-[#A3A7AD] hover:text-[#F2EFEA] flex items-center gap-1"
+            className="h-8 text-[12.5px] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)] flex items-center gap-1"
           >
             <Settings2 className="h-3.5 w-3.5" /> {limited || refused ? 'Edit criteria' : 'Edit'}
           </Button>
@@ -612,7 +612,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
         <button
           type="button"
           onClick={() => setCancelled(true)}
-          className="ml-auto text-[12px] text-[#6E7278] hover:text-[#A3A7AD] transition-colors"
+          className="ml-auto text-[12px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-2)] transition-colors"
         >
           Cancel
         </button>
@@ -652,8 +652,8 @@ function Notice({ title, children }: { title: string; children?: React.ReactNode
     <div className="mt-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 flex items-start gap-2">
       <Info className="h-3.5 w-3.5 text-amber-300/80 shrink-0 mt-0.5" aria-hidden />
       <div className="min-w-0">
-        <div className="text-[13px] font-medium text-[#ECE9E4]">{title}</div>
-        {children && <div className="mt-0.5 text-[12.5px] text-[#A3A7AD] leading-relaxed">{children}</div>}
+        <div className="text-[13px] font-medium text-[var(--ag-fg)]">{title}</div>
+        {children && <div className="mt-0.5 text-[12.5px] text-[var(--ag-fg-2)] leading-relaxed">{children}</div>}
       </div>
     </div>
   );
@@ -666,7 +666,7 @@ function Disclosure({ open, onToggle, label, quiet }: { open: boolean; onToggle:
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className={`inline-flex items-center gap-1 transition-colors ${quiet ? 'text-[11.5px] text-[#8B8F96] hover:text-[#ECE9E4]' : 'text-[12.5px] text-[#A3A7AD] hover:text-[#F2EFEA]'}`}
+      className={`inline-flex items-center gap-1 transition-colors ${quiet ? 'text-[11.5px] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)]' : 'text-[12.5px] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)]'}`}
     >
       {open ? 'Hide' : 'View'} {label}
       <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
@@ -677,16 +677,16 @@ function Disclosure({ open, onToggle, label, quiet }: { open: boolean; onToggle:
 type ItemTone = 'user' | 'added' | 'neutral' | 'limit';
 
 const BULLET: Record<ItemTone, string> = {
-  user: 'bg-[#ECE9E4]',
-  added: 'border border-[#8B8F96]',
+  user: 'bg-[var(--ag-fg)]',
+  added: 'border border-[var(--ag-fg-2)]',
   neutral: 'bg-[#5C6066]',
   limit: 'border border-amber-300/70',
 };
 const ITEM_TEXT: Record<ItemTone, string> = {
-  user: 'text-[#ECE9E4]',
-  added: 'text-[#A3A7AD]',
-  neutral: 'text-[#A3A7AD]',
-  limit: 'text-[#A3A7AD]',
+  user: 'text-[var(--ag-fg)]',
+  added: 'text-[var(--ag-fg-2)]',
+  neutral: 'text-[var(--ag-fg-2)]',
+  limit: 'text-[var(--ag-fg-2)]',
 };
 
 /**
@@ -702,8 +702,8 @@ function PlainItem({ tone, source, note, detail, children }: {
       <div className="flex items-baseline gap-2">
         <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full translate-y-[-1px] ${BULLET[tone]}`} />
         <span className={ITEM_TEXT[tone]}>{children}</span>
-        {note && <span className="shrink-0 whitespace-nowrap text-[11px] text-[#6E7278]">{note}</span>}
-        {source && <span className="shrink-0 whitespace-nowrap text-[11px] text-[#6E7278]">— {source}</span>}
+        {note && <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--ag-fg-3)]">{note}</span>}
+        {source && <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--ag-fg-3)]">— {source}</span>}
       </div>
       {detail && (
         <p data-testid="criterion-detail" className="mt-0.5 pl-3.5 text-[11.5px] leading-snug text-[#7D8187]">{detail}</p>
@@ -731,7 +731,7 @@ function CriteriaGroup({ title, testId, ordered, children }: {
   const List = ordered ? 'ol' : 'ul';
   return (
     <div>
-      <div className="text-[11.5px] font-medium text-[#8B8F96]">{title}</div>
+      <div className="text-[11.5px] font-medium text-[var(--ag-fg-2)]">{title}</div>
       <List data-testid={testId} className="mt-1 space-y-1">{children}</List>
     </div>
   );
@@ -748,12 +748,12 @@ function CriteriaRow({ row, tone }: { row: MissionRow; tone: 'user' | 'added' })
     <li data-testid={`mission-row-${row.key}`} className="flex items-baseline gap-2 text-[12.5px]">
       <span
         aria-hidden
-        className={`h-1.5 w-1.5 shrink-0 rounded-full translate-y-[-1px] ${tone === 'user' ? 'bg-[#ECE9E4]' : 'border border-[#8B8F96]'}`}
+        className={`h-1.5 w-1.5 shrink-0 rounded-full translate-y-[-1px] ${tone === 'user' ? 'bg-[var(--ag-fg)]' : 'border border-[var(--ag-fg-2)]'}`}
       />
-      <span className={tone === 'user' ? 'text-[#ECE9E4]' : 'text-[#A3A7AD]'}>{value}</span>
-      <span className="text-[11px] text-[#6E7278]">{row.label}</span>
+      <span className={tone === 'user' ? 'text-[var(--ag-fg)]' : 'text-[var(--ag-fg-2)]'}>{value}</span>
+      <span className="text-[11px] text-[var(--ag-fg-3)]">{row.label}</span>
       {source && (
-        <span data-testid={`mission-provenance-${row.key}`} className="text-[11px] text-[#6E7278]">— {source}</span>
+        <span data-testid={`mission-provenance-${row.key}`} className="text-[11px] text-[var(--ag-fg-3)]">— {source}</span>
       )}
     </li>
   );
@@ -762,7 +762,7 @@ function CriteriaRow({ row, tone }: { row: MissionRow; tone: 'user' | 'added' })
 const TONE_CLASS: Record<string, string> = {
   emerald: 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200',
   sky: 'border-sky-500/20 bg-sky-500/[0.06] text-sky-200',
-  neutral: 'border-white/[0.07] bg-white/[0.03] text-[#ECE9E4]',
+  neutral: 'border-white/[0.07] bg-white/[0.03] text-[var(--ag-fg)]',
 };
 
 /** One labelled chip row of the qualified-lead preview. */
@@ -770,7 +770,7 @@ function PreviewRow({ label, items, tone }: { label: string; items: string[]; to
   if (items.length === 0) return null;
   return (
     <div className="flex items-start gap-2">
-      <span className="text-[11.5px] font-medium text-[#8B8F96] shrink-0 pt-0.5 w-[104px]">{label}</span>
+      <span className="text-[11.5px] font-medium text-[var(--ag-fg-2)] shrink-0 pt-0.5 w-[104px]">{label}</span>
       <div className="flex flex-wrap gap-1">
         {items.map((t) => (
           <span key={t} className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11.5px] ${TONE_CLASS[tone]}`}>

@@ -118,7 +118,7 @@ export default function SummaryView({ task, toolCall, agentName, planTitle, work
           value={
             <span className={`inline-flex items-center gap-1.5 ${statusTone}`}>
               {StatusIcon && <StatusIcon className={`h-3.5 w-3.5 ${status === 'running' ? 'animate-spin' : ''}`} />}
-              <span className="text-[#C9D1D9]">{outcome}</span>
+              <span className="text-[var(--ag-fg-body)]">{outcome}</span>
             </span>
           }
         />
@@ -130,24 +130,24 @@ export default function SummaryView({ task, toolCall, agentName, planTitle, work
       )}
       {isComplete && (total == null || total === 0) && (
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-          <div className="text-[10px] uppercase tracking-widest text-[#7D8590]">Recommended next</div>
-          <div className="mt-1 text-[13px] text-[#C9D1D9] leading-relaxed">
+          <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Recommended next</div>
+          <div className="mt-1 text-[13px] text-[var(--ag-fg-body)] leading-relaxed">
             No results to act on. Try refining the request with Pilot.
           </div>
         </div>
       )}
       {!isComplete && !failed && (
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-          <div className="text-[10px] uppercase tracking-widest text-[#7D8590]">Recommended next</div>
-          <div className="mt-1 text-[13px] text-[#C9D1D9] leading-relaxed">
+          <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Recommended next</div>
+          <div className="mt-1 text-[13px] text-[var(--ag-fg-body)] leading-relaxed">
             No action required yet — Agentory will update this view automatically.
           </div>
         </div>
       )}
       {failed && (
         <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-          <div className="text-[10px] uppercase tracking-widest text-[#7D8590]">Recommended next</div>
-          <div className="mt-1 text-[13px] text-[#C9D1D9] leading-relaxed">
+          <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">Recommended next</div>
+          <div className="mt-1 text-[13px] text-[var(--ag-fg-body)] leading-relaxed">
             Use a recovery action above, or ask Pilot for an alternative path.
           </div>
         </div>
@@ -178,20 +178,20 @@ function NextStepCard({ workbenchRows, conversationId }: { workbenchRows?: any[]
 
   return (
     <div className="rounded-xl border border-emerald-500/15 bg-gradient-to-r from-emerald-500/[0.04] to-transparent p-4">
-      <div className="text-[10px] uppercase tracking-widest text-[#7D8590] mb-2">Recommended next step</div>
+      <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] mb-2">Recommended next step</div>
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="text-[14px] font-semibold text-white flex items-center gap-1.5">
             {step.label}
             {!step.enabled && <Lock className="h-3 w-3 text-amber-400" />}
           </div>
-          <p className="text-[12.5px] text-[#8B949E] mt-0.5 leading-relaxed">{step.reason}</p>
+          <p className="text-[12.5px] text-[var(--ag-fg-2)] mt-0.5 leading-relaxed">{step.reason}</p>
           {step.blocked_reason && (
             <p className="text-[11.5px] text-amber-300/80 mt-1 flex items-center gap-1">
               <ShieldCheck className="h-3 w-3" /> {step.blocked_reason}
             </p>
           )}
-          <div className="flex items-center gap-1 mt-1.5 text-[11px] text-[#7D8590]">
+          <div className="flex items-center gap-1 mt-1.5 text-[11px] text-[var(--ag-fg-3)]">
             {step.agent_team.map((slug, i) => (
               <span key={slug}>
                 {AGENT_BY_ID[slug]?.name ?? slug}
@@ -220,8 +220,8 @@ function NextStepCard({ workbenchRows, conversationId }: { workbenchRows?: any[]
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-widest text-[#7D8590]">{label}</div>
-      <div className="mt-1 text-[13px] text-[#C9D1D9] leading-relaxed">{value}</div>
+      <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)]">{label}</div>
+      <div className="mt-1 text-[13px] text-[var(--ag-fg-body)] leading-relaxed">{value}</div>
     </div>
   );
 }
