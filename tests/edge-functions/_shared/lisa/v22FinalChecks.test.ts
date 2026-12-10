@@ -18,6 +18,8 @@ import { runCaps } from "../../../../supabase/functions/lisa-monitor/handler.ts"
 import { heldFacts, researchNeeds, type CanonicalSignalRow } from "../../../../supabase/functions/_shared/signalHandoff.ts";
 import { lisaEvidence } from "../../../../supabase/functions/_shared/leadPipeline/lisaHeldEvidence.ts";
 import type { LisaSignal, SearchHit } from "../../../../supabase/functions/_shared/lisa/types.ts";
+import { HIST_HITS, HIST_NOW } from "./historicalAudit.ts";
+import { extract } from "../../../../supabase/functions/_shared/lisa/extract.ts";
 
 const BRAIN = brainFrom({ industries: ["Manufacturing"], geography: ["United States"] });
 const DISPATCH_URL = F.BAYER_HITS[0].url!;
@@ -138,4 +140,88 @@ Deno.test("check 5 · no reader consults the reading flag, and the stored-event 
   assert(update.length > 50);
   assertFalse(/\{lisa,facts\}|\{lisa,assessment\}|normalized_value\s*=\s*coalesce\(p_event/.test(update), "the update touches only relevance and verification");
   assert(/'\{lisa,relevance\}'/.test(update) && /'\{lisa,verification\}'/.test(update));
+});
+
+// ── Final check A · unresolved headline names stay eligible for bounded reading; malformed names never persist ──
+// The historical Fastenal, stow and Nestlé hits yield malformed headline names ("Slated", "Group", "USA").
+// Each stays an UNRESOLVED candidate (never discarded at extraction), is shortlisted for reading inside the
+// page cap, and becomes a company only under the name its own page states. Without reading it is dropped as
+// identity_unresolved; nothing is stored under the malformed name.
+const HOST = (re: RegExp) => HIST_HITS.find((h) => re.test(h.url!))!.url!;
+// The same article appears under www. and bare hosts; compare read pages by path.
+const readPage = (calls: string[], url: string) => calls.some((c) => new URL(c).pathname === new URL(url).pathname);
+const STOW = HOST(/ajot/), FASTENAL = HOST(/fastenal/), NESTLE = HOST(/nestleusa/);
+const MALFORMED = ["Group", "Slated", "USA", "Energy", "Trump Administration", ""];
+const STOW_EX = "stow Group has opened its first U.S. manufacturing plant in Georgia.";
+const FAS_EX = "Fastenal Company will break ground on a new Southeast U.S. distribution facility.";
+const NES_EX = "Nestlé USA opened its largest distribution center in Arvin, California.";
+const body = (ex: string) => `# Announcement\n\n${ex} The project adds capacity for the region and is expected to create new jobs once operations ramp up over the coming year. Officials welcomed the investment.`;
+const bothHosts = <T>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).flatMap(([u, v]) => [[u, v], [u.replace("://www.", "://"), v]]));
+const PAGES: Record<string, string> = bothHosts({ [STOW]: body(STOW_EX), [FASTENAL]: body(FAS_EX), [NESTLE]: body(NES_EX) });
+const named = (name: string, type: string, ex: string) => ({ facts: [
+  { field: "company_name", value: name, unit: null, scope: null, precision: null, what: null, entity: null, excerpt: ex },
+  { field: "event_type", value: type, unit: null, scope: null, precision: null, what: null, entity: null, excerpt: ex }], inferred_triggers: [], unknown: [] });
+const ANSWERS = bothHosts({ [STOW]: named("stow Group", "new_manufacturing_facility", STOW_EX), [FASTENAL]: named("Fastenal", "distribution_or_warehouse", FAS_EX),
+  [NESTLE]: named("Nestlé USA", "distribution_or_warehouse", NES_EX) });
+async function historicalScan(subject: typeof F.MARKET, read: boolean) {
+  let first = true;
+  const model = F.fakeModel(ANSWERS);
+  const r = await runPass({ workspace_id: "ws", subject, brain: BRAIN, store: memoryStore(),
+    source: fixtureSource(() => { const h = first ? HIST_HITS : []; first = false; return { hits: h, error: null, credits: 2 }; }),
+    budget: countingBudget(30), now: HIST_NOW, method: "lisa_v2_on_demand",
+    meter: new RunCostMeter({ max_requests: 12, max_usd: 1, max_pages: 6, max_model_usd: 0.03 }, HIST_NOW),
+    ...(read ? { reader: { pages: fixturePageSource(PAGES), model, budget: countingBudget(30) }, max_pages: 6 } : {}) });
+  return { r, model, names: r.signals.map((x) => x.company_name) };
+}
+const ANY_FACILITY = { ...F.MARKET, scope: { ...F.MARKET.scope, facility_types: undefined } } as typeof F.MARKET;
+
+Deno.test("check A · cheap extraction keeps the Fastenal, stow and Nestlé hits as UNRESOLVED candidates, never discards them", () => {
+  for (const url of [STOW, FASTENAL, NESTLE]) {
+    const ex = extract(HIST_HITS.find((h) => h.url === url)!, F.MARKET, "expansion");
+    assertEquals(ex.dropped, [], url);
+    assertEquals(ex.observations.length, 1, url);
+    assertEquals(ex.observations[0].identity?.status, "unresolved", url);
+  }
+  // The stow headline is a manufacturing plant; a markdown heading in the snippet no longer merges it with
+  // "warehouse automation" text, which had classified it as a distribution center (out of a plants-only scope).
+  assertEquals(extract(HIST_HITS.find((h) => h.url === STOW)!, F.MARKET, "expansion").observations[0].attributes.facility, "plant");
+});
+
+Deno.test("check A · plants-only plan, 6-page cap: the unresolved stow plant is read and stored only under its read name", async () => {
+  const { r, model, names } = await historicalScan(F.MARKET, true);
+  assert(readPage(model.calls, STOW), "stow is read within the page cap");
+  assert(r.counts.reading!.pages_read <= 6);
+  assert(names.includes("stow Group"));
+  for (const bad of MALFORMED) assertFalse(names.includes(bad), `never stored as "${bad}"`);
+});
+
+Deno.test("check A · Fastenal and Nestlé stay on the reading list; under the 6-page cap they are deferred, not stored", async () => {
+  // At the acceptance caps they rank below official and multi-source candidates (Fastenal 7th under an
+  // any-facility plan; Nestlé is dated before the window; both are distribution centers, so a plants-only
+  // plan ranks them last). Deferred candidates are counted and never stored under a malformed name.
+  const capped = await historicalScan(ANY_FACILITY, true);
+  assertEquals(capped.r.counts.reading!.planned, 6);
+  assert(capped.r.counts.reading!.deferred > 0);
+  for (const bad of MALFORMED) assertFalse(capped.names.includes(bad), `never stored as "${bad}"`);
+  // Eligibility itself: with room to read (a test-only cap, NOT the acceptance setting) both are read and
+  // stored only under the names their own pages state.
+  let first = true;
+  const model = F.fakeModel(ANSWERS);
+  const r = await runPass({ workspace_id: "ws", subject: ANY_FACILITY, brain: BRAIN, store: memoryStore(),
+    source: fixtureSource(() => { const h = first ? HIST_HITS : []; first = false; return { hits: h, error: null, credits: 2 }; }),
+    budget: countingBudget(30), now: HIST_NOW, method: "lisa_v2_on_demand",
+    meter: new RunCostMeter({ max_requests: 80, max_usd: 1, max_pages: 40, max_model_usd: 1 }, HIST_NOW),
+    reader: { pages: fixturePageSource(PAGES), model, budget: countingBudget(200) }, max_pages: 40 });
+  const names = r.signals.map((x) => x.company_name);
+  for (const url of [STOW, FASTENAL, NESTLE]) assert(readPage(model.calls, url), `read: ${url}`);
+  for (const n of ["stow Group", "Fastenal", "Nestlé USA"]) assert(names.includes(n), n);
+  for (const bad of MALFORMED) assertFalse(names.includes(bad), `never stored as "${bad}"`);
+});
+
+Deno.test("check A · with reading OFF the same candidates are dropped as identity_unresolved, never stored", async () => {
+  const { r, model, names } = await historicalScan(ANY_FACILITY, false);
+  assertEquals(model.calls.length, 0);
+  assert((r.counts.dropped.identity_unresolved ?? 0) >= 3);
+  for (const bad of MALFORMED) assertFalse(names.includes(bad), `never stored as "${bad}"`);
+  for (const n of ["stow Group", "Fastenal", "Nestlé USA"]) assertFalse(names.includes(n));
 });

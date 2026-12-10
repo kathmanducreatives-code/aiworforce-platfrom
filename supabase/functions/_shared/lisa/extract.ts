@@ -45,7 +45,9 @@ export function dateInText(text: string): string | null {
 }
 
 function sentences(text: string): string[] {
-  return text.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z"“])/).map((s) => s.trim()).filter(Boolean);
+  // A markdown heading ("# stow Group opens …") starts a new sentence: otherwise a headline merges
+  // with the snippet after it and a word there ("warehouse automation") reclassifies the facility.
+  return text.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z"“#])/).map((s) => s.replace(/^#+\s*/, "").trim()).filter(Boolean);
 }
 
 // ── category rules ──────────────────────────────────────────────────────────
@@ -340,7 +342,10 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const place = placeIn(s) ?? sents.map(placeIn).find(Boolean) ?? null;
     if (!place) return drop("below_significance");
     const kind = entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
-    const facility = entrySent ? "market" : startSent ? "plant" : facilityClass(s);
+    // The event sentence decides; when it only says "facility"/"site", the hit's other sentences do
+    // ("New Facility in Cartersville" + "52,989 square feet of warehouse and distribution space").
+    const facility = entrySent ? "market" : startSent ? "plant"
+      : [s, ...sents.filter((x) => x !== s)].map(facilityClass).find((c) => c !== "site") ?? "site";
     const inv = s.match(AMOUNT_CCY);
     const invCcy = inv ? currencyOf(inv[1]) : null;
     const invM = inv ? Number(inv[2]) * (/^b/i.test(inv[3]) ? 1000 : 1) : null;
