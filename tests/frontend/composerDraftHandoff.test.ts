@@ -71,3 +71,9 @@ Deno.test("a closing chat never takes the next click or focus, and reopening mid
   const composer = Deno.readTextFileSync(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
   assert(/\}, \[autoFocus, mode\]\);/.test(composer), "focus follows every closed→open transition, not only mount");
 });
+
+Deno.test("choosing an agent in the chat hands focus back to the text; on the dashboard it does not open the chat", () => {
+  const composer = Deno.readTextFileSync(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
+  assert(/onCloseAutoFocus=\{\(e\) => \{ if \(pickedRef\.current && onPicked\)/.test(composer), "only a pick (not Escape) redirects focus");
+  assert(/onPicked=\{openOnFocus \? undefined :/.test(composer), "the dashboard composer leaves focus on the selector");
+});

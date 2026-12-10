@@ -608,7 +608,13 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
         />
 
         <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
-          {!contextLabel && <AgentSelector value={chosenAgent} onChange={setChosenAgent} replyingAs={view.kind === 'chat' ? view.agentSlug : null} />}
+          {!contextLabel && <AgentSelector
+            value={chosenAgent}
+            onChange={setChosenAgent}
+            replyingAs={view.kind === 'chat' ? view.agentSlug : null}
+            // in the chat, keep writing; on the dashboard, focusing the input would open the chat, so leave focus be
+            onPicked={openOnFocus ? undefined : () => { const el = taRef.current; if (!el) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }}
+          />}
           <span id={hintId} className={cn('ml-auto hidden sm:inline text-[12px] text-[var(--ag-text-3,#6B717C)] transition-opacity', focused || hasText ? 'opacity-100' : 'opacity-0')}>
             <span className="text-[var(--ag-text-2,#9298A3)]">Enter</span> to send · <span className="text-[var(--ag-text-2,#9298A3)]">Shift</span>+<span className="text-[var(--ag-text-2,#9298A3)]">Enter</span> new line
           </span>
@@ -656,12 +662,16 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
 const SELECTABLE: Array<{ id: 'orion' | 'atlas' | 'lisa' | 'lyra' }> = [{ id: 'orion' }, { id: 'atlas' }, { id: 'lisa' }, { id: 'lyra' }];
 
 /** Auto (server routing) or one specialist — sent as the existing explicit `agent`. */
-function AgentSelector({ value, onChange, replyingAs }: {
+function AgentSelector({ value, onChange, replyingAs, onPicked }: {
   value: ComposerAgentChoice;
   onChange: (v: ComposerAgentChoice) => void;
   replyingAs: string | null;
+  /** After a choice (not an Escape), hand focus back to the text being written. */
+  onPicked?: () => void;
 }) {
   const current = value === 'auto' ? null : resolveAgent(value);
+  const pickedRef = useRef(false);
+  const pick = (v: ComposerAgentChoice) => { pickedRef.current = true; onChange(v); };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -676,9 +686,12 @@ function AgentSelector({ value, onChange, replyingAs }: {
           <ChevronDown className="h-3.5 w-3.5" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" sideOffset={8} className="ag-chat w-64 rounded-xl border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-1">
+      <DropdownMenuContent
+        align="start" side="top" sideOffset={8}
+        onCloseAutoFocus={(e) => { if (pickedRef.current && onPicked) { e.preventDefault(); onPicked(); } pickedRef.current = false; }}
+        className="ag-chat w-64 rounded-xl border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-1">
         <DropdownMenuLabel className="px-2 py-1.5 text-[11.5px] font-normal text-[var(--ag-text-3,#6B717C)]">Send to</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={() => onChange('auto')} className="gap-2.5 rounded-lg px-2 py-2">
+        <DropdownMenuItem onSelect={() => pick('auto')} className="gap-2.5 rounded-lg px-2 py-2">
           <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--ag-text-3,#6B717C)]" />
           <div className="min-w-0 flex-1">
             <div className="text-[13px] text-[var(--ag-text,#ECEDEF)]">Auto</div>
@@ -690,7 +703,7 @@ function AgentSelector({ value, onChange, replyingAs }: {
         {SELECTABLE.map(({ id }) => {
           const a = resolveAgent(id);
           return (
-            <DropdownMenuItem key={id} onSelect={() => onChange(id)} className="gap-2.5 rounded-lg px-2 py-2">
+            <DropdownMenuItem key={id} onSelect={() => pick(id)} className="gap-2.5 rounded-lg px-2 py-2">
               <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: a.accentHex }} />
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] text-[var(--ag-text,#ECEDEF)]">{a.name}</div>
