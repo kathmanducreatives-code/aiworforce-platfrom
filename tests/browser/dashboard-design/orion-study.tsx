@@ -20,7 +20,6 @@ import MainLayout from '@/components/MainLayout';
 import { PUBLIC_AGENT_LIST } from '@/config/agentRegistry';
 import type { AgentVisualState } from '@/lib/agent3d/visualState';
 import { attachCardTilt } from '@/lib/dashboard/cardTilt';
-import DashboardAurora from '@/components/dashboard/v2/DashboardAurora';
 import DashboardComposer from '@/components/dashboard/v2/DashboardComposer';
 import { AgentCard } from '@/components/dashboard/v2/WorkforceGrid';
 import { agentPrimary } from '@/components/dashboard/v2/agentPrimary';
@@ -45,7 +44,6 @@ function Study() {
   const cards = mode === 'both' ? ['registry', 'glass'] : [mode === 'registry' ? 'registry' : 'glass'];
   return (
     <div className="pd ag-ws ag-emerald-canvas">
-      <DashboardAurora />
       <div className="pd__grid">
         <header className="pd-header">
           <div>

@@ -30,10 +30,10 @@
 }
 
 /* ── canvas: a graphite room (its light is the dashboard's aurora) ─────── */
+/* The canvas is transparent: the app's one background (AmbientBackdrop, mounted by MainLayout) shows through. */
 .ag-emerald-canvas {
   position: relative;
   isolation: isolate;
-  background: var(--ag-glass-deep);
 }
 
 /* ── glass: smoked, blurred, lit along its top edge ─────────────────────── */

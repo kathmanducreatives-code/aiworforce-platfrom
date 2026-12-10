@@ -51,7 +51,6 @@ import ScribePanel from '@/components/content/ScribePanel';
 import { useDepartmentAgentStatus } from '@/hooks/useDepartmentAgentStatus';
 import SourcePreview from '@/components/content/SourcePreview';
 import { ACCENT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/content/studioStyles';
-import { AmbientBackdrop } from '@/components/layout/AmbientBackdrop';
 import { METRIC_LABEL, METRIC_STRIP, METRIC_VALUE_COMPACT } from '@/components/layout/workspaceStyles';
 import DepartmentHeader, { DEPT_ACTION } from '@/components/layout/department/DepartmentHeader';
 import DepartmentEmptyState from '@/components/layout/department/DepartmentEmptyState';
@@ -404,7 +403,6 @@ export default function Content() {
 
   return (
     <div className="relative flex h-[calc(100vh-49px)] min-h-[560px] flex-col overflow-hidden">
-      <AmbientBackdrop variant="content" />
       {/* ── header: compact ─────────────────────────────────────────────── */}
       {/* The shared department header, in its compact (toolbar) form. */}
       <div className="shrink-0 border-b border-white/[0.06] bg-[rgba(5,7,6,0.35)] px-5 py-4 backdrop-blur-xl lg:px-7">

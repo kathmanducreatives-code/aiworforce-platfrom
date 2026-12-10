@@ -211,7 +211,8 @@ export const ChatWorkspaceProvider = ({ children }: { children: ReactNode }) => 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const meta = e.metaKey || e.ctrlKey;
-      if (meta && e.key.toLowerCase() === 'k') {
+      // Cmd/Ctrl+J toggles the chat. Cmd/Ctrl+K belongs to the command palette (the top bar promises it).
+      if (meta && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'j') {
         e.preventDefault();
         setMode((m) => (m === 'closed' ? 'fullscreen' : 'closed'));
       } else if (e.key === 'Escape') {

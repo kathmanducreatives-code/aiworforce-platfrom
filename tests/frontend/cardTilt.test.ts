@@ -66,7 +66,7 @@ Deno.test("the glass material is layered, applies only to a transparent portrait
   assert(/backdrop-filter: blur\(/.test(glass.slice(0, 900)), "the glass layer blurs the room behind it");
   const img = css.slice(css.indexOf(".pd-agent[data-material='glass'] .pd-agent__portrait img {"));
   assert(!/backdrop-filter/.test(img.slice(0, img.indexOf("}"))), "the character is never under a blur");
-  assert(css.includes("aurora-ribbon.svg") && css.includes("aurora-strand.svg"), "one shared ribbon, drawn as art");
+  assert(!/aurora|pd__aura/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "the dashboard paints no light of its own: the app backdrop is the one light");
   assert(!/\.pd-agent[^{]*\{[^}]*box-shadow:[^}]*rgb\((8|16|31|95) (127|185|214|242) /.test(css), "no green halo on a card");
   // The composer is one surface: on the dashboard the shared material's embedded variant clears its inner box.
   const foundation = read("src/styles/agentory-foundation.css");
@@ -74,5 +74,5 @@ Deno.test("the glass material is layered, applies only to a transparent portrait
   assert(/background: transparent/.test(embedded.slice(0, 200)), "the composer is one surface: its inner box is clear");
   assert(read("src/components/chat/workspace/ChatComposerPro.tsx").includes("embedded && 'ag-composer--embedded'"));
   const page = read("src/pages/Dashboard.tsx");
-  assert(page.includes("<DashboardAurora />"));
+  assert(!page.includes("DashboardAurora") && !page.includes("AmbientBackdrop"), "pages never mount a backdrop");
 });

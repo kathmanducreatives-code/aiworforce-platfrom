@@ -9,7 +9,7 @@
 
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  collapsedFor, defaultCollapsed, readPrefs, routeKind, withToggle, writePrefs, SIDEBAR_PREFS_KEY,
+  collapsedFor, defaultCollapsed, readPrefs, withToggle, writePrefs, SIDEBAR_PREFS_KEY,
 } from "../../src/lib/sidebarPolicy.ts";
 import {
   SCRIBE_ACTIONS, forYou, revisionInstruction, sourceCardOf, versionLabel,
@@ -27,39 +27,24 @@ function memStore() {
 
 // ══════════ 1. the sidebar rule ═════════════════════════════════════════════
 
-Deno.test("Dashboard opens expanded; every working page opens compact", () => {
-  assertEquals(routeKind("/dashboard"), "home");
-  assertEquals(routeKind("/dashboard/"), "home");
-  for (const p of ["/content", "/signals", "/leads", "/agents", "/company-brain", "/email-sequences", "/workflows", "/integrations", "/settings/integrations"]) {
-    assertEquals(routeKind(p), "work", p);
-    assertEquals(collapsedFor(p, {}), true, p);
-  }
-  assertEquals(collapsedFor("/dashboard", {}), false);
-  assertEquals([defaultCollapsed("home"), defaultCollapsed("work")], [false, true]);
+Deno.test("the sidebar is the same width on every page; the screen sets the default", () => {
+  for (const w of [1440, 1920]) assertEquals(collapsedFor({}, w), false, `open at ${w}`);
+  for (const w of [1280, 1024]) assertEquals(collapsedFor({}, w), true, `compact at ${w}`);
+  assertEquals([defaultCollapsed(1439), defaultCollapsed(1440)], [true, false]);
 });
 
-Deno.test("the desired walk: Dashboard → Content → Signals → Dashboard", () => {
-  const prefs = {};
-  assertEquals(["/dashboard", "/content", "/signals", "/dashboard"].map((p) => collapsedFor(p, prefs)),
-    [false, true, true, false]);
-});
-
-Deno.test("a manual toggle is kept for that kind of page for the session", () => {
+Deno.test("a manual toggle holds on every page", () => {
   const store = memStore();
-  // Expand on Content: working pages stay expanded, the Dashboard is unaffected.
-  writePrefs(store, withToggle("/content", readPrefs(store), false));
-  assertEquals(collapsedFor("/signals", readPrefs(store)), false);
-  assertEquals(collapsedFor("/dashboard", readPrefs(store)), false);
-  // Collapse on the Dashboard: home stays compact, work keeps its own choice.
-  writePrefs(store, withToggle("/dashboard", readPrefs(store), true));
-  assertEquals(collapsedFor("/dashboard", readPrefs(store)), true);
-  assertEquals(collapsedFor("/leads", readPrefs(store)), false);
+  writePrefs(store, withToggle(readPrefs(store), true));
+  assertEquals(collapsedFor(readPrefs(store), 1920), true);
+  writePrefs(store, withToggle(readPrefs(store), false));
+  assertEquals(collapsedFor(readPrefs(store), 1280), false);
 });
 
 Deno.test("blocked or corrupt storage reads as no preference, never a crash", () => {
   const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
   assertEquals(readPrefs(broken), {});
-  writePrefs(broken, { work: false }); // must not throw
+  writePrefs(broken, { collapsed: false }); // must not throw
   const junk = memStore(); junk.setItem(SIDEBAR_PREFS_KEY, "{not json");
   assertEquals(readPrefs(junk), {});
   assertEquals(readPrefs(null), {});
@@ -67,8 +52,9 @@ Deno.test("blocked or corrupt storage reads as no preference, never a crash", ()
 
 Deno.test("the rule lives ONCE, in the shared layout — no page carries collapse logic", async () => {
   const layout = code(await read("src/components/MainLayout.tsx"));
-  assert(layout.includes("collapsedFor(location.pathname, readPrefs(sessionStore))"), "seeded and re-derived from the route");
-  assert(layout.includes("onToggle={toggleSidebar}") && layout.includes("withToggle(location.pathname"), "manual toggle recorded");
+  assert(layout.includes("collapsedFor(readPrefs(prefsStore), viewportWidth())"), "seeded once, before the first paint");
+  assert(!/collapsedFor\(location|location\.pathname[^\n]*setIsSidebarCollapsed/.test(layout), "never re-derived from the route");
+  assert(layout.includes("onToggle={toggleSidebar}") && layout.includes("withToggle(readPrefs(prefsStore), next)"), "manual toggle recorded");
   // The content margin eases in step with the sidebar's own width (nav/sidebar.css).
   const ms = layout.match(/transition-\[margin\] \[transition-duration:(\d+)ms\]/);
   assert(ms && Number(ms[1]) >= 180 && Number(ms[1]) <= 280, "a quiet ~200–260ms transition, no layout jump");
