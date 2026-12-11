@@ -63,7 +63,7 @@ export default {
 				   dark-mode fallback for components that opt out of vars). */
 				background: '#050505',
 				foreground: '#EDEDED',
-				'text-tertiary': '#6B7280',
+				'text-tertiary': '#7D8582', /* = --ag-fg-3; #6B7280 was ~4:1 */
 				'surface-elevated': '#0F1312',
 				'surface-hover': '#151A19',
 				primary: {

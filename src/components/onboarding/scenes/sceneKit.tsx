@@ -86,13 +86,13 @@ export function ReadChips({ label, values, empty = 'None found', max = 10 }: { l
     <div>
       <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
       {shown.length === 0 ? (
-        <p className="text-xs italic text-muted-foreground/60">{empty}</p>
+        <p className="text-xs italic text-[var(--ag-fg-3)]">{empty}</p>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {shown.map((v) => (
             <span key={v} className="rounded-full border border-border/50 bg-background/50 px-2.5 py-1 text-xs text-foreground/85">{v}</span>
           ))}
-          {rest > 0 && <span className="rounded-full border border-border/40 px-2.5 py-1 text-xs text-muted-foreground/70">+{rest} more</span>}
+          {rest > 0 && <span className="rounded-full border border-border/40 px-2.5 py-1 text-xs text-[var(--ag-fg-3)]">+{rest} more</span>}
         </div>
       )}
     </div>
@@ -103,8 +103,8 @@ export function ReadChips({ label, values, empty = 'None found', max = 10 }: { l
 export function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline gap-3 border-b border-border/30 py-2 last:border-0">
-      <p className="w-28 shrink-0 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">{label}</p>
-      <p className="min-w-0 flex-1 text-sm text-foreground/90">{value || <span className="italic text-muted-foreground/50">Not found</span>}</p>
+      <p className="w-28 shrink-0 text-[10px] uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">{label}</p>
+      <p className="min-w-0 flex-1 text-sm text-foreground/90">{value || <span className="italic text-[var(--ag-fg-3)]">Not found</span>}</p>
     </div>
   );
 }

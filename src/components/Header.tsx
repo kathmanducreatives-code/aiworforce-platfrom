@@ -68,7 +68,7 @@ const Header = () => {
           )}
           {/* Language selector */}
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-300 transition-colors px-2 py-1 rounded-md border border-white/[0.04]">
+            <DropdownMenuTrigger className="flex items-center gap-1 text-xs text-[var(--ag-fg-3)] hover:text-neutral-300 transition-colors px-2 py-1 rounded-md border border-white/[0.04]">
               <Globe className="w-3.5 h-3.5" /> EN
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="bg-[#0A0A0A] border-white/[0.04]">

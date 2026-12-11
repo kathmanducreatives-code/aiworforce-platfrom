@@ -53,13 +53,13 @@ export default function ScribePanel({
     return (
       <aside className="flex h-full w-12 shrink-0 flex-col items-center gap-2 border-l border-white/[0.06] bg-[rgba(8,11,10,0.62)] py-4 backdrop-blur-2xl">
         <button onClick={onToggle} aria-label="Open Lyra panel" title="Open Lyra"
-          className="rounded-lg p-2 text-muted-foreground/70 hover:bg-white/[0.05] hover:text-foreground">
+          className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:bg-white/[0.05] hover:text-foreground">
           <PanelRightOpen className="h-4 w-4" />
         </button>
         <button onClick={() => { setTab("scribe"); onToggle(); }} aria-label="Lyra" title="Lyra"
-          className="rounded-lg p-2 text-muted-foreground/60 hover:text-foreground"><Sparkles className="h-4 w-4" /></button>
+          className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:text-foreground"><Sparkles className="h-4 w-4" /></button>
         <button onClick={() => { setTab("history"); onToggle(); }} aria-label="History" title="History"
-          className="rounded-lg p-2 text-muted-foreground/60 hover:text-foreground"><HistoryIcon className="h-4 w-4" /></button>
+          className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:text-foreground"><HistoryIcon className="h-4 w-4" /></button>
       </aside>
     );
   }
@@ -89,7 +89,7 @@ export default function ScribePanel({
         status={status}
         trailing={
           <button onClick={onToggle} aria-label="Collapse Lyra panel" title="Collapse"
-            className="rounded-lg p-1.5 text-muted-foreground/60 hover:bg-white/[0.05] hover:text-foreground">
+            className="rounded-lg p-1.5 text-[var(--ag-fg-3)] hover:bg-white/[0.05] hover:text-foreground">
             <PanelRightClose className="h-4 w-4" />
           </button>
         }
@@ -108,7 +108,7 @@ export default function ScribePanel({
         {tab === "scribe" ? (
           <div className="space-y-5">
             {item && (
-              <p className="text-[12.5px] leading-relaxed text-muted-foreground/70">
+              <p className="text-[12.5px] leading-relaxed text-[var(--ag-fg-3)]">
                 Working on <span className="text-foreground/85">{item.title || "this draft"}</span>.
                 Each change is a new version — nothing is lost.
               </p>
@@ -122,10 +122,10 @@ export default function ScribePanel({
                     onClick={() => a.revision
                       ? run(a.id, () => onRevise(a.revision!), "Lyra wrote a new version.")
                       : run(a.id, onImage, "New image ready. The text is unchanged.")}
-                    className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-left text-[13px] text-foreground/85 transition-colors hover:border-white/[0.06] hover:bg-emerald-500/[0.04] disabled:cursor-not-allowed disabled:text-muted-foreground/40 disabled:hover:border-transparent disabled:hover:bg-transparent">
+                    className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-left text-[13px] text-foreground/85 transition-colors hover:border-white/[0.06] hover:bg-emerald-500/[0.04] disabled:cursor-not-allowed disabled:text-[var(--ag-fg-3)] disabled:hover:border-transparent disabled:hover:bg-transparent">
                     {busy === a.id
                       ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      : a.id === "visual" ? <ImageIcon className="h-3.5 w-3.5 text-muted-foreground/70" /> : <Sparkles className="h-3.5 w-3.5 text-muted-foreground/70" />}
+                      : a.id === "visual" ? <ImageIcon className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" /> : <Sparkles className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />}
                     {a.label}
                   </button>
                 );
@@ -144,17 +144,17 @@ export default function ScribePanel({
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement)?.requestSubmit(); } }}
                 placeholder={hasCopy ? "Ask Lyra… e.g. “open with the customer’s pain”" : "Ask Lyra once there is a draft."}
                 aria-label="Ask Lyra"
-                className="block w-full resize-none bg-transparent px-3 pt-2.5 text-[13px] text-foreground/90 outline-none placeholder:text-muted-foreground/40 disabled:cursor-not-allowed" />
+                className="block w-full resize-none bg-transparent px-3 pt-2.5 text-[13px] text-foreground/90 outline-none placeholder:text-[var(--ag-fg-3)] disabled:cursor-not-allowed" />
               <div className="flex justify-end px-2 pb-2">
                 <button type="submit" disabled={!!blocked || !ask.trim() || !!busy} aria-label="Send to Lyra"
-                  className={`inline-flex h-7 w-7 items-center justify-center rounded-md border ${ACCENT.accentBorder} ${ACCENT.accentBg} ${ACCENT.accentText} hover:bg-emerald-500/15 disabled:border-white/[0.06] disabled:bg-transparent disabled:text-muted-foreground/40`}>
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded-md border ${ACCENT.accentBorder} ${ACCENT.accentBg} ${ACCENT.accentText} hover:bg-emerald-500/15 disabled:border-white/[0.06] disabled:bg-transparent disabled:text-[var(--ag-fg-3)]`}>
                   {busy === "ask" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUp className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </form>
             <div className="text-[12px]" aria-live="polite">
-              {blocked && <p className="text-muted-foreground/60">{blocked}</p>}
-              {!blocked && !hasCopy && item && <p className="text-muted-foreground/60">Draft the post first — then Lyra can revise it.</p>}
+              {blocked && <p className="text-[var(--ag-fg-3)]">{blocked}</p>}
+              {!blocked && !hasCopy && item && <p className="text-[var(--ag-fg-3)]">Draft the post first — then Lyra can revise it.</p>}
               {notice && !error && <p className="text-emerald-300/85">{notice}</p>}
               {error && <p className="text-amber-300/90">{error}</p>}
             </div>
@@ -162,12 +162,12 @@ export default function ScribePanel({
         ) : (
           <div className="space-y-6">
             {!item ? (
-              <p className="text-[12.5px] text-muted-foreground/60">Open a draft to see its history.</p>
+              <p className="text-[12.5px] text-[var(--ag-fg-3)]">Open a draft to see its history.</p>
             ) : (
               <>
                 <section>
-                  <p className="mb-2 text-[12px] font-medium text-muted-foreground/70">Versions</p>
-                  {versions.length === 0 && <p className="text-[12.5px] text-muted-foreground/60">No versions yet.</p>}
+                  <p className="mb-2 text-[12px] font-medium text-[var(--ag-fg-3)]">Versions</p>
+                  {versions.length === 0 && <p className="text-[12.5px] text-[var(--ag-fg-3)]">No versions yet.</p>}
                   <ul className="space-y-0.5">
                     {versions.map((v) => {
                       const isCurrent = v.id === item.current_version_id;
@@ -182,9 +182,9 @@ export default function ScribePanel({
                             <span className="flex items-center gap-2 text-[12.5px]">
                               <span className="font-semibold text-foreground/90">v{v.version}</span>
                               {isCurrent && <span className={`text-[11px] ${ACCENT.accentText}`}>current</span>}
-                              <span className="ml-auto text-[11px] text-muted-foreground/50">{new Date(v.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>
+                              <span className="ml-auto text-[11px] text-[var(--ag-fg-3)]">{new Date(v.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>
                             </span>
-                            <span className="mt-0.5 block truncate text-[12px] text-muted-foreground/70">{versionLabel(v)}</span>
+                            <span className="mt-0.5 block truncate text-[12px] text-[var(--ag-fg-3)]">{versionLabel(v)}</span>
                             {v.model && (
                               <span className="block truncate text-[11px] text-muted-foreground/45">{[v.provider, v.model].filter(Boolean).join(" / ")}</span>
                             )}
@@ -195,8 +195,8 @@ export default function ScribePanel({
                   </ul>
                 </section>
                 <section>
-                  <p className="mb-2 text-[12px] font-medium text-muted-foreground/70">Images</p>
-                  {assets.length === 0 && <p className="text-[12.5px] text-muted-foreground/60">No images yet.</p>}
+                  <p className="mb-2 text-[12px] font-medium text-[var(--ag-fg-3)]">Images</p>
+                  {assets.length === 0 && <p className="text-[12.5px] text-[var(--ag-fg-3)]">No images yet.</p>}
                   <ul className="grid grid-cols-2 gap-2">
                     {assets.map((a) => {
                       const isCurrent = a.id === item.current_asset_id;
@@ -206,10 +206,10 @@ export default function ScribePanel({
                           {a.url
                             ? <img src={a.url} alt={isCurrent ? "Current image" : "Earlier image"} loading="lazy"
                                 className={`aspect-square w-full rounded-lg border object-cover ${isCurrent ? "border-emerald-500/40" : "border-white/[0.06]"}`} />
-                            : <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-white/[0.02] p-2 text-center text-[10.5px] leading-snug text-muted-foreground/55" title={a.failure_reason ?? undefined}>
+                            : <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-white/[0.02] p-2 text-center text-[10.5px] leading-snug text-[var(--ag-fg-3)]" title={a.failure_reason ?? undefined}>
                                 {a.status === "failed" ? "Failed" : a.status}
                               </div>}
-                          <p className="mt-1 truncate text-[11px] text-muted-foreground/55">
+                          <p className="mt-1 truncate text-[11px] text-[var(--ag-fg-3)]">
                             {isCurrent ? "current · " : ""}{forV ? `v${forV} · ` : ""}{new Date(a.created_at).toLocaleDateString()}
                           </p>
                         </li>

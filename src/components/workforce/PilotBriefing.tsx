@@ -161,7 +161,7 @@ export default function PilotBriefing({ totals, compact = false }: Props) {
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-end text-[11.5px] font-mono text-neutral-500 lg:h-full lg:items-center">
+          <div className="flex items-center justify-end text-[11.5px] font-mono text-[var(--ag-fg-3)] lg:h-full lg:items-center">
             Takes ~30-45s · Workbench will open
           </div>
         </div>

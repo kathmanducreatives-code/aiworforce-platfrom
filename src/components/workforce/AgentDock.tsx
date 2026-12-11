@@ -43,10 +43,10 @@ export default function AgentDock({ agents }: Props) {
                   >
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-[12px] font-semibold text-white">{meta.name}</span>
-                      <span className="text-[10.5px] text-neutral-500">{meta.role}</span>
+                      <span className="text-[10.5px] text-[var(--ag-fg-3)]">{meta.role}</span>
                     </div>
                     <p className="text-[11.5px] text-neutral-300 leading-snug">{s.statusText}</p>
-                    <p className="text-[11px] text-neutral-500 mt-1">Next: {s.nextAction.label}</p>
+                    <p className="text-[11px] text-[var(--ag-fg-3)] mt-1">Next: {s.nextAction.label}</p>
                   </div>
                 )}
                 <button

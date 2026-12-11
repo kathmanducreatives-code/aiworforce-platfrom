@@ -140,7 +140,7 @@ export function IcpSection({ number, eyebrow, title, question, explanation, heal
                 </div>
               </div>
               <p className="mt-3 text-[13.5px] font-medium leading-snug text-foreground/85">{question}</p>
-              <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground/80">{explanation}</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--ag-fg-3)]">{explanation}</p>
               <div className="mt-4 flex items-center gap-2">
                 <span className={cn('h-1.5 w-1.5 rounded-full', HEALTH_DOT_CLS[health], health === 'configured' && 'shadow-[0_0_6px_hsl(var(--primary)/0.6)]')} />
                 <Pill tone={HEALTH_PILL_TONE[health]} className="!px-2 !py-[2px] !text-[11px]">
@@ -182,7 +182,7 @@ export function PillGroup({
 }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{label}</p>
+      <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">{label}</p>
       {values.length ? (
         <div className="flex flex-wrap gap-1.5">
           {values.map((v) => (
@@ -207,7 +207,7 @@ export function TextRows({
 }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{label}</p>
+      <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">{label}</p>
       {values.length ? (
         <ul className="space-y-1.5">
           {values.map((v) => (
@@ -239,7 +239,7 @@ export function StatementField({
 }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{label}</p>
+      <p className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">{label}</p>
       {value ? (
         <p className="text-[14px] leading-relaxed text-foreground/90">
           {quote ? <span className="text-primary/60">“</span> : null}
@@ -261,7 +261,7 @@ export function InlineAdd({ hint, onClick }: { hint: string; onClick?: () => voi
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1 text-[12px] text-muted-foreground/60 transition-colors',
+        'inline-flex items-center gap-1 text-[12px] text-[var(--ag-fg-3)] transition-colors',
         onClick && 'hover:text-primary/80',
       )}
     >

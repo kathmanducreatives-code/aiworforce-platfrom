@@ -1,3 +1,4 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useEffect } from "react";
 import { Dialog, DialogContent, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -87,14 +88,14 @@ export const CandidateDetailModal = ({
                             <X className="w-5 h-5" />
                         </Button>
                         <div>
-                            <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-3">
+                            <DialogPrimitive.Title asChild><h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-3">
                                 {lead.candidate_name}
                                 {lead.match_score && (
                                     <Badge className="bg-[#00FF85]/10 text-[#00FF85] border-[#00FF85]/20 hover:bg-[#00FF85]/20 px-2 py-0.5 text-xs font-mono">
                                         {lead.match_score}% MATCH
                                     </Badge>
                                 )}
-                            </h2>
+                            </h2></DialogPrimitive.Title>
                             <p className="text-sm text-muted-foreground flex items-center gap-2">
                                 <Briefcase className="w-3.5 h-3.5" />
                                 {lead.job_title || "No Title"}
@@ -264,7 +265,7 @@ export const CandidateDetailModal = ({
                                                 <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 mb-2">
                                                     <Building2 className="w-3.5 h-3.5" />
                                                     <span>{job.company}</span>
-                                                    <span className="text-muted-foreground/40">•</span>
+                                                    <span className="text-[var(--ag-fg-3)]">•</span>
                                                     <span>{job.date || job.duration}</span>
                                                 </div>
                                                 {job.description && (

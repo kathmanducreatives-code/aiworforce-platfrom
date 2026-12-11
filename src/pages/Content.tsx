@@ -491,10 +491,10 @@ export default function Content() {
               />
             ) : legacyOpen ? (
               <article>
-                <p className="text-[12px] text-muted-foreground/60">Earlier draft · read-only</p>
+                <p className="text-[12px] text-[var(--ag-fg-3)]">Earlier draft · read-only</p>
                 <h2 className="mt-2 text-[20px] font-semibold text-foreground">{legacyOpen.title ?? 'Untitled'}</h2>
                 <p className="mt-5 whitespace-pre-wrap text-[15px] leading-[1.7] text-foreground/85">{legacyOpen.body}</p>
-                <p className="mt-6 text-[12px] text-muted-foreground/55">Written before drafts were versioned. It can be read, not edited.</p>
+                <p className="mt-6 text-[12px] text-[var(--ag-fg-3)]">Written before drafts were versioned. It can be read, not edited.</p>
               </article>
             ) : (
               <EmptyStudio onNew={() => setCreateOpen(true)} onSources={() => { setNav('foryou'); setPane('sources'); }} />

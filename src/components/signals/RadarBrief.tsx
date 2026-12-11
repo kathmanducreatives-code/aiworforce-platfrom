@@ -67,7 +67,7 @@ export default function RadarBrief({
                   {brief.strongestType.count} verified · {brief.usefulCount} useful today
                 </div>
               </>
-            ) : <span className="text-neutral-500 text-[14px]">—</span>}
+            ) : <span className="text-[var(--ag-fg-3)] text-[14px]">—</span>}
           </BriefCell>
 
           <BriefCell icon={<Zap className="h-4 w-4 text-emerald-300" />} label="Recommended move">
@@ -81,7 +81,7 @@ export default function RadarBrief({
                   <span className="truncate">{brief.topAction.company ?? brief.topAction.title}</span>
                 </div>
               </>
-            ) : <span className="text-neutral-500 text-[14px]">Review your verified signals.</span>}
+            ) : <span className="text-[var(--ag-fg-3)] text-[14px]">Review your verified signals.</span>}
           </BriefCell>
 
           <BriefCell icon={<ShieldAlert className="h-4 w-4 text-amber-300" />} label="Source readiness">
@@ -103,7 +103,7 @@ export default function RadarBrief({
 function BriefCell({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-white/[0.06] bg-white/[0.015] p-4">
-      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-neutral-500 mb-2">
+      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)] mb-2">
         {icon} {label}
       </div>
       {children}

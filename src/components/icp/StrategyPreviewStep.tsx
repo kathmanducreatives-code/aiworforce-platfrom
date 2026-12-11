@@ -99,10 +99,10 @@ export const StrategyPreviewStep = ({
                                     </Badge>
                                 </div>
                                 <p className="text-muted-foreground text-sm font-medium">{profile.current_title}</p>
-                                {education.length > 0 && <div className="flex items-center gap-2 text-xs text-muted-foreground/70 animate-in fade-in duration-700" style={{
+                                {education.length > 0 && <div className="flex items-center gap-2 text-xs text-[var(--ag-fg-3)] animate-in fade-in duration-700" style={{
               animationDelay: '400ms'
             }}>
-                                        <GraduationCap className="w-3.5 h-3.5 text-muted-foreground/50" />
+                                        <GraduationCap className="w-3.5 h-3.5 text-[var(--ag-fg-3)]" />
                                         <span className="truncate max-w-[300px]">{education[0].school || education[0].institution_name}</span>
                                     </div>}
                             </div>
@@ -155,7 +155,7 @@ export const StrategyPreviewStep = ({
                                 </div>
                                 <div className="text-left">
                                     <h4 className="font-semibold text-sm text-foreground/90">Search Logic DNA</h4>
-                                    <p className="text-xs text-muted-foreground/70">Core query parameters</p>
+                                    <p className="text-xs text-[var(--ag-fg-3)]">Core query parameters</p>
                                 </div>
                             </div>
                         </AccordionTrigger>
@@ -193,7 +193,7 @@ export const StrategyPreviewStep = ({
                                 </div>
                                 <div className="text-left">
                                     <h4 className="font-semibold text-sm text-foreground/90">Firmographic Constraints</h4>
-                                    <p className="text-xs text-muted-foreground/70">Target filters & exclusions</p>
+                                    <p className="text-xs text-[var(--ag-fg-3)]">Target filters & exclusions</p>
                                 </div>
                             </div>
                         </AccordionTrigger>
@@ -201,27 +201,27 @@ export const StrategyPreviewStep = ({
                             <div className="flex flex-wrap gap-2">
                                 {value.strategyData?.firmographic_constraints && Object.keys(value.strategyData.firmographic_constraints).length > 0 ? Object.entries(value.strategyData.firmographic_constraints).map(([key, val]) => <Badge key={key} variant="outline" className="h-8 pl-2.5 pr-3 gap-1.5 bg-accent/40 hover:bg-accent/60 border-border transition-colors cursor-default rounded-lg">
                                             {key.includes('location') || key.includes('geo') ? <span className="text-purple-400"><Globe className="w-3.5 h-3.5" /></span> : key.includes('size') || key.includes('employees') ? <span className="text-blue-400"><Layers className="w-3.5 h-3.5" /></span> : key.includes('industry') ? <span className="text-pink-400"><Briefcase className="w-3.5 h-3.5" /></span> : <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground" />}
-                                            <span className="capitalize text-muted-foreground/80 text-xs">{key.replace(/_/g, ' ')}:</span>
+                                            <span className="capitalize text-[var(--ag-fg-3)] text-xs">{key.replace(/_/g, ' ')}:</span>
                                             <span className="text-foreground font-medium text-xs">{String(val)}</span>
                                         </Badge>) : <>
                                         {value.company_location && value.company_location.length > 0 && <Badge variant="outline" className="h-8 pl-2.5 pr-3 gap-1.5 bg-accent/40 border-border rounded-lg">
                                                 <span className="text-purple-400"><Globe className="w-3.5 h-3.5" /></span>
-                                                <span className="text-muted-foreground/80 text-xs">Location:</span>
+                                                <span className="text-[var(--ag-fg-3)] text-xs">Location:</span>
                                                 <span className="text-foreground text-xs">{value.company_location.join(", ")}</span>
                                             </Badge>}
                                         {value.company_size && <Badge variant="outline" className="h-8 pl-2.5 pr-3 gap-1.5 bg-accent/40 border-border rounded-lg">
                                                 <span className="text-blue-400"><Layers className="w-3.5 h-3.5" /></span>
-                                                <span className="text-muted-foreground/80 text-xs">Size:</span>
+                                                <span className="text-[var(--ag-fg-3)] text-xs">Size:</span>
                                                 <span className="text-foreground text-xs">{value.company_size}</span>
                                             </Badge>}
                                         {value.hiringIntensity && <Badge variant="outline" className="h-8 pl-2.5 pr-3 gap-1.5 bg-accent/40 border-border rounded-lg">
                                                 <span className="text-green-400"><Sparkles className="w-3.5 h-3.5" /></span>
-                                                <span className="text-muted-foreground/80 text-xs">Hiring:</span>
+                                                <span className="text-[var(--ag-fg-3)] text-xs">Hiring:</span>
                                                 <span className="text-foreground text-xs">{value.hiringIntensity}</span>
                                             </Badge>}
                                         {value.industries.map(id => <Badge key={id} variant="outline" className="h-8 pl-2.5 pr-3 gap-1.5 bg-accent/40 border-border rounded-lg">
                                                 <span className="text-pink-400"><Briefcase className="w-3.5 h-3.5" /></span>
-                                                <span className="text-muted-foreground/80 text-xs">Industry:</span>
+                                                <span className="text-[var(--ag-fg-3)] text-xs">Industry:</span>
                                                 <span className="text-foreground text-xs">{getIndustryLabel(id)}</span>
                                             </Badge>)}
                                     </>}
@@ -238,15 +238,15 @@ export const StrategyPreviewStep = ({
                                 </div>
                                 <div className="text-left">
                                     <h4 className="font-semibold text-sm text-foreground/90">Technical Execution</h4>
-                                    <p className="text-xs text-muted-foreground/70">JSON payload logic</p>
+                                    <p className="text-xs text-[var(--ag-fg-3)]">JSON payload logic</p>
                                 </div>
                             </div>
                         </AccordionTrigger>
                         <AccordionContent className="px-5 pb-5 pt-2">
                             <div className="relative rounded-xl bg-muted/20 border border-border overflow-hidden">
                                 <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border bg-accent/10">
-                                    <Code2 className="w-3.5 h-3.5 text-muted-foreground/50" />
-                                    <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-wider">execution_payload.json</span>
+                                    <Code2 className="w-3.5 h-3.5 text-[var(--ag-fg-3)]" />
+                                    <span className="text-[10px] font-mono text-[var(--ag-fg-3)] uppercase tracking-wider">execution_payload.json</span>
                                 </div>
                                 <div className="p-4 font-mono text-xs text-primary/80 overflow-x-auto leading-relaxed max-h-[300px] overflow-y-auto scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
                                     <pre>{JSON.stringify(value.strategyData?.technical_execution || jsonPreview, null, 2)}</pre>

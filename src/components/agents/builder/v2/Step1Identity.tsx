@@ -32,7 +32,7 @@ export default function Step1Identity({ name, color, onName, onColor, onHoverCol
           value={name}
           onChange={(e) => onName(e.target.value.slice(0, 60))}
           placeholder="Give your agent a name"
-          className="h-14 text-2xl font-semibold bg-card/40 border-border/60 placeholder:text-muted-foreground/40"
+          className="h-14 text-2xl font-semibold bg-card/40 border-border/60 placeholder:text-[var(--ag-fg-3)]"
         />
         {error && <p className="text-xs text-rose-400">{error}</p>}
       </div>

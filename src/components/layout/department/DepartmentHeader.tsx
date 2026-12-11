@@ -33,12 +33,12 @@ export default function DepartmentHeader({ eyebrow, title, description, aside, a
       <div className="min-w-0 flex-1 basis-[280px]">
         <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-emerald-300/60">{eyebrow}</p>
         <h1 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.015em] text-foreground">{title}</h1>
-        <p className={cn('mt-1 max-w-[62ch] text-[13.5px] leading-relaxed text-muted-foreground/80', compact && 'truncate')}>{description}</p>
+        <p className={cn('mt-1 max-w-[62ch] text-[13.5px] leading-relaxed text-[var(--ag-fg-3)]', compact && 'truncate')}>{description}</p>
       </div>
       {(aside || actions) && (
-        <div className={cn('flex shrink-0 flex-col items-end gap-2', compact && 'flex-row items-center gap-3')}>
+        <div className={cn('flex w-full flex-col items-start gap-2 sm:w-auto sm:shrink-0 sm:items-end', compact && 'w-auto flex-row items-center gap-3')}>
           {aside}
-          {actions && <div className="flex items-center gap-1.5">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">{actions}</div>}
         </div>
       )}
     </header>

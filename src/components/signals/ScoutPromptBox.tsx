@@ -67,7 +67,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
         onChange={(e) => setPrompt(e.target.value)}
         placeholder="Find hiring signals, founder pain, competitor conversations, or workflow trends…"
         rows={2}
-        className="w-full text-[15px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] text-foreground placeholder:text-neutral-500 focus:outline-none focus:border-emerald-500/40 resize-none"
+        className="w-full text-[15px] leading-relaxed px-3.5 py-3 rounded-lg border border-white/[0.08] bg-[var(--ag-graphite)] text-foreground placeholder:text-[var(--ag-fg-3)] focus:outline-none focus:border-emerald-500/40 resize-none"
       />
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -109,21 +109,21 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
             <div>
-              <div className="text-[11px] uppercase tracking-wide text-neutral-500 mb-1.5">Providers needed</div>
+              <div className="text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)] mb-1.5">Providers needed</div>
               <div className="flex flex-wrap gap-1.5">
                 {providers.map((p) => (
                   <span key={p.key} className="inline-flex items-center gap-1.5 text-[12px] text-neutral-300">
                     {p.label} <ProviderBadge state={p.state} />
                   </span>
                 ))}
-                {providers.length === 0 && <span className="text-neutral-500">No providers wired.</span>}
+                {providers.length === 0 && <span className="text-[var(--ag-fg-3)]">No providers wired.</span>}
               </div>
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-wide text-neutral-500 mb-1.5">Estimated credits</div>
+              <div className="text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)] mb-1.5">Estimated credits</div>
               <div className="text-[24px] font-semibold text-foreground">{effectiveCredits}</div>
               {!anyReady && (
-                <div className="text-[12px] text-neutral-500 mt-0.5">No providers ready · no credits will be used.</div>
+                <div className="text-[12px] text-[var(--ag-fg-3)] mt-0.5">No providers ready · no credits will be used.</div>
               )}
             </div>
           </div>

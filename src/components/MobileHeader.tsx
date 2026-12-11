@@ -49,13 +49,13 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
       <header className="ag-shell-bar fixed top-0 left-0 right-0 z-50">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
-            <button onClick={() => setMenuOpen(true)} className="p-1.5 rounded-lg hover:bg-white/[0.04] transition-colors border border-transparent hover:border-white/[0.04]">
+            <button onClick={() => setMenuOpen(true)} aria-label="Open navigation menu" className="p-1.5 rounded-lg hover:bg-white/[0.04] transition-colors border border-transparent hover:border-white/[0.04]">
               <Menu className="h-5 w-5 text-neutral-300" />
             </button>
             <span className="text-sm font-bold text-foreground">Agentory</span>
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={onOpenCommandPalette} className="p-2 rounded-lg hover:bg-white/[0.04] transition-colors text-neutral-400 hover:text-foreground">
+            <button onClick={onOpenCommandPalette} aria-label="Open command center" className="p-2 rounded-lg hover:bg-white/[0.04] transition-colors text-neutral-400 hover:text-foreground">
               <Command className="h-4 w-4" />
             </button>
             <ChatLauncher compact />
@@ -95,10 +95,10 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground leading-none">{profile?.full_name || 'Agentory'}</p>
-                <p className="text-[11px] text-neutral-500 mt-1">{profile?.full_name ? 'Premium Account' : ''}</p>
+                <p className="text-[11px] text-[var(--ag-fg-3)] mt-1">{profile?.full_name ? 'Premium Account' : ''}</p>
               </div>
             </div>
-            <button onClick={() => setMenuOpen(false)} className="p-1.5 rounded-lg hover:bg-white/[0.04] border border-transparent hover:border-white/[0.04]">
+            <button onClick={() => setMenuOpen(false)} aria-label="Close navigation menu" className="p-1.5 rounded-lg hover:bg-white/[0.04] border border-transparent hover:border-white/[0.04]">
               <X className="h-5 w-5 text-neutral-400" />
             </button>
           </div>

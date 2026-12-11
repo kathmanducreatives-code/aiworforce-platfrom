@@ -30,15 +30,15 @@ export default function WorkflowEstimateRow({ estimatedCredits, agents, runs, ou
         <div className="space-y-1 text-neutral-400">
           {agents && agents.length > 0 && (
             <div>
-              <span className="text-neutral-500">Workforce: </span>
+              <span className="text-[var(--ag-fg-3)]">Workforce: </span>
               <span className="text-neutral-200">{agents.join(' → ')}</span>
             </div>
           )}
-          {runs && <div><span className="text-neutral-500">Includes: </span>{runs}</div>}
-          {output && <div><span className="text-neutral-500">You'll get: </span>{output}</div>}
+          {runs && <div><span className="text-[var(--ag-fg-3)]">Includes: </span>{runs}</div>}
+          {output && <div><span className="text-[var(--ag-fg-3)]">You'll get: </span>{output}</div>}
         </div>
       )}
-      <div className="flex items-center gap-1.5 text-[11.5px] text-neutral-500 pt-1 border-t border-white/[0.05]">
+      <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--ag-fg-3)] pt-1 border-t border-white/[0.05]">
         <ShieldCheck className="h-3 w-3 text-emerald-400/70" />
         {safetyNote || 'Credits are only used after you click Start. Nothing will be sent automatically.'}
       </div>

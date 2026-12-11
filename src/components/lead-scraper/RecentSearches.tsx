@@ -106,7 +106,7 @@ export const RecentSearches = ({
       {searches.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
           <div className="w-10 h-10 rounded-full bg-muted/50 flex items-center justify-center mb-3">
-            <Search className="w-5 h-5 text-muted-foreground/60" />
+            <Search className="w-5 h-5 text-[var(--ag-fg-3)]" />
           </div>
           <p className="text-xs text-muted-foreground">No recent searches yet</p>
         </div>
@@ -131,7 +131,7 @@ export const RecentSearches = ({
                     <p className="text-xs text-muted-foreground truncate mt-0.5">
                       {getSearchSummary(search)}
                     </p>
-                    <p className="text-xs text-muted-foreground/70 mt-1">
+                    <p className="text-xs text-[var(--ag-fg-3)] mt-1">
                       {formatDistanceToNow(new Date(search.created_at), { addSuffix: true })}
                     </p>
                   </div>

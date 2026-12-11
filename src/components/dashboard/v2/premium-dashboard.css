@@ -103,7 +103,8 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
 .pd-composer { padding: 6px 8px 10px; transition: border-color var(--ag-glass-t) ease, box-shadow var(--ag-glass-t) ease; }
 .pd-composer__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* focus lights the whole surface, not a box inside it */
-.pd-composer:focus-within { border-color: rgb(95 242 200 / 0.32); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 0 0 3px rgb(31 214 165 / 0.08), var(--ag-glass-shadow); }
+/* Stage G: the glass card rules out-ranked this, so the composer showed no focus at all. */
+.pd-card.pd-composer:focus-within { border-color: rgb(95 242 200 / 0.40); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 0 0 1px rgb(95 242 200 / 0.30), 0 0 0 4px rgb(31 214 165 / 0.14), var(--ag-glass-shadow); }
 /* short chips, separated from the input by a hairline */
 .pd-composer [aria-label='Suggested requests'] { margin: 4px 6px 0; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 0.06); gap: 6px; }
 .pd-composer .ag-suggestion {

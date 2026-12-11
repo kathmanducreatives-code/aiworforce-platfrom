@@ -46,6 +46,8 @@ export function MetricStrip({
       className={cn(
         METRIC_STRIP,
         METRIC_STRIP_H,
+        // Phones: eight stages scroll sideways at a readable width instead of shrinking to "A.", "Q.".
+        "max-sm:overflow-x-auto max-sm:snap-x",
         className,
       )}
     >
@@ -59,7 +61,7 @@ export function MetricStrip({
             onClick={() => onSelect(m.key)}
             className={cn(
               METRIC_CELL,
-              "relative px-3 text-left transition-colors hover:bg-white/[0.025]",
+              "relative px-3 text-left transition-colors hover:bg-white/[0.025] max-sm:min-w-[112px] max-sm:shrink-0 max-sm:snap-start",
               i !== 0 && METRIC_DIVIDER,
               isActive && "bg-[linear-gradient(180deg,rgba(16,185,129,0.09),transparent)]",
             )}

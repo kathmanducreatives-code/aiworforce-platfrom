@@ -240,7 +240,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
                     <span className="text-sm font-medium">{r.label}</span>
                     <span className="text-xs text-muted-foreground ml-2">{r.subtitle}</span>
                   </div>
-                  <span className="text-[10px] uppercase text-muted-foreground/60 font-medium">{r.type}</span>
+                  <span className="text-[10px] uppercase text-[var(--ag-fg-3)] font-medium">{r.type}</span>
                 </CommandItem>
               ))}
             </CommandGroup>

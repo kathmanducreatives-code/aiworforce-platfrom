@@ -72,14 +72,14 @@ export default function RadarSummaryCards({ counts, verifiedCounts, status, topK
             <div className="mt-3">
               <div className="text-[13px] font-medium text-neutral-300">{m.label}</div>
               <div className="text-[34px] leading-none font-bold text-foreground mt-2 tracking-tight">{detected}</div>
-              <div className="text-[12px] text-neutral-500 mt-1">
+              <div className="text-[12px] text-[var(--ag-fg-3)] mt-1">
                 <span className="text-emerald-300">{verified} verified</span>
-                <span className="text-neutral-600"> · </span>
+                <span className="text-[var(--ag-fg-3)]"> · </span>
                 <span className="text-amber-300/80">{unverified} need verification</span>
               </div>
             </div>
 
-            <div className="mt-3 text-[12px] text-neutral-500 space-y-0.5">
+            <div className="mt-3 text-[12px] text-[var(--ag-fg-3)] space-y-0.5">
               <div>Provider: <span className="text-neutral-300">{m.provider}</span></div>
               <div>Last scan: <span className="text-neutral-300">{timeAgo(lastScanAt)}</span></div>
               {topKeywords[cat] && (

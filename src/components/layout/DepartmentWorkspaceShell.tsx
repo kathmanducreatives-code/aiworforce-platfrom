@@ -9,11 +9,11 @@
 import { type ReactNode, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { METRIC_CELL, METRIC_DIVIDER, METRIC_LABEL, METRIC_STRIP, METRIC_STRIP_H, METRIC_VALUE, PRIMARY_ACTION, SECONDARY_ACTION } from '@/components/layout/workspaceStyles';
+import { METRIC_CELL, METRIC_DIVIDER, METRIC_LABEL, METRIC_STRIP, METRIC_VALUE, PRIMARY_ACTION, SECONDARY_ACTION } from '@/components/layout/workspaceStyles';
 import DepartmentHeader, { DEPT_ACTION } from '@/components/layout/department/DepartmentHeader';
 import AgentStatus from '@/components/layout/department/AgentStatus';
 import DepartmentTabs from '@/components/layout/department/DepartmentTabs';
-import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { MessageSquare, X } from 'lucide-react';
 
 export interface DeptAgent {
@@ -100,19 +100,31 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
                 <AgentStatus size="sm" name={agent.name} role={agent.role} src={agent.avatar} status={agent.status} />
               </div>
             }
-            actions={(collapsibleRail || primaryAction || secondaryAction) && (
+            actions={(
               <>
                 {collapsibleRail && (
                   <button
                     onClick={() => setRailOpen(open => !open)}
                     aria-expanded={railOpen}
                     aria-controls="department-agent-chat"
-                    className={cn('hidden lg:inline-flex', DEPT_ACTION, SECONDARY_ACTION)}
+                    // visibility last: DEPT_ACTION carries inline-flex, which used to win over `hidden` on phones
+                    className={cn(DEPT_ACTION, SECONDARY_ACTION, 'hidden lg:inline-flex')}
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
                     {railOpen ? 'Close' : 'Open'} {agent.name} chat
                   </button>
                 )}
+                {/* Phones and tablets: the agent's chat opens from the header — nothing floats over the page. */}
+                <button
+                  onClick={() => setMobileRailOpen(true)}
+                  title={mobileRailLabel}
+                  aria-haspopup="dialog"
+                  aria-expanded={mobileRailOpen}
+                  className={cn(DEPT_ACTION, SECONDARY_ACTION, 'lg:hidden')}
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  {agent.name} chat
+                </button>
                 {secondaryAction && (
                   <button
                     onClick={secondaryAction.onClick}
@@ -137,12 +149,13 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
             )}
           />
 
-          {/* Metric strip */}
+          {/* Metric strip. Phones: a 2×2 grid, so labels are read in full instead of cut to "VERIF…".
+              sm:h-[68px] = METRIC_STRIP_H, written literally so Tailwind generates it. */}
           {metrics.length > 0 && (
-            <div className={cn('mb-5', METRIC_STRIP, METRIC_STRIP_H)}>
+            <div className={cn('mb-5', METRIC_STRIP, 'max-sm:grid max-sm:grid-cols-2 sm:h-[68px]')}>
               {metrics.map((m, i) => (
-                <div key={m.label + i} className={cn(METRIC_CELL, i !== 0 && METRIC_DIVIDER)}>
-                  <span className={cn(METRIC_LABEL, 'truncate')}>{m.label}</span>
+                <div key={m.label + i} className={cn(METRIC_CELL, 'max-sm:py-3', i !== 0 && METRIC_DIVIDER, 'max-sm:[&:nth-child(odd)]:border-l-0', i >= 2 && 'max-sm:border-t max-sm:border-white/[0.05]')}>
+                  <span className={cn(METRIC_LABEL, 'sm:truncate')}>{m.label}</span>
                   <span className={METRIC_VALUE}>{m.value}</span>
                 </div>
               ))}
@@ -195,23 +208,9 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
         <div className="min-h-0 flex-1">{rail}</div>
       </aside>
 
-      {/* Mobile / tablet drawer */}
-      <div className="fixed bottom-24 right-4 z-30 lg:hidden">
+      {/* Mobile / tablet drawer — opened from the header button above */}
+      <div className="lg:hidden">
         <Sheet open={mobileRailOpen} onOpenChange={setMobileRailOpen}>
-          <SheetTrigger asChild>
-            <button
-              aria-label={mobileRailLabel}
-              className="flex items-center gap-2 rounded-full border px-4 py-2.5 text-[13px] font-semibold shadow-lg backdrop-blur-md"
-              style={{
-                background: `${accent}1F`,
-                borderColor: `${accent}55`,
-                color: accent,
-              }}
-            >
-              <MessageSquare className="h-4 w-4" />
-              {collapsibleRail ? `Open ${agent.name} chat` : agent.name}
-            </button>
-          </SheetTrigger>
           <SheetContent side="right" className="w-full max-w-[380px] border-l-white/10 ag-shell-panel--solid p-0 sm:max-w-[400px]">
             <SheetTitle className="sr-only">{agent.name} chat</SheetTitle>
             <SheetDescription className="sr-only">Ask {agent.name} about this workspace. Close with the close button or Escape.</SheetDescription>

@@ -38,7 +38,7 @@ export default function PlanningThread({ steps, onDone }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground/80">
+      <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-[var(--ag-fg-3)]">
         <Sparkles className="h-3 w-3 text-primary" />
         Agents are planning
       </div>

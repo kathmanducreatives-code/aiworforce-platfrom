@@ -30,7 +30,7 @@ export default function ChatLauncher({ compact = false, className }: { compact?:
       {!compact && (
         <>
           <span className="text-[12px] font-medium">Workforce chat</span>
-          <kbd className="rounded border border-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] text-neutral-500">⌘J</kbd>
+          <kbd className="rounded border border-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] text-[var(--ag-fg-3)]">⌘J</kbd>
         </>
       )}
     </button>

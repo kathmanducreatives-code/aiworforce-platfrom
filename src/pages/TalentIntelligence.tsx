@@ -260,7 +260,7 @@ const TalentIntelligence = () => {
         </div>
       ) : filteredSignals.length === 0 ? (
         <EmptyState
-          icon={<Users className="h-7 w-7 text-muted-foreground/60" />}
+          icon={<Users className="h-7 w-7 text-[var(--ag-fg-3)]" />}
           title="No talent signals yet"
           description="Run the scrapers to find candidates who are likely to move based on real-time signals."
           actionLabel="Run Scrapers Now"

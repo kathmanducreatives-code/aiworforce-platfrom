@@ -201,7 +201,7 @@ const ICPManager = () => {
                 {/* Profile Cards Grid */}
                 {filteredSessions.length === 0 && searchQuery ? (
                     <div className="flex flex-col items-center justify-center py-16">
-                        <Search className="w-10 h-10 text-muted-foreground/50 mb-4" />
+                        <Search className="w-10 h-10 text-[var(--ag-fg-3)] mb-4" />
                         <h2 className="text-lg font-semibold mb-1">No matching sessions</h2>
                         <p className="text-muted-foreground text-sm">Try a different search term</p>
                     </div>

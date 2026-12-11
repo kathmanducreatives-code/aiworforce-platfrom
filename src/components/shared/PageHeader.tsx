@@ -61,7 +61,7 @@ const PageHeader = ({ title, subtitle, breadcrumbs, primaryAction, secondaryActi
                         </nav>
                     )}
                     <h1 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.015em] text-foreground">{title}</h1>
-                    {subtitle && <p className="mt-1 max-w-[62ch] text-[13.5px] leading-relaxed text-muted-foreground/80">{subtitle}</p>}
+                    {subtitle && <p className="mt-1 max-w-[62ch] text-[13.5px] leading-relaxed text-[var(--ag-fg-3)]">{subtitle}</p>}
                 </div>
 
                 {(aside || primaryAction || (secondaryActions && secondaryActions.length > 0)) && (

@@ -426,8 +426,8 @@ export const CreateICPDialog = ({ open, onOpenChange, onSuccess }: CreateICPDial
                                                     <div className="w-10 h-10 mx-auto rounded-xl bg-primary/10 flex items-center justify-center border border-primary/15 mb-3">
                                                         <Rocket className="w-5 h-5 text-primary/60" />
                                                     </div>
-                                                    <p className="text-muted-foreground/80 text-sm font-medium">Launch the strategy to find candidates.</p>
-                                                    <p className="text-muted-foreground/40 text-xs">Click "Start Scraping" to begin the search</p>
+                                                    <p className="text-[var(--ag-fg-3)] text-sm font-medium">Launch the strategy to find candidates.</p>
+                                                    <p className="text-[var(--ag-fg-3)] text-xs">Click "Start Scraping" to begin the search</p>
                                                 </div>
                                             </div>
                                         )}

@@ -111,7 +111,7 @@ export default function EditRadarDrawer({ open, onOpenChange, workspaceId, brain
           <div className="flex items-center justify-between rounded-md border border-white/[0.08] bg-white/[0.02] px-3 py-2">
             <div>
               <div className="text-[12px] text-foreground">Strict geography</div>
-              <div className="text-[11px] text-neutral-500">Reject signals outside listed geographies</div>
+              <div className="text-[11px] text-[var(--ag-fg-3)]">Reject signals outside listed geographies</div>
             </div>
             <Switch checked={prefs.strict_geography} onCheckedChange={(v) => setPrefs({ ...prefs, strict_geography: v })} />
           </div>

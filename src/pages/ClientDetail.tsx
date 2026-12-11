@@ -369,7 +369,7 @@ const ClientDetail = () => {
               </Table>
             ) : (
               <div className="text-center py-12 text-muted-foreground">
-                <Award className="h-12 w-12 mx-auto mb-3 text-muted-foreground/40" />
+                <Award className="h-12 w-12 mx-auto mb-3 text-[var(--ag-fg-3)]" />
                 <p>No placements yet for this client</p>
               </div>
             )}

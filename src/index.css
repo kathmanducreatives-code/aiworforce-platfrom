@@ -52,7 +52,7 @@ html, body {
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #5a6068;
+  color: var(--ag-fg-3); /* was #5a6068, 3:1 — under WCAG AA */
 }
 
 /* === Linear/Raycast-grade utility primitives === */

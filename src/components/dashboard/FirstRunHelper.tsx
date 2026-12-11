@@ -184,7 +184,7 @@ export default function FirstRunHelper() {
               </div>
             </div>
           </div>
-          <div className="mt-3 text-[11px] text-neutral-500 font-medium flex items-center gap-1.5">
+          <div className="mt-3 text-[11px] text-[var(--ag-fg-3)] font-medium flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
             Safety note: {firstMove.safetyNote}
           </div>

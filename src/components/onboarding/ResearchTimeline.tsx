@@ -51,8 +51,8 @@ export function ResearchTimeline({ stages, running }: { stages: TimelineStage[];
                   : s.status === 'active'
                     ? 'border-primary bg-background text-primary'
                     : s.status === 'skipped'
-                      ? 'border-border/50 bg-background/60 text-muted-foreground/50'
-                      : 'border-border/60 bg-background/60 text-muted-foreground/60',
+                      ? 'border-border/50 bg-background/60 text-[var(--ag-fg-3)]'
+                      : 'border-border/60 bg-background/60 text-[var(--ag-fg-3)]',
               ].join(' ')}
             >
               {s.status === 'done' ? (
@@ -71,7 +71,7 @@ export function ResearchTimeline({ stages, running }: { stages: TimelineStage[];
             >
               {s.label}
             </p>
-            {s.detail && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{s.detail}</p>}
+            {s.detail && <p className="mt-0.5 text-[11px] text-[var(--ag-fg-3)]">{s.detail}</p>}
           </li>
         ))}
       </ol>

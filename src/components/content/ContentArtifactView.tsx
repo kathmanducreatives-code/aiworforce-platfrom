@@ -16,7 +16,7 @@ export default function ContentArtifactView({ artifact }: { artifact: ContentArt
   return (
     <section aria-label={`${spec.label} structure`} className="mt-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] font-medium text-muted-foreground/70">{spec.label} · structure</p>
+        <p className="text-[12px] font-medium text-[var(--ag-fg-3)]">{spec.label} · structure</p>
         {spec.renderer === "brief_only" && (
           <span className="ag-badge-outline rounded-md px-1.5 py-0.5 text-[10.5px]">Plan + visual brief · renderer coming</span>
         )}
@@ -44,7 +44,7 @@ function body(a: ContentArtifact) {
           <ol className="grid gap-2 sm:grid-cols-2">
             {a.panels.map((p, i) => (
               <li key={i} className="ag-glass rounded-xl p-3">
-                <p className="text-[11px] font-medium text-muted-foreground/70">Panel {i + 1}</p>
+                <p className="text-[11px] font-medium text-[var(--ag-fg-3)]">Panel {i + 1}</p>
                 <p className="mt-1 text-[12.5px] text-muted-foreground">{p.scene}</p>
                 <p className="mt-1.5 text-[13.5px] text-foreground/90">“{p.dialogue}”</p>
               </li>
@@ -58,8 +58,8 @@ function body(a: ContentArtifact) {
         <div className="grid gap-2">
           <Note label="Concept" text={a.concept} />
           <div className="ag-glass grid gap-2 rounded-xl p-3 sm:grid-cols-2">
-            <div><p className="text-[11px] font-medium text-muted-foreground/70">Setup</p><p className="mt-1 text-[14px] text-foreground/90">{a.setup}</p></div>
-            <div><p className="text-[11px] font-medium text-muted-foreground/70">Punchline</p><p className="mt-1 text-[14px] font-medium text-foreground">{a.punchline}</p></div>
+            <div><p className="text-[11px] font-medium text-[var(--ag-fg-3)]">Setup</p><p className="mt-1 text-[14px] text-foreground/90">{a.setup}</p></div>
+            <div><p className="text-[11px] font-medium text-[var(--ag-fg-3)]">Punchline</p><p className="mt-1 text-[14px] font-medium text-foreground">{a.punchline}</p></div>
           </div>
           <Brief label="Image brief" text={a.image_brief} />
         </div>
@@ -120,7 +120,7 @@ function body(a: ContentArtifact) {
 function Slide({ n, title, text, accent }: { n: string; title: string; text: string | null; accent?: boolean }) {
   return (
     <li className={`ag-glass rounded-xl p-3 ${accent ? "shadow-[inset_2px_0_0_rgb(var(--ag-emerald)/0.8)]" : ""}`}>
-      <p className="text-[11px] font-medium text-muted-foreground/70">{n}</p>
+      <p className="text-[11px] font-medium text-[var(--ag-fg-3)]">{n}</p>
       <p className="mt-1 text-[13.5px] font-medium leading-snug text-foreground/95">{title}</p>
       {text && <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{text}</p>}
     </li>
@@ -129,7 +129,7 @@ function Slide({ n, title, text, accent }: { n: string; title: string; text: str
 
 function Note({ label, text }: { label: string; text: string }) {
   return (
-    <p className="text-[13px] text-foreground/85"><span className="text-muted-foreground/70">{label}: </span>{text}</p>
+    <p className="text-[13px] text-foreground/85"><span className="text-[var(--ag-fg-3)]">{label}: </span>{text}</p>
   );
 }
 

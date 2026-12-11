@@ -993,7 +993,7 @@ function ConfirmDialog({ action, rows, credits, onCancel, onConfirm }: { action:
                 <div key={slug} className="flex items-center gap-1.5">
                   <span className="text-[var(--ag-fg-body)] capitalize">{slug}</span>
                   {idx < team.length - 1 && (
-                    <span className="text-neutral-600 text-[10px]">→</span>
+                    <span className="text-[var(--ag-fg-3)] text-[10px]">→</span>
                   )}
                 </div>
               ))}

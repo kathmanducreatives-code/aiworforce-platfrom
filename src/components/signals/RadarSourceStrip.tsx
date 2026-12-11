@@ -18,7 +18,7 @@ const STATE: Record<SourceState, { label: string; dot: string; text: string }> =
   ready:        { label: "Ready", dot: "bg-emerald-400", text: "text-emerald-300" },
   ready_basic:  { label: "Basic", dot: "bg-sky-400", text: "text-sky-300" },
   setup_needed: { label: "Setup", dot: "bg-amber-400", text: "text-amber-300" },
-  flag_off:     { label: "Off", dot: "bg-neutral-500", text: "text-neutral-500" },
+  flag_off:     { label: "Off", dot: "bg-neutral-500", text: "text-[var(--ag-fg-3)]" },
 };
 
 // The six market-radar sources shown to the user (people is verified-workflow only).

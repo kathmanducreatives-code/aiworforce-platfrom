@@ -14,7 +14,7 @@ const PRIORITY_BADGE: Record<string, string> = {
   hot: "border-red-500/40 bg-red-500/10 text-red-300",
   warm: "border-amber-500/40 bg-amber-500/10 text-amber-300",
   maybe: "border-white/15 bg-white/5 text-neutral-300",
-  ignore: "border-white/10 bg-white/[0.03] text-neutral-500",
+  ignore: "border-white/10 bg-white/[0.03] text-[var(--ag-fg-3)]",
 };
 
 // Card opacity by review status: new normal, reviewed dim, ignored dimmer.
@@ -53,7 +53,7 @@ function actionsForSignal(s: ReviewedSignal): ActionDef[] {
 function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-2 py-1 border-b border-white/[0.04] last:border-0">
-      <span className="text-[10px] uppercase tracking-wide text-neutral-500">{label}</span>
+      <span className="text-[10px] uppercase tracking-wide text-[var(--ag-fg-3)]">{label}</span>
       <span className="text-[11px] text-neutral-200 text-right truncate max-w-[140px]" title={typeof value === "string" ? value : undefined}>{value}</span>
     </div>
   );
@@ -74,7 +74,7 @@ function formatDate(iso: string | null): string | null {
 const STATUS_BADGE: Partial<Record<ReviewStatus, { label: string; className: string; icon: any }>> = {
   saved: { label: "Saved", className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300", icon: Bookmark },
   reviewed: { label: "Reviewed", className: "border-sky-500/30 bg-sky-500/10 text-sky-300", icon: Check },
-  ignored: { label: "Ignored", className: "border-white/10 bg-white/[0.03] text-neutral-500", icon: EyeOff },
+  ignored: { label: "Ignored", className: "border-white/10 bg-white/[0.03] text-[var(--ag-fg-3)]", icon: EyeOff },
   actioned: { label: "Actioned", className: "border-violet-500/30 bg-violet-500/10 text-violet-300", icon: Zap },
 };
 
@@ -138,7 +138,7 @@ export default function SignalCard({
             )}
             <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
               signal.quality === "needs_verification" ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-              : signal.quality === "legacy" ? "border-white/10 bg-white/[0.03] text-neutral-500"
+              : signal.quality === "legacy" ? "border-white/10 bg-white/[0.03] text-[var(--ag-fg-3)]"
               : (TYPE_BADGE[signal.signal_type] ?? "border-white/15 bg-white/5 text-neutral-300")
             }`}>
               {signal.quality_badge || signalTypeLabel(signal.signal_type)}
@@ -171,16 +171,16 @@ export default function SignalCard({
           {(signal.contact_name || signal.account_name || signal.role_title || signal.location) && (
             <div className="mt-1.5 flex items-center gap-x-3 gap-y-1 flex-wrap text-[11px] text-neutral-300">
               {signal.contact_name && (
-                <span className="inline-flex items-center gap-1"><User className="h-3 w-3 text-neutral-500" />{signal.contact_name}</span>
+                <span className="inline-flex items-center gap-1"><User className="h-3 w-3 text-[var(--ag-fg-3)]" />{signal.contact_name}</span>
               )}
               {signal.account_name && (
-                <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3 text-neutral-500" />{signal.account_name}</span>
+                <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3 text-[var(--ag-fg-3)]" />{signal.account_name}</span>
               )}
               {signal.role_title && (
-                <span className="inline-flex items-center gap-1"><Briefcase className="h-3 w-3 text-neutral-500" />{signal.role_title}</span>
+                <span className="inline-flex items-center gap-1"><Briefcase className="h-3 w-3 text-[var(--ag-fg-3)]" />{signal.role_title}</span>
               )}
               {signal.location && (
-                <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-neutral-500" />{signal.location}</span>
+                <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 text-[var(--ag-fg-3)]" />{signal.location}</span>
               )}
             </div>
           )}
@@ -189,14 +189,14 @@ export default function SignalCard({
               card is never blank ("No detailed reason saved yet" is gone). */}
           <div className="text-[12px] text-[var(--ag-fg-body)] mt-1.5 line-clamp-3 whitespace-pre-wrap">
             {signal.post_snippet || signal.description || signal.why_text || (
-              <span className="text-neutral-500 italic">Needs verification.</span>
+              <span className="text-[var(--ag-fg-3)] italic">Needs verification.</span>
             )}
           </div>
 
           {/* why it matters (always present: real reason or an honest verification note) */}
           {signal.why_text && signal.why_text !== signal.description && signal.why_text !== signal.post_snippet && (
             <div className="text-[11px] text-neutral-400 mt-1.5">
-              <span className="text-neutral-500">
+              <span className="text-[var(--ag-fg-3)]">
                 {signal.quality === "verified" ? "Why it matters: " : "Verification: "}
               </span>{signal.why_text}
             </div>
@@ -230,7 +230,7 @@ export default function SignalCard({
           {/* recommended next action */}
           {signal.next_action && (
             <div className="mt-1.5 text-[11px] text-emerald-300/90">
-              <span className="text-neutral-500">Next: </span>{signal.next_action}
+              <span className="text-[var(--ag-fg-3)]">Next: </span>{signal.next_action}
             </div>
           )}
 
@@ -254,7 +254,7 @@ export default function SignalCard({
 
           {/* discovery context */}
           {(signal.original_business_description || signal.original_website_url) && !isCompetitor && (
-            <div className="text-[10px] text-neutral-500 mt-1.5 space-y-0.5">
+            <div className="text-[10px] text-[var(--ag-fg-3)] mt-1.5 space-y-0.5">
               {signal.original_business_description && <div>your business: <span className="text-neutral-400">{signal.original_business_description}</span></div>}
               {signal.original_website_url && <div>from: <span className="text-neutral-400">{signal.original_website_url}</span></div>}
             </div>

@@ -82,7 +82,7 @@ export default function AgentProfileDrawer({ open, onClose, state }: Props) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-500 mb-1.5">{title}</p>
+      <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--ag-fg-3)] mb-1.5">{title}</p>
       {children}
     </div>
   );

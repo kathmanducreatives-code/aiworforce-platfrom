@@ -44,7 +44,7 @@ export default function TrustSummary({ totalRaw, verified, needsVerification, la
             <span className="text-emerald-300 font-medium">{accepted} accepted</span> ·{" "}
             <span className="text-neutral-400">{rejected} rejected</span>.
           </div>
-          <div className="text-neutral-500 text-[12px] mt-1">
+          <div className="text-[var(--ag-fg-3)] text-[12px] mt-1">
             Main reject reasons: no source proof, wrong topic, duplicate.
           </div>
         </div>
@@ -64,7 +64,7 @@ export default function TrustSummary({ totalRaw, verified, needsVerification, la
           <span className="text-amber-300">{needsVerification} need verification</span>.
         </div>
         {needsVerification > 0 && verified === 0 && (
-          <div className="text-neutral-500 text-[12px] mt-1">
+          <div className="text-[var(--ag-fg-3)] text-[12px] mt-1">
             Main issue: missing source proof or legacy unverified data.
           </div>
         )}

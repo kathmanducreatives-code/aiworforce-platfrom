@@ -157,3 +157,49 @@ and 390 wide; `npm run test:ui`, both ratchets and the build must pass.
 - `/workforce` redirects to `/dashboard` while the workforce dashboard flag is off.
 - **Tabs (`DepartmentTabs`):** labels never wrap, and padding is tighter below `sm`. In Lead Library the tabs take their own row on phones.
 - **Neutral hex literals → tokens:** `text-foreground`, `text-muted-foreground`, `--ag-fg-body`, `--ag-fg-2`, `--ag-fg-3` and `--ag-graphite`. `tests/frontend/appColourTokens.test.ts` guards this. Out of scope: landing/marketing art, dev screens, brand colours, and the lead spreadsheet's pre-blended opaque rows.
+
+## 1g. Stage G: accessibility, responsive layout, measured performance
+
+### Accessibility
+An in-page audit checked 12 signed-in pages at 1280×720, 768×1024 and 375×812. It looked at accessible names, alt text, form labels, duplicate ids, WCAG AA text contrast and off-screen or clipped controls. After this stage, every page passes at all three sizes.
+
+- **Contrast:**
+  - `text-neutral-500/600` and `text-muted-foreground/40–80` measured 3.4–4.3:1 on the app's surfaces. They are now `--ag-fg-3` (#7d8582), which measures 4.7–5.2:1 on page, card and raised surfaces. That is 350 uses in 117 files.
+  - `.font-label` (#5a6068, 3:1) and the `text-tertiary` colour now use the same token.
+  - Landing and dev screens are out of scope.
+- **Names:**
+  - mobile header menu, command and close buttons;
+  - the notification bell, including its unread count;
+  - the Workflows search and both selects;
+  - Lead Library search;
+  - the Lisa copilot field.
+- **Dialog titles:** six Radix dialogs and drawers had no Title. Each existing visible heading is now wrapped in `DialogPrimitive.Title asChild`, with no visual change. The mobile sidebar gets an `sr-only` title.
+- **Unique ids:** `WorkflowThumbnail` used the workflow's id for its SVG pattern id, which duplicated when a card rendered twice. It now uses `useId()`.
+- **Focus:** checked with real Tab presses on the dashboard; every stop shows a ring. The composer's `:focus-within` ring had been out-ranked by the glass card rules, so it never showed. It now does.
+
+### Responsive layout
+- `DepartmentHeader`: below `sm`, the actions take the full width and wrap.
+- Department metric strip: 2×2 with full labels on phones.
+- Lead stages: on phones they scroll sideways at 112px each, instead of shrinking to initials.
+- Signal brief: its button wraps below the headline.
+- **Agent chat on phones and tablets:** opened from a header button. The floating "Open Lisa chat" button that covered the filters is gone.
+  - This also fixes an existing bug: the desktop "Close Lisa chat" toggle showed on phones, because `DEPT_ACTION`'s `inline-flex` beat `hidden` in tailwind-merge.
+
+### Performance (lab, measured)
+- **Setup:** headless Chrome on an Apple M4 (ANGLE Metal, real GPU), DPR 2, dashboard design harness `?scene=full`.
+- **Inputs:** synthetic pointer sweeps across the four portraits at about 60 events/s. Tilt was confirmed engaged during the run: `data-tilt="on"` and `--tilt-px` moving. Then wheel scrolling into the BI section.
+- **Dropped frame:** any frame longer than 25 ms.
+
+| Viewport | CPU | FCP | CLS | Tilt fps / p95 / dropped | Scroll fps / p95 / p99 / dropped | Long tasks |
+|---|---|---|---|---|---|---|
+| 1920×1080 | 1× | 576 ms | 0.014 | 60 / 16.8 ms / 0% | 56.5 / 16.8 / 33.4 ms / 3.1% | 0 |
+| 1440×900 | 1× | 276 ms | 0.0001 | 60 / 16.7 ms / 0% | 58.5 / 16.8 / 33.4 ms / 2.6% | 0 |
+| 1440×900 | 4× slower | 356 ms | 0.0001 | 60 / 16.7 ms / 0% | 58.3 / 16.8 / 33.3 ms / 3.0% | 0 |
+| 1280×800 | 1× | 148 ms | 0 | 60 / 16.7 ms / 0% | 57.5 / 16.8 / 33.4 ms / 4.3% | 0 |
+| 1280×720 | 1× | 156 ms | 0 | 60 / 16.7 ms / 0% | 57.5 / 16.8 / 33.4 ms / 4.3% | 0 |
+
+**What the numbers do and don't show:**
+- Portrait tilt, parallax and reflection hold 60 fps on this machine.
+- Scrolling holds a 16.8 ms p95 but drops 3–4% of frames. Those are single missed frames (about 33 ms), with no long tasks behind them.
+- FCP comes from the dev server, so it is not a production load time.
+- Nothing here was measured on lower-end GPUs.

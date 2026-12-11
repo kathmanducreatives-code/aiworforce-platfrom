@@ -69,7 +69,7 @@ const PostInterceptor = () => {
                                         ? 'text-foreground font-semibold'
                                         : (arr.indexOf(arr.find(x => x.id === step)!) > i
                                             ? 'text-primary cursor-pointer hover:text-primary/80'
-                                            : 'text-muted-foreground/50')
+                                            : 'text-[var(--ag-fg-3)]')
                                 }>
                                     {s.label}
                                 </span>

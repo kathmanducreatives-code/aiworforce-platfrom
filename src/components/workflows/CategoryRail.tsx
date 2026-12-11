@@ -57,10 +57,10 @@ function Item({
     >
       {active && <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />}
       <span className="flex items-center gap-2.5">
-        <Icon className={cn('w-3.5 h-3.5', active ? 'text-emerald-300' : 'text-neutral-500 group-hover:text-neutral-300')} />
+        <Icon className={cn('w-3.5 h-3.5', active ? 'text-emerald-300' : 'text-[var(--ag-fg-3)] group-hover:text-neutral-300')} />
         {label}
       </span>
-      <span className={cn('text-[11.5px] font-mono tabular-nums', active ? 'text-emerald-300/80' : 'text-neutral-500')}>
+      <span className={cn('text-[11.5px] font-mono tabular-nums', active ? 'text-emerald-300/80' : 'text-[var(--ag-fg-3)]')}>
         {count}
       </span>
     </button>

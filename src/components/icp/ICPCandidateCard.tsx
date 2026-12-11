@@ -34,7 +34,7 @@ export const ICPCandidateCard = ({ candidate, onClick }: ICPCandidateCardProps) 
                         <p className="text-sm text-muted-foreground truncate" title={candidate.headline}>
                             {candidate.headline}
                         </p>
-                        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground/80">
+                        <div className="flex items-center gap-2 mt-1 text-xs text-[var(--ag-fg-3)]">
                             <span className="flex items-center gap-1">
                                 <Building2 className="w-3 h-3" />
                                 {candidate.current_company}
@@ -74,7 +74,7 @@ export const ICPCandidateCard = ({ candidate, onClick }: ICPCandidateCardProps) 
                             </div>
                         ))}
                         {candidate.experience.length > 2 && (
-                            <div className="text-[10px] text-muted-foreground/60 pl-1">
+                            <div className="text-[10px] text-[var(--ag-fg-3)] pl-1">
                                 +{candidate.experience.length - 2} more roles...
                             </div>
                         )}

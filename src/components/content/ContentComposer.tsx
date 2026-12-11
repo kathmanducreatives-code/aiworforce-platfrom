@@ -157,7 +157,7 @@ export default function ContentComposer({
             {chosenSignal ? (
               <div className="mb-3 flex items-start justify-between gap-3 rounded-xl bg-[var(--ag-fill)] px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--ag-line),inset_2px_0_0_rgb(var(--ag-emerald)/0.8)]">
                 <div className="min-w-0">
-                  <p className="text-[12px] font-medium text-muted-foreground/80">Signal selected</p>
+                  <p className="text-[12px] font-medium text-[var(--ag-fg-3)]">Signal selected</p>
                   <p className="mt-0.5 text-[14px] font-medium leading-snug text-foreground">{chosenSignal.title}</p>
                 </div>
                 <button onClick={() => setSignalId(null)} disabled={busy}
@@ -178,7 +178,7 @@ export default function ContentComposer({
               placeholder={chosenSignal
                 ? 'e.g. "focus on what this means for founders" — or leave it to Lyra'
                 : 'An idea, a goal or a belief — e.g. "Why companies need an AI workforce, not more disconnected AI tools"'}
-              className="ag-field w-full resize-y rounded-lg p-3 text-[14px] leading-relaxed text-foreground placeholder:text-muted-foreground/55"
+              className="ag-field w-full resize-y rounded-lg p-3 text-[14px] leading-relaxed text-foreground placeholder:text-[var(--ag-fg-3)]"
             />
 
             {!chosenSignal && signals.length > 0 && (
@@ -275,7 +275,7 @@ function Toggle({ id, label, hint, checked, disabled, onChange }: {
     <div className="flex items-center justify-between gap-4 px-3.5 py-3">
       <label htmlFor={id} className="min-w-0 cursor-pointer">
         <span className="block text-[13.5px] font-medium text-foreground/90">{label}</span>
-        <span className="block text-[12px] text-muted-foreground/70">{hint}</span>
+        <span className="block text-[12px] text-[var(--ag-fg-3)]">{hint}</span>
       </label>
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>

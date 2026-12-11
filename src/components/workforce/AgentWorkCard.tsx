@@ -33,7 +33,7 @@ export default function AgentWorkCard({ state, onOpen }: Props) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="text-[14px] font-semibold text-white truncate">{meta.name}</h3>
-            <span className="text-[11px] text-neutral-500 truncate">{meta.role}</span>
+            <span className="text-[11px] text-[var(--ag-fg-3)] truncate">{meta.role}</span>
           </div>
           <div className="mt-1">
             <StatusPill status={state.status} label={state.statusText} />

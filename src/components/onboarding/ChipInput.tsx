@@ -40,7 +40,7 @@ export function ChipInput({ label, values, onChange, placeholder = 'Type and pre
       <div className="mb-1.5 flex items-center justify-between">
         <label htmlFor={inputId} className="text-xs font-medium text-foreground/80">{label}</label>
         {values.length > 0 && (
-          <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60">{values.length}</span>
+          <span className="text-[10px] uppercase tracking-[0.12em] text-[var(--ag-fg-3)]">{values.length}</span>
         )}
       </div>
 
@@ -62,7 +62,7 @@ export function ChipInput({ label, values, onChange, placeholder = 'Type and pre
               type="button"
               onClick={() => remove(v)}
               aria-label={`Remove ${v}`}
-              className="rounded-sm text-muted-foreground/70 transition-colors group-hover:text-foreground"
+              className="rounded-sm text-[var(--ag-fg-3)] transition-colors group-hover:text-foreground"
             >
               <X className="h-3 w-3" />
             </button>
@@ -77,7 +77,7 @@ export function ChipInput({ label, values, onChange, placeholder = 'Type and pre
             onFocus={() => setFocused(true)}
             onBlur={() => { setFocused(false); if (draft) commit(draft); }}
             placeholder={values.length === 0 ? placeholder : ''}
-            className="min-w-[9rem] flex-1 border-0 bg-transparent px-1.5 py-0.5 text-xs text-foreground outline-none placeholder:text-muted-foreground/50"
+            className="min-w-[9rem] flex-1 border-0 bg-transparent px-1.5 py-0.5 text-xs text-foreground outline-none placeholder:text-[var(--ag-fg-3)]"
           />
 
         {draft && (

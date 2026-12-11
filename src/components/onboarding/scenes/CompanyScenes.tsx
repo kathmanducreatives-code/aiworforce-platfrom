@@ -40,7 +40,7 @@ export function CompanyDescriptionScene({ value, onChange, onContinue, onBack }:
             placeholder="We help [who] do [what outcome]."
             className="resize-none rounded-xl border-border/60 bg-background/50 text-base transition-shadow focus-visible:border-primary/50 focus-visible:shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]"
           />
-          <p className="mt-2 text-xs text-muted-foreground/70">
+          <p className="mt-2 text-xs text-[var(--ag-fg-3)]">
             Example: We help B2B founders find signal-based leads before hiring SDRs.
           </p>
         </div>
@@ -123,7 +123,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border/50 bg-background/30 px-3 py-2.5 text-center">
       <p className="text-lg font-semibold tabular-nums text-foreground">{value}</p>
-      <p className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">{label}</p>
+      <p className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">{label}</p>
     </div>
   );
 }

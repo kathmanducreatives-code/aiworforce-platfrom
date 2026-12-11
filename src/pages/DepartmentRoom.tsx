@@ -244,11 +244,11 @@ export default function DepartmentRoom() {
                     <span className="text-[11px] uppercase tracking-widest font-semibold text-muted-foreground">
                       {label}
                     </span>
-                    <span className="text-[10px] text-muted-foreground/70 tabular-nums">{cards.length}</span>
+                    <span className="text-[10px] text-[var(--ag-fg-3)] tabular-nums">{cards.length}</span>
                   </div>
                   <div className="space-y-2 min-h-[60px]">
                     {cards.length === 0 && (
-                      <div className="rounded-xl border border-dashed border-border/40 px-3 py-6 text-center text-[11px] text-muted-foreground/60">
+                      <div className="rounded-xl border border-dashed border-border/40 px-3 py-6 text-center text-[11px] text-[var(--ag-fg-3)]">
                         Empty
                       </div>
                     )}

@@ -158,7 +158,7 @@ export const EliteLeadGrid = ({
         return (
             <div className="flex flex-col items-center justify-center py-20 text-center">
                 <div className="w-20 h-20 rounded-full bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center mb-6 shadow-inner">
-                    <Brain className="w-10 h-10 text-muted-foreground/50" />
+                    <Brain className="w-10 h-10 text-[var(--ag-fg-3)]" />
                 </div>
                 <h3 className="text-xl font-semibold text-foreground mb-2">No leads discovered yet</h3>
                 <p className="text-muted-foreground max-w-md mb-6">

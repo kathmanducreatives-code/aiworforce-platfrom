@@ -11,7 +11,7 @@ export default function SectionDivider({ label, ts }: Props) {
         {label}
       </span>
       {ts && (
-        <span className="text-[10px] text-muted-foreground/70">
+        <span className="text-[10px] text-[var(--ag-fg-3)]">
           {new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>
       )}

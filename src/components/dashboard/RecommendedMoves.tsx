@@ -86,7 +86,7 @@ export default function RecommendedMoves({ brainIncomplete }: { brainIncomplete:
               <div className={"w-8 h-8 rounded-lg flex items-center justify-center " + m.accent}>
                 {m.icon}
               </div>
-              <ArrowUpRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-primary transition-colors" />
+              <ArrowUpRight className="h-4 w-4 text-[var(--ag-fg-3)] group-hover:text-primary transition-colors" />
             </div>
             <div className="text-sm font-semibold text-foreground leading-snug">{m.title}</div>
             <div className="text-[12px] text-muted-foreground mt-1 leading-snug">{m.subtitle}</div>

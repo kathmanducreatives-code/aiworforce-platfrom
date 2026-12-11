@@ -25,7 +25,7 @@ export default function LoadMoreConfirmDialog({ open, onOpenChange, onConfirm, e
         </DialogHeader>
         <div className="rounded-md border border-white/[0.08] bg-white/[0.02] p-3 text-[12px] text-neutral-300 space-y-1">
           <div>Estimated cost: <span className="text-emerald-300">~{estimatedCredits} credits</span></div>
-          <div className="text-neutral-500">Nothing will be sent. No comments, DMs, or emails go out automatically.</div>
+          <div className="text-[var(--ag-fg-3)]">Nothing will be sent. No comments, DMs, or emails go out automatically.</div>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={loading}>Cancel</Button>

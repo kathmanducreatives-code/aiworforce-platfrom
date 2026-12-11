@@ -1,3 +1,4 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
     Dialog,
     DialogContent,
@@ -122,7 +123,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                                     <img src={profile.photo_url} alt={profile.name} className="w-full h-full object-cover" />
                                 ) : (
                                     <div className="w-full h-full flex items-center justify-center bg-muted/30">
-                                        <User className="w-7 h-7 text-muted-foreground/40" />
+                                        <User className="w-7 h-7 text-[var(--ag-fg-3)]" />
                                     </div>
                                 )}
                             </div>
@@ -131,7 +132,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                             <div className="flex-1 min-w-0 pt-0.5">
                                 <div className="flex items-start justify-between gap-4">
                                     <div className="min-w-0">
-                                        <h2 className="text-xl font-bold text-foreground truncate leading-tight">{profile.name}</h2>
+                                        <DialogPrimitive.Title asChild><h2 className="text-xl font-bold text-foreground truncate leading-tight">{profile.name}</h2></DialogPrimitive.Title>
                                         <p className="text-sm text-muted-foreground mt-1 leading-snug">
                                             {profile.current_title}
                                             {profile.current_company && (
@@ -231,7 +232,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                                             <Mail className="w-4 h-4 text-muted-foreground" />
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-0.5">Email</div>
+                                            <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">Email</div>
                                             {displayEmail ? (
                                                 <div className="flex items-center gap-1.5">
                                                     {profile.email_confidence && (
@@ -267,7 +268,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                                                 <Linkedin className="w-4 h-4 text-[#0077b5]" />
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-0.5">LinkedIn</div>
+                                                <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">LinkedIn</div>
                                                 <a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="text-[#0077b5] text-sm hover:underline truncate block max-w-[200px]">
                                                     {profile.linkedin_url.replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, '').replace(/\/$/, '')}
                                                 </a>
@@ -286,7 +287,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                                             <MapPin className="w-4 h-4 text-muted-foreground" />
                                         </div>
                                         <div>
-                                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-0.5">Location</div>
+                                            <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">Location</div>
                                             <span className="text-foreground text-sm">{profile.location}</span>
                                         </div>
                                     </div>
@@ -361,7 +362,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                                     <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                                         Skills & Expertise
                                     </h3>
-                                    <span className="text-[10px] text-muted-foreground/60 tabular-nums">{totalSkills} skills</span>
+                                    <span className="text-[10px] text-[var(--ag-fg-3)] tabular-nums">{totalSkills} skills</span>
                                 </div>
 
                                 {skillCategories.map(({ category, skills }) => (
@@ -419,7 +420,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                                                 <h4 className="text-sm font-semibold text-foreground leading-tight">{job.title || 'Unknown Title'}</h4>
                                                 <p className="text-xs text-primary mt-0.5">{job.company || 'Unknown Company'}</p>
                                                 {job.duration && (
-                                                    <p className="text-[11px] text-muted-foreground/60 mt-1 flex items-center gap-1">
+                                                    <p className="text-[11px] text-[var(--ag-fg-3)] mt-1 flex items-center gap-1">
                                                         <Calendar className="w-3 h-3" />
                                                         {job.duration}
                                                     </p>

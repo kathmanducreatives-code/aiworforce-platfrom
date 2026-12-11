@@ -33,10 +33,10 @@ export default function DecisionQueue({ items }: { items: DecisionItem[] }) {
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-10 text-center">
           <div className="h-10 w-10 rounded-full bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mb-2">
-            <Inbox className="h-4 w-4 text-neutral-500" />
+            <Inbox className="h-4 w-4 text-[var(--ag-fg-3)]" />
           </div>
           <p className="text-[13px] text-neutral-300">All clear.</p>
-          <p className="text-[12px] text-neutral-500 mt-0.5">Nothing waiting on you right now.</p>
+          <p className="text-[12px] text-[var(--ag-fg-3)] mt-0.5">Nothing waiting on you right now.</p>
         </div>
       ) : (
         <ul className="space-y-2">
@@ -50,7 +50,7 @@ export default function DecisionQueue({ items }: { items: DecisionItem[] }) {
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] text-white font-medium leading-snug truncate">{d.title}</p>
                   <p className="text-[11px] text-neutral-400 line-clamp-2 mt-0.5">{d.reason}</p>
-                  <p className="text-[10px] text-neutral-500 mt-1 uppercase tracking-wider font-mono">
+                  <p className="text-[10px] text-[var(--ag-fg-3)] mt-1 uppercase tracking-wider font-mono">
                     From {AGENTS[d.agentId].name}
                   </p>
                 </div>

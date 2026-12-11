@@ -51,7 +51,7 @@ export default function InlineCommandBar() {
           onChange={(e) => setValue(e.target.value)}
           placeholder="Give your workforce a goal…"
           aria-label="Goal for your workforce"
-          className="min-w-0 flex-1 bg-transparent outline-none text-[15.5px] text-white placeholder:text-neutral-500"
+          className="min-w-0 flex-1 bg-transparent outline-none text-[15.5px] text-white placeholder:text-[var(--ag-fg-3)]"
         />
         <button
           type="submit"

@@ -91,7 +91,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
 
         <div className="flex items-center justify-between gap-2">
           {lastRunAt ? (
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-neutral-500">
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--ag-fg-3)]">
               <Clock className="w-3 h-3" /> Last run {timeAgo(lastRunAt)}
             </span>
           ) : <span />}
@@ -100,7 +100,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
               'inline-flex items-center gap-1 text-[12.5px] font-medium transition-all',
               status === 'ready' && 'text-emerald-300 group-hover:gap-2',
               status === 'setup_needed' && 'text-amber-300',
-              status === 'coming_soon' && 'text-neutral-500',
+              status === 'coming_soon' && 'text-[var(--ag-fg-3)]',
             )}
           >
             {cta}
