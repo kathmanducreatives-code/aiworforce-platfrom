@@ -11,8 +11,8 @@
 // never what widens a paid scan. PRECEDENCE (highest first):
 //   1. an explicit exclusion            ("exclude hiring", "not technology", "except funding")
 //   2. an explicit restriction          ("expansion only", "only expansion")
-//   3. what the user asked for          (category words outside exclusion clauses; the model's
-//                                        requirements only when grounded in the user's own words)
+//   3. what the user asked for          (the model's requirements, only when grounded in the user's
+//                                        own words; bare category words only when it gave none)
 //   4. the Company Brain's buying signals, then the default — never an excluded category, and never
 //      a category whose source is not configured
 // An exclusion can only narrow. Nothing here adds a category the user did not ask for. PURE.
@@ -189,13 +189,15 @@ export function decideCategories(input: {
     return true;
   };
   // 2. An explicit restriction is the list (minus exclusions).
-  if (ins.only_categories?.length) {
+  if (ins.only_categories) {
     for (const c of [...fromWords, ...fromModel]) allowed(c);
     const cats = ins.only_categories.filter(allowed);
     return { categories: cats, basis: cats.length ? "asked" : "none", left_out };
   }
-  // 3. What the user asked for.
-  const asked = [...new Set([...fromWords, ...fromModel])].filter(allowed);
+  // 3. What the user asked for: the understanding's requirements (grounded above). Category words in
+  // the raw message count on their own only when the understanding gave no requirement at all — a
+  // word inside an evidence field ("investment amount") or a passing remark is not an ask.
+  const asked = [...new Set(input.requirements.length ? fromModel : fromWords)].filter(allowed);
   if (asked.length) return { categories: asked, basis: "asked", left_out };
   // 4. Not asked: the Brain's declared signals, then the default — only what can actually be collected.
   for (const [basis, list] of [["brain", input.declared], ["default", ["hiring", "expansion"] as SignalCategory[]]] as const) {
@@ -203,4 +205,116 @@ export function decideCategories(input: {
     if (cats.length) return { categories: cats, basis, left_out };
   }
   return { categories: [], basis: "none", left_out };
+}
+
+// ── STRUCTURED QUALIFIERS FIRST (2026-12-12, round 2) ───────────────────────────────────────────
+// The understanding contract now carries each part's qualifiers (RequestConstraints: exclusions,
+// "only", evidence, limits, conditions). They are the PRIMARY source; the deterministic reader above
+// stays as a safety net that can only NARROW (an exclusion either source states is applied, the
+// lower of two limits wins, two "only" lists intersect). Neither can widen a scan.
+
+/** A version stamp the run checks: a plan built before this contract is never run as if it had it. */
+export const PLAN_INSTRUCTIONS_VERSION = "lisa-instructions-2" as const;
+
+/** A kind of SITE in the user's words → the facility class the pipeline stores. */
+export function facilityClassFor(words: string): string | null {
+  if (DISTRIBUTION_WORDS.test(words)) return "distribution_center";
+  if (/\b(office|headquarters|hq)\b/i.test(words)) return "office";
+  if (/\b(retail|stores?|shops?)\b/i.test(words)) return "store";
+  if (/\b(r&d|research (?:and|&) development|lab(?:oratory|oratories|s)?)\b/i.test(words)) return "r_and_d";
+  return null;
+}
+
+export interface StructuredQualifiers {
+  exclusions?: ReadonlyArray<{ kind: string; value: string; event?: string | null }>;
+  requirements_exclusive?: boolean;
+  evidence?: readonly string[];
+  limits?: { max_searches?: number | null; max_source_reads?: number | null; max_results?: number | null; max_spend_usd?: number | null };
+  conditions?: readonly string[];
+}
+
+export interface MergedInstructions extends MonitoringInstructions {
+  /** The user's evidence fields (structured), in their words. Empty = not stated. */
+  evidence_fields: string[];
+  /** Industry / geography / company / other exclusions, kept with their kind. */
+  other_exclusions: Array<{ kind: string; value: string }>;
+  max_results: number | null;
+  max_spend_usd: number | null;
+  conditions: string[];
+  /** Which source stated each restriction (trace): structured, text, or both. */
+  basis: { exclusions: "structured" | "text" | "both" | "none"; only: "structured" | "text" | "both" | "none" };
+}
+
+const minOf = (a: number | null | undefined, b: number | null | undefined) =>
+  a == null ? (b ?? null) : b == null ? a : Math.min(a, b);
+const basisOf = (s: boolean, t: boolean) => (s && t ? "both" : s ? "structured" : t ? "text" : "none") as MergedInstructions["basis"]["exclusions"];
+
+export function mergeInstructions(
+  text: MonitoringInstructions,
+  q: StructuredQualifiers | null | undefined,
+  requirements: ReadonlyArray<{ event?: string | null; phrase?: string | null }>,
+): MergedInstructions {
+  const excluded = [...text.excluded_categories];
+  const facilities = [...text.excluded_facility_types];
+  const phrases = [...text.exclusion_phrases];
+  const other: MergedInstructions["other_exclusions"] = [];
+  let sExcl = false;
+  for (const x of q?.exclusions ?? []) {
+    const words = `${x.event ?? ""} ${x.value ?? ""}`;
+    if (x.kind === "event") {
+      for (const c of categoriesFrom([words])) if (!excluded.includes(c)) { excluded.push(c); sExcl = true; }
+    } else if (x.kind === "facility") {
+      const f = facilityClassFor(words);
+      if (f && !facilities.includes(f)) { facilities.push(f); sExcl = true; }
+    } else if (x.value) {
+      other.push({ kind: x.kind, value: x.value }); sExcl = true;
+    }
+    if (x.value && !phrases.some((p) => p.toLowerCase().includes(x.value.toLowerCase()))) phrases.push(x.value);
+  }
+  // "only": the part's own requirements are the whole list.
+  const sOnlyRaw = q?.requirements_exclusive ? categoriesFrom(requirements.map((r) => `${r.event ?? ""} ${r.phrase ?? ""}`)) : [];
+  const sOnly = sOnlyRaw.length ? sOnlyRaw : null;
+  const tOnly = text.only_categories;
+  let only = sOnly && tOnly ? sOnly.filter((c) => tOnly.includes(c)) : (sOnly ?? tOnly);
+  if (only) only = only.filter((c) => !excluded.includes(c));
+  return {
+    ...text,
+    only_categories: only && only.length ? only : (sOnly || tOnly ? [] : null),
+    excluded_categories: excluded,
+    excluded_facility_types: facilities,
+    exclusion_phrases: phrases,
+    max_searches: minOf(text.max_searches, q?.limits?.max_searches),
+    max_source_reads: minOf(text.max_source_reads, q?.limits?.max_source_reads),
+    max_results: q?.limits?.max_results ?? null,
+    max_spend_usd: q?.limits?.max_spend_usd ?? null,
+    evidence_fields: [...new Set((q?.evidence ?? []).map((e) => e.trim()).filter(Boolean))],
+    other_exclusions: other,
+    conditions: [...(q?.conditions ?? [])],
+    basis: { exclusions: basisOf(sExcl, text.excluded_categories.length + text.excluded_facility_types.length > 0), only: basisOf(!!sOnly, !!tOnly) },
+  };
+}
+
+/**
+ * RUN-TIME CHECK of a saved plan's instructions, before any provider call (lisa-monitor run_plan).
+ * Refuses (a) a plan drafted before the instruction contract (no stamp) — such drafts may carry
+ * categories the user excluded (the P0 drafts on Brain TEST) and must be re-drafted, never run as
+ * acceptance evidence; and (b) a plan whose stored scope contradicts itself. PURE.
+ */
+export function planInstructionProblem(plan: { signal_categories?: readonly string[] | null; target?: Record<string, unknown> | null }):
+  { code: "plan_predates_instruction_contract" | "excluded_category_watched" | "excluded_facility_in_scope" | "limit_invalid"; detail: string } | null {
+  const scope = ((plan.target ?? {}) as { scope?: Record<string, unknown> }).scope ?? null;
+  if (!scope || scope.instructions_version !== PLAN_INSTRUCTIONS_VERSION) {
+    return { code: "plan_predates_instruction_contract", detail: "This plan was drafted before explicit instructions were stored with it. Ask LISA for a new draft and approve that one." };
+  }
+  const arr = (v: unknown) => Array.isArray(v) ? v.map(String) : [];
+  const cats = arr(plan.signal_categories);
+  const bad = arr(scope.excluded_categories).filter((c) => cats.includes(c));
+  if (bad.length) return { code: "excluded_category_watched", detail: `The plan watches ${bad.join(", ")}, which the request excluded.` };
+  const fac = arr(scope.excluded_facility_types).filter((f) => arr(scope.facility_types).includes(f));
+  if (fac.length) return { code: "excluded_facility_in_scope", detail: `The plan's facility scope includes ${fac.join(", ")}, which the request excluded.` };
+  for (const k of ["max_searches", "max_source_reads"] as const) {
+    const v = scope[k];
+    if (v != null && !(typeof v === "number" && Number.isInteger(v) && v >= 0)) return { code: "limit_invalid", detail: `${k} is not a valid limit.` };
+  }
+  return null;
 }

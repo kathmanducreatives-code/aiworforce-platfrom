@@ -62,6 +62,7 @@ import { collectContext, type PassInput } from "../_shared/lisa/pipeline.ts";
 import type { JobPostingSource, WatchSubject } from "../_shared/lisa/types.ts";
 import type { SharedBrainContext } from "../_shared/companyBrainContextLoader.ts";
 import { planTargetProblem } from "../_shared/monitorTargetGuard.ts";
+import { planInstructionProblem } from "../_shared/monitoringInstructions.ts";
 // Fixture mode answers from synthetic data: no credit is reserved or charged, and the run is capped.
 const FIXTURE_QUERY_CAP = 30;
 
@@ -372,6 +373,10 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       // A plan whose target contradicts its own exclusions (or is not a company) never runs.
       const problem = planTargetProblem(planRow as { kind: string; target: Record<string, unknown>; constraints?: Record<string, unknown> | null });
       if (problem) return json({ ok: false, error: "plan_target_invalid", reason: problem.code, detail: problem.detail }, 409);
+      // The user's explicit instructions, checked BEFORE any provider call: an older draft (no
+      // instruction stamp) or a scope that contradicts itself never runs.
+      const instr = planInstructionProblem(planRow as { signal_categories?: string[]; target?: Record<string, unknown> });
+      if (instr) return json({ ok: false, error: "plan_instructions_invalid", reason: instr.code, detail: instr.detail }, 409);
       const w = watchFromPlan(plan);
       if (!w.ok) return json({ ok: false, error: "plan_not_collectable", detail: w.reason }, 409);
       const brain = await loadBrain(admin, r.workspace_id, now);

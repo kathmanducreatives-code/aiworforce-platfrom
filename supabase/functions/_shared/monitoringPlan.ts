@@ -19,7 +19,8 @@ import { priceFor } from "./creditPricing.ts";
 import { MAX_SEARCHES_PER_SCAN } from "./signalScanBudget.ts";
 import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap, uniqueTerms } from "./monitorTargetGuard.ts";
 import { windowFromRequest } from "./lisa/window.ts";
-import { categoriesFrom, decideCategories, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
+import { mergeConstraints } from "./workforce/normalizeParts.ts";
+import { categoriesFrom, decideCategories, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
 export { categoriesFrom, SIGNAL_CATEGORIES, type SignalCategory };
 
@@ -43,7 +44,9 @@ export function sourcesFor(categories: readonly SignalCategory[], r: ProviderRea
       return { category, source: "Job postings (shared capability engine)", ready: r.jobs,
         why: r.jobs ? "configured" : "no job-posting provider is configured on this project" };
     }
-    return { category, source: "News, press and company pages (LISA, independently verified)", ready: r.lisa,
+    // Not "independently verified": each signal is labelled by what its sources actually are — a
+    // company's own announcement is never presented as independent corroboration.
+    return { category, source: "News, press and company pages (LISA; each signal states whether it is company-announced or independently corroborated)", ready: r.lisa,
       why: r.lisa ? (r.fixture_mode ? "fixture replay only — not real market evidence" : "configured") : "LISA's evidence provider is not configured on this project" };
   });
 }
@@ -69,15 +72,31 @@ export interface MonitoringPlanDraft {
     mixed_use_requires_manufacturing?: boolean; max_searches?: number | null; max_source_reads?: number | null;
     /** Categories considered and not watched, and why (shown, never silent). */
     left_out?: CategoryDecision["left_out"];
+    /** Round 2 (PLAN_INSTRUCTIONS_VERSION). Absent = drafted before it; run_plan refuses such a draft. */
+    instructions_version?: string;
+    /** The categories the user asked for ("asked"), the Brain's signals ("brain"), or the default. */
+    category_basis?: CategoryDecision["basis"];
+    /** Mixed-use sites: "manufacturing_confirmed" = eligible only when the source states production there. */
+    mixed_use_policy?: "manufacturing_confirmed" | "any";
+    /** Non-category exclusions (geography, company, other) in the user's words. */
+    other_exclusions?: Array<{ kind: string; value: string }>;
+    max_results?: number | null;
+    /** Conditions the user attached, verbatim. */
+    conditions?: string[];
   };
   constraints: { requires_approval: true; provider_calls_before_approval: 0; respects_exclusions: string[];
     /** The request's own exclusions in the user's words (categories, kinds of site). Industry exclusions stay in respects_exclusions. */
     request_exclusions?: string[];
-    evidence_requirements: string[]; execution: string };
+    evidence_requirements: string[];
+    /** Where evidence_requirements came from: the request (plus the baseline), the Company Brain, or the baseline. */
+    evidence_basis?: "request" | "company_brain" | "baseline";
+    execution: string };
 }
 
 /** V2.2 per-scan source-reading bounds (the run enforces them; see lisa/costModel.ts). */
 export const SOURCE_READS_PER_SCAN = 6;
+/** Every signal needs these, whatever else is asked. */
+const BASELINE_EVIDENCE = ["source_url", "event_date"];
 export const MODEL_USD_PER_SCAN = 0.03;
 /** Firecrawl search with news + web sources at 5 results: 2 credits per source (lisa/costModel.ts). */
 const FIRECRAWL_CREDITS_PER_SEARCH = 4;
@@ -154,7 +173,8 @@ export function buildMonitoringPlan(input: {
   // INSTRUCTION PRECEDENCE (monitoringInstructions.ts): an explicit exclusion beats an explicit
   // restriction, which beats what was asked, which beats the Brain's signals and the default. The
   // raw message is never scanned whole: an excluded category's own words must not include it.
-  const instructions = readMonitoringInstructions(input.message);
+  // Structured qualifiers (the understanding's constraints) first; the text reader only narrows.
+  const instructions = mergeInstructions(readMonitoringInstructions(input.message), part.constraints, part.requirements ?? []);
   const ready = (c: SignalCategory) => sourcesFor([c], input.readiness)[0].ready;
   const decision = decideCategories({ message: input.message, requirements: part.requirements ?? [],
     declared: categoriesFrom(input.targeting?.buying_signals ?? []), ready, instructions });
@@ -188,7 +208,13 @@ export function buildMonitoringPlan(input: {
     requires_approval: true as const,
     provider_calls_before_approval: 0 as const,
     respects_exclusions: [...(targeting?.excluded_industries ?? [])] as string[],
-    evidence_requirements: [...(targeting?.evidence_requirements ?? ["source_url", "event_date"])],
+    // The user's evidence fields when stated (plus the baseline every signal needs); otherwise the
+    // Company Brain's; otherwise the baseline. Brain defaults never replace what the user asked for.
+    ...(instructions.evidence_fields.length
+      ? { evidence_requirements: uniqueTerms([...BASELINE_EVIDENCE, ...instructions.evidence_fields]), evidence_basis: "request" as const }
+      : targeting?.evidence_requirements?.length
+        ? { evidence_requirements: [...targeting.evidence_requirements], evidence_basis: "company_brain" as const }
+        : { evidence_requirements: [...BASELINE_EVIDENCE], evidence_basis: "baseline" as const }),
     execution: frequency === "once"
       ? "Nothing runs until an owner, admin or editor approves this plan and presses Run once (a single scan). It never repeats on its own."
       : `Nothing runs until an owner, admin or editor approves this plan. Run once tries it; Activate starts ${frequency} monitoring, and is the only step that does.`,
@@ -208,9 +234,19 @@ export function buildMonitoringPlan(input: {
     ...(instructions.max_searches != null ? { max_searches: searches } : {}),
     ...(instructions.max_source_reads != null ? { max_source_reads: reads } : {}),
     ...(decision.left_out.length ? { left_out: decision.left_out } : {}),
+    instructions_version: PLAN_INSTRUCTIONS_VERSION,
+    category_basis: decision.basis,
+    // A plant-only scope (warehouses/distribution out, or not asked) admits a mixed-use site only when
+    // its source states production there; the word "manufacturing" alone is not that (lisa/extract.ts).
+    ...(asked_facilities.includes("plant") && !asked_facilities.includes("distribution_center")
+      ? { mixed_use_policy: "manufacturing_confirmed" as const, mixed_use_requires_manufacturing: true } : {}),
+    ...(instructions.other_exclusions.length ? { other_exclusions: instructions.other_exclusions } : {}),
+    ...(instructions.max_results != null ? { max_results: instructions.max_results } : {}),
+    ...(instructions.conditions.length ? { conditions: instructions.conditions } : {}),
   };
   if (instructions.exclusion_phrases.length) constraints.request_exclusions = instructions.exclusion_phrases;
-  constraints.respects_exclusions = uniqueTerms([...constraints.respects_exclusions, ...said.excluded]);
+  constraints.respects_exclusions = uniqueTerms([...constraints.respects_exclusions, ...said.excluded,
+    ...instructions.other_exclusions.filter((x) => x.kind === "industry").map((x) => x.value)]);
   const excludedAll = constraints.respects_exclusions;
 
   // A named company only with a real identity, and never an industry (target or excluded).
@@ -254,6 +290,11 @@ const CATEGORY_LABEL: Record<SignalCategory, string> = {
 };
 export const categoryLabel = (c: string) => (CATEGORY_LABEL as Record<string, string>)[c] ?? c.replace(/_/g, " ");
 
+const FACILITY_LABEL: Record<string, string> = {
+  plant: "manufacturing plants", distribution_center: "warehouse / distribution sites", office: "offices",
+  store: "retail stores", r_and_d: "R&D sites",
+};
+
 const LEFT_OUT_REASON: Record<NonNullable<NonNullable<MonitoringPlanDraft["scope"]>["left_out"]>[number]["reason"], string> = {
   excluded_by_user: "you excluded it", not_in_only_list: "you asked for the others only",
   not_grounded_in_request: "not in your request", source_not_configured: "its source is not configured",
@@ -274,9 +315,13 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
     ...(p.kind === "icp" ? [`- Target: ${p.target.label}`] : [`- Company: ${p.target.label}`]),
     ...(p.constraints.request_exclusions?.length ? [`- Excluded by your request: ${p.constraints.request_exclusions.join("; ")}`] : []),
     ...(p.scope?.left_out?.length ? [`- Not watched: ${p.scope.left_out.map((x) => `${categoryLabel(x.category)} (${LEFT_OUT_REASON[x.reason]})`).join(", ")}`] : []),
-    ...(p.scope?.mixed_use_requires_manufacturing ? ["- Mixed-use facilities: only when the source explicitly confirms manufacturing there"] : []),
+    ...(p.scope?.facility_types?.length ? [`- Facilities: ${p.scope.facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}${p.scope.excluded_facility_types?.length ? `; not ${p.scope.excluded_facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}` : ""}`] : []),
+    ...(p.scope?.mixed_use_requires_manufacturing ? ["- Mixed-use facilities: only when the source explicitly confirms manufacturing there; unclear sites stay unresolved"] : []),
+    ...(p.scope?.other_exclusions?.length ? [`- Also excluded: ${p.scope.other_exclusions.map((x) => x.value).join("; ")}`] : []),
+    ...(p.scope?.conditions?.length ? [`- Conditions: ${p.scope.conditions.join("; ")}`] : []),
+    ...(p.scope?.max_searches != null || p.scope?.max_source_reads != null ? [`- Your limits: ${[p.scope.max_searches != null ? `${p.scope.max_searches} searches` : "", p.scope.max_source_reads != null ? `${p.scope.max_source_reads} source reads` : ""].filter(Boolean).join(", ")} per scan`] : []),
     ...(p.constraints.respects_exclusions.length ? [`- Excludes (Company Brain and request industries): ${p.constraints.respects_exclusions.join(", ")}`] : []),
-    `- Evidence required for every signal: ${p.constraints.evidence_requirements.join(", ")}`,
+    `- Evidence required for every signal: ${p.constraints.evidence_requirements.join(", ")}${p.constraints.evidence_basis === "company_brain" ? " (from your Company Brain)" : ""}`,
     "",
     p.frequency === "once"
       ? "Review it on the Signals page: **Approve**, then **Run once** for a single scan (owner, admin or editor). Recurring monitoring is not needed for this plan. Nothing runs before that."
@@ -293,5 +338,8 @@ export function asMonitorRequest(request: RequestV1): RequestV1 {
   const named = refs.some((r) => r.kind === "named");
   return { ...request, objective: "monitor" as RequestV1["objective"],
     parts: [{ ...first, objective: "monitor", subject: { ...first.subject, entity: named ? "company" : "market", references: named ? refs : [] },
-      requirements: request.parts.flatMap((p) => p.requirements ?? []), depends_on: [] }] };
+      requirements: request.parts.flatMap((p) => p.requirements ?? []),
+      // Every LISA part's qualifiers stay with the one scan they now qualify.
+      ...(request.parts.some((p) => p.constraints) ? { constraints: request.parts.reduce<RequestPart["constraints"]>((acc, p) => mergeConstraints(acc, p.constraints), undefined) } : {}),
+      depends_on: [] }] };
 }

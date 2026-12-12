@@ -27,8 +27,13 @@ export interface RoutingTrace {
   request: {
     objective: string;
     parts: Array<{ id: string; objective: string; entity: string; output: string; count: number | null;
-      requirements: string[]; references: Array<{ kind: string; cardinality: string | null }>; filters: string[]; depends_on: string[] }>;
+      requirements: string[]; references: Array<{ kind: string; cardinality: string | null }>; filters: string[]; depends_on: string[];
+      /** The qualifiers' STRUCTURE: exclusion kinds/events, the "only" flag, numeric limits, counts — no user words. */
+      constraints?: { exclusions: string[]; requirements_exclusive: boolean; limits: Record<string, number>; evidence: number; conditions: number } | null }>;
+    execution?: { plan_only: boolean; agent_restriction: string | null } | null;
   } | null;
+  /** Parts normalizeParts folded or merged (ids and why). */
+  part_merges?: Array<{ into: string; from: string; why: string }>;
   addressed: string | null;
   panel_mode: string | null;
   directives: Directives | null;
@@ -49,7 +54,15 @@ export function traceRequest(r: RequestV1): NonNullable<RoutingTrace["request"]>
       references: (p.subject.references ?? []).map((x) => ({ kind: x.kind, cardinality: x.cardinality ?? null })),
       filters: (p.subject.filters ?? []).map((f) => f.field),
       depends_on: p.depends_on ?? [],
+      constraints: p.constraints ? {
+        exclusions: (p.constraints.exclusions ?? []).map((x) => x.event ? `${x.kind}:${x.event}` : x.kind),
+        requirements_exclusive: !!p.constraints.requirements_exclusive,
+        limits: Object.fromEntries(Object.entries(p.constraints.limits ?? {}).filter(([, v]) => typeof v === "number")) as Record<string, number>,
+        evidence: (p.constraints.evidence ?? []).length,
+        conditions: (p.constraints.conditions ?? []).length,
+      } : null,
     })),
+    execution: r.execution ?? null,
   };
 }
 

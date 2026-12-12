@@ -20,7 +20,7 @@ import { watchFromPlan } from "../../../../supabase/functions/_shared/lisa/fixtu
 import { planQueries } from "../../../../supabase/functions/_shared/lisa/collectors.ts";
 import { collectContext, readingCandidates } from "../../../../supabase/functions/_shared/lisa/pipeline.ts";
 import { decideWorkforce } from "../../../../supabase/functions/_shared/workforce/route.ts";
-import { readDirectives } from "../../../../supabase/functions/_shared/workforce/directives.ts";
+import { applyExecution, readDirectives } from "../../../../supabase/functions/_shared/workforce/directives.ts";
 import type { RequestV1 } from "../../../../supabase/functions/_shared/requestV1.ts";
 
 Deno.env.set("LEAD_CREDIT_ENFORCEMENT", "observe");
@@ -219,10 +219,12 @@ Deno.test("Routing: 'LISA-only' keeps only LISA's work; several LISA discovery p
   const mixed = req([part("a", "source", "signal", exp), part("b", "source", "company", { output: { shape: "records", count: null } })]);
   const base = { addressed: null, panelMode: null };
   assertEquals(decideWorkforce(mixed, { ...base, directives: readDirectives("Find them") }).kind, "mission");
-  const lisaOnly = decideWorkforce(mixed, { ...base, directives: readDirectives("LISA-only task") });
+  // The agent restriction is the understanding's structured execution field, never a keyword.
+  const lisaOnly = decideWorkforce(mixed, { ...base, directives: applyExecution(readDirectives("LISA-only task"), { plan_only: false, agent_restriction: "lisa" }) });
   assertEquals(lisaOnly.kind, "lisa_discovery");
-  assertEquals(readDirectives("Only LISA please").only_agent, "lisa");
-  assertEquals(readDirectives("Find companies").only_agent, null);
+  assertEquals(readDirectives("Only LISA please").only_agent, null, "no keyword reading of agent restrictions");
+  assertEquals(applyExecution(readDirectives("x"), { plan_only: true, agent_restriction: null }).plan_only, true);
+  assertEquals(applyExecution({ ...readDirectives("x"), plan_only: true }, { plan_only: false, agent_restriction: null }).plan_only, true, "plan-only only tightens");
   // A genuine mission that also has duplicate LISA discovery parts: one LISA step carrying both parts.
   const dup = req([part("a", "source", "signal", exp), part("b", "source", "signal", exp), part("c", "research", "company",
     { subject: { entity: "company", references: [{ kind: "prior_result", value: "them", cardinality: "all" }], filters: [] }, depends_on: ["a"], output: { shape: "records", count: null } })]);

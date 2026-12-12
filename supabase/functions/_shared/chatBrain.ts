@@ -139,9 +139,17 @@ ASKS — before the parts, list EVERY distinct thing the user asks for, in their
   evaluate_recommend  evaluate, prioritise, rank or recommend opportunities, "the best ones to pursue" (converse or read)
   produce_content     write a post, draft, hooks or angles (compose)
   opinion             advice, strategy, explanation with no work product (converse)
-  instruction         a limit on HOW to proceed - "prepare the mission first", "plan it first", "don't run anything", "do not verify them", "without buying records". An instruction has part_id null and is never a part.
+  instruction         a qualifier, not an objective: a limit on HOW to proceed ("prepare the mission first", "don't run anything", "do not verify them", "without buying records"), or a scope restriction, exclusion, evidence requirement, spending limit, condition or agent restriction on an objective. An instruction is never a part; its part_id is the part it qualifies, or null when it qualifies the whole message.
 Every ask other than an instruction has its own part. Two different kinds of work are never merged into one part.
-SCOPE IS NOT AN ASK. Exclusions ("exclude hiring", "not warehouse-only expansions"), restrictions ("expansion only"), filters (size, geography, industry, "last 90 days"), limits ("maximum 3 searches", "6 source reads", "one-time", "draft only") and conditions ("mixed-use only if manufacturing is confirmed") narrow the ask they belong to: put them in THAT part (filters, recency) or leave them in the user's words - never a separate ask or part. An event kind the user EXCLUDES is never a requirement.
+OBJECTIVES vs QUALIFIERS. Only an independent objective is a part. Everything else the user says QUALIFIES an objective and is stored on the part it qualifies, never as a part of its own:
+- scope (industry, geography, size, time window): that part's filters and recency_days;
+- negative instructions ("exclude", "not", "except", "leave out", "no …"): constraints.exclusions, one per excluded thing, in the user's words. An excluded event kind is kind "event" with that event, and is NEVER also a requirement. An excluded kind of site, industry, region or company is kind facility / industry / geography / company;
+- restrictions ("X only", "just X", "nothing but X"): the requirements are exactly X and constraints.requirements_exclusive is true;
+- evidence the user requires for each result ("with the investment amount and a source link"): constraints.evidence, in their words;
+- spending and volume limits ("at most 3 searches", "read no more than 6 sources", "under $1"): constraints.limits;
+- conditional inclusions ("include mixed-use sites only if manufacturing is confirmed"): constraints.conditions, verbatim;
+- execution and approval ("draft only", "do not run it", "prepare it first") and agent restrictions ("only LISA should handle this"): the top-level execution object (plan_only, agent_restriction). Set agent_restriction only when the user restricts the work to one agent.
+In "asks", every qualifier is kind instruction with the part_id of the part it qualifies. Reading facts out of the announcements a discovery finds (amounts, locations, dates, jobs) is part of that discovery, not a separate objective.
 
 WORK ON WHAT THIS MESSAGE WILL FIND. When one message asks to find companies or events AND to do more with them, the later asks operate on results that do not exist yet:
 - "determine which match our ICP", "check which fit", "qualify them", "verify which are a fit" after a discovery ask is qualify: research on company, depends_on the discovery part. Their fit is not established yet, so it is never read. The rule that rankings and superlatives select from what is already held applies only to data held BEFORE this message, never to what an earlier part of this same message will find.
@@ -173,14 +181,22 @@ const RESPONSE_SCHEMA = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["asks", "parts", "ambiguity", "confidence"],
+    required: ["asks", "parts", "execution", "ambiguity", "confidence"],
     properties: {
+      execution: {
+        type: "object", additionalProperties: false,
+        required: ["plan_only", "agent_restriction"],
+        properties: {
+          plan_only: { type: "boolean" },
+          agent_restriction: { type: ["string", "null"], enum: ["lisa", "atlas", "orion", "lyra", null] },
+        },
+      },
       parts: {
         type: "array",
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["id", "objective", "subject", "requirements", "output", "depends_on"],
+          required: ["id", "objective", "subject", "requirements", "constraints", "output", "depends_on"],
           properties: {
             id: { type: "string" },
             objective: { type: "string", enum: [...REQUEST_OBJECTIVES] },
@@ -252,6 +268,37 @@ const RESPONSE_SCHEMA = {
                     },
                   },
                 },
+              },
+            },
+            constraints: {
+              type: "object", additionalProperties: false,
+              required: ["exclusions", "requirements_exclusive", "evidence", "limits", "conditions"],
+              properties: {
+                exclusions: {
+                  type: "array",
+                  items: {
+                    type: "object", additionalProperties: false,
+                    required: ["kind", "value", "event"],
+                    properties: {
+                      kind: { type: "string", enum: ["event", "facility", "industry", "geography", "company", "other"] },
+                      value: { type: "string" },
+                      event: { type: ["string", "null"], enum: [...SIGNAL_EVENTS, null] },
+                    },
+                  },
+                },
+                requirements_exclusive: { type: "boolean" },
+                evidence: strList,
+                limits: {
+                  type: "object", additionalProperties: false,
+                  required: ["max_searches", "max_source_reads", "max_results", "max_spend_usd"],
+                  properties: {
+                    max_searches: { type: ["number", "null"] },
+                    max_source_reads: { type: ["number", "null"] },
+                    max_results: { type: ["number", "null"] },
+                    max_spend_usd: { type: ["number", "null"] },
+                  },
+                },
+                conditions: strList,
               },
             },
             output: {

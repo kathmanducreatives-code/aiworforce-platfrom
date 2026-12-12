@@ -9,7 +9,8 @@ import { CalendarClock, CheckCircle2, CircleSlash, Pause, Play, PlugZap, Radar, 
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { useMonitoringPlans, MonitoringPlanRow, PlanDecision } from '@/hooks/useMonitoringPlans';
-import { categoryLabel } from '@/lib/monitoringPlanView';
+import { categoryLabel, planInstructionLines } from '@/lib/monitoringPlanView';
+import { planInstructionProblem } from '../../../../supabase/functions/_shared/monitoringInstructions';
 import { planTargetProblem, uniqueTerms } from '../../../../supabase/functions/_shared/monitorTargetGuard';
 import { planScheduleLine, providerLine, runOutcomeText, scanCostLine, type ProviderStatus } from '@/lib/lisaRealView';
 
@@ -29,6 +30,7 @@ const RUN_ERRORS: Record<string, string> = {
   plan_not_approved: 'Approve the plan first. Nothing ran.',
   plan_not_collectable: 'LISA cannot collect these categories yet. Nothing ran.',
   lisa_role_forbidden: 'Only an owner, admin or editor can run a plan.',
+  plan_instructions_invalid: 'This plan does not carry your explicit instructions (it was drafted before they were stored, or its scope contradicts them). Nothing ran. Reject it and ask LISA for a new draft.',
   plan_target_invalid: 'This plan targets something your Company Brain excludes (or no identifiable company). Nothing ran. Reject it and ask LISA again.',
   lisa_emergency_stop: 'The emergency stop is on. Nothing ran and nothing was charged.',
   cost_cap: 'This run would exceed the per-run cost cap (or a provider price is unknown). Nothing ran and nothing was charged.',
@@ -121,7 +123,12 @@ export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHe
         const fixture = usage?.fixture_mode === true || (p.sources ?? []).some((x) => /fixture/i.test(String(x)));
         // The same check the database and lisa-monitor apply: a target that contradicts its own
         // exclusions (or is not a company) is never approved or run.
-        const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> });
+        // …and the instruction check lisa-monitor run_plan applies before any provider call: a draft
+        // saved before explicit instructions were stored with it (or a self-contradicting scope) is
+        // never approved or run — it is re-drafted.
+        const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> })
+          ?? (p.status === 'draft' || p.status === 'approved' ? planInstructionProblem(p as unknown as { signal_categories: string[]; target: Record<string, unknown> }) : null);
+        const instructionLines = planInstructionLines(p as unknown as { target: unknown; constraints: Record<string, unknown> | null });
         const recurring = p.frequency !== 'once';
         // Older plans may hold the same exclusion twice in different case; show each once (no data rewrite).
         const excluded = uniqueTerms(((p.constraints?.respects_exclusions as string[] | undefined) ?? []));
@@ -139,6 +146,11 @@ export default function MonitoringPlansPanel({ workspaceId, monitoring, accentHe
                 : usage?.max_credits_per_scan != null ? ` · up to ${usage.max_credits_per_scan} credits per scan${recurring ? `, ${usage.max_credits_per_week ?? '?'} per week` : ''}` : ''}
             </p>
             {excluded.length > 0 && <p className="mt-0.5 text-[11.5px] text-muted-foreground">Excludes: {excluded.join(', ')}</p>}
+            {instructionLines.length > 0 && (
+              <ul className="mt-0.5 space-y-0.5 text-[11.5px] text-muted-foreground" data-testid="plan-instructions">
+                {instructionLines.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            )}
             {(() => { const line = planScheduleLine(p, status ? !!status.schedule_enabled : null); return line ? <p className="mt-0.5 text-[11.5px] text-muted-foreground" data-testid="plan-schedule">{line}</p> : null; })()}
             {problem && (
               <p className="mt-1.5 rounded-md border border-amber-500/30 bg-amber-500/[0.07] px-2 py-1 text-[12px] text-amber-200" role="alert" data-testid="plan-problem">

@@ -35,7 +35,8 @@ const RUN_ONCE = /\brun\s+(?:this|that|my|the)\s+(?:approved\s+)?(?:scan|plan|mo
 const STOP = /\b(?:stop|pause|halt|cancel|turn off|disable)\s+(?:the\s+|my\s+|this\s+|that\s+)?(?:\w+\s+){0,2}(?:monitoring|monitor|scan|watch|plan)\b/i;
 const RESUME = /\b(?:resume|continue|pick up|carry on with|finish)\s+(?:the\s+|my\s+|our\s+)?(?:previous\s+|last\s+|earlier\s+)?(?:incomplete\s+|unfinished\s+|blocked\s+)?(?:mission|workflow|plan|work)\b/i;
 
-const ONLY_AGENT = /\b(lisa|atlas|orion|lyra)[\s-]+only\b|\b(?:only|just|solely)\s+(?:use\s+|ask\s+|involve\s+)?(lisa|atlas|orion|lyra)\b|\b(lisa|atlas|orion|lyra)\s+alone\b/i;
+// An agent restriction ("LISA only", "use just ATLAS", "nobody but LISA") is read by the structured understanding
+// (RequestV1.execution.agent_restriction) and applied with applyExecution — never by a keyword pattern here.
 
 export function readDirectives(message: string): Directives {
   const m = String(message ?? "");
@@ -46,6 +47,12 @@ export function readDirectives(message: string): Directives {
     no_verify: NO_VERIFY.test(m),
     no_purchase: NO_PURCHASE.test(m),
     control,
-    only_agent: ((() => { const m2 = m.match(ONLY_AGENT); return m2 ? (m2[1] ?? m2[2] ?? m2[3]).toLowerCase() : null; })() as OnlyAgent | null),
+    only_agent: null,
   };
+}
+
+/** The understanding's execution instructions applied to the directives. Plan-only only ever tightens. */
+export function applyExecution(d: Directives, execution: { plan_only: boolean; agent_restriction: OnlyAgent | null } | null | undefined): Directives {
+  if (!execution) return d;
+  return { ...d, plan_only: d.plan_only || !!execution.plan_only, only_agent: execution.agent_restriction ?? d.only_agent ?? null };
 }

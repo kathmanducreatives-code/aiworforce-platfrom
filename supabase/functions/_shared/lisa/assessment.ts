@@ -93,6 +93,8 @@ export interface AssessInput {
   facts: EventFactsV1 | null;
   /** Facility class from extraction (plant, distribution_center, office…) when no fact says otherwise. */
   facility: string | null;
+  /** lisa/extract.ts facilityUse: is production at the site stated? Absent on older observations. */
+  facility_use?: string | null;
   timing: Timing;
   target: { size: { min: number | null; max: number | null } | null; geographies: string[]; facility_types: string[] | null;
     excluded_facility_types?: string[] | null };
@@ -143,10 +145,20 @@ export function assess(i: AssessInput): AssessmentV1 {
     else gaps.push("facility geography not matched to your target regions");
   } else gaps.push("facility country not established by the source");
   const eventType = firstFact(f, "event_type");
-  const isDistribution = eventType ? eventType.value === "distribution_or_warehouse" : i.facility === "distribution_center";
-  if (isDistribution && ((i.target.facility_types?.length && !i.target.facility_types.includes("distribution_center"))
-    || i.target.excluded_facility_types?.includes("distribution_center"))) {
+  // Mixed-use: eligible for a manufacturing scope only when production at the site is explicitly
+  // supported; otherwise unresolved until a source establishes it (never assumed from the word
+  // "manufacturing").
+  const mixedConfirmed = i.facility_use === "mixed_confirmed";
+  const wantsOnlyPlants = (!!i.target.facility_types?.length && !i.target.facility_types.includes("distribution_center"))
+    || !!i.target.excluded_facility_types?.includes("distribution_center");
+  const isDistribution = !mixedConfirmed && (eventType ? eventType.value === "distribution_or_warehouse"
+    : i.facility === "distribution_center" && i.facility_use !== "unresolved");
+  if (isDistribution && wantsOnlyPlants) {
     mismatches.push("a warehouse/distribution site, not the manufacturing expansion requested");
+  } else if (wantsOnlyPlants && mixedConfirmed) {
+    confirmed.push("mixed-use site; the source states production there");
+  } else if (wantsOnlyPlants && (i.facility === "distribution_center" || i.facility === "plant") && i.facility_use === "unresolved") {
+    gaps.push("mixed-use or unclear site: manufacturing there is not established by the source");
   }
   if (firstFact(f, "industry")) confirmed.push(`industry stated: ${firstFact(f, "industry")!.value}`);
   else gaps.push("company industry not confirmed by the source");

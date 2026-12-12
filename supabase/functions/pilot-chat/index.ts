@@ -67,7 +67,8 @@ import { isLeadMissionV1 } from "../_shared/leadMission.ts";
 import { decideWorkforce, fallbackDecision, referenceOrigin, type ReferenceOrigin, type WorkforceDecision } from "../_shared/workforce/route.ts";
 import { resolveLeadReference } from "../_shared/workforce/leadReferences.ts";
 import { ROUTING_TRACE_VERSION, surfaceFor, traceDecision, traceFlags, traceRequest, type RoutingTrace } from "../_shared/workforce/routingTrace.ts";
-import { readDirectives } from "../_shared/workforce/directives.ts";
+import { applyExecution, readDirectives } from "../_shared/workforce/directives.ts";
+import { normalizeParts } from "../_shared/workforce/normalizeParts.ts";
 import { createMission, deriveMission, renderMission, WORKFORCE_MISSION_VERSION, type WorkforceMission } from "../_shared/workforce/mission.ts";
 import { loadMissionFacts } from "../_shared/workforce/missionFacts.ts";
 import { assessRequestFeasibility } from "../_shared/requestFeasibility.ts";
@@ -2429,7 +2430,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     const addressed = (!actionSource && !isPreConfirmed) ? addressedAgent(requestedAgent, message) : null;
     const panelMode = actionSource === "signals_lisa"
       ? parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode) : null;
-    const directives = readDirectives(message);
+    let directives = readDirectives(message);
     const routeCtx = { addressed, panelMode, directives };
     let workforce: WorkforceDecision | null = null;
     const routeMeta = (agent: string, extra: Record<string, unknown> = {}) => ({
@@ -2661,6 +2662,16 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       onModelCall: fail.modelCalls?.sink,
     });
 
+    // One task per independent objective: qualifier fragments fold into the part they qualify and
+    // equivalent event discoveries become one scan (normalizeParts). Execution instructions the
+    // understanding read (plan only, an agent restriction) join the directives.
+    let partMerges: ReturnType<typeof normalizeParts>["merges"] = [];
+    if (understood.ok) {
+      const norm = normalizeParts(understood.request, understood.completeness?.asks ?? null);
+      understood.request = norm.request; partMerges = norm.merges;
+      directives = applyExecution(directives, understood.request.execution);
+      routeCtx.directives = directives;
+    }
     // Approval-bound and agent-addressed turns only: an ordinary unaddressed message keeps the router.
     const consider = !actionSource || actionSource === "signals_lisa";
     if (consider && !isPreConfirmed) {
@@ -2677,6 +2688,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         completeness: understood.ok && understood.completeness ? { checked: understood.completeness.checked, asks: understood.completeness.asks.map((a) => a.kind),
           repair_sent: understood.completeness.repair_sent, repair_result: understood.completeness.repair_result, remaining: understood.completeness.remaining.length } : null },
       request: understood.ok ? traceRequest(understood.request) : null,
+      part_merges: partMerges,
       addressed: addressed ?? null, panel_mode: panelMode ?? null, directives,
       workforce: traceDecision(workforce),
       router: null,

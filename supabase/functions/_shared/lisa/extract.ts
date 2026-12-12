@@ -118,6 +118,34 @@ function facilityClass(text: string): string {
   if (/\bstore\b/.test(t)) return "store";
   return "site";
 }
+// ── WHAT THE SITE IS USED FOR (2026-12-12) ──────────────────────────────────────────────────────
+// `facility` (above) is the site's CLASS and is part of the event's identity (instance keys,
+// canonical merging): it is never changed here. `facility_use` is a separate judgement used only for
+// scope: is manufacturing at this site actually stated?
+//   manufacturing    production activity stated, no warehouse/distribution use
+//   distribution     warehouse / distribution / fulfilment use, no production activity stated
+//   mixed_confirmed  both stated: production activity is explicitly supported at the site
+//   unresolved       neither is established (or "mixed-use" with no production activity stated)
+// The word "manufacturing" alone ("a manufacturing company opens a warehouse") is NOT production
+// activity: it must be an activity or a production asset at the site.
+const PRODUCTION_ACTIVITY = /\b(?:manufacturing (?:operations?|capacity|lines?|plant|facility|floor|space|cell)|production (?:lines?|capacity|operations?|plant|facility|floor|space|of)|assembly (?:lines?|operations?|plant)|factory|factories|will (?:also )?(?:manufacture|produce|assemble|fabricate)|to (?:manufacture|produce|assemble|fabricate)|(?:manufactures|produces|assembles|fabricates) (?:its|the|our|their)?\s*\w+ (?:there|on[- ]site|at the (?:site|facility|plant))|convert\w*[^.]{0,60}\b(?:manufacturing|production))\b/i;
+const DISTRIBUTION_USE = /\b(?:warehous\w*|distribution (?:center|centre|hub|space|operations?|facility)|fulfil?l?ment (?:center|centre|operations?)|logistics (?:hub|center|centre|operations?)|cross[- ]dock\w*)\b/i;
+const MIXED_USE = /\bmixed[\s-]?use\b/i;
+export type FacilityUse = "manufacturing" | "distribution" | "mixed_confirmed" | "unresolved";
+export function facilityUse(texts: readonly string[], facility: string): FacilityUse {
+  const t = texts.join(" ");
+  const prod = PRODUCTION_ACTIVITY.test(t) || facility === "plant";
+  const dist = DISTRIBUTION_USE.test(t);
+  if (prod && (dist || MIXED_USE.test(t))) {
+    // A plant classed only by the word "manufacturing" next to a warehouse is not confirmed production.
+    return PRODUCTION_ACTIVITY.test(t) ? "mixed_confirmed" : "unresolved";
+  }
+  if (prod) return "manufacturing";
+  if (MIXED_USE.test(t)) return "unresolved";
+  if (dist) return "distribution";
+  return "unresolved";
+}
+
 function stageOf(text: string): "completed" | "under_construction" | "announced" {
   if (STAGE_COMPLETED.test(text)) return "completed";
   if (STAGE_BUILDING.test(text)) return "under_construction";
@@ -350,7 +378,7 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const invCcy = inv ? currencyOf(inv[1]) : null;
     const invM = inv ? Number(inv[2]) * (/^b/i.test(inv[3]) ? 1000 : 1) : null;
     out.observations.push({ ...base, title: title || s.slice(0, 140), description: description || s,
-      attributes: { facility, facility_phrase: entrySent ? "market" : (s.match(FACILITY)?.[1] ?? "site").toLowerCase(), expansion_kind: kind,
+      attributes: { facility, facility_use: entrySent ? "unresolved" : facilityUse(sents, facility), facility_phrase: entrySent ? "market" : (s.match(FACILITY)?.[1] ?? "site").toLowerCase(), expansion_kind: kind,
         // Stage from every sentence about the facility: a headline "opens" + body "opened … this week" is completed.
         stage: stageOf(sents.filter((x) => FACILITY.test(x) || MARKET_ENTRY.test(x)).join(" ")), location: place,
         investment_m: invM, investment_currency: invCcy, investment_usd_m: invCcy === "USD" ? invM : null },

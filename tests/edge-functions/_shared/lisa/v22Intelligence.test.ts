@@ -309,7 +309,9 @@ Deno.test("V2.2 plan · the requested window and facility scope are stored and r
     targeting: { industries: ["Manufacturing"], locations: ["United States"], excluded_industries: [], company_size: { min: 50, max: 1000 } } as never,
     readiness: { lisa: true, jobs: false, fixture_mode: false, source_reading: true } });
   assert(draft.ok);
-  assertEquals(draft.plan.scope, { window_days: 90, facility_types: ["plant"] });
+  // A plant-only scope admits a mixed-use site only when its source states production there.
+  assertEquals(draft.plan.scope, { window_days: 90, facility_types: ["plant"], instructions_version: "lisa-instructions-2", category_basis: "asked",
+    mixed_use_policy: "manufacturing_confirmed", mixed_use_requires_manufacturing: true });
   const u = draft.plan.estimated_usage;
   assertEquals([u.max_source_reads_per_scan, u.max_model_usd_per_scan], [6, 0.03]);
   assertEquals(u.max_credits_per_scan, u.max_searches_per_scan + 6, "platform credits: searches + reads");

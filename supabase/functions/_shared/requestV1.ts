@@ -293,6 +293,39 @@ export interface RequestOutput {
 }
 
 /**
+ * WHAT QUALIFIES ONE ASK (2026-12-12). A user's instruction is either its own objective (a part) or a
+ * qualifier of one: a scope restriction, a negative instruction, an evidence requirement, a spending
+ * limit or a condition. Qualifiers belong to the part they narrow. Before this existed, a negative
+ * ("exclude hiring") had nowhere to go: requirements are positive only, so it was dropped, or read
+ * back out of the raw message by keyword, where an exclusion's own words became an inclusion.
+ * Every field only NARROWS the part; absent = nothing stated.
+ */
+export interface RequestExclusion {
+  /** What kind of thing is excluded. `event` carries `event`; the rest keep the user's words. */
+  kind: "event" | "facility" | "industry" | "geography" | "company" | "other";
+  /** The user's own words for it ("warehouse-only expansions", "technology adoption"). */
+  value: string;
+  /** For kind "event": the excluded event kind. */
+  event?: SignalEvent | null;
+}
+export interface RequestLimits {
+  max_searches?: number | null;
+  max_source_reads?: number | null;
+  max_results?: number | null;
+  max_spend_usd?: number | null;
+}
+export interface RequestConstraints {
+  exclusions?: RequestExclusion[];
+  /** "expansion only": the part's requirements are the WHOLE list; nothing may be added to them. */
+  requirements_exclusive?: boolean;
+  /** Evidence the user requires for each result, in their words ("investment amount", "source link"). */
+  evidence?: string[];
+  limits?: RequestLimits;
+  /** Conditional inclusions, verbatim ("mixed-use sites only if manufacturing is confirmed"). */
+  conditions?: string[];
+}
+
+/**
  * ONE SELF-CONTAINED ASK.
  *
  * A message may carry several — "find recently funded agencies and give me 3
@@ -310,6 +343,8 @@ export interface RequestPart {
     filters?: RequestFilter[];
   };
   requirements?: RequestRequirement[];
+  /** Qualifiers of THIS ask (exclusions, restriction, evidence, limits, conditions). Optional. */
+  constraints?: RequestConstraints;
   output: RequestOutput;
   /** Part ids that must complete first. Empty or absent means independent. */
   depends_on?: string[];
@@ -357,6 +392,11 @@ export interface RequestV1 {
   parts: RequestPart[];
   ambiguity: RequestAmbiguity[];
   authority: SpendAuthority;
+  /**
+   * Execution, approval and agent instructions stated for the WHOLE message ("draft only, do not run",
+   * "only LISA should work on this"). They only narrow; absent = nothing stated.
+   */
+  execution?: { plan_only: boolean; agent_restriction: "lisa" | "atlas" | "orion" | "lyra" | null };
   /** Which authority set each field. Reused lattice — see the header. */
   provenance: Record<string, FieldProvenance>;
   confidence: number;

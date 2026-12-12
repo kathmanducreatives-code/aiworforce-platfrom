@@ -2,6 +2,7 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handleLisa, parseLisaRequest, permissionFor, type AdminClient } from "../../supabase/functions/lisa-monitor/handler.ts";
 import { fixtureSource } from "../../supabase/functions/_shared/lisa/providers.ts";
+import { PLAN_INSTRUCTIONS_VERSION } from "../../supabase/functions/_shared/monitoringInstructions.ts";
 
 const WS = "11111111-1111-4111-8111-111111111111";
 type Row = Record<string, unknown>;
@@ -139,8 +140,10 @@ Deno.test("request parsing: scan_now needs an idempotency request_id; permission
 });
 
 // ── Signals recovery: plan execution, fixture mode, provider refusal ─────────────────────────
+// Plans drafted with the instruction contract carry its stamp (run_plan refuses unstamped drafts).
+const STAMP = { window_days: null, facility_types: null, instructions_version: PLAN_INSTRUCTIONS_VERSION };
 const PLAN = (status: string) => ({ id: "33333333-3333-4333-8333-333333333333", workspace_id: WS, kind: "icp", status, title: "US manufacturing expansion",
-  target: { industries: ["Manufacturing", "Distribution"], locations: ["United States"] }, signal_categories: ["expansion", "hiring"] });
+  target: { industries: ["Manufacturing", "Distribution"], locations: ["United States"], scope: STAMP }, signal_categories: ["expansion", "hiring"] });
 function noSource(x: ReturnType<typeof deps>) { const d = { ...x.d } as Record<string, unknown>; delete d.source; return d as typeof x.d; }
 
 Deno.test("no provider and no fixture mode: scan_now and run_plan answer provider_not_configured — nothing reserved", async () => {
@@ -207,7 +210,7 @@ Deno.test("run_plan refuses an APPROVED plan whose target is one of its own excl
 
 // ── Real-world engine (2026-12-01): emergency stop, status, cost caps, explicit jobs provider ──
 const ICP_PLAN = { id: "33333333-3333-4333-8333-333333333333", workspace_id: WS, kind: "icp", status: "approved", title: "US Manufacturing",
-  target: { industries: ["Manufacturing"], locations: ["United States"] }, signal_categories: ["expansion", "hiring"], constraints: {} };
+  target: { industries: ["Manufacturing"], locations: ["United States"], scope: STAMP }, signal_categories: ["expansion", "hiring"], constraints: {} };
 
 Deno.test("emergency stop: scan_now, run_plan and tick are refused before any claim, credit or query; reads still answer", async () => {
   const x = deps({ ...ON, LISA_EMERGENCY_STOP: "true" }, { u1: "owner" }, "u1", { monitoring_plans: [ICP_PLAN] });
@@ -276,4 +279,24 @@ Deno.test("separate authorization: the shared FIRECRAWL_API_KEY never makes LISA
   assertEquals(r2.error, "provider_not_configured");
   assert(String(r2.detail).includes("LISA_PROVIDER_WORKSPACES"));
   assertEquals([...shared.x.a.rpcs, ...unlisted.x.a.rpcs].filter((r) => r.fn === "lisa_claim_scan_run" || r.fn === "credits_reserve").length, 0);
+});
+
+// ── LISA P0 round 2: a plan's explicit instructions are checked before any provider call ────────
+Deno.test("run_plan refuses an approved plan drafted before the instruction contract, or one whose scope contradicts itself — nothing claimed, charged or sent", async () => {
+  const env = { ...ON, LISA_FIXTURE_MODE: "true", LISA_FIXTURE_WORKSPACES: WS };
+  const cases: Array<[string, Record<string, unknown>, string]> = [
+    ["unstamped (the P0 drafts)", { ...ICP_PLAN, target: { industries: ["Manufacturing"], locations: ["United States"], scope: { window_days: null, facility_types: ["plant", "distribution_center"] } },
+      signal_categories: ["expansion", "hiring", "technology"] }, "plan_predates_instruction_contract"],
+    ["no scope at all", { ...ICP_PLAN, target: { industries: ["Manufacturing"], locations: ["United States"] } }, "plan_predates_instruction_contract"],
+    ["watches an excluded category", { ...ICP_PLAN, target: { ...ICP_PLAN.target, scope: { ...STAMP, excluded_categories: ["hiring"] } } }, "excluded_category_watched"],
+    ["excluded facility in scope", { ...ICP_PLAN, signal_categories: ["expansion"], target: { ...ICP_PLAN.target, scope: { ...STAMP, facility_types: ["plant", "distribution_center"], excluded_facility_types: ["distribution_center"] } } }, "excluded_facility_in_scope"],
+  ];
+  for (const [name, plan, code] of cases) {
+    const x = deps(env, { u1: "owner" }, "u1", { monitoring_plans: [plan] });
+    const res = await handleLisa(req({ action: "run_plan", workspace_id: WS, plan_id: ICP_PLAN.id, request_id: "req-00000009" }), noSource(x));
+    const body = await res.json();
+    assertEquals([res.status, body.error, body.reason], [409, "plan_instructions_invalid", code], name);
+    assertEquals(x.a.rpcs.filter((r) => r.fn === "lisa_claim_scan_run" || r.fn === "credits_reserve").length, 0, name);
+    assertEquals(x.sent.length, 0, name);
+  }
 });

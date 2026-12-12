@@ -235,6 +235,7 @@ export function buildSignals(
     const covered = (g.origin_keys ?? []).filter((k) => k !== key && !k.includes("|unresolved-"));
     if (covered.length) s.supersedes_keys = covered;
     s.assessment = assess({ company: s.company_name, verification, facts, facility: typeof first.attributes.facility === "string" ? first.attributes.facility : null,
+      facility_use: typeof first.attributes.facility_use === "string" ? first.attributes.facility_use : null,
       timing, target: { size: target.size, geographies: target.geographies, facility_types: target.facility_types,
         excluded_facility_types: target.excluded_facility_types ?? null } });
     // An old (or unconfirmed) announcement is not evidence that work is underway NOW: say what is known.
@@ -247,13 +248,28 @@ export function buildSignals(
   return { signals, dropped };
 }
 
+/**
+ * Is an expansion's site within the requested facility scope? The CLASS (`facility`) decides, except
+ * that a site whose production use is explicitly supported (`facility_use` mixed_confirmed) is
+ * eligible for a manufacturing scope even when it also warehouses, and an unresolved mixed-use site is
+ * kept for reading (its source may confirm or rule out production) — the assessment marks it.
+ */
+export function facilityInScope(o: Pick<Observation, "category" | "attributes">, target: Pick<PassTarget, "facility_types" | "excluded_facility_types">): boolean {
+  if (o.category !== "expansion") return true;
+  const facility = typeof o.attributes.facility === "string" ? o.attributes.facility : null;
+  if (!facility || facility === "site") return true;
+  const use = typeof o.attributes.facility_use === "string" ? o.attributes.facility_use : null;
+  const wantsPlants = !target.facility_types || target.facility_types.includes("plant");
+  if (wantsPlants && (use === "mixed_confirmed" || use === "manufacturing")) return true;
+  if (facility === "distribution_center" && wantsPlants && use === "unresolved" && target.facility_types?.includes("plant")) return true;
+  return !((target.facility_types && !target.facility_types.includes(facility)) || !!target.excluded_facility_types?.includes(facility));
+}
+
 /** Reading candidates for the bounded source-reading stage (same grouping as buildSignals). PURE. */
 export function readingCandidates(subject: WatchSubject, observations: Observation[], target: PassTarget, now: Date): ReadingCandidate[] {
   return groupObservations(subject, observations, now.toISOString()).map((g) => {
     const o = g.obs[0];
-    const facility = typeof o.attributes.facility === "string" ? o.attributes.facility : null;
-    const in_scope = !(o.category === "expansion" && facility && facility !== "site"
-      && ((target.facility_types && !target.facility_types.includes(facility)) || !!target.excluded_facility_types?.includes(facility)));
+    const in_scope = facilityInScope(o, target);
     const dated = g.obs.find((x) => x.event_date && x.date_precision !== "approximate");
     const maybe_old = !!(target.window && dated && timingFor({ window: target.window, date: dated.event_date, precision: dated.date_precision ?? "day", source: "snippet" }).status === "before_window");
     return { key: g.key, obs: g.obs, in_scope, unresolved: !identityResolved(g), maybe_old };

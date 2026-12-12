@@ -145,6 +145,9 @@ export function classifyPart(part: RequestPart, ctx: RouteContext, priorDiscover
     }
     case "research": {
       if (e === "market" || isEngagement(part)) return null;
+      // Reading facts out of the events a discovery in this message finds is LISA's work on those
+      // events — never company research (normalizeParts usually folds it into the discovery).
+      if (e === "signal" && priorDiscovery) return { agent: "lisa", capability: "signal_analysis", servedBy: "turn" };
       const origin = referenceOrigin(part);
       if (origin === "signals") return { agent: "atlas", capability: "company_research_planning", servedBy: "turn" };
       const savedSet = (part.subject.references ?? []).some((r) => r.kind === "saved_set");

@@ -34,6 +34,7 @@ import {
   type RequestV1, type RequestPart, type RequestObjective, type RequestEntity,
   type RequestFilter, type RequestRequirement, type RequestAmbiguity,
   type RequestOutput, type RequestReference,
+  type RequestConstraints, type RequestExclusion, type RequestLimits,
 } from "./requestV1.ts";
 import { isSignalEvent, SIGNAL_SUBJECTS } from "./missionSignalDescriptor.ts";
 
@@ -154,6 +155,49 @@ function readRequirements(
   return out;
 }
 
+const EXCLUSION_KINDS = new Set(["event", "facility", "industry", "geography", "company", "other"]);
+const AGENTS = new Set(["lisa", "atlas", "orion", "lyra"]);
+const limit = (v: unknown): number | null => { const n = numOrNull(v); return n !== null && n >= 0 && n <= 10_000 ? n : null; };
+
+/**
+ * The qualifiers of one ask. Absent or malformed → nothing stated (a qualifier only narrows, so
+ * dropping a malformed one can never widen what is done; the deterministic reader of the user's own
+ * limits — monitoringInstructions.ts — still applies on the LISA path).
+ */
+function readConstraints(v: unknown, repairs: string[]): RequestConstraints | undefined {
+  const c = rec(v);
+  if (!c) return undefined;
+  const exclusions: RequestExclusion[] = [];
+  for (const raw of arr(c.exclusions)) {
+    const x = rec(raw);
+    const kind = str(x?.kind), value = str(x?.value), event = str(x?.event);
+    if (!x || !EXCLUSION_KINDS.has(kind) || !value) { repairs.push("dropped_malformed_exclusion"); continue; }
+    if (kind === "event" && !isSignalEvent(event)) { exclusions.push({ kind: "other", value }); repairs.push("exclusion_event_unknown_kept_as_other"); continue; }
+    exclusions.push({ kind: kind as RequestExclusion["kind"], value, ...(kind === "event" ? { event: event as RequestExclusion["event"] } : {}) });
+  }
+  const l = rec(c.limits);
+  const limits: RequestLimits = { max_searches: limit(l?.max_searches), max_source_reads: limit(l?.max_source_reads),
+    max_results: limit(l?.max_results), max_spend_usd: limit(l?.max_spend_usd) };
+  const out: RequestConstraints = {
+    ...(exclusions.length ? { exclusions } : {}),
+    ...(c.requirements_exclusive === true ? { requirements_exclusive: true } : {}),
+    ...(arr(c.evidence).map(str).filter(Boolean).length ? { evidence: arr(c.evidence).map(str).filter(Boolean).slice(0, 20) } : {}),
+    ...(Object.values(limits).some((x) => x !== null) ? { limits } : {}),
+    ...(arr(c.conditions).map(str).filter(Boolean).length ? { conditions: arr(c.conditions).map(str).filter(Boolean).slice(0, 10) } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Message-level execution instructions; only ever narrowing. */
+function readExecution(v: unknown): RequestV1["execution"] | undefined {
+  const e = rec(v);
+  if (!e) return undefined;
+  const agent = str(e.agent_restriction).toLowerCase();
+  const plan_only = e.plan_only === true;
+  const agent_restriction = AGENTS.has(agent) ? agent as NonNullable<RequestV1["execution"]>["agent_restriction"] : null;
+  return plan_only || agent_restriction ? { plan_only, agent_restriction } : undefined;
+}
+
 function readOutput(
   v: unknown, violations: ParseViolation[],
 ): RequestOutput | null {
@@ -204,6 +248,7 @@ function readPart(
       filters: readFilters(subj?.filters, repairs),
     },
     requirements: readRequirements(p.requirements, violations, repairs),
+    ...(() => { const c = readConstraints(p.constraints, repairs); return c ? { constraints: c } : {}; })(),
     output,
     depends_on: arr(p.depends_on).map(str).filter(Boolean),
   };
@@ -342,6 +387,7 @@ export function parseRequestStrict(raw: unknown, utterance: string): ParsedReque
       // policy and the user's confirmation; a model that returned
       // `may_spend: true` must not thereby be allowed to spend.
       authority: { may_spend: false, max_cost_units: null, requires_confirmation: true },
+      ...(() => { const e = readExecution(o.execution); return e ? { execution: e } : {}; })(),
       provenance: {},
       confidence: conf === null ? 0.5 : Math.max(0, Math.min(1, conf)),
     },
