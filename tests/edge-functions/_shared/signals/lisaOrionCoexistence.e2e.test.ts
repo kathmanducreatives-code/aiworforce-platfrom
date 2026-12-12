@@ -84,7 +84,7 @@ async function withOrion<T>(f: () => Promise<T>): Promise<T> {
   const before = Object.fromEntries(keys.map((k) => [k, Deno.env.get(k)]));
   for (const [k, v] of Object.entries(ORION_ON)) Deno.env.set(k, v);
   Deno.env.delete("AGENTORY_DELEGATION_ENABLED");
-  try { return await f(); } finally { for (const [k, v] of Object.entries(before)) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v); }
+  try { return await f(); } finally { for (const [k, v] of Object.entries(before)) { if (v === undefined) Deno.env.delete(k); else Deno.env.set(k, v); } }
 }
 const turnO = (prompt: string, model: unknown, agent: string | null = null) => withOrion(() => turn(prompt, model, agent));
 
