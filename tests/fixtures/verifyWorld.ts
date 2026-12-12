@@ -45,17 +45,18 @@ const COS: Co[] = [
   { slug: null, name: "No Link Co", site: "nolink.example", industry: "Manufacturing", page: "No Link.", value: "unknown" },
 ];
 
-const record = (c: Co) => ({ id: `li-${c.slug}`, name: c.name, linkedinUrl: `https://www.linkedin.com/company/${c.slug}`, website: `https://${c.recordSite ?? c.site}`, description: null,
+type CompanyRecord = Record<string, unknown>;
+const record = (c: Co): CompanyRecord => ({ id: `li-${c.slug}`, name: c.name, linkedinUrl: `https://www.linkedin.com/company/${c.slug}`, website: `https://${c.recordSite ?? c.site}`, description: null,
   employeeCount: 85, employeeCountRange: { start: 51, end: 200 }, industries: [{ name: c.industry }],
   locations: [{ headquarter: true, city: "Austin", country: "US", parsed: { text: "Austin, United States", countryFull: "United States" } }], companyType: "Privately Held" });
 
-function fakeApify(o: { failPages?: boolean } = {}) {
+function fakeApify(o: { failPages?: boolean; recordOverrides?: Record<string, CompanyRecord> } = {}) {
   const calls: { actor: string; key: string; urls: string[] }[] = [];
   const invoke: ActorInvoker = (actor, input, opts) => {
     if (actor === "apify_linkedin_company_details") {
       const urls = input.companies as string[];
       calls.push({ actor, key: opts.idempotencyKey, urls });
-      return Promise.resolve({ items: urls.map((u) => record(COS.find((c) => u.endsWith(`/${c.slug}`))!)), runId: "run-rec" });
+      return Promise.resolve({ items: urls.map((u) => { const c = COS.find((x) => u.endsWith(`/${x.slug}`))!; return { ...record(c), ...(o.recordOverrides?.[c.slug!] ?? {}) }; }), runId: "run-rec" });
     }
     if (actor === "apify_website_content") {
       const urls = (input.startUrls as { url: string }[]).map((x) => x.url);
@@ -85,7 +86,8 @@ const fakeModel = (calls: string[]) => (req: { messages: { content: string }[] }
 };
 
 type Row = VerifyLead & { workspaceId: string; contactId: string | null };
-export function world(o: { failPages?: boolean; apifyConnected?: boolean; fingerprint?: () => string; criteria?: unknown[] } = {}) {
+/** `recordOverrides`: per company slug, fields replacing the recorded LinkedIn company record (e.g. no headcount). */
+export function world(o: { failPages?: boolean; apifyConnected?: boolean; fingerprint?: () => string; criteria?: unknown[]; recordOverrides?: Record<string, CompanyRecord> } = {}) {
   const rows: Row[] = COS.map((c, i) => ({
     workspaceId: WS, leadId: `00000000-0000-4000-8000-00000000000${i + 1}`, accountId: `10000000-0000-4000-8000-00000000000${i + 1}`, contactId: `20000000-0000-4000-8000-00000000000${i + 1}`,
     status: "new", planId: PLAN, leadType: "lead_pipeline", name: c.name, domain: c.site, linkedinUrl: c.slug ? `https://www.linkedin.com/company/${c.slug}` : null,
