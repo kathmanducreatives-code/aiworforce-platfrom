@@ -130,3 +130,16 @@ A single paid Run once of the approved Test 2 draft, followed by `lisa-v22-evide
 
 - **ATLAS branch** (`claude/atlas-workspace-apify-discovery`): no file is changed by both branches (checked against their merge base `00e2cb8`). `RequestV1` gains optional fields only, and ATLAS routing is unchanged; the positive tests above confirm it.
 - **Database:** no schema change. Scope rides in `monitoring_plans.target.scope`, as in round 1.
+
+## Planning acceptance check (read-only)
+
+`scripts/test-project/brain-test/lisa-planning-acceptance.sql` matches each of the six prompts to its latest turn after `since`. For each turn it prints:
+- the model's structured reading, part merges, route and mission tasks;
+- the saved draft (categories, searches, source reads, scope, evidence) and the saved reply;
+- a PASS/FAIL row per acceptance rule.
+
+It then lists approved, active or paused plans without the stamp; these are affected by the mandatory stamp and are reported, not changed. It also shows the Chat Brain model cost for the window and proves no provider ran: LISA scan runs, provider calls and activations must all be 0.
+
+It was validated on a local Postgres stub loaded with the six turns replayed through pilot-chat: 56/56 PASS. With a broken Test 2 draft injected, it fails exactly the broken rules.
+
+Functions and the frontend are deployed from `6fac30f6`. This script was added after that revision and only reads data.
