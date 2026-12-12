@@ -158,6 +158,8 @@ export function planTurnRouting(i: {
   message: string;
   source: ReferentSource | null;
   evidenceEnabled: boolean;
+  /** Phase O1: credits/cost questions answered by ORION (AGENTORY_ORION_EXECUTIVE_CONTEXT). */
+  executiveEnabled?: boolean;
   delegationEnabled: boolean;
   /**
    * The request's back-references point at a CONTENT DRAFT the compose surface
@@ -198,7 +200,7 @@ export function planTurnRouting(i: {
   }
 
   const blocking_fields = i.request.ambiguity.filter((a) => a.blocking).map((a) => String(a.field ?? ""));
-  const o = { evidenceEnabled: i.evidenceEnabled, delegationEnabled: i.delegationEnabled };
+  const o = { evidenceEnabled: i.evidenceEnabled, delegationEnabled: i.delegationEnabled, executiveEnabled: i.executiveEnabled === true };
   const orion = orionRoute(i.request, i.message, o);
   const consequence = consequenceOf(i.request, i.message, orion);
 
