@@ -3,6 +3,7 @@
 // Input: { message, workspace_id, conversation_id? }
 // Auth:  verify_jwt = true (user identity needed for conversations.user_id)
 
+import { orionExecutiveEnabledFor } from "../_shared/orionExecutiveContext.ts";
 import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
 import { freezeCriteria } from "../_shared/missionCriteriaReader.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
@@ -2877,6 +2878,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         request: requestForRouting, message,
         source: referents?.source ?? null,
         evidenceEnabled: evidenceOn, delegationEnabled: delegationEnabled(),
+        executiveEnabled: orionExecutiveEnabledFor(workspaceId),
         referencesPointAtContentDraft: referentBelongsToContent,
       });
       const policyLog = {
@@ -5000,8 +5002,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     };
     const selector = buildLeadSourceSelector(details, brainProfile, brainReady, availability);
     const intro = brainReady
-      ? "Choose the type of leads you want Scout to find — I've prefilled defaults from your Company Brain. Nothing will be sent."
-      : "Choose the type of leads you want Scout to find. (Completing your Company Brain lets me prefill these and rank results to your ICP.)";
+      ? "Choose the type of leads you want ATLAS to find — I've prefilled defaults from your Company Brain. Nothing will be sent."
+      : "Choose the type of leads you want ATLAS to find. (Completing your Company Brain lets me prefill these and rank results to your ICP.)";
     return await replyAndReturn(intro, { ui_form: selector, clarification: true, lead_intake: true, lead_source_selector: true });
   }
 
