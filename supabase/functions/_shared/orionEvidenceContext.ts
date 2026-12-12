@@ -368,6 +368,7 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
     const executiveFacts = i.executive && loaded
       ? await loadExecutiveFacts(db as unknown as Parameters<typeof loadExecutiveFacts>[0], {
         workspaceId: i.workspaceId, profile: got.brain?.effective_profile ?? got.brain?.profile ?? null, totals: loaded.totals,
+        canonical: got.brain?.canonical ?? null,
       })
       : [];
     const workspace = loaded ? { ...loaded, facts: [...loaded.facts, ...brainWarningFact(got.brain?.profile), ...executiveFacts] } : null;

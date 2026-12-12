@@ -10,7 +10,8 @@ import { assert, assertEquals, assertFalse, assertStringIncludes } from "https:/
 import { understandRequest } from "../../../../supabase/functions/_shared/chatBrain.ts";
 import { orionRoute } from "../../../../supabase/functions/_shared/orionIntelligence.ts";
 import { planTurnRouting } from "../../../../supabase/functions/_shared/orionReferencePolicy.ts";
-import { ORION_EVIDENCE_MAX_ITEMS, selectEvidenceForQuestion } from "../../../../supabase/functions/_shared/orionEvidenceContext.ts";
+import { loadOrionEvidenceDigest, ORION_EVIDENCE_MAX_ITEMS, selectEvidenceForQuestion } from "../../../../supabase/functions/_shared/orionEvidenceContext.ts";
+import { mockDb, NOW as FIX_NOW, OUTSIDER, TABLES, USER, WS as FIX_WS } from "./orionR11Fixture.ts";
 import { orionConverseTask } from "../../../../supabase/functions/_shared/departmentRouting.ts";
 import {
   brainExamplesFact, brainGoals, creditsFact, goalProgressFact, goalProgressLine, loadExecutiveFacts,
@@ -87,6 +88,11 @@ Deno.test("flag: off by default, needs the evidence context, honours the workspa
   assert(orionExecutiveEnabledFor(WS, env(BOTH)));
   assert(orionExecutiveEnabledFor(WS, env({ ...BOTH, AGENTORY_ORION_EXECUTIVE_WORKSPACES: ` ${WS.toUpperCase()} ,other` })));
   assertFalse(orionExecutiveEnabledFor(WS, env({ ...BOTH, AGENTORY_ORION_EXECUTIVE_WORKSPACES: "someone-else" })));
+  // The evidence context's OWN scope wins too: executive facts ride on the evidence digest.
+  assertFalse(orionExecutiveEnabledFor(WS, env({ ...BOTH, AGENTORY_ORION_EVIDENCE_WORKSPACES: "someone-else" })),
+    "never on where the evidence context is scoped away");
+  assert(orionExecutiveEnabledFor(WS, env({ ...BOTH, AGENTORY_ORION_EVIDENCE_WORKSPACES: WS, AGENTORY_ORION_EXECUTIVE_WORKSPACES: WS })));
+  assertFalse(orionExecutiveEnabledFor(WS, env({ ...BOTH, AGENTORY_ORION_EXECUTIVE_CONTEXT: "TRUE " })), "only the exact value 'true'");
 });
 
 // ── S12: credits and cost ───────────────────────────────────────────────────
@@ -123,14 +129,15 @@ Deno.test("S12 routing: a request to ACT that mentions cost is never turned into
 
 Deno.test("S12 routing: planTurnRouting threads the flag (default off)", async () => {
   const request = await understand(S12, [part("read", "conversation")]);
-  const base = { request, message: S12, source: null, evidenceEnabled: true, delegationEnabled: false, referencesPointAtContentDraft: false };
-  // deno-lint-ignore no-explicit-any
-  const off = planTurnRouting(base as any);
-  // deno-lint-ignore no-explicit-any
-  const on = planTurnRouting({ ...base, executiveEnabled: true } as any);
-  const reasons = (x: unknown) => JSON.stringify(x);
-  assertFalse(reasons(off).includes("credits_and_cost"));
-  assertStringIncludes(reasons(on), "credits_and_cost");
+  const base: Parameters<typeof planTurnRouting>[0] = {
+    request, message: S12, source: null, evidenceEnabled: true, delegationEnabled: false, referencesPointAtContentDraft: false,
+  };
+  const off = planTurnRouting(base);
+  const on = planTurnRouting({ ...base, executiveEnabled: true });
+  assertFalse(off.orion.reasons.includes("credits_and_cost"), "default: no executive reroute");
+  assertEquals(on.orion.reasons, ["credits_and_cost"]);
+  assertEquals(on.orion.reroute, "analytical_read");
+  assertEquals(on.ask, null, "an answer never asks a clarifying question here");
 });
 
 Deno.test("S12 facts: balance, grants, spend by kind, prices and the verification caps — no invented per-lead price", () => {
@@ -140,7 +147,7 @@ Deno.test("S12 facts: balance, grants, spend by kind, prices and the verificatio
     ...Array.from({ length: 14 }, () => ({ kind: "provider_call", status: "charged", reserved_credits: 1, actual_credits: 1 })),
     { kind: "provider_call", status: "reserved", reserved_credits: 3, actual_credits: null },
   ]);
-  assertEquals(sum, { spentByKind: { provider_call: 14 }, granted: 50 });
+  assertEquals(sum, { spentByKind: { provider_call: 14 }, granted: 50, adjustments: 0, open: 1 });
   const [f] = creditsFact({ balance: { status: "ok", balance: 36, reserved: 0 }, spentByKind: sum.spentByKind, granted: sum.granted });
   assertStringIncludes(f.text, "Balance: 36 credits available.");
   assertStringIncludes(f.text, "Credits granted so far: 50.");
@@ -149,6 +156,21 @@ Deno.test("S12 facts: balance, grants, spend by kind, prices and the verificatio
   assertStringIncludes(f.text, "proposed $0.25 provider + $0.10 model per run");
   assertStringIncludes(f.text, "never invent a price");
   assertStringIncludes(f.text, "not charged as credits");
+});
+
+Deno.test("S12 facts: adjustments have no direction and open reservations are not spend", () => {
+  const sum = summarizeCreditTransactions([
+    { kind: "adjustment", status: "charged", actual_credits: 5 },
+    { kind: "monitoring_call", status: "charged", actual_credits: 3 },
+    { kind: "contact_unlock", status: "refunded", actual_credits: 0 },
+    { kind: "founder_unlock", status: "reserved", reserved_credits: 2, actual_credits: null },
+  ]);
+  assertEquals(sum, { spentByKind: { monitoring_call: 3, contact_unlock: 0 }, granted: 0, adjustments: 1, open: 1 });
+  const [f] = creditsFact({ balance: { status: "ok", balance: 10, reserved: 2 }, ...sum });
+  assertStringIncludes(f.text, "Balance: 10 credits available (2 reserved for work in progress).");
+  assertStringIncludes(f.text, "monitoring call 3");
+  assertStringIncludes(f.text, "1 manual adjustment(s) are recorded; their direction is not shown here.");
+  assertStringIncludes(f.text, "1 reservation(s) are still open");
 });
 
 Deno.test("S12 facts: a failed or missing balance is said, never zero", () => {
@@ -201,12 +223,19 @@ Deno.test("S1 facts: every Brain goal gets a measure, or says it is not tracked 
   assertEquals(brainGoals(PROFILE).length, 5);
   const [f] = goalProgressFact(PROFILE, { totals: TOTALS, customers: 0 });
   assertStringIncludes(f.text, "0 / 50 qualified");
-  assertStringIncludes(f.text, "0 / 20 accounts or leads at a customer/won stage");
+  // Agentory has no won-deal stage: 0 matching accounts is UNKNOWN, never "0 / 20 customers".
+  assertStringIncludes(f.text, "customers won: NOT TRACKED in Agentory (target 20)");
+  assertStringIncludes(f.text, "unknown, not 0");
+  assertFalse(f.text.includes("0 / 20"));
+  assertStringIncludes(goalProgressLine(PROFILE.goals.gtm, { totals: TOTALS, customers: 3 }), "3 / 20 accounts marked customer/won");
   assertStringIncludes(f.text, "NO START DATE is recorded");
   assertStringIncludes(f.text, "meetings booked: NOT TRACKED");
   assertStringIncludes(f.text, "hiring progress: NOT TRACKED");
   assertStringIncludes(f.text, "0 monitoring subjects enabled");
-  assertStringIncludes(goalProgressLine(PROFILE.goals.gtm, { totals: TOTALS, customers: null }), "NOT TRACKED in Agentory");
+  assertStringIncludes(goalProgressLine(PROFILE.goals.gtm, { totals: TOTALS, customers: null }), "customers won: COULD NOT BE READ (not zero)");
+  // Totals that could not be read at all: every measure says so, none becomes 0.
+  const line = goalProgressLine(PROFILE.goals.outreach, { totals: null, customers: null });
+  assertStringIncludes(line, "qualified leads: COULD NOT BE READ");
   assertStringIncludes(goalProgressLine(PROFILE.goals.outreach, { totals: { ...TOTALS, leads_qualified: { status: "failed" } }, customers: 0 }),
     "COULD NOT BE READ");
   assertStringIncludes(goalProgressFact({}, { totals: TOTALS, customers: 0 })[0].text, "records no goals");
@@ -227,6 +256,20 @@ Deno.test("Brain: examples and signal preferences reach ORION; empty lists say s
   assertStringIncludes(g.text, "Good-fit examples: Acme HVAC (40 techs, dispatch pain).");
   assertStringIncludes(g.text, "Bad-fit examples: Walmart.");
   assertStringIncludes(g.text, "Signal preferences: none recorded.");
+});
+
+Deno.test("Brain: examples and stated disqualifiers come from the canonical Brain when it is loaded", () => {
+  const canonical = {
+    positive_examples: ["Acme HVAC"], negative_examples: ["MegaCorp"],
+    disqualifiers: { industries_explicit: ["Consumer retail", "Crypto"], company_types: ["Government"] },
+  };
+  // The raw profile says otherwise: the canonical (effective, approved-memory-folded) Brain wins.
+  const [f] = brainExamplesFact({ ...PROFILE, positive_examples: ["stale raw example"] }, canonical);
+  assertStringIncludes(f.text, "Good-fit examples: Acme HVAC.");
+  assertStringIncludes(f.text, "Bad-fit examples: MegaCorp.");
+  assertFalse(f.text.includes("stale raw example"));
+  assertStringIncludes(f.text, "Stated disqualifiers (canonical Brain, including approved exclusions): Consumer retail, Crypto, Government.");
+  assertStringIncludes(f.text, "disqualifiers: Consumer retail", "signal preferences still rendered from the effective profile");
 });
 
 // ── loader: isolation and failure ───────────────────────────────────────────
@@ -263,15 +306,79 @@ Deno.test("loader: reads only this workspace, renders three facts, and turns fai
   assert(db.calls.every((c) => c.ws === WS), "every read is filtered to the workspace");
   assertStringIncludes(facts[1].text, "provider call 14");
   assertFalse(facts[1].text.includes("999"), "another workspace's row never counts");
-  assertStringIncludes(facts[0].text, "0 / 20 accounts or leads at a customer/won stage");
+  assertStringIncludes(facts[0].text, "customers won: NOT TRACKED", "another workspace's 'customer' account never counts");
 
   const broken = fakeDb({ workspace_credit_balances: { throws: true }, credit_transactions: { error: { message: "denied" } }, accounts: { throws: true } });
   const f2 = await loadExecutiveFacts(broken, { workspaceId: WS, profile: PROFILE, totals: TOTALS });
   assertStringIncludes(f2[1].text, "Balance: COULD NOT BE READ");
   assertStringIncludes(f2[1].text, "by kind: could not be read");
-  assertStringIncludes(f2[0].text, "customers won: NOT TRACKED");
+  assertStringIncludes(f2[0].text, "customers won: COULD NOT BE READ");
 
   const otherRow = fakeDb({ workspace_credit_balances: { data: { workspace_id: "other", balance_credits: 500 } } });
   const f3 = await loadExecutiveFacts(otherRow, { workspaceId: WS, profile: PROFILE, totals: TOTALS });
   assertStringIncludes(f3[1].text, "no credit balance is recorded");
+});
+
+// ── END TO END: the digest loader with the executive context on and off ─────
+// The shared R1.1 fixture (orionR11Fixture.ts) holds a SECOND workspace whose
+// rows must never appear; credit tables are added here with rows for both.
+
+const OTHER = "bbbbbbbb-0000-4000-8000-00000000r111";
+const WITH_CREDITS = {
+  ...TABLES,
+  workspace_credit_balances: [
+    { workspace_id: OTHER, balance_credits: 900, reserved_credits: 0 },
+    { workspace_id: FIX_WS, balance_credits: 36, reserved_credits: 0 },
+  ],
+  credit_transactions: [
+    { workspace_id: FIX_WS, kind: "grant", status: "granted", actual_credits: 50 },
+    { workspace_id: FIX_WS, kind: "provider_call", status: "charged", actual_credits: 14 },
+    { workspace_id: OTHER, kind: "provider_call", status: "charged", actual_credits: 777 },
+  ],
+};
+const execSources = (d: { workspace?: { facts: Array<{ source: string }> } | null } | null) =>
+  (d?.workspace?.facts ?? []).map((f) => f.source).filter((x) => x.startsWith("orion_executive."));
+
+Deno.test("digest: executive off → no executive facts and no credit tables read (flag-off behaviour unchanged)", async () => {
+  const read: string[] = [];
+  const db = mockDb(WITH_CREDITS);
+  const spy = { from(t: string) { read.push(t); return db.from(t); } };
+  const d = await loadOrionEvidenceDigest(spy as never, { workspaceId: FIX_WS, userId: USER, message: S12, now: FIX_NOW });
+  assert(d);
+  assertEquals(execSources(d), []);
+  assertFalse(read.includes("workspace_credit_balances") || read.includes("credit_transactions"));
+});
+
+Deno.test("digest: executive on → goal, credit and Brain facts for THIS workspace only", async () => {
+  const d = await loadOrionEvidenceDigest(mockDb(WITH_CREDITS) as never,
+    { workspaceId: FIX_WS, userId: USER, message: S12, now: FIX_NOW, executive: true, task: "complex_company_qa" });
+  assertEquals(execSources(d), ["orion_executive.goal_progress", "orion_executive.credits", "orion_executive.brain_examples"]);
+  const credits = d!.workspace!.facts.find((f) => f.source === "orion_executive.credits")!.text;
+  assertStringIncludes(credits, "Balance: 36 credits available.");
+  assertStringIncludes(credits, "provider call 14");
+  assertFalse(credits.includes("900") || credits.includes("777"), "another workspace's balance or spend never appears");
+});
+
+Deno.test("digest: executive on, credit tables unreadable → 'could not be read', never 0", async () => {
+  const d = await loadOrionEvidenceDigest(mockDb(WITH_CREDITS, ["workspace_credit_balances", "credit_transactions"]) as never,
+    { workspaceId: FIX_WS, userId: USER, message: S12, now: FIX_NOW, executive: true });
+  const credits = d!.workspace!.facts.find((f) => f.source === "orion_executive.credits")!.text;
+  assertStringIncludes(credits, "Balance: COULD NOT BE READ");
+  assertStringIncludes(credits, "by kind: could not be read");
+  assertFalse(/Balance: 0\b/.test(credits));
+});
+
+Deno.test("digest: a non-member reads nothing, executive or not", async () => {
+  const read: string[] = [];
+  const db = mockDb(WITH_CREDITS);
+  const spy = { from(t: string) { read.push(t); return db.from(t); } };
+  const d = await loadOrionEvidenceDigest(spy as never, { workspaceId: FIX_WS, userId: OUTSIDER, message: S12, now: FIX_NOW, executive: true });
+  assertEquals(d, null);
+  assertFalse(read.includes("workspace_credit_balances") || read.includes("credit_transactions"));
+});
+
+Deno.test("digest: the hosted 61-lead workspace keeps the 8-record sample even with the executive context on", async () => {
+  const d = await loadOrionEvidenceDigest(mockDb(WITH_CREDITS) as never,
+    { workspaceId: FIX_WS, userId: USER, message: "Which of our leads best match our ICP? Rank them.", now: FIX_NOW, executive: true, task: "complex_company_qa" });
+  assertEquals(d!.items.length, ORION_EVIDENCE_MAX_ITEMS, "61 leads > 12: a sample, with WORKSPACE TOTALS as the census");
 });

@@ -40,20 +40,36 @@ export const ORION_EXECUTIVE_FLAG = "AGENTORY_ORION_EXECUTIVE_CONTEXT";
 export const ORION_EXECUTIVE_WORKSPACES = "AGENTORY_ORION_EXECUTIVE_WORKSPACES";
 
 type Row = Record<string, unknown>;
-// deno-lint-ignore no-explicit-any
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type ExecDb = { from(table: string): any };
+/** One read's outcome: rows (or one row) and an error, as the Supabase client returns them. */
+export interface ExecReadResult { data: unknown; error: unknown }
+/** The narrow, read-only query surface the loader uses (select → eq → limit | maybeSingle). */
+export interface ExecQuery {
+  select(columns: string): ExecQuery;
+  eq(column: string, value: string): ExecQuery;
+  limit(count: number): PromiseLike<ExecReadResult>;
+  maybeSingle(): PromiseLike<ExecReadResult>;
+}
+export interface ExecDb { from(table: string): ExecQuery }
 
 const defaultRead = (k: string): string | undefined => {
   try { return (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(k); } catch { return undefined; }
 };
 
-/** On only with the evidence context on, the executive flag on, and (when scoped) this workspace in scope. */
-export function orionExecutiveEnabledFor(workspaceId: string, read: (k: string) => string | undefined = defaultRead): boolean {
-  if (read("AGENTORY_ORION_EVIDENCE_CONTEXT") !== "true") return false;
-  if (read(ORION_EXECUTIVE_FLAG) !== "true") return false;
-  const scope = String(read(ORION_EXECUTIVE_WORKSPACES) ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+const inScope = (workspaceId: string, raw: string | undefined): boolean => {
+  const scope = String(raw ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
   return !scope.length || scope.includes(String(workspaceId).toLowerCase());
+};
+
+/**
+ * On only when, for THIS workspace, the evidence context is on (flag and its own
+ * AGENTORY_ORION_EVIDENCE_WORKSPACES scope) AND the executive flag is on (and
+ * its scope includes the workspace). The executive facts ride on the evidence
+ * digest, so they can never be on where the evidence context is off.
+ */
+export function orionExecutiveEnabledFor(workspaceId: string, read: (k: string) => string | undefined = defaultRead): boolean {
+  if (read("AGENTORY_ORION_EVIDENCE_CONTEXT") !== "true" || !inScope(workspaceId, read("AGENTORY_ORION_EVIDENCE_WORKSPACES"))) return false;
+  if (read(ORION_EXECUTIVE_FLAG) !== "true") return false;
+  return inScope(workspaceId, read(ORION_EXECUTIVE_WORKSPACES));
 }
 
 export { CREDITS_QUESTION_RE, EXECUTIVE_QUESTION_RE, isCreditsQuestion, isExecutiveQuestion } from "./orionExecutiveIntent.ts";
@@ -62,7 +78,11 @@ export { CREDITS_QUESTION_RE, EXECUTIVE_QUESTION_RE, isCreditsQuestion, isExecut
 
 export interface GoalProgressInputs {
   totals: WorkspaceTotals | null;
-  /** Accounts or leads at a customer / won stage, when it could be read. */
+  /**
+   * Accounts whose free-text stage says customer / won, or null when the read
+   * failed. Agentory has no won-deal stage of its own, so 0 is NOT "no
+   * customers": it is rendered as not tracked.
+   */
   customers: number | null;
 }
 
@@ -100,8 +120,10 @@ export function goalProgressLine(text: string, i: GoalProgressInputs): string {
   if (/\b(?:customers?|clients?)\b/.test(t)) {
     const n = target(/(\d+)\s+(?:new\s+)?(?:b2b\s+)?(?:customers?|clients?)/);
     parts.push(i.customers == null
-      ? "customers won: NOT TRACKED in Agentory (no customer or won stage could be read) — ask the user for the current number rather than assuming 0"
-      : `${i.customers}${n ? ` / ${n}` : ""} accounts or leads at a customer/won stage in Agentory (deals closed elsewhere are not recorded here)`);
+      ? "customers won: COULD NOT BE READ (not zero)"
+      : i.customers === 0
+      ? `customers won: NOT TRACKED in Agentory${n ? ` (target ${n})` : ""} — Agentory records no won deals or customer stage, so the current number is unknown, not 0; ask the user for it`
+      : `${i.customers}${n ? ` / ${n}` : ""} accounts marked customer/won in Agentory (deals recorded only elsewhere are not counted)`);
   }
   if (/\bmeetings?\b/.test(t)) parts.push("meetings booked: NOT TRACKED in Agentory");
   if (/\bposts?\b/.test(t)) parts.push("posts published: NOT TRACKED in this context");
@@ -131,19 +153,31 @@ export interface CreditState {
   /** Settled spend by transaction kind (credits), when the ledger could be read. */
   spentByKind: Record<string, number> | null;
   granted: number | null;
+  /** Adjustment rows (direction not recorded) and still-open reservations, when the ledger was read. */
+  adjustments?: number;
+  open?: number;
 }
 
-export function summarizeCreditTransactions(rows: readonly Row[]): { spentByKind: Record<string, number>; granted: number } {
+/**
+ * Credit-ledger kinds (credit_transactions_kind_check). Spend is the settled
+ * `actual_credits` of the spending kinds; an open reservation is not spend
+ * (the balance row already holds it as reserved). `adjustment` carries no
+ * direction (credits are stored as values >= 0), so it is counted, not summed.
+ */
+const SPEND_KINDS = new Set(["provider_call", "monitoring_call", "founder_unlock", "contact_unlock"]);
+export function summarizeCreditTransactions(rows: readonly Row[]): { spentByKind: Record<string, number>; granted: number; adjustments: number; open: number } {
   const spentByKind: Record<string, number> = {};
-  let granted = 0;
+  let granted = 0, adjustments = 0, open = 0;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   for (const r of rows) {
     const kind = s(r.kind) ?? "unknown";
     const status = s(r.status) ?? "";
-    const actual = typeof r.actual_credits === "number" ? r.actual_credits : 0;
-    if (/grant|top.?up|purchase/.test(kind)) { granted += actual || (typeof r.reserved_credits === "number" ? r.reserved_credits : 0); continue; }
-    if (status === "charged" || status === "settled" || status === "finalized") spentByKind[kind] = (spentByKind[kind] ?? 0) + actual;
+    if (kind === "grant") { granted += n(r.actual_credits); continue; }
+    if (kind === "adjustment") { adjustments++; continue; }
+    if (status === "reserved") { open++; continue; }
+    if (SPEND_KINDS.has(kind) || kind === "unknown") spentByKind[kind] = (spentByKind[kind] ?? 0) + n(r.actual_credits);
   }
-  return { spentByKind, granted };
+  return { spentByKind, granted, adjustments, open };
 }
 
 export function creditsFact(c: CreditState): GroundedFact[] {
@@ -158,7 +192,9 @@ export function creditsFact(c: CreditState): GroundedFact[] {
   const prices = Object.entries(UNLOCK_PRICES).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(", ");
   return [workspaceFact([
     "CREDITS AND PRICING — read from this workspace's credit ledger just now, and Agentory's price list. Answer credit and cost questions from this; never invent a price.",
-    `  - ${bal}${c.granted != null ? ` Credits granted so far: ${c.granted}.` : ""} Credits spent so far, by kind: ${spent}.`,
+    `  - ${bal}${c.granted != null ? ` Credits granted so far: ${c.granted}.` : ""} Credits spent so far (settled), by kind: ${spent}.` +
+      (c.adjustments ? ` ${c.adjustments} manual adjustment(s) are recorded; their direction is not shown here.` : "") +
+      (c.open ? ` ${c.open} reservation(s) are still open (held, not yet spent).` : ""),
     `  - Credit prices per item: ${prices}. A LISA monitoring plan states its own credit estimate per scan on its plan card.`,
     `  - Verifying EXISTING leads (ATLAS) is not priced in credits: it runs under provider-dollar caps the owner approves on the verification card — proposed $${VERIFY_PROPOSED_CAPS.apifyUsd.toFixed(2)} provider + $${VERIFY_PROPOSED_CAPS.modelUsd.toFixed(2)} model per run, hard ceilings $${VERIFY_HARD_CEILINGS.apifyUsd.toFixed(2)} + $${VERIFY_HARD_CEILINGS.modelUsd.toFixed(2)}. The exact worst case for a given set of leads is shown on that card; give the caps, not a made-up per-lead figure.`,
     "  - Chat answers and drafts are model calls recorded in dollars, not charged as credits.",
@@ -176,9 +212,29 @@ const list = (v: unknown): string[] => (Array.isArray(v) ? v : []).map((x) => {
   return name ? (why ? `${name} (${why})` : name) : "";
 }).filter(Boolean).slice(0, 12);
 
-export function brainExamplesFact(profile: Row | null | undefined): GroundedFact[] {
+/**
+ * The canonical Company Brain fields this fact uses (SharedBrainContext.canonical):
+ * compiled from the EFFECTIVE profile, so approved memory is folded in.
+ */
+export interface CanonicalBrainSlice {
+  positive_examples: readonly string[];
+  negative_examples: readonly string[];
+  disqualifiers?: { industries_explicit?: readonly string[]; company_types?: readonly string[] } | null;
+}
+
+/**
+ * Fit examples and stated disqualifiers come from the CANONICAL Brain when it is
+ * given (the same object ATLAS and LISA read); signal preferences — which the
+ * canonical object compiles into targeting rather than keeping as a block —
+ * come from the effective profile it was compiled from.
+ */
+export function brainExamplesFact(profile: Row | null | undefined, canonical: CanonicalBrainSlice | null = null): GroundedFact[] {
   const p = obj(profile);
-  const pos = list(p.positive_examples), neg = list(p.negative_examples);
+  const pos = canonical ? list([...canonical.positive_examples]) : list(p.positive_examples);
+  const neg = canonical ? list([...canonical.negative_examples]) : list(p.negative_examples);
+  const stated = canonical?.disqualifiers
+    ? [...(canonical.disqualifiers.industries_explicit ?? []), ...(canonical.disqualifiers.company_types ?? [])].filter(Boolean)
+    : [];
   const sp = obj(p.signal_preferences);
   const prefLines = Object.entries(sp)
     .map(([k, v]) => [k.replace(/_/g, " "), Array.isArray(v) ? v.map(String).filter(Boolean).join(", ") : s(v)] as const)
@@ -188,6 +244,7 @@ export function brainExamplesFact(profile: Row | null | undefined): GroundedFact
     "COMPANY BRAIN — FIT EXAMPLES AND SIGNAL PREFERENCES (the owner's own judgement; use them to rank and to explain fit):",
     `  - Good-fit examples: ${pos.length ? pos.join("; ") : "none recorded"}.`,
     `  - Bad-fit examples: ${neg.length ? neg.join("; ") : "none recorded"}.`,
+    ...(stated.length ? [`  - Stated disqualifiers (canonical Brain, including approved exclusions): ${[...new Set(stated)].slice(0, 20).join(", ")}.`] : []),
     prefLines.length ? "  - Signal preferences (what makes a signal relevant; disqualifiers rule a signal out):" : "  - Signal preferences: none recorded.",
     ...prefLines,
     "  - A signal about a company outside the Brain's target size or matching a disqualifier is NOT a priority, however large the event; say why.",
@@ -205,6 +262,8 @@ const CUSTOMER_STAGE_RE = /^(?:customer|client|won|closed[_ ]?won)$/i;
  */
 export async function loadExecutiveFacts(db: ExecDb, i: {
   workspaceId: string; profile: Row | null | undefined; totals: WorkspaceTotals | null;
+  /** The canonical Brain (SharedBrainContext.canonical), when loaded. */
+  canonical?: CanonicalBrainSlice | null;
 }): Promise<GroundedFact[]> {
   const ws = i.workspaceId;
   const safe = async <T>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch { return null; } };
@@ -223,7 +282,8 @@ export async function loadExecutiveFacts(db: ExecDb, i: {
   const customers = accRows ? accRows.filter((r) => CUSTOMER_STAGE_RE.test(String(r.stage ?? "").trim())).length : null;
   return [
     ...goalProgressFact(i.profile, { totals: i.totals, customers }),
-    ...creditsFact({ balance, spentByKind: summary?.spentByKind ?? null, granted: summary ? summary.granted : null }),
-    ...brainExamplesFact(i.profile),
+    ...creditsFact({ balance, spentByKind: summary?.spentByKind ?? null, granted: summary ? summary.granted : null,
+      adjustments: summary?.adjustments, open: summary?.open }),
+    ...brainExamplesFact(i.profile, i.canonical ?? null),
   ];
 }
