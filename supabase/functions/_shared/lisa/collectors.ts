@@ -148,11 +148,13 @@ export function collectorFor(category: string): Collector | null {
 export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{ category: LisaCategory; query: string; window_days: number }> {
   const out: Array<{ category: LisaCategory; query: string; window_days: number }> = [];
   const seen = new Set<string>();
+  // The user's own search cap ("maximum 3 searches") narrows the plan; it never widens it.
+  const cap = Math.min(MAX_QUERIES_PER_PLAN, subject.limits?.max_searches ?? Infinity);
   for (const cat of subject.categories) {
     const c = collectorFor(cat);
     if (!c) continue;
     for (const query of c.queries(subject, ctx).slice(0, maxFor(c.category))) {
-      if (!query || seen.has(query) || out.length >= MAX_QUERIES_PER_PLAN) continue;
+      if (!query || seen.has(query) || out.length >= cap) continue;
       seen.add(query);
       // A requested window replaces the category default (the provider applies its nearest covering
       // preset; the exact window is enforced after extraction — window.ts).

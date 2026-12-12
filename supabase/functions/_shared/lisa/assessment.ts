@@ -94,7 +94,8 @@ export interface AssessInput {
   /** Facility class from extraction (plant, distribution_center, office…) when no fact says otherwise. */
   facility: string | null;
   timing: Timing;
-  target: { size: { min: number | null; max: number | null } | null; geographies: string[]; facility_types: string[] | null };
+  target: { size: { min: number | null; max: number | null } | null; geographies: string[]; facility_types: string[] | null;
+    excluded_facility_types?: string[] | null };
 }
 
 export function assess(i: AssessInput): AssessmentV1 {
@@ -143,7 +144,8 @@ export function assess(i: AssessInput): AssessmentV1 {
   } else gaps.push("facility country not established by the source");
   const eventType = firstFact(f, "event_type");
   const isDistribution = eventType ? eventType.value === "distribution_or_warehouse" : i.facility === "distribution_center";
-  if (isDistribution && i.target.facility_types?.length && !i.target.facility_types.includes("distribution_center")) {
+  if (isDistribution && ((i.target.facility_types?.length && !i.target.facility_types.includes("distribution_center"))
+    || i.target.excluded_facility_types?.includes("distribution_center"))) {
     mismatches.push("a warehouse/distribution site, not the manufacturing expansion requested");
   }
   if (firstFact(f, "industry")) confirmed.push(`industry stated: ${firstFact(f, "industry")!.value}`);

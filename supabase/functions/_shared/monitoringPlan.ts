@@ -19,35 +19,11 @@ import { priceFor } from "./creditPricing.ts";
 import { MAX_SEARCHES_PER_SCAN } from "./signalScanBudget.ts";
 import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap, uniqueTerms } from "./monitorTargetGuard.ts";
 import { windowFromRequest } from "./lisa/window.ts";
+import { categoriesFrom, decideCategories, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
+export { categoriesFrom, SIGNAL_CATEGORIES, type SignalCategory };
 
 export const MONITORING_PLAN_VERSION = "monitoring-plan-v1" as const;
-
-/** The canonical LISA signal categories a plan may watch. */
-export const SIGNAL_CATEGORIES = [
-  "hiring", "expansion", "funding", "leadership_change", "technology",
-  "product_launch", "partnership", "acquisition", "pricing", "competitor",
-] as const;
-export type SignalCategory = typeof SIGNAL_CATEGORIES[number];
-
-/** A workspace's own words for a buying signal → the canonical category. */
-const CATEGORY_WORDS: ReadonlyArray<[SignalCategory, RegExp]> = [
-  ["hiring", /\b(hir(e|es|ing)|recruit|job (opening|posting)s?|headcount|open roles?)\b/i],
-  ["expansion", /\b(expan(d|ds|ding|sion)|new (site|plant|location|office|facility|market)|opens?|growth|growing)\b/i],
-  ["funding", /\b(fund(ing|ed|raise)|raised|investment|series [a-e]|seed)\b/i],
-  ["leadership_change", /\b(leadership|new (ceo|cfo|coo|cro|vp|head|director)|executive (change|hire)|appoint(ed|ment))\b/i],
-  ["technology", /\b(technolog(y|ies)|adopt(s|ed|ion)?|implement(s|ed|ation)?|software|digital|automation|erp|crm)\b/i],
-  ["product_launch", /\b(launch(es|ed)?|new product|releases?)\b/i],
-  ["partnership", /\bpartner(ship|s|ed)?\b/i],
-  ["acquisition", /\b(acqui(re|res|red|sition)|merger|m&a)\b/i],
-  ["pricing", /\bpric(e|es|ing)\b/i],
-  ["competitor", /\bcompetitor(s)?\b/i],
-];
-export function categoriesFrom(texts: readonly string[]): SignalCategory[] {
-  const out: SignalCategory[] = [];
-  for (const t of texts) for (const [c, re] of CATEGORY_WORDS) if (re.test(t) && !out.includes(c)) out.push(c);
-  return out;
-}
 
 /** What evidence a category needs, and which configured source can supply it. */
 export interface PlanSource { category: SignalCategory; source: string; ready: boolean; why: string }
@@ -86,8 +62,17 @@ export interface MonitoringPlanDraft {
     max_source_reads_per_scan?: number; platform_credits_per_source_read?: number;
     max_firecrawl_credits_per_scan?: number; max_provider_usd_per_scan?: number; max_model_usd_per_scan?: number };
   /** V2.2: what the request scoped (absent on plans drafted before V2.2 — they run as before). */
-  scope?: { window_days: number | null; facility_types: string[] | null };
+  scope?: {
+    window_days: number | null; facility_types: string[] | null;
+    /** The user's explicit limits (monitoringInstructions.ts). Absent on older plans. */
+    excluded_categories?: SignalCategory[]; excluded_facility_types?: string[];
+    mixed_use_requires_manufacturing?: boolean; max_searches?: number | null; max_source_reads?: number | null;
+    /** Categories considered and not watched, and why (shown, never silent). */
+    left_out?: CategoryDecision["left_out"];
+  };
   constraints: { requires_approval: true; provider_calls_before_approval: 0; respects_exclusions: string[];
+    /** The request's own exclusions in the user's words (categories, kinds of site). Industry exclusions stay in respects_exclusions. */
+    request_exclusions?: string[];
     evidence_requirements: string[]; execution: string };
 }
 
@@ -106,7 +91,7 @@ export function facilityTypesFrom(text: string): string[] | null {
   return out.length ? out : null;
 }
 
-export type PlanRefusal = "not_a_monitor_request" | "no_target" | "target_excluded" | "unresolved_company";
+export type PlanRefusal = "not_a_monitor_request" | "no_target" | "target_excluded" | "unresolved_company" | "nothing_to_watch";
 
 // ── TARGET vs EXCLUSION: structurally separate (Brain TEST acceptance, 2026-11-29) ─────────────
 // "…US manufacturing and distribution companies… Follow our Company Brain qualification rules and
@@ -166,21 +151,24 @@ export function buildMonitoringPlan(input: {
   const part: RequestPart | undefined = input.request.parts.find((p) => p.objective === "monitor");
   if (!part) return { ok: false, refusal: "not_a_monitor_request" };
 
-  const asked = categoriesFrom([
-    ...(part.requirements ?? []).map((r) => `${r.event ?? ""} ${r.phrase ?? ""}`),
-    input.message,
-  ]);
-  const declared = categoriesFrom(input.targeting?.buying_signals ?? []);
-  const signal_categories = asked.length ? asked : declared.length ? declared : (["hiring", "expansion"] as SignalCategory[]);
+  // INSTRUCTION PRECEDENCE (monitoringInstructions.ts): an explicit exclusion beats an explicit
+  // restriction, which beats what was asked, which beats the Brain's signals and the default. The
+  // raw message is never scanned whole: an excluded category's own words must not include it.
+  const instructions = readMonitoringInstructions(input.message);
+  const ready = (c: SignalCategory) => sourcesFor([c], input.readiness)[0].ready;
+  const decision = decideCategories({ message: input.message, requirements: part.requirements ?? [],
+    declared: categoriesFrom(input.targeting?.buying_signals ?? []), ready, instructions });
+  const signal_categories = decision.categories;
+  if (!signal_categories.length) return { ok: false, refusal: "nothing_to_watch" };
 
   const frequency = /\b(daily|every day|each day)\b/i.test(input.message) ? "daily"
     : /\b(weekly|every week|each week)\b/i.test(input.message) ? "weekly" : "once";
   const scans_per_week = frequency === "daily" ? 7 : 1;
-  const searches = Math.min(MAX_SEARCHES_PER_SCAN, signal_categories.length * 3);
+  const searches = Math.min(MAX_SEARCHES_PER_SCAN, signal_categories.length * 3, instructions.max_searches ?? Infinity);
   const credits = priceFor("signal_search");
   // V2.2: bounded original-source reading. Platform credits count searches AND source reads; the
   // Firecrawl credits, provider USD and model USD are internal estimates shown apart from them.
-  const reads = input.readiness.source_reading ? SOURCE_READS_PER_SCAN : 0, readCredits = priceFor("signal_source_read");
+  const reads = input.readiness.source_reading ? Math.min(SOURCE_READS_PER_SCAN, instructions.max_source_reads ?? Infinity) : 0, readCredits = priceFor("signal_source_read");
   const firecrawl = searches * FIRECRAWL_CREDITS_PER_SEARCH + reads * 1;
   const perScan = searches * credits + reads * readCredits;
   const estimated_usage = {
@@ -196,7 +184,7 @@ export function buildMonitoringPlan(input: {
   };
 
   const targeting = input.targeting;
-  const constraints = {
+  const constraints: MonitoringPlanDraft["constraints"] = {
     requires_approval: true as const,
     provider_calls_before_approval: 0 as const,
     respects_exclusions: [...(targeting?.excluded_industries ?? [])] as string[],
@@ -208,10 +196,20 @@ export function buildMonitoringPlan(input: {
 
   const said = requestTargeting(part, targeting);
   // V2.2: the requested window ("within the last 90 days") and facility scope, enforced after extraction.
-  const scope = {
+  // Facility scope from what was ASKED (an excluded "warehouse-only" never adds warehouses), minus exclusions.
+  const asked_facilities = (facilityTypesFrom([...(part.requirements ?? []).map((r) => r.phrase ?? ""), instructions.asked_text].join(" ")) ?? [])
+    .filter((f) => !instructions.excluded_facility_types.includes(f));
+  const scope: NonNullable<MonitoringPlanDraft["scope"]> = {
     window_days: windowFromRequest((part.requirements ?? []).map((r) => r.recency_days), input.message),
-    facility_types: facilityTypesFrom([...(part.requirements ?? []).map((r) => `${r.event ?? ""} ${r.phrase ?? ""}`), input.message].join(" ")),
+    facility_types: asked_facilities.length ? asked_facilities : null,
+    ...(instructions.excluded_categories.length ? { excluded_categories: instructions.excluded_categories } : {}),
+    ...(instructions.excluded_facility_types.length ? { excluded_facility_types: instructions.excluded_facility_types } : {}),
+    ...(instructions.mixed_use_requires_manufacturing ? { mixed_use_requires_manufacturing: true } : {}),
+    ...(instructions.max_searches != null ? { max_searches: searches } : {}),
+    ...(instructions.max_source_reads != null ? { max_source_reads: reads } : {}),
+    ...(decision.left_out.length ? { left_out: decision.left_out } : {}),
   };
+  if (instructions.exclusion_phrases.length) constraints.request_exclusions = instructions.exclusion_phrases;
   constraints.respects_exclusions = uniqueTerms([...constraints.respects_exclusions, ...said.excluded]);
   const excludedAll = constraints.respects_exclusions;
 
@@ -256,6 +254,11 @@ const CATEGORY_LABEL: Record<SignalCategory, string> = {
 };
 export const categoryLabel = (c: string) => (CATEGORY_LABEL as Record<string, string>)[c] ?? c.replace(/_/g, " ");
 
+const LEFT_OUT_REASON: Record<NonNullable<NonNullable<MonitoringPlanDraft["scope"]>["left_out"]>[number]["reason"], string> = {
+  excluded_by_user: "you excluded it", not_in_only_list: "you asked for the others only",
+  not_grounded_in_request: "not in your request", source_not_configured: "its source is not configured",
+};
+
 /** The chat answer for a saved draft. Says plainly that nothing has run. */
 export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
   const lines = [
@@ -269,7 +272,10 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
       : `- Estimated usage: up to ${p.estimated_usage.max_searches_per_scan} searches${p.estimated_usage.max_source_reads_per_scan ? ` and ${p.estimated_usage.max_source_reads_per_scan} source reads` : ""} (${p.estimated_usage.max_credits_per_scan} credits) per scan${p.frequency === "once" ? "" : `, ${p.estimated_usage.max_credits_per_week} credits per week at most`}`,
     ...(p.scope?.window_days ? [`- Time window: announcements from the last ${p.scope.window_days} days (older ones are shown separately)`] : []),
     ...(p.kind === "icp" ? [`- Target: ${p.target.label}`] : [`- Company: ${p.target.label}`]),
-    ...(p.constraints.respects_exclusions.length ? [`- Excludes: ${p.constraints.respects_exclusions.join(", ")}`] : []),
+    ...(p.constraints.request_exclusions?.length ? [`- Excluded by your request: ${p.constraints.request_exclusions.join("; ")}`] : []),
+    ...(p.scope?.left_out?.length ? [`- Not watched: ${p.scope.left_out.map((x) => `${categoryLabel(x.category)} (${LEFT_OUT_REASON[x.reason]})`).join(", ")}`] : []),
+    ...(p.scope?.mixed_use_requires_manufacturing ? ["- Mixed-use facilities: only when the source explicitly confirms manufacturing there"] : []),
+    ...(p.constraints.respects_exclusions.length ? [`- Excludes (Company Brain and request industries): ${p.constraints.respects_exclusions.join(", ")}`] : []),
     `- Evidence required for every signal: ${p.constraints.evidence_requirements.join(", ")}`,
     "",
     p.frequency === "once"

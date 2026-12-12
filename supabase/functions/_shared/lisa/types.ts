@@ -86,6 +86,8 @@ export interface WatchSubject {
   cadence_minutes: number;
   /** Market watches from an approved ICP plan: the plan's own target, which overrides the Brain's. */
   scope?: WatchScope;
+  /** The plan's own limits, stated by the user (absent = deployment caps only). They only narrow. */
+  limits?: { max_searches?: number | null; max_source_reads?: number | null };
 }
 
 /**
@@ -101,6 +103,8 @@ export interface WatchScope {
   facility_types?: string[] | null;
   /** The target company size (employees), when the plan states one. */
   company_size?: { min: number | null; max: number | null } | null;
+  /** Kinds of site the user excluded ("warehouse-only" → distribution_center). Absent = none. */
+  excluded_facility_types?: string[] | null;
 }
 
 /** A claim extracted from one source. Never invented: every field comes from the hit text. */

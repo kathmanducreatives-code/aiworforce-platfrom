@@ -109,7 +109,14 @@ export interface PlanRow {
 }
 /** The plan as a LISA watch; categories LISA does not collect yet are returned, never dropped silently. */
 export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; not_collected: string[] } | { ok: false; reason: string } {
-  const categories = LISA_CATEGORIES.filter((c) => plan.signal_categories.includes(c));
+  const list = (v: unknown) => Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
+  const sc = ((plan.target ?? {}) as Record<string, unknown>).scope as Record<string, unknown> | undefined ?? {};
+  // The user's explicit exclusions win at run time too (defence in depth for a plan edited after drafting).
+  const excludedCats = list(sc.excluded_categories);
+  const categories = LISA_CATEGORIES.filter((c) => plan.signal_categories.includes(c) && !excludedCats.includes(c));
+  const lim = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
+  const limits = lim(sc.max_searches) != null || lim(sc.max_source_reads) != null
+    ? { limits: { max_searches: lim(sc.max_searches), max_source_reads: lim(sc.max_source_reads) } } : {};
   const not_collected = plan.signal_categories.filter((c) => !(LISA_CATEGORIES as readonly string[]).includes(c));
   if (!categories.length) return { ok: false, reason: `LISA does not collect ${plan.signal_categories.join(", ")} yet` };
   if (plan.kind === "company") {
@@ -117,20 +124,20 @@ export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; n
     const domain = canonicalDomain(identifier) ?? canonicalDomain(identifier.replace(/^.*linkedin\.com\/company\//i, ""));
     if (!domain) return { ok: false, reason: "the plan's company has no usable domain" };
     return { ok: true, not_collected, watch: { kind: "tracked_company", domain, name: String(plan.target.label ?? domain), origin: "watchlist",
-      categories, cadence_minutes: 7 * 24 * 60 } };
+      categories, cadence_minutes: 7 * 24 * 60, ...limits } };
   }
-  const list = (v: unknown) => Array.isArray(v) ? (v as unknown[]).filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
   const industries = list(plan.target.industries);
   const geographies = list(plan.target.locations ?? plan.target.geographies);
   // V2.2: the plan's requested window, facility scope and size (absent on older plans → V2.1 behaviour).
-  const sc = (plan.target.scope ?? {}) as Record<string, unknown>;
   const days = Number(sc.window_days);
   const facility_types = list(sc.facility_types);
+  const excluded_facility_types = list(sc.excluded_facility_types);
   const sz = (plan.target.company_size ?? null) as Record<string, unknown> | null;
   const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
   const company_size = sz && (num(sz.min) != null || num(sz.max) != null) ? { min: num(sz.min), max: num(sz.max) } : null;
   return { ok: true, not_collected, watch: { kind: "market", domain: null, name: `ICP: ${industries.slice(0, 2).join(", ") || plan.title}`,
-    origin: "icp", categories, cadence_minutes: 7 * 24 * 60, scope: { industries, geographies,
+    origin: "icp", categories, cadence_minutes: 7 * 24 * 60, ...limits, scope: { industries, geographies,
+      ...(excluded_facility_types.length ? { excluded_facility_types } : {}),
       ...(Number.isFinite(days) && days > 0 ? { window_days: days } : {}),
       ...(facility_types.length ? { facility_types } : {}),
       ...(company_size ? { company_size } : {}) } } };

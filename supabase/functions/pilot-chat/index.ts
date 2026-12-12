@@ -3268,7 +3268,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           }
           const { data: saved } = await admin.from("messages").insert({
             conversation_id: conversationId, role: "assistant", content, agent_slug: "lisa",
-            metadata: { chat_brain: { route: "monitor", reason: brainRoute?.reason ?? null }, ...meta },
+            // The turn's routing trace (understanding → workforce → surface) rides on LISA's plan reply too,
+            // so a plan that contradicts its request can be traced from the database (P0 2026-12-12).
+            metadata: { chat_brain: { route: "monitor", reason: brainRoute?.reason ?? null },
+              ...(routingTrace ? { routing_trace: replyMeta().routing_trace } : {}), ...meta },
           }).select("*").single();
           return json({ type: "reply", conversation_id: conversationId, message: saved });
         };
@@ -3301,6 +3304,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         if (!draft.ok) {
           const why = draft.refusal === "target_excluded"
             ? "That target is excluded by your Company Brain, so I won't watch it. Nothing was created. Name the market or company you want monitored (your exclusions still apply)."
+            : draft.refusal === "nothing_to_watch"
+            ? "Your instructions leave no signal type to watch (everything named was excluded, or its source is not configured). Nothing was created. Tell me which kind of event to look for."
             : draft.refusal === "unresolved_company"
             ? "I couldn't identify that company — give me its website or LinkedIn page and I'll draft a plan for it. Nothing was created."
             : "I couldn't tell what to watch: name a company, or complete your Company Brain's target market and I'll draft an ICP-wide plan. Nothing was created.";

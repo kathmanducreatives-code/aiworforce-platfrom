@@ -157,6 +157,8 @@ export interface PassTarget {
   size: { min: number | null; max: number | null } | null;
   geographies: string[];
   facility_types: string[] | null;
+  /** Kinds of site the user excluded (absent on older plans). */
+  excluded_facility_types?: string[] | null;
 }
 
 export function targetFor(subject: WatchSubject, brain: SharedBrainContext | null, now: Date): PassTarget {
@@ -169,6 +171,7 @@ export function targetFor(subject: WatchSubject, brain: SharedBrainContext | nul
     size,
     geographies: collectContext(brain, now, subject).geographies,
     facility_types: scope?.facility_types?.length ? scope.facility_types : null,
+    excluded_facility_types: scope?.excluded_facility_types?.length ? scope.excluded_facility_types : null,
   };
 }
 
@@ -232,7 +235,8 @@ export function buildSignals(
     const covered = (g.origin_keys ?? []).filter((k) => k !== key && !k.includes("|unresolved-"));
     if (covered.length) s.supersedes_keys = covered;
     s.assessment = assess({ company: s.company_name, verification, facts, facility: typeof first.attributes.facility === "string" ? first.attributes.facility : null,
-      timing, target: { size: target.size, geographies: target.geographies, facility_types: target.facility_types } });
+      timing, target: { size: target.size, geographies: target.geographies, facility_types: target.facility_types,
+        excluded_facility_types: target.excluded_facility_types ?? null } });
     // An old (or unconfirmed) announcement is not evidence that work is underway NOW: say what is known.
     if (timing.status === "before_window" || timing.status === "date_unconfirmed" || timing.status === "date_unknown") {
       const planned = timing.planned_milestones.length ? ` The source plans: ${timing.planned_milestones.map((m) => `${m.what} (${m.date.slice(0, m.precision === "year" ? 4 : m.precision === "month" ? 7 : 10)})`).join("; ")}.` : "";
@@ -248,7 +252,8 @@ export function readingCandidates(subject: WatchSubject, observations: Observati
   return groupObservations(subject, observations, now.toISOString()).map((g) => {
     const o = g.obs[0];
     const facility = typeof o.attributes.facility === "string" ? o.attributes.facility : null;
-    const in_scope = !(o.category === "expansion" && target.facility_types && facility && facility !== "site" && !target.facility_types.includes(facility));
+    const in_scope = !(o.category === "expansion" && facility && facility !== "site"
+      && ((target.facility_types && !target.facility_types.includes(facility)) || !!target.excluded_facility_types?.includes(facility)));
     const dated = g.obs.find((x) => x.event_date && x.date_precision !== "approximate");
     const maybe_old = !!(target.window && dated && timingFor({ window: target.window, date: dated.event_date, precision: dated.date_precision ?? "day", source: "snippet" }).status === "before_window");
     return { key: g.key, obs: g.obs, in_scope, unresolved: !identityResolved(g), maybe_old };

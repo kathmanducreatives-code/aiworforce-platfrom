@@ -151,7 +151,9 @@ function providerExtras(deps: LisaDeps, workspaceId: string, watch: WatchSubject
   // Pages share the request cap with searches: reading never pushes a run over it (pages shrink instead).
   const base = runCaps(env);
   const reader = reading && (base.max_pages ?? 0) > 0 && (deps.pageSource || env(LISA_SEARCH_KEY)) ? sourceReaderFor(deps, workspaceId, reading, now) : null;
-  const caps: RunCaps = { ...base, max_pages: reader ? Math.max(0, Math.min(base.max_pages ?? 0, base.max_requests - queries - jobRequests)) : 0,
+  // The plan's own source-read cap (the user's "6 source reads") narrows the deployment cap; never widens it.
+  const planPages = watch.limits?.max_source_reads ?? Infinity;
+  const caps: RunCaps = { ...base, max_pages: reader ? Math.max(0, Math.min(base.max_pages ?? 0, planPages, base.max_requests - queries - jobRequests)) : 0,
     max_model_usd: reader ? base.max_model_usd : 0 };
   const estimate = estimateRun({ queries, limit: SEARCH_LIMIT, sources: SOURCES_PER_QUERY,
     job_max_results: jobPlanned?.max_results ?? 0, now, caps, env: priceEnv, pages: caps.max_pages ?? 0 });

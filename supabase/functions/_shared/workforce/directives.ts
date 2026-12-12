@@ -11,6 +11,7 @@
 // by pointing at the existing approval surface for that plan. PURE.
 
 export type PlanControl = "run_once" | "stop" | "resume";
+export type OnlyAgent = "lisa" | "atlas" | "orion" | "lyra";
 
 export interface Directives {
   /** "do not run anything yet", "just prepare a plan": nothing is executed or queued. */
@@ -21,6 +22,8 @@ export interface Directives {
   no_purchase: boolean;
   /** A control of an EXISTING plan or mission. Never creates a new one. */
   control: PlanControl | null;
+  /** "LISA-only task", "only LISA": no other agent is planned for this turn (narrows; never adds). */
+  only_agent?: OnlyAgent | null;
 }
 
 const PLAN_ONLY = /\b(?:do not|don't|dont|without|never)\s+(?:run|execut\w*|start|launch|spend|buy|trigger|kick off)\b(?:\s+anything)?|\b(?:just|only)\s+(?:plan|prepare)\b|\bprepare\s+(?:a|the)\s+plan\b|\bplan\s+only\b|\b(?:prepare|set up|plan|draft)\s+(?:the|a|this)\s+mission\b|\b(?:plan|prepare|set)\s+(?:it|this|that|everything)(?:\s+up)?\s+first\b|\bmission\s+first\b/i;
@@ -32,6 +35,8 @@ const RUN_ONCE = /\brun\s+(?:this|that|my|the)\s+(?:approved\s+)?(?:scan|plan|mo
 const STOP = /\b(?:stop|pause|halt|cancel|turn off|disable)\s+(?:the\s+|my\s+|this\s+|that\s+)?(?:\w+\s+){0,2}(?:monitoring|monitor|scan|watch|plan)\b/i;
 const RESUME = /\b(?:resume|continue|pick up|carry on with|finish)\s+(?:the\s+|my\s+|our\s+)?(?:previous\s+|last\s+|earlier\s+)?(?:incomplete\s+|unfinished\s+|blocked\s+)?(?:mission|workflow|plan|work)\b/i;
 
+const ONLY_AGENT = /\b(lisa|atlas|orion|lyra)[\s-]+only\b|\b(?:only|just|solely)\s+(?:use\s+|ask\s+|involve\s+)?(lisa|atlas|orion|lyra)\b|\b(lisa|atlas|orion|lyra)\s+alone\b/i;
+
 export function readDirectives(message: string): Directives {
   const m = String(message ?? "");
   // A run/stop/resume control is read first; "run this approved scan once" is not plan-only.
@@ -41,5 +46,6 @@ export function readDirectives(message: string): Directives {
     no_verify: NO_VERIFY.test(m),
     no_purchase: NO_PURCHASE.test(m),
     control,
+    only_agent: ((() => { const m2 = m.match(ONLY_AGENT); return m2 ? (m2[1] ?? m2[2] ?? m2[3]).toLowerCase() : null; })() as OnlyAgent | null),
   };
 }

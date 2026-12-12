@@ -204,7 +204,10 @@ export function decideWorkforce(request: RequestV1, ctx: RouteContext): Workforc
     work.push({ part, w });
     if (w && PRODUCES.has(w.capability)) doneBefore.add(part.id);
   }
-  const served = work.filter((x): x is { part: RequestPart; w: PartWork } => x.w !== null);
+  const servedAll = work.filter((x): x is { part: RequestPart; w: PartWork } => x.w !== null);
+  // "LISA-only task": the user's explicit agent restriction narrows the plan to that agent's work.
+  const only = ctx.directives.only_agent ?? null;
+  const served = only && servedAll.some((x) => x.w.agent === only) ? servedAll.filter((x) => x.w.agent === only) : servedAll;
   if (served.length === 0 && ctx.panelMode === "watch") {
     return { ...base("understanding", "lisa", "market_event_discovery", "the Watch chip: LISA prepares a scan plan"),
       kind: "lisa_discovery", followup_analysis: false, part_ids: [] };
@@ -290,11 +293,24 @@ function missionDecision(served: Array<{ part: RequestPart; w: PartWork }>, ctx:
   const lastOf = (partIds: string[]) => partIds.flatMap((p) => (byPart.get(p) ?? []).slice(-1));
   let lastDiscovery: string[] = [];
   let verification: string[] = [];
+  // ONE LISA discovery per message: several independent market-event parts (the understanding split
+  // one ask's scope clauses into parts) are one scan plan, never duplicate steps.
+  let lisaDiscovery: string | null = null;
   for (const { part, w } of served) {
     const explicit = lastOf(part.depends_on ?? []);
     const deps = explicit.length ? explicit : (w.capability === "market_event_discovery" || w.capability === "company_discovery") ? [] : tasks.length ? [tasks[tasks.length - 1].id] : [];
     switch (w.capability) {
       case "market_event_discovery":
+        if (lisaDiscovery && deps.length === 0) {
+          const t = tasks.find((x) => x.id === lisaDiscovery)!;
+          t.part_ids.push(part.id);
+          byPart.set(part.id, [...(byPart.get(part.id) ?? []), t.id]);
+          lastDiscovery = [t.id];
+          break;
+        }
+        lastDiscovery = [add(w.agent, w.capability, part, deps)];
+        lisaDiscovery = lastDiscovery[0];
+        break;
       case "company_discovery":
         lastDiscovery = [add(w.agent, w.capability, part, deps)];
         break;
