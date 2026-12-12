@@ -56,7 +56,7 @@ function newWorkspace(profile: unknown): Record<string, Row[]> {
     request_understanding_log: [], tasks: [], approvals: [],
   };
 }
-const isBrain = (s: string) => s.includes("REFERENCES");
+const isBrain = (s: string) => s.includes("REFERENCES — what the message points at");
 const sourcing = modelRequest([{ objective: "source", entity: "company", count: 5 }]);
 
 // ── the form inherits the CANONICAL target ─────────────────────────────────────────────────

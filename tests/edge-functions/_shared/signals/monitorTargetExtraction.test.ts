@@ -66,7 +66,7 @@ const READINGS: Array<[string, unknown]> = [
 async function turn(reading: unknown, action?: { action_source: string; metadata: Record<string, unknown> }) {
   const tables = tablesFor();
   const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables,
-    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES"), content: reading }, { when: () => true, content: "prose" }] });
+    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES — what the message points at"), content: reading }, { when: () => true, content: "prose" }] });
   try { return { out: await sendTurn(PROMPT, tables, action), tables, net }; } finally { net.restore(); }
 }
 

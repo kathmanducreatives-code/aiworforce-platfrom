@@ -65,7 +65,7 @@ function seed(): Record<string, Row[]> {
   };
 }
 
-const isBrain = (s: string) => s.includes("REFERENCES");
+const isBrain = (s: string) => s.includes("REFERENCES — what the message points at");
 const brainReply = modelRequest([{
   objective: "source", entity: "company", count: 3,
   requirements: [{

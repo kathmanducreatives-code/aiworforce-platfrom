@@ -63,7 +63,7 @@ const READINGS: Array<[string, unknown]> = [["discovery, then analysis", DISCOVE
 Deno.test("the same words understood as a question about RECORDED signals are answered from the record (meaning decides, not keywords)", async () => {
   const tables = tablesFor();
   const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables,
-    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES"), content: modelRequest([{ objective: "read", entity: "signal", shape: "answer", references: [{ kind: "saved_set", value: "my previous signals", cardinality: "all" }] }]) },
+    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES — what the message points at"), content: modelRequest([{ objective: "read", entity: "signal", shape: "answer", references: [{ kind: "saved_set", value: "my previous signals", cardinality: "all" }] }]) },
       { when: () => true, content: "No recorded signals are available to analyse." }] });
   try {
     const out = await sendTurn("@LISA explain my previous signals", tables);
@@ -79,7 +79,7 @@ for (const [label, reading] of READINGS) {
     Deno.test(`exact prompt (${label}, via ${via}): a DRAFT one-time plan with expansion, funding and hiring — no scan, no provider, analysis deferred`, async () => {
       const tables = tablesFor();
       const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables,
-        modelReplies: [{ when: (_u, s) => s.includes("REFERENCES"), content: reading }, { when: () => true, content: "No recorded signals are available to analyse." }] });
+        modelReplies: [{ when: (_u, s) => s.includes("REFERENCES — what the message points at"), content: reading }, { when: () => true, content: "No recorded signals are available to analyse." }] });
       try {
         const out = await sendTurn(EXACT, tables, via === "chat (@LISA)" ? undefined
           : { action_source: "signals_lisa", metadata: { department: "lisa", lisa_mode: "ask" } });

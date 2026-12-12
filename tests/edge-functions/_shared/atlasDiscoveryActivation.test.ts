@@ -25,7 +25,7 @@ const seed = (): Record<string, Row[]> => ({
   lead_candidates: [], accounts: [], contacts: [], outreach_drafts: [], saved_outputs: [], monitoring_subjects: [], signal_events: [],
   request_understanding_log: [], tasks: [], approvals: [],
 });
-const isBrain = (s: string) => s.includes("REFERENCES");
+const isBrain = (s: string) => s.includes("REFERENCES — what the message points at");
 const reading = modelRequest([{ objective: "source", entity: "company", count: 5,
   filters: [{ field: "industry", op: "eq", value: "manufacturing" }, { field: "location", op: "eq", value: "United States" }] }]);
 

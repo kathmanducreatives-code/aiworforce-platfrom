@@ -103,7 +103,7 @@ const VERIFY_READING = modelRequest([{ objective: "research", entity: "company",
   references: [{ kind: "prior_result", value: "the ten companies from my previous discovery", cardinality: "all" }], count: 10 }]);
 async function turn(message: string, t: Record<string, Row[]>, reading: unknown) {
   const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables: t,
-    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES"), content: reading }, { when: () => true, content: "Grounded answer." }] });
+    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES — what the message points at"), content: reading }, { when: () => true, content: "Grounded answer." }] });
   try { return { out: await sendTurn(message, t, undefined, {}), net }; } finally { net.restore(); }
 }
 

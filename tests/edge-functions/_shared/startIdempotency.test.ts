@@ -41,7 +41,7 @@ const KEY = `start:${CARD}`;
 
 const SOURCING =
   "Find 3 recruiting or staffing companies that fit my ICP and are actively hiring sales roles.";
-const isBrain = (s: string) => s.includes("REFERENCES");
+const isBrain = (s: string) => s.includes("REFERENCES — what the message points at");
 const brainReply = modelRequest([{
   objective: "source", entity: "company", count: 3,
   requirements: [{

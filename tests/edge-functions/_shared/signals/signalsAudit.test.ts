@@ -56,7 +56,7 @@ function seed(role = "owner"): Record<string, Row[]> {
     monitoring_subjects: [], monitoring_plans: [], signal_events: [], signals: [], request_understanding_log: [], tasks: [], approvals: [],
   };
 }
-const isBrain = (system: string) => system.includes("REFERENCES");
+const isBrain = (system: string) => system.includes("REFERENCES — what the message points at");
 async function turn(say: string, reading: unknown, o: { evidence: boolean; role?: string }) {
   if (o.evidence) Deno.env.set("AGENTORY_ORION_EVIDENCE_CONTEXT", "true"); else Deno.env.delete("AGENTORY_ORION_EVIDENCE_CONTEXT");
   const tables = seed(o.role);

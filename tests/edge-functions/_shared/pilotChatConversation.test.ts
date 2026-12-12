@@ -107,7 +107,7 @@ function seed(): Record<string, Row[]> {
   };
 }
 
-const isBrain = (system: string) => system.includes("REFERENCES");
+const isBrain = (system: string) => system.includes("REFERENCES — what the message points at");
 
 /**
  * The utterance this call is about — the MESSAGE block, not the transcript.
@@ -202,7 +202,7 @@ Deno.test("turn 2: the prior turns are in the understanding prompt", async () =>
     },
   ]);
 
-  const second = net.modelCalls.filter((c) => c.system.includes("REFERENCES"))[1];
+  const second = net.modelCalls.filter((c) => c.system.includes("REFERENCES — what the message points at"))[1];
   assertStringIncludes(second.user, "RECENT CONVERSATION:");
   assertStringIncludes(second.user, "What leads do I currently have?");
   assertStringIncludes(second.user, "NOSO LABS(YC S25)");

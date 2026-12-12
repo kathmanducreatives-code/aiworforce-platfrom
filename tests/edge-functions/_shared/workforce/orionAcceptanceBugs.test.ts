@@ -168,7 +168,7 @@ function seed(): Record<string, Row[]> {
     signal_events: [], request_understanding_log: [], tasks: [], approvals: [],
   };
 }
-const isBrain = (system: string) => system.includes("REFERENCES");
+const isBrain = (system: string) => system.includes("REFERENCES — what the message points at");
 async function freshTurn(say: string, reading: unknown, evidence: boolean) {
   if (evidence) Deno.env.set("AGENTORY_ORION_EVIDENCE_CONTEXT", "true"); else Deno.env.delete("AGENTORY_ORION_EVIDENCE_CONTEXT");
   const tables = seed();

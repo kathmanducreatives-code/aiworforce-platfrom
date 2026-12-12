@@ -40,7 +40,7 @@ function tables(o: { conversations?: Row[]; signals?: Row[] } = {}): Record<stri
     request_understanding_log: [], tasks: [], approvals: [],
   };
 }
-const isReader = (s: string) => s.includes("REFERENCES");
+const isReader = (s: string) => s.includes("REFERENCES — what the message points at");
 async function turn(message: string, o: { reading?: unknown; action?: { action_source: string; metadata: Record<string, unknown> }; agent?: string; conversation?: string | null; t?: Record<string, Row[]> } = {}) {
   const t = o.t ?? tables();
   const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables: t, modelReplies: [

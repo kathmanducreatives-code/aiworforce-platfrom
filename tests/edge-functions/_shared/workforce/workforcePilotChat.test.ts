@@ -40,7 +40,7 @@ const PROVIDERS = /firecrawl|apify|leadocean/i;
 
 async function turn(message: string, t: Record<string, Row[]>, reading: unknown, o: { agent?: string; functionReplies?: Record<string, unknown> } = {}) {
   const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables: t, functionReplies: o.functionReplies,
-    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES"), content: reading }, { when: () => true, content: "Grounded answer." }] });
+    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES — what the message points at"), content: reading }, { when: () => true, content: "Grounded answer." }] });
   try {
     const out = await sendTurn(message, t, undefined, { agent: o.agent });
     return { out, net };

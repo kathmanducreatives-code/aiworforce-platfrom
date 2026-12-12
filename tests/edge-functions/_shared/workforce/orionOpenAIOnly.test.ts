@@ -161,7 +161,7 @@ function pilotTables(): Record<string, Row[]> {
 }
 
 const QUESTION = "Which of our leads should I prioritize this week, and why?";
-const isBrain = (system: string) => system.includes("REFERENCES");
+const isBrain = (system: string) => system.includes("REFERENCES — what the message points at");
 const brainSays = (content: unknown): ModelReply => ({ when: (_u, s) => isBrain(s), content });
 const converse = modelRequest([{ objective: "converse", entity: "conversation", shape: "answer" }], 0.95);
 

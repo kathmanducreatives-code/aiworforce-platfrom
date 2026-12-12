@@ -63,7 +63,7 @@ function reading(parts: Parameters<typeof modelRequest>[0], extra: { constraints
 async function turn(prompt: string, model: unknown, agent: string | null = null) {
   const t = tables();
   const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables: t,
-    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES"), content: model }, { when: () => true, content: "prose" }] });
+    modelReplies: [{ when: (_u, s) => s.includes("REFERENCES — what the message points at"), content: model }, { when: () => true, content: "prose" }] });
   try { return { out: await sendTurn(prompt, t, undefined, agent ? { agent } : undefined), t, net }; } finally { net.restore(); }
 }
 const planOf = (t: Record<string, Row[]>) => t.monitoring_plans[0] as Record<string, unknown> & {
