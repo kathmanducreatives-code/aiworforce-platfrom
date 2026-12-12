@@ -209,8 +209,18 @@ export function decideWorkforce(request: RequestV1, ctx: RouteContext): Workforc
   }
   const servedAll = work.filter((x): x is { part: RequestPart; w: PartWork } => x.w !== null);
   // "LISA-only task": the user's explicit agent restriction narrows the plan to that agent's work.
+  // Never when the restricted agent's work depends on another agent's step in this message (an
+  // ORION recommendation over what LISA finds): dropping the producer would leave nothing to analyse,
+  // so the full plan stands (and still needs approval step by step).
   const only = ctx.directives.only_agent ?? null;
-  const served = only && servedAll.some((x) => x.w.agent === only) ? servedAll.filter((x) => x.w.agent === only) : servedAll;
+  const kept = only ? servedAll.filter((x) => x.w.agent === only) : servedAll;
+  const keptIds = new Set(kept.map((x) => x.part.id));
+  const dependsOnDropped = (id: string, seen = new Set<string>()): boolean => {
+    if (seen.has(id)) return false; seen.add(id);
+    const p = request.parts.find((x) => x.id === id);
+    return !!p && (p.depends_on ?? []).some((d) => (!keptIds.has(d) && servedAll.some((x) => x.part.id === d)) || dependsOnDropped(d, seen));
+  };
+  const served = only && kept.length && !kept.some((x) => dependsOnDropped(x.part.id)) ? kept : servedAll;
   if (served.length === 0 && ctx.panelMode === "watch") {
     return { ...base("understanding", "lisa", "market_event_discovery", "the Watch chip: LISA prepares a scan plan"),
       kind: "lisa_discovery", followup_analysis: false, part_ids: [] };
