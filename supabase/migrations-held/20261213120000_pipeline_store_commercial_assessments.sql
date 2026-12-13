@@ -15,6 +15,10 @@
 -- 1. pipeline_versions (accounts, lead_candidates): per-key change counters for
 --    raw.agentory_pipeline. Maintained ONLY by a trigger, so they are right whichever writer changed
 --    the row (the RPC below, a legacy writer, or anything else): a writer cannot set or forge them.
+--    The same trigger KEEPS raw.agentory_pipeline when an UPDATE replaces raw with an object that
+--    lacks it entirely. That is the shape of the legacy upserts that rebuild raw from scratch
+--    (memoryWriter's account upsert on (workspace_id, name)); no legitimate writer drops the whole
+--    key (pipeline_patch deletes single keys, and every other writer sends it).
 -- 2. pipeline_patch(...): sets or deletes named agentory_pipeline keys (and a few whitelisted columns)
 --    under the row lock, computed from the LOCKED row, so keys it does not name are never touched.
 --    Optional per-key expected versions and expected column values: on a mismatch nothing is written
@@ -69,6 +73,13 @@ declare
 begin
   if jsonb_typeof(v_new) is distinct from 'object' then v_new := '{}'::jsonb; end if;
   if tg_op = 'UPDATE' then
+    -- A legacy rebuild of raw must not erase the shared pipeline state: carry it over.
+    if jsonb_typeof(old.raw) = 'object' and old.raw ? 'agentory_pipeline'
+       and jsonb_typeof(new.raw) = 'object' and not (new.raw ? 'agentory_pipeline') then
+      new.raw := new.raw || jsonb_build_object('agentory_pipeline', old.raw -> 'agentory_pipeline');
+      v_new := coalesce(new.raw -> 'agentory_pipeline', '{}'::jsonb);
+      if jsonb_typeof(v_new) is distinct from 'object' then v_new := '{}'::jsonb; end if;
+    end if;
     v_ver := coalesce(old.pipeline_versions, '{}'::jsonb);
     -- The versions belong to this trigger: whatever a writer sent is discarded.
     if old.raw is not distinct from new.raw then

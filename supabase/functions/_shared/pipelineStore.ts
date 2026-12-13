@@ -175,6 +175,18 @@ export function supabasePipelineStore(admin: RpcClient): PipelineStore {
   };
 }
 
+/**
+ * FAIL CLOSED. With the flag on, a function must not start work (and spend on providers) unless
+ * M-1 is really there: without it every write would fail AFTER the purchase. Reads the owner
+ * registry (service role: select only); a missing table or an empty registry is "not ready".
+ */
+export async function atomicWritesReady(admin: Pick<SupabaseClient, "from">): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const { data, error } = await admin.from("pipeline_field_owners").select("field").limit(1);
+  if (error) return { ok: false, reason: `M-1 not applied or not visible: ${error.message}` };
+  if (!Array.isArray(data) || data.length === 0) return { ok: false, reason: "M-1 owner registry is empty" };
+  return { ok: true };
+}
+
 /** `LEAD_PIPELINE_ATOMIC_WRITES=enabled` routes lead-pipeline writes through pipeline_patch (needs M-1). */
 export function atomicWritesEnabled(read: (k: string) => string | undefined): boolean {
   return (read("LEAD_PIPELINE_ATOMIC_WRITES") ?? "").trim().toLowerCase() === "enabled";

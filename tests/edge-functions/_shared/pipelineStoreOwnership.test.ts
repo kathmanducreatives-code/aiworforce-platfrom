@@ -5,7 +5,7 @@
 // count and the reason they are tolerated; a NEW writer, or one more chain in a listed file, fails
 // here — it must go through pipelineStore (pipeline_patch). The frontend must write neither table.
 import { assert, assertEquals, assertRejects, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { assertOwns, DISCOVERY_LEAD_KEYS, patchWithRetry, PIPELINE_COLUMN_OWNERS, PIPELINE_KEY_OWNERS, PipelineOwnershipError, type PipelineRowState, type PipelineStore } from "../../../supabase/functions/_shared/pipelineStore.ts";
+import { assertOwns, atomicWritesReady, DISCOVERY_LEAD_KEYS, patchWithRetry, PIPELINE_COLUMN_OWNERS, PIPELINE_KEY_OWNERS, PipelineOwnershipError, type PipelineRowState, type PipelineStore } from "../../../supabase/functions/_shared/pipelineStore.ts";
 import { assessmentState, canonicalJson, ContextInputError, contextHash, contextSummary, type AssessmentStore, runAssessment } from "../../../supabase/functions/_shared/commercial/assessmentStore.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
@@ -14,7 +14,7 @@ const WRITE = /\.from\(\s*["'](accounts|lead_candidates)["']\s*\)((?:(?!\.from\(
 /** Frozen 2026-12-13. Not deployed on Brain TEST; each must be converted (or retired) before production. */
 const LEGACY_WRITERS: Readonly<Record<string, { count: number; why: string }>> = Object.freeze({
   "supabase/functions/provider-discovery/index.ts": { count: 3, why: "legacy discovery function (not on Brain TEST); read-then-update of accounts.raw" },
-  "supabase/functions/_shared/memoryWriter.ts": { count: 10, why: "run-agent memory writer (not on Brain TEST); upsert replaces accounts.raw on a name conflict" },
+  "supabase/functions/_shared/memoryWriter.ts": { count: 10, why: "bundled into setup-company-brain / daily-brief / run-monitoring-scan via toolRegistry; reachable on Brain TEST only through setup's Firecrawl read (not configured); its (workspace_id, name) upsert rebuilds raw — the M-1 trigger keeps agentory_pipeline" },
   "supabase/functions/_shared/attachContactAccount.ts": { count: 1, why: "sets contact_id only (no raw)" },
   "supabase/functions/_shared/qualifiedLeadPersistence.ts": { count: 2, why: "run-agent inserts (no update of raw)" },
   "supabase/functions/_shared/leadActionExecutor.ts": { count: 1, why: "run-lead-action read-modify-write of lead raw (not on Brain TEST)" },
@@ -154,4 +154,20 @@ Deno.test("runAssessment: a lost lease after the answer is reported as failed, n
     callModel: () => Promise.resolve({ response: {}, usage: {} }), price: () => 0.01, validate: (x) => ({ ok: true, result: x }) }, { workspaceId: "w", accountId: "a", contextHash: "h" });
   assertEquals(r, { state: "failed", reason: "lease_lost", assessment_id: "a", model_calls: 1 });
   assertEquals(completed, false);
+});
+
+Deno.test("atomicWritesReady: fails closed when the registry is missing or empty", async () => {
+  const fake = (r: { data: unknown; error: { message: string } | null }) => ({ from: () => ({ select: () => ({ limit: () => Promise.resolve(r) }) }) }) as never;
+  assertEquals((await atomicWritesReady(fake({ data: null, error: { message: "relation does not exist" } }))).ok, false);
+  assertEquals((await atomicWritesReady(fake({ data: [], error: null }))).ok, false);
+  assertEquals(await atomicWritesReady(fake({ data: [{ field: "rank" }], error: null })), { ok: true });
+});
+
+Deno.test("lead-pipeline checks M-1 before any work when the atomic flag is on", async () => {
+  const src = await Deno.readTextFile(`${ROOT}supabase/functions/lead-pipeline/index.ts`);
+  const probe = src.indexOf("atomicWritesReady(admin)");
+  assert(probe > 0, "the probe is wired");
+  for (const later of ["handleVerifyRequest(", "handleStrategyRequest(", "pipelineApifyInvoker("]) {
+    assert(src.indexOf(later) > probe, `${later} comes after the probe`);
+  }
 });

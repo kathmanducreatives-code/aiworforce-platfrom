@@ -39,7 +39,7 @@ import { handleVerifyRequest, parseVerifyRequest } from "../_shared/leadPipeline
 import type { VerifyLead, VerifySelection } from "../_shared/leadPipeline/verifyExisting.ts";
 import type { PipelineRow } from "../_shared/leadPipeline/projection.ts";
 import { persistRows, persistVerification, supabaseLeadStore, supabaseVerificationStore } from "../_shared/leadPipeline/persistRows.ts";
-import { atomicWritesEnabled } from "../_shared/pipelineStore.ts";
+import { atomicWritesEnabled, atomicWritesReady } from "../_shared/pipelineStore.ts";
 import type { StrategyDeps } from "../_shared/leadPipeline/service.ts";
 import { modelGrounder } from "../_shared/leadPipeline/businessModelCheck.ts";
 import { createGptStrategistGenerateJson } from "../_shared/gptStrategistModel.ts";
@@ -150,6 +150,15 @@ Deno.serve(withBuildStamp(async (req) => {
   if (!parsed && !strategyReq && !verifyReq) return json({ error: "invalid request" }, 400);
   const workspaceId = (verifyReq ?? strategyReq ?? parsed)!.workspaceId;
   const admin = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  // ATOMIC WRITES FAIL CLOSED (M0): with LEAD_PIPELINE_ATOMIC_WRITES=enabled but M-1 absent, refuse
+  // before any provider call instead of failing on the first write after a purchase.
+  if (atomicWritesEnabled(env)) {
+    const ready = await atomicWritesReady(admin);
+    if (!ready.ok) {
+      console.error("[lead-pipeline] atomic writes enabled but unavailable", ready.reason);
+      return json({ error: "atomic_writes_unavailable", detail: "Account writes are configured for the shared pipeline store, which is not installed. Nothing was run." }, 503);
+    }
+  }
   const f = (u: string, i: RequestInit) => fetch(u, i);
   // WORKSPACE-SCOPED APIFY (2026-12-10): discovery uses the workspace's OWN key from its Vault-backed
   // connection, exactly like verification below. APIFY_API_TOKEN is no longer read by this function.

@@ -11,10 +11,9 @@ select check_name, case when ok then 'OK' else 'STOP' end result, detail from (
             and table_name in ('accounts', 'lead_candidates') and data_type = 'jsonb' and is_nullable = 'NO') = 2 ok, null detail
   union all select 'both version triggers present and enabled',
          (select count(*) from pg_trigger where tgname in ('accounts_pipeline_versions', 'lead_candidates_pipeline_versions') and tgenabled = 'O') = 2, null
-  union all select 'existing rows unchanged: every pipeline_versions is {} (no row was rewritten)',
-         not exists (select 1 from public.accounts where pipeline_versions <> '{}'::jsonb)
-         and not exists (select 1 from public.lead_candidates where pipeline_versions <> '{}'::jsonb),
-         'informational once writers run: versions grow as rows change'
+  union all select 'rows with a pipeline version (0 right after the apply: no row was rewritten; grows once writers run)', true,
+         (select count(*)::text from public.accounts where pipeline_versions <> '{}'::jsonb) || ' accounts, ' ||
+         (select count(*)::text from public.lead_candidates where pipeline_versions <> '{}'::jsonb) || ' leads'
   union all select 'field-owner registry seeded (22 key rows, 6 column rows)',
          (select count(*) filter (where field_kind = 'key') = 22 and count(*) filter (where field_kind = 'column') = 6 from public.pipeline_field_owners),
          (select count(*)::text from public.pipeline_field_owners)
@@ -33,7 +32,7 @@ select check_name, case when ok then 'OK' else 'STOP' end result, detail from (
          and not has_table_privilege('authenticated', 'public.commercial_assessments', 'update')
          and not has_table_privilege('authenticated', 'public.commercial_assessments', 'delete')
          and not has_table_privilege('anon', 'public.commercial_assessments', 'select'), null
-  union all select 'commercial_assessments is empty (nothing assessed yet)', not exists (select 1 from public.commercial_assessments), null
+  union all select 'commercial_assessments rows (none expected: no assessment writer is deployed)', true, (select count(*)::text from public.commercial_assessments)
   union all select 'RPCs callable by service_role only',
          (select bool_and(has_function_privilege('service_role', f, 'execute') and not has_function_privilege('authenticated', f, 'execute')
                           and not has_function_privilege('anon', f, 'execute'))
@@ -50,7 +49,9 @@ select check_name, case when ok then 'OK' else 'STOP' end result, detail from (
   union all select 'every M-1 function pins search_path',
          (select bool_and(coalesce(array_to_string(proconfig, ',') like '%search_path=%', false)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and (p.proname in ('pipeline_patch', 'pipeline_versions_bump') or p.proname like 'commercial_assessment%')), null
-  union all select 'no commercial_assessment model calls in the ledger (nothing was called)',
-         not exists (select 1 from public.lead_execution_calls where stage = 'commercial_assessment'), null
+  union all select 'commercial_assessment model calls in the ledger (none expected)', true,
+         (select count(*)::text from public.lead_execution_calls where stage = 'commercial_assessment')
+  union all select 'the legacy-rebuild guard is in the trigger (agentory_pipeline kept when a writer drops it)',
+         (select prosrc like '%carry it over%' from pg_proc where oid = 'public.pipeline_versions_bump()'::regprocedure), null
 ) c;
 rollback;

@@ -307,6 +307,8 @@ A user decision on one doesn't apply to the other.
 
 ### 10.8 Exact M-1 commands (task 8): prepared, NOT executed
 
+> **Superseded by §11.3.** The migration gained the legacy-rebuild guard (§11.2), so its checksum changed, and the guarded `brain-test m1` installer now wraps these commands with backups and gates. Use §11.3. The commands below remain valid as the manual equivalent, but not the checksums.
+
 Run on the Mac, in `~/agentory-brain-test`. Every database command goes through `agentory-test-env`, which supplies the Keychain-scoped `TEST_DB_URL` for Brain TEST `jekgwafobrzamoupehnn`. The single quotes matter: they keep your own shell from expanding `$TEST_DB_URL`, which is empty outside the wrapper.
 
 **0. Fetch the reviewed revision and check the files.** Expected SHA-256:
@@ -419,3 +421,134 @@ Neither session can be reached from here: the project chat refuses cross-session
 | `deno check` (lead-pipeline, pilot-chat, lisa-monitor, daily-brief, workforce-dashboard, `commercial/`) | clean |
 | ESLint on the changed TypeScript files | 0 errors |
 | Local apply → verify → rollback → verify rehearsal (§10.8) | all OK |
+
+## 11. Hosted transition (2026-12-13, after the closeout was accepted)
+
+**Not approved, and not done:** applying M-1, deploying M0, setting the flag, production access, paid provider calls. Nothing here was run against Brain TEST.
+
+### 11.1 Reading the Brain TEST preflight (tasks 1–2)
+
+The output hasn't arrived yet. Each row will be judged by the rules below, which were fixed in advance so the result can't be argued backwards:
+
+| Preflight row | Blocks applying M-1? | Blocks the flag? | Action |
+|---|---|---|---|
+| Any section 1 row says `STOP` | **Yes** | Yes | Fix the named cause first. The installer refuses on any `STOP`. |
+| Postgres < 11, a missing column or type, the ledger CHECK without `model_call` / `timed_out` | **Yes** | Yes | M-1 depends on these. They should already exist from the 550d2e32 schema. |
+| M-1 partly present, or a trigger name collision | **Yes** | Yes | Investigate before anything else: something applied part of M-1. |
+| `agentory_pipeline` keys in use with **no registered owner** | No | **Yes**, if discovery or verification sends that key | Register the key in a small follow-up migration and in `PIPELINE_KEY_OWNERS`. Otherwise the atomic writer refuses that write, loudly, and the run fails. |
+| Rows whose `raw` / `agentory_pipeline` is not an object | No | Yes, for those rows | These are refused, never coerced. A person reviews them; nothing is changed automatically. |
+| Duplicate-domain accounts | No | No | Report the count and implications (§11.5). No automatic merge. |
+| Held transactional persist RPC present | No | No | The atomic store never calls it. |
+| Existing triggers on `accounts` / `lead_candidates` | Only if one rewrites `raw` or `pipeline_versions` | — | Read each one's definition. |
+| `lead_model_calls` invoker mode | No | No | Informational: the assessment ledger rows feed it either way. |
+
+### 11.2 Legacy writing paths cannot enable or defeat the new behaviour (task 5)
+
+I traced the real import graph of every function deployed on Brain TEST with `deno info`.
+
+| Path | Where | Hazard | Guard |
+|---|---|---|---|
+| `memoryWriter` account upserts on `(workspace_id, name)`, which rebuild `raw` from scratch | Bundled into `setup-company-brain`, `daily-brief` and `run-monitoring-scan` through `toolRegistry`. It is reachable only from `setup-company-brain`'s website read (`scrape_url`, Firecrawl). `run-monitoring-scan` runs under `monitoring_engine` authority, which this writer skips. `daily-brief` only imports `isToolConfigured`. | Would silently erase `agentory_pipeline` on a same-named account the moment Firecrawl is configured. | **New, in M-1:** the version trigger keeps `agentory_pipeline` when an UPDATE replaces `raw` with an object that lacks it. That is exactly this upsert's shape; no legitimate writer drops the whole key. The contract test replays the upsert through PostgREST. |
+| Read-modify-write of `raw` from a stale copy: `provider-discovery`, `run-lead-action`, `run-agent` | Not deployed on Brain TEST | A stale copy that **includes** `agentory_pipeline` overwrites newer keys. The trigger can't tell a stale copy from a fresh one. | `brain-test m1 --enable-flag` refuses while any of these is deployed. CC13 freezes them. Converting them is production prerequisite P-2. |
+| Flag set while M-1 is absent | `lead-pipeline` | Every write fails **after** a paid provider call. | **New:** with the flag on, `lead-pipeline` checks M-1 first and answers 503 `atomic_writes_unavailable` before any work. `--enable-flag` also refuses unless M-1 is verified. |
+| Flag set on an old `lead-pipeline` (550d2e32) | `lead-pipeline` | None: old code doesn't read the flag. The gate refuses anyway unless the deployed bundle equals `--ref` and `--ref` contains the check. | `--enable-flag` runs `deploy-status`. |
+| Held `lead_pipeline_persist_lead` RPC (replaces `agentory_pipeline` wholesale) | `lead-pipeline` with `LEAD_PIPELINE_PERSIST_TX` | Would undo per-key writes. | The store never uses it when atomic (existing). |
+| Writers that send `agentory_pipeline` intact (current `lead-pipeline` legacy path, pilot-chat) | Deployed | None new: versions are counted, keys are kept as sent. | — |
+
+**Effect of applying M-1 on its own:** the trigger runs for every deployed writer. It counts versions and keeps `agentory_pipeline` when a write drops it. No deployed code drops it intentionally (searched).
+
+### 11.3 Guarded sequence (task 3): each step needs its own approval
+
+The new tool is `scripts/test-env/brain-test m1` (`install-m1.sh`). It works only against Brain TEST `jekgwafobrzamoupehnn`, and it refuses unless the migration and rollback match their reviewed checksums:
+- migration: `76ae338a7c7e7c61e60c524a3e869d6b0a3f72958bec4d08e3134ecf79ac6a0f`
+- rollback: `53ccd6e0…5a0b`
+
+| # | Command (run on the Mac, in `~/agentory-brain-test`, at the pushed M0 commit) | Approval |
+|---|---|---|
+| 0 | `git fetch origin claude/m0-foundation && git checkout --detach origin/claude/m0-foundation` | — |
+| 1 | `scripts/test-env/brain-test m1`: read-only preflight. Refuses on any `STOP`. | none (read-only) |
+| 2 | `scripts/test-env/brain-test m1 --execute --confirm jekgwafobrzamoupehnn`:<br>- preflight again;<br>- `pg_dump` of the schema and of `accounts`/`lead_candidates` data, verified row by row against the live counts;<br>- migration in **one transaction**;<br>- schema reload;<br>- row counts unchanged;<br>- post-apply verification (any `STOP` stops). | **Approval A: apply M-1** |
+| 3 | `scripts/test-env/brain-test m1 --postflight`: read-only, can be re-run any time. | none |
+| 4 | `scripts/test-env/brain-test deploy-status --ref <M0 commit> lead-pipeline`, then `scripts/test-env/brain-test deploy-fn --ref <M0 commit> --confirm jekgwafobrzamoupehnn lead-pipeline` (existing tool) | **Approval B: deploy.** The flag is still off. **Note:** this `lead-pipeline` also carries ATLAS's `058f7cfa` (workspace-scoped Apify discovery) and `dfc8e463`, which are not on Brain TEST today (it runs `550d2e32`). Treat B as ATLAS's deploy too, and only after their acceptance. M-1 itself does not depend on B. |
+| 5 | `scripts/test-env/brain-test m1 --enable-flag --ref <M0 commit> --confirm jekgwafobrzamoupehnn`. Gates:<br>- post-apply verification OK;<br>- no legacy `raw` writer deployed;<br>- `lead-pipeline` bundle equals `--ref`, and `--ref` has the M-1 check;<br>- flag not already set.<br>Then it sets `LEAD_PIPELINE_ATOMIC_WRITES=enabled`. | **Approval C: flag (secret change)** |
+| R1 | `scripts/test-env/brain-test m1 --disable-flag --confirm jekgwafobrzamoupehnn`: immediate, no redeploy. | owner's call |
+| R2 | `scripts/test-env/brain-test deploy-fn --ref 550d2e32 --confirm jekgwafobrzamoupehnn lead-pipeline`: the previous code. | owner's call |
+| R3 | `scripts/test-env/brain-test m1 --rollback --confirm jekgwafobrzamoupehnn`. Refused while the flag is set. One transaction, then the post-rollback verification. Account data and spend ledger rows are kept. | owner's call |
+
+**Rehearsed** against a scratch local Postgres 17 database, with a stubbed `supabase` CLI. Every mode and refusal behaved as designed:
+
+| Step | Result |
+|---|---|
+| Read-only preflight | OK |
+| `--execute` without `--confirm` | refused |
+| `pg_dump` 16 against server 17 | refused, nothing changed |
+| `--execute` with matching client | applied and verified |
+| `--postflight` | OK |
+| `--execute` a second time | refused (already applied) |
+| `--enable-flag` with a ref lacking the check | refused |
+| `--rollback` while the flag is set | refused |
+| `--disable-flag` | OK |
+| `--rollback` | rolled back and verified |
+| Preflight afterwards | OK again |
+
+### 11.4 Browser-level direct writes: production security prerequisite (task 4)
+
+Recorded as **PSEC-1** in `docs/integration/PRODUCTION_PREREQUISITES.md`.
+
+The baseline `accounts members update` / `lc members update` policies, and the matching insert and delete policies, let any member write `raw` through PostgREST. M-1 makes that detectable, not impossible. Brain TEST is not blocked; production is.
+
+Legacy writer conversion, the `memoryWriter` rebuild, the duplicate-domain merge tool and the production read-only check are recorded there too (P-2 to P-5).
+
+### 11.5 Duplicate-domain accounts and assessment reuse (task 6)
+
+Unchanged and kept separate. Each duplicate gets:
+- its own assessment, model call and spend;
+- possibly a different result;
+- no reuse across the pair.
+
+A user decision on one doesn't apply to the other. `duplicate_account_ids` lists the twins for a person to merge.
+
+**Implication for cost:** N duplicates of a company cost up to N assessments when each is triggered. Triggers are per displayed or verified account, so this happens only for duplicates that are each surfaced.
+
+The preflight's count tells us the exposure. The hosted numbers will be reported when they arrive.
+
+### 11.6 Coordination (task 7)
+
+The ATLAS and LISA texts are in §10.9. The ATLAS text gains one line:
+
+> Deploying lead-pipeline from `claude/m0-foundation` also ships your `058f7cfa` and `dfc8e463` to Brain TEST, which still runs `550d2e32`. That deploy (approval B in §11.3) should wait for your acceptance of those two. M-1 itself can be applied without it. Also: the M-1 trigger now keeps `agentory_pipeline` when a write drops it entirely, so never rely on dropping the key to clear it; use `pipeline_patch` with null values.
+
+### 11.7 ORION design coordination: what M2 still needs
+
+Revision 3 §19 still waits on ORION's answers to Q-O1–Q-O3. M0 fixed everything around the prompt, so the questions are now narrower. Text to forward:
+
+> **To ORION:** Company Brain needs your answers to Q-O1–Q-O3 (architecture rev 3, `115d229e`, §8 and §19). M2's prompt and triggers wait on them. M0 (`claude/m0-foundation`) has already fixed everything except the prompt and the output contract:
+> - `runAssessment` takes your model call (`callModel({ attemptKey })`) and your validator (`validate(response) → { ok, result, expiresAt } | { ok: false, reason }`) as functions;
+> - single flight, at most 2 attempts per context, crash adoption, a budget line plus a workspace ceiling, and spend in the existing ledger are done;
+> - the context hash covers the Brain-slice hash, evidence and signal fingerprints, eligibility, the user decision, `evaluator_version`, `prompt_version`, `schema_version`, `model` and `model_params`. The task kind is excluded, so ATLAS and ORION share one assessment.
+>
+> 1. **Q-O1:** do you own the `commercial_assessment` prompt inside the shared `_shared/commercial/` module that evolves `gptOpportunityReasoner.ts`, rather than a separate ORION evaluator? If yes, give the `prompt_version` / `evaluator_version` naming you want.
+> 2. **Q-O2:** is the §8.3 output schema enough for executive answers? Name any missing fields (timing, deal size, competitive context), and for each say whether it must cite evidence ids, which the validator would enforce.
+> 3. **Q-O3:** should ORION trigger assessments on demand for the accounts it displays (each one claims under the per-turn ceiling and the workspace ceiling), or only read stored ones? If on demand, give the per-turn ceiling in calls and USD, and what ORION shows for "not assessed (budget)" and "in progress".
+> 4. **Reuse semantics to confirm:**
+>    - an older context that is re-requested is reused without repointing the account;
+>    - duplicate-domain accounts are never assessed jointly;
+>    - "stale" means the stored reference's hash differs from the current context, or the assessment has expired.
+
+When the answers arrive, they go into revision 4 (§8, §8.4, §15–§16). M2 starts only after the owner approves.
+
+### 11.8 Hosted acceptance of `e5853e8e` (task 8)
+
+This runs under its existing approval, on the Mac, with the commands given earlier. The read-only acceptance check (S1, S2, S12) is `scripts/test-project/brain-test/orion-o1-acceptance.sql`, run with the same `bash -c '…'` wrapper form as the preflight. I'm waiting for its results, which are on the M1 critical path (rev 3 §15.2 #1).
+
+### 11.9 Results of this transition step
+
+| Suite | Result |
+|---|---|
+| Full database contract lane (every file, M-1 included) | **542 / 0** (adds the legacy-rebuild test) |
+| `pipelineStoreConcurrency.contract.test.ts` | 33 / 33 |
+| Edge | 10,865 / 0 (adds the fail-closed check tests) |
+| Frontend (Deno) / (node) | 930 / 0 · 13 / 0 |
+| Infra and deploy safety | 341 / 0 |
+| `deno check lead-pipeline`, ESLint on changed files, `bash -n` on the installer and wrapper | clean |
+| Installer rehearsal (§11.3) | every mode and refusal as designed |

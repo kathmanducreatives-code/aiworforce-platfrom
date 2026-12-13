@@ -409,7 +409,7 @@ M-1 (architecture rev 3 §7): safe shared account storage and the commercial-ass
   pins that the two are identical).
 - **`pipeline_patch(..., p_owner, ...)`**, service role only: refuses any key or column `p_owner`
   does not own (42501), and never coerces a non-object `raw` / `agentory_pipeline`
-  (`raw_not_object` / `pipeline_not_object`). Sets or deletes named `agentory_pipeline` keys (and
+  (`raw_not_object` / `pipeline_not_object`). The version trigger keeps `agentory_pipeline` when an UPDATE replaces `raw` with an object lacking it (legacy rebuilds). Guarded install: `scripts/test-env/brain-test m1` (report §11.3). Production prerequisites: `docs/integration/PRODUCTION_PREREQUISITES.md`. Sets or deletes named `agentory_pipeline` keys (and
   whitelisted columns: accounts `location`, `industry`, `domain_if_null`; leads `status`, `reason`)
   under the row lock, computed from the locked row. Optional per-key expected versions and expected
   column values; on a mismatch nothing is written. Workspace-scoped. Used by

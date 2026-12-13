@@ -21,6 +21,8 @@
 #   scripts/test-env/brain-test auth-check                   # READ-ONLY: is the Keychain CLI token accepted for THIS project?
 #                                                            # (HTTP status + Keychain item dates; the token is never printed)
 #   scripts/test-env/brain-test store-token                  # replace ONLY the CLI token (prompted; after auth-check says so)
+#   scripts/test-env/brain-test m1 [--postflight | --execute | --enable-flag --ref <c> | --disable-flag | --rollback] [--confirm <ref>]
+#                                                            # M-1: READ-ONLY preflight by default (install-m1.sh)
 #   scripts/test-env/brain-test deploy-status --ref <commit> <function>...
 #                                                            # READ-ONLY: deployed commit of each function vs <commit>
 #                                                            # (bundles compared, stamp ignored); prints the deploy-fn line
@@ -159,6 +161,12 @@ case "$cmd" in
     tok="$(kc_read agentory.brain-test.supabase-token)" || die "no Brain TEST CLI token in Keychain. Run: brain-test store-keys"
     AGENTORY_TEST_CONF="$CONF" SUPABASE_ACCESS_TOKEN="$tok" "$ENV_TOOL" run -- \
       "$root/scripts/test-project/brain-test/install-lisa.sh" "$@" ;;
+  m1)
+    # M-1 (M0 shared account storage): read-only preflight by default; changing steps need --confirm.
+    # The CLI token is optional for the read-only modes (the changing ones check for it).
+    tok="$(kc_read agentory.brain-test.supabase-token 2>/dev/null || true)"
+    AGENTORY_TEST_CONF="$CONF" SUPABASE_ACCESS_TOKEN="$tok" "$ENV_TOOL" run -- \
+      "$root/scripts/test-project/brain-test/install-m1.sh" "$@" ;;
   deploy-status)
     src=""; fns=()
     while [ $# -gt 0 ]; do case "$1" in --ref) src="${2:-}"; shift 2 ;; -*) die "unknown option $1" 2 ;; *) fns+=("$1"); shift ;; esac; done
@@ -190,5 +198,5 @@ case "$cmd" in
     ln -s "$root/node_modules" "$wt/node_modules"
     SUPABASE_ACCESS_TOKEN="$tok" bash -c '. "$1/scripts/test-project/brain-test/deploy-functions.sh"; shift; brain_test_deploy_functions "$@"' _ "$wt" "$REF" "${fns[@]}"
     echo "deployed from $sha: ${fns[*]}" ;;
-  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

@@ -9,7 +9,7 @@
 // run in whatever order Postgres releases them.
 import { assert, assertEquals, assertNotEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { patchWithRetry, PIPELINE_COLUMN_OWNERS, PIPELINE_KEY_OWNERS, PipelineOwnershipError, supabasePipelineStore, type PipelineStore } from "../../supabase/functions/_shared/pipelineStore.ts";
+import { atomicWritesReady, patchWithRetry, PIPELINE_COLUMN_OWNERS, PIPELINE_KEY_OWNERS, PipelineOwnershipError, supabasePipelineStore, type PipelineStore } from "../../supabase/functions/_shared/pipelineStore.ts";
 import { persistRows, persistVerification, supabaseLeadStore, supabaseVerificationStore } from "../../supabase/functions/_shared/leadPipeline/persistRows.ts";
 import { assessmentState, contextHash, ModelCallError, runAssessment, supabaseAssessmentStore, type RunDeps } from "../../supabase/functions/_shared/commercial/assessmentStore.ts";
 import { mintJwt, REST_URL, seedWorkspace, serviceClient, sql, uuid } from "./lib/harness.ts";
@@ -813,4 +813,23 @@ Deno.test("duplicate domains: two accounts on one domain are assessed and record
   assertNotEquals(c1.assessment_id, c2.assessment_id);
   assertEquals((await ledger(ws)).length, 3, "each account's attempt is recorded on its own");
   assertEquals(Number((await sql`select count(*)::int n from public.accounts where workspace_id = ${ws} and lower(domain) = ${domain}`)[0].n), 2, "both accounts still exist");
+});
+
+Deno.test("legacy paths: a rebuild of raw that drops agentory_pipeline (memoryWriter's upsert on workspace+name) keeps it; the atomic flag fails closed only when M-1 is absent", opts, async () => {
+  const db = await serviceClient();
+  const ws = await seedWorkspace();
+  const name = `Legacy ${uuid().slice(0, 6)}`;
+  const acc = await seedAccount(ws, { name });
+  await supabasePipelineStore(db).patch("accounts", ws, acc, { owner: "user_decision", set: { user_decision: { state: "pursue" } } });
+  const before = await accountRow(acc);
+  // Exactly memoryWriter.writeFirecrawl / writeApifyJobs: a fresh raw, upsert on (workspace_id, name).
+  const up = await db.from("accounts").upsert({ workspace_id: ws, name, domain: null, source: "firecrawl/url_analysis",
+    raw: { source_url: "https://x.example", via: "url_analysis" } }, { onConflict: "workspace_id,name" }).select("id").single();
+  assertEquals(up.error, null, JSON.stringify(up.error));
+  assertEquals((up.data as { id: string }).id, acc);
+  const after = await accountRow(acc);
+  assertEquals(ap(after), ap(before), "the shared pipeline state survived the legacy rebuild");
+  assertEquals(after.raw.source_url, "https://x.example", "the legacy writer's own fields still land");
+  assertEquals(after.pipeline_versions, before.pipeline_versions, "nothing in agentory_pipeline changed, so no version moved");
+  assertEquals(await atomicWritesReady(db), { ok: true });
 });
