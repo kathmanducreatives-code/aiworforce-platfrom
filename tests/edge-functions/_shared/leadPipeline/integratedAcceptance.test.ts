@@ -159,8 +159,8 @@ function harness(answer: unknown, o: { memory?: Row[]; env?: Record<string, stri
     } as never,
     ledger: memoryLedger(), checkpoints: memoryCheckpointStore(), loadExisting: () => Promise.resolve([]),
     leadoceanFor: () => ({ adapter: lo.adapter, deps: null as never }),
-    // No Apify token on Brain TEST: lead-pipeline/index.ts hands over no invoker at all.
-    apify: null,
+    // No Apify connection for this workspace: no Apify client is ever built.
+    apifyFor: () => { throw new Error("no Apify connection in this harness"); },
     persist: (rows) => persistRows(tables.store, rows, NOW).then(() => undefined),
     now: NOW,
     ...contractModeDeps(brainDb(brain), recorded(answer, modelCalls), { now: NOW }),
@@ -704,7 +704,7 @@ Deno.test("Q2. approved mocked run: LeadOcean only, normalized + de-duplicated, 
 Deno.test("Q1i. 'LeadOcean only' with LeadOcean unavailable and Apify enabled: held to leadocean_only and blocked, never re-chosen", async () => {
   const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
   const h = harness(northwindLiveReading(), { memory: [memory("Crypto")], env });
-  (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("planning must not call Apify")); };
+  (h.d as { apifyFor: unknown }).apifyFor = () => ({ apify: () => { h.apifyCalls++; return Promise.reject(new Error("planning must not call Apify")); }, apifyRuns: null });
   const { body, plan: p, contract } = await plan(h, OWNER_ASK, { max_leadocean_records: 10, max_apify_usd: 5, ...AUTO });
   assertEquals(contract?.providerConstraint?.provider, "leadocean");
   assertEquals([p?.status, p?.strategy ?? null], ["blocked", null], JSON.stringify(body).slice(0, 400));
@@ -751,7 +751,7 @@ Deno.test("Q3a. hosted reading: 'LeadOcean-only' is the provider restriction and
 Deno.test("Q3b. hosted reading, LeadOcean unavailable and Apify enabled: blocked SOLELY because LeadOcean cannot run — no Apify fallback, nothing to approve", async () => {
   const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
   const h = harness(hostedShortReading(), { memory: [memory("Crypto")], env });
-  (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("planning must not call Apify")); };
+  (h.d as { apifyFor: unknown }).apifyFor = () => ({ apify: () => { h.apifyCalls++; return Promise.reject(new Error("planning must not call Apify")); }, apifyRuns: null });
   const { body, plan: p } = await plan(h, HOSTED_SHORT_ASK, { max_leadocean_records: 10, max_apify_usd: 5, ...AUTO });
   assertEquals([p?.status, p?.strategy ?? null], ["blocked", null], JSON.stringify(body).slice(0, 400));
   assert(/^the requested strategy leadocean_only cannot run: leadocean/.test(String(p?.blockedReason)), String(p?.blockedReason));
@@ -815,7 +815,7 @@ Deno.test("Q4b. Brain TEST today (LeadOcean not connected, Apify enabled): BOTH 
   const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
   for (const [ask, reading] of [[OWNER_ASK, ownerMisfiled("using LeadOcean only", "Do not execute it yet")], [HOSTED_SHORT_ASK, hostedShortReading()]] as const) {
     const h = harness(reading, { memory: [memory("Crypto")], env });
-    (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("must not call Apify")); };
+    (h.d as { apifyFor: unknown }).apifyFor = () => ({ apify: () => { h.apifyCalls++; return Promise.reject(new Error("must not call Apify")); }, apifyRuns: null });
     const { body, plan: p } = await plan(h, ask, { max_leadocean_records: 10, max_apify_usd: 5, ...AUTO });
     assertEquals([p?.status, p?.strategy ?? null], ["blocked", null], `${ask.slice(0, 30)}: ${JSON.stringify(body).slice(0, 400)}`);
     assert(/^the requested strategy leadocean_only cannot run: leadocean/.test(String(p?.blockedReason)), String(p?.blockedReason));
@@ -871,7 +871,7 @@ Deno.test("Q5b. both long wordings, LeadOcean unavailable: blocked only because 
   for (const q of LONG_ASKS) {
     const env = { ...installerEnv(NW, false), PROVIDER_APIFY_DISCOVERY_ENABLED: "true" };
     const h = harness(hostedLongReading([{ span: "Company Brain", why: "x" }, { span: "our Company Brain", why: "x" }]), { memory: [memory("Crypto")], env });
-    (h.d as { apify: unknown }).apify = () => { h.apifyCalls++; return Promise.reject(new Error("no Apify")); };
+    (h.d as { apifyFor: unknown }).apifyFor = () => ({ apify: () => { h.apifyCalls++; return Promise.reject(new Error("no Apify")); }, apifyRuns: null });
     const extra = q === OWNER_ASK ? AUTO : { strategy: "leadocean_only", allow_review_only: true };
     const { body, plan: p } = await plan(h, q, { max_leadocean_records: 10, max_apify_usd: 5, ...extra });
     assertEquals(p?.status, "blocked", `${q}: ${JSON.stringify(body).slice(0, 400)}`);

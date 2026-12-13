@@ -199,11 +199,12 @@ export async function handle(req: Request, dbFor: DbFactory): Promise<{ status: 
         return (data as { role?: string } | null)?.role ?? null;
       },
       list: () => Promise.resolve([{ provider: "leadocean", status: "connected", usage: { remaining: 955, restrictions: [] } }]),
-      secret: () => Promise.resolve("simulated-leadocean-key"),
+      secret: (_w: string, p: string) => Promise.resolve(p === "leadocean" ? "simulated-leadocean-key" : null),
     } as never,
     ledger: s.ledger, checkpoints: s.checkpoints, loadExisting: () => Promise.resolve([]),
     leadoceanFor: () => ({ adapter: leadOceanAdapter({ apiKey: "simulated", fetch: lo.fetch, sleep: noSleep }), deps: null as never }),
-    apify: null,
+    // No Apify connection in the local rehearsal: no Apify client is ever built.
+    apifyFor: () => { throw new Error("no Apify connection in the local rehearsal"); },
     persist: (rows) => persistRows(s.tables.store, rows).then(() => undefined),
     ...contractModeDeps(db, recorded(prompt)),
     signer: SIGNER, advisor: null,

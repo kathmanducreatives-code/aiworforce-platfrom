@@ -330,13 +330,16 @@ export async function buildSim(s: Scenario) {
   const d: StrategyDeps = {
     userId: "u-owner", flags: readPipelineFlags((k) => env[k]), discoveryFlags: readFlags((k) => env[k]),
     store: { memberRole: (u: string, w: string) => Promise.resolve(w === SIM_WS && u === "u-owner" ? "owner" : null),
-      list: () => Promise.resolve(s.leadocean ? [{ provider: "leadocean", status: "connected", usage: { remaining: 1000, restrictions: [] } }] : []),
-      secret: () => Promise.resolve(s.leadocean ? "sim-leadocean-key" : null) } as never,
+      // The workspace's OWN connections: Apify always (the simulated workspace connected its key), LeadOcean when simulated.
+      list: () => Promise.resolve([{ provider: "apify", status: "connected", usage: null }, ...(s.leadocean ? [{ provider: "leadocean", status: "connected", usage: { remaining: 1000, restrictions: [] } }] : [])]),
+      secret: (w: string, p: string) => Promise.resolve(w !== SIM_WS ? null : p === "apify" ? "sim-apify-key" : p === "leadocean" && s.leadocean ? "sim-leadocean-key" : null) } as never,
     ledger, checkpoints: memoryCheckpointStore(),
-    apifyRuns: rig?.apifyRuns ?? null,
     loadExisting: () => Promise.resolve(s.persistence?.existingRecords ?? []),
     leadoceanFor: () => { if (s.leadocean) return { adapter: fakeLeadOcean } as never; throw new Error("LeadOcean is not simulated (flag off)"); },
-    apify: ap.invoke,
+    apifyFor: (key: string, ws: string) => {
+      if (key !== "sim-apify-key" || ws !== SIM_WS) throw new Error("the simulated Apify key belongs to the simulated workspace only");
+      return { apify: ap.invoke, apifyRuns: rig?.apifyRuns ?? null };
+    },
     persist: (rows: PipelineRow[]) => persistRows(mem.store, rows),
     now: NOW,
     interpret: async (query: string) => {

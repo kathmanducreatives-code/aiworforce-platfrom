@@ -15,6 +15,7 @@ import type { ActorInvoker, ActorRun } from "../discoveryProviders/adapters/apif
 import type { FetchLike } from "../discoveryProviders/http.ts";
 import { COMPANY_RECORD_ACTOR } from "./canonical.ts";
 import { SIGNAL_ACTORS, worstCaseUsd } from "./signals.ts";
+import { reviewedBuild, unknownInputKeys } from "./actorBuilds.ts";
 
 /**
  * The Website Content Crawler is billed by COMPUTE (memory × time), not per result, so
@@ -28,6 +29,17 @@ export const COMPANY_SEARCH_ACTOR = Object.freeze({ key: "apify_linkedin_company
 
 export const WEBSITE_PAGES_RUN =Object.freeze({ memoryMb: 1024, timeoutS: 120, assumedUsdPerComputeUnit: 0.4 });
 export const WEBSITE_PAGES_WORST_USD = Math.ceil((WEBSITE_PAGES_RUN.memoryMb / 1024) * (WEBSITE_PAGES_RUN.timeoutS / 3600) * WEBSITE_PAGES_RUN.assumedUsdPerComputeUnit * 1e5) / 1e5;
+/**
+ * BOUNDED WEBSITE BATCHES (ATLAS provider readiness, 2026-12-10). One crawler run reads at most
+ * 100 pages (the invoker's maxItems ceiling), so companies are read in batches of whole companies
+ * (≤3 pages each → 33 per run). Every batch is its own compute-bounded run, priced at the run worst
+ * case and counted against the SAME approval and spending cap — never assumed to fit in one run.
+ */
+export const WEBSITE_PAGES_PER_RUN = 100;
+export const WEBSITE_PAGES_PER_COMPANY = 3;
+export const WEBSITE_COMPANIES_PER_RUN = Math.floor(WEBSITE_PAGES_PER_RUN / WEBSITE_PAGES_PER_COMPANY);
+export const websiteRunsFor = (companies: number) => companies > 0 ? Math.ceil(companies / WEBSITE_COMPANIES_PER_RUN) : 0;
+export const websiteWorstUsd = (companies: number) => Math.round(websiteRunsFor(companies) * WEBSITE_PAGES_WORST_USD * 1e6) / 1e6;
 
 export const PIPELINE_ACTORS: Readonly<Record<string, { actorId: string; perItemUsd: number; perStartUsd: number; emptyUsd: number; memoryMb?: number; timeoutS?: number }>> = Object.freeze({
   [COMPANY_RECORD_ACTOR.key]: { actorId: COMPANY_RECORD_ACTOR.actorId, perItemUsd: COMPANY_RECORD_ACTOR.perItemUsd, perStartUsd: COMPANY_RECORD_ACTOR.perStartUsd, emptyUsd: 0 },
@@ -55,9 +67,15 @@ export function pipelineApifyInvoker(deps: { token: string; fetch: FetchLike; ti
     if (!a) throw new ApifyRefusal(`actor ${actorKey} is not on the pipeline allowlist`);
     if (done.has(opts.idempotencyKey)) throw new ApifyRefusal(`run ${opts.idempotencyKey} was already started (no repeats)`);
     if (!Number.isInteger(opts.maxItems) || opts.maxItems < 1 || opts.maxItems > 100) throw new ApifyRefusal("maxItems must be 1–100");
+    // The SAME reviewed build and input schema the asynchronous runs pin (actorBuilds.ts): the ICP walk
+    // and the LEAD_PIPELINE_SYNC_RUNS rollback never run a publisher's unreviewed new version.
+    const build = reviewedBuild(actorKey);
+    if (!build || build.actorId !== a.actorId) throw new ApifyRefusal(`actor ${actorKey} has no reviewed build`);
+    const unknown = unknownInputKeys(actorKey, input);
+    if (unknown.length) throw new ApifyRefusal(`input field(s) ${unknown.join(", ")} are not in ${a.actorId} build ${build.build}'s schema`);
     done.add(opts.idempotencyKey);
     const capUsd = worstCaseUsd({ key: actorKey, ...a }, opts.maxItems);
-    const q = new URLSearchParams({ maxItems: String(opts.maxItems), maxTotalChargeUsd: capUsd.toFixed(5),
+    const q = new URLSearchParams({ build: build.build, maxItems: String(opts.maxItems), maxTotalChargeUsd: capUsd.toFixed(5),
       timeout: String(a.timeoutS ?? Math.ceil((deps.timeoutMs ?? 120_000) / 1000)),
       // A compute-billed actor is bounded by its memory and timeout (see WEBSITE_PAGES_RUN).
       ...(a.memoryMb ? { memory: String(a.memoryMb) } : {}) });

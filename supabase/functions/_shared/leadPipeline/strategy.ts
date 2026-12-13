@@ -37,7 +37,7 @@ import { criteriaOf, signalAlternativesOf } from "../missionCriteriaReader.ts";
 import { COMPANY_RECORD_ACTOR } from "./canonical.ts";
 import { configureIcp, ICP_A, NON_DECISION_TITLES, type IcpConfig } from "./icp.ts";
 import { SIGNAL_ACTORS, worstCaseUsd } from "./signals.ts";
-import { COMPANY_SEARCH_ACTOR, PIPELINE_ACTORS } from "./apifyInvoker.ts";
+import { COMPANY_SEARCH_ACTOR, PIPELINE_ACTORS, WEBSITE_PAGES_PER_COMPANY, websiteRunsFor } from "./apifyInvoker.ts";
 import { jobDiscoveryInput } from "./apifyDiscovery.ts";
 import { reviewedBuild } from "./actorBuilds.ts";
 import { compileHarvestCompanySearchInput, type HarvestCompanySearchInput } from "../hiringActorInputs.ts";
@@ -758,9 +758,11 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
         out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: max, estimate: price(max), why: `${spec.roles.join(" / ") || "decision-makers"} at the discovered companies, by ${lo ? "exact domain" : "LinkedIn company page"}` });
       } else if (c.role === "verify_company" && c.id === "apify.website_business_model") {
         // Only companies that pass every other check are read, as many as the request still needs.
-        const max = Math.max(1, Math.min(companies, Math.ceil(n * 1.5), 33));
-        out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: max * 3, estimate: { leadoceanRecords: 0, apifyUsd: usd(c, max) },
-          why: `the business model, from ≤3 of each company's own pages, for up to ${max} companies that pass every other check (one batched run)` });
+        // BOUNDED WEBSITE BATCHES: ≤100 pages (33 companies) per run; every run is priced and approved.
+        const max = Math.max(1, Math.min(companies, Math.ceil(n * 1.5)));
+        const runs = websiteRunsFor(max);
+        out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: max * WEBSITE_PAGES_PER_COMPANY, estimate: { leadoceanRecords: 0, apifyUsd: r6(runs * usd(c, max)) },
+          why: `the business model, from ≤3 of each company's own pages, for up to ${max} companies that pass every other check (${runs} run${runs === 1 ? "" : "s"} of ≤100 pages)` });
       } else if (c.role === "verify_company") {
         const max = Math.max(0, Math.min(100, companies - (ctx.cachedCompanyRecords ?? 0)));
         out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: Math.max(1, max), estimate: { leadoceanRecords: 0, apifyUsd: max ? usd(c, max) : 0 }, why: "identity, HQ-flagged location and declared size band for each discovered company (one batched run)" });

@@ -30,13 +30,13 @@ import type { MissionCriterion } from "../missionCriteria.ts";
 import { matchBusinessModel } from "../businessModelMatch.ts";
 import { COMPANY_RECORD_ACTOR, readCompanyRecordsCached, type CanonicalFacts } from "./canonical.ts";
 import { apifyPageFetcher, checkBusinessModels, type BusinessModelFinding, type BusinessModelStatus, type Grounder } from "./businessModelCheck.ts";
-import { WEBSITE_PAGES_WORST_USD } from "./apifyInvoker.ts";
+import { WEBSITE_PAGES_WORST_USD, websiteRunsFor, websiteWorstUsd } from "./apifyInvoker.ts";
 import { isFresh, type CachedCompanyRecord, type EvidenceCache } from "./evidenceCache.ts";
 import { canonicalDomain, linkedinCompanySlug } from "./identity.ts";
 import { lisaEvidence, type LisaEvidence, type LisaHeldForLead } from "./lisaHeldEvidence.ts";
 
 export const VERIFY_VERSION = "lead-verify-v1" as const;
-/** One verification covers at most this many companies (one record run, one website run). */
+/** One verification covers at most this many companies (one record run; website batches of ≤100 pages, priced per batch). */
 export const VERIFY_MAX_LEADS = 25;
 /** The proposed pilot limits. A plan may ask for less; never more than the hard ceilings. */
 export const VERIFY_PROPOSED_CAPS = Object.freeze({ apifyUsd: 0.25, modelUsd: 0.10 });
@@ -234,11 +234,13 @@ export function estimate(plans: readonly LeadPlan[]): VerifyEstimate {
   const records = plans.filter((p) => p.record === "buy").length;
   const websites = plans.filter((p) => p.website === "buy" || p.website === "if_identity_matches").length;
   const recordUsd = records ? COMPANY_RECORD_ACTOR.perStartUsd + COMPANY_RECORD_ACTOR.perItemUsd * records : 0;
-  const siteUsd = websites ? WEBSITE_PAGES_WORST_USD : 0;
+  // Bounded website batches: every ≤100-page run is priced at its own worst case.
+  const siteRuns = websiteRunsFor(websites);
+  const siteUsd = websiteWorstUsd(websites);
   const modelUsd = websites * GROUNDING_WORST_USD;
   const lines = [
     ...(records ? [`Apify company record × ${records}: ≤ $${r6(recordUsd).toFixed(4)} (worst case)`] : []),
-    ...(websites ? [`Apify website crawler, one run for ${websites} compan${websites === 1 ? "y" : "ies"} (≤ 3 pages each): ≤ $${siteUsd.toFixed(4)} (worst case)`,
+    ...(websites ? [`Apify website crawler, ${siteRuns} run${siteRuns === 1 ? "" : "s"} of ≤ 100 pages for ${websites} compan${websites === 1 ? "y" : "ies"} (≤ 3 pages each): ≤ $${siteUsd.toFixed(4)} (worst case, $${WEBSITE_PAGES_WORST_USD} per run)`,
       `Grounded model reading × ${websites}: ≤ $${r6(modelUsd).toFixed(4)} (estimate; read only for identity-matched companies)`] : []),
     "LeadOcean: 0 records (verification never buys LeadOcean)",
     "Firecrawl: 0 calls",
