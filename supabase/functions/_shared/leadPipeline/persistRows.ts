@@ -25,6 +25,7 @@ import type { PipelineRow } from "./projection.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { canonicalDomain } from "./identity.ts";
 import { statusForVerdict, storedVerification, VERIFY_FRESHNESS_DAYS, verdictOf, type CompanyVerification, type LeadOutcome, type VerifyLead } from "./verifyExisting.ts";
+import { DISCOVERY_LEAD_KEYS, patchWithRetry, supabasePipelineStore, type PipelineStore } from "../pipelineStore.ts";
 
 export type Inserted = { id: string } | { conflict: true };
 
@@ -42,6 +43,12 @@ export interface LeadStore {
   updateLead(id: string, patch: Record<string, unknown>): Promise<void>;
   /** One transaction per row (held migration). Absent = the idempotent step-by-step path. */
   persistLeadTx?(row: PipelineRow): Promise<{ accountId: string; contactId: string | null; leadId: string; created: boolean }>;
+  /**
+   * The atomic per-key writer (M-1, pipelineStore.ts). Present = every update of an existing
+   * account's or lead's raw.agentory_pipeline goes through pipeline_patch, computed from the
+   * CURRENT row and version-checked; keys this writer does not own are never touched.
+   */
+  pipeline?: PipelineStore;
 }
 
 export interface PersistResult {
@@ -53,7 +60,9 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
   const out: PersistResult = { written: 0, updated: 0, failed: 0, rows: [] };
   for (const r of rows) {
     try {
-      if (store.persistLeadTx) {
+      // The held transactional RPC replaces raw.agentory_pipeline wholesale, so it is never used
+      // together with the atomic writer.
+      if (store.persistLeadTx && !store.pipeline) {
         const t = await store.persistLeadTx(r);
         out[t.created ? "written" : "updated"]++;
         out.rows.push({ name: r.account.name, accountId: t.accountId, leadId: t.leadId, action: t.created ? "inserted" : "updated" });
@@ -67,7 +76,7 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
       if (existing) {
         // An existing Lead keeps its id and stage. Its attribution is MERGED (never a wholesale
         // replace that would erase verified evidence), and its status follows the effective verdict.
-        await store.updateLead(existing.id, { ...mergeLeadUpdate(existing, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now()), updated_at: at });
+        await updateExistingLead(store, r.lead_candidate.workspace_id, existing, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now, at);
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: existing.id, action: "updated" });
         continue;
       }
@@ -75,7 +84,7 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
       if ("conflict" in ins) {
         const winner = await store.findPipelineLeadForAccount(r.lead_candidate.workspace_id, accountId, r.lead_candidate.lead_type);
         if (!winner) throw new Error("lead insert conflicted and no existing lead was found");
-        await store.updateLead(winner.id, { ...mergeLeadUpdate(winner, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now()), updated_at: at });
+        await updateExistingLead(store, r.lead_candidate.workspace_id, winner, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now, at);
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: winner.id, action: "updated" });
         continue;
       }
@@ -92,14 +101,33 @@ async function upsertAccount(store: LeadStore, r: PipelineRow, at: string): Prom
   const domain = canonicalDomain(r.account.domain);
   const incoming = r.account.raw.agentory_pipeline as Record<string, unknown>;
   const attributionFor = (prev: Record<string, unknown> | null) => ({ agentory_pipeline: mergeAccountAttribution(prev, incoming) });
+  const writeAttribution = async (found: { id: string; raw: Record<string, unknown> | null }, setDomain: string | null) => {
+    if (store.pipeline) {
+      // Computed from the CURRENT row: the incoming attribution keys, and company facts merged fact
+      // by fact with whatever is stored now (version-checked, recomputed on a conflict).
+      const w = await patchWithRetry(store.pipeline, "accounts", ws, found.id, {
+        owner: "atlas_discovery", reads: ["company_facts"],
+        compute: (s) => {
+          const merged = mergeAccountAttribution({ agentory_pipeline: s.ap }, incoming);
+          const set: Record<string, unknown> = {};
+          for (const k of Object.keys(incoming)) set[k] = merged[k] ?? null;
+          set.company_facts = merged.company_facts;
+          return { set, ...(setDomain ? { columns: { domain_if_null: setDomain } } : {}) };
+        },
+      });
+      if (!w.ok) throw new Error(`account update: ${w.reason}`);
+      return;
+    }
+    await store.updateAccount(found.id, { raw: { ...(found.raw ?? {}), ...attributionFor(found.raw) }, ...(setDomain ? { domain: setDomain } : {}), updated_at: at });
+  };
   if (domain) {
     const byDomain = await store.findAccountByDomain(ws, domain) ?? (r.account.domain && r.account.domain !== domain ? await store.findAccountByDomain(ws, r.account.domain) : null);
-    if (byDomain) { await store.updateAccount(byDomain.id, { raw: { ...(byDomain.raw ?? {}), ...attributionFor(byDomain.raw) }, updated_at: at }); return byDomain.id; }
+    if (byDomain) { await writeAttribution(byDomain, null); return byDomain.id; }
   }
   const byName = r.account.name ? await store.findAccountByName(ws, r.account.name) : null;
   // THE NAME IS NOT AN IDENTITY: reuse a same-named account only when it has no domain or the same one.
   if (byName && (!byName.domain || !domain || canonicalDomain(byName.domain) === domain)) {
-    await store.updateAccount(byName.id, { raw: { ...(byName.raw ?? {}), ...attributionFor(byName.raw) }, ...(domain && !byName.domain ? { domain } : {}), updated_at: at });
+    await writeAttribution(byName, domain && !byName.domain ? domain : null);
     return byName.id;
   }
   const name = byName ? `${r.account.name} (${domain ?? "unknown domain"})` : r.account.name;
@@ -111,6 +139,34 @@ async function upsertAccount(store: LeadStore, r: PipelineRow, at: string): Prom
     return again.id;
   }
   return ins.id;
+}
+
+/**
+ * An existing lead's discovery update. Atomic path: computed from the CURRENT row (its stored
+ * verification, qualification and status), discovery's keys set — and the ones the new row lacks
+ * deleted, as the wholesale replace used to — while keys discovery does not own (a commercial
+ * assessment reference, a user's decision) are never touched.
+ */
+async function updateExistingLead(store: LeadStore, ws: string, existing: { id: string; raw: Record<string, unknown> | null; status?: string | null }, incoming: Record<string, unknown>, now: () => Date, at: string): Promise<void> {
+  if (!store.pipeline) {
+    await store.updateLead(existing.id, { ...mergeLeadUpdate(existing, incoming, now()), updated_at: at });
+    return;
+  }
+  const w = await patchWithRetry(store.pipeline, "lead_candidates", ws, existing.id, {
+    owner: "atlas_discovery", reads: ["company_verification", "qualification", "statuses"], readColumns: ["status"],
+    compute: (s) => {
+      const m = mergeLeadUpdate({ raw: { agentory_pipeline: s.ap }, status: s.columns.status }, incoming, now());
+      const nap = m.raw.agentory_pipeline as Record<string, unknown>;
+      const set: Record<string, unknown> = {};
+      for (const k of DISCOVERY_LEAD_KEYS) set[k] = k in nap ? nap[k] : null;
+      for (const [k, v] of Object.entries(nap)) {
+        if (k === "company_verification") { if (JSON.stringify(v) !== JSON.stringify(s.ap.company_verification)) set[k] = v; continue; }
+        set[k] = v;
+      }
+      return { set, ...(m.status ? { columns: { status: m.status } } : {}) };
+    },
+  });
+  if (!w.ok) throw new Error(`lead update: ${w.reason}`);
 }
 
 async function upsertContact(store: LeadStore, r: PipelineRow, accountId: string, at: string): Promise<string> {
@@ -131,7 +187,7 @@ async function upsertContact(store: LeadStore, r: PipelineRow, accountId: string
 }
 
 /** The Supabase implementation of the store (service role, this workspace's rows only). */
-export function supabaseLeadStore(admin: SupabaseClient, opts: { transactional?: boolean } = {}): LeadStore {
+export function supabaseLeadStore(admin: SupabaseClient, opts: { transactional?: boolean; atomic?: boolean } = {}): LeadStore {
   const one = async (q: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
     const { data, error } = await q;
     if (error) throw new Error(error.message);
@@ -155,7 +211,8 @@ export function supabaseLeadStore(admin: SupabaseClient, opts: { transactional?:
     findPipelineLeadForAccount: (ws, a, t) => one(admin.from("lead_candidates").select("id, raw, status").eq("workspace_id", ws).eq("account_id", a).eq("lead_type", t).order("created_at", { ascending: true }).limit(1).maybeSingle()),
     insertLead: (row) => insert("lead_candidates", row),
     updateLead: (id, p) => update("lead_candidates", id, p),
-    ...(opts.transactional ? {
+    ...(opts.atomic ? { pipeline: supabasePipelineStore(admin) } : {}),
+    ...(opts.transactional && !opts.atomic ? {
       persistLeadTx: async (row: PipelineRow) => {
         const { data, error } = await admin.rpc("lead_pipeline_persist_lead", {
           p_workspace_id: row.lead_candidate.workspace_id, p_account: { ...row.account, domain: canonicalDomain(row.account.domain) },
@@ -224,6 +281,8 @@ export interface VerificationStore {
   /** Both scoped by workspace AND id: a row of another workspace is never touched. */
   updateLead(workspaceId: string, id: string, patch: Record<string, unknown>): Promise<void>;
   updateAccount(workspaceId: string, id: string, patch: Record<string, unknown>): Promise<void>;
+  /** The atomic per-key writer (M-1). Present = written from the CURRENT rows, never the run's snapshot. */
+  pipeline?: PipelineStore;
 }
 
 export function verificationSummary(v: CompanyVerification): string {
@@ -246,6 +305,11 @@ export async function persistVerification(store: VerificationStore, workspaceId:
     if (!l) continue;
     const v = o.verification;
     try {
+      if (store.pipeline) {
+        const status = await writeVerificationAtomic(store.pipeline, workspaceId, l, v);
+        out.updated++; out.rows.push({ leadId: l.leadId, status });
+        continue;
+      }
       const prevAp = (l.leadRaw?.agentory_pipeline ?? {}) as Record<string, unknown>;
       const status = statusForVerdict(v.verdict, l.status);
       const ap = {
@@ -273,11 +337,53 @@ export async function persistVerification(store: VerificationStore, workspaceId:
   return out;
 }
 
-export function supabaseVerificationStore(admin: SupabaseClient): VerificationStore {
+/**
+ * The atomic verification write. The verdict and evidence were computed from the run's snapshot
+ * (that is correct: they come from the evidence), but the WRITE is computed from the rows as they
+ * are now: another lead of the same company, a discovery update or anything else written since the
+ * run started survives. Lead: verdict, status and evidence together (one patch). Account: company
+ * facts merged fact by fact with the current ones; nothing else of the account changes.
+ */
+async function writeVerificationAtomic(pipeline: PipelineStore, workspaceId: string, l: VerifyLead, v: CompanyVerification): Promise<string> {
+  let status = "";
+  const lead = await patchWithRetry(pipeline, "lead_candidates", workspaceId, l.leadId, {
+    owner: "atlas_verification", reads: ["statuses", "qualification", "company_verification"], readColumns: ["status"],
+    compute: (s) => {
+      status = statusForVerdict(v.verdict, s.columns.status);
+      return {
+        set: {
+          company_verification: v,
+          statuses: { ...((s.ap.statuses ?? {}) as Record<string, unknown>), qualification: v.eligibility },
+          qualification: { ...((s.ap.qualification ?? {}) as Record<string, unknown>), eligibility: v.eligibility, checks: v.checks,
+            gaps: [...new Set(v.remaining_gaps.map((g) => g.dimension))], decided_by: v.version, decided_at: v.verified_at },
+        },
+        columns: { status, reason: verificationSummary(v) },
+      };
+    },
+  });
+  if (!lead.ok) throw new Error(`lead_candidates update: ${lead.reason === "not_found" ? "row not found in this workspace" : lead.reason}`);
+  const facts = v.facts as unknown as Record<string, unknown>;
+  const acc = await patchWithRetry(pipeline, "accounts", workspaceId, l.accountId, {
+    owner: "atlas_verification", reads: ["company_facts"],
+    compute: (s) => ({
+      set: { company_facts: mergeAccountAttribution({ agentory_pipeline: s.ap }, { company_facts: facts }).company_facts },
+      columns: {
+        // The account's location is the COMPANY's headquarters, and only when the record proved it.
+        ...(v.facts.headquarters.status === "verified" ? { location: v.facts.headquarters.value } : {}),
+        ...((v.facts.industry.status === "source_backed" || v.facts.industry.status === "corroborated") && v.facts.industry.value ? { industry: v.facts.industry.value } : {}),
+      },
+    }),
+  });
+  if (!acc.ok) throw new Error(`accounts update: ${acc.reason === "not_found" ? "row not found in this workspace" : acc.reason}`);
+  return status;
+}
+
+export function supabaseVerificationStore(admin: SupabaseClient, opts: { atomic?: boolean } = {}): VerificationStore {
   const upd = async (table: string, ws: string, id: string, patch: Record<string, unknown>) => {
     const { data, error } = await admin.from(table).update(patch).eq("workspace_id", ws).eq("id", id).select("id");
     if (error) throw new Error(`${table} update: ${error.message}`);
     if (!Array.isArray(data) || data.length !== 1) throw new Error(`${table} update: row not found in this workspace`);
   };
-  return { updateLead: (ws, id, p) => upd("lead_candidates", ws, id, p), updateAccount: (ws, id, p) => upd("accounts", ws, id, p) };
+  return { updateLead: (ws, id, p) => upd("lead_candidates", ws, id, p), updateAccount: (ws, id, p) => upd("accounts", ws, id, p),
+    ...(opts.atomic ? { pipeline: supabasePipelineStore(admin) } : {}) };
 }

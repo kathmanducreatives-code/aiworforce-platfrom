@@ -395,3 +395,34 @@ Company Brain V2 · B2.3: agents may propose **decisions**. A proposal's `kind` 
 **Depends on** `20261110120000`. It is additive. **Not approved for any hosted project.**
 
 Rollback: `rollback/20261122130000_company_brain_memory_activation.down.sql`. It withdraws any pending decision proposals and restores the V1 function. Reviewed decision proposals stay on record, because the restored check is `NOT VALID`.
+
+## `20261213120000_pipeline_store_commercial_assessments.sql`
+
+M-1 (architecture rev 3 §7): safe shared account storage and the commercial-assessment primitives.
+
+- **`pipeline_versions`** on `accounts` and `lead_candidates`: per-key change counters for
+  `raw.agentory_pipeline`, maintained only by the trigger `pipeline_versions_bump` (a writer cannot
+  set them; a legacy full-`raw` write is still counted).
+- **`pipeline_patch(...)`**, service role only: sets or deletes named `agentory_pipeline` keys (and
+  whitelisted columns: accounts `location`, `industry`, `domain_if_null`; leads `status`, `reason`)
+  under the row lock, computed from the locked row. Optional per-key expected versions and expected
+  column values; on a mismatch nothing is written. Workspace-scoped. Used by
+  `_shared/pipelineStore.ts`, and by `leadPipeline/persistRows.ts` only with
+  `LEAD_PIPELINE_ATOMIC_WRITES=enabled`.
+- **`commercial_assessments`**: derived, versioned intelligence per (workspace, account,
+  context_hash). Members read; nobody writes from the browser. Model spend is NOT stored here: each
+  attempt is a `lead_execution_calls` model_call row (stage `commercial_assessment`), so
+  `lead_model_calls` and `MODEL_SPEND_CEILING_USD` see it.
+- **`commercial_assessment_claim / _record_response / _fail_call / _complete`**, service role only:
+  single flight with a lease; at most `max_attempts` (default 2) per context; budget line and
+  workspace ceiling checked under a per-workspace advisory lock; a stored provider answer is adopted
+  after a crash (never re-billed); an unanswered crashed attempt is charged at its reserved upper
+  bound and corrected if the answer arrives late.
+
+**HELD — NOT APPLIED, not approved for any hosted project.** Additive: no existing row's data
+changes. Before applying on Brain TEST, run the read-only preflight in
+`docs/integration/M0_FOUNDATION_REPORT.md` (§5). Rollback:
+`rollback/20261213120000_pipeline_store_commercial_assessments.down.sql` — keeps every account's
+data and the spend ledger rows; run it only after code that calls these functions is rolled back.
+Proven in the database-contract lane (`tests/db-contract/pipelineStoreConcurrency.contract.test.ts`):
+apply, roll back, re-apply.

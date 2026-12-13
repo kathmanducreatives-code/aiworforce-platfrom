@@ -157,3 +157,14 @@ for f in "${held_signals[@]}"; do
   if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
   apply "$held/$f"
 done
+
+# M-1 (2026-12-13): the atomic per-key pipeline writer (pipeline_patch + trigger-maintained
+# pipeline_versions) and the commercial-assessment primitives. Depends on accounts, lead_candidates
+# and lead_execution_calls (baseline + migrations above). HELD: contract lane only.
+held_m1=(
+  20261213120000_pipeline_store_commercial_assessments.sql
+)
+for f in "${held_m1[@]}"; do
+  if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
+  apply "$held/$f"
+done

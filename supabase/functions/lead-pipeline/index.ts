@@ -39,6 +39,7 @@ import { handleVerifyRequest, parseVerifyRequest } from "../_shared/leadPipeline
 import type { VerifyLead, VerifySelection } from "../_shared/leadPipeline/verifyExisting.ts";
 import type { PipelineRow } from "../_shared/leadPipeline/projection.ts";
 import { persistRows, persistVerification, supabaseLeadStore, supabaseVerificationStore } from "../_shared/leadPipeline/persistRows.ts";
+import { atomicWritesEnabled } from "../_shared/pipelineStore.ts";
 import type { StrategyDeps } from "../_shared/leadPipeline/service.ts";
 import { modelGrounder } from "../_shared/leadPipeline/businessModelCheck.ts";
 import { createGptStrategistGenerateJson } from "../_shared/gptStrategistModel.ts";
@@ -53,8 +54,10 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 
 // Idempotent per company (leadPipeline/persistRows.ts). With the held migration
 // 20261108120000 applied AND LEAD_PIPELINE_PERSIST_TX=enabled, each row is one transaction.
-async function persist(admin: SupabaseClient, rows: PipelineRow[], transactional: boolean) {
-  return await persistRows(supabaseLeadStore(admin, { transactional }), rows);
+// With M-1 applied AND LEAD_PIPELINE_ATOMIC_WRITES=enabled, every update of an existing account or
+// lead goes through pipeline_patch (per key, version-checked); the transactional RPC is then unused.
+async function persist(admin: SupabaseClient, rows: PipelineRow[], transactional: boolean, atomic: boolean) {
+  return await persistRows(supabaseLeadStore(admin, { transactional, atomic }), rows);
 }
 /**
  * The selected leads of THIS workspace, with their accounts (service role; called only after the
@@ -164,7 +167,7 @@ Deno.serve(withBuildStamp(async (req) => {
       apify: pipelineApifyInvoker({ token: apiKey, fetch: f }),
       apifyRuns: syncRuns ? null : { transport: apifyHttpTransport({ token: apiKey, fetch: f }), ledger: supabaseRunLedger(admin, ws, supabaseLedger(admin, ws)), deadlineMs: runWaitMs },
     }),
-    persist: (rows: PipelineRow[]) => persist(admin, rows, (env("LEAD_PIPELINE_PERSIST_TX") ?? "").trim().toLowerCase() === "enabled"),
+    persist: (rows: PipelineRow[]) => persist(admin, rows, (env("LEAD_PIPELINE_PERSIST_TX") ?? "").trim().toLowerCase() === "enabled", atomicWritesEnabled(env)),
     // Off unless DISCOVERY_EVIDENCE_CACHE_ENABLED and the held cache migration is applied.
     evidenceCache: ["1", "true", "yes", "on"].includes((env("DISCOVERY_EVIDENCE_CACHE_ENABLED") ?? "").trim().toLowerCase()) ? supabaseEvidenceCache(admin) : null,
   };
@@ -227,7 +230,7 @@ Deno.serve(withBuildStamp(async (req) => {
           { deadlineMs: runWaitMs }),
         groundFor: groundingFor,
         evidenceCache: deps.evidenceCache,
-        writeVerification: (ws, leads, outcomes) => persistVerification(supabaseVerificationStore(admin), ws, leads, outcomes),
+        writeVerification: (ws, leads, outcomes) => persistVerification(supabaseVerificationStore(admin, { atomic: atomicWritesEnabled(env) }), ws, leads, outcomes),
       });
       return json(r.body, r.status);
     }
