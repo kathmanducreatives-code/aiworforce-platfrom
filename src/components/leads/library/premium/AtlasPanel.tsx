@@ -27,7 +27,7 @@ export function AtlasPanel({ rows, className }: { rows: LeadRow[]; className?: s
     <GlassPanel raised className={cn("min-w-0", className)}>
       <div className="flex items-stretch gap-4 p-4 lg:p-5">
         <div className="relative shrink-0">
-          <div className="h-20 w-20 rounded-xl overflow-hidden ring-1 ring-white/10 shadow-[0_10px_40px_-15px_rgba(16,185,129,0.6)]">
+          <div className="h-20 w-20 rounded-xl overflow-hidden ring-1 ring-white/10 ">
             <img
               src={atlasPortrait}
               alt="Atlas — AI Account Analyst"

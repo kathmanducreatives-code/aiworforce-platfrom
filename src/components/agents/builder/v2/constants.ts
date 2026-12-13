@@ -15,7 +15,7 @@ export interface Swatch {
 }
 
 export const SWATCHES: Swatch[] = [
-  { key: 'emerald', label: 'Emerald', bg: 'bg-emerald-500', ring: 'ring-white/10', glow: 'shadow-[0_0_60px_-10px_rgba(16,185,129,0.7)]', badgeBg: 'bg-white/[0.04]', badgeText: 'text-emerald-300' },
+  { key: 'emerald', label: 'Emerald', bg: 'bg-emerald-500', ring: 'ring-white/10', glow: '', badgeBg: 'bg-white/[0.04]', badgeText: 'text-emerald-300' },
   { key: 'violet',  label: 'Violet',  bg: 'bg-violet-500',  ring: 'ring-violet-400',  glow: 'shadow-[0_0_60px_-10px_rgba(139,92,246,0.7)]', badgeBg: 'bg-violet-500/15',  badgeText: 'text-violet-300' },
   { key: 'blue',    label: 'Blue',    bg: 'bg-blue-500',    ring: 'ring-blue-400',    glow: 'shadow-[0_0_60px_-10px_rgba(59,130,246,0.7)]', badgeBg: 'bg-blue-500/15',    badgeText: 'text-blue-300' },
   { key: 'amber',   label: 'Amber',   bg: 'bg-amber-500',   ring: 'ring-amber-400',   glow: 'shadow-[0_0_60px_-10px_rgba(245,158,11,0.7)]', badgeBg: 'bg-amber-500/15',   badgeText: 'text-amber-300' },
@@ -48,7 +48,7 @@ export interface DeptMeta {
 }
 
 export const DEPARTMENTS: DeptMeta[] = [
-  { key: 'talent',       label: 'Talent',       description: 'Sourcing, screening, and hiring',          emoji: '🧠', agents: ['Atlas'], accent: 'text-emerald-300', border: 'border-white/10', glow: 'shadow-[0_0_40px_-12px_rgba(16,185,129,0.6)]' },
+  { key: 'talent',       label: 'Talent',       description: 'Sourcing, screening, and hiring',          emoji: '🧠', agents: ['Atlas'], accent: 'text-emerald-300', border: 'border-white/10', glow: '' },
   { key: 'growth',       label: 'Growth',       description: 'Outreach, leads, and sales',                emoji: '📈', agents: ['Lyra'],          accent: 'text-blue-300',    border: 'border-blue-500/50',    glow: 'shadow-[0_0_40px_-12px_rgba(59,130,246,0.6)]' },
   { key: 'intelligence', label: 'Intelligence', description: 'Research, monitoring, and analysis',        emoji: '🔭', agents: ['Lisa'],          accent: 'text-amber-300',   border: 'border-amber-500/50',   glow: 'shadow-[0_0_40px_-12px_rgba(245,158,11,0.6)]' },
   { key: 'content',      label: 'Content',      description: 'Writing, posting, and publishing',          emoji: '✍️', agents: ['Lyra'],        accent: 'text-violet-300',  border: 'border-violet-500/50',  glow: 'shadow-[0_0_40px_-12px_rgba(139,92,246,0.6)]' },

@@ -40,7 +40,7 @@ export default function CompanyBrainStatusCard() {
 
   if (!isComplete) {
     return (
-      <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/[0.06] via-card/40 to-card/30 backdrop-blur-xl p-5 shadow-[0_20px_60px_-30px_rgba(16,185,129,0.35)]">
+      <div className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/[0.06] via-card/40 to-card/30 backdrop-blur-xl p-5 ">
         <div className="flex flex-col lg:flex-row lg:items-center gap-4">
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <div className="h-10 w-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0">

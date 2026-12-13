@@ -52,59 +52,59 @@ export default {
 				/* — Legacy aliases — kept so unmigrated components don't break — */
 				border: 'rgba(255, 255, 255, 0.06)',
 				'border-subtle': 'rgba(255, 255, 255, 0.06)',
-				'border-accent': 'rgba(16, 185, 129, 0.30)',
-				'layer-0': '#000000',
-				'layer-1': '#050505',
-				'layer-2': '#0A0A0A',
+				'border-accent': 'rgba(255, 255, 255, 0.14)',
+				'layer-0': '#08090A',
+				'layer-1': '#0B0C0E',
+				'layer-2': '#111315',
 				'layer-3': 'rgba(255, 255, 255, 0.04)',
 				'border-hairline': 'rgba(255, 255, 255, 0.06)',
 				'border-soft': 'rgba(255, 255, 255, 0.10)',
-				'border-active': 'rgba(16, 185, 129, 0.30)',
+				'border-active': 'rgba(255, 255, 255, 0.18)',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',
-				/* Surfaces carry a trace of green in the black (the Lead Library's
-				   rgb(10,13,12)), so every card, menu and fill sits in the same room light.
+				/* Obsidian Platinum (2026-12-13): neutral surfaces; `primary` is platinum (the
+				   primary action colour), not emerald. Emerald lives in the `emerald` scale above.
 				/* Map shadcn semantic names to Deep Space layers (kept as literals
 				   so light-theme HSL vars still drive the actual painted color via
 				   hsl(var(--background)) in body styles — these literals are the
 				   dark-mode fallback for components that opt out of vars). */
-				background: '#050505',
-				foreground: '#EDEDED',
-				'text-tertiary': '#7D8582', /* = --ag-fg-3; #6B7280 was ~4:1 */
-				'surface-elevated': '#0F1312',
-				'surface-hover': '#151A19',
+				background: '#0B0C0E',
+				foreground: '#F2F2F3',
+				'text-tertiary': '#82868E', /* = --ag-fg-3, 5.4:1 */
+				'surface-elevated': '#17191C',
+				'surface-hover': '#1E2024',
 				primary: {
-					'100': 'rgba(16, 185, 129, 0.1)',
-					'200': 'rgba(16, 185, 129, 0.2)',
-					DEFAULT: '#10B981',
-					foreground: '#FFFFFF',
-					light: '#34D399',
-					dark: '#059669'
+					'100': 'rgba(255, 255, 255, 0.06)',
+					'200': 'rgba(255, 255, 255, 0.12)',
+					DEFAULT: '#ECEEF0',
+					foreground: '#0B0C0E',
+					light: '#FFFFFF',
+					dark: '#D9DCDF'
 				},
 				secondary: {
-					DEFAULT: '#0A0D0C',
-					foreground: '#EDEDED'
+					DEFAULT: '#1B1D20',
+					foreground: '#F2F2F3'
 				},
 				accent: {
-					DEFAULT: '#151A19',
-					foreground: '#EDEDED',
-					secondary: 'rgba(16, 185, 129, 0.08)'
+					DEFAULT: '#1E2024',
+					foreground: '#F2F2F3',
+					secondary: 'rgba(255, 255, 255, 0.05)'
 				},
 				destructive: {
-					DEFAULT: '#F43F5E',
+					DEFAULT: '#D9786E',
 					foreground: '#FFFFFF'
 				},
 				muted: {
-					DEFAULT: '#141918',
-					foreground: '#9CA3AF'
+					DEFAULT: '#17191C',
+					foreground: '#A1A5AD'
 				},
 				popover: {
-					DEFAULT: '#0E1211',
-					foreground: '#EDEDED'
+					DEFAULT: '#17191C',
+					foreground: '#F2F2F3'
 				},
 				card: {
-					DEFAULT: '#0D1110',
-					foreground: '#EDEDED'
+					DEFAULT: '#141619',
+					foreground: '#F2F2F3'
 				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
@@ -157,8 +157,8 @@ export default {
 				'emerald-soft': '0 1px 2px rgba(0, 0, 0, 0.3)',
 				'emerald-focus': '0 0 0 3px rgba(70, 198, 160, 0.18)',
 				/* Legacy aliases — keep existing classnames working */
-				primary: '0 0 24px rgba(16, 185, 129, 0.08)',
-				'primary-lg': '0 0 32px rgba(16, 185, 129, 0.25)',
+				primary: '0 1px 2px rgba(0, 0, 0, 0.35)',
+				'primary-lg': '0 10px 28px -16px rgba(0, 0, 0, 0.6)',
 				glow: '0 0 20px rgba(255, 255, 255, 0.04)',
 				'emerald-glow': '0 1px 2px rgba(0, 0, 0, 0.3)'
 			},

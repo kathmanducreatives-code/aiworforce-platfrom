@@ -37,8 +37,8 @@ export default function InlineCommandBar() {
       className={cn(
         'relative rounded-2xl px-4 py-3',
         'bg-white/[0.03] border border-white/[0.08] backdrop-blur-2xl',
-        'shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),0_0_0_1px_rgba(16,185,129,0)]',
-        'focus-within:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),0_0_0_1px_rgba(16,185,129,0.4),0_0_38px_rgba(16,185,129,0.22)]',
+        '',
+        '',
         'transition-shadow',
       )}
     >

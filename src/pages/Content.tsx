@@ -506,7 +506,7 @@ export default function Content() {
         <div className="hidden min-h-0 xl:flex">{scribe}</div>
         {/* medium screens: a drawer over the Studio */}
         <button onClick={() => setScribeOverlay(true)} aria-label="Open Lyra"
-          className={`fixed bottom-28 right-5 z-30 hidden items-center gap-1.5 rounded-full border ${ACCENT.accentBorder} bg-[#050505]/80 px-3.5 py-2 text-[12.5px] font-medium ${ACCENT.accentText} shadow-[0_0_22px_-10px_rgba(16,185,129,0.6)] backdrop-blur-xl lg:inline-flex xl:hidden`}>
+          className={`fixed bottom-28 right-5 z-30 hidden items-center gap-1.5 rounded-full border ${ACCENT.accentBorder} bg-[#050505]/80 px-3.5 py-2 text-[12.5px] font-medium ${ACCENT.accentText}  backdrop-blur-xl lg:inline-flex xl:hidden`}>
           <Sparkles className="h-3.5 w-3.5" /> Lyra
         </button>
         {scribeOverlay && (

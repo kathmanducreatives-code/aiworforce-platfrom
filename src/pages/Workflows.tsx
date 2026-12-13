@@ -209,7 +209,7 @@ export default function Workflows() {
   return (
     <div className="min-h-screen w-full pb-16">
       {/* Background grid + glow */}
-      <div className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.07),transparent_60%)]" />
+      <div className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.035),transparent_60%)]" />
       <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.025] [background-image:linear-gradient(rgba(255,255,255,1)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,1)_1px,transparent_1px)] [background-size:40px_40px]" />
 
       <div className="relative z-10 max-w-[1440px] mx-auto px-6 lg:px-10 pt-10 lg:pt-12 animate-fade-in">

@@ -312,7 +312,7 @@ export default function ContentStudioEditor({
           rows={14}
           placeholder="Write your draft, or ask Lyra to draft it. It is saved to this workspace — never posted."
           aria-label="Draft"
-          className={`w-full resize-y ag-glass rounded-2xl px-6 py-5 text-[15px] leading-[1.75] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_30px_70px_-40px_rgba(0,0,0,0.95)] outline-none backdrop-blur-xl transition-[border-color,box-shadow] duration-200 hover:border-white/[0.1] focus:border-emerald-500/35 focus:shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_0_0_4px_rgba(16,185,129,0.07),0_30px_70px_-40px_rgba(16,185,129,0.35)] ${
+          className={`w-full resize-y ag-glass rounded-2xl px-6 py-5 text-[15px] leading-[1.75] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_30px_70px_-40px_rgba(0,0,0,0.95)] outline-none backdrop-blur-xl transition-[border-color,box-shadow] duration-200 hover:border-white/[0.1] focus:border-emerald-500/35  ${
             previewing ? "text-foreground/70" : "text-foreground/95"
           }`}
         />

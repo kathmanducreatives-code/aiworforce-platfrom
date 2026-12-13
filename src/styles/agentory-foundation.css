@@ -28,9 +28,9 @@
   --ag-forest: #142d25;          /* deep forest: the ambient light only */
   --ag-hairline: rgb(255 255 255 / 0.075);
   --ag-hairline-strong: rgb(255 255 255 / 0.12);
-  --ag-fg: #f2f2f3;              /* 18.1:1 on obsidian */
-  --ag-fg-2: #a1a5ad;            /* 8.0:1 */
-  --ag-fg-3: #82868e;            /* 5.3:1 — metadata */
+  --ag-fg: #f2f2f3;              /* 17.5:1 on obsidian */
+  --ag-fg-2: #a1a5ad;            /* 7.9:1 */
+  --ag-fg-3: #82868e;            /* 5.4:1 — metadata (4.8:1 on elevated) */
   --ag-fg-body: #d4d6da;         /* reading text in chat and long-form content */
   --ag-fg-4: #5f636a;            /* placeholders, disabled — never body text */
   --ag-data: #b9bdc4;            /* silver: ordinary data in charts */

@@ -32,7 +32,7 @@ export default function ReadinessRing({ value, size = 96, label = 'Agent Readine
             cx={size / 2}
             cy={size / 2}
             r={r}
-            stroke="rgb(16,185,129)"
+            stroke="rgb(70,198,160)"
             strokeWidth={stroke}
             fill="none"
             strokeLinecap="round"
@@ -40,7 +40,7 @@ export default function ReadinessRing({ value, size = 96, label = 'Agent Readine
             initial={false}
             animate={{ strokeDashoffset: offset }}
             transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-            style={{ filter: 'drop-shadow(0 0 8px rgba(16,185,129,0.55))' }}
+            style={{ filter: 'drop-shadow(0 0 8px rgba(70,198,160,0.55))' }}
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">

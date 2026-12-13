@@ -45,7 +45,7 @@
   --sb-icon-hover: #c6cecb;
 
   /* accent */
-  --sb-accent: var(--ag-primary, #1fd6a5);
+  --sb-accent: var(--ag-primary, #46c6a0);
   --sb-surface-active: rgb(255 255 255 / 0.045);
   --sb-surface-hover: rgba(255, 255, 255, 0.035);
   --sb-focus: 0 0 0 1px rgb(70 198 160 / 0.7), 0 0 0 4px rgb(70 198 160 / 0.14);

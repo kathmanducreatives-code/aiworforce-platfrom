@@ -84,7 +84,7 @@ function Row({ r, state, selected, onToggle, onOpen }: {
       className={cn(
         "border-b border-white/[0.03] cursor-pointer transition-colors",
         "hover:bg-white/[0.025]",
-        selected && "bg-[linear-gradient(90deg,rgba(16,185,129,0.06),transparent_70%)] shadow-[inset_2px_0_0_rgba(16,185,129,0.8)]",
+        selected && "bg-[linear-gradient(90deg,rgba(255,255,255,0.03),transparent_70%)] ",
       )}
     >
       <td className="px-3 py-2.5 align-middle" onClick={(e) => e.stopPropagation()}>
