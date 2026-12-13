@@ -61,6 +61,24 @@ export default function OrionExecutiveCard({ data, generateSignal }: { data: Pre
   const actions: Line[] = brief ? brief.recommended_actions.map((r) => ({ id: r.id, title: r.action, detail: r.why, route: r.route })) : [];
   const stamp = brief ? new Date(brief.generated_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 
+  // No brief yet: one quiet row, not an empty panel. "Brief me" is the same request as before.
+  if (!brief && !data.briefs.isLoading && !data.briefs.isError) {
+    return (
+      <section id="orion-brief" className="pd-orion-row ag-emerald-glass" aria-label="Orion executive intelligence" data-compact="true">
+        <span className="pd-orion__avatar"><AgentPortrait agentId="orion" size={28} decorative interactive={false} /></span>
+        <p className="pd-orion-row__text">
+          <b>Orion · Executive intelligence</b>
+          <span className="pd-meta">No brief yet — Orion reads your signals, leads, drafts and Company Brain, then names what matters most.</span>
+        </p>
+        {error && <span className="pd-meta text-[#eda198]" role="alert">{error}</span>}
+        <button type="button" className="pd-btn ag-emerald-btn-glass" onClick={() => void generate()} disabled={generating || !data.workspaceId}>
+          {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+          {generating ? 'Briefing…' : 'Brief me'}
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section id="orion-brief" className="pd-card pd-orion ag-emerald-glass ag-emerald-glass--exec" aria-label="Orion executive intelligence">
       <div className="pd-card__head">
