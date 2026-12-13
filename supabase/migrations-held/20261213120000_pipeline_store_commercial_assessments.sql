@@ -27,13 +27,24 @@
 -- 4. commercial_assessment_claim / _record_response / _fail_call / _complete: single flight with a
 --    lease, bounded attempts, budget lines checked under a per-workspace lock, and crash recovery:
 --      * a provider response is stored WITH its metered cost in one transaction, before the result
---        is validated or used. A worker that dies after that point is never re-billed: the next
---        claimant ADOPTS the stored response instead of calling the model again;
+--        is validated or used. A worker that dies after that point causes no second model call: the
+--        next claimant ADOPTS the stored response instead of calling the model again;
 --      * a worker that dies between sending the call and storing the answer leaves an UNCERTAIN
---        attempt: it is charged at its reserved upper bound (never $0), counts against the attempt
---        limit, and a later answer from that worker corrects the charge to the metered cost;
+--        attempt: it is RECORDED at its reserved upper bound (never $0), counts against the attempt
+--        limit, and a later answer from that worker corrects the record to the metered cost;
 --      * attempts per context are capped (default 2); after that the assessment is 'failed' and only
 --        a new, explicit trigger with a new context can start another.
+--    WHAT IS AND IS NOT GUARANTEED ABOUT MONEY: Agentory records every attempt once and never makes
+--    a second call for an answer it already holds. It CANNOT prove the provider billed exactly once:
+--    model APIs offer no idempotency for completions, a request that timed out may still have been
+--    processed and billed, and a retry after such an attempt may be billed twice. Both attempts are
+--    then recorded, the uncertain one at its reserved upper bound, so recorded spend is an upper
+--    bound of what the provider can have billed, never a lower one.
+-- 5. pipeline_field_owners: which writer owns each agentory_pipeline key and each whitelisted
+--    column, enforced INSIDE pipeline_patch (p_owner). Read-only to the service role; only a
+--    migration changes it. This stops a writer (or a bug) using the RPC to write another agent's
+--    field. It is not a defence against a leaked service-role key: that key can update the tables
+--    directly, as it always could.
 
 -- ── 1. per-key versions, maintained by trigger ──────────────────────────────────────────────────
 
@@ -77,6 +88,9 @@ begin
 end
 $$;
 
+-- A trigger function is only ever run by its triggers; nobody needs to call it.
+revoke all on function public.pipeline_versions_bump() from public, anon, authenticated;
+
 drop trigger if exists accounts_pipeline_versions on public.accounts;
 create trigger accounts_pipeline_versions before insert or update on public.accounts
   for each row execute function public.pipeline_versions_bump();
@@ -84,12 +98,53 @@ drop trigger if exists lead_candidates_pipeline_versions on public.lead_candidat
 create trigger lead_candidates_pipeline_versions before insert or update on public.lead_candidates
   for each row execute function public.pipeline_versions_bump();
 
--- ── 2. the atomic per-key writer ────────────────────────────────────────────────────────────────
+-- ── 2. field ownership, then the atomic per-key writer ──────────────────────────────────────────
+--
+-- Mirrors PIPELINE_KEY_OWNERS / PIPELINE_COLUMN_OWNERS in supabase/functions/_shared/pipelineStore.ts;
+-- tests/db-contract/pipelineStoreConcurrency pins that the two are identical. Keys apply to both
+-- tables (table_name '*'); columns are per table.
+create table if not exists public.pipeline_field_owners (
+  field_kind text not null check (field_kind in ('key', 'column')),
+  table_name text not null check (table_name in ('*', 'accounts', 'lead_candidates')),
+  field text not null,
+  owner text not null check (owner in ('atlas_discovery', 'atlas_verification', 'commercial_assessment', 'user_decision')),
+  primary key (field_kind, table_name, field, owner),
+  check ((field_kind = 'key') = (table_name = '*'))
+);
+alter table public.pipeline_field_owners enable row level security;
+revoke all on public.pipeline_field_owners from public, anon, authenticated, service_role;
+grant select on public.pipeline_field_owners to service_role;   -- read-only: only a migration changes ownership
+comment on table public.pipeline_field_owners is
+  'Owner registry for raw.agentory_pipeline keys and the columns pipeline_patch may set; enforced by pipeline_patch(p_owner). Changed only by migrations.';
+
+insert into public.pipeline_field_owners (field_kind, table_name, field, owner)
+select 'key', '*', k, o from (values
+  ('version', 'atlas_discovery'), ('icp', 'atlas_discovery'), ('canonical_record', 'atlas_discovery'), ('rank', 'atlas_discovery'),
+  ('signals', 'atlas_discovery'), ('outreach_blockers', 'atlas_discovery'), ('provenance', 'atlas_discovery'),
+  ('company_ids', 'atlas_discovery'), ('contact_verification', 'atlas_discovery'), ('business_model', 'atlas_discovery'),
+  ('accepted_as_likely', 'atlas_discovery'), ('plan_id', 'atlas_discovery'),
+  ('statuses', 'atlas_discovery'), ('statuses', 'atlas_verification'),
+  ('qualification', 'atlas_discovery'), ('qualification', 'atlas_verification'),
+  ('company_facts', 'atlas_discovery'), ('company_facts', 'atlas_verification'),
+  ('company_verification', 'atlas_verification'), ('company_verification', 'atlas_discovery'),
+  ('commercial_assessment_ref', 'commercial_assessment'),
+  ('user_decision', 'user_decision')
+) v(k, o)
+union all
+select 'column', t, c, o from (values
+  ('accounts', 'domain_if_null', 'atlas_discovery'),
+  ('accounts', 'location', 'atlas_verification'), ('accounts', 'industry', 'atlas_verification'),
+  ('lead_candidates', 'status', 'atlas_discovery'), ('lead_candidates', 'status', 'atlas_verification'),
+  ('lead_candidates', 'reason', 'atlas_verification')
+) v(t, c, o)
+on conflict do nothing;
+
 
 create or replace function public.pipeline_patch(
   p_table text,
   p_workspace_id uuid,
   p_id uuid,
+  p_owner text,                      -- the writer; must own every key in p_set and column in p_columns
   p_set jsonb,                       -- {key: value | null}; null deletes the key
   p_expected jsonb default null,     -- {key: version}; absent key = unconditional
   p_columns jsonb default null,      -- whitelisted columns (below)
@@ -109,10 +164,17 @@ declare
   v_xcols jsonb := coalesce(p_expected_columns, '{}'::jsonb);
   v_conf jsonb := '{}'::jsonb;
   v_allowed text[];
+  v_unowned text[];
   k text;
 begin
   if p_table is null or p_table not in ('accounts', 'lead_candidates') then
     raise exception using errcode = '22023', message = 'pipeline_patch: table not allowed';
+  end if;
+  if p_workspace_id is null or p_id is null then
+    raise exception using errcode = '22023', message = 'pipeline_patch: workspace and id required';
+  end if;
+  if p_owner is null or not exists (select 1 from public.pipeline_field_owners f where f.owner = p_owner) then
+    raise exception using errcode = '42501', message = 'pipeline_patch: unknown owner';
   end if;
   if p_set is null or jsonb_typeof(p_set) <> 'object' then
     raise exception using errcode = '22023', message = 'pipeline_patch: p_set must be an object';
@@ -137,6 +199,21 @@ begin
   if v_cols ? 'status' and jsonb_typeof(v_cols -> 'status') = 'null' then
     raise exception using errcode = '22023', message = 'pipeline_patch: status cannot be null';
   end if;
+  -- OWNERSHIP, at the database boundary: every key written and every column set must belong to
+  -- p_owner. Expected versions/values may name any field (a writer may condition on what it read).
+  select array_agg(x order by x) into v_unowned from (
+    select 'key:' || sk as x from jsonb_object_keys(p_set) sk
+      where not exists (select 1 from public.pipeline_field_owners f
+        where f.field_kind = 'key' and f.table_name = '*' and f.field = sk and f.owner = p_owner)
+    union all
+    select 'column:' || ck from jsonb_object_keys(v_cols) ck
+      where not exists (select 1 from public.pipeline_field_owners f
+        where f.field_kind = 'column' and f.table_name = p_table and f.field = ck and f.owner = p_owner)
+  ) u;
+  if v_unowned is not null then
+    raise exception using errcode = '42501',
+      message = 'pipeline_patch: ' || p_owner || ' does not own ' || array_to_string(v_unowned, ', ');
+  end if;
 
   -- The row lock serializes every writer of this row until this transaction ends.
   if p_table = 'accounts' then
@@ -149,10 +226,17 @@ begin
   if v_row is null then
     return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
-  v_raw := coalesce(v_row -> 'raw', '{}'::jsonb);
+  v_raw := coalesce(nullif(v_row -> 'raw', 'null'::jsonb), '{}'::jsonb);
   v_ver := coalesce(v_row -> 'pipeline_versions', '{}'::jsonb);
-  v_ap := coalesce(v_raw -> 'agentory_pipeline', '{}'::jsonb);
-  if jsonb_typeof(v_ap) is distinct from 'object' then v_ap := '{}'::jsonb; end if;
+  -- Never coerce: a raw or agentory_pipeline that is not an object holds data nobody here
+  -- understands, and overwriting it would destroy it. Refuse and leave it for a person.
+  if jsonb_typeof(v_raw) <> 'object' then
+    return jsonb_build_object('ok', false, 'reason', 'raw_not_object');
+  end if;
+  v_ap := coalesce(nullif(v_raw -> 'agentory_pipeline', 'null'::jsonb), '{}'::jsonb);
+  if jsonb_typeof(v_ap) <> 'object' then
+    return jsonb_build_object('ok', false, 'reason', 'pipeline_not_object');
+  end if;
 
   for k in select jsonb_object_keys(coalesce(p_expected, '{}'::jsonb)) loop
     if coalesce((v_ver ->> k)::bigint, 0) <> (p_expected ->> k)::bigint then
@@ -181,7 +265,7 @@ begin
 
   if p_table = 'accounts' then
     update public.accounts set
-      raw = jsonb_set(case when jsonb_typeof(raw) = 'object' then raw else '{}'::jsonb end, '{agentory_pipeline}', v_ap, true),
+      raw = jsonb_set(coalesce(nullif(raw, 'null'::jsonb), '{}'::jsonb), '{agentory_pipeline}', v_ap, true),
       location = case when v_cols ? 'location' then v_cols ->> 'location' else location end,
       industry = case when v_cols ? 'industry' then v_cols ->> 'industry' else industry end,
       domain = case when v_cols ? 'domain_if_null' and domain is null then v_cols ->> 'domain_if_null' else domain end
@@ -189,7 +273,7 @@ begin
     returning pipeline_versions into v_ver;
   else
     update public.lead_candidates set
-      raw = jsonb_set(case when jsonb_typeof(raw) = 'object' then raw else '{}'::jsonb end, '{agentory_pipeline}', v_ap, true),
+      raw = jsonb_set(coalesce(nullif(raw, 'null'::jsonb), '{}'::jsonb), '{agentory_pipeline}', v_ap, true),
       status = case when v_cols ? 'status' then v_cols ->> 'status' else status end,
       reason = case when v_cols ? 'reason' then v_cols ->> 'reason' else reason end
     where id = p_id and workspace_id = p_workspace_id
@@ -200,8 +284,8 @@ begin
 end
 $$;
 
-revoke all on function public.pipeline_patch(text, uuid, uuid, jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated;
-grant execute on function public.pipeline_patch(text, uuid, uuid, jsonb, jsonb, jsonb, jsonb) to service_role;
+revoke all on function public.pipeline_patch(text, uuid, uuid, text, jsonb, jsonb, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.pipeline_patch(text, uuid, uuid, text, jsonb, jsonb, jsonb, jsonb) to service_role;
 
 -- ── 3. commercial assessments (derived, versioned intelligence) ─────────────────────────────────
 
@@ -283,6 +367,12 @@ grant execute on function public.commercial_assessment_spend(uuid, timestamptz, 
 --   call         a new attempt is reserved: the caller may make exactly one model call.
 --   refused      attempts_exhausted | budget_line_exhausted | workspace_ceiling_exhausted |
 --                account_not_in_workspace | failed (a failed context is not retried by a claim).
+-- Every outcome but account_not_in_workspace carries duplicate_account_ids: other accounts of this
+-- workspace with the same domain (case-insensitive). Assessments are per account, so duplicates are
+-- assessed, recorded and decided separately; the list is for display and a HUMAN merge only.
+-- Nothing here merges, moves or deletes an account.
+-- 'reuse' of a superseded row returns its stored result without making it current again: only
+-- complete() moves the account's reference, so a claim from a stale input can never repoint it.
 create or replace function public.commercial_assessment_claim(
   p_workspace_id uuid,
   p_account_id uuid,
@@ -308,6 +398,7 @@ declare
   v_period integer := coalesce((p_budget ->> 'period_days')::integer, 30);
   v_stage numeric; v_line_spent numeric;
   v_call_id uuid;
+  v_x jsonb;                  -- extra fields on every outcome (duplicate_account_ids)
 begin
   if p_worker is null or length(p_worker) = 0 then raise exception using errcode = '22023', message = 'worker required'; end if;
   if p_lease_seconds is null or p_lease_seconds not between 5 and 900 then raise exception using errcode = '22023', message = 'lease_seconds out of range'; end if;
@@ -318,6 +409,10 @@ begin
   if not exists (select 1 from public.accounts where id = p_account_id and workspace_id = p_workspace_id) then
     return jsonb_build_object('outcome', 'refused', 'reason', 'account_not_in_workspace');
   end if;
+  select jsonb_build_object('duplicate_account_ids', coalesce(jsonb_agg(d.id order by d.created_at, d.id), '[]'::jsonb)) into v_x
+    from public.accounts a join public.accounts d
+      on d.workspace_id = a.workspace_id and d.id <> a.id and d.domain is not null and lower(d.domain) = lower(a.domain)
+    where a.id = p_account_id and a.workspace_id = p_workspace_id and a.domain is not null;
 
   -- One claimant at a time per workspace: the budget sums below cannot race each other.
   perform pg_advisory_xact_lock(hashtextextended('commercial_assessment:' || p_workspace_id::text, 0));
@@ -333,14 +428,14 @@ begin
     where workspace_id = p_workspace_id and account_id = p_account_id and context_hash = p_context_hash for update;
 
   if v_a.status in ('current', 'superseded') and v_a.result is not null then
-    return jsonb_build_object('outcome', 'reuse', 'assessment_id', v_a.id, 'status', v_a.status, 'result', v_a.result);
+    return jsonb_build_object('outcome', 'reuse', 'assessment_id', v_a.id, 'status', v_a.status, 'result', v_a.result) || v_x;
   end if;
   if v_a.status = 'failed' then
-    return jsonb_build_object('outcome', 'refused', 'reason', 'failed', 'assessment_id', v_a.id, 'failure_reason', v_a.failure_reason);
+    return jsonb_build_object('outcome', 'refused', 'reason', 'failed', 'assessment_id', v_a.id, 'failure_reason', v_a.failure_reason) || v_x;
   end if;
   -- computing
   if v_a.lease_owner is not null and v_a.lease_until > p_now then
-    return jsonb_build_object('outcome', 'in_progress', 'assessment_id', v_a.id, 'lease_until', v_a.lease_until);
+    return jsonb_build_object('outcome', 'in_progress', 'assessment_id', v_a.id, 'lease_until', v_a.lease_until) || v_x;
   end if;
 
   -- The lease is free or expired. Settle what the previous holder left behind.
@@ -349,7 +444,7 @@ begin
         lease_until = p_now + make_interval(secs => p_lease_seconds)
       where id = v_a.id;
     return jsonb_build_object('outcome', 'adopt', 'assessment_id', v_a.id, 'call_id', v_a.current_call_id,
-      'response', v_a.pending_response);
+      'response', v_a.pending_response) || v_x;
   end if;
   if v_a.current_call_id is not null then
     select * into v_prev from public.lead_execution_calls where id = v_a.current_call_id for update;
@@ -366,7 +461,7 @@ begin
     update public.commercial_assessments set status = 'failed', failure_reason = 'attempts_exhausted',
         lease_owner = null, lease_until = null, completed_at = p_now
       where id = v_a.id;
-    return jsonb_build_object('outcome', 'refused', 'reason', 'attempts_exhausted', 'assessment_id', v_a.id);
+    return jsonb_build_object('outcome', 'refused', 'reason', 'attempts_exhausted', 'assessment_id', v_a.id) || v_x;
   end if;
 
   select s.stage_usd, s.line_usd into v_stage, v_line_spent
@@ -374,12 +469,12 @@ begin
   if v_line_spent + p_reserve_usd > v_line_cap then
     update public.commercial_assessments set lease_owner = null where id = v_a.id;
     return jsonb_build_object('outcome', 'refused', 'reason', 'budget_line_exhausted', 'assessment_id', v_a.id,
-      'line_spent_usd', v_line_spent, 'line_cap_usd', v_line_cap);
+      'line_spent_usd', v_line_spent, 'line_cap_usd', v_line_cap) || v_x;
   end if;
   if v_ws_cap is not null and v_stage + p_reserve_usd > v_ws_cap then
     update public.commercial_assessments set lease_owner = null where id = v_a.id;
     return jsonb_build_object('outcome', 'refused', 'reason', 'workspace_ceiling_exhausted', 'assessment_id', v_a.id,
-      'stage_spent_usd', v_stage, 'workspace_ceiling_usd', v_ws_cap);
+      'stage_spent_usd', v_stage, 'workspace_ceiling_usd', v_ws_cap) || v_x;
   end if;
 
   -- Reserve: the ledger row IS the reservation (estimated at the upper bound until answered).
@@ -396,12 +491,13 @@ begin
       lease_owner = p_worker, lease_until = p_now + make_interval(secs => p_lease_seconds)
     where id = v_a.id;
   return jsonb_build_object('outcome', 'call', 'assessment_id', v_a.id, 'call_id', v_call_id,
-    'attempt', v_a.attempts + 1, 'idempotency_key', 'commercial_assessment:' || v_a.id::text || ':' || (v_a.attempts + 1));
+    'attempt', v_a.attempts + 1, 'attempt_key', 'commercial_assessment:' || v_a.id::text || ':' || (v_a.attempts + 1)) || v_x;
 end
 $$;
 
 -- ── 4b. record the provider's answer (with its metered cost) before anything else ──────────────
 create or replace function public.commercial_assessment_record_response(
+  p_workspace_id uuid,
   p_call_id uuid,
   p_worker text,
   p_response jsonb,
@@ -420,8 +516,8 @@ declare
 begin
   if p_response is null then raise exception using errcode = '22023', message = 'response required'; end if;
   if p_cost_usd is null or p_cost_usd < 0 then raise exception using errcode = '22023', message = 'metered cost required'; end if;
-  select * into v_c from public.lead_execution_calls where id = p_call_id and stage = 'commercial_assessment'
-    and record_kind = 'model_call' for update;
+  select * into v_c from public.lead_execution_calls where id = p_call_id and workspace_id = p_workspace_id
+    and stage = 'commercial_assessment' and record_kind = 'model_call' for update;
   if not found then return jsonb_build_object('ok', false, 'reason', 'call_not_found'); end if;
   if v_c.metadata ->> 'worker' is distinct from p_worker then
     return jsonb_build_object('ok', false, 'reason', 'not_your_call');
@@ -429,7 +525,7 @@ begin
   if v_c.status = 'succeeded' then
     return jsonb_build_object('ok', false, 'reason', 'already_recorded');
   end if;
-  -- The money is real whatever happened meanwhile: the charge becomes the metered cost.
+  -- The provider reported this usage whatever happened meanwhile: the record becomes the metered cost.
   update public.lead_execution_calls set status = 'succeeded', finished_at = p_now,
       duration_ms = greatest(0, (extract(epoch from (p_now - started_at)) * 1000)::integer),
       estimated_cost_usd = p_cost_usd, cost_source = 'estimated',
@@ -437,7 +533,8 @@ begin
       metadata = coalesce(metadata, '{}'::jsonb) || coalesce(p_usage, '{}'::jsonb)
         || jsonb_build_object('cost_basis', case when v_c.status = 'timed_out' then 'metered_late' else 'metered' end)
     where id = v_c.id;
-  select * into v_a from public.commercial_assessments where id = (v_c.metadata ->> 'assessment_id')::uuid for update;
+  select * into v_a from public.commercial_assessments where id = (v_c.metadata ->> 'assessment_id')::uuid
+    and workspace_id = p_workspace_id for update;
   if v_a.status = 'computing' and v_a.current_call_id = v_c.id and v_a.lease_owner = p_worker then
     update public.commercial_assessments set pending_response = p_response where id = v_a.id;
     return jsonb_build_object('ok', true, 'accepted', true);
@@ -449,8 +546,10 @@ $$;
 
 -- ── 4c. a call that failed without an answer ────────────────────────────────────────────────────
 -- p_charged: false only when the provider certainly did not process it (refused before sending,
--- 4xx validation); true for timeouts and transport errors (charged at the reservation).
+-- 4xx validation); true for timeouts and transport errors: the provider may have processed and
+-- billed it, so it is recorded at the reservation (the upper bound).
 create or replace function public.commercial_assessment_fail_call(
+  p_workspace_id uuid,
   p_call_id uuid,
   p_worker text,
   p_failure_code text,
@@ -465,8 +564,8 @@ as $$
 declare
   v_c public.lead_execution_calls;
 begin
-  select * into v_c from public.lead_execution_calls where id = p_call_id and stage = 'commercial_assessment'
-    and record_kind = 'model_call' for update;
+  select * into v_c from public.lead_execution_calls where id = p_call_id and workspace_id = p_workspace_id
+    and stage = 'commercial_assessment' and record_kind = 'model_call' for update;
   if not found then return jsonb_build_object('ok', false, 'reason', 'call_not_found'); end if;
   if v_c.metadata ->> 'worker' is distinct from p_worker then return jsonb_build_object('ok', false, 'reason', 'not_your_call'); end if;
   if v_c.status <> 'started' then return jsonb_build_object('ok', false, 'reason', 'not_open'); end if;
@@ -484,13 +583,15 @@ begin
       completed_at = case when attempts >= max_attempts then p_now else completed_at end,
       lease_owner = null,
       lease_until = case when attempts >= max_attempts then null else p_now end
-    where id = (v_c.metadata ->> 'assessment_id')::uuid and current_call_id = v_c.id and lease_owner = p_worker;
+    where id = (v_c.metadata ->> 'assessment_id')::uuid and workspace_id = p_workspace_id
+      and current_call_id = v_c.id and lease_owner = p_worker;
   return jsonb_build_object('ok', true);
 end
 $$;
 
 -- ── 4d. complete: current (validated result) or failed; supersede; point the account at it ──────
 create or replace function public.commercial_assessment_complete(
+  p_workspace_id uuid,
   p_assessment_id uuid,
   p_worker text,
   p_outcome text,            -- 'current' | 'failed'
@@ -508,12 +609,14 @@ declare
   v_a public.commercial_assessments;
   v_newer uuid;
   v_ref jsonb;
+  v_raw jsonb;
 begin
   if p_outcome not in ('current', 'failed') then raise exception using errcode = '22023', message = 'outcome must be current or failed'; end if;
   if p_outcome = 'current' and p_result is null then raise exception using errcode = '22023', message = 'result required'; end if;
-  select * into v_a from public.commercial_assessments where id = p_assessment_id for update;
+  select * into v_a from public.commercial_assessments where id = p_assessment_id and workspace_id = p_workspace_id for update;
   if not found then return jsonb_build_object('ok', false, 'reason', 'not_found'); end if;
-  -- Fencing: only the live lease holder completes.
+  -- Fencing: only the lease holder completes. A worker whose lease was taken over (another claim
+  -- re-leased the row) gets lease_lost and writes nothing, whatever it computed.
   if v_a.status <> 'computing' or v_a.lease_owner is distinct from p_worker then
     return jsonb_build_object('ok', false, 'reason', 'lease_lost');
   end if;
@@ -525,8 +628,10 @@ begin
   end if;
 
   -- Serialize with other completions for this account (lock the account row).
-  perform 1 from public.accounts where id = v_a.account_id and workspace_id = v_a.workspace_id for update;
-  -- A NEWER context already current: this one is history the moment it lands.
+  select raw into v_raw from public.accounts where id = v_a.account_id and workspace_id = v_a.workspace_id for update;
+  -- A NEWER context already current: this one is history the moment it lands. "Newer" is the
+  -- context first seen later (created_at), so a slow or stale worker finishing an older context
+  -- can never displace a newer current assessment, nor repoint the account at itself.
   select id into v_newer from public.commercial_assessments
     where workspace_id = v_a.workspace_id and account_id = v_a.account_id and status = 'current'
       and id <> v_a.id and created_at > v_a.created_at
@@ -541,21 +646,29 @@ begin
   update public.commercial_assessments set status = 'superseded', superseded_by = v_a.id
     where workspace_id = v_a.workspace_id and account_id = v_a.account_id and status = 'current' and id <> v_a.id;
   -- The account points at its latest assessment; only this key changes (the trigger bumps its version).
+  -- A raw / agentory_pipeline that is not an object is never coerced (that would destroy it): the
+  -- assessment is still current, the reference is not written, and the caller is told.
+  v_raw := coalesce(nullif(v_raw, 'null'::jsonb), '{}'::jsonb);
+  if jsonb_typeof(v_raw) <> 'object' then
+    return jsonb_build_object('ok', true, 'status', 'current', 'ref_written', false, 'ref_skipped', 'raw_not_object');
+  end if;
+  if jsonb_typeof(coalesce(nullif(v_raw -> 'agentory_pipeline', 'null'::jsonb), '{}'::jsonb)) <> 'object' then
+    return jsonb_build_object('ok', true, 'status', 'current', 'ref_written', false, 'ref_skipped', 'pipeline_not_object');
+  end if;
   v_ref := jsonb_build_object('id', v_a.id, 'context_hash', v_a.context_hash, 'completed_at', p_now, 'expires_at', p_expires_at);
   update public.accounts set raw = jsonb_set(
-      jsonb_set(case when jsonb_typeof(raw) = 'object' then raw else '{}'::jsonb end, '{agentory_pipeline}',
-        case when jsonb_typeof(raw -> 'agentory_pipeline') = 'object' then raw -> 'agentory_pipeline' else '{}'::jsonb end, true),
+      jsonb_set(v_raw, '{agentory_pipeline}', coalesce(nullif(v_raw -> 'agentory_pipeline', 'null'::jsonb), '{}'::jsonb), true),
       '{agentory_pipeline,commercial_assessment_ref}', v_ref, true)
     where id = v_a.account_id and workspace_id = v_a.workspace_id;
-  return jsonb_build_object('ok', true, 'status', 'current');
+  return jsonb_build_object('ok', true, 'status', 'current', 'ref_written', true);
 end
 $$;
 
 revoke all on function public.commercial_assessment_claim(uuid, uuid, text, text, integer, numeric, jsonb, jsonb, timestamptz) from public, anon, authenticated;
-revoke all on function public.commercial_assessment_record_response(uuid, text, jsonb, numeric, jsonb, timestamptz) from public, anon, authenticated;
-revoke all on function public.commercial_assessment_fail_call(uuid, text, text, boolean, timestamptz) from public, anon, authenticated;
-revoke all on function public.commercial_assessment_complete(uuid, text, text, jsonb, text, timestamptz, timestamptz) from public, anon, authenticated;
+revoke all on function public.commercial_assessment_record_response(uuid, uuid, text, jsonb, numeric, jsonb, timestamptz) from public, anon, authenticated;
+revoke all on function public.commercial_assessment_fail_call(uuid, uuid, text, text, boolean, timestamptz) from public, anon, authenticated;
+revoke all on function public.commercial_assessment_complete(uuid, uuid, text, text, jsonb, text, timestamptz, timestamptz) from public, anon, authenticated;
 grant execute on function public.commercial_assessment_claim(uuid, uuid, text, text, integer, numeric, jsonb, jsonb, timestamptz) to service_role;
-grant execute on function public.commercial_assessment_record_response(uuid, text, jsonb, numeric, jsonb, timestamptz) to service_role;
-grant execute on function public.commercial_assessment_fail_call(uuid, text, text, boolean, timestamptz) to service_role;
-grant execute on function public.commercial_assessment_complete(uuid, text, text, jsonb, text, timestamptz, timestamptz) to service_role;
+grant execute on function public.commercial_assessment_record_response(uuid, uuid, text, jsonb, numeric, jsonb, timestamptz) to service_role;
+grant execute on function public.commercial_assessment_fail_call(uuid, uuid, text, text, boolean, timestamptz) to service_role;
+grant execute on function public.commercial_assessment_complete(uuid, uuid, text, text, jsonb, text, timestamptz, timestamptz) to service_role;

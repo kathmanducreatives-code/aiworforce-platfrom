@@ -10,6 +10,8 @@
 - production access;
 - paid provider activity.
 
+**Closeout (2026-12-13):** see §10. That section supersedes this report where they differ: the RPC signatures, ownership enforced in the database, and the spend wording.
+
 **Architecture:** `docs/integration/AGENTORY_UNIFIED_COMMERCIAL_INTELLIGENCE_ARCHITECTURE.md` rev 3 §7 and §8.3–§8.5, on branch `claude/unified-commercial-intelligence-architecture`.
 
 ## 1. Baseline
@@ -38,11 +40,11 @@ File: `supabase/migrations-held/20261213120000_pipeline_store_commercial_assessm
 | Object | What it does |
 |---|---|
 | `accounts.pipeline_versions`, `lead_candidates.pipeline_versions` | Per-key change counters for `raw.agentory_pipeline`. They are maintained only by the trigger `pipeline_versions_bump`: a writer cannot set or forge them, and a legacy full-`raw` write is still counted. |
-| `pipeline_patch(table, workspace, id, set, expected, columns, expected_columns)` | Sets or deletes **named** keys under the row lock, computed from the locked row, so unnamed keys are never touched.<br>Optional per-key expected versions and expected column values; on a mismatch nothing is written and the current values are returned.<br>Whitelisted columns: accounts `location`, `industry`, `domain_if_null`; leads `status`, `reason`.<br>Workspace-scoped. Service role only. |
+| `pipeline_patch(table, workspace, id, owner, set, expected, columns, expected_columns)` (closeout: `owner` added, checked against `pipeline_field_owners`) | Sets or deletes **named** keys under the row lock, computed from the locked row, so unnamed keys are never touched.<br>Optional per-key expected versions and expected column values; on a mismatch nothing is written and the current values are returned.<br>Whitelisted columns: accounts `location`, `industry`, `domain_if_null`; leads `status`, `reason`.<br>Workspace-scoped. Service role only. |
 | `commercial_assessments` | Derived, versioned intelligence per (workspace, account, context hash).<br>It holds the validated result and the **hashes** of the Brain slice and evidence it came from. It is **not** a second Brain or evidence store.<br>Members can read it; nobody writes it from the browser. |
 | `commercial_assessment_claim` | Outcomes are reuse, in_progress, adopt, call, or refused.<br>Refusals: attempts exhausted, budget line exhausted, workspace ceiling exhausted, foreign account, or a failed context.<br>Budget sums run under a per-workspace advisory lock.<br>The **reservation is the ledger row**: a `lead_execution_calls` model_call row, stage `commercial_assessment`, estimated at the upper bound until answered. |
 | `commercial_assessment_record_response` | Stores the provider answer **and** its metered cost in one transaction, before validation. |
-| `commercial_assessment_fail_call` | Records a transport failure: not charged (certainly unprocessed) or charged at the bound (timeout). When the last attempt fails, the context is closed as failed. |
+| `commercial_assessment_fail_call` | Records a transport failure: $0 (certainly unprocessed) or the reserved upper bound (timeout: the provider may have processed and billed it). When the last attempt fails, the context is closed as failed. |
 | `commercial_assessment_complete` | Fenced to the live lease holder.<br>Writes current or failed, and supersedes older contexts.<br>Lands as superseded if a newer context is already current.<br>Points the account at its latest assessment (`agentory_pipeline.commercial_assessment_ref`) in the same transaction. |
 
 Model spend is **not** stored in `commercial_assessments`. Every attempt is an ordinary row in the existing ledger, so `lead_model_calls` and `MODEL_SPEND_CEILING_USD` see it.
@@ -60,11 +62,13 @@ Model spend is **not** stored in `commercial_assessments`. Every attempt is an o
 
 ## 3. Crash recovery and spend accuracy
 
-| Crash point | What happens | Charge recorded |
+Every amount below is what **Agentory records**. The provider's own bill cannot be proven exactly-once (§10.6).
+
+| Crash point | What happens | Spend recorded |
 |---|---|---|
 | After claim, before sending | Lease expires. The next claim marks the attempt uncertain. | Reserved upper bound. It counts as an attempt. |
-| After sending, before the answer is stored | Same as above. This is the only window where the true cost is unknown. | **Upper bound, never $0.** If the slow worker later reports the answer, the charge becomes the metered cost (`metered_late`) and the result is ignored. |
-| After the answer and its cost are stored, before completion | The next claimant **adopts** the stored answer and finishes it. | Metered, **once**. No second model call. |
+| After sending, before the answer is stored | Same as above. This is the only window where the true cost is unknown. | **Upper bound, never $0.** If the slow worker later reports the answer, the record becomes the metered cost (`metered_late`) and the result is ignored. |
+| After the answer and its cost are stored, before completion | The next claimant **adopts** the stored answer and finishes it. | Metered, recorded once. No second model call by Agentory. |
 | A completion from a worker that lost its lease | Refused (fenced). | Unchanged |
 | Transport failure, certainly unprocessed (4xx before processing) | Attempt failed. | $0 (`not_charged`) |
 | Timeout or transport error | Attempt timed out. One more claim at most. | Upper bound |
@@ -91,10 +95,10 @@ Model spend is **not** stored in `commercial_assessments`. Every attempt is an o
 | CC4 | Discovery and verification of one account and lead at once | pass |
 | CC5 | Two discoveries create the same company: one account | pass |
 | CC6/CC7 | Duplicate requests: one model call; the other `in_progress`; a later request reuses at $0 | pass |
-| CC8 | Crash after the answer: adopted, no second call, charged once | pass |
-| CC8 | Crash before the answer: uncertain at the bound, bounded retry, late answer corrects the charge, `lead_model_calls` total exact | pass |
+| CC8 | Crash after the answer: adopted, no second model call by Agentory, one ledger record | pass |
+| CC8 | Crash before the answer: uncertain at the bound, bounded retry, late answer corrects the record, both attempts in `lead_model_calls` | pass |
 | CC8 | Repeated crashes stop at `max_attempts`; the failed context is not re-claimed | pass |
-| CC8 | Transport failures: not charged vs charged; one retry; context closed | pass (after a fix; see below) |
+| CC8 | Transport failures: $0 vs upper bound; one retry; context closed | pass (after a fix; see below) |
 | CC8 | Validation failure kept with its cost, not retried | pass |
 | budget | Line cap: 2 assessed, the 3rd `not_assessed_budget` | pass |
 | budget | Workspace ceiling under 6 concurrent claims: exactly 3 | pass |
@@ -130,7 +134,7 @@ Model spend is **not** stored in `commercial_assessments`. Every attempt is an o
 | ESLint on every new or changed file | 0 errors |
 | Full database contract lane (all files, M-1 included) | 531 passed / 2 failed |
 
-**The 2 contract failures don't come from M0.** Both are in `signalsEndToEnd.contract.test.ts`, which returns 409 `plan_predates_instruction_contract`. They fail identically with M-1 omitted (`DB_CONTRACT_OMIT_HELD`).
+**The 2 contract failures don't come from M0** (fixed in the closeout, §10.1). Both are in `signalsEndToEnd.contract.test.ts`, which returns 409 `plan_predates_instruction_contract`. They fail identically with M-1 omitted (`DB_CONTRACT_OMIT_HELD`).
 
 Their fixture creates a LISA plan without the instruction stamp that the LISA instruction contract (`2c17ab3b`, already in `e5853e8e`) made mandatory. The product behaviour is the designed one: unstamped plans are refused. The fixture needs the stamp. That is LISA's file, so it was left for LISA and not changed inside M0.
 
@@ -138,9 +142,7 @@ Their fixture creates a LISA plan without the instruction stamp that the LISA in
 
 1. Run the read-only preflight and send the output. Every section 1 row must say `OK`.
 
-```bash
-AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/test-project/brain-test/m1-preflight.sql
-```
+Use the exact command in §10.8. It wraps `psql` in `bash -c '…'` so that `$TEST_DB_URL` is expanded inside the wrapper, which sets it, not by your own shell, where it is empty.
 
    It checks:
    - Postgres ≥ 11;
@@ -149,7 +151,7 @@ AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/ag
    - that no trigger name collides;
    - the ledger CHECKs (`model_call`, statuses);
    - that `lead_model_calls`, `has_workspace_access`, `workspaces` and the roles exist;
-   - that every `raw` is an object.
+   - (closeout) that `pipeline_field_owners` doesn't exist yet. Non-object `raw` rows moved to the facts: they no longer block, because the writer refuses them instead of coercing them.
 
    It reports, for the decision:
    - row counts;
@@ -167,7 +169,7 @@ AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/ag
 ## 6. Deviations from the rev 3 sketch (deliberate)
 
 - **Where versions live.** They are in a trigger-maintained column, not in `raw.agentory_pipeline._v`. This keeps readers of `agentory_pipeline` unchanged (no extra key), and it makes versions correct even for legacy writers.
-- **Where the key whitelist lives.** It is in the TypeScript registry plus a key-shape check in SQL, not a list inside the database. Adding a key then doesn't need a migration, and ownership is still enforced before anything is sent and pinned by tests.
+- **Where the key whitelist lives.** ~~TypeScript only.~~ Closeout: in **both** places. `public.pipeline_field_owners` is enforced by `pipeline_patch(p_owner)` and pinned identical to the TypeScript registry. Adding a key now needs a migration, a deliberate cost (§10.3).
 - **Who writes the account's assessment reference.** `commercial_assessment_complete` writes it in SQL, in the same transaction as the supersede. No application-side compare-and-set is needed.
 - **Budget limits are inputs for now.** The workspace monthly ceiling is passed to `claim` as a parameter. Storing the owner's ceiling in workspace settings, and calling `authorizeModelSpend` (the global meter) before a claim, belong to M2 wiring. The ledger rows already count towards the global meter.
 - **No domain uniqueness index yet.** The preflight reports duplicate domains first. CC5 relies on the existing `(workspace_id, name)` uniqueness.
@@ -196,3 +198,224 @@ No published ATLAS branch modifies either file; checked against `origin` on 2026
 |---|---|
 | Code | `LEAD_PIPELINE_ATOMIC_WRITES` unset means the legacy path, with no deploy. Otherwise, redeploy lead-pipeline from its previous ref. |
 | M-1 | `rollback/20261213120000_…down.sql`, after code that calls it is rolled back. Account data and spend ledger rows are kept (proven in the contract lane). |
+
+## 10. Closeout (owner's tasks 1–8, 2026-12-13)
+
+**Still not done, and not approved:** a hosted migration, an M0 deployment, secret changes, paid provider calls, production access, and M1 or M2 work. Nothing in this section was run against Brain TEST.
+
+### 10.1 LISA fixtures (task 1)
+
+`tests/db-contract/signalsEndToEnd.contract.test.ts` stored plans as `target: p.target`, which predates the instruction contract. Production pilot-chat stores `target: p.scope ? { ...p.target, scope: p.scope } : p.target` (`pilot-chat/index.ts`), and that is what carries `scope.instructions_version`.
+
+**Fix (fixture only):**
+- `draftFromChat` now stores the plan exactly as pilot-chat does, so the two tests are stamped by the real `buildMonitoringPlan`, not by a hand-set field.
+- A new negative test, `Signals E2E instruction guard`, stores the pre-contract shape on purpose (`{ unstamped: true }`). It checks:
+  - the shape really was stored;
+  - the plan is approved;
+  - `run_plan` returns 409 `plan_instructions_invalid` with `reason: plan_predates_instruction_contract`;
+  - no scan run was claimed and no signal was collected.
+- `monitoringInstructions.ts`, `monitoringPlan.ts` and lisa-monitor are untouched, so the guard is not weakened.
+
+**Result:** the file passes 4/4. It needs LISA owner review; the forwarding text is in §10.9.
+
+### 10.2 Combined contract baseline (task 2)
+
+Full lane, all files, M-1 included: see §10.10.
+
+### 10.3 M-1 review and hardening (task 3)
+
+| Area | Finding | Change | Proven by |
+|---|---|---|---|
+| Database permissions | Every RPC was already service_role only, with `search_path=''` and security invoker. The trigger function still had the default PUBLIC execute (harmless, since a trigger function can't be called directly, but not least-privilege). | `revoke all on pipeline_versions_bump() from public, anon, authenticated`. New registry table: RLS on; service_role **select only**; no browser access. | contract `ownership: … registry`, `m1-postapply.sql` |
+| RLS | `commercial_assessments`: members select; browsers cannot write. **Pre-existing, not changed by M-1:** the baseline policies `accounts members update` and `lc members update` let **any member** update `raw` directly through PostgREST, so a browser could still write any `agentory_pipeline` key. M-1 makes that **detectable**: the trigger bumps the version, so concurrent writers notice. It does not make it **impossible**. | None in M-1. Closing browser writes to `raw` changes product behaviour and needs its own approval. It is listed as a production prerequisite. | CC14 tests |
+| Workspace isolation | `pipeline_patch` and `claim` were scoped. `record_response`, `fail_call` and `complete` were scoped only by call or assessment id: safe under service_role, but not defence in depth. | All three now take `p_workspace_id` and match the call and the assessment on it. The TypeScript store passes it. | `workspace: record_response, fail_call and complete refuse another workspace…` |
+| Field ownership | Enforced in TypeScript only. | Enforced in the database too (§10.4). | `ownership in the DATABASE…`, registry-parity test |
+| Version integrity | Trigger-owned, ignores whatever a writer sends, and counts legacy full writes. | None needed. | CC14 `versions cannot be forged` |
+| Atomic updates | Row lock, computed from the locked row, per-key compare-and-set. **Found:** a non-object `raw` or `agentory_pipeline` was coerced to `{}` and overwritten, destroying data nobody understood. | Never coerced: `pipeline_patch` returns `raw_not_object` / `pipeline_not_object` and writes nothing. `patchWithRetry` does not retry these. `complete` keeps the assessment current but skips the reference (`ref_written: false, ref_skipped`). | `data: a non-object raw or agentory_pipeline is never coerced…` |
+| Rollback | Drops every M-1 object, including the new registry. Keeps ledger rows and account data. | Rollback updated for the new signatures and table. | contract `migration: rollback…`, local rehearsal (§10.8) |
+| Existing records | `ADD COLUMN … DEFAULT '{}'` is metadata-only. No existing row is rewritten; versions start at 0 and only move when a row changes. | The preflight now **reports** non-object rows (they are refused, not coerced) and keys that no owner is registered for. | `m1-postapply.sql` "existing rows unchanged" |
+
+### 10.4 Does pipeline_patch enforce ownership and workspace at the database boundary? (task 4)
+
+**Yes, after this closeout.** Before it, workspace was enforced in the database and ownership was TypeScript only.
+
+- **Workspace:** the row is selected and updated with `id = p_id and workspace_id = p_workspace_id`, so a mismatch returns `not_found` and writes nothing. The other assessment RPCs are now scoped the same way (§10.3).
+- **Ownership:** `pipeline_patch` takes a required `p_owner`.
+  - Every key in `p_set` and every column in `p_columns` must have a row (field, `p_owner`) in `public.pipeline_field_owners`. Otherwise it raises `42501` and writes nothing.
+  - An unknown owner is refused, and so is a key no one owns.
+  - Expected versions may name any field: a writer may condition on what it read.
+  - The registry is seeded by the migration and identical to `PIPELINE_KEY_OWNERS` / `PIPELINE_COLUMN_OWNERS` (pinned by a contract test). The service role can read it but not change it, so only a migration changes ownership.
+- **What this does not do:**
+  - `p_owner` is declared by the caller. It stops a writer (or a bug) from using the RPC to write another agent's field. It is **not** authentication between agents: all agents share the service role.
+  - A leaked service-role key, and the pre-existing member `raw` update policy (§10.3), can still write the tables directly. Legacy writers do so today; they are frozen by CC13 and must be converted before production.
+
+### 10.5 Context hash and stale workers (task 5)
+
+**The hash now covers:**
+- `brain_slice_hash`;
+- `evidence_fingerprint`;
+- `signal_fingerprint`;
+- `eligibility` (status, sorted `pending_on`, basis);
+- `user_decision`;
+- **`evaluator_version`** (new: criteria and rubric);
+- `prompt_version`, `schema_version` and `model`;
+- **`model_params`** (new: reasoning effort, max output tokens, and any other parameter that changes the answer).
+
+**What the hash leaves out, and why:**
+- Workspace and account are the database key, not part of the hash.
+- The task kind is excluded on purpose, so ATLAS and ORION share an assessment.
+- `brain_slice_hash` must cover goals, positioning, offer and strengths, preferences, mandatory rules and exclusions. It covers the compiled slice, not the whole profile, so unrelated Brain edits don't invalidate everything. This requirement is documented on `ContextInputs`. The slice compiler itself is M2.
+
+**Validation and storage:**
+- `contextHash` now **refuses** an incomplete context (`ContextInputError`) instead of hashing it, because a missing part would silently match another context.
+- `user_decision: ""` is the explicit "no decision".
+- `contextSummary()` gives the components, with no content, for `input_summary`.
+
+**Stale workers cannot overwrite newer assessments.** These tests are new and explicit:
+- Taken-over lease: the stale worker's late answer corrects the spend record only; it is not stored for adoption. Its `fail_call` returns `not_open`, and its `complete` returns `lease_lost`, both before and after the live worker finishes. A finished assessment can't be re-completed.
+- An older context finishing after a newer one is current lands `superseded` (CC9, unchanged).
+- Re-claiming an older context reuses its stored result at no cost and does **not** repoint the account. Only `complete` moves `commercial_assessment_ref`, and only forward by `created_at`.
+- **Known trade-off:** if inputs genuinely revert to an older context, the reference keeps pointing at the newer one. `assessmentState` then reads `stale`, and a claim returns the older result through reuse. This was chosen over letting a claim from stale inputs repoint the account.
+
+### 10.6 Spend: what is and is not guaranteed (task 6)
+
+- **Guaranteed:**
+  - Agentory records every attempt once, in the existing ledger.
+  - It never makes a second call for an answer it already holds (adopt).
+  - It makes at most `max_attempts` calls per context.
+  - Each attempt is reserved against its budget line and the workspace ceiling under a lock.
+- **Not guaranteed: exactly-once billing by the provider.**
+  - Model APIs offer no idempotency for completions.
+  - A request that timed out may still have been processed and billed, and the retry after it may be billed again.
+  - Both attempts are then recorded, the uncertain one at its reserved upper bound (never $0), so recorded spend is an upper bound of what the provider can have billed, never a lower one.
+- **Conservative accounting is unchanged.** The uncertain attempt is recorded at the bound; a certainly-unprocessed attempt at $0; a late answer is corrected to `metered_late`.
+- **Wording changed everywhere:** "charged once" is replaced with "no second model call by Agentory / recorded once" in the migration, the code, the test names and this report. The claim's `idempotency_key` is renamed **`attempt_key`**. `callModel` receives `attemptKey`, documented as a trace identifier, not a provider idempotency key.
+
+### 10.7 Duplicate-domain accounts (task 7)
+
+Assessments are keyed by `account_id`. Two accounts in one workspace with the same domain (pre-existing; there is no domain uniqueness yet) get:
+- separate assessments;
+- separate model calls and spend;
+- possibly different results;
+- no cross-reuse.
+
+A user decision on one doesn't apply to the other.
+
+**No automatic deduplication:** nothing merges, moves or deletes an account. Every claim outcome (except `account_not_in_workspace`) now returns `duplicate_account_ids`: other accounts of the workspace with the same domain, compared case-insensitively. It is meant for display and a human merge.
+
+**Visibility:** the preflight counts both the workspaces with duplicates and the individual accounts. A contract test proves the separation and that both accounts survive.
+
+### 10.8 Exact M-1 commands (task 8): prepared, NOT executed
+
+Run on the Mac, in `~/agentory-brain-test`. Every database command goes through `agentory-test-env`, which supplies the Keychain-scoped `TEST_DB_URL` for Brain TEST `jekgwafobrzamoupehnn`. The single quotes matter: they keep your own shell from expanding `$TEST_DB_URL`, which is empty outside the wrapper.
+
+**0. Fetch the reviewed revision and check the files.** Expected SHA-256:
+- migration: `b262cbcc502847713ae9b70f3963bf74f416f3a463ea164bf427eb7c7b54d028`
+- rollback: `53ccd6e0154e1fc73ddce66e1aaf1b7199c2023cef4d4c68745f3162822d5a0b`
+
+```bash
+cd ~/agentory-brain-test && git fetch origin claude/m0-foundation && git checkout --detach origin/claude/m0-foundation
+```
+
+```bash
+shasum -a 256 supabase/migrations-held/20261213120000_pipeline_store_commercial_assessments.sql supabase/migrations-held/rollback/20261213120000_pipeline_store_commercial_assessments.down.sql
+```
+
+**1. Read-only preflight** (the one you are about to send). Every section 1 row must be `OK`:
+
+```bash
+AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/test-project/brain-test/m1-preflight.sql'
+```
+
+**2. Apply** (only after a separate owner approval). It runs in one transaction and changes nothing if any statement fails:
+
+```bash
+AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f supabase/migrations-held/20261213120000_pipeline_store_commercial_assessments.sql'
+```
+
+```bash
+AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -c "notify pgrst, '\''reload schema'\''"'
+```
+
+**3. Post-apply verification** (read-only). Every row must be `OK`; any `STOP` → step 4:
+
+```bash
+AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/test-project/brain-test/m1-postapply.sql'
+```
+
+**4. Rollback.**
+- First confirm `LEAD_PIPELINE_ATOMIC_WRITES` is **not** `enabled` on Brain TEST, and that no deployed function calls `pipeline_patch` or `commercial_assessment_*`. Today neither is deployed, so this holds.
+- Rolling back while such code is live would make those calls fail.
+- Ledger rows and account data are kept.
+
+```bash
+AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X --single-transaction -v ON_ERROR_STOP=1 -f supabase/migrations-held/rollback/20261213120000_pipeline_store_commercial_assessments.down.sql'
+```
+
+```bash
+AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X -v ON_ERROR_STOP=1 -c "notify pgrst, '\''reload schema'\''" -f scripts/test-project/brain-test/m1-postrollback.sql'
+```
+
+**Rehearsed locally on Postgres 17.12** (scratch database built by the contract bootstrap with M-1 omitted, then dropped):
+
+| Step | Result |
+|---|---|
+| Preflight | 16 OK / 0 STOP |
+| Apply in a single transaction | exit 0 |
+| Post-apply | 11/11 OK |
+| Re-apply | idempotent (`if not exists` / `or replace`), no error |
+| Rollback | exit 0 |
+| Post-rollback | 6/6 OK |
+| Preflight afterwards | 16 OK again |
+
+**After M-1 is applied, still separate approvals:** setting `LEAD_PIPELINE_ATOMIC_WRITES=enabled` (a secret change), then deploying lead-pipeline from this revision.
+
+### 10.9 Messages to forward
+
+Neither session can be reached from here: the project chat refuses cross-session messages. Paste these yourself.
+
+**To the LISA owner:**
+
+> Company Brain changed one LISA-owned test file on `claude/m0-foundation`: `tests/db-contract/signalsEndToEnd.contract.test.ts`. Please review.
+>
+> `draftFromChat` stored plans as `target: p.target`, which predates the instruction contract (2c17ab3b), so `run_plan` returned 409 in two tests.
+>
+> It now stores them exactly as pilot-chat does: `target: p.scope ? { ...p.target, scope: p.scope } : p.target`. That means the stamp comes from the real `buildMonitoringPlan`, not a hand-set field.
+>
+> A new negative test stores the pre-contract shape on purpose. It asserts 409 `plan_instructions_invalid` / `plan_predates_instruction_contract`, no scan run claimed, and nothing collected.
+>
+> No change to `monitoringInstructions.ts`, `monitoringPlan.ts` or lisa-monitor. The guard is untouched. The file passes 4/4.
+
+**To ATLAS:**
+
+> All future account-writer work should build on `claude/m0-foundation`, not on 058f7cfa or dfc8e463 alone.
+>
+> M0 changes two ATLAS files: `_shared/leadPipeline/persistRows.ts` (an atomic path when the store carries `pipeline`) and `lead-pipeline/index.ts` (the `atomic` flag, default off).
+>
+> Rules for any new write to `accounts.raw` or `lead_candidates.raw`:
+> - go through `patchWithRetry` / `pipeline_patch` with your owner (`atlas_discovery` or `atlas_verification`);
+> - declare the keys you read;
+> - never write the whole `raw` object.
+>
+> Ownership is now enforced in the database (`pipeline_field_owners`, mirrored by `PIPELINE_KEY_OWNERS` / `PIPELINE_COLUMN_OWNERS`). A new key or column needs a registry entry in both places, through a migration; a contract test fails if the two differ.
+>
+> Columns: discovery may set `domain_if_null` and lead `status`; verification may set `location`, `industry`, lead `status` and `reason`.
+>
+> The CC13 ratchet fails on any new direct writer.
+>
+> Please rebase or merge onto this branch before touching those two files, and tell Company Brain before changing them.
+
+### 10.10 Closeout test results
+
+| Suite | Result |
+|---|---|
+| **Full database contract lane** (every file, M-1 included, Postgres 17.12 + PostgREST 12.2.3) | **541 passed / 0 failed**: fully green (was 531 / 2) |
+| `pipelineStoreConcurrency.contract.test.ts` | 32 / 32 (25 + 7 closeout tests) |
+| `signalsEndToEnd.contract.test.ts` | 4 / 4 (2 fixed + 1 new negative test) |
+| Edge | 10,863 / 0 (2 new offline tests: context-hash completeness, column ownership) |
+| Frontend (Deno) | 930 / 0 |
+| Frontend (node) | 13 / 0 |
+| Infra and deploy safety | 341 / 0 |
+| `deno check` (lead-pipeline, pilot-chat, lisa-monitor, daily-brief, workforce-dashboard, `commercial/`) | clean |
+| ESLint on the changed TypeScript files | 0 errors |
+| Local apply → verify → rollback → verify rehearsal (§10.8) | all OK |

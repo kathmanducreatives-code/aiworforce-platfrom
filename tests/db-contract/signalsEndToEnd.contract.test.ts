@@ -51,8 +51,12 @@ async function lisa(body: Record<string, unknown>, userId: string, session: stri
   );
   return { status: res.status, body: await res.json() as Record<string, unknown> };
 }
-async function draftFromChat(ws: string, userId: string) {
+async function draftFromChat(ws: string, userId: string, opt: { unstamped?: boolean } = {}) {
   // What pilot-chat's monitor route does (server side): Brain → targeting → plan → monitoring_plans draft.
+  // The stored target carries the instruction scope exactly as pilot-chat writes it
+  // (`target: p.scope ? { ...p.target, scope: p.scope } : p.target`, pilot-chat/index.ts), which is what
+  // stamps `scope.instructions_version`. `unstamped` stores the pre-contract shape on purpose so the
+  // refusal (planInstructionProblem → plan_predates_instruction_contract) stays covered.
   const [b] = await sql`select profile from public.company_brain where workspace_id = ${ws}`;
   const targeting = radarTargeting(compileCompanyBrainContext({ workspace_id: ws, profile: b.profile as Record<string, unknown> }));
   const draft = buildMonitoringPlan({ request: REQUEST, message: MESSAGE, company: null, targeting,
@@ -61,7 +65,7 @@ async function draftFromChat(ws: string, userId: string) {
   const p = draft.plan;
   const svc = await as("service_role");
   const { data, error } = await svc.from("monitoring_plans").insert({ workspace_id: ws, kind: p.kind, status: "draft", title: p.title,
-    target: p.target, signal_categories: p.signal_categories, sources: p.sources.map((x) => `${x.category}:${x.source}`),
+    target: !opt.unstamped && p.scope ? { ...p.target, scope: p.scope } : p.target, signal_categories: p.signal_categories, sources: p.sources.map((x) => `${x.category}:${x.source}`),
     frequency: p.frequency, estimated_usage: p.estimated_usage, constraints: p.constraints, created_by: userId }).select("id").single();
   assertEquals(error, null, JSON.stringify(error));
   return { id: (data as { id: string }).id, plan: p, text: renderMonitoringPlan(p) };
@@ -253,4 +257,18 @@ Deno.test("Shared intelligence: the real fixture run's event reaches every agent
   assertEquals([leaked.signals.length, (leaked.scans ?? []).length], [0, 0]);
   const scoped = await loadWorkforceIntelligence(svc as unknown as IntelDb, other.ws);
   assertFalse(scoped.signals.some((s) => s.id === exp.id));
+});
+
+Deno.test("Signals E2E instruction guard: an approved plan stored without the instruction stamp is refused before any provider call", opts, async () => {
+  const t = await team(PROFILE);
+  const e = env(t.ws);
+  const draft = await draftFromChat(t.ws, t.editor.id, { unstamped: true });
+  const [row] = await sql`select target from public.monitoring_plans where id = ${draft.id}`;
+  assertEquals((row.target as { scope?: unknown }).scope, undefined, "the fixture really stored the pre-contract shape");
+  const editorDb = await as("authenticated", t.editor.id);
+  assertEquals(((await editorDb.rpc("monitoring_plan_decide", { p_plan_id: draft.id, p_decision: "approve" })).data as { status: string }).status, "approved");
+  const r = await lisa({ action: "run_plan", workspace_id: t.ws, plan_id: draft.id, request_id: "e2e-unstamped-1" }, t.editor.id, t.editor.session, e);
+  assertEquals([r.status, r.body.error, r.body.reason], [409, "plan_instructions_invalid", "plan_predates_instruction_contract"], JSON.stringify(r.body));
+  assertEquals((await sql`select count(*)::int n from public.lisa_scan_runs where workspace_id = ${t.ws}`)[0].n, 0, "no run was claimed");
+  assertEquals((await sql`select count(*)::int n from public.signal_events where workspace_id = ${t.ws}`)[0].n, 0, "nothing was collected");
 });

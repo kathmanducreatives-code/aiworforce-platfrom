@@ -5,8 +5,8 @@
 // count and the reason they are tolerated; a NEW writer, or one more chain in a listed file, fails
 // here — it must go through pipelineStore (pipeline_patch). The frontend must write neither table.
 import { assert, assertEquals, assertRejects, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { assertOwns, DISCOVERY_LEAD_KEYS, patchWithRetry, PIPELINE_KEY_OWNERS, PipelineOwnershipError, type PipelineRowState, type PipelineStore } from "../../../supabase/functions/_shared/pipelineStore.ts";
-import { assessmentState, canonicalJson, contextHash, type AssessmentStore, runAssessment } from "../../../supabase/functions/_shared/commercial/assessmentStore.ts";
+import { assertOwns, DISCOVERY_LEAD_KEYS, patchWithRetry, PIPELINE_COLUMN_OWNERS, PIPELINE_KEY_OWNERS, PipelineOwnershipError, type PipelineRowState, type PipelineStore } from "../../../supabase/functions/_shared/pipelineStore.ts";
+import { assessmentState, canonicalJson, ContextInputError, contextHash, contextSummary, type AssessmentStore, runAssessment } from "../../../supabase/functions/_shared/commercial/assessmentStore.ts";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const WRITE = /\.from\(\s*["'](accounts|lead_candidates)["']\s*\)((?:(?!\.from\()[\s\S]){0,400}?)\.(update|upsert|insert)\(/g;
@@ -93,16 +93,46 @@ Deno.test("patchWithRetry: a null compute writes nothing; an unowned key is refu
 });
 
 const ctx = { brain_slice_hash: "b", evidence_fingerprint: "e", signal_fingerprint: "s", eligibility: { status: "eligible", pending_on: ["size", "hq"], basis: "proven" },
-  user_decision: "none", prompt_version: "p", schema_version: "v", model: "terra" };
+  user_decision: "none", evaluator_version: "criteria-1", prompt_version: "p", schema_version: "v", model: "terra",
+  model_params: { reasoning_effort: "low", max_output_tokens: 1200 } };
 
 Deno.test("context hash: canonical (key order and pending_on order do not matter); any input change changes it", async () => {
   const h = await contextHash(ctx);
   assertEquals(h.length, 64);
   assertEquals(await contextHash({ ...ctx, eligibility: { basis: "proven", pending_on: ["hq", "size"], status: "eligible" } }), h);
-  for (const over of [{ brain_slice_hash: "b2" }, { evidence_fingerprint: "e2" }, { user_decision: "rejected" }, { model: "luna" }, { prompt_version: "p2" }]) {
+  for (const over of [{ brain_slice_hash: "b2" }, { evidence_fingerprint: "e2" }, { signal_fingerprint: "s2" }, { user_decision: "rejected" }, { model: "luna" },
+    { prompt_version: "p2" }, { schema_version: "v2" }, { evaluator_version: "criteria-2" },
+    { eligibility: { status: "pending", pending_on: ["size", "hq"], basis: "proven" } }, { eligibility: { status: "eligible", pending_on: ["size"], basis: "proven" } },
+    { eligibility: { status: "eligible", pending_on: ["size", "hq"], basis: "provider" } },
+    { model_params: { reasoning_effort: "high", max_output_tokens: 1200 } }, { model_params: { reasoning_effort: "low", max_output_tokens: 4000 } }]) {
     assert(await contextHash({ ...ctx, ...over }) !== h, JSON.stringify(over));
   }
   assertEquals(canonicalJson({ b: 1, a: [2, { d: 1, c: 2 }] }), `{"a":[2,{"c":2,"d":1}],"b":1}`);
+});
+
+Deno.test("context hash: an incomplete context is refused, never hashed (a missing part would match another context)", async () => {
+  for (const k of ["brain_slice_hash", "evidence_fingerprint", "signal_fingerprint", "evaluator_version", "prompt_version", "schema_version", "model"] as const) {
+    await assertRejects(() => contextHash({ ...ctx, [k]: "" }), ContextInputError, k);
+    await assertRejects(() => contextHash({ ...ctx, [k]: undefined } as never), ContextInputError, k);
+  }
+  await assertRejects(() => contextHash({ ...ctx, model_params: undefined } as never), ContextInputError);
+  await assertRejects(() => contextHash({ ...ctx, eligibility: { status: "", pending_on: [], basis: "" } }), ContextInputError);
+  await assertRejects(() => contextHash({ ...ctx, user_decision: undefined } as never), ContextInputError);
+  // "" is the explicit "no decision", and is a valid, distinct context.
+  assert(await contextHash({ ...ctx, user_decision: "" }) !== await contextHash(ctx));
+  // The stored summary is the components themselves, pending_on sorted.
+  assertEquals((contextSummary(ctx).eligibility as { pending_on: string[] }).pending_on, ["hq", "size"]);
+  assertThrows(() => contextSummary({ ...ctx, model: " " }), ContextInputError);
+});
+
+Deno.test("column ownership: verification sets location/industry/reason, discovery only domain_if_null and status", () => {
+  assertOwns("atlas_verification", [], { table: "accounts", names: ["location", "industry"] });
+  assertOwns("atlas_discovery", [], { table: "accounts", names: ["domain_if_null"] });
+  assertOwns("atlas_discovery", [], { table: "lead_candidates", names: ["status"] });
+  assertThrows(() => assertOwns("atlas_discovery", [], { table: "accounts", names: ["location"] }), PipelineOwnershipError);
+  assertThrows(() => assertOwns("atlas_discovery", [], { table: "lead_candidates", names: ["reason"] }), PipelineOwnershipError);
+  assertThrows(() => assertOwns("user_decision", [], { table: "lead_candidates", names: ["status"] }), PipelineOwnershipError);
+  assertEquals(Object.keys(PIPELINE_COLUMN_OWNERS.accounts).sort(), ["domain_if_null", "industry", "location"]);
 });
 
 Deno.test("assessmentState: none / current / stale on a different context or after expiry", () => {
@@ -115,7 +145,7 @@ Deno.test("assessmentState: none / current / stale on a different context or aft
 Deno.test("runAssessment: a lost lease after the answer is reported as failed, not current, and nothing is completed", async () => {
   let completed = false;
   const store: AssessmentStore = {
-    claim: () => Promise.resolve({ outcome: "call", assessment_id: "a", call_id: "c", attempt: 1, idempotency_key: "k" }),
+    claim: () => Promise.resolve({ outcome: "call", assessment_id: "a", call_id: "c", attempt: 1, attempt_key: "k" }),
     recordResponse: () => Promise.resolve({ ok: true, accepted: false, reason: "lease_lost" }),
     failCall: () => Promise.resolve({ ok: true }),
     complete: () => { completed = true; return Promise.resolve({ ok: true }); },

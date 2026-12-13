@@ -9,7 +9,7 @@
 // run in whatever order Postgres releases them.
 import { assert, assertEquals, assertNotEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { patchWithRetry, PipelineOwnershipError, supabasePipelineStore, type PipelineStore } from "../../supabase/functions/_shared/pipelineStore.ts";
+import { patchWithRetry, PIPELINE_COLUMN_OWNERS, PIPELINE_KEY_OWNERS, PipelineOwnershipError, supabasePipelineStore, type PipelineStore } from "../../supabase/functions/_shared/pipelineStore.ts";
 import { persistRows, persistVerification, supabaseLeadStore, supabaseVerificationStore } from "../../supabase/functions/_shared/leadPipeline/persistRows.ts";
 import { assessmentState, contextHash, ModelCallError, runAssessment, supabaseAssessmentStore, type RunDeps } from "../../supabase/functions/_shared/commercial/assessmentStore.ts";
 import { mintJwt, REST_URL, seedWorkspace, serviceClient, sql, uuid } from "./lib/harness.ts";
@@ -103,7 +103,8 @@ const budget = (line = `line-${uuid().slice(0, 8)}`, cap = 1) => ({ line_id: lin
 const CALL = { model: "terra", role: "commercial_assessment", provider_id: "openai", prompt_version: "test-prompt-0", schema_version: "test-schema-0", input_summary: { brain_slice_hash: "b1" } };
 async function hashOf(evidence = "e1", brain = "b1") {
   return await contextHash({ brain_slice_hash: brain, evidence_fingerprint: evidence, signal_fingerprint: "s1",
-    eligibility: { status: "eligible", pending_on: [], basis: "proven" }, user_decision: "none", prompt_version: "test-prompt-0", schema_version: "test-schema-0", model: "terra" });
+    eligibility: { status: "eligible", pending_on: [], basis: "proven" }, user_decision: "none", evaluator_version: "test-criteria-0",
+    prompt_version: "test-prompt-0", schema_version: "test-schema-0", model: "terra", model_params: { reasoning_effort: "low", max_output_tokens: 1200 } });
 }
 async function deps(over: Partial<RunDeps> & { onCall?: () => Promise<void> } = {}): Promise<RunDeps & { calls: number }> {
   const d = {
@@ -136,8 +137,8 @@ Deno.test("control: the legacy read-merge-write loses an update; the atomic writ
 
   const acc2 = await seedAccount(ws);
   const store = supabasePipelineStore(db);
-  await store.patch("accounts", ws, acc2, { set: { user_decision: { state: "rejected" } } });
-  await store.patch("accounts", ws, acc2, { set: { commercial_assessment_ref: { id: "x" } } });
+  await store.patch("accounts", ws, acc2, { owner: "user_decision", set: { user_decision: { state: "rejected" } } });
+  await store.patch("accounts", ws, acc2, { owner: "commercial_assessment", set: { commercial_assessment_ref: { id: "x" } } });
   const after = ap(await accountRow(acc2));
   assertEquals(after.user_decision, { state: "rejected" });
   assertEquals(after.commercial_assessment_ref, { id: "x" });
@@ -156,13 +157,13 @@ Deno.test("CC1: ATLAS verification facts, an ORION assessment completion and a u
   const c = await astore.claim({ workspaceId: ws, accountId: acc, contextHash: h, worker: "orion-1", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
   assertEquals(c.outcome, "call");
   if (c.outcome !== "call") return;
-  await astore.recordResponse({ callId: c.call_id, worker: "orion-1", response: { r: 1 }, costUsd: 0.01, usage: {} });
+  await astore.recordResponse({ workspaceId: ws, callId: c.call_id, worker: "orion-1", response: { r: 1 }, costUsd: 0.01, usage: {} });
 
   await underRowLock("accounts", acc, () => [
     patchWithRetry(store, "accounts", ws, acc, { owner: "atlas_verification", reads: ["company_facts"],
       compute: (s) => ({ set: { company_facts: { ...(s.ap.company_facts as Record<string, unknown>), headquarters: { value: "Columbus, OH", status: "verified", source: "record" } } } }) }),
-    astore.complete({ assessmentId: c.assessment_id, worker: "orion-1", outcome: "current", result: { r: 1 } }),
-    store.patch("accounts", ws, acc, { set: { user_decision: { state: "pursue", by: "u1" } } }),
+    astore.complete({ workspaceId: ws, assessmentId: c.assessment_id, worker: "orion-1", outcome: "current", result: { r: 1 } }),
+    store.patch("accounts", ws, acc, { owner: "user_decision", set: { user_decision: { state: "pursue", by: "u1" } } }),
   ]);
   const after = await accountRow(acc);
   const a = ap(after);
@@ -203,8 +204,8 @@ Deno.test("CC2: persistVerification from a snapshot taken BEFORE an assessment r
   const snapAcc = (await accountRow(acc)).raw;
   const snapLead = (await leadRow(lead)).raw;
   const store = supabasePipelineStore(db);
-  await store.patch("accounts", ws, acc, { set: { commercial_assessment_ref: { id: "ca-1", context_hash: "h" } } });
-  await store.patch("lead_candidates", ws, lead, { set: { user_decision: { state: "pursue" } } });
+  await store.patch("accounts", ws, acc, { owner: "commercial_assessment", set: { commercial_assessment_ref: { id: "ca-1", context_hash: "h" } } });
+  await store.patch("lead_candidates", ws, lead, { owner: "user_decision", set: { user_decision: { state: "pursue" } } });
 
   const v = verification({ headquarters: { value: "Columbus, OH", country: "US", status: "verified" } });
   const r = await persistVerification(supabaseVerificationStore(db, { atomic: true }), ws, [verifyLead(lead, acc, snapLead, snapAcc)], [{ leadId: lead, accountId: acc, name: null, domain: null, verification: v } as never]);
@@ -222,7 +223,7 @@ Deno.test("CC2: persistVerification from a snapshot taken BEFORE an assessment r
   // Control: the legacy store erases the key written after the snapshot.
   const acc2 = await seedAccount(ws); const lead2 = await seedLead(ws, acc2);
   const s2a = (await accountRow(acc2)).raw; const s2l = (await leadRow(lead2)).raw;
-  await store.patch("accounts", ws, acc2, { set: { commercial_assessment_ref: { id: "ca-2" } } });
+  await store.patch("accounts", ws, acc2, { owner: "commercial_assessment", set: { commercial_assessment_ref: { id: "ca-2" } } });
   await persistVerification(supabaseVerificationStore(db), ws, [verifyLead(lead2, acc2, s2l, s2a)], [{ leadId: lead2, accountId: acc2, name: null, domain: null, verification: v } as never]);
   assertEquals(ap(await accountRow(acc2)).commercial_assessment_ref, undefined, "legacy: lost (the defect M-1 fixes)");
 });
@@ -300,7 +301,7 @@ Deno.test("CC6/CC7: two identical assessment requests at once — exactly one mo
   const [x, y] = await Promise.all([runAssessment(atlas, { workspaceId: ws, accountId: acc, contextHash: h }), runAssessment(orion, { workspaceId: ws, accountId: acc, contextHash: h })]);
   assertEquals(atlas.calls + orion.calls, 1, "one model call between them");
   assertEquals([x.state, y.state].sort(), ["current", "in_progress"]);
-  assertEquals((await ledger(ws)).length, 1, "one ledger row: the second caller was never charged");
+  assertEquals((await ledger(ws)).length, 1, "one ledger row: the second caller made no model call");
 
   const later = await deps({ budget: line });
   const z = await runAssessment(later, { workspaceId: ws, accountId: acc, contextHash: h });
@@ -314,7 +315,7 @@ Deno.test("CC6/CC7: two identical assessment requests at once — exactly one mo
 
 const expireLease = async (ws: string) => { await sql`update public.commercial_assessments set lease_until = now() - interval '1 second' where workspace_id = ${ws} and status = 'computing'`; };
 
-Deno.test("CC8: the worker dies AFTER the provider answered and the answer was stored — the next worker adopts it: no second call, charged once, metered", opts, async () => {
+Deno.test("CC8: the worker dies AFTER the provider answered and the answer was stored — the next worker adopts it: no second model call by Agentory, one ledger record, metered", opts, async () => {
   const ws = await seedWorkspace();
   const acc = await seedAccount(ws);
   const h = await hashOf();
@@ -323,7 +324,7 @@ Deno.test("CC8: the worker dies AFTER the provider answered and the answer was s
   const line = budget();
   const c = await astore.claim({ workspaceId: ws, accountId: acc, contextHash: h, worker: "dies", leaseSeconds: 60, reserveUsd: RESERVE, budget: line, call: CALL });
   if (c.outcome !== "call") throw new Error(c.outcome);
-  await astore.recordResponse({ callId: c.call_id, worker: "dies", response: { recommendation: "pursue" }, costUsd: 0.0152, usage: { input_tokens: 4000, output_tokens: 600 } });
+  await astore.recordResponse({ workspaceId: ws, callId: c.call_id, worker: "dies", response: { recommendation: "pursue" }, costUsd: 0.0152, usage: { input_tokens: 4000, output_tokens: 600 } });
   // … crash before validation/complete …
   const live = await deps({ budget: line });
   assertEquals((await runAssessment(live, { workspaceId: ws, accountId: acc, contextHash: h })).state, "in_progress", "the lease still protects the dead worker's turn");
@@ -338,7 +339,7 @@ Deno.test("CC8: the worker dies AFTER the provider answered and the answer was s
   assertEquals((await assessments(ws))[0].pending_response, null, "the stored answer is cleared once used");
 });
 
-Deno.test("CC8: the worker dies BETWEEN sending and storing — uncertain, charged at its upper bound, one bounded retry; a late answer corrects the charge", opts, async () => {
+Deno.test("CC8: the worker dies BETWEEN sending and storing — uncertain, recorded at its upper bound, one bounded retry; a late answer corrects the record", opts, async () => {
   const ws = await seedWorkspace();
   const acc = await seedAccount(ws);
   const h = await hashOf();
@@ -359,16 +360,16 @@ Deno.test("CC8: the worker dies BETWEEN sending and storing — uncertain, charg
     ["succeeded", null, 0.0152, "metered"],
   ]);
 
-  // The dead worker was only slow: its answer arrives late. The charge becomes the metered cost;
+  // The dead worker was only slow: its answer arrives late. The record becomes the metered cost;
   // the result is not used (the lease is gone) and the current assessment is untouched.
-  const late = await astore.recordResponse({ callId: c.call_id, worker: "dies", response: { other: true }, costUsd: 0.0149, usage: { input_tokens: 3900 } });
+  const late = await astore.recordResponse({ workspaceId: ws, callId: c.call_id, worker: "dies", response: { other: true }, costUsd: 0.0149, usage: { input_tokens: 3900 } });
   assertEquals(late, { ok: true, accepted: false, reason: "lease_lost" });
   l = await ledger(ws);
   assertEquals([l[0].status, l[0].failure_code, l[0].cost, l[0].basis], ["succeeded", "answered_after_lease_expiry", 0.0149, "metered_late"]);
   const [a] = await assessments(ws);
   assertEquals(a.status, "current");
   assertEquals(a.result, { recommendation: "pursue", reasons: [{ text: "hiring", evidence_ids: ["ev1"] }] });
-  // The global meter (lead_model_calls) sees exactly the two real charges.
+  // The global meter (lead_model_calls) sees both attempts: the provider processed (and may bill) both.
   const [m] = await sql`select count(*)::int n, sum(estimated_cost_usd)::float s from public.lead_model_calls where workspace_id = ${ws}`;
   assertEquals(m.n, 2);
   assertEquals(Math.round(m.s * 1e6) / 1e6, 0.0301);
@@ -390,13 +391,13 @@ Deno.test("CC8: repeated uncertain crashes stop at max_attempts — no uncontrol
   assertEquals(r.state, "failed");
   assertEquals((r as { reason: string }).reason, "attempts_exhausted");
   assertEquals(third.calls, 0);
-  assertEquals((await ledger(ws)).map((x) => x.basis), ["reserved_upper_bound", "reserved_upper_bound"], "both uncertain attempts charged at their bound, never $0");
+  assertEquals((await ledger(ws)).map((x) => x.basis), ["reserved_upper_bound", "reserved_upper_bound"], "both uncertain attempts recorded at their bound, never $0");
   const again = await runAssessment(await deps({ budget: line }), { workspaceId: ws, accountId: acc, contextHash: h });
   assertEquals((again as { reason: string }).reason, "failed", "a failed context is not retried by another claim");
   assertEquals((await ledger(ws)).length, 2);
 });
 
-Deno.test("CC8: transport failures — refused-before-processing is not charged; a timeout is charged at the bound; one retry at most", opts, async () => {
+Deno.test("CC8: transport failures — refused-before-processing is recorded at $0; a timeout is recorded at the bound; one retry at most", opts, async () => {
   const ws = await seedWorkspace();
   const acc = await seedAccount(ws);
   const line = budget();
@@ -468,8 +469,8 @@ Deno.test("CC9: new evidence while an older context is computing — the newer c
   if (old.outcome !== "call") throw new Error(old.outcome);
   const fresh = await runAssessment(await deps({ budget: line }), { workspaceId: ws, accountId: acc, contextHash: hNew });
   assertEquals(fresh.state, "current");
-  await astore.recordResponse({ callId: old.call_id, worker: "slow", response: { stale: true }, costUsd: 0.01, usage: {} });
-  const done = await astore.complete({ assessmentId: old.assessment_id, worker: "slow", outcome: "current", result: { stale: true } });
+  await astore.recordResponse({ workspaceId: ws, callId: old.call_id, worker: "slow", response: { stale: true }, costUsd: 0.01, usage: {} });
+  const done = await astore.complete({ workspaceId: ws, assessmentId: old.assessment_id, worker: "slow", outcome: "current", result: { stale: true } });
   assertEquals(done.status, "superseded");
   const ref = ap(await accountRow(acc)).commercial_assessment_ref as { id: string; context_hash: string };
   assertEquals(ref.context_hash, hNew, "the account still points at the newer context");
@@ -500,10 +501,10 @@ Deno.test("CC11: a user rejection written while an assessment completes — both
   const astore = supabaseAssessmentStore(db);
   const c = await astore.claim({ workspaceId: ws, accountId: acc, contextHash: await hashOf(), worker: "w", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
   if (c.outcome !== "call") throw new Error(c.outcome);
-  await astore.recordResponse({ callId: c.call_id, worker: "w", response: { r: 1 }, costUsd: 0.01, usage: {} });
+  await astore.recordResponse({ workspaceId: ws, callId: c.call_id, worker: "w", response: { r: 1 }, costUsd: 0.01, usage: {} });
   await underRowLock("accounts", acc, () => [
-    supabasePipelineStore(db).patch("accounts", ws, acc, { set: { user_decision: { state: "rejected", reason: "competitor" } } }),
-    astore.complete({ assessmentId: c.assessment_id, worker: "w", outcome: "current", result: { r: 1 } }),
+    supabasePipelineStore(db).patch("accounts", ws, acc, { owner: "user_decision", set: { user_decision: { state: "rejected", reason: "competitor" } } }),
+    astore.complete({ workspaceId: ws, assessmentId: c.assessment_id, worker: "w", outcome: "current", result: { r: 1 } }),
   ]);
   const a = ap(await accountRow(acc));
   assertEquals(a.user_decision, { state: "rejected", reason: "competitor" });
@@ -566,7 +567,7 @@ Deno.test("CC14: another workspace's row is never touched; assessments of a fore
   const ws = await seedWorkspace(); const other = await seedWorkspace();
   const acc = await seedAccount(ws);
   const before = await accountRow(acc);
-  const r = await supabasePipelineStore(db).patch("accounts", other, acc, { set: { user_decision: { state: "rejected" } } });
+  const r = await supabasePipelineStore(db).patch("accounts", other, acc, { owner: "user_decision", set: { user_decision: { state: "rejected" } } });
   assertEquals(r, { ok: false, reason: "not_found" });
   assertEquals((await accountRow(acc)).raw, before.raw);
   const c = await supabaseAssessmentStore(db).claim({ workspaceId: other, accountId: acc, contextHash: await hashOf(), worker: "w", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
@@ -584,7 +585,7 @@ Deno.test("CC14: browsers cannot call the writers; members read their own assess
   await sql`insert into public.workspace_members (workspace_id, user_id, role) values (${ws}, ${member}, 'owner')`;
   await sql`insert into public.workspace_members (workspace_id, user_id, role) values (${other}, ${outsider}, 'owner')`;
   for (const client of [await as("anon"), await as("authenticated", member)]) {
-    const p = await client.rpc("pipeline_patch", { p_table: "accounts", p_workspace_id: ws, p_id: acc, p_set: { user_decision: { state: "x" } } });
+    const p = await client.rpc("pipeline_patch", { p_table: "accounts", p_workspace_id: ws, p_id: acc, p_owner: "user_decision", p_set: { user_decision: { state: "x" } } });
     assert(p.error, "pipeline_patch is not callable from a browser");
     const c = await client.rpc("commercial_assessment_claim", { p_workspace_id: ws, p_account_id: acc, p_context_hash: "0".repeat(64), p_worker: "b", p_lease_seconds: 60, p_reserve_usd: 0.01, p_budget: budget(), p_call: CALL });
     assert(c.error, "claim is not callable from a browser");
@@ -619,7 +620,8 @@ Deno.test("preservation: discovery and verification through the atomic writer ch
   const domain = `keep-${uuid().slice(0, 6)}.io`;
   const acc = await seedAccount(ws, { name: `Keep ${domain}`, domain, rawExtra: { memory: { notes: ["n1"] }, crm: { owner: "pat" } } });
   const lead = await seedLead(ws, acc);
-  await supabasePipelineStore(db).patch("accounts", ws, acc, { set: { user_decision: { state: "pursue" }, commercial_assessment_ref: { id: "ca" } } });
+  await supabasePipelineStore(db).patch("accounts", ws, acc, { owner: "user_decision", set: { user_decision: { state: "pursue" } } });
+  await supabasePipelineStore(db).patch("accounts", ws, acc, { owner: "commercial_assessment", set: { commercial_assessment_ref: { id: "ca" } } });
   const before = await accountRow(acc);
   await persistRows(supabaseLeadStore(db, { atomic: true }), [pipelineRow(ws, `Keep ${domain}`, domain)]);
   const snap = await accountRow(acc);
@@ -649,7 +651,166 @@ Deno.test("migration: rollback keeps every account's data; re-applying starts ve
   await sleep(1500);
   assertEquals((await accountRow(acc)).pipeline_versions, {}, "pre-existing rows start at version 0");
   const db = await serviceClient();
-  const p = await supabasePipelineStore(db).patch("accounts", ws, acc, { set: { user_decision: { state: "pursue" } }, expected: { user_decision: 0 } });
+  const p = await supabasePipelineStore(db).patch("accounts", ws, acc, { owner: "user_decision", set: { user_decision: { state: "pursue" } }, expected: { user_decision: 0 } });
   assertEquals(p.ok, true, JSON.stringify(p));
   assertEquals((await accountRow(acc)).pipeline_versions, { user_decision: 1 });
+});
+
+// ── closeout (2026-12-13): ownership, workspace and data checks at the database boundary ────────
+
+const rpcError = async (db: SupabaseClient, fn: string, args: Record<string, unknown>) => {
+  const { error } = await db.rpc(fn, args);
+  return error;
+};
+
+Deno.test("ownership in the DATABASE: pipeline_patch refuses a key or column its p_owner does not own, and an unknown owner — nothing is written", opts, async () => {
+  const db = await serviceClient();
+  const ws = await seedWorkspace();
+  const acc = await seedAccount(ws);
+  const lead = await seedLead(ws, acc);
+  const before = await accountRow(acc);
+  const base = { p_table: "accounts", p_workspace_id: ws, p_id: acc };
+  // Straight to the RPC, past the TypeScript check.
+  const forged = await rpcError(db, "pipeline_patch", { ...base, p_owner: "atlas_discovery", p_set: { commercial_assessment_ref: { id: "forged" } } });
+  assert(forged && /atlas_discovery does not own key:commercial_assessment_ref/.test(forged.message), JSON.stringify(forged));
+  const decision = await rpcError(db, "pipeline_patch", { ...base, p_owner: "atlas_verification", p_set: { user_decision: { state: "rejected" } } });
+  assert(decision && /does not own key:user_decision/.test(decision.message), JSON.stringify(decision));
+  const column = await rpcError(db, "pipeline_patch", { ...base, p_owner: "atlas_discovery", p_set: {}, p_columns: { location: "Elsewhere" } });
+  assert(column && /does not own column:location/.test(column.message), JSON.stringify(column));
+  const unregistered = await rpcError(db, "pipeline_patch", { ...base, p_owner: "atlas_discovery", p_set: { brand_new_key: 1 } });
+  assert(unregistered && /does not own key:brand_new_key/.test(unregistered.message), "a key nobody owns cannot be written");
+  const unknown = await rpcError(db, "pipeline_patch", { ...base, p_owner: "someone_else", p_set: {} });
+  assert(unknown && /unknown owner/.test(unknown.message), JSON.stringify(unknown));
+  const leadReason = await rpcError(db, "pipeline_patch", { p_table: "lead_candidates", p_workspace_id: ws, p_id: lead, p_owner: "atlas_discovery", p_set: {}, p_columns: { reason: "x" } });
+  assert(leadReason && /does not own column:reason/.test(leadReason.message), JSON.stringify(leadReason));
+  const after = await accountRow(acc);
+  assertEquals([after.raw, after.location, after.pipeline_versions], [before.raw, before.location, before.pipeline_versions]);
+  // The owner's own write goes through; another owner's key may be READ as a condition.
+  const ok = await db.rpc("pipeline_patch", { ...base, p_owner: "user_decision", p_set: { user_decision: { state: "pursue" } }, p_expected: { company_facts: before.pipeline_versions.company_facts ?? 0 } });
+  assertEquals((ok.data as { ok: boolean }).ok, true, JSON.stringify(ok));
+});
+
+Deno.test("ownership: the database registry is exactly the TypeScript registry, and the service role cannot change it", opts, async () => {
+  const rows = await sql`select field_kind, table_name, field, owner from public.pipeline_field_owners order by 1, 2, 3, 4`;
+  const db = rows.map((r) => `${r.field_kind}|${r.table_name}|${r.field}|${r.owner}`).sort();
+  const ts = [
+    ...Object.entries(PIPELINE_KEY_OWNERS).flatMap(([k, os]) => os.map((o) => `key|*|${k}|${o}`)),
+    ...Object.entries(PIPELINE_COLUMN_OWNERS).flatMap(([t, cols]) => Object.entries(cols).flatMap(([c, os]) => os.map((o) => `column|${t}|${c}|${o}`))),
+  ].sort();
+  assertEquals(db, ts);
+  const svc = await serviceClient();
+  const ins = await svc.from("pipeline_field_owners").insert({ field_kind: "key", table_name: "*", field: "user_decision", owner: "atlas_discovery" });
+  assert(ins.error, "the service role cannot grant itself ownership");
+  const del = await svc.from("pipeline_field_owners").delete().eq("field", "user_decision").select("field");
+  assert(del.error || (del.data ?? []).length === 0, "nor remove an owner");
+  assertEquals((await sql`select count(*)::int n from public.pipeline_field_owners`)[0].n, rows.length);
+  for (const role of ["anon", "authenticated"]) {
+    const [p] = await sql`select has_table_privilege(${role}, 'public.pipeline_field_owners', 'select') sel,
+      has_function_privilege(${role}, 'public.pipeline_versions_bump()', 'execute') trig`;
+    assertEquals([p.sel, p.trig], [false, false], role);
+  }
+});
+
+Deno.test("workspace: record_response, fail_call and complete refuse another workspace's call or assessment and change nothing", opts, async () => {
+  const db = await serviceClient();
+  const ws = await seedWorkspace(); const other = await seedWorkspace();
+  const acc = await seedAccount(ws);
+  const astore = supabaseAssessmentStore(db);
+  const c = await astore.claim({ workspaceId: ws, accountId: acc, contextHash: await hashOf(), worker: "w", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
+  if (c.outcome !== "call") throw new Error(c.outcome);
+  assertEquals(await astore.recordResponse({ workspaceId: other, callId: c.call_id, worker: "w", response: { r: 1 }, costUsd: 0.01, usage: {} }), { ok: false, reason: "call_not_found" });
+  assertEquals(await astore.failCall({ workspaceId: other, callId: c.call_id, worker: "w", failureCode: "x", charged: false }), { ok: false, reason: "call_not_found" });
+  assertEquals(await astore.complete({ workspaceId: other, assessmentId: c.assessment_id, worker: "w", outcome: "failed", failureReason: "x" }), { ok: false, reason: "not_found" });
+  assertEquals((await ledger(ws)).map((x) => x.status), ["started"]);
+  assertEquals((await assessments(ws)).map((a) => [a.status, a.pending_response]), [["computing", null]]);
+});
+
+Deno.test("data: a non-object raw or agentory_pipeline is never coerced — pipeline_patch refuses it and complete skips the reference", opts, async () => {
+  const db = await serviceClient();
+  const ws = await seedWorkspace();
+  const odd = await seedAccount(ws, { ap: "legacy-string" as never });
+  const before = await accountRow(odd);
+  const store = supabasePipelineStore(db);
+  assertEquals(await store.patch("accounts", ws, odd, { owner: "user_decision", set: { user_decision: { state: "pursue" } } }), { ok: false, reason: "pipeline_not_object" });
+  const w = await patchWithRetry(store, "accounts", ws, odd, { owner: "atlas_verification", reads: ["company_facts"], compute: () => ({ set: { company_facts: {} } }) });
+  assertEquals([w.ok, (w as { reason?: string }).reason, w.attempts], [false, "pipeline_not_object", 1], "refused once, not retried");
+  assertEquals((await accountRow(odd)).raw, before.raw);
+
+  const arr = await seedAccount(ws);
+  await sql`update public.accounts set raw = '["legacy", "array"]'::jsonb where id = ${arr}`;
+  assertEquals(await store.patch("accounts", ws, arr, { owner: "user_decision", set: { user_decision: { state: "pursue" } } }), { ok: false, reason: "raw_not_object" });
+  assertEquals((await accountRow(arr)).raw as unknown, ["legacy", "array"]);
+
+  const astore = supabaseAssessmentStore(db);
+  const c = await astore.claim({ workspaceId: ws, accountId: odd, contextHash: await hashOf(), worker: "w", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
+  if (c.outcome !== "call") throw new Error(c.outcome);
+  await astore.recordResponse({ workspaceId: ws, callId: c.call_id, worker: "w", response: { r: 1 }, costUsd: 0.01, usage: {} });
+  const done = await astore.complete({ workspaceId: ws, assessmentId: c.assessment_id, worker: "w", outcome: "current", result: { r: 1 } });
+  assertEquals(done, { ok: true, status: "current", ref_written: false, ref_skipped: "pipeline_not_object" });
+  assertEquals((await accountRow(odd)).raw, before.raw, "the account's data is untouched");
+});
+
+Deno.test("stale workers: a worker whose lease was taken over can record its spend but cannot store, fail or complete the assessment", opts, async () => {
+  const db = await serviceClient();
+  const ws = await seedWorkspace();
+  const acc = await seedAccount(ws);
+  const astore = supabaseAssessmentStore(db);
+  const h = await hashOf();
+  const line = budget();
+  const a = await astore.claim({ workspaceId: ws, accountId: acc, contextHash: h, worker: "stale", leaseSeconds: 60, reserveUsd: RESERVE, budget: line, call: CALL });
+  if (a.outcome !== "call") throw new Error(a.outcome);
+  await expireLease(ws);
+  const b = await astore.claim({ workspaceId: ws, accountId: acc, contextHash: h, worker: "fresh", leaseSeconds: 60, reserveUsd: RESERVE, budget: line, call: CALL });
+  if (b.outcome !== "call") throw new Error(b.outcome);
+  assertEquals(b.attempt, 2);
+
+  // The stale worker comes back with an answer: the spend record is corrected, the answer is not used.
+  assertEquals(await astore.recordResponse({ workspaceId: ws, callId: a.call_id, worker: "stale", response: { stale: true }, costUsd: 0.011, usage: {} }),
+    { ok: true, accepted: false, reason: "lease_lost" });
+  assertEquals(await astore.failCall({ workspaceId: ws, callId: a.call_id, worker: "stale", failureCode: "x", charged: true }), { ok: false, reason: "not_open" });
+  assertEquals(await astore.complete({ workspaceId: ws, assessmentId: a.assessment_id, worker: "stale", outcome: "current", result: { stale: true } }), { ok: false, reason: "lease_lost" });
+  assertEquals((await assessments(ws))[0].pending_response, null, "the stale answer was not stored for adoption");
+
+  // The live worker finishes; afterwards the stale worker still cannot overwrite it.
+  await astore.recordResponse({ workspaceId: ws, callId: b.call_id, worker: "fresh", response: { fresh: true }, costUsd: 0.012, usage: {} });
+  assertEquals((await astore.complete({ workspaceId: ws, assessmentId: b.assessment_id, worker: "fresh", outcome: "current", result: { fresh: true } })).status, "current");
+  assertEquals(await astore.complete({ workspaceId: ws, assessmentId: a.assessment_id, worker: "stale", outcome: "current", result: { stale: true } }), { ok: false, reason: "lease_lost" });
+  assertEquals(await astore.complete({ workspaceId: ws, assessmentId: a.assessment_id, worker: "fresh", outcome: "failed", failureReason: "late" }), { ok: false, reason: "lease_lost" }, "a finished assessment cannot be re-completed");
+  const [row] = await assessments(ws);
+  assertEquals([row.status, row.result], ["current", { fresh: true }]);
+  assertEquals((await ledger(ws)).map((x) => [x.status, x.basis, x.cost]), [["succeeded", "metered_late", 0.011], ["succeeded", "metered", 0.012]], "both attempts recorded: the provider processed both");
+});
+
+Deno.test("stale inputs: re-claiming an OLDER context reuses its stored result without repointing the account at it", opts, async () => {
+  const ws = await seedWorkspace();
+  const acc = await seedAccount(ws);
+  const hOld = await hashOf("v1"); const hNew = await hashOf("v2");
+  await runAssessment(await deps(), { workspaceId: ws, accountId: acc, contextHash: hOld });
+  await runAssessment(await deps(), { workspaceId: ws, accountId: acc, contextHash: hNew });
+  const d = await deps();
+  const r = await runAssessment(d, { workspaceId: ws, accountId: acc, contextHash: hOld });
+  assertEquals([r.state, (r as { reused: boolean }).reused, d.calls], ["current", true, 0]);
+  assertEquals((ap(await accountRow(acc)).commercial_assessment_ref as { context_hash: string }).context_hash, hNew, "only complete() moves the reference");
+  assertEquals((await assessments(ws)).map((a) => a.status), ["superseded", "current"]);
+});
+
+Deno.test("duplicate domains: two accounts on one domain are assessed and recorded separately; the claim lists the duplicate; nothing is merged", opts, async () => {
+  const db = await serviceClient();
+  const ws = await seedWorkspace();
+  const domain = `dup-${uuid().slice(0, 6)}.io`;
+  const a1 = await seedAccount(ws, { name: "Dup One", domain });
+  const a2 = await seedAccount(ws, { name: "Dup Two", domain: domain.toUpperCase() });
+  const solo = await seedAccount(ws);
+  const astore = supabaseAssessmentStore(db);
+  const h = await hashOf();
+  const c1 = await astore.claim({ workspaceId: ws, accountId: a1, contextHash: h, worker: "w1", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
+  const c2 = await astore.claim({ workspaceId: ws, accountId: a2, contextHash: h, worker: "w2", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
+  const c3 = await astore.claim({ workspaceId: ws, accountId: solo, contextHash: h, worker: "w3", leaseSeconds: 60, reserveUsd: RESERVE, budget: budget(), call: CALL });
+  assertEquals([c1.outcome, c2.outcome, c3.outcome], ["call", "call", "call"], "same context, different accounts: no cross-account reuse");
+  assertEquals(c1.duplicate_account_ids, [a2]);
+  assertEquals(c2.duplicate_account_ids, [a1]);
+  assertEquals(c3.duplicate_account_ids, []);
+  assertNotEquals(c1.assessment_id, c2.assessment_id);
+  assertEquals((await ledger(ws)).length, 3, "each account's attempt is recorded on its own");
+  assertEquals(Number((await sql`select count(*)::int n from public.accounts where workspace_id = ${ws} and lower(domain) = ${domain}`)[0].n), 2, "both accounts still exist");
 });

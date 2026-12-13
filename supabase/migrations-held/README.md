@@ -403,7 +403,13 @@ M-1 (architecture rev 3 §7): safe shared account storage and the commercial-ass
 - **`pipeline_versions`** on `accounts` and `lead_candidates`: per-key change counters for
   `raw.agentory_pipeline`, maintained only by the trigger `pipeline_versions_bump` (a writer cannot
   set them; a legacy full-`raw` write is still counted).
-- **`pipeline_patch(...)`**, service role only: sets or deletes named `agentory_pipeline` keys (and
+- **`pipeline_field_owners`**: which writer owns each `agentory_pipeline` key and each whitelisted
+  column. Seeded by the migration; read-only to the service role; mirrored by
+  `PIPELINE_KEY_OWNERS` / `PIPELINE_COLUMN_OWNERS` in `_shared/pipelineStore.ts` (a contract test
+  pins that the two are identical).
+- **`pipeline_patch(..., p_owner, ...)`**, service role only: refuses any key or column `p_owner`
+  does not own (42501), and never coerces a non-object `raw` / `agentory_pipeline`
+  (`raw_not_object` / `pipeline_not_object`). Sets or deletes named `agentory_pipeline` keys (and
   whitelisted columns: accounts `location`, `industry`, `domain_if_null`; leads `status`, `reason`)
   under the row lock, computed from the locked row. Optional per-key expected versions and expected
   column values; on a mismatch nothing is written. Workspace-scoped. Used by
@@ -416,12 +422,13 @@ M-1 (architecture rev 3 §7): safe shared account storage and the commercial-ass
 - **`commercial_assessment_claim / _record_response / _fail_call / _complete`**, service role only:
   single flight with a lease; at most `max_attempts` (default 2) per context; budget line and
   workspace ceiling checked under a per-workspace advisory lock; a stored provider answer is adopted
-  after a crash (never re-billed); an unanswered crashed attempt is charged at its reserved upper
-  bound and corrected if the answer arrives late.
+  after a crash (no second model call by Agentory); an unanswered crashed attempt is recorded at its
+  reserved upper bound and corrected if the answer arrives late. Provider-side exactly-once billing
+  is NOT claimed (no provider idempotency for completions). Every RPC takes `p_workspace_id`.
 
 **HELD — NOT APPLIED, not approved for any hosted project.** Additive: no existing row's data
 changes. Before applying on Brain TEST, run the read-only preflight in
-`docs/integration/M0_FOUNDATION_REPORT.md` (§5). Rollback:
+`docs/integration/M0_FOUNDATION_REPORT.md` (§10.8: exact apply, verification and rollback commands). Rollback:
 `rollback/20261213120000_pipeline_store_commercial_assessments.down.sql` — keeps every account's
 data and the spend ledger rows; run it only after code that calls these functions is rolled back.
 Proven in the database-contract lane (`tests/db-contract/pipelineStoreConcurrency.contract.test.ts`):
