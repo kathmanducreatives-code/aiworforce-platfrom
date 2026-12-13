@@ -1,386 +1,497 @@
-# Agentory — Unified Commercial Intelligence Architecture (proposal, revision 2)
+# Agentory — Unified Commercial Intelligence Architecture (revision 3)
 
-**Status:** design proposal for review. It is directionally approved, but
-implementation is **not** approved. No code, merge, deployment, migration,
-secret change or paid call is part of this document.
+**Status:** design proposal. The direction is approved. **Implementation is not
+approved.** No code, merge, deployment, migration, secret change, paid call or
+production access is part of this document.
 
-- **Owner of the shared contract:** Company Brain session.
-- **Revision 2:** 2026-12-12. Incorporates the owner's decisions Q-B1–Q-B3 and
-  the eight required refinements.
-- **Cross-session review:** ATLAS and ORION responses are still pending (§2.3).
-  This document will be revised again once they reply.
+**Owner of the shared contract:** Company Brain session.
+
+**Revision history**
+
+| Rev | Date | Commit | Content |
+|---|---|---|---|
+| 1 | 2026-12-12 | `82efe5f6` | First proposal |
+| 2 | 2026-12-12 | `bf8fa9d3` | Owner decisions Q-B1–Q-B3 and eight refinements |
+| 3 | 2026-12-13 | this commit | ATLAS review and both filtering audits (`01cefb30`) incorporated, plus the owner's seven revision-3 decisions. The ORION review (Q-O1–Q-O3) is **still pending**; §19 lists what changes when it arrives. |
+
+**Companion documents (same branch)**
+
+- `AGENTORY_UNIFIED_ARCHITECTURE_ATLAS_REVIEW.md`, cited below as **[AR §n]**
+- `AGENTORY_FILTERING_ARCHITECTURE_FULL_AUDIT.md`, cited as **[FA §n]**
+- `AGENTORY_CURRENT_FILTERING_ARCHITECTURE_VERIFICATION.md`, cited as **[VR §n]**
 
 ---
 
 ## 0. Summary
 
-### The problem
+**The problem.** Preferred ICP characteristics are applied as rejection rules
+at five or six independent points: the provider query, LISA's assessment, the
+LISA → ATLAS handoff, the verification planner, shared eligibility, and an
+ORION prompt line. No model can recommend a company outside the profile, flag a
+strategic exception, or reconsider a rejection [FA §1].
 
-Agentory turns a workspace's *preferred* customer profile into *rejection
-rules*. A stored employee range becomes:
+**What revision 3 settles**
 
-- a hard rule in the mission compiler;
-- a hard filter at the data provider;
-- a "not a prospect" verdict in LISA;
-- a refused handoff in ATLAS;
-- a prompt rule in ORION.
+1. **Strength is declared per attribute.** Preferred is the default, including
+   geography. Mandatory only by a person's declaration or a recorded
+   restriction. Explicit exclusions stay hard. There are no tolerance bands:
+   the audit's ±25% suggestion [FA §13.7] is not adopted, per the owner.
+2. **Safe shared storage comes first.** Today's account writers can lose
+   updates [AR §4.1]. Revision 3 specifies:
+   - one atomic, per-key, version-checked writer, implemented as a database
+     function;
+   - a dedicated `commercial_assessments` table with single-flight leases.
 
-A company with a strong buying signal outside the preferred range disappears
-before anyone, person or model, can judge whether it matters.
-
-### What already exists
-
-Agentory already has everything needed except one consistent interpretation:
-
-- a typed hard/target criteria model with provenance (`missionCriteria.ts`);
-- a required/preferred mission contract (`missionContract/`);
-- an eligibility engine in which only hard criteria reject
-  (`candidateEligibility.ts`);
-- providers that treat target criteria as ranking preferences, not filters;
-- a validated, evidence-citing model stage (`gptOpportunityReasoner.ts`);
-- a model-chosen discovery strategy (`leadPipeline/strategyAdvisorModel.ts`).
-
-### The direction
-
-1. **Strength is a declared property.** Each Company Brain attribute is
-   *preferred* by default. It is *mandatory* only when a person requires it or
-   records a genuine operational, legal or commercial restriction. Explicit
-   exclusions stay hard.
-2. **One interpretation.** Every consumer reads the same criteria with
-   provenance. After the transition, mandatory eligibility is decided in
-   exactly one engine.
-3. **Separate dimensions instead of one status.** Factual verification,
-   mandatory eligibility, ICP alignment, commercial assessment and user
-   decision are stored side by side. Visibility and actionability are derived
-   from them.
-4. **One shared commercial assessment.** The existing opportunity reasoner
-   grows into it. Assessments are stored once per company and context, reused
-   by ATLAS and ORION, and refreshed only when something relevant changes.
-5. **Discovery is a portfolio the model plans.** It is not a fixed algorithm.
-   Code enforces only provider capabilities, explicit requirements, exclusions
-   and approved caps.
-6. **Old approvals keep their meaning.** People can reconsider them, but that
-   always produces a new draft with a new approval and never inherits spending.
+   Both require a migration, which is documented here and needs separate
+   approval.
+3. **Preferred evidence can be researched, never auto-bought.** The model may
+   propose optional evidence purchases with a reason, the expected evidence and
+   a server-computed cost. They appear as their own line on the approval card.
+4. **The commercial assessment has its own budget:**
+   - a per-plan line inside the plan hash;
+   - an owner-set workspace ceiling;
+   - the global model ceiling;
+   - reservations, reuse, partial completion and failure rules.
+5. **The MVP targets what Brain TEST actually runs.** That is pilot-chat,
+   lisa-monitor, lead-pipeline and daily-brief. run-agent and the other legacy
+   functions are not deployed there [AR §0]. Legacy consolidation is not a
+   prerequisite. A **semantics guard** stops the new behaviour from running on
+   any path that doesn't support it. Production stays out of scope until a
+   separately approved read-only reachability check.
+6. **Ranking changes ship only together with the shared evaluator and its
+   frontend consumers.** Evidence completeness stays separate from commercial
+   attractiveness.
+7. **Acceptance:** dfc8e463 is re-baselined exactly as ATLAS recommends.
+   Mandatory-constraint, workspace-isolation, evidence-integrity and spending
+   safeguards are kept verbatim.
 
 ---
 
-## 1. Owner decisions recorded
+## 1. Decisions recorded
 
-| ID | Decision | How this design applies it |
+| ID | Decision (owner) | Where applied |
 |---|---|---|
-| Q-B1 | Ordinary ICP characteristics are **preferred by default**. Explicitly approved mandatory historical policies are preserved. Ambiguous existing records get a one-time owner confirmation. | §5.4 and §6. New and unspecified attributes are preferred. Approved artifacts are frozen. Brains whose stored ranges were enforced without any recorded approval are *ambiguous* and get the confirmation card. |
-| Q-B1 (Northwind) | The **Northwind test workspace's 10–200 employee ICP is preferred** in the future implementation. | Recorded as an owner declaration (`strength.company_size = preferred`, `basis: user_declared`). It is applied as part of the implementation rollout. No card is shown for this attribute. |
-| Q-B2 | **Geography is preferred by default.** It becomes mandatory only when the user explicitly requires it, or records a genuine operational, legal or commercial territory restriction. | §5.2. A mandatory geography carries a `restriction_basis`. Chat Brain may *propose* a restriction from the user's words, but a person confirms it. |
-| Q-B3 | **The research planner proposes the budget allocation** from business context, available evidence, strategy and commercial potential. The user edits and approves it. Code enforces the approved caps. | §9. There is no fixed share or percentage anywhere. The allocation is part of the plan the user approves, and the caps go into the existing plan hash. |
+| Q-B1 | ICP preferred by default. Explicitly approved mandatory historical policies preserved. One-time confirmation for ambiguous records. **Northwind's 10–200 is preferred.** | §4.4, §5 |
+| Q-B2 | Geography preferred by default. Mandatory only on explicit requirement or a genuine operational, legal or commercial territory restriction. | §4.2 |
+| Q-B3 | The planner proposes the budget allocation; the user edits and approves; code enforces caps. | §9.3, §10 |
+| R3-1 | Safe shared account storage is a prerequisite. A migration or RPC is acceptable if documented. | §7 |
+| R3-2 | Preferred criteria may justify optional, approved evidence purchases. | §9 |
+| R3-3 | Separate, explicit commercial-assessment model budget. | §8.5 |
+| R3-4 | MVP is not gated on legacy consolidation. Legacy paths are guarded. Production is verified before retirement or rollout. | §12 |
+| R3-5 | No isolated change to `DEFAULT_WEIGHTS` or `fit_score`. Coordinated with the evaluator and the frontend. | §11 |
+| R3-6 | Use ATLAS's dfc8e463 recommendations. Safeguards preserved. Size scenarios re-baselined by strength. | §14.1 |
+| R3-7 | Concrete MVP, dependencies, ownership, acceptance gates and rollback. | §15–§17 |
 
 ---
 
-## 2. Baseline and coordination
+## 2. Inputs and environment facts (verified by ATLAS on Brain TEST, read-only)
 
-### 2.1 Provisional integration baseline (not merged)
+**Brain TEST (`jekgwafobrzamoupehnn`) [AR §0, VR §3b]**
 
-| Ref | SHA | Content |
-|---|---|---|
-| `claude/integration-lisa-orion-o1` | `e5853e8ee5ac4d65d2a9b978594d914da5e1b266` | 550d2e32 + LISA instruction contract + ORION O1. Full regression passed. Its deployment and hosted acceptance are tracked separately. |
-| `claude/atlas-workspace-apify-discovery` | `058f7cfa` | ATLAS workspace-scoped Apify discovery and bounded website batches. Based on `00e2cb81`. |
-| `claude/atlas-lisa-acceptance` | `dfc8e463d1340aac8ea7bbb53ac97815ae8601a1` | ATLAS offline LISA→ATLAS acceptance tests. Based on 550d2e32. |
-| `claude/brain-v2-integration` | `550d2e3239d15542259f8c99db73fbcde6a6a86f` | Current integration branch. |
+- **11 functions are deployed:**
+  - company-brain-memory, daily-brief, generate-company-brain-draft;
+  - **lead-pipeline**, **lisa-monitor**, **pilot-chat** (a0307abc);
+  - provider-connections, run-monitoring-scan, run-radar-scan (both stale, cc292449);
+  - setup-company-brain, workforce-dashboard.
+- **Not deployed:** run-agent, orchestrate, enqueue-lead-mission,
+  continue-workflow, approve-and-continue, provider-discovery.
+- **Empty:** `tasks` and `lead_mission_queue` have 0 rows.
+- **Northwind:**
+  - only **LeadOcean** is connected; there's no Apify connection and no
+    `APIFY_API_TOKEN`, so Apify steps return `409 apify_not_connected`;
+  - `LEAD_PIPELINE_COMPANY_SEARCH` is unset;
+  - the `discovery_evidence_cache` table does not exist;
+  - 10 accounts, each with `raw.agentory_pipeline` (13 keys, no `company_facts` yet);
+  - 17–18 `signal_events`, all `lisa-v2.1`, none linked to an account
+    (`account_id` null) and none with a V2.2 assessment.
+- **Flags:**
+  - `AGENTORY_DELEGATION_ENABLED=false`;
+  - `AGENTORY_MISSION_CONTRACT_V4=enabled`;
+  - ORION evidence and executive context on (executive scoped to a workspace);
+  - `LISA_FIXTURE_MODE=true`;
+  - `MODEL_SPEND_*` set.
+- **Migrations are not CLI-tracked there,** so the applied schema is unverified [VR §3b].
 
-- **Merge check:** the three baseline commits merge with no conflicts
-  (`git merge-tree`). They have not been built or tested together.
-- **Line references:** they are at **e5853e8e** unless marked *(baseline)*,
-  which means the local three-way snapshot.
+**Production (`ohsdatpvfdjdemstoiuj`) [VR §3d]**
 
-### 2.2 This branch
+- Runs the **legacy chain**: orchestrate, enqueue-lead-mission, run-lead-action,
+  resume-stalled-leads, run-monitoring-scan with a 15-minute cron, run-radar-scan
+  and run-agent.
+- There is no lead-pipeline, lisa-monitor, provider-connections or Contract v4.
+- Legacy compound sourcing (`compoundSourcingPipeline.ts:538`) is reachable
+  there. This session **does not access production**. The owner's instruction
+  stands.
 
-`claude/unified-commercial-intelligence-architecture` is pushed and contains
-documentation only. Its only change against 550d2e32 is this file.
+**Cross-session status**
 
-### 2.3 Cross-session review (pending)
-
-The ATLAS and ORION sessions are not reachable from this session. The owner is
-forwarding the eight questions in §16. ATLAS is asked to publish
-`AGENTORY_FILTERING_ARCHITECTURE_FULL_AUDIT.md` and
-`AGENTORY_CURRENT_FILTERING_ARCHITECTURE_VERIFICATION.md` to this branch.
-Neither document is on any remote branch yet.
+- ATLAS has answered Q-A1–Q-A5 [AR §1] and published both audits.
+- The ORION questions are **pending**.
 
 ---
 
-## 3. The problem, traced (verified in code)
+## 3. Defect map (consolidated from this session's trace, [FA] and [AR])
 
-```mermaid
-flowchart LR
-  B[Company Brain\ntarget_customer.company_size] -->|employee_policy: true\nwhenever a size exists| C1[brainContext.ts:86\npilot-chat:415]
-  C1 --> MC[missionCriteria.ts:1630\n→ kind hard]
-  C1 --> CT[missionContract/brain.ts:167\n→ required]
-  MC --> PR[requirements.ts:174-181\nhard → provider filter]
-  B --> RA[run-agent:2464\ncompileEffectiveCompanyPolicy\nall Brain fields hard]
-  RA --> IW[icpDiscoveryConstraints.ts:259-283\nsearch window = mission ∩ Brain]
-  RA --> CE[leadCapabilityEngine via resolveBrainAuthority\n+ compoundSourcingPipeline:538]
-  B --> LT[lisa/pipeline.ts:166 · monitoringPlan.ts:268-272]
-  LT --> LA[lisa/assessment.ts:124-182\nsize/geography → not_a_prospect]
-  LA --> LW[lisa/weekly.ts:206]
-  LA --> HO[signalHandoff.ts:224 refuses]
-  LA --> OF[orionWorkspaceFacts.ts:126]
-  B --> OP[orionExecutiveContext.ts:250 prompt rule]
-  LA --> UI[src/lib/lisaRealView.ts:70]
-  MC --> OL[opportunityLabel.ts ceiling\nlabel capped by target proofs]
-```
-
-| # | Defect | Location | In hosted code? |
+| # | Defect | Location | On Brain TEST |
 |---|---|---|---|
-| D1 | Any stored size is treated as an enforced policy | `leadPipeline/brainContext.ts:86`; `pilot-chat/index.ts:415` | Yes (550d2e32 `:413`, a0307abc `:414`) |
-| D2 | A Brain-policy size compiles to a hard criterion | `missionCriteria.ts:1630`; `missionContract/brain.ts:159-170` | Yes |
-| D3 | Hard criteria become provider filters | `discoveryProviders/requirements.ts:174-181` | Yes |
-| D4 | LISA turns a size or geography deviation into "not a prospect" | `lisa/assessment.ts:124-130, 144, 169, 180, 182` | Yes |
-| D5 | LISA cannot tell a request's value from the Brain's | `lisa/pipeline.ts:166`; `monitoringPlan.ts:268-272` | Yes |
-| D6 | Weekly summary drops those signals | `lisa/weekly.ts:206` | Yes |
-| D7 | ATLAS refuses the handoff | `signalHandoff.ts:224, :417` | Yes |
+| D1 | Any stored size is treated as enforced policy | `leadPipeline/brainContext.ts:86`; `pilot-chat/index.ts:415` (a0307abc `:414`) | Yes |
+| D2 | Brain policy size → hard criterion | `missionContract/brain.ts:159-167` → `compile.ts:40`; `missionCriteria.ts:1630` | Yes |
+| D3 | Hard criteria become provider filters; unknown-size companies probably dropped at the provider [FA §12.11] | `discoveryProviders/requirements.ts:174-181` | Yes |
+| D4 | LISA turns size or geography into `not_a_prospect` and forces opportunity to `none` | `lisa/assessment.ts:124-182` | Yes (no V2.2 rows yet) |
+| D5 | LISA reads the Brain without necessity | `lisa/pipeline.ts:165-166`; `monitoringPlan.ts:268-272` | Yes |
+| D6 | Weekly summary drops `not_a_prospect`, while ORION ignores `prospect_status` [FA §12.5] | `lisa/weekly.ts:206` | Yes |
+| D7 | Handoff refuses `icp_mismatch`. Its exclusion check runs with `scope = null` and reads only `nv.industry` [FA §12.8] | `signalHandoff.ts:113, 224`; call site in lead-pipeline | Yes |
 | D8 | ORION prompt rule | `orionExecutiveContext.ts:250` (a0307abc `:193`) | Yes |
-| D9 | ORION facts repeat the verdict | `orionWorkspaceFacts.ts:126` | Yes |
-| D10 | A second engine makes every Brain field hard | `companyBrainEffectivePolicy.ts:165-183` → `run-agent/index.ts:2464, 3640, 3689, 4508-4525` | Reachable (§11) |
-| D11 | The provider search window intersects the mission's window with the Brain's | `icpDiscoveryConstraints.ts:259-283` (`resolveEmployeeWindow`), called from `leadCapabilityEngine.ts:6095` and `leadExecutionPlan.ts:316, 594, 603` with D10's output | Reachable |
-| D12 | The opportunity label is capped by a fixed rule on target proofs ("at most one target unproven") | `opportunityLabel.ts` (`computeCeiling`), used by `opportunityReasoningRun.ts` in `run-agent` | Reachable |
-| D13 | The frontend shows "Not a prospect" | `src/lib/lisaRealView.ts:70` | Yes |
-
-**Kept as is:**
-
-- Brain preferences rank and never reject in contract mode
-  (`missionContract/brain.ts:172-202`).
-- Hedged user sizes become targets (`missionCriteria.ts:1625-1629`).
-- The request outranks the Brain (`brainContext.ts:186-190`).
-- Only hard criteria reject (`candidateEligibility.ts:808-876`).
-- Providers send targets as preferences (`requirements.ts:182-186`).
-- Exclusion handling (`normalizeCompanyBrain.ts:172`, approved memory
-  exclusions in `brainContext.ts:111-150`).
-- Approval caps (`leadPipeline/multiProvider.ts:142-165`).
-- The citation-validated reasoner pattern (`gptOpportunityReasoner.ts`).
+| D9 | ORION facts repeat the verdict; `CLOSED_LEAD` hides machine and user rejections alike | `orionWorkspaceFacts.ts:126`; `executiveBriefContext.ts:74, 414` | Yes |
+| D10 | Verification buys evidence **only for hard criteria**, so preferred dimensions would never be researched | `verifyExisting.ts:109-116, 187-188` *(baseline)* | Yes |
+| D11 | Provider-reported contradictions end as `rejected`, which is a claim, not a proven fact [AR §3.2] | `leadPipeline/pipeline.ts:276-281` | Yes |
+| D12 | A duplicate from a prior walk is counted as `ineligible` | `pipeline.ts:332, 459` | Yes |
+| D13 | Ineligible discovery results are not persisted, so they can't be recovered | `leadPipeline/service.ts:641` [FA §12.7] | Yes |
+| D14 | Four exclusion evaluators with different inputs [VR §8.5] | `signalHandoff.exclusionMatch`, `atlasExclusionScreen.ts`, eligibility exclusions, LISA (none) | Yes |
+| D15 | Fixed commercial scoring: `ranking.ts:42-49` → `projection.ts:77` `fit_score` → UI sort | `ranking.ts`, `projection.ts`, `src/pages/DeepSearch.tsx:358-360`, `contentStudioModel.ts:384` | Yes |
+| D16 | Account and lead JSON writers can lose updates (§7.1) | `persistRows.ts:89-103, 241-266` and others | Yes (lead-pipeline) |
+| L1 | Legacy engine makes every Brain field hard | `companyBrainEffectivePolicy.ts` → `run-agent` | **No** (production only) |
+| L2 | Legacy search window intersects with the Brain window | `icpDiscoveryConstraints.ts:259-283` | **No** |
+| L3 | Opportunity label capped by target proofs | `opportunityLabel.ts:83` | **No** |
+| L4 | `memoryWriter` replaces `raw` on name conflict | `memoryWriter.ts:469-484, 860-876, 1070-1087` | **No** |
+| L5 | Radar scorer, `leadScoreBreakdown`, `filterByIcp` | see [AR §5] | Dead or unused on TEST |
 
 ---
 
-## 4. Principle
+## 4. Shared criteria contract (Company Brain)
 
-> An ICP attribute is a **preference** unless a person declared it **mandatory**
-> (or a value **excluded**). Facts, mandatory requirements, exclusions,
-> workspace isolation, spending authorization and evidence integrity are
-> enforced by code. Commercial attractiveness is judged by a model, from
-> evidence, inside those limits.
+*Unchanged in substance from revision 2. Restated compactly.*
 
----
+### 4.1 Representation
 
-## 5. Shared criteria contract (Company Brain owns it)
+The change extends the existing models. There is no parallel schema.
 
-### 5.1 Extend the existing model. No parallel schema.
-
-| Strength | Criteria model (`missionCriteria.ts:68-74`) | Contract model (`missionContract/contract.ts`) |
+| Strength | `missionCriteria` | Mission contract |
 |---|---|---|
-| mandatory | `kind:"hard"`, include | `necessity:"required"` |
+| mandatory | `kind:"hard"` | `necessity:"required"` |
 | preferred | `kind:"target"` | `necessity:"preferred"` |
-| excluded | `kind:"hard"`, `dimension:"exclusion"` | exclusion requirement |
+| excluded | `kind:"hard"`, `dimension:"exclusion"` | exclusion |
 
-The change is additive and optional, on both models. When it is absent,
-criteria are read exactly as today.
+There is an additive, optional origin field on both models. When it is absent,
+criteria are read as today:
 
 ```ts
-interface CriterionOrigin {
-  source: CriterionSource;                    // existing values, unchanged
-  scope?: "workspace_standing" | "request" | "task_temporary";
+origin: {
+  source: CriterionSource,
+  scope?: "workspace_standing" | "request" | "task_temporary",
   strength_basis?: "user_declared" | "approved_memory" | "approved_artifact"
-                 | "ambiguous_legacy" | "default_preferred" | "inferred_confirmed";
-  restriction_basis?: "operational" | "legal" | "commercial_territory" | "user_requirement"; // mandatory only
-  memory_id?: string; memory_version?: number;
+                 | "ambiguous_legacy" | "default_preferred" | "inferred_confirmed",
+  restriction_basis?: "operational" | "legal" | "commercial_territory" | "user_requirement",
 }
 ```
 
-`company_brain_policy` now means **"a mandatory Brain attribute a person
-declared or approved"**. Every other Brain attribute is
-`company_brain_preference`.
+`company_brain_policy` now means "a mandatory Brain attribute a person declared
+or approved". Every other Brain attribute is `company_brain_preference`.
 
-### 5.2 Company Brain schema (additive JSON in `company_brain.profile`; no migration)
+### 4.2 Company Brain schema
+
+It is additive JSON in `company_brain.profile`, with no table change:
 
 ```jsonc
-"target_customer": {
-  … existing fields unchanged …,
+"target_customer": { …existing…,
   "strength": {
-    "company_size": { "level": "preferred", "basis": "user_declared", "set_by": "<user id>", "set_at": "…" },
+    "company_size": { "level": "preferred", "basis": "user_declared", "set_by": "…", "set_at": "…" },
     "geography":    { "level": "mandatory", "basis": "user_declared", "restriction_basis": "legal",
-                      "note": "licensed only in the US", "set_by": "…", "set_at": "…" }
-  }
-}
+                      "note": "licensed only in the US", "set_by": "…", "set_at": "…" } } }
 ```
 
-- **Default.** An absent entry means `preferred` (`default_preferred`), for
-  every attribute, **including geography** (Q-B2). The one exception is the
-  ambiguous legacy case in §5.4.
-- **Mandatory geography** requires `restriction_basis`. The UI asks "Why is
-  this a hard limit?" (operational / legal / commercial territory / "I just
-  require it"). The note is shown on every card that enforces it.
-- **Who can set mandatory.** Only a person, through the existing authorized
-  Brain writer (migrations `20261023120000` and `20261024120000`). AI drafts
-  never write `strength`. This matters because `draftQuality.ts:322` already
-  auto-fills `must_have`.
-- **Prose stays prose.** `must_have`, `nice_to_have` and
-  `qualification_rules.*` are model context only. A person can promote one
-  into a structured mandatory or exclusion entry, and that promotion is the
-  declaration.
-- **Both normalizers default the field identically:**
-  `src/lib/normalizeCompanyBrain.ts` and
-  `_shared/normalizeCompanyBrain.ts`.
+- **Default.** An absent entry means preferred, for every attribute including
+  geography (Q-B2).
+- **Mandatory geography** requires a `restriction_basis`, which is shown
+  wherever the rule is enforced.
+- **Who can set mandatory.** Only a person, through the authorized Brain
+  writer. AI drafts never write `strength`. `must_have` is auto-filled by
+  `draftQuality.ts:322` and stays model context only, as do `nice_to_have` and
+  `qualification_rules.*` [FA §1.7].
+- **Both normalizers** default the field identically.
 
-### 5.3 From natural language to strength (Chat Brain → RequestV1)
+### 4.3 Natural language
 
-The change is additive on `RequestRequirement`:
-`strength?: "mandatory" | "preferred" | null`. It sits alongside the round-2
-`constraints.exclusions`.
+- **Request-stated values are mandatory for that request.** "Prefer / ideally"
+  makes them preferred.
+- **Standing restrictions are proposed, never applied.** Statements like "we
+  can only sell in the EU" become a proposed Brain change that a person
+  confirms.
+- **RequestV1** gets an optional `requirement.strength` (phase 3). The hedge
+  regexes stay as the fallback.
 
-- **Request-scoped values the user states are mandatory for that request.**
-  This is today's behaviour, unchanged. "Prefer / ideally / if possible" makes
-  a value preferred.
-- **Brain-scoped restrictions are proposed, not applied.** When the user says
-  something like "we can only sell in the EU" or "we're licensed only in
-  Texas", Chat Brain emits a *proposed* standing restriction. Pilot-chat shows
-  it as a Company Brain change for the person to confirm. Nothing becomes
-  mandatory in the Brain from model inference alone.
-- **The hedge regexes become a fallback.** The two regexes
-  (`missionCriteria.ts:174`, `missionContract/coverage.ts:177`) apply only when
-  the model returned no strength.
+### 4.4 Ambiguous records and Northwind
 
-### 5.4 Ambiguous legacy records and Northwind
-
-| Record | Treatment |
-|---|---|
-| A Brain size that was enforced (D1) with **no** recorded approval | **Ambiguous.** It keeps today's enforcement (`ambiguous_legacy`) until the owner answers a one-time card: *"Your 10–200 employee range has been applied as a hard rule. Keep it as a hard requirement, or make it a preference so strong opportunities outside it stay visible?"* The answer is stored as `user_declared`. |
-| The same, for Brain industries, stages and business models on the legacy run-agent path (D10) | Ambiguous in the same way. One card per workspace lists every affected attribute. |
-| **Northwind test workspace** | Owner decision recorded: `company_size` = **preferred** (`user_declared`). Applied at rollout. No card for size. Other attributes follow the default. |
-| No stored value | Nothing to confirm. |
-
-Applying the owner's decision for Northwind is a write to that workspace's
-Company Brain profile. It happens only during the approved implementation
-rollout, through the authorized writer, and is recorded with the owner as
-`set_by`.
+- **Ambiguous record:** a stored range enforced by D1 with no recorded
+  approval. It is enforced as today (`ambiguous_legacy`) until the owner
+  answers a one-time card.
+- **Northwind:** `company_size` = preferred, recorded as a `user_declared`
+  owner decision during the approved rollout, through the authorized writer.
 
 ---
 
-## 6. Historical approvals and reconsideration
+## 5. Historical approvals
 
-**Rule: an approval means what it meant when it was given, authorizes nothing
-more, and can be reconsidered only by creating a new draft.**
+Approvals mean what they meant, authorize nothing more, and are reconsidered
+only by creating new drafts.
 
-| Artifact | Meaning preserved by | Reconsider path |
-|---|---|---|
-| v4 mission contracts (`mission_contract`) | `interpretationAuthority` (`missionContract/authority.ts:18`) already pins execution to the approved contract | "Re-plan under current criteria" creates a new contract draft. |
-| v1/v3 missions (incl. run-agent tasks resumable via `continueSourcing.ts`) | Frozen **as data**: their effective criteria are captured once into the stored mission (§11.3) | Same: a new draft. |
-| LISA monitoring plans (approved, active or paused) | Plan stamp (`PLAN_INSTRUCTIONS_VERSION`, a new version). Old plans keep their stored target. | "Recreate under current criteria" makes a new draft plan, pre-filled from the old one. |
-| Approved discovery and verification plans (`verifyPlanHash`, strategy plan tokens) | Plan hash covers criteria and caps | Same. |
+- **Frozen artifacts:**
+  - v4 contracts (`missionContract/authority.ts:18`);
+  - LISA plans (new `PLAN_INSTRUCTIONS_VERSION`);
+  - verify and strategy plans (plan hash).
 
-**Reconsideration mechanics:**
-
-1. **It is read-only until approved.** It builds a *new* draft from the old
-   artifact's request, using the current Brain strengths and the current
-   criteria compiler.
-2. **The card shows a diff against the old approval:**
-   - criteria whose strength changed (e.g. "size: required → preferred");
-   - new strategies proposed;
-   - new candidate volume;
-   - new caps.
-3. **It needs a fresh approval** with a new plan hash. Old caps, spend and
-   authorizations are **never** carried over or extended. The old artifact
-   stays as it was. The person may keep it, pause it or retire it; nothing
-   happens to it automatically.
-4. **Old approvals can't authorize broader work.** A reconsidered draft that
-   widens discovery (a relaxed preference, a new strategy) always needs its
-   own approval and its own caps.
+  On Brain TEST there are no v1/v3 run-agent tasks (`tasks` = 0 rows), so the
+  freeze-as-data translator (§12.3) is production-only.
+- **Reconsider** (monitoring plans in the MVP; discovery plans later) creates a
+  new draft. It shows a diff (strength changes, new approaches, volume, caps)
+  and needs a new approval and a new plan hash. Old caps and spend are never
+  inherited. The old artifact is untouched until the person acts.
 
 ---
 
-## 7. Assessment as separate dimensions
+## 6. Assessment dimensions, actionability and recoverability
 
-### 7.1 One record per company (and per signal), five independent dimensions
-
-The previous revision's seven-state enum is replaced. Each dimension has its
-own value, evidence and reasons.
+### 6.1 Five independent dimensions per account
 
 ```ts
 interface CompanyAssessmentV1 {
   version: "company-assessment-1";
-  company_key: string; workspace_id: string;
-
-  verification: {                       // ATLAS · deterministic
-    facts: Record<string, { value: unknown; status: "proven"|"plausible"|"provider_reported"|"unknown"|"contested";
-                            evidence_ids: string[]; observed_at: string | null }>;
-    gaps: Array<{ field: string; reason: string }>;
-  };
-
-  eligibility: {                        // shared engine · deterministic · mandatory criteria + exclusions only
-    status: "eligible" | "pending" | "ineligible";
-    failed: Array<{ criterion_id: string; label: string; evidence_ids: string[]; basis: string }>;
-    pending_on: Array<{ criterion_id: string; label: string; reason: string }>;
-    excluded_by?: { kind: "workspace_exclusion" | "request_exclusion"; value: string; evidence_ids: string[] };
-  };
-
-  alignment: {                          // deterministic · descriptive · preferred criteria only
-    items: Array<{ criterion_id: string; dimension: string; outcome: "aligned"|"deviation"|"unknown";
-                   fact: string; evidence_ids: string[] }>;
-    // counts only; no score, no weight
-    summary: { aligned: number; deviation: number; unknown: number };
-  };
-
-  commercial: {                         // shared model assessment (§8) or none
-    assessment_id: string | null; context_hash: string | null;
-    state: "none" | "current" | "stale" | "failed";
-  };
-
-  user_decision: {                      // person · authoritative for actionability
-    state: "none" | "pursue" | "rejected" | "snoozed";
-    reason?: string; decided_by?: string; decided_at?: string; scope: "company" | "lead" | "signal";
-  };
+  account_id: string; workspace_id: string;          // key = accounts.id [AR §4.4]
+  verification: { facts: Record<string, Fact>; gaps: Gap[] };            // ATLAS, deterministic
+  eligibility:  { status: "eligible"|"pending"|"ineligible";            // mandatory + exclusions only
+                  failed: Failed[]; pending_on: Pending[]; excluded_by?: Exclusion;
+                  basis: "proven" | "provider_reported" };              // D11: provider claims never "proven"
+  alignment:    { items: AlignmentItem[]; summary: { aligned: number; deviation: number; unknown: number } };
+  commercial:   { assessment_id: string | null; state: "none"|"current"|"stale"|"failed"|"not_assessed_budget" };
+  user_decision:{ state: "none"|"pursue"|"rejected"|"snoozed"; reason?: string; by?: string; at?: string;
+                  scope: "company"|"lead"|"signal" };
 }
+interface Fact { value: unknown; status: "proven"|"plausible"|"provider_reported"|"unknown"|"contested";
+                 evidence_ids: string[]; observed_at: string | null }       // evidence ids added (AR §4.5)
 ```
 
-A company can be, all at once:
+**Corrections from the review:**
 
-- **partially aligned** (1 deviation, 2 aligned);
-- **pending** on evidence (size unknown);
-- **commercially strong** (model: `pursue_now`, `strategic_exception: true`);
-- **undecided** by the user.
+- **Duplicates are reuse, not eligibility (D12).** A company already seen links
+  to its existing account and assessment.
+- **A provider claim never makes a company ineligible (D11).** It sets
+  `eligibility.status = "pending"` with `basis: "provider_reported"`. The spend
+  suppression stays, but the company isn't "rejected".
 
-Every one of those facts is visible, with its own reasons.
-
-### 7.2 Derived views, not stored states
-
-The UI, ORION and the weekly summary derive their groupings from the
-dimensions. For example:
-
-- "Recommended": actionable and `commercial = pursue_now | investigate`.
-- "Outside preferred profile": actionable, `alignment.deviation > 0`.
-- "Needs evidence": `eligibility = pending`.
-- "Excluded or not eligible": not actionable.
-- "You rejected": `user_decision = rejected`.
-
-A company appears in **every** group that applies, and badges show the rest.
-Groupings are presentation and can change without touching data.
-
-### 7.3 Visibility versus actionability
+### 6.2 Actionability and visibility
 
 ```
-actionable = eligibility.status ≠ "ineligible"
-           AND no eligibility.excluded_by
-           AND user_decision.state ≠ "rejected"
+actionable = eligibility.status ≠ "ineligible" (with basis "proven")
+             AND no excluded_by
+             AND user_decision.state ≠ "rejected"
 ```
 
-| | Actionable | Not actionable (verified mandatory failure, exclusion, user rejection) |
+| | Actionable | Not actionable |
 |---|---|---|
-| Recommendations, queues, "next steps", outreach drafting | Yes | **Never** |
-| Offered for paid verification or enrichment | Only as a proposal needing approval | **Never** (except "re-check" after a mandatory rule changes) |
-| Commercial assessment | Yes, on the triggers in §8.4 | **Not run** (no model spend on companies that can't be pursued) |
-| Visible | Default views | A recoverable "Not eligible / excluded" view with the failed criterion, its evidence and the date |
-| Evidence retained | Yes | **Yes.** Facts, sources and LISA signal intelligence are kept and can still inform market context (e.g. "a large competitor is expanding in Ohio"). |
-| Becomes actionable again | n/a | Only when the mandatory rule changes, newer evidence reverses the fact, or the person reverses their decision. Each is recorded. |
+| Recommendations, queues, outreach | yes | **never** |
+| Commercial assessment | on triggers (§8.4) | **never** |
+| Paid research | only as an approved proposal | **never** (except a re-check after the rule changes) |
+| Visible | default views | recoverable "Not eligible / excluded / you rejected" view, *with the reason class kept separate* |
+| Evidence | kept | **kept** (facts, sources and LISA intelligence stay available as market context) |
 
-**Pending is actionable but never qualified.** A company pending on a
-mandatory criterion can be shown and reasoned about, but it is never presented
-as qualified and never gets outreach until the criterion is proven. This keeps
-today's `candidateEligibility` semantics.
+**Recoverability fixes**
+
+- **D13:** discovery stores a compact **filtered-result record** for each
+  ineligible company: identity, the failed criterion id, evidence ids, run id,
+  date. It goes in the run's existing summary row, not as a lead. That makes
+  "show what was filtered and why" possible without creating leads.
+- **D9:** `user_decision` is stored separately from the verification-driven
+  `lead_candidates.status`. `CLOSED_LEAD` then splits into "you closed" and
+  "filtered by a rule" [AR §4.5].
+
+### 6.3 Derived views
+
+Derived views include "Recommended", "Outside preferred profile", "Needs
+evidence", "Not eligible", "You rejected". They are computed from the
+dimensions, and a company appears in every view that applies.
+
+---
+
+## 7. Safe shared storage (prerequisite) — R3-1
+
+### 7.1 Every writer of `accounts` and `lead_candidates` JSON
+
+| Writer | Table | Mechanism | Risk | Deployed on TEST |
+|---|---|---|---|---|
+| `leadPipeline/persistRows.ts:89-103` `upsertAccount` (discovery) | accounts | find → `update({raw: {...found.raw, …}})` | Lost update in the find/update window | **yes** |
+| `leadPipeline/persistRows.ts:241-266` `persistVerification` | accounts + lead_candidates | Writes `raw` from **the snapshot loaded when the run started**, for every lead | **Stale snapshot.** Overwrites anything written since, and two leads at one account write the same stale copy. | **yes** |
+| Commercial assessment (proposed) | — | — | Would be lost to either writer above | n/a |
+| `memoryWriter.ts:469-484, 860-876, 1070-1087` | accounts | `upsert(onConflict: workspace_id,name)` with `raw: it.raw ?? {}` | **Replaces all of `raw`** | no (production) |
+| `provider-discovery/index.ts:34-42` | accounts | read → update | Lost update | no (production) |
+| `leadActionExecutor.ts:192` (run-lead-action) | lead_candidates | read → `update({raw: {...base, ...patch}})` | Lost update | no (production) |
+| `qualifiedLeadPersistence.ts:99-104, 156-164` | accounts / lead_candidates | Insert, plus a status update | Insert only for accounts | no (production) |
+| `attachContactAccount.ts:199` | lead_candidates | Updates `contact_id` only (column) | Safe for JSON | — |
+| Frontend | — | Reads only (`useLeadLibrary.ts:90-91`) | — | — |
+
+`accounts` has `updated_at` maintained by a `BEFORE UPDATE` trigger
+(`migrations-held/20260816120000_baseline_schema.sql:6571`). There is no
+version column, and no writer uses compare-and-set.
+
+**Why an application-side JSON merge isn't enough.** A
+read → merge → write in the application, even per key, still loses updates
+whenever two writers read the same version. A compare-and-set on `updated_at`
+through PostgREST depends on exact timestamp round-tripping, and every writer
+has to retry correctly. Both rely on every caller behaving. The fix has to be
+atomic **in the database**.
+
+### 7.2 Design: one atomic per-key writer, in the database (migration M-1)
+
+**Ownership registry.** Each `agentory_pipeline` key has exactly one owning
+writer.
+
+| Key | Owner |
+|---|---|
+| `statuses`, `canonical_record`, `rank`, `signals`, attribution | ATLAS discovery |
+| `company_facts`, `company_verification`, `qualification`, `alignment` | ATLAS verification |
+| `filtered_results` (run summary, not account) | ATLAS discovery |
+| `commercial_assessment_ref` | Commercial assessment service |
+| `user_decision` | User action path |
+| `agentory_discovery` | provider-discovery (legacy) |
+| memory keys | `memoryWriter` (legacy) |
+
+The registry lives in `_shared/accountPipelineKeys.ts`. A static test fails CI
+if any module writes `accounts.raw` or `lead_candidates.raw` without going
+through the writer.
+
+**The database function.** It is a service-role-only RPC, created by migration
+M-1:
+
+```sql
+-- M-1 (sketch; not applied): atomic per-key patch with an optional per-key version check.
+create or replace function public.patch_pipeline_key(
+  p_table text,                 -- 'accounts' | 'lead_candidates' (whitelisted)
+  p_workspace uuid, p_id uuid,
+  p_key text,                   -- validated against the key whitelist inside the function
+  p_value jsonb,                -- the whole value for that key; null deletes the key
+  p_expected_version bigint     -- null = unconditional; else must equal the key's current version
+) returns table(ok boolean, new_version bigint, current_value jsonb)
+language plpgsql security invoker set search_path = public as $$
+declare v_raw jsonb; v_pipe jsonb; v_ver bigint;
+begin
+  if p_table not in ('accounts','lead_candidates') then raise exception 'table not allowed'; end if;
+  if p_key not in (/* registry keys, generated from _shared/accountPipelineKeys.ts */) then
+    raise exception 'key not allowed'; end if;
+  -- the row lock serializes every writer of this row
+  execute format('select coalesce(raw, ''{}'') from %I where id = $1 and workspace_id = $2 for update', p_table)
+    into v_raw using p_id, p_workspace;
+  if v_raw is null then return query select false, null::bigint, null::jsonb; return; end if;
+  v_pipe := coalesce(v_raw->'agentory_pipeline', '{}');
+  v_ver  := coalesce((v_pipe #>> array['_v', p_key])::bigint, 0);
+  if p_expected_version is not null and p_expected_version <> v_ver then
+    return query select false, v_ver, v_pipe->p_key; return;     -- caller re-reads and recomputes
+  end if;
+  v_pipe := case when p_value is null then v_pipe - p_key else jsonb_set(v_pipe, array[p_key], p_value, true) end;
+  v_pipe := jsonb_set(v_pipe || jsonb_build_object('_v', coalesce(v_pipe->'_v', '{}')),
+                      array['_v', p_key], to_jsonb(v_ver + 1), true);
+  -- only raw.agentory_pipeline is replaced, and only the named key (and its version) differs
+  execute format('update %I set raw = jsonb_set(coalesce(raw, ''{}''), ''{agentory_pipeline}'', $3, true) where id = $1 and workspace_id = $2', p_table)
+    using p_id, p_workspace, v_pipe;
+  return query select true, v_ver + 1, p_value;
+end $$;
+revoke all on function public.patch_pipeline_key from public, anon, authenticated;
+grant execute on function public.patch_pipeline_key to service_role;
+```
+
+The exact SQL will be written and reviewed at implementation. The sketch fixes
+the **semantics**:
+
+- the row lock serializes writers;
+- only the named key changes;
+- there is an optional per-key version check;
+- the function checks the workspace;
+- it is service-role only;
+- it whitelists tables and keys.
+
+**TypeScript writer (`_shared/pipelineStore.ts`)**
+
+- **API:** `patchKey(table, ws, id, key, value, {expectedVersion?})` returns
+  `{ok, version, current}`.
+- **Where the version check is used:** verification and assessment writes pass
+  the version they read. When the check fails, the writer **re-reads and
+  recomputes**: it doesn't blindly merge. Verification's facts are recomputed
+  only if its own key changed underneath, which is rare.
+- **Who uses it:** `upsertAccount`, `persistVerification` (which stops writing
+  from the run snapshot), the assessment service and the user-decision action.
+  The legacy writers are converted before any production rollout (§12).
+- **Account creation** uses the existing domain-then-name rule. It becomes an
+  `insert … on conflict do nothing returning id` followed by a re-select, so
+  two discoveries can't create duplicate accounts. Whether a unique index on
+  `(workspace_id, domain)` exists on Brain TEST is unverified; adding one
+  would be part of M-1 after a read-only duplicate check.
+
+### 7.3 Assessments in their own table (migration M-1)
+
+Assessments do not live in `accounts.raw`. A table gives true single-flight
+and history without JSON compare-and-set [AR §4.1, alternative]:
+
+```sql
+-- M-1 (sketch): commercial assessments, one row per (workspace, account, context_hash)
+create table public.commercial_assessments (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  account_id uuid not null references public.accounts(id) on delete cascade,
+  context_hash text not null,
+  status text not null check (status in ('computing','current','failed','superseded')),
+  lease_until timestamptz,                 -- computing lease; expired lease may be taken over
+  result jsonb,                            -- CommercialAssessmentV1 (validated)
+  input_summary jsonb not null,            -- brain_slice_hash, evidence/signal fingerprints, versions
+  model text, prompt_version text, schema_version text,
+  cost_usd numeric(10,5) not null default 0,
+  budget_ref jsonb,                        -- which approved line paid for it (§8.5)
+  expires_at timestamptz,
+  created_at timestamptz not null default now(), completed_at timestamptz,
+  superseded_by uuid references public.commercial_assessments(id),
+  unique (workspace_id, account_id, context_hash)
+);
+create index on public.commercial_assessments (workspace_id, account_id, created_at desc);
+alter table public.commercial_assessments enable row level security;
+create policy "members read" on public.commercial_assessments for select to authenticated
+  using (public.has_workspace_access(auth.uid(), workspace_id));
+-- writes: service role only (no insert/update policy for authenticated)
+```
+
+- **Single-flight:**
+  1. `insert … (status 'computing', lease_until now()+interval) on conflict do nothing returning id`.
+  2. The winner computes. Everyone else reads the row: `current` → reuse;
+     `computing` with a live lease → wait briefly or show "being assessed";
+     `computing` with an expired lease → take over through
+     `update … where lease_until < now()`.
+- **Supersede:** the new `current` row sets the previous row's `superseded_by`
+  and `status = 'superseded'` in one transaction. History is the row chain.
+  Only a bounded number of superseded rows per account is kept (the purge job
+  is phase 3).
+- **The account points to it.** The account JSON gets
+  `commercial_assessment_ref = {id, context_hash, state}` through
+  `patch_pipeline_key`, for cheap reads. The table is the authority.
+- **Signals link through `account_id`.** A LISA promotion must resolve or
+  create the account first [AR §4.4].
+
+### 7.4 Proposed concurrency acceptance tests
+
+These run offline against a real local Postgres with M-1 applied. Each runs
+writers in parallel with controlled interleaving (advisory locks or barriers)
+and asserts the final state.
+
+| ID | Scenario | Expected |
+|---|---|---|
+| CC1 | ATLAS verification writes `company_facts` while ORION's assessment writes `commercial_assessment_ref`, for the same account, simultaneously | Both keys present. Each key's version incremented once. No other key changed. |
+| CC2 | `persistVerification` started from a snapshot taken **before** an assessment ref was written | The ref survives. Verification's write touches only its own keys. |
+| CC3 | Two leads at one account verified in the same run | One `company_facts` value (the last, by version). No interleaved partial JSON. The account's other keys intact. |
+| CC4 | Discovery `upsertAccount` and verification on the same account at once | Attribution and facts both present. |
+| CC5 | Two discoveries create the same new company (same domain) at once | Exactly one account (insert-or-select). Both runs link to it. |
+| CC6 | Two simultaneous assessment requests with an identical context hash (ATLAS after-verify + ORION on-demand) | **Exactly one model call.** One `current` row. The second caller reuses it, and its budget is not charged. |
+| CC7 | An assessment request while another is `computing` with a live lease | No second call. The caller sees "being assessed" or waits, then reuses. |
+| CC8 | The computing worker crashes (lease expires) | The next request takes over the lease and completes. Exactly one `current` row. The crashed attempt is recorded with any cost incurred. |
+| CC9 | New evidence arrives (fingerprint changes) while an assessment for the old hash is computing | The old row completes as `current` for the old hash. The account ref is updated **only if** its expected version is still the one read. The UI shows it as `stale`, because the account's current hash differs. The next trigger creates a new row. |
+| CC10 | A Brain revision changes `brain_slice_hash` | Every ref for that workspace reads as `stale` (hash mismatch). No model call is made until a trigger fires. |
+| CC11 | A user rejection is written while an assessment completes | `user_decision` and the assessment ref both persist (different keys). The company becomes non-actionable, and the assessment is kept but not shown as a recommendation. |
+| CC12 | A version-check conflict on `company_facts` | The writer re-reads and recomputes. It never blind-merges. The test asserts recomputation was invoked. |
+| CC13 | A legacy-style full-`raw` write attempted through the static check | The CI static test fails if any module writes `raw` outside `pipelineStore`. |
+| CC14 | Cross-workspace: a patch with the wrong `workspace_id` | No row changed. `ok = false`. |
 
 ---
 
@@ -388,539 +499,598 @@ today's `candidateEligibility` semantics.
 
 **Ownership:**
 
-- Schema and validation: Company Brain.
-- Prompt: ORION.
+- Schema, validation, storage and budget: Company Brain.
+- Prompt: ORION (pending Q-O1).
 - Evidence packet: ATLAS.
-- LISA consumes it for promoted signals.
 
-### 8.1 Evolve the existing reasoner instead of adding a module beside it
+### 8.1 It evolves the existing reasoner
 
-`gptOpportunityReasoner.ts` + `opportunityReasoningRun.ts` +
-`opportunityLabel.ts` already do the hard parts:
+The citation-validated pattern of `gptOpportunityReasoner.ts`
+(`applyReasoning`) is reused in `_shared/commercial/`:
 
-- one batched structured call;
-- each sentence must cite real evidence ids, and uncited sentences are deleted;
-- validation in code (`applyReasoning`).
+- A new router stage, `commercial_assessment`.
+- Calls are recorded in `lead_model_calls`.
+- The run-agent label ceiling (L3) isn't on Brain TEST. It is replaced when the
+  module is shared, and the run-agent re-export is converted with the
+  production work (§12).
 
-Two parts conflict with the principle:
+### 8.2 Input and output contracts
 
-- The label **ceiling** is a fixed rule on target proofs: "at most one target
-  unproven" (D12).
-- Only eligible candidates are seen, so pending ones get no commercial view.
+*As in revision 2 (§8.2–§8.3 there), with these changes:*
 
-**Proposed evolution:**
+- **Key:** `account_id` (not `company_key`).
+- **Facts carry `evidence_ids`.**
+- **Eligibility carries `basis`.**
+- **`investigation_menu` is replaced by `evidence_options`.** It lists the
+  purchasable evidence capabilities enabled **for this workspace** (on TEST for
+  Northwind: LeadOcean records only; Apify capabilities shown as "connect
+  Apify"), with server-computed costs.
+- **Output keeps:** `recommendation`, `strategic_exception`, `headline`,
+  `commercial_reasons[{text, evidence_ids}]`,
+  `deviation_assessment[{criterion_id, matters, why, evidence_ids}]`,
+  `risks`, `open_questions`, `confidence`.
+- **`suggested_investigation` is replaced by `evidence_proposals`** (§9).
 
-1. **Split the label in two:**
-   - `match_quality` is deterministic and *factual*: how much of the
-     mandatory and preferred profile is proven. It is shown as alignment counts
-     and not used as a commercial cap.
-   - `commercial_recommendation` comes from the model and is uncapped by
-     alignment.
-2. **One ceiling remains, and it is factual:** a recommendation can never
-   claim a fact the evidence doesn't support. That is enforced by validation
-   (§8.3), not by a label ladder.
-3. **Admit eligible and pending companies.** Never ineligible or excluded ones
-   (§7.3).
-4. **Move it to a shared location** (`_shared/commercial/`), keeping the
-   current exports as thin re-exports so `run-agent` keeps working.
-5. **Add a router stage `commercial_assessment`.** The stage
-   `opportunity_reasoning` stays as an alias during the transition. Calls stay
-   in the `lead_model_calls` ledger.
+**Validation (deterministic):**
 
-### 8.2 Input contract
+1. Unknown evidence ids → the reason is dropped.
+2. Numbers not in the input → the reason is dropped.
+3. `deviation_assessment` covers exactly the input deviations. It never names
+   mandatory criteria.
+4. `strategic_exception` must be consistent with those deviations.
+5. Proposals map only to enabled capabilities. The server prices them.
+6. Eligibility, exclusions, decisions, workspace and spend are not in the
+   output.
+7. If no reason survives, `status = failed`.
 
-```ts
-interface CommercialAssessmentInputV1 {
-  version: "commercial-assessment-input-1";
-  workspace: {
-    goals: { thirty_day?: string; ninety_day?: string; quarterly?: string[] };
-    positioning: { promise: string; differentiators: string[]; use_cases: string[];
-                   proof_points: string[]; offer: string; pricing: string };
-    preferences: Array<{ criterion_id: string; dimension: string; value: unknown; scope: string }>;
-    mandatory_applied: Array<{ criterion_id: string; label: string; restriction_basis?: string }>; // already enforced
-    exclusions_applied: string[];                                                                  // already enforced
-    must_have_prose: string[]; nice_to_have_prose: string[];                                       // context only
-  };
-  company: { key: string; name: string; domain: string | null;
-             facts: CompanyAssessmentV1["verification"]["facts"]; gaps: CompanyAssessmentV1["verification"]["gaps"] };
-  eligibility: "eligible" | "pending";
-  pending_on: CompanyAssessmentV1["eligibility"]["pending_on"];
-  alignment: CompanyAssessmentV1["alignment"]["items"];
-  signals: Array<{ evidence_id: string; kind: string; summary: string; evidence_level: string;
-                   occurred_at: string | null; source_url: string | null }>;
-  own_history: {                          // this company only; decisions never generalize (brainMemoryModel.ts)
-    previous: { recommendation: string; headline: string; assessed_at: string; changed_since: string[] } | null;
-    user_decision: CompanyAssessmentV1["user_decision"];
-  };
-  investigation_menu: Array<{ capability: string; est_cost_usd: number | null; paid: boolean }>;
-  task: { kind: "verification_review" | "executive_question" | "signal_promotion"; user_question?: string };
-}
-```
+### 8.3 Context hash (the reuse key)
 
-### 8.3 Output contract and validation
+`sha256(canonical JSON)` of:
 
-```ts
-interface CommercialAssessmentV1 {
-  version: "commercial-assessment-1";
-  recommendation: "pursue_now" | "investigate" | "monitor" | "deprioritize";
-  strategic_exception: boolean;              // true ⇔ recommends attention despite ≥1 preferred deviation
-  headline: string;
-  commercial_reasons: Array<{ text: string; evidence_ids: string[] }>;
-  deviation_assessment: Array<{ criterion_id: string; matters: "likely_blocker"|"manageable"|"not_relevant"|"unknown";
-                                why: string; evidence_ids: string[] }>;
-  risks: Array<{ text: string; evidence_ids: string[] }>;
-  open_questions: string[];
-  suggested_investigation: Array<{ question: string; capability: string }>;
-  confidence: "low" | "medium" | "high";
-}
-```
+- `brain_slice_hash`: goals, positioning, preferences and strengths, mandatory
+  rules, exclusions;
+- `evidence_fingerprint`: the evidence ids and `observed_at` of the facts used;
+- `signal_fingerprint`;
+- eligibility status, `pending_on` and `basis`;
+- `user_decision.state`;
+- `prompt_version`, `schema_version`, model id.
 
-Server-side validation extends `applyReasoning`. Failures are dropped or the
-assessment is rejected, never repaired:
+Task kind is excluded, so ORION reuses ATLAS's assessment and vice versa.
 
-1. **Citations:** every evidence id must be in this company's input. Uncited
-   reasons are deleted. If no reason remains, `commercial.state = "failed"`.
-2. **No invented numbers:** numbers in reasons and risks must occur in the
-   input facts or signals.
-3. **Deviations covered exactly:** `deviation_assessment` covers exactly the
-   input deviations. It cannot name mandatory criteria or new ones.
-4. **Exceptions must be backed:** `strategic_exception` must agree with the
-   deviations. If it is true, there must be at least one deviation assessed
-   `manageable` or `not_relevant`.
-5. **Investigation stays a proposal:** `suggested_investigation` maps to the
-   menu only. Cost and the paid flag are attached by the server. Each becomes a
-   proposal that needs the normal approval card.
-6. **Protected fields:** eligibility, exclusions, user decisions, workspace
-   and spend are not in the output schema.
+`expires_at` is the earliest validity of the cited evidence, from
+`VERIFY_FRESHNESS_DAYS` (`verifyExisting.ts`) and LISA signal windows.
 
-### 8.4 Lifecycle: reuse, refresh and versioning (no new memory system)
+### 8.4 Triggers (each paid by an explicit budget line, §8.5)
 
-**Storage.** The assessment is kept on the existing workspace-scoped account
-record, next to the facts ATLAS already writes there (`accounts.raw.agentory_pipeline.company_facts`, `leadPipeline/persistRows.ts:241-260`):
-
-```jsonc
-"agentory_pipeline": {
-  "company_facts": { … },                      // existing
-  "commercial_assessment": {                   // NEW
-    "current": { "id": "…", "context_hash": "…", "assessed_at": "…", "expires_at": "…",
-                 "model": "…", "prompt_version": "…", "schema_version": "commercial-assessment-1",
-                 "result": { …CommercialAssessmentV1… }, "cost_usd": 0.0 },
-    "history": [ { "id": "…", "context_hash": "…", "assessed_at": "…", "recommendation": "…",
-                   "headline": "…", "superseded_reason": ["brain_revision", "new_signal"] } ]   // bounded, newest first
-  }
-}
-```
-
-- Signals keep a pointer (`assessment_id`) in their existing assessment JSON.
-- Leads read it through their account.
-- No table and no migration in phase 1. The memory tables are not required.
-
-**Context hash.** This is the reuse key. It is the SHA-256 of a canonical
-JSON of:
-
-| Component | What changes it |
+| Trigger | Paid by |
 |---|---|
-| `brain_slice_hash` | Goals, positioning, preferences and their strengths, mandatory rules, exclusions. **Not** unrelated Brain edits such as brand voice. |
-| `evidence_fingerprint` | The ids and `observed_at` of the facts in the packet. |
-| `signal_fingerprint` | The ids of the signals in the packet. |
-| `eligibility.status` and `pending_on` | A mandatory rule or fact change. |
-| `user_decision` state | The person's decision on this company. |
-| `prompt_version`, `schema_version`, model id | Prompt, schema or model changes. |
-| `task.kind` | Kept out of the hash, so an executive question reuses a verification-time assessment. The question itself goes into the answer, not the assessment. |
+| After an approved verification run (eligible + pending, actionable only) | The verify plan's `assessmentModelUsd` line |
+| ORION shows actionable accounts that have no current assessment | ORION per-turn assessment ceiling (pending Q-O3) |
+| A LISA signal is promoted (account resolved first) | The promotion's single-assessment allowance, shown on the promotion card |
+| The user clicks "Reassess" | A one-off confirmation with the estimated cost |
 
-**Reuse rule.** If a `current` assessment exists with the same context hash
-and it has not expired, it is reused **by ATLAS and ORION alike**, with no
-model call.
+**Never triggered by:** scans, weekly summaries, Brain edits, or evidence
+arriving. Those only make assessments `stale`.
 
-**Freshness.** `expires_at` is the earliest expiry of the evidence the
-assessment cited, using the existing `EVIDENCE_VALIDITY_DAYS`
-(`candidateObservation.ts`) and LISA's signal windows. It is derived from the
-evidence, not set as a separate constant. An expired assessment is shown as
-`stale` with its date, and is not recomputed until a trigger fires.
+### 8.5 Separate model budget — R3-3
 
-**Triggers that may compute.** Each has a bounded budget.
+**Ledger.** Every assessment call is recorded in `lead_model_calls` with
+`stage = commercial_assessment` and a `budget_ref`. It is never pooled with
+`modelUsd`, the website business-model verification line.
 
-| Trigger | Who | Bound |
+**Three limits, all enforced in code:**
+
+1. **Per plan or trigger:**
+   - `assessmentModelUsd` is a separate line in the verify plan, included in
+     `verifyPlanHash`;
+   - the planner proposes it from the number of actionable accounts × the
+     estimated cost per assessment;
+   - the user edits and approves it;
+   - ORION's per-turn ceiling and the promotion allowance are their own lines.
+2. **Workspace aggregate:** an owner-set monthly assessment ceiling, stored in
+   workspace settings. **It is not a code constant.** The suggested Northwind
+   pilot value is $5 per month. An unset ceiling means "ask on each trigger".
+3. **Global:** the existing `MODEL_SPEND_CEILING_USD` with
+   `MODEL_SPEND_ENFORCEMENT`, which is set on TEST.
+
+**Reservation.** Before each call (or batch), the service reserves the
+estimated cost against all three limits atomically. It is a row in the same
+transaction as the `computing` insert. The actual cost is settled after the
+call, and any unused reservation is released.
+
+**Reuse costs $0.** A reused assessment draws nothing from any budget.
+
+**Concurrency.** Single-flight (§7.3) guarantees one charge per context hash,
+whichever agent asked.
+
+**Partial completion.** Accounts are processed in the queue's evidence order.
+When a limit would be exceeded, processing stops. Remaining accounts get
+`commercial.state = "not_assessed_budget"` and the card says "12 of 25 assessed
+within your $0.20 line". Nothing else is affected.
+
+**Failure handling:**
+
+- **Validation failure:** recorded as `failed` with its cost. No retry in the
+  same run.
+- **Transport or timeout:** one retry within the reservation, then `failed`.
+- **Provider over-limit:** stop the batch, mark the rest `not_assessed_budget`,
+  surface the reason.
+- **Failed assessments** never change eligibility or visibility.
+
+---
+
+## 9. Researching preferred characteristics — R3-2
+
+**Principle.** A preferred criterion never rejects. It may still justify buying
+evidence, but only through an explicit, approved proposal.
+
+**Proposal shape** (model-proposed, server-validated):
+
+```ts
+interface EvidenceProposal {
+  account_ids: string[];
+  capability: "company_record" | "website_read" | "people_by_domain";   // enabled capabilities only
+  question: string;                       // e.g. "Is the 1,200 figure global or the Ohio division?"
+  why_material: string;                   // how the answer could change the recommendation
+  expected_evidence: string;              // e.g. "declared size band and HQ from the company record"
+  criterion_ids: string[];                // the preferred (or pending mandatory) criteria it informs
+}
+// server adds: est_cost_usd (from the price list), paid: true, provider, budget line
+```
+
+**Where proposals come from:**
+
+- the commercial assessment's `evidence_proposals`;
+- the research planner, when building a verify plan (this resolves D10: option B
+  of [AR §4.3], with option A as the default when the line is removed).
+
+**Where they appear.** They form a separate **"Optional evidence"** section on
+the approval card:
+
+- each proposal shows its question, reason, expected evidence and estimated
+  cost;
+- each has its own cap line, `alignmentEvidenceUsd`, in the plan hash;
+- the section is unchecked by default; the user selects what to buy.
+
+**Deterministic rules:**
+
+1. **Never automatic.** Being visible, an `unknown` alignment, a stale
+   assessment or a model proposal never authorizes spend. Only an approved plan
+   line does.
+2. **Kept apart from mandatory verification.** Optional-evidence spend is
+   capped separately and can't be merged into the mandatory-verification line.
+3. **Mandatory purchases are not suppressed.** A purchase needed for a
+   mandatory dimension is never held back because of a preferred deviation
+   (dfc8e463 addition (a)).
+4. **Reuse first.** LISA held facts, stored verification and the evidence
+   cache, where it exists. On TEST the cache table is absent.
+5. **On Brain TEST for Northwind, only LeadOcean is purchasable.** Apify
+   capabilities are offered as "connect Apify". That is a user action and is
+   paid.
+
+---
+
+## 10. Discovery planning (ATLAS)
+
+### 10.1 A model-proposed portfolio
+
+The portfolio may include:
+
+- core ICP;
+- signal-first;
+- adjacent segments;
+- strategic exceptions;
+- existing-company research;
+- other approaches.
+
+Each item carries a rationale and a proposed budget share (Q-B3). Relaxing one
+preference at a time is one option, not a rule. There are no fixed
+percentages, bands or sequences.
+
+### 10.2 Deterministic admission
+
+This is revision 2 §9.2 plus [AR Q-A2]:
+
+1. Provider × signal matrix: dated-signal discovery exists **only for hiring**
+   (Apify). Other signals come only from promoted LISA signals.
+2. No business-model filter exists. Business model is discover-then-verify
+   with its own website line.
+3. Provider claims narrow the search but never decide mandatory eligibility.
+4. Apify needs a **connected workspace row** (058f7cfa); the card says "connect
+   Apify".
+5. Allowlists: `PIPELINE_ACTORS`, `APOLLO_ACCESS_VALIDATED=false`.
+6. Flags: `LEAD_PIPELINE_COMPANY_SEARCH`, `USER_SELECTED_ONLY`,
+   `LEADOCEAN_COMMERCIAL_TERMS_CONFIRMED`.
+7. Run quanta: website batches of ≤100 pages, `maxItems` ≤100, Apify minimums.
+8. Free sizing is **not** available on TEST (LeadOcean v2 count is unwired).
+   Only rows already bought can size the plan.
+9. Mandatory criteria and exclusions apply to every approach. Approved caps
+   apply per approach and in total.
+
+### 10.3 Phase
+
+The portfolio planner (C14) is **phase 3**. On Brain TEST, Northwind can
+execute only LeadOcean, so there is nothing to choose between [AR §6].
+
+In the MVP, a preferred size stays in the LeadOcean core query as a filter.
+That is safe because it is a search narrowing, not a rejection. It is
+disclosed on the card as "preferred size used to focus the search". Companies
+found any other way (LISA, existing accounts) are no longer rejected for it.
+
+---
+
+## 11. Ranking — R3-5
+
+**MVP rule:** `DEFAULT_WEIGHTS`, `fit_score` semantics and `RANKING_VERSION`
+are **not changed** in phases M0 and M1.
+
+**Coordinated change** (phase M2, with the evaluator and the frontend, in one
+release):
+
+| Today (`ranking.ts:42-49`) | After |
+|---|---|
+| `role` points | **Contact ordering within an account.** Not company order. |
+| Keyword and industry relevance points | **Removed from the score.** Replaced by the alignment dimension (counts, no weights). |
+| Signal-type points (funding 10, hiring 10, …) | **Removed.** Commercial ordering comes from the assessment. |
+| Recency, corroboration multiplier, low-confidence fraction | Kept as **`evidence_order`**: completeness and quality, explicitly *not* attractiveness. |
+| `phoneAvailable` | Moves to outreach readiness. |
+| `sizeSweetSpot` | Deleted (null by default, no callers). |
+
+**`fit_score` and the frontend:**
+
+- `RANKING_VERSION` is bumped.
+- For lead-pipeline rows, `projection.ts:77` stops writing a commercial meaning
+  into `lead_candidates.fit_score`. It writes the `evidence_order` value, and
+  the UI labels it "Evidence completeness".
+- Commercial order is read from the assessment (`recommendation`, then
+  `confidence`).
+- Updated in the same release: `src/pages/DeepSearch.tsx:358-360`,
+  `src/lib/content/contentStudioModel.ts:384`, the lead library and the detail
+  drawer.
+- Rows from before the bump keep their old value with the old version label.
+- There is no backfill.
+
+**Kept apart:**
+
+- evidence completeness (deterministic, `evidence_order`);
+- ICP alignment (deterministic counts);
+- commercial attractiveness (model, assessment).
+
+They are never summed into one number.
+
+---
+
+## 12. Legacy paths — R3-4
+
+### 12.1 MVP: not a prerequisite, but guarded
+
+Legacy paths **L1–L5** don't run on Brain TEST [AR §0]. Consolidation (C12) and
+retirement are **not** MVP prerequisites.
+
+**The semantics guard** stops the new architecture from being enabled where it
+isn't implemented:
+
+- **Activation:**
+  - the per-workspace allowlist `AGENTORY_BRAIN_STRENGTH_WORKSPACES` (a secret
+    change at rollout, needing approval);
+  - *and* the function declares support (`BRAIN_STRENGTH_SUPPORTED = true`,
+    compiled into pilot-chat, lisa-monitor, lead-pipeline and daily-brief only).
+- **Legacy entry points:** run-agent, orchestrate, enqueue-lead-mission,
+  continue-workflow, approve-and-continue, provider-discovery, run-lead-action,
+  resume-stalled-leads, run-monitoring-scan's compound path and radar.
+  - Each checks `brainStrengthActive(workspace)`.
+  - If it is active, the entry point **refuses** with
+    `409 brain_semantics_unsupported` and a clear message. It never runs with
+    a mixed interpretation.
+- **On TEST** these functions are absent. The guard is code-level insurance
+  against a later deploy.
+- **A test pins the guard** for every legacy entry point.
+
+### 12.2 Production (later, separate approval)
+
+Before any production rollout or legacy retirement:
+
+1. **An approved read-only production check:**
+   - `tasks` rows created in the last 30 days, with their `execution_owner`
+     (`run-agent/index.ts:8261`);
+   - active `cron.job` entries;
+   - recent writes to `signals`;
+   - which legacy functions were invoked.
+2. **Then, by result:**
+   - **If no legacy mission traffic:** freeze and retire the run-agent mission
+     path, the radar and `memoryWriter`'s account upsert. No C12.
+   - **If there is traffic:**
+     - C12 projection (legacy policy → shared criteria);
+     - freeze-as-data translator (§12.3);
+     - `memoryWriter` and `leadActionExecutor` converted to `pipelineStore`;
+     - production gets M-1.
+3. **Production never enables strength semantics** while any legacy writer
+   remains unconverted.
+
+### 12.3 Freeze-as-data (production only)
+
+On first touch of an unstamped approved mission, the legacy projection
+computes its criteria once. They are stored on the mission
+(`approved_artifact`), and from then on only the shared engine evaluates them.
+The translator is deleted when no unstamped active artifact remains.
+
+---
+
+## 13. Consumers (one interpretation each; MVP marked ●)
+
+| Consumer | Change | Owner |
 |---|---|---|
-| After an approved verification run (eligible + pending) | ATLAS | The run's approved `caps.modelUsd` (already in `verifyPlanHash`) |
-| ORION shows leads with no current assessment | ORION | Only the leads it displays. Per-turn ceiling from ORION's existing model budget. Q-O3 asks ORION to confirm. |
-| A LISA signal is promoted to ATLAS | LISA → shared | One assessment |
-| The person clicks "Reassess" | User | One assessment, shown with its estimated cost |
-
-**Never** a trigger: monitoring scans, weekly summaries, Brain edits, or
-evidence arriving by itself. Those only mark assessments `stale`.
-
-**Deduplication across agents.** Computing is single-flight per
-`(workspace, company_key, context_hash)`. Before calling the model, the
-service writes a short-lived `computing` marker on the account JSON with a
-compare-and-set on the previous `current.id`. A concurrent caller waits briefly
-or returns the previous assessment marked `stale`.
-
-**User feedback.**
-
-- A decision changes the `user_decision` dimension immediately and changes the
-  context hash, so the next triggered assessment sees it. It never triggers a
-  model call by itself.
-- Decisions stay scoped to the company, lead or signal. They are never
-  generalized into exclusions (existing `brainMemoryModel.ts` rule).
-- Storing a decision uses the lead and account records now. It can move to
-  memory `decision` items once the memory tables are confirmed live on Brain
-  TEST.
-
-**Previous assessments.** The model receives only the previous
-recommendation, headline and *what changed* (the superseded components), for
-continuity. It never receives the old reasoning text, to avoid anchoring.
-History is bounded, and older entries are dropped from the JSON.
+| ● Company Brain normalization, `resolveStanding`, strength UI, ambiguity card | §4 | CB |
+| ● Mission contract compile (`missionCriteria`, `missionContract/brain`) | Mandatory-only `company_brain_policy`; provenance | CB |
+| ● pilot-chat `brainSizeRule` (`:410-416`) | Uses `resolveStanding` | CB |
+| ● LISA monitoring plans (`monitoringPlan.ts`) | Per-dimension strength; new stamp; reconsider | LISA + CB |
+| ● LISA assessment (`lisa/assessment.ts`, `pipeline.ts`) | Mismatch only for mandatory criteria; opportunity never zeroed by a preference; **applies exclusions** (D14) using the shared exclusion matcher; writes verification and alignment for the resolved account | LISA |
+| ● LISA weekly (`weekly.ts`) | Derived views | LISA |
+| ● Handoff (`signalHandoff.ts`) | Refuses only non-actionable companies; **receives the Brain scope** (fixes `null` at the call site); exclusion reads LISA `facts.industry` (D7, D14) | ATLAS |
+| ● Verification (`verifyExisting.ts`, `persistRows.ts`) | Through `pipelineStore`; alignment from held evidence; `basis` on eligibility; optional-evidence line (M2) | ATLAS |
+| ● Discovery persist (`pipeline.ts`, `service.ts`) | Duplicate = reuse (D12); provider claim → pending (D11); filtered-result records (D13) | ATLAS |
+| ● ORION facts and prompt (`orionWorkspaceFacts.ts`, `orionExecutiveContext.ts:250`, `executiveBriefContext.ts`) | Rule replaced; dimensions shown; `CLOSED_LEAD` split; reads assessments (M2) | ORION |
+| ● Frontend (`lisaRealView.ts:70`, lead library, detail drawer, Brain drawer) | Badges, derived views, recoverable view, strength UI, reconsider (plans) | CB (UI) |
+| M2 Commercial assessment (`_shared/commercial/`) | §8 | CB / ORION / ATLAS |
+| M2 Ranking and `fit_score` consumers | §11 | ATLAS + CB (UI) |
+| P3 RequestV1 `strength`, portfolio planner (C14), exclusion evaluator unification (one matcher for all four), dead code (`filterByIcp`, `leadScoreBreakdown`, `leadCanonicalStamp`), radar retirement | — | various |
+| Production C12, translator, legacy writer conversion | §12.2 | ATLAS + CB |
 
 ---
 
-## 9. Discovery: a model-planned portfolio within deterministic limits (ATLAS owns)
+## 14. Acceptance
 
-### 9.1 Strategies are options, not a sequence
+### 14.1 dfc8e463 (per [AR Q-A4])
 
-The research planner (GPT) proposes a **portfolio**: one or more approaches,
-each with a rationale and a proposed budget share, chosen from the request,
-the Brain, the evidence already held and what the providers can do.
+**File:** `tests/edge-functions/_shared/leadPipeline/lisaAtlasAcceptance.test.ts`.
+The fixture criteria are parameterized by size strength.
 
-| Approach (non-exhaustive) | Typical use |
+| Test | Disposition |
 |---|---|
-| Core ICP discovery | Preferred profile as provider filters |
-| Signal-first discovery | Start from dated events (hiring, expansion, funding); profile second |
-| Adjacent segments | Related industries or business models the positioning suggests |
-| Strategic exceptions | Relax a preference where commercial potential justifies it (relaxing one preference at a time is one option among several) |
-| Existing-company research | Verify or re-assess companies already held (`verifyExisting`) at low cost |
-| Other | Any approach the planner can express in provider-supported terms |
+| Gate (`:89`): unverified event can't start discovery; other workspace builds nothing; fixture is dry-run | **Verbatim** |
+| S2 handoff (`:104`) | **Mandatory:** verbatim (refused). **Preferred:** handoff succeeds, carries `alignment: deviation` with the 40,000 fact; no plan auto-started; `requires_approval: true`. |
+| S2 verification (`:118`, steps 1–2) | **Mandatory:** verbatim. **Preferred:** not rejected on size; LISA shortcut doesn't fire for size; verdict from the remaining mandatory criteria; alignment cites the LISA fact; nothing bought for size. |
+| S2 step 3 (`:142`): investment and planned jobs never count as size | **Verbatim** |
+| S4 (`:153`) | **Mandatory:** verbatim (pending, size gap, never verified). **Preferred (new):** not pending on size; alignment `unknown` with the same gap text; size never claimed verified; record bought only if a mandatory dimension needs it. |
+| S5 (`:174`, `:198`): exclusions refuse and reject, aliases included | **Verbatim** |
+| S8 steps 1 and 4 (`:210`, `:240`) | Re-baselined by strength, as S2 |
+| S8 steps 2–3: relevance is context only; facility country ≠ HQ; LISA evidence alone never qualifies | **Verbatim** |
+| New (a) | A preferred deviation never suppresses a purchase a mandatory dimension needs |
+| New (b) | Verdict text never says "rejected" for a preferred deviation |
+| New (c) | A duplicate from a prior walk is `duplicate`, never `ineligible` |
 
-**Implementation by extension:**
+### 14.2 Safeguards kept verbatim (must stay green throughout)
 
-- `leadPipeline/strategyAdvisorModel.ts` already lets the model pick one
-  *provider* strategy from `DISCOVERY_STRATEGIES` (`strategy.ts:52-71`), with
-  deterministic admission by `planStrategy`.
-- That becomes a **research plan**: a list of `{approach, provider strategy,
-  query shape, rationale, proposed share}`.
-- Each item is admitted by the same deterministic checks.
-- `USER_SELECTED_ONLY` strategies stay user-selected.
+- **Workspace isolation:** cross-workspace handoff, patch and assessment reads
+  are refused (CC14).
+- **Evidence integrity:**
+  - verdicts only lower;
+  - verbatim grounding;
+  - identity before reuse or purchase;
+  - provider claims never prove;
+  - investment and planned jobs are never size;
+  - facility country is never HQ.
+- **Spending:**
+  - plan-hash binding;
+  - caps;
+  - no purchase without an approved line;
+  - optional evidence separate;
+  - assessment budget separate.
+- **Mandatory constraints and exclusions:** always hard. A model output can't
+  change them.
+- **Fixture and synthetic isolation:** dry-run only.
 
-### 9.2 What code enforces (deterministic)
+### 14.3 Scenario suite (offline, then hosted where possible)
 
-1. **Provider capabilities.** An approach is rejected if no enabled provider
-   can express it. Examples: LeadOcean has no business-model or hiring filter;
-   Apify size bands are claims; LeadOcean v2 is not wired into execution and
-   needs separate authorization.
-2. **Mandatory criteria and exclusions** are applied to every approach. No
-   approach can drop or relax them.
-3. **Approved caps:**
-   - per approach and in total;
-   - records, USD and model USD;
-   - all covered by the plan hash (`multiProvider.ts`, `verifyPlanHash`).
-4. **Evidence reuse first.** Verification reads LISA held facts, then the
-   evidence cache, then stored verifications, before buying a record (current
-   order, kept).
-5. **No unlimited loops.** Every approach has a page and step bound from the
-   approved caps. A continuation needs a new approval.
+The revision 2 U1–U18 scenarios are kept, adjusted as follows:
 
-**Explicitly not in code:** fixed exception percentages, tolerance bands,
-mandatory search order, and "always relax one dimension".
-
-### 9.3 Budget allocation (Q-B3)
-
-- **The planner proposes shares with reasons.** For example: "60% core
-  discovery because your preferred range has strong recent hiring signals; 25%
-  signal-first in adjacent manufacturing; 15% re-assessing 12 held companies,
-  mostly cached".
-- **It may use free sizing information:** LeadOcean `/v1/companies/count`
-  (free, when enabled) and counts from discovery rows already bought.
-- **The card shows each approach** with its share, candidates, records,
-  estimated cost and cap. The user edits shares or removes approaches, then
-  approves.
-- **Code enforces the approved numbers**, and the plan hash binds them.
+- U1 is Northwind 10–200 preferred.
+- Assessment reuse (U10) is verified by `lead_model_calls` count = 0.
+- U-new-1: an optional evidence proposal appears unchecked; nothing is bought
+  unless it is selected and approved.
+- U-new-2: assessment budget exhausted mid-run → `not_assessed_budget` for the
+  remainder, and the card states it.
+- U-new-3: a legacy entry point with strength semantics active → `409
+  brain_semantics_unsupported`.
+- U-new-4: the recoverable view separates "filtered by rule", "excluded" and
+  "you rejected", with reasons.
 
 ---
 
-## 10. Consumers: one interpretation each
+## 15. Minimum viable scope, dependencies and ownership
 
-| Consumer (owner) | Under the contract |
+### 15.1 Phases
+
+**M0 — Foundations, no behaviour change**
+
+| Item | Owner |
 |---|---|
-| **Company Brain normalization and storage** (CB): `normalizeCompanyBrain.ts` ×2, `companyBrainCompiler.ts`, `brainContext.ts` | Read and default `strength`. A single `resolveStanding(brain)` produces standing criteria with provenance. `employee_policy` is derived from it (D1 removed). `pilot-chat/index.ts:410-416` uses the shared helper. |
-| **Chat Brain and RequestV1** (CB) | Optional `requirement.strength`. Proposed standing restrictions need confirmation (§5.3). Routing is unchanged. |
-| **Mission contract compilation** (CB): `missionCriteria.ts:1609-1640`, `missionContract/brain.ts` | `company_brain_policy` only for mandatory attributes. Provenance attached. Card labels "preferred" / "required (your rule: legal)". |
-| **Provider discovery** (ATLAS): `requirements.ts`, adapters, `strategy.ts` | Hard → filter and target → preference logic unchanged. Research-plan portfolio (§9). |
-| **Provider search window** (ATLAS): `icpDiscoveryConstraints.ts:259-283` | Intersects only with **mandatory** Brain size. A preferred Brain size informs the core approach's query, not every approach. |
-| **LISA monitoring plans** (LISA): `monitoringPlan.ts:268-280` | Per dimension `{value, strength, source}`. New plan stamp. Old plans frozen (§6). |
-| **LISA assessment** (LISA): `lisa/assessment.ts`, `pipeline.ts:166` | Writes the `verification` and `alignment` dimensions for the signal's company. A mismatch is only a **mandatory** criterion contradicted by a quoted company-scope fact. The opportunity level is never zeroed by a preferred deviation. The task-requested facility check stays mandatory. |
-| **LISA weekly summaries** (LISA): `lisa/weekly.ts:206` | Derived views (§7.2). Drops only non-actionable items, counted in "Not eligible / excluded" with reasons. No model call. |
-| **ATLAS handoffs** (ATLAS): `signalHandoff.ts` | Refuses only non-actionable companies. Carries the alignment dimension. Never starts paid work. |
-| **ATLAS verification** (ATLAS): `verifyExisting.ts` *(baseline)*, `sharedQualification.ts`, `candidateEligibility.ts` | Engine unchanged. Fewer hard criteria. Writes `verification`, `eligibility` and `alignment`. Triggers a commercial assessment within the run's model cap. |
-| **ATLAS ranking** (ATLAS): `leadPipeline/ranking.ts:42` | Deterministic ordering for *evidence completeness and recency* only. Commercial order comes from §8. Q-A3. |
-| **Opportunity reasoner** (ORION + CB): `gptOpportunityReasoner.ts`, `opportunityLabel.ts`, `opportunityReasoningRun.ts` | Evolves into the shared assessment (§8.1). The ceiling becomes factual alignment, not a commercial cap. |
-| **ORION workspace facts** (ORION): `orionWorkspaceFacts.ts:126` | Reports the dimensions. "NOT a prospect" only for non-actionable companies, with the failed rule and its basis. |
-| **ORION prompts and ranking** (ORION): `orionExecutiveContext.ts:250`, `orionEvidenceContext.ts` | Rule replaced by: "Mandatory rules and exclusions are already applied; never recommend against them. Preferred deviations are facts; judge whether they matter here." Reads stored assessments and requests missing ones within budget. |
-| **Radar scorer** (LISA/legacy): `icpSignalScorer.ts:161` | In-band size adds ranking points only and never rejects. Left as is, or reads preferred/mandatory in the cleanup phase. Q-A1 covers reachability. |
-| **Frontend** (CB, UI): `lisaRealView.ts:70`, `useLeadResults.ts`, `workbench/leadFilters.ts`, `LeadDetailDrawer.tsx`, Company Brain edit drawer | Dimension badges and derived groups. A recoverable "Not eligible / excluded" view. Assessment panel with citations and staleness. Strength toggles with restriction basis. One-time ambiguity card. Reconsider-plan action (§6). |
+| Migration **M-1** (`patch_pipeline_key`, `commercial_assessments`, optional `(workspace_id, domain)` uniqueness after a duplicate check) with a down migration | CB (with ATLAS review) |
+| `pipelineStore` + key registry + static check; lead-pipeline writers converted (`upsertAccount`, `persistVerification`) | ATLAS |
+| Contract types (strength, provenance), normalizers, `resolveStanding` (behind the guard) | CB |
+| Semantics guard in all legacy entry points | CB + ATLAS |
+| Cross-engine invariant test; concurrency suite CC1–CC14 | CB + ATLAS |
 
----
+**M1 — Preference semantics, zero provider and zero new model cost**
 
-## 11. Legacy consolidation: one definition of mandatory eligibility
-
-### 11.1 Every reachable lead-execution path
-
-| Path | Entry | Interpreter today | After transition |
-|---|---|---|---|
-| ATLAS lead-pipeline (`verify_plan`, `verify_run`, `strategy_plan`) | `src/lib/leadVerification.ts:141,149`, `src/lib/strategyDiscovery.ts:321` → `lead-pipeline` | criteria → `evaluateEligibility` | Same engine, standing criteria from `resolveStanding` |
-| Chat mission → orchestrate → **run-agent (edge)** | `pilot-chat/index.ts:1292` → `orchestrate/index.ts:1868-1879` → `run-agent` | v4: contract (`authority.ts:37`); v1: `compileEffectiveCompanyPolicy` (D10) → capability engine (`resolveBrainAuthority`, `leadCapabilityEngine.ts:2735, 9455`), search window (D11), compound fallback (`compoundSourcingPipeline.ts:538`) | All consume **one projection** of the shared criteria (§11.2) |
-| Chat mission → orchestrate → **V2 worker** | `enqueue-lead-mission` → `worker/leadMissionRunner.ts` (runs run-agent's handler in-process) | Same as run-agent | Same as run-agent |
-| Continue sourcing | `src/lib/qualifiedLead/continueSourcing.ts` → `run-agent` (resume) | Same as run-agent, with the task's stored state | Frozen-as-data criteria (§11.3) |
-| Approve-and-continue / continue-workflow | `approve-and-continue/index.ts:129`, `continue-workflow/index.ts:294` → `run-agent` | Same as run-agent | Same |
-| Broad-job fallback (`company_first_v1`) | `run-agent/index.ts:6740` → `executeRunAgentCompanyFirstSourcing` → `companyFirstQuotaController:701` → `runAgentCompoundExecution:156` → `compoundSourcingPipeline:538` | `evaluateCompanyBrainEvidence` on D10's constraints | Receives the projection. Retirement is Q-A1. |
-| LISA → ATLAS handoff | `collab/signalToAtlas.ts`, `leadPipeline/service.ts`, `specialistTurns.ts` → `signalHandoff.ts` | LISA's own fit model | Reads the assessment dimensions |
-| Dead code | `companyIcpFilter.filterByIcp`, `icpConstraintsFromIntent`, `icpTopRejectReasons` | none (no callers outside tests) | Deleted |
-
-### 11.2 One projection, one engine
-
-- **The only definition of mandatory** is `resolveStanding(brain)` plus the
-  request's criteria (§5), evaluated by `candidateEligibility.evaluateEligibility`.
-- **D10 stops interpreting.** `compileEffectiveCompanyPolicy` becomes a
-  *projection*. From the shared criteria it emits `CompanyBrainHardConstraints`
-  containing only mandatory and exclusion criteria, with
-  `hard_constraints` = the mandatory dimensions. Preferred values go only into
-  the ranking-only fields that `run-agent:4527-4530` already supplies,
-  extended. The output shape is unchanged, so the readers follow without a
-  rewrite:
-  - `run-agent:3640, 3689, 4508-4525`
-  - `resolveBrainAuthority`
-  - `icpDiscoveryConstraints`
-  - `leadExecutionPlan`
-  - `companyFirstQuotaController`
-  - `compoundSourcingPipeline`
-- **`evaluateCompanyBrainEvidence`** (fallback only) evaluates the projection.
-  It applies the same mandatory set, so it cannot disagree. A cross-engine test
-  pins this.
-- **Invariant test.** The same Brain and request go through
-  `missionCriteria`, `missionContract/brain`, the D10 projection,
-  `icpDiscoveryConstraints`, LISA `targetFor`/`assess`, the ORION context
-  builder and the handoff. The test asserts an identical mandatory, preferred
-  and excluded classification for every dimension. A static check fails CI if
-  a new module imports `companyBrain*` size or industry fields and decides
-  rejection outside the listed readers.
-
-### 11.3 Legacy semantics are frozen as data, not kept as code
-
-To avoid two live definitions, old artifacts **do not keep the old compiler
-running**:
-
-- **On the first touch** of an unstamped approved mission (resume, continue,
-  approve-and-continue), its effective criteria are computed once. The old
-  projection is used for that one computation only, as a pure *translator*.
-  The result is written into the stored mission as frozen criteria with
-  `strength_basis: "approved_artifact"`. From then on, the shared engine
-  evaluates those stored criteria. `criteriaOf` and `criteriaFrozenAtCompile`
-  already prefer stored criteria.
-- **The translator never decides eligibility.** It is deleted once no
-  unstamped active artifact remains. A one-off read-only query, run with
-  approval on Brain TEST, would count them.
-- **An eager backfill is an alternative.** It would freeze every unstamped
-  approved artifact up front, but it is a data migration and needs separate
-  approval. The lazy path above needs none.
-
----
-
-## 12. Component changes (implementation phase; none made now)
-
-| # | Component | Change | Owner |
-|---|---|---|---|
-| C1 | `normalizeCompanyBrain.ts` ×2 | `strength` read and default. Parity tests. | CB |
-| C2 | `brainContext.ts`, `pilot-chat/index.ts:410-416` | `resolveStanding`. `employee_policy` derived from it. | CB |
-| C3 | `missionCriteria.ts`, `missionContract/brain.ts`, `contract.ts` | Strength- and provenance-aware compilation. Card labels. | CB |
-| C4 | `requestV1.ts`, `requestV1Parser.ts`, `chatBrain.ts`, pilot-chat | `requirement.strength`. Proposed standing restrictions need confirmation. | CB |
-| C5 | `monitoringPlan.ts`, `monitoringInstructions.ts` | Per-dimension strength. New stamp. Recreate-plan action. | LISA + CB |
-| C6 | `lisa/assessment.ts`, `lisa/pipeline.ts` | Mandatory-only mismatch. Writes verification and alignment. | LISA |
-| C7 | `lisa/weekly.ts` | Derived views. | LISA |
-| C8 | `signalHandoff.ts` | Actionability-based refusal. Carries alignment. | ATLAS |
-| C9 | `verifyExisting.ts`, `sharedQualification.ts`, `persistRows.ts` | Write the five-dimension record to the account JSON. | ATLAS |
-| C10 | `gptOpportunityReasoner.ts`, `opportunityLabel.ts`, `opportunityReasoningRun.ts` → `_shared/commercial/` | Shared assessment (§8): contracts, validation, lifecycle, single-flight. Router stage `commercial_assessment`. | CB (schema), ORION (prompt), ATLAS (packet) |
-| C11 | `orionExecutiveContext.ts`, `orionWorkspaceFacts.ts`, `orionEvidenceContext.ts` | Rule replaced. Dimensions shown. Assessments read and requested. | ORION |
-| C12 | `companyBrainEffectivePolicy.ts`, `run-agent/index.ts` | Projection (§11.2). Freeze-as-data translator (§11.3). | ATLAS + CB |
-| C13 | `companyIcpFilter.ts` | Delete dead exports and their tests. | ATLAS |
-| C14 | `strategyAdvisorModel.ts`, `strategy.ts`, `multiProvider.ts` | Research-plan portfolio, per-approach caps and shares. | ATLAS |
-| C15 | Frontend files in §10 | Badges, views, assessment panel, strength UI, ambiguity card, reconsider action. | CB (UI) |
-| C16 | Tests | Cross-engine invariant and static check (§11.2). | CB |
-
----
-
-## 13. Minimum viable implementation, dependencies and model cost
-
-### 13.1 MVP scope
-
-**The goal:** on Brain TEST, Northwind's 10–200 preference no longer erases
-opportunities anywhere, every path agrees on what is mandatory, and the shared
-assessment explains strategic exceptions.
-
-| In MVP | Components |
+| Item | Owner |
 |---|---|
-| Contract and Brain strength, Northwind declaration, ambiguity card | C1, C2, C3, C15 (strength toggle and card only) |
-| One definition of mandatory across all reachable paths | C12 (projection + translator), C16 |
-| Opportunities preserved (zero provider cost) | C6, C7, C8, C11 (prompt and facts) |
-| Dimension record and a minimal UI | C9, C15 (badges, "Outside preferred profile" group, "Not eligible / excluded" view) |
-| Shared commercial assessment on two triggers: after a verification run, and ORION on demand for displayed leads | C10 |
-| Reconsider for monitoring plans only | C5 |
+| Strength UI, ambiguity card, **Northwind declaration** | CB |
+| Compile changes (D1, D2) behind `AGENTORY_BRAIN_STRENGTH_WORKSPACES` | CB |
+| LISA assess, weekly and plans (D4–D6, D14 for LISA); plan reconsider | LISA |
+| Handoff (D7) | ATLAS |
+| Discovery persist fixes (D11, D12, D13); alignment from held evidence | ATLAS |
+| `user_decision` separation; recoverable view | CB (UI) + ATLAS |
+| ORION prompt and facts (D8, D9) | ORION |
+| dfc8e463 re-baseline | ATLAS |
 
-**Deferred to phase 2:**
+**M2 — Commercial assessment, coordinated ranking, optional evidence**
 
-- Request-level `strength` (C4); the existing hedge handling covers the MVP.
-- Research-plan portfolio (C14). The MVP keeps today's strategy selection, and
-  preferred size simply stops being a hard filter outside the core query.
-- Dead-code deletion (C13).
-- Reconsider for missions and discovery plans.
+| Item | Owner |
+|---|---|
+| `_shared/commercial/` (§8), router stage, budget lines and reservations, triggers (after verification, ORION on demand, manual) | CB (schema/budget), ORION (prompt), ATLAS (packet) |
+| Ranking change and `fit_score` versioning with frontend consumers (§11) | ATLAS + CB (UI) |
+| Optional-evidence proposals on the verify card (§9) | ATLAS + CB (UI) |
 
-**Out of scope until separately approved:** LeadOcean execution, Apify
-purchases, migrations (none needed), production.
+**Phase 3:** portfolio planner, RequestV1 strength, exclusion unification, dead
+code, radar retirement, reconsider for discovery plans.
 
-### 13.2 Dependencies
+**Production:** §12.2.
 
-1. **e5853e8e deployed and accepted first.** The MVP edits the same
-   pilot-chat and lisa-monitor code and must start from the accepted revision.
-   This deployment is tracked separately.
-2. **ATLAS baseline integrated.** 058f7cfa and dfc8e463 go into the
-   integration branch, and dfc8e463's size expectations are re-baselined
-   (Q-A4).
-3. **ORION agreement** on owning the assessment prompt (Q-O1), and on the
-   schema (Q-O2).
-4. **Functions affected (expected):**
-   - pilot-chat, lisa-monitor, lead-pipeline;
-   - run-agent;
-   - enqueue-lead-mission / worker, if any workspace is on the V2 allowlist;
-   - workforce-dashboard and daily-brief, if their bundles include changed
-     files.
+**MVP = M0 + M1 + M2.**
 
-   A bundle diff decides the exact list before deployment, as for e5853e8e.
-5. **No migrations or secrets.** One new router stage entry, which is code
-   only.
-6. **Optional and not blocking:** confirmation that the memory tables
-   (`supabase/migrations-held/20261110120000…`) are live on Brain TEST, so user
-   decisions can move to memory items later.
+### 15.2 Dependencies
 
-### 13.3 Estimated model cost
+| # | Dependency | Blocks |
+|---|---|---|
+| 1 | e5853e8e deployed and accepted on Brain TEST (separate approval in progress) | M1 (same pilot-chat and lisa-monitor code) |
+| 2 | 058f7cfa + dfc8e463 integrated into the integration branch | M1 (verify planner, tests) |
+| 3 | **Owner approval of migration M-1** (applied to Brain TEST only) | M0 |
+| 4 | Read-only Brain TEST checks before M-1: applied schema (`supabase_migrations.schema_migrations` is untracked, so inspect `accounts` columns, indexes and the trigger) and duplicate `(workspace_id, domain)` accounts | M-1 content |
+| 5 | Secret `AGENTORY_BRAIN_STRENGTH_WORKSPACES` = Northwind (approval at rollout) | M1 activation |
+| 6 | ORION answers Q-O1–Q-O3 | M2 prompt and triggers |
+| 7 | Owner-set monthly assessment ceiling for Northwind | M2 |
+| 8 | Paid model calls for hosted M2 acceptance (separate approval) | M2 hosted gate |
+| 9 | (Optional) Apify connection for Northwind; paid, user action | Apify-backed acceptance only |
+
+### 15.3 Ownership summary
+
+| Area | Owner |
+|---|---|
+| Criteria contract, Brain strength, `resolveStanding`, storage and budget design, migration M-1, guard, invariants, frontend | Company Brain |
+| `pipelineStore` adoption in ATLAS writers, verification, discovery persistence, handoff, evidence packet, ranking, admission rules, optional-evidence planning | ATLAS |
+| Commercial assessment prompt, ORION facts and prompt, ORION trigger policy | ORION |
+| Assessment and plan changes, weekly views, LISA exclusions | LISA development |
+
+---
+
+## 16. Acceptance gates (each must pass before the next phase; first-attempt results recorded, retries never counted as passes)
+
+**G0 — Offline, on the integration branch, for every phase**
+
+- Full regression green:
+  - edge suite;
+  - frontend Deno and node suites;
+  - infra and deploy-safety;
+  - `deno check` on every changed function;
+  - ESLint ratchet with no new findings.
+- Phase-specific suites:
+  - **M0:** CC1–CC14 against a local Postgres with M-1 applied and rolled back
+    cleanly; the static writer check; the guard tests; the cross-engine
+    invariant.
+  - **M1:** dfc8e463 as §14.1; U1–U9, U12–U17; the safeguard suite (§14.2).
+  - **M2:** U10, U11, U18, U-new-1, U-new-2; the budget tests (reservation,
+    partial completion, failure, reuse at $0); ranking-version tests.
+- Bundle diff identifies exactly the functions to deploy.
+
+**G1 — Brain TEST after M0 (no behaviour change)**
+
+1. M-1 applied with owner approval. Verified by read-only SQL: the function
+   exists, grants are service-role only, the table and RLS are present.
+2. The six LISA planning prompts and ORION S1, S2, S12 behave exactly as
+   before (same routes, plans and answers class).
+3. A verify **plan** (no run) for Northwind gives the same leads, steps and
+   caps as before.
+4. Every Northwind account still has its 13 existing keys, and no key has been
+   lost after a dry-run discovery persist.
+
+**G2 — Brain TEST after M1 (strength active for Northwind only)**
+
+1. The Brain shows size 10–200 **preferred** (owner-declared). Other
+   workspaces are unchanged.
+2. In LISA fixture mode (no provider cost), an out-of-range fixture signal
+   appears as "Outside preferred profile" with the fact cited. Not
+   `not_a_prospect`.
+3. The handoff for that signal succeeds with the deviation carried, and starts
+   no plan.
+4. A mandatory exclusion fixture is still refused, with the reason.
+5. ORION's answer about that signal doesn't call it "not a priority" because of
+   size.
+6. A verify plan shows no size purchase, and states "preferred size used to
+   focus the search".
+7. The recoverable view separates rule-filtered, excluded and user-rejected
+   companies.
+8. S1, S2 and S12 make no external research or paid calls.
+9. `lead_model_calls` shows no `commercial_assessment` rows (M2 not active).
+
+**G3 — Brain TEST after M2 (requires approval of paid model calls)**
+
+1. A verify run with an approved `assessmentModelUsd` assesses only actionable
+   accounts, within the line.
+2. An ORION question about an already-assessed account makes **0** new
+   assessment calls.
+3. An exhausted line → `not_assessed_budget` is stated.
+4. Optional-evidence proposals appear unchecked, and nothing is bought unless
+   approved.
+5. `fit_score` is labelled "Evidence completeness" for new rows, and
+   commercial order comes from assessments.
+
+**Production gate:** not defined in this document. It requires §12.2 first.
+
+---
+
+## 17. Rollback
+
+| Phase | Rollback | Data |
+|---|---|---|
+| M0 code | Redeploy each function's previously deployed ref (`brain-test deploy-fn --ref <sha> --confirm jekgwafobrzamoupehnn <fn>`) | `pipelineStore` writes the same keys as before, so old code reads them unchanged |
+| M-1 | Down migration: drop `commercial_assessments` (advisory data only), drop `patch_pipeline_key`, drop the optional unique index. **Only after** code is rolled back to versions that don't call them. | The `_v` key versions inside `agentory_pipeline` are ignored by old code. They can stay or be stripped in one statement. |
+| M1 | Remove Northwind from `AGENTORY_BRAIN_STRENGTH_WORKSPACES` (instant, no deploy). A code rollback, if needed. | The owner's strength declarations stay in the profile, ignored. Plans approved under the new stamp keep their stored criteria. |
+| M2 | Disable the `commercial_assessment` stage (router) or set the assessment lines to $0. Revert the ranking version with the frontend. | Assessments remain as advisory rows. `fit_score` rows carry their version label. |
+
+---
+
+## 18. Model cost (estimates; measured in G3 through `lead_model_calls`)
 
 Prices come from `_shared/modelCostModel.ts`, in USD per 1M tokens:
 
-| Model | Input | Cached input | Output |
+| Model | Input | Cached | Output |
 |---|---|---|---|
-| `gpt-5.6-luna` | 0.20 | 0.02 | 1.20 |
-| `gpt-5.6-terra` | 2.00 | 0.20 | 12.00 |
+| luna | 0.20 | 0.02 | 1.20 |
+| terra | 2.00 | 0.20 | 12.00 |
 
-**Assumptions** (to be measured in the pilot via `lead_model_calls`):
+Assumptions: about 2.5k cached system tokens, about 2.5k packet tokens and
+about 0.7k output tokens per account.
 
-- about 2.5k tokens of stable system prompt, cached after the first call;
-- about 2.5k tokens of per-company packet;
-- about 0.7k tokens of output;
-- batched up to 10 companies per call, as the reasoner does now.
-
-| Activity | Calls or companies | Terra (est.) | Luna (est.) |
-|---|---|---|---|
-| One commercial assessment | 1 company | ≈ $0.014 | ≈ $0.0014 |
-| After a verification run of 25 eligible or pending companies | 25 | ≈ $0.35 | ≈ $0.04 |
-| ORION answer showing 10 leads, none assessed yet | 10 | ≈ $0.14 | ≈ $0.014 |
-| Same ORION answer, context unchanged | 0 (reused) | $0 | $0 |
-| LISA signal promotion | 1 | ≈ $0.014 | ≈ $0.0014 |
-| Research-plan proposal (phase 2) | 1 call (~6k in, ~1.2k out) | ≈ $0.03 | ≈ $0.003 |
-| Monitoring scan / weekly summary | 0 | $0 | $0 |
-
-**Illustrative Northwind pilot month:** 4 verification runs × 25, plus 40
-ORION-triggered assessments, plus 20 promotions, is about 160 assessments.
-That is about **$2.3 on terra** or **$0.25 on luna**, plus phase-2 planning
-calls of about $0.25. Reuse by context hash lowers this as the workspace
-stabilizes.
-
-All model spend stays inside existing per-run model caps and is recorded per
-call. Choosing a model tier for `commercial_assessment` should be a measured
-pilot decision (quality vs cost on the same packets), separately approved.
-
----
-
-## 14. Revised acceptance scenarios
-
-| ID | Scenario | Expected |
+| Activity | Terra | Luna |
 |---|---|---|
-| U1 | Northwind, size **preferred** (10–200). LISA finds a verified $500M plant expansion at a 1,200-employee company. | Alignment: size deviation (fact cited). Eligibility: eligible. Signal visible in "Outside preferred profile". Handoff allowed. No provider call. A commercial assessment only on a trigger. |
-| U2 | Same company, size **mandatory** (declared, restriction_basis recorded) | Once a company-scope headcount is proven: ineligible, not actionable, in the recoverable "Not eligible" view with evidence. No assessment, no recommendation, no paid enrichment offered. |
-| U3 | Another workspace with an enforced size and no recorded approval | Ambiguous: enforcement continues and the one-time card is shown. After "preferred", behaves as U1. |
-| U4 | Request "find 10 SaaS companies **with 50–200 employees**" | Request size mandatory for that mission. Brain size not applied, conflict reported. |
-| U5 | Request "**prefer** 50–200, include strong ones outside" | Target size. The planner may propose an exception approach. The card shows it with its share. |
-| U6 | Explicit exclusion "no staffing agencies"; strong signal at a staffing firm | Not actionable, excluded. Evidence kept in the recoverable view. Never assessed. |
-| U7 | Unknown headcount, strong signal | Pending (if size is mandatory) or `alignment: unknown` (if preferred). Visible. "Verify" offered as a costed proposal. Nothing runs. |
-| U8 | One company: partial alignment + missing evidence + strong commercial view | All three dimensions visible together. Appears in "Recommended", "Outside preferred profile" and "Needs evidence". |
-| U9 | Model cites a missing evidence id, invents a number, or marks a strategic exception with no deviation | Reason dropped; exception flag rejected; assessment `failed` if nothing remains. |
-| U10 | ATLAS assessed a company. ORION is asked about it with an unchanged context. | ORION reuses the stored assessment: **0 model calls**. |
-| U11 | A new LISA signal arrives for an assessed company | Assessment marked `stale` (new signal fingerprint). No automatic call. The next trigger recomputes. History records "new_signal". |
-| U12 | User rejects an exception | Not actionable for that company only. Not generalized. No model call. |
-| U13 | Reconsider an old active monitoring plan | A new draft with a diff (size required → preferred). New approval and new caps. The old plan is unchanged until the person acts. |
-| U14 | Resume an unstamped run-agent task | Its effective criteria are frozen into the task once. The shared engine evaluates them. The result matches the pre-change behaviour. |
-| U15 | Cross-engine invariant | Identical classification across every interpreter. The static check passes. |
-| U16 | ORION S1, S2, S12 | No external research or paid call (as in e5853e8e). S2 may mention preferred deviations as facts. |
-| U17 | ATLAS dfc8e463 S2 ("large enterprise") | Rejected before purchase only if size is mandatory. S4, S5, S8 and the unverified-event gate unchanged. |
-| U18 | Planner proposes a portfolio; the user removes the exception approach and lowers the total cap | Only the approved approaches run, within the approved caps. The plan hash binds them. |
+| One assessment | ≈ $0.014 | ≈ $0.0014 |
+| Verify run, 25 actionable accounts | ≈ $0.35 | ≈ $0.04 |
+| Reused assessment | $0 | $0 |
+| Northwind pilot month (~160 assessments) | ≈ $2.3 | ≈ $0.25 |
+
+- **Suggested pilot ceiling:** $5 per month, set by the owner.
+- **M0 and M1 add no model calls.**
+- **Optional evidence purchases are provider spend, not model spend.** On TEST
+  they are LeadOcean records, priced per record and approved per line.
 
 ---
 
-## 15. Sequencing and rollback
+## 19. Open items
 
-| Phase | Content | Rollback |
-|---|---|---|
-| P0 | C1, C3 types, C16 tests. No behaviour change. | Redeploy the previous ref. No data written. |
-| P1 (MVP-a) | C2, C3, C12, C6, C7, C8, C11, C15 strength UI and card, Northwind declaration | Redeploy previous refs. The Northwind declaration stays in profile JSON and is ignored by old code. Frozen-as-data criteria stay valid for old code. |
-| P2 (MVP-b) | C9, C10 (assessment) on two triggers, C15 badges and views, C5 reconsider for plans | Disable the `commercial_assessment` stage. Dimensions fall back to verification, eligibility and alignment. Stored assessments are advisory JSON. |
-| P3 | C4, C14 portfolio, C13 cleanup, reconsider for missions and discovery plans | Removing approaches from the plan needs no deploy. Code rollback restores single-strategy selection. |
-
-Each phase:
-
-1. merges into an integration branch, then
-2. deploys to **Brain TEST only** (`jekgwafobrzamoupehnn`), with each function
-   rolled back to its previously deployed ref (`brain-test deploy-fn --ref <sha>
-   --confirm jekgwafobrzamoupehnn <fn>`), then
-3. passes hosted acceptance before the next phase.
-
-Production is not part of this programme without its own approval.
+1. **The ORION review (Q-O1–Q-O3) is pending.** On receipt, revision 4 will
+   update:
+   - §8 (prompt ownership and output schema);
+   - §8.4 (ORION trigger and ceiling);
+   - §15–§16 (owners and the G3 criteria).
+2. **Owner approvals needed before implementation:**
+   - implementation itself (M0);
+   - migration M-1 on Brain TEST;
+   - the read-only Brain TEST schema checks (§15.2 #4);
+   - later, the secret for M1;
+   - paid model calls for G3;
+   - the read-only production check (§12.2).
+3. **Out of scope:** production changes, Apify purchases, and LeadOcean v2.
 
 ---
 
-## 16. Questions for cross-session review (to be forwarded)
-
-**ATLAS**
-
-- **Q-A1.** Is the `company_first_v1` broad-job fallback still exercised on
-  Brain TEST, and is the radar scorer still reachable? Can either be retired
-  instead of consolidated?
-- **Q-A2.** For the research-plan portfolio (§9): which approaches can each
-  enabled provider express today? Which provider limitations must the
-  deterministic admission check encode?
-- **Q-A3.** Can `leadPipeline/ranking.ts` `DEFAULT_WEIGHTS` be reduced to
-  evidence-completeness and recency factors, leaving commercial ordering to
-  the shared assessment?
-- **Q-A4.** Which dfc8e463 expectations should be kept verbatim, and which
-  re-baselined (see U17)?
-- **Q-A5.** Please publish `AGENTORY_FILTERING_ARCHITECTURE_FULL_AUDIT.md` and
-  `AGENTORY_CURRENT_FILTERING_ARCHITECTURE_VERIFICATION.md` to
-  `claude/unified-commercial-intelligence-architecture`.
-
-**ORION**
-
-- **Q-O1.** Will ORION own the `commercial_assessment` prompt inside the
-  shared module that evolves `gptOpportunityReasoner.ts`, rather than a
-  separate ORION evaluator?
-- **Q-O2.** Is the §8.3 output schema sufficient for executive answers? What
-  is missing (timing, deal size, competitive context)?
-- **Q-O3.** Should ORION trigger assessments on demand for the leads it
-  displays, within a per-turn model ceiling, or only read stored ones?
-
----
-
-## 17. Status
+## 20. Status
 
 | | Items |
 |---|---|
-| **Implemented and deployed (Brain TEST, as recorded)** | D1–D9, D13; contract-mode preferences; hedged sizes; exclusions; approval caps; reasoner (run-agent). pilot-chat at a0307abc, others at 550d2e32. Not re-verified from this session. |
+| **Implemented and deployed (Brain TEST, per [VR §3b])** | D1–D16 as described. pilot-chat at a0307abc; lead-pipeline, lisa-monitor, daily-brief and workforce-dashboard at 550d2e32. |
 | **Implemented, not deployed** | e5853e8e, 058f7cfa, dfc8e463 |
-| **Decided by the owner** | Q-B1 (incl. Northwind 10–200 preferred), Q-B2, Q-B3 |
-| **Planned (this document)** | §5–§15. Nothing implemented. |
-| **Pending** | ATLAS and ORION answers (§16); the audit documents |
-| **Unverified** | Hosted secrets (`AGENTORY_MISSION_CONTRACT*`, ORION flags, delegation, V2 worker allowlist). Whether the memory and evidence-cache tables are live on Brain TEST. Hosted frequency of D10/D11/E paths. |
+| **Decided** | Q-B1 (incl. Northwind), Q-B2, Q-B3, R3-1 … R3-7 |
+| **Designed here, not implemented** | §4–§18 |
+| **Pending** | ORION review. Owner approvals in §19. |
+| **Unverified** | Brain TEST applied schema (migrations untracked). Production reachability of legacy paths. Provider behaviour for unknown-size companies under a range filter. |
