@@ -80,6 +80,8 @@ case "$mode" in
     pgd="$(pg_dump --version | grep -oE '[0-9]+' | head -1)"; srv="$(q "show server_version" | grep -oE '^[0-9]+')"
     [ "$pgd" = "$srv" ] || refuse "pg_dump major version $pgd does not match the server ($srv); nothing was changed"
     backup="${M1_BACKUP_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/brain-test-m1-backup.XXXXXX")}"; mkdir -p "$backup"; chmod 700 "$backup"
+    [ -z "$(ls -A "$backup")" ] || refuse "backup directory $backup is not empty; use a new one (nothing was changed)"
+    : > "$backup/counts-before.txt"
     pg_dump -w "$TEST_DB_URL" --schema-only --schema=public --no-owner -f "$backup/public-schema.sql"
     pg_dump -w "$TEST_DB_URL" --data-only --no-owner -t public.accounts -t public.lead_candidates -f "$backup/accounts-leads.sql"
     for t in accounts lead_candidates; do
@@ -92,7 +94,7 @@ case "$mode" in
     psql -w "$TEST_DB_URL" -X -q --single-transaction -v ON_ERROR_STOP=1 -f "$held/$MIG.sql" || refuse "the migration failed and was rolled back by its transaction; nothing changed"
     q "notify pgrst, 'reload schema'" >/dev/null
     for t in accounts lead_candidates; do
-      [ "$t=$(q "select count(*) from public.$t")" = "$(grep "^$t=" "$backup/counts-before.txt")" ] || refuse "$t row count changed during the migration"
+      [ "$t=$(q "select count(*) from public.$t")" = "$(grep -m1 "^$t=" "$backup/counts-before.txt")" ] || refuse "$t row count changed during the migration (M-1 is applied; review, then --rollback)"
     done
     check m1-postapply.sql
     echo "ok: M-1 applied and verified. lead-pipeline deploy and the flag are separate approvals." ;;
