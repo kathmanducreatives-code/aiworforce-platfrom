@@ -216,7 +216,7 @@ export default function Workflows() {
         {/* Hero */}
         <header className="flex flex-col gap-5 mb-8">
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 self-start text-[11.5px] font-mono font-semibold uppercase tracking-[0.16em] text-emerald-300 border border-emerald-500/25 bg-emerald-500/[0.06] rounded-full px-3 py-1.5">
+            <div className="inline-flex items-center gap-2 self-start text-[11.5px] font-mono font-semibold uppercase tracking-[0.16em] text-[var(--ag-fg)] border border-white/10 bg-white/[0.04] rounded-full px-3 py-1.5">
               <WorkflowIcon className="w-3.5 h-3.5" /> Workflow Center
             </div>
             <AskPilotAboutPage />
@@ -362,7 +362,7 @@ export default function Workflows() {
                         onSelect={() => setSelected(w)}
                       />
                       {reason && (
-                        <p className="text-[11.5px] text-emerald-300/80 px-1">{reason}</p>
+                        <p className="text-[11.5px] text-[var(--ag-fg)] px-1">{reason}</p>
                       )}
                     </div>
                   ))}
@@ -404,7 +404,7 @@ export default function Workflows() {
                 <p className="text-[13.5px] text-neutral-400 mt-1">Try a different search or clear filters to see everything.</p>
                 <button
                   onClick={clearFilters}
-                  className="mt-4 inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12.5px] bg-white/[0.04] border border-white/[0.10] text-foreground hover:border-emerald-500/30 hover:text-emerald-300 transition-colors"
+                  className="mt-4 inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12.5px] bg-white/[0.04] border border-white/[0.10] text-foreground hover:border-white/20 hover:text-[var(--ag-fg)] transition-colors"
                 >
                   <X className="w-3.5 h-3.5" /> Clear filters
                 </button>

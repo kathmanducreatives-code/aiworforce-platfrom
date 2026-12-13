@@ -92,7 +92,7 @@ export function BulkActionBar({
     <div className="sticky bottom-3 z-20 mt-3 rounded-2xl border border-primary/30 bg-[rgba(6,20,15,0.85)] backdrop-blur-2xl px-4 py-2.5 shadow-[0_20px_60px_-15px_rgba(16,185,129,0.5)]">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <div className="flex items-center gap-2 pr-2 border-r border-white/[0.06]">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse" />
+          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="text-[11px] uppercase tracking-[0.14em] text-primary/90 font-medium">Atlas</span>
         </div>
         <span className="font-semibold text-foreground">{selectedRows.length} selected</span>

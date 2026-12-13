@@ -184,7 +184,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
             </p>
           </div>
 
-          <div className="flex items-start gap-2 p-3 rounded-lg border border-emerald-500/15 bg-emerald-500/[0.03] text-[11.5px] text-emerald-200/90">
+          <div className="flex items-start gap-2 p-3 rounded-lg border border-white/10 bg-white/[0.04] text-[11.5px] text-[var(--ag-fg)]">
             <ShieldCheck className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-400" />
             <span>{workflow.safety}</span>
           </div>
@@ -198,7 +198,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
             className={cn(
               'inline-flex items-center gap-1.5 px-3.5 h-9 rounded-md text-[12.5px] font-medium transition-all',
               canRun && requiredOk && !running
-                ? 'bg-emerald-500/90 text-black hover:bg-emerald-400 shadow-[0_0_16px_-4px_rgba(16,185,129,0.6)]'
+                ? 'bg-white/[0.06] text-black hover:bg-emerald-400 '
                 : 'bg-white/[0.04] text-[var(--ag-fg-3)] cursor-not-allowed',
             )}
           >

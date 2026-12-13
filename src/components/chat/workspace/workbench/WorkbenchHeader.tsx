@@ -9,8 +9,8 @@ const STATUS_TONE: Record<string, string> = {
   pending: 'bg-white/[0.04] text-[var(--ag-fg-3)] border-white/[0.08]',
   running: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
   queued: 'bg-white/[0.04] text-[var(--ag-fg-3)] border-white/[0.08]',
-  complete: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
-  succeeded: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+  complete: 'bg-white/[0.04] text-emerald-300 border-white/10',
+  succeeded: 'bg-white/[0.04] text-emerald-300 border-white/10',
   failed: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
   unavailable: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
   awaiting_approval: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
@@ -100,7 +100,7 @@ export default function WorkbenchHeader({
             {provider}
           </span>
         )}
-        <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200">
+        <span className="text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">
           {workflowLabel}
         </span>
         <span className={`text-[10.5px] px-2 h-5 inline-flex items-center rounded-md border capitalize ${STATUS_TONE[status] ?? STATUS_TONE.pending}`}>

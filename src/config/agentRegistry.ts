@@ -351,7 +351,7 @@ export const PUBLIC_AGENT_LIST: readonly PublicAgentProfile[] = PUBLIC_AGENT_ORD
   .filter((p) => p.publiclyVisible);
 
 export const accentTailwind: Record<AgentAccent, { text: string; ring: string; dot: string; bg: string; border: string }> = {
-  emerald: { text: 'text-emerald-400', ring: 'ring-emerald-500/60', dot: 'bg-emerald-500', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30' },
+  emerald: { text: 'text-emerald-400', ring: 'ring-white/10', dot: 'bg-emerald-500', bg: 'bg-white/[0.04]', border: 'border-white/10' },
   blue:    { text: 'text-blue-400',    ring: 'ring-blue-500/60',    dot: 'bg-blue-500',    bg: 'bg-blue-500/10',    border: 'border-blue-500/30' },
   amber:   { text: 'text-amber-400',   ring: 'ring-amber-500/60',   dot: 'bg-amber-500',   bg: 'bg-amber-500/10',   border: 'border-amber-500/30' },
   purple:  { text: 'text-purple-400',  ring: 'ring-purple-500/60',  dot: 'bg-purple-500',  bg: 'bg-purple-500/10',  border: 'border-purple-500/30' },

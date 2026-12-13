@@ -34,8 +34,8 @@ export const DEPT_THEME: Record<Exclude<AgentDept, 'operations'>, DeptTheme> = {
     icon: Megaphone,
     workflow: ['Leads Found', 'Qualified', 'Outreach Sent', 'Replied'],
     accentText: 'text-emerald-300',
-    accentBg: 'bg-emerald-500/10',
-    accentBorder: 'border-emerald-500/30',
+    accentBg: 'bg-white/[0.04]',
+    accentBorder: 'border-white/10',
   },
   intelligence: {
     key: 'intelligence',
@@ -45,8 +45,8 @@ export const DEPT_THEME: Record<Exclude<AgentDept, 'operations'>, DeptTheme> = {
     icon: Eye,
     workflow: ['Monitoring', 'Analysing', 'Report Ready', 'Delivered'],
     accentText: 'text-teal-300',
-    accentBg: 'bg-teal-500/10',
-    accentBorder: 'border-teal-500/30',
+    accentBg: 'bg-white/[0.04]',
+    accentBorder: 'border-white/10',
   },
   content: {
     key: 'content',

@@ -73,7 +73,7 @@ export const SmartScoringForm = ({ value, onChange }: SmartScoringFormProps) => 
 
                 {/* Total Weight Indicator */}
                 <div className={`p - 4 rounded - lg border transition - colors ${isValid
-                        ? 'bg-green-500/10 border-green-500/20'
+                        ? 'bg-white/[0.04] border-white/10'
                         : 'bg-yellow-500/10 border-yellow-500/20'
                     } `}>
                     <div className="flex items-center justify-between">

@@ -25,7 +25,7 @@ export default function PreviewDiagnostics() {
       {!open ? (
         <button
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-md bg-black/70 text-emerald-300 border border-emerald-500/30 backdrop-blur hover:bg-black/90"
+          className="inline-flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-md bg-black/70 text-[var(--ag-fg)] border border-white/10 backdrop-blur hover:bg-black/90"
           title="Preview diagnostics (dev only)"
         >
           <Bug className="h-3 w-3" /> dev

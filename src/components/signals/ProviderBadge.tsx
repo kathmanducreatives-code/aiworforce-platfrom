@@ -18,7 +18,7 @@ export function classifyProviderState(opts: {
 }
 
 const STYLES: Record<ProviderState, { label: string; className: string; icon: any }> = {
-  ready:         { label: "Ready",         className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300", icon: CheckCircle2 },
+  ready:         { label: "Ready",         className: "border-white/10 bg-white/[0.04] text-emerald-300", icon: CheckCircle2 },
   setup_needed:  { label: "Setup needed",  className: "border-amber-500/30 bg-amber-500/10 text-amber-300",       icon: AlertCircle },
   billing_issue: { label: "Billing issue", className: "border-red-500/30 bg-red-500/10 text-red-300",             icon: CreditCard },
   unavailable:   { label: "Unavailable",   className: "border-white/15 bg-white/[0.04] text-neutral-400",         icon: Ban },

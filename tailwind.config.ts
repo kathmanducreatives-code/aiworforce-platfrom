@@ -19,6 +19,13 @@ export default {
 		},
 		extend: {
 			colors: {
+				/* — Selective emerald (Obsidian Platinum): Tailwind's emerald scale retuned around
+				   #46C6A0 so the accent that remains (status dots, verified marks, small icons) reads
+				   calm and consistent instead of saturated neon. — */
+				emerald: {
+					50: '#effaf6', 100: '#d7f3ea', 200: '#b0e6d5', 300: '#86d8bf', 400: '#5fd3b0',
+					500: '#46c6a0', 600: '#36a586', 700: '#2b836b', 800: '#246856', 900: '#1d5246', 950: '#0f2e27',
+				},
 				/* — Deep Space layers — */
 				'space-0': '#000000',
 				'space-1': '#050505',
@@ -34,13 +41,13 @@ export default {
 				/* — Hairlines — */
 				hairline: 'rgba(255, 255, 255, 0.06)',
 				'hairline-strong': 'rgba(255, 255, 255, 0.10)',
-				'edge-emerald': 'rgba(16, 185, 129, 0.30)',
+				'edge-emerald': 'rgba(255, 255, 255, 0.14)',
 				/* — Emerald system — */
-				'emerald-deep': '#059669',
-				'emerald-core': '#10B981',
-				'emerald-glow-color': '#34D399',
-				'emerald-ambient': 'rgba(16, 185, 129, 0.08)',
-				'emerald-focus': 'rgba(16, 185, 129, 0.25)',
+				'emerald-deep': '#2f9c7d',
+				'emerald-core': '#46c6a0',
+				'emerald-glow-color': '#5fd3b0',
+				'emerald-ambient': 'rgba(70, 198, 160, 0.06)',
+				'emerald-focus': 'rgba(70, 198, 160, 0.22)',
 
 				/* — Legacy aliases — kept so unmigrated components don't break — */
 				border: 'rgba(255, 255, 255, 0.06)',
@@ -147,13 +154,13 @@ export default {
 				elevated: '0 8px 24px -6px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06)',
 				floating: '0 24px 64px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06)',
 				/* Emerald glow system — restrained */
-				'emerald-soft': '0 0 24px rgba(16, 185, 129, 0.08)',
-				'emerald-focus': '0 0 32px rgba(16, 185, 129, 0.25)',
+				'emerald-soft': '0 1px 2px rgba(0, 0, 0, 0.3)',
+				'emerald-focus': '0 0 0 3px rgba(70, 198, 160, 0.18)',
 				/* Legacy aliases — keep existing classnames working */
 				primary: '0 0 24px rgba(16, 185, 129, 0.08)',
 				'primary-lg': '0 0 32px rgba(16, 185, 129, 0.25)',
 				glow: '0 0 20px rgba(255, 255, 255, 0.04)',
-				'emerald-glow': '0 0 24px rgba(16, 185, 129, 0.12)'
+				'emerald-glow': '0 1px 2px rgba(0, 0, 0, 0.3)'
 			},
 			transitionTimingFunction: {
 				smooth: 'var(--transition-smooth)'

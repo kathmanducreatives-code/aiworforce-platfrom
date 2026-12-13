@@ -33,7 +33,7 @@ export default function Step6Tools({ selected, onChange, onSkip }: Props) {
               key={t.key}
               className={cn(
                 'rounded-xl border p-4 transition-all',
-                on ? 'border-emerald-500/50 bg-emerald-500/[0.05]' : 'border-border/60 bg-card/40',
+                on ? 'border-white/10 bg-white/[0.04]' : 'border-border/60 bg-card/40',
               )}
             >
               <div className="flex items-start gap-3">

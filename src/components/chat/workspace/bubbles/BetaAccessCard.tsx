@@ -58,7 +58,7 @@ export default function BetaAccessCard() {
   const view = betaAccessView(latest);
   const Icon = view.state === 'approved' ? CheckCircle2 : view.state === 'pending' ? Clock : KeyRound;
   const tone = view.state === 'approved'
-    ? 'border-emerald-500/20 bg-emerald-500/[0.04] text-emerald-400/80'
+    ? 'border-white/10 bg-white/[0.04] text-emerald-400/80'
     : 'border-sky-500/20 bg-sky-500/[0.04] text-sky-400/80';
 
   return (

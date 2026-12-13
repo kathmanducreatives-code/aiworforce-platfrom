@@ -69,7 +69,7 @@ export default function CreditDrawer({ open, onClose }: Props) {
           {known && !loading && (
             <>
               <div className="mt-4 h-2 rounded-full bg-white/[0.04] overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500" style={{ width: `${pct}%` }} />
+                <div className="h-full bg-gradient-to-r from-white/[0.04] to-transparent" style={{ width: `${pct}%` }} />
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--ag-fg-3)] tabular-nums">
                 <span>{formatCredits(used)} credits used this period</span>

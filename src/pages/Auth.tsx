@@ -137,7 +137,7 @@ const Auth = () => {
         <CardContent>
           {checkEmail ? (
             <div className="space-y-4 text-center">
-              <div className="mx-auto h-12 w-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+              <div className="mx-auto h-12 w-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center">
                 <MailCheck className="h-6 w-6 text-emerald-400" />
               </div>
               <div>

@@ -37,7 +37,7 @@ function AgentBadge({ agent, size = 24 }: { agent: AgentProfile; size?: number }
   const hex = AGENT_HEX[agent.id] ?? '#7D8590';
   return (
     <div
-      className="rounded-full flex items-center justify-center shrink-0 ring-[1.5px] ring-emerald-500/60 animate-[heroPulse_3s_ease-in-out_infinite]"
+      className="rounded-full flex items-center justify-center shrink-0 ring-[1.5px] ring-white/10 animate-[heroPulse_3s_ease-in-out_infinite]"
       style={{
         width: size,
         height: size,

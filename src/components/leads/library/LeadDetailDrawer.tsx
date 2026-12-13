@@ -404,7 +404,7 @@ type ChipTone = "info" | "success" | "warning" | "muted";
 function Chip({ tone, children }: { tone: ChipTone; children: React.ReactNode }) {
   const cls: Record<ChipTone, string> = {
     info: "border-sky-400/30 bg-sky-400/10 text-sky-200",
-    success: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
+    success: "border-white/10 bg-white/[0.04] text-emerald-200",
     warning: "border-amber-400/30 bg-amber-400/10 text-amber-200",
     muted: "border-white/[0.1] bg-white/[0.04] text-[#9aa4af]",
   };
@@ -435,7 +435,7 @@ function ManualRow({
           <button
             key={v}
             onClick={() => onPick(v)}
-            className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] text-[var(--ag-fg-body)] hover:bg-emerald-400/10 hover:border-emerald-400/30 hover:text-emerald-200"
+            className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] text-[var(--ag-fg-body)] hover:bg-white/[0.07] hover:border-white/20 hover:text-[var(--ag-fg)]"
           >
             {l}
           </button>

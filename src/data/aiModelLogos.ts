@@ -18,7 +18,7 @@ export const AI_MODELS: Record<AgentModelKey, AiModel> = {
     key: 'gpt-4o',
     label: 'GPT-4o',
     logo: openaiLogo,
-    pillClassName: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+    pillClassName: 'bg-white/[0.04] text-emerald-300 border-white/10',
     chipBg: 'bg-white',
   },
   'claude-sonnet': {
@@ -41,7 +41,7 @@ export const AI_MODELS: Record<AgentModelKey, AiModel> = {
     key: 'gpt-5.6-luna',
     label: 'GPT-5.6 Luna',
     logo: openaiLogo,
-    pillClassName: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+    pillClassName: 'bg-white/[0.04] text-emerald-300 border-white/10',
     chipBg: 'bg-white',
   },
   'gemini-pro': {

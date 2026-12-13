@@ -222,7 +222,7 @@ export default function DashboardChecklist() {
           <p className="text-[12px] text-neutral-400 mt-0.5">Complete these steps to experience the full AI outreach cycle.</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/[0.06] border border-emerald-500/20 px-2 py-0.5 rounded">
+          <span className="text-[11px] font-mono text-[var(--ag-fg)] bg-white/[0.04] border border-white/10 px-2 py-0.5 rounded">
             {tasks.filter((t) => t.checked).length} / 5 complete
           </span>
           <button
@@ -244,7 +244,7 @@ export default function DashboardChecklist() {
               key={task.id}
               className={`flex items-start justify-between gap-4 p-2 rounded-lg border transition-all ${
                 task.checked
-                  ? 'border-emerald-500/10 bg-emerald-500/[0.01] opacity-75'
+                  ? 'border-white/10 bg-white/[0.04] opacity-75'
                   : task.blocked
                   ? 'border-white/[0.03] bg-transparent opacity-50'
                   : 'border-white/[0.05] bg-white/[0.01] hover:bg-white/[0.02]'
@@ -286,7 +286,7 @@ export default function DashboardChecklist() {
                 <button
                   type="button"
                   onClick={() => navigate(task.actionRoute!)}
-                  className="h-7 px-2.5 rounded border border-white/10 hover:border-emerald-500/30 bg-white/[0.02] hover:bg-emerald-500/10 text-[11px] font-semibold text-neutral-200 hover:text-emerald-300 flex items-center gap-1 transition-colors shrink-0"
+                  className="h-7 px-2.5 rounded border border-white/10 hover:border-white/20 bg-white/[0.02] hover:bg-white/[0.07] text-[11px] font-semibold text-neutral-200 hover:text-[var(--ag-fg)] flex items-center gap-1 transition-colors shrink-0"
                 >
                   {task.actionText} <ArrowRight className="h-3 w-3" />
                 </button>

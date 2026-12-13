@@ -13,7 +13,7 @@ const META: Record<RadarCategory, { label: string; icon: any; tint: string; prov
 };
 
 const TINTS: Record<string, string> = {
-  emerald: "border-emerald-500/20 hover:border-emerald-500/40 bg-emerald-500/[0.03]",
+  emerald: "border-white/10 hover:border-white/20 bg-white/[0.04]",
   sky: "border-sky-500/20 hover:border-sky-500/40 bg-sky-500/[0.03]",
   amber: "border-amber-500/20 hover:border-amber-500/40 bg-amber-500/[0.03]",
   violet: "border-violet-500/20 hover:border-violet-500/40 bg-violet-500/[0.03]",

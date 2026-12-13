@@ -59,12 +59,12 @@ function Option({
       className={`group w-full text-left rounded-lg border px-3 py-2.5 transition-colors flex items-center gap-3 ${
         disabled
           ? 'border-white/[0.04] bg-white/[0.01] text-[var(--ag-fg-4)] cursor-not-allowed'
-          : 'border-white/[0.08] bg-white/[0.02] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30'
+          : 'border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.07] hover:border-white/20'
       }`}
     >
       <span
         className={`h-7 w-7 rounded-md flex items-center justify-center shrink-0 ${
-          disabled ? 'bg-white/[0.03] text-[var(--ag-fg-4)]' : 'bg-emerald-500/10 text-emerald-300'
+          disabled ? 'bg-white/[0.03] text-[var(--ag-fg-4)]' : 'bg-white/[0.04] text-emerald-300'
         }`}
       >
         <Icon className="h-3.5 w-3.5" />
@@ -102,7 +102,7 @@ export default function ClarificationCard({
   return (
     <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5">
       <div className="flex items-center gap-2 mb-2">
-        <span className="h-6 w-6 rounded-md bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center">
+        <span className="h-6 w-6 rounded-md bg-white/[0.04] border border-white/10 flex items-center justify-center">
           <HelpCircle className="h-3.5 w-3.5 text-emerald-300" />
         </span>
         <div className="text-[10px] uppercase tracking-widest text-emerald-300/90 font-semibold">

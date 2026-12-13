@@ -108,7 +108,7 @@ export default function WorkbenchPanel() {
   if (!selectedOutput) {
     return (
       <div className="h-full flex flex-col items-center justify-center text-center px-6 text-[var(--ag-fg-3)]">
-        <div className="h-12 w-12 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex items-center justify-center mb-3">
+        <div className="h-12 w-12 rounded-xl border border-white/10 bg-white/[0.04] flex items-center justify-center mb-3">
           <FlaskConical className="h-5 w-5 text-emerald-300/80" />
         </div>
         <div className="text-[13px] text-[var(--ag-fg-body)] font-medium">Workbench</div>
@@ -160,7 +160,7 @@ export default function WorkbenchPanel() {
 
   return (
     <div className="h-full w-full flex flex-col min-w-0 min-h-0 overflow-hidden bg-[var(--ag-graphite)] relative">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-emerald-500/[0.03] to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-white/[0.04] to-transparent" />
 
       {!leadsPanel || tab !== 'table' ? (
         <WorkbenchHeader data={data} panel={leadsPanel} onClose={closeWorkbench} onRefresh={data.refresh} />
@@ -189,7 +189,7 @@ export default function WorkbenchPanel() {
               onClick={() => setTab(t.id)}
               className={`group inline-flex items-center gap-1.5 text-[12px] px-3 py-2 -mb-px border-b-2 transition-colors shrink-0 ${
                 active
-                  ? 'border-emerald-400 text-[var(--ag-fg)]'
+                  ? 'border-white/10 text-[var(--ag-fg)]'
                   : 'border-transparent text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]'
               }`}
             >

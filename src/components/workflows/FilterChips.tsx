@@ -30,7 +30,7 @@ export default function FilterChips({ active, onChange, counts }: Props) {
             className={cn(
               'inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12.5px] transition-all border',
               isActive
-                ? 'bg-emerald-500/[0.10] border-emerald-500/30 text-emerald-200'
+                ? 'bg-white/[0.04] border-white/10 text-emerald-200'
                 : 'bg-white/[0.025] border-white/[0.08] text-neutral-300 hover:text-foreground hover:border-white/[0.18]',
             )}
           >

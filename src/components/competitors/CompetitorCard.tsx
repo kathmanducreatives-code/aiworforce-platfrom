@@ -19,7 +19,7 @@ const stringToColorClass = (str: string) => {
         'bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30',
         'bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30',
         'bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30',
-        'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+        'bg-white/[0.06] text-emerald-600 dark:text-emerald-400 border-white/10',
         'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border-cyan-500/30',
         'bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/30',
         'bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
@@ -169,7 +169,7 @@ export default function CompetitorCard({ competitor, onRefreshRequested }: { com
                                                             <a href={j.job_url} target="_blank" className="text-primary hover:underline truncate max-w-[200px] sm:max-w-xs" rel="noreferrer" title={j.job_title}>
                                                                 {j.job_title}
                                                             </a>
-                                                            {isNew && <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 py-0 text-[10px] h-4">New</Badge>}
+                                                            {isNew && <Badge variant="secondary" className="bg-white/[0.04] text-[var(--ag-fg)] hover:bg-white/[0.07] py-0 text-[10px] h-4">New</Badge>}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="text-muted-foreground py-3 text-xs">{j.department || '—'}</TableCell>

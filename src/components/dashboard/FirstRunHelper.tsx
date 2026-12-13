@@ -128,7 +128,7 @@ export default function FirstRunHelper() {
   if (state.first_run_helper_dismissed) return null;
 
   return (
-    <div className="relative mb-6 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-neutral-950/40 to-transparent backdrop-blur-md overflow-hidden shadow-lg shadow-emerald-950/20">
+    <div className="relative mb-6 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.04] via-neutral-950/40 to-transparent backdrop-blur-md overflow-hidden shadow-lg shadow-black/30">
       <div className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full bg-emerald-500/15 blur-[100px]" />
 
       <button
@@ -211,7 +211,7 @@ export default function FirstRunHelper() {
           <button
             type="button"
             onClick={() => navigate('/workflows')}
-            className="h-9 px-4 rounded-lg border border-white/[0.08] hover:border-emerald-500/30 hover:bg-white/[0.03] text-[13px] text-neutral-200 flex items-center justify-center gap-2 transition-colors"
+            className="h-9 px-4 rounded-lg border border-white/[0.08] hover:border-white/20 hover:bg-white/[0.03] text-[13px] text-neutral-200 flex items-center justify-center gap-2 transition-colors"
           >
             <Compass className="h-3.5 w-3.5" /> Open Workflows
           </button>
@@ -220,7 +220,7 @@ export default function FirstRunHelper() {
             <button
               type="button"
               onClick={askPilot}
-              className="h-9 px-3 rounded-lg border border-white/[0.06] hover:border-emerald-500/30 hover:bg-white/[0.03] text-[12.5px] text-neutral-300 flex items-center justify-center gap-1.5 transition-colors"
+              className="h-9 px-3 rounded-lg border border-white/[0.06] hover:border-white/20 hover:bg-white/[0.03] text-[12.5px] text-neutral-300 flex items-center justify-center gap-1.5 transition-colors"
             >
               <MessageSquare className="h-3.5 w-3.5" /> Ask Orion
             </button>

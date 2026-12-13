@@ -52,7 +52,7 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
         {prospect && (
           <span
             className={cn('rounded-full border px-2 py-0.5 normal-case tracking-normal',
-              prospect.tone === 'mismatch' ? 'border-red-400/40 text-red-200' : prospect.tone === 'qualified' ? 'border-emerald-400/40 text-emerald-200' : 'border-white/10 text-foreground/60')}
+              prospect.tone === 'mismatch' ? 'border-red-400/40 text-red-200' : prospect.tone === 'qualified' ? 'border-white/10 text-emerald-200' : 'border-white/10 text-foreground/60')}
             title={prospect.detail ?? undefined}
             data-testid="prospect-chip"
           >{prospect.label}</span>

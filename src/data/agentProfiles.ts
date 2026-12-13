@@ -117,11 +117,11 @@ export const AGENT_BY_NAME: Record<string, AgentProfile> = (() => {
 })();
 
 export const deptRing: Record<AgentDept, string> = {
-  talent:       'ring-emerald-500/70',
+  talent:       'ring-white/10',
   growth:       'ring-blue-500/70',
   intelligence: 'ring-amber-500/70',
   content:      'ring-violet-500/70',
-  operations:   'ring-emerald-500/70',
+  operations:   'ring-white/10',
 };
 
 export const deptDot: Record<AgentDept, string> = {

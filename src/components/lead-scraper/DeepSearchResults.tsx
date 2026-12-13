@@ -97,7 +97,7 @@ export const DeepSearchResults = ({ candidateId, candidateName, profilePictureUr
 
   const getScoreGradient = (score: number | null) => {
     if (!score) return "from-muted to-muted";
-    if (score >= 80) return "from-green-500 to-emerald-600";
+    if (score >= 80) return "from-white/[0.04] to-transparent";
     if (score >= 60) return "from-blue-500 to-cyan-600";
     if (score >= 40) return "from-yellow-500 to-orange-500";
     return "from-red-500 to-rose-600";

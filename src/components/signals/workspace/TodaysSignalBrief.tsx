@@ -61,7 +61,7 @@ export default function TodaysSignalBrief({ brief, scanning, onRunScan, onReview
           <button
             onClick={onRunScan}
             disabled={scanning}
-            className="ag-btn ag-btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium disabled:opacity-45 [&>svg]:text-emerald-300"
+            className="ag-btn ag-btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium disabled:opacity-45 [&>svg]:text-[var(--ag-fg)]"
           >
             {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radar className="h-4 w-4" />}
             {scanning ? 'Scanning…' : 'Run radar scan'}

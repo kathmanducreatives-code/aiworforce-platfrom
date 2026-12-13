@@ -104,7 +104,7 @@ export default function AwaitingYou() {
               animate={{ opacity: 1 }}
               className="rounded-xl border border-border bg-muted/20 p-12 text-center"
             >
-              <div className="inline-flex w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/30 items-center justify-center mb-3">
+              <div className="inline-flex w-12 h-12 rounded-full bg-emerald-500/10 border border-white/10 items-center justify-center mb-3">
                 <Check className="h-5 w-5 text-emerald-400" />
               </div>
               <p className="text-sm font-semibold text-foreground">No approvals yet</p>

@@ -47,11 +47,11 @@ const GradientSlider = React.forwardRef<
             onValueChange={handleValueChange}
         >
             <SliderPrimitive.Track className="relative h-1 w-full grow overflow-hidden rounded-full bg-muted">
-                <SliderPrimitive.Range className="absolute h-full bg-gradient-to-r from-emerald-500 to-teal-500" />
+                <SliderPrimitive.Range className="absolute h-full bg-gradient-to-r from-white/[0.04] to-transparent" />
             </SliderPrimitive.Track>
 
             {/* Thumb with Tooltip */}
-            <SliderPrimitive.Thumb className="relative block h-4 w-4 rounded-full border-[1.5px] border-emerald-600 bg-white ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-125 duration-200 shadow-[0_0_10px_rgba(16,185,129,0.2)]">
+            <SliderPrimitive.Thumb className="relative block h-4 w-4 rounded-full border-[1.5px] border-white/10 bg-white ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:scale-125 duration-200 ">
                 <div
                     className="absolute -top-8 left-1/2 -translate-x-1/2 bg-card border border-border text-foreground font-medium text-[10px] px-2 py-0.5 rounded-md shadow-xl transition-all whitespace-nowrap"
                     style={{ transform: `translateX(-50%)` }}
@@ -67,7 +67,7 @@ const GradientSlider = React.forwardRef<
                         const pos = ((m - min) / (max - min)) * 100;
                         return (
                             <div key={m} className="absolute flex flex-col items-center gap-1.5" style={{ left: `${pos}%`, transform: 'translateX(-50%)' }}>
-                                <div className={cn("w-px h-1 transition-colors", m <= value[0] ? "bg-emerald-500/50" : "bg-white/5")} />
+                                <div className={cn("w-px h-1 transition-colors", m <= value[0] ? "bg-white/[0.06]" : "bg-white/5")} />
                                 <span>{m}</span>
                             </div>
                         )

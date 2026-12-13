@@ -26,9 +26,9 @@ const eventChrome: Record<ActivityEventType, { label: string; icon: any; tint: s
   agent_started:     { label: 'Started',  icon: Play,         tint: 'text-blue-400',      border: 'border-l-blue-500/70' },
   handoff:           { label: 'Handoff',  icon: ArrowRightLeft, tint: 'text-zinc-400',    border: 'border-l-zinc-500/70' },
   awaiting_approval: { label: 'Awaiting', icon: AlertCircle,  tint: 'text-amber-400',     border: 'border-l-amber-500/70' },
-  approved:          { label: 'Approved', icon: Check,        tint: 'text-emerald-400',   border: 'border-l-emerald-500/70' },
+  approved:          { label: 'Approved', icon: Check,        tint: 'text-emerald-400',   border: 'border-l-white/10' },
   rejected:          { label: 'Rejected', icon: X,            tint: 'text-rose-400',      border: 'border-l-rose-500/70' },
-  plan_complete:     { label: 'Complete', icon: CheckCircle2, tint: 'text-emerald-400',   border: 'border-l-emerald-500/70' },
+  plan_complete:     { label: 'Complete', icon: CheckCircle2, tint: 'text-emerald-400',   border: 'border-l-white/10' },
 };
 
 function formatTime(iso: string): string {

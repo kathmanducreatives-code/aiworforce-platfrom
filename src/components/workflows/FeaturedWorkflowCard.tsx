@@ -22,15 +22,15 @@ export default function FeaturedWorkflowCard({ workflow, status, reason, onSelec
       disabled={disabled}
       className={cn(
         'group text-left relative flex flex-col rounded-card border bg-gradient-to-br from-white/[0.04] to-white/[0.015] backdrop-blur-xl overflow-hidden transition-all duration-200',
-        'border-emerald-500/20 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),0_0_0_1px_rgba(16,185,129,0.04)]',
-        !disabled && 'hover:border-emerald-500/40 hover:-translate-y-0.5 hover:shadow-[0_22px_46px_-22px_rgba(16,185,129,0.55)]',
+        'border-white/10 ',
+        !disabled && 'hover:border-white/20 hover:-translate-y-0.5 ',
         disabled && 'opacity-60 cursor-not-allowed',
       )}
     >
       <WorkflowThumbnail workflow={workflow} height={148} />
       <div className="flex flex-col gap-3 p-6 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10.5px] uppercase tracking-[0.14em] font-mono font-semibold text-emerald-300 border border-emerald-500/30 bg-emerald-500/[0.08] rounded-full px-2 py-0.5">
+          <span className="inline-flex items-center gap-1 text-[10.5px] uppercase tracking-[0.14em] font-mono font-semibold text-[var(--ag-fg)] border border-white/10 bg-white/[0.04] rounded-full px-2 py-0.5">
             <Sparkles className="w-3 h-3" /> Start here
           </span>
         </div>

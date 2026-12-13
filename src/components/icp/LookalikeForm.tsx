@@ -285,7 +285,7 @@ export const LookalikeForm = ({ value, onChange, sessionId }: LookalikeFormProps
 
                                     <div className="space-y-4 bg-accent/20 p-4 rounded-lg border border-border/30 hover:border-border/50 transition-colors">
                                         <div className="flex items-center justify-between">
-                                            <Badge variant="outline" className="bg-emerald-500/5 text-emerald-500 border-emerald-500/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
+                                            <Badge variant="outline" className="bg-white/[0.04] text-[var(--ag-fg)] border-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide">
                                                 {scrapedProfile.seniority_level || "Unknown Level"}
                                             </Badge>
                                             <span className="text-sm font-medium text-foreground/90">

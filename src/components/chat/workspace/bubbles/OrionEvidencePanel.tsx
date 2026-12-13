@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
 import { ageText, readOrionEvidence, type EvidenceTone } from '@/lib/chat/orionEvidence';
 
 const TONE_CLASS: Record<EvidenceTone, string> = {
-  verified: 'bg-emerald-400/15 text-emerald-200 border-emerald-300/30',
+  verified: 'bg-white/[0.04] text-emerald-200 border-white/10',
   single: 'bg-amber-300/15 text-amber-100 border-amber-200/30',
   inference: 'bg-sky-300/15 text-sky-100 border-sky-200/30',
   stale: 'bg-zinc-400/15 text-zinc-200 border-zinc-300/30',

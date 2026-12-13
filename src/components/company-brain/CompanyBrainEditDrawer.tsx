@@ -282,7 +282,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
           className={cn(
             'fixed left-1/2 top-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden',
             'w-[min(1040px,calc(100vw-32px))] max-h-[calc(100vh-72px)]',
-            'rounded-3xl border border-emerald-400/20 bg-card/70 backdrop-blur-2xl backdrop-saturate-150',
+            'rounded-3xl border border-white/10 bg-card/70 backdrop-blur-2xl backdrop-saturate-150',
             'shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)]',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200',
           )}
@@ -305,7 +305,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
             className="sticky top-0 z-10 flex items-start gap-4 border-b border-border/25 bg-card/40 px-7 py-5 backdrop-blur-xl"
           >
             <div
-              className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.08]"
+              className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]"
               style={{ boxShadow: '0 0 20px -6px hsl(160 84% 52% / 0.5), inset 0 1px 0 hsl(var(--foreground) / 0.06)' }}
             >
               <Icon className="h-[19px] w-[19px] text-emerald-300" />
@@ -355,8 +355,8 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
                     className={cn(
                       'rounded-full border px-2 py-0.5 text-[11px] transition-colors',
                       active
-                        ? 'border-emerald-400/40 bg-emerald-400/[0.10] text-emerald-200'
-                        : 'border-border/30 bg-background/20 text-[var(--ag-fg-3)] hover:border-emerald-400/30 hover:text-foreground',
+                        ? 'border-white/10 bg-white/[0.04] text-emerald-200'
+                        : 'border-border/30 bg-background/20 text-[var(--ag-fg-3)] hover:border-white/20 hover:text-foreground',
                     )}
                   >
                     {TITLES[s].short}
@@ -373,7 +373,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
               <motion.div
                 initial={reduce ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.08] px-3.5 py-2.5 text-[12.5px] text-emerald-200"
+                className="mb-4 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[12.5px] text-[var(--ag-fg)]"
               >
                 <Check className="h-4 w-4" /> Saved — your Company Brain is updated.
               </motion.div>
@@ -505,7 +505,7 @@ function Field({ label, children, helper, error, className }: { label: string; c
 function ImpactPanel({ section, influences }: { section: SectionKey; influences: string }) {
   return (
     <section
-      className="mt-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.04] p-4"
+      className="mt-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4"
       style={{ boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.05)' }}
     >
       <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-emerald-300/85">

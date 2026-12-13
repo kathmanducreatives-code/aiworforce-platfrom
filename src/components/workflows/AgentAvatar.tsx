@@ -18,7 +18,7 @@ export default function AgentAvatar({ agentId, size = 24, ring = false, classNam
       title={`${agent.name} · ${agent.role}`}
       className={cn(
         'inline-flex items-center justify-center rounded-full overflow-hidden bg-white/[0.04] border border-white/10 shrink-0',
-        ring && 'ring-1 ring-emerald-400/40',
+        ring && 'ring-1 ring-white/10',
         className,
       )}
       style={s}

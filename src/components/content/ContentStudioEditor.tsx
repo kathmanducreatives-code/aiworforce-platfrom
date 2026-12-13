@@ -177,7 +177,7 @@ export default function ContentStudioEditor({
 
       {/* ── version preview banner ──────────────────────────────────────── */}
       {previewing && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 ag-glass rounded-xl border-emerald-500/20 px-4 py-2.5 text-[13px] shadow-[inset_2px_0_0_rgba(16,185,129,0.7)] backdrop-blur-xl">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 ag-glass rounded-xl border-white/10 px-4 py-2.5 text-[13px] backdrop-blur-xl">
           <span className="inline-flex items-center gap-2 text-foreground/85">
             <Eye className="h-3.5 w-3.5" />
             Viewing v{preview!.version} · {versionLabel(preview!)} — not the current version

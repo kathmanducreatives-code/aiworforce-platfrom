@@ -62,7 +62,7 @@ export const CandidateCard = ({
   }, [id, isSelected, onSelect]);
 
   const getFitScoreColor = (score: number) => {
-    if (score >= 70) return 'text-green-600 bg-green-50 border-green-200';
+    if (score >= 70) return 'text-green-600 bg-green-50 border-white/10';
     if (score >= 50) return 'text-yellow-600 bg-yellow-50 border-yellow-200';
     return 'text-muted-foreground bg-muted/50 border-muted';
   };
@@ -245,7 +245,7 @@ export const CandidateCard = ({
                       </Badge>
                     )}
                     {email && (
-                      <Badge variant="outline" className="text-xs bg-green-500/10 text-green-600 border-green-200/50">
+                      <Badge variant="outline" className="text-xs bg-white/[0.04] text-green-600 border-white/10">
                         Email Available
                       </Badge>
                     )}

@@ -5,8 +5,8 @@ const STATUS_TONE: Record<string, string> = {
   running: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
   executing: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
   awaiting_approval: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
-  complete: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
-  partial: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+  complete: 'bg-white/[0.04] text-emerald-300 border-white/10',
+  partial: 'bg-white/[0.04] text-emerald-300 border-white/10',
   failed: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
   // AMBER LIKE APPROVAL, NOT RED LIKE FAILURE. A blocked run is waiting on
   // something nameable, not broken.

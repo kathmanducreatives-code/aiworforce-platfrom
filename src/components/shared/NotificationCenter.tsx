@@ -22,7 +22,7 @@ const typeIcons = {
 };
 
 const typeColors = {
-    candidate: 'text-emerald-500 bg-emerald-500/10',
+    candidate: 'text-emerald-500 bg-white/[0.04]',
     scrape: 'text-blue-500 bg-blue-500/10',
     email: 'text-purple-500 bg-purple-500/10',
     interview: 'text-amber-500 bg-amber-500/10',

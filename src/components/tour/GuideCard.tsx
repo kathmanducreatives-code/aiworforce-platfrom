@@ -107,7 +107,7 @@ export default function GuideCard({
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 240, damping: 26 }}
       style={{ position: 'fixed', top: pos.top, left: pos.left, width: CARD_W }}
-      className="z-[120] rounded-2xl border border-emerald-500/25 bg-[#0a0c0a]/95 backdrop-blur-xl shadow-[0_30px_120px_-20px_rgba(16,185,129,0.4)] overflow-hidden"
+      className="z-[120] rounded-2xl border border-white/10 bg-[#0a0c0a]/95 backdrop-blur-xl overflow-hidden"
       role="dialog"
       aria-modal="false"
       aria-labelledby="product-tour-title"
@@ -130,7 +130,7 @@ export default function GuideCard({
 
       {/* Header */}
       <div className="relative px-5 pt-5 pb-2.5 flex items-center gap-3">
-        <div className="relative h-9 w-9 rounded-full overflow-hidden ring-1 ring-emerald-500/40 bg-emerald-500/10 shrink-0">
+        <div className="relative h-9 w-9 rounded-full overflow-hidden ring-1 ring-white/10 bg-emerald-500/10 shrink-0">
           {PILOT_PROFILE.image ? (
             <img src={PILOT_PROFILE.image} alt={PILOT_PROFILE.name} className="h-full w-full object-cover" />
           ) : (
@@ -154,7 +154,7 @@ export default function GuideCard({
               key={i}
               className={
                 'h-[3px] flex-1 rounded-full transition-colors ' +
-                (i <= index ? 'bg-emerald-400/80' : 'bg-white/[0.07]')
+                (i <= index ? 'bg-white/[0.06]' : 'bg-white/[0.07]')
               }
             />
           ))}
@@ -203,7 +203,7 @@ export default function GuideCard({
             <button
               type="button"
               onClick={onOpen}
-              className="h-8 px-2.5 rounded-md text-[12px] font-medium text-emerald-300 hover:text-emerald-200 border border-emerald-500/30 hover:border-emerald-500/50 bg-emerald-500/[0.06]"
+              className="h-8 px-2.5 rounded-md text-[12px] font-medium text-[var(--ag-fg)] hover:text-[var(--ag-fg)] border border-white/10 hover:border-white/20 bg-white/[0.04]"
             >
               {ctaLabel ?? step.ctaLabel}
             </button>
@@ -234,7 +234,7 @@ function Row({ icon, label, value }: { icon: React.ReactNode; label: string; val
 }
 
 function PointerArrow({ side }: { side: Placement }) {
-  const base = 'absolute h-3 w-3 rotate-45 border border-emerald-500/25 bg-[#0a0c0a]';
+  const base = 'absolute h-3 w-3 rotate-45 border border-white/10 bg-[#0a0c0a]';
   if (side === 'left') return <span className={base + ' -left-[7px] top-1/2 -translate-y-1/2 border-r-0 border-t-0'} />;
   if (side === 'right') return <span className={base + ' -right-[7px] top-1/2 -translate-y-1/2 border-l-0 border-b-0'} />;
   if (side === 'top') return <span className={base + ' -top-[7px] left-1/2 -translate-x-1/2 border-b-0 border-r-0'} />;
