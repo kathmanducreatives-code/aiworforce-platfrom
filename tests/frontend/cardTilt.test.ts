@@ -51,7 +51,8 @@ Deno.test("hero cards carry only portrait, name, role, status and one action; de
   const detail = grid.slice(grid.indexOf("export function WorkforceDetail"));
   assert(/activity\.find/.test(detail) && /metricsFor\(agent\.id\)/.test(detail), "latest activity and live numbers are kept, below the fold");
   const page = read("src/pages/Dashboard.tsx");
-  assert(page.indexOf("<WorkforceDetail") > page.indexOf('id="pd-intel"'), "the detail sits in the business-intelligence section");
+  // Workforce detail repeated the agent cards; the dashboard no longer renders it (it lives on Agents).
+  assert(!page.includes("<WorkforceDetail"), "the dashboard does not repeat the workforce below the fold");
   const css = read("src/components/dashboard/v2/premium-dashboard.css");
   const body = css.slice(css.indexOf(".pd-agent__body {"), css.indexOf("}", css.indexOf(".pd-agent__body {")));
   assert(!/backdrop-filter/.test(body), "no frosted pane over the portrait");

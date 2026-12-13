@@ -182,6 +182,53 @@ export function signalsByDay(signals: readonly SignalLike[], now: number, days =
   return buckets.map(({ day, count }) => ({ day, count }));
 }
 
+/**
+ * One day of the Growth Intelligence signal chart.
+ *   coverage "full"    — every signal recorded that day is in the read; `count` is exact (0 means none).
+ *   coverage "partial" — the read hit its cap inside this day; `count` is a lower bound.
+ *   coverage "none"    — the read stopped before this day; nothing is known, so nothing is drawn.
+ */
+export interface SignalDay {
+  /** Local midnight of the day (ms). */
+  start: number;
+  count: number;
+  verified: number;
+  coverage: "full" | "partial" | "none";
+}
+
+/**
+ * Signals per local day for the last `days` days, oldest first, split into
+ * verified and not. Real counts only. When the read was capped (`capped`), the
+ * days before the oldest signal read are reported as unknown — missing data is
+ * never drawn as zero activity.
+ */
+export function signalDays(signals: readonly SignalLike[], now: number, days = 14, capped = false): SignalDay[] {
+  const startOfToday = new Date(now); startOfToday.setHours(0, 0, 0, 0);
+  const out: SignalDay[] = Array.from({ length: days }, (_, i) => {
+    const d = new Date(startOfToday); d.setDate(d.getDate() - (days - 1 - i));
+    return { start: d.getTime(), count: 0, verified: 0, coverage: "full" as const };
+  });
+  let oldest = Infinity;
+  for (const s of signals) {
+    const t = ms(s.created_at);
+    if (!Number.isFinite(t)) continue;
+    if (t < oldest) oldest = t;
+    if (t < out[0].start) continue;
+    let idx = days - 1;
+    while (idx > 0 && t < out[idx].start) idx--;
+    out[idx].count++;
+    if (s.verified ?? isVerified(s.verification_status)) out[idx].verified++;
+  }
+  if (capped && Number.isFinite(oldest)) {
+    for (let i = 0; i < days; i++) {
+      const end = i + 1 < days ? out[i + 1].start : Infinity;
+      if (end <= oldest) out[i] = { ...out[i], coverage: "none" };
+      else if (out[i].start <= oldest) out[i] = { ...out[i], coverage: "partial" };
+    }
+  }
+  return out;
+}
+
 // ── leads (Lead Library decision states → funnel) ────────────────────────
 
 /** The funnel counts, read from `countByKey` so it says exactly what the Lead Library says. */
