@@ -68,10 +68,10 @@ const BLOB: Record<Variant, string> = {
 export function AmbientBackdrop({ variant }: { variant: Variant }) {
   const grid = GRID[variant];
   return (
-    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
-      <div className="absolute inset-0" style={{ backgroundImage: `${LIGHT[variant]},${BASE}` }} />
+    <div className="ag-ambient pointer-events-none fixed inset-0 -z-10 overflow-hidden" data-variant={variant} aria-hidden>
+      <div className="ag-ambient__light absolute inset-0" style={{ backgroundImage: `${LIGHT[variant]},${BASE}` }} />
       <div
-        className={`absolute inset-0 ${grid.opacity}`}
+        className={`ag-ambient__grid absolute inset-0 ${grid.opacity}`}
         style={{
           backgroundImage:
             "linear-gradient(rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.6) 1px, transparent 1px)",
@@ -92,7 +92,7 @@ export function AmbientBackdrop({ variant }: { variant: Variant }) {
           }}
         />
       )}
-      <div className={`absolute rounded-full blur-3xl ${BLOB[variant]}`} />
+      <div className={`ag-ambient__blob absolute rounded-full blur-3xl ${BLOB[variant]}`} />
     </div>
   );
 }

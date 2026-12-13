@@ -5,6 +5,17 @@ import EnvironmentConfigScreen from './components/dev/EnvironmentConfigScreen';
 import { resolveEnvironmentGate } from './lib/env/environmentGate';
 import './index.css';
 
+// DESIGN PROTOTYPE (development only): ?proto=platinum previews the Obsidian Platinum direction on the
+// real components; ?proto=off returns to the current look. Kept per frame in window.name (so two iframes
+// can show current and proposed side by side and keep it across reloads). Inert in builds.
+if (import.meta.env.DEV) {
+  const q = new URLSearchParams(window.location.search).get('proto');
+  if (q === 'off') window.name = '';
+  else if (q) window.name = `ag-proto:${q}`;
+  const proto = window.name.startsWith('ag-proto:') ? window.name.slice(9) : '';
+  if (proto) document.documentElement.setAttribute('data-ag-proto', proto);
+}
+
 // Clear the pre-React loading fallback once React takes over.
 const removeBootFallback = () => {
   const el = document.getElementById('boot-fallback');

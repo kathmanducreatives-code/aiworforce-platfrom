@@ -6,6 +6,7 @@
 @import "./styles/agentory-chat.css";
 @import "./styles/agentory-glass.css";
 @import "./styles/agentory-foundation.css";
+@import "./styles/proto-obsidian-platinum.css"; /* PROTOTYPE: inert unless <html data-ag-proto="platinum"> (dev only) */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

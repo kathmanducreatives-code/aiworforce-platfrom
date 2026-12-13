@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Obsidian Platinum — current vs proposed</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" />
+<style>
+  /* DESIGN REVIEW PAGE (development only). Two frames of the REAL app, same data:
+     left with ?proto=off (current), right with ?proto=platinum (proposed). Scroll is synchronised. */
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #08090a; color: #e9eaec; font: 13px/1.4 Geist, system-ui, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid #1f2124; flex-wrap: wrap; }
+  header b { font-weight: 600; font-size: 13.5px; letter-spacing: -0.01em; margin-right: 6px; }
+  .seg { display: inline-flex; border: 1px solid #2a2d31; border-radius: 7px; overflow: hidden; }
+  .seg button { all: unset; cursor: pointer; padding: 5px 10px; color: #a1a5ad; font-size: 12.5px; }
+  .seg button + button { border-left: 1px solid #2a2d31; }
+  .seg button[aria-pressed='true'] { background: #eceef0; color: #0b0c0e; }
+  .seg button:focus-visible { outline: 2px solid #46c6a0; outline-offset: -2px; }
+  label { color: #82868e; display: inline-flex; gap: 6px; align-items: center; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; }
+  main.single { grid-template-columns: 1fr; }
+  main.single .pane:first-child { display: none; }
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pane h2 { margin: 0; font-size: 12px; font-weight: 500; color: #82868e; display: flex; gap: 8px; align-items: center; }
+  .pane h2 i { width: 6px; height: 6px; border-radius: 50%; background: #5f636a; }
+  .pane:last-child h2 i { background: #46c6a0; }
+  .viewport { flex: 1; min-height: 0; position: relative; overflow: hidden; border: 1px solid #1f2124; border-radius: 8px; background: #000; }
+  iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #000; }
+</style>
+</head>
+<body>
+<header>
+  <b>Obsidian Platinum</b>
+  <div class="seg" id="screens"></div>
+  <div class="seg" id="widths"></div>
+  <label><input type="checkbox" id="sync" checked /> sync scroll</label>
+  <label><input type="checkbox" id="single" /> proposed only</label>
+</header>
+<main id="main">
+  <section class="pane"><h2><i></i>Current</h2><div class="viewport"><iframe id="a" title="Current design"></iframe></div></section>
+  <section class="pane"><h2><i></i>Proposed — Obsidian Platinum</h2><div class="viewport"><iframe id="b" title="Proposed design"></iframe></div></section>
+</main>
+<script>
+  const harness = location.port === '5191';
+  const HARNESS = '/tests/browser/dashboard-design/dashboard-design.html?scene=full';
+  const SCREENS = harness
+    ? [['dashboard', 'Dashboard', HARNESS], ['brief', 'ORION + Growth', HARNESS, { scrollTo: '.pd-gi, [aria-label*="Growth"]' }], ['chat', 'Workforce Chat', HARNESS, { chat: true }]]
+    : [['dashboard', 'Dashboard', '/dashboard'], ['brief', 'ORION + Growth', '/dashboard', { scrollTo: '.pd-gi, [aria-label*="Growth"]' }],
+       ['leads', 'Lead Library', '/leads'], ['signals', 'Signals', '/signals'], ['chat', 'Workforce Chat', '/dashboard', { chat: true }], ['brain', 'Company Brain', '/company-brain']];
+  const WIDTHS = [[1280, 800], [1440, 900], [1920, 1080], [768, 1024], [375, 812]];
+  const q = new URLSearchParams(location.search);
+  let screen = q.get('screen') || 'dashboard', width = Number(q.get('w') || 1440);
+  const $ = (id) => document.getElementById(id);
+  const frames = [$('a'), $('b')];
+
+  function seg(el, items, cur, onPick) {
+    el.innerHTML = '';
+    for (const [k, label] of items) {
+      const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', String(k == cur));
+      b.onclick = () => onPick(k); el.appendChild(b);
+    }
+  }
+  function render() {
+    seg($('screens'), SCREENS, screen, (k) => { screen = k; load(); });
+    seg($('widths'), WIDTHS.map(([w]) => [w, w <= 400 ? `${w} mobile` : w <= 800 ? `${w} tablet` : `${w}`]), width, (k) => { width = Number(k); load(); });
+    history.replaceState(null, '', `?screen=${screen}&w=${width}`);
+  }
+  function fit() {
+    const h = WIDTHS.find(([w]) => w === width)?.[1] ?? 900;
+    for (const f of frames) {
+      const vp = f.parentElement, s = Math.min(1, vp.clientWidth / width);
+      f.style.width = width + 'px'; f.style.height = Math.max(h, vp.clientHeight / s) + 'px'; f.style.transform = `scale(${s})`;
+    }
+  }
+  function load() {
+    render();
+    const [, , path, opts = {}] = SCREENS.find((s) => s[0] === screen);
+    frames.forEach((f, i) => {
+      const sep = path.includes('?') ? '&' : '?';
+      f.src = `${path}${sep}proto=${i ? 'platinum' : 'off'}`;
+      f.onload = () => after(f, opts);
+    });
+    fit();
+  }
+  function after(f, opts) {
+    const w = f.contentWindow;
+    const tries = { n: 0 };
+    const tick = () => {
+      if (opts.chat) w.dispatchEvent(new KeyboardEvent('keydown', { key: '\\', metaKey: true, bubbles: true }));
+      if (opts.scrollTo) {
+        const el = w.document.querySelector(opts.scrollTo);
+        if (el) { el.scrollIntoView({ block: 'start' }); return; }
+      } else if (opts.chat) { if (w.document.querySelector('.ag-chat-shell, .ag-chat')) return; }
+      else return;
+      if (++tries.n < 40) setTimeout(tick, 250);
+    };
+    setTimeout(tick, 600);
+    // synchronised scrolling: whichever scroller moves, the other follows
+    w.document.addEventListener('scroll', (e) => {
+      if (!$('sync').checked || f.dataset.mute) return;
+      const src = e.target === w.document ? w.document.scrollingElement : e.target;
+      const other = frames.find((x) => x !== f);
+      const od = other.contentWindow?.document; if (!od) return;
+      const sel = src === w.document.scrollingElement ? null : (src.id ? '#' + src.id : src.tagName.toLowerCase() === 'main' ? 'main' : null);
+      const dst = sel ? od.querySelector(sel) : od.scrollingElement;
+      if (!dst) return;
+      other.dataset.mute = '1'; dst.scrollTop = src.scrollTop; setTimeout(() => delete other.dataset.mute, 50);
+    }, true);
+  }
+  $('single').onchange = (e) => { $('main').classList.toggle('single', e.target.checked); fit(); };
+  addEventListener('resize', fit);
+  load();
+</script>
+</body>
+</html>

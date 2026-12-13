@@ -11,6 +11,10 @@ import { Toaster } from '@/components/ui/sonner';
 import MainLayout from '@/components/MainLayout';
 import Dashboard from '@/pages/Dashboard';
 
+// ?proto=platinum: the Obsidian Platinum prototype (src/styles/proto-obsidian-platinum.css)
+const proto = new URLSearchParams(window.location.search).get('proto');
+if (proto && proto !== 'off') document.documentElement.setAttribute('data-ag-proto', proto);
+
 function Redirected() {
   const { pathname } = useLocation();
   return <p style={{ color: '#ecf1ee', padding: 32, fontFamily: 'Geist, sans-serif' }}>The app navigated to <code>{pathname}</code> — the dashboard is not shown for this scene.</p>;
