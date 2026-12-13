@@ -395,7 +395,7 @@ export default {
 				geist: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
 				'geist-mono': ['"Geist Mono"', 'ui-monospace', 'monospace'],
 				sans: [
-					'"DM Sans"',
+					'Geist',
 					'ui-sans-serif',
 					'system-ui',
 					'sans-serif'
@@ -407,7 +407,7 @@ export default {
 					'serif'
 				],
 				mono: [
-					'"JetBrains Mono"',
+					'"Geist Mono"',
 					'ui-monospace',
 					'monospace'
 				]

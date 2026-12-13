@@ -1,11 +1,7 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap");
 @import "./styles/agentory-chat.css";
 @import "./styles/agentory-glass.css";
 @import "./styles/agentory-foundation.css";
+@import "./styles/agentory-ambient.css";
 @import "./styles/proto-obsidian-platinum.css"; /* PROTOTYPE: inert unless <html data-ag-proto="platinum"> (dev only) */
 @tailwind base;
 @tailwind components;
@@ -156,21 +152,21 @@ html, body {
 
 /* Display type scale */
 .text-display-lg {
-  font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  font-family: 'Geist', system-ui, sans-serif;
   font-size: clamp(48px, 5vw, 56px);
   font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
 .text-display-md {
-  font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  font-family: 'Geist', system-ui, sans-serif;
   font-size: clamp(32px, 3vw, 36px);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.015em;
 }
 .text-display-sm {
-  font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  font-family: 'Geist', system-ui, sans-serif;
   font-size: clamp(22px, 2vw, 24px);
   font-weight: 600;
   line-height: 1.2;
@@ -191,7 +187,7 @@ html, body {
 
 /* Mono labels (timestamps, IDs, system data) */
 .text-mono-label {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'Geist Mono', ui-monospace, monospace;
   font-size: 11px;
   font-weight: 500;
   text-transform: uppercase;
@@ -245,12 +241,12 @@ html, body {
 
 /* Premium dark mode font system */
 .font-display {
-  font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  font-family: 'Geist', system-ui, sans-serif;
   letter-spacing: -0.02em;
 }
 
 .font-jetbrains {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Geist Mono', monospace;
 }
 
 /* Smooth scroll */
@@ -657,93 +653,95 @@ All colors MUST be HSL.
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 0 0% 83%;
     --sidebar-ring: 161 93% 30%;
-    --font-sans: 'Inter Tight', 'Inter', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
   }
 
   /* ====== DARK — Deep Space AI OS ======
      Pitch-black foundations, restrained emerald, matte vs glass contrast.
      Surfaces step up in single-digit luminance increments. */
   [data-theme="dark"] {
-    /* — Deep Space layers (matte) — */
-    --space-0: #000000;
-    --space-1: #050505;
-    --space-2: #0A0A0A;
-    --space-3: #101010;
-    --space-4: #161616;
-    --space-5: #1F1F1F;
+    /* OBSIDIAN PLATINUM (2026-12-13). Neutral obsidian, graphite and platinum carry the app;
+       emerald (#46C6A0) is reserved for focus, active state, verified data and the ambient light. */
+    /* — Obsidian layers — */
+    --space-0: #08090a;
+    --space-1: #0b0c0e;
+    --space-2: #111315;
+    --space-3: #17191c;
+    --space-4: #1e2024;
+    --space-5: #26292d;
 
     /* — Ink hierarchy (never pure white) — */
-    --ink-primary: #EDEDED;
-    --ink-secondary: #9CA3AF;
-    --ink-muted: #6B7280;
-    --ink-faint: #3F3F46;
+    --ink-primary: #f2f2f3;
+    --ink-secondary: #a1a5ad;
+    --ink-muted: #82868e;
+    --ink-faint: #3f4247;
 
     /* — Hairlines — */
-    --hairline: rgba(255, 255, 255, 0.06);
-    --hairline-strong: rgba(255, 255, 255, 0.10);
-    --edge-emerald: rgba(16, 185, 129, 0.30);
+    --hairline: rgba(255, 255, 255, 0.07);
+    --hairline-strong: rgba(255, 255, 255, 0.12);
+    --edge-emerald: rgba(255, 255, 255, 0.14);   /* legacy name: now a neutral lit edge */
 
-    /* — Emerald system — */
-    --emerald-deep: #059669;
-    --emerald-core: #10B981;
-    --emerald-glow: #34D399;
-    --emerald-ambient: rgba(16, 185, 129, 0.08);
-    --emerald-focus: rgba(16, 185, 129, 0.25);
+    /* — Selective emerald — */
+    --emerald-deep: #2f9c7d;
+    --emerald-core: #46c6a0;
+    --emerald-glow: #5fd3b0;
+    --emerald-ambient: rgba(70, 198, 160, 0.06);
+    --emerald-focus: rgba(70, 198, 160, 0.22);
 
     /* — Glass (driven by surface utilities) — */
     --glass-bg: rgba(255, 255, 255, 0.04);
-    --glass-border: rgba(255, 255, 255, 0.06);
-    --glass-hover: rgba(255, 255, 255, 0.08);
-    --shadow-premium: 0 8px 32px rgba(0, 0, 0, 0.5);
-    --shadow-glow: 0 0 30px rgba(16, 150, 105, 0.12);
+    --glass-border: rgba(255, 255, 255, 0.075);
+    --glass-hover: rgba(255, 255, 255, 0.07);
+    --shadow-premium: 0 8px 28px rgba(0, 0, 0, 0.45);
+    --shadow-glow: 0 0 0 transparent;            /* no glowing surfaces */
     --skeleton-base: rgba(255, 255, 255, 0.03);
     --skeleton-shine: rgba(255, 255, 255, 0.06);
 
-    /* — Shadcn semantic tokens (HSL, mapped to Deep Space) — */
-    --background: 0 0% 2%;          /* #050505 */
-    --foreground: 0 0% 93%;          /* #EDEDED */
+    /* — Shadcn semantic tokens (HSL) — */
+    --background: 220 12% 5%;        /* #0B0C0E canvas */
+    --foreground: 240 3% 95%;        /* #F2F2F3 */
 
-    --card: 0 0% 6%;                 /* #101010 */
-    --card-foreground: 0 0% 93%;
+    --card: 216 9% 10%;              /* #17191C */
+    --card-foreground: 240 3% 95%;
 
-    --popover: 0 0% 6%;
-    --popover-foreground: 0 0% 93%;
+    --popover: 216 9% 10%;
+    --popover-foreground: 240 3% 95%;
 
-    --primary: 160 84% 39%;          /* #10B981 emerald-core */
-    --primary-foreground: 0 0% 100%;
-    --primary-light: 156 72% 67%;    /* #34D399 */
-    --primary-dark: 160 84% 30%;     /* #059669 */
+    --primary: 210 9% 93%;           /* #ECEEF0 platinum: primary actions */
+    --primary-foreground: 220 12% 5%;
+    --primary-light: 0 0% 100%;
+    --primary-dark: 210 6% 80%;
 
-    --secondary: 0 0% 9%;
-    --secondary-foreground: 0 0% 93%;
-    --muted: 0 0% 9%;                /* #161616 */
-    --muted-foreground: 0 0% 56%;    /* #9CA3AF-ish */
+    --secondary: 220 7% 13%;         /* graphite */
+    --secondary-foreground: 240 3% 95%;
+    --muted: 220 7% 13%;
+    --muted-foreground: 220 5% 65%;  /* #A1A5AD */
 
-    --border: 0 0% 14%;
-    --input: 0 0% 9%;
-    --ring: 160 84% 39%;
+    --border: 220 6% 20%;            /* #303338 */
+    --input: 220 6% 18%;
+    --ring: 162 53% 53%;             /* emerald focus */
 
-    --accent: 160 84% 39%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 220 7% 15%;            /* hover fill in menus: graphite */
+    --accent-foreground: 240 3% 95%;
 
-    --destructive: 0 62% 50%;
+    --destructive: 5 58% 64%;        /* muted red */
     --destructive-foreground: 0 0% 100%;
 
-    --chart-1: 160 84% 39%;
-    --chart-2: 180 50% 50%;
-    --chart-3: 200 60% 55%;
-    --chart-4: 280 50% 55%;
-    --chart-5: 40 60% 55%;
+    --chart-1: 220 6% 72%;           /* silver: ordinary data */
+    --chart-2: 162 53% 53%;          /* emerald: verified / positive */
+    --chart-3: 220 5% 50%;
+    --chart-4: 38 62% 60%;           /* amber: warnings */
+    --chart-5: 5 58% 64%;            /* muted red: failures */
 
-    --sidebar: 0 0% 4%;              /* #0A0A0A */
-    --sidebar-foreground: 0 0% 80%;
-    --sidebar-primary: 160 84% 39%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 9%;
-    --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 0 0% 10%;
-    --sidebar-ring: 160 84% 39%;
+    --sidebar: 210 9% 8%;            /* #111315 */
+    --sidebar-foreground: 220 5% 78%;
+    --sidebar-primary: 240 3% 95%;
+    --sidebar-primary-foreground: 220 12% 5%;
+    --sidebar-accent: 220 7% 13%;
+    --sidebar-accent-foreground: 240 3% 95%;
+    --sidebar-border: 220 6% 13%;
+    --sidebar-ring: 162 53% 53%;
   }
 
   /* ====== LIGHT PREMIUM — Snow & Ice #FFFFFF ====== */
@@ -809,7 +807,7 @@ All colors MUST be HSL.
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
     font-weight: 400;
   }
 }
@@ -2144,7 +2142,7 @@ body {
 
 /* Large neon percentage counter */
 .scroll-percentage-counter {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'Geist Mono', monospace;
   font-size: 10rem;
   font-weight: 200;
   color: transparent;
@@ -2303,25 +2301,25 @@ section[id] {
 
 :root,
 [data-theme="dark"] {
-  --ag-emerald: 16 185 129;                  /* the light */
-  --ag-emerald-ink: 10 133 93;               /* primary fill: 4.6:1 under white text */
-  --ag-surface: rgb(12 16 15 / 0.58);        /* glass panel */
-  --ag-surface-raised: rgb(15 19 18 / 0.80); /* a surface above a surface */
-  --ag-surface-float: rgb(11 14 13 / 0.90);  /* modals, menus, popovers */
-  --ag-line: rgb(255 255 255 / 0.065);       /* hairline */
-  --ag-line-strong: rgb(255 255 255 / 0.11);
-  --ag-sheen: rgb(255 255 255 / 0.045);      /* inner top highlight */
-  /* A still reflection, not an animated effect. Keep the ink surface dark. */
-  --ag-material-reflection: radial-gradient(ellipse at 4% 0%, rgb(221 247 235 / 0.045), transparent 58%), linear-gradient(160deg, rgb(255 255 255 / 0.018), transparent 42%);
-  --ag-material-reflection-float: radial-gradient(ellipse at 6% 0%, rgb(221 247 235 / 0.065), transparent 62%), linear-gradient(155deg, rgb(255 255 255 / 0.025), transparent 45%);
+  --ag-emerald: 70 198 160;                  /* the selective accent (#46C6A0) */
+  --ag-emerald-ink: 47 156 125;
+  --ag-surface: rgb(17 19 22 / 0.72);        /* graphite panel */
+  --ag-surface-raised: rgb(23 25 28 / 0.88); /* a surface above a surface */
+  --ag-surface-float: rgb(20 22 25 / 0.96);  /* modals, menus, popovers */
+  --ag-line: rgb(255 255 255 / 0.07);        /* hairline */
+  --ag-line-strong: rgb(255 255 255 / 0.12);
+  --ag-sheen: rgb(255 255 255 / 0.04);       /* inner top highlight */
+  /* A still, neutral reflection. */
+  --ag-material-reflection: linear-gradient(180deg, rgb(255 255 255 / 0.022), transparent 40%);
+  --ag-material-reflection-float: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 45%);
   --ag-fill: rgb(255 255 255 / 0.035);       /* quiet control fill */
-  --ag-fill-hover: rgb(255 255 255 / 0.065);
+  --ag-fill-hover: rgb(255 255 255 / 0.06);
   --ag-fill-active: rgb(255 255 255 / 0.085);
   --ag-well: rgb(0 0 0 / 0.28);              /* inputs sit IN the surface */
-  --ag-shadow: 0 1px 1px rgb(0 0 0 / 0.25), 0 18px 48px -28px rgb(0 0 0 / 0.9);
-  --ag-shadow-float: 0 30px 90px -20px rgb(0 0 0 / 0.9), 0 12px 32px -16px rgb(0 0 0 / 0.7);
-  --ag-text: 237 237 237;
-  --ag-text-muted: 156 163 175;
+  --ag-shadow: 0 1px 1px rgb(0 0 0 / 0.25), 0 16px 40px -28px rgb(0 0 0 / 0.85);
+  --ag-shadow-float: 0 28px 80px -24px rgb(0 0 0 / 0.85), 0 12px 32px -16px rgb(0 0 0 / 0.65);
+  --ag-text: 242 242 243;
+  --ag-text-muted: 161 165 173;
 }
 
 [data-theme="light"] {
@@ -2399,29 +2397,22 @@ section[id] {
     background: linear-gradient(90deg, transparent, rgb(var(--ag-emerald) / 0.45), transparent);
   }
 
-  /* ── Buttons: dark glass with light passing through ───────────────────────
-     Every button is a pane of dark glass. Layers, top to bottom:
-       a soft sheen on the upper half (glossy)  → over a flat, blurred body (matte)
-       an emerald tint that enters from the top edge (primary only)
-       a hairline edge and a 1px highlight on the lip
-     The green is light in the glass, never a paint fill. Hover brightens the
-     light a little; press settles the pane. Contrast: primary text ~13:1,
-     secondary ~12:1 on the composited surface. */
+  /* ── Buttons: Obsidian Platinum (2026-12-13) ──────────────────────────────
+     primary    platinum white with dark ink — the one bright control on a page
+     secondary  graphite with a hairline edge
+     ghost      text until hovered (tertiary)
+     destructive a quiet muted-red pane
+     No gradients, no glows. Emerald appears only as the keyboard focus ring.
+     Contrast: primary ink 17:1 on platinum; secondary text 15:1 on graphite. */
   .ag-btn {
     position: relative;
     isolation: isolate;
-    /* No backdrop blur (Stage E): a 32px control over a dark page shows nothing through it,
-       and every button was its own compositing layer. The tint and lip carry the glass. */
-    transition: background-color 180ms ease, background-image 180ms ease, box-shadow 220ms ease,
-      color 160ms ease, translate 120ms ease, filter 160ms ease;
+    border-radius: var(--ag-r-btn, 7px);
+    transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease, translate 100ms ease;
   }
-  .ag-btn:active:not(:disabled) {
-    translate: 0 0.5px;
-  }
-  /* Keyboard focus and disabled live on the class, so a hand-built glass button
-     behaves exactly like <Button>. */
+  .ag-btn:active:not(:disabled) { translate: 0 0.5px; }
   .ag-btn:focus-visible {
-    outline: 2px solid rgb(52 211 153 / 0.6);
+    outline: 2px solid rgb(70 198 160 / 0.7);
     outline-offset: 2px;
   }
   .ag-btn:disabled,
@@ -2430,96 +2421,38 @@ section[id] {
     cursor: not-allowed;
   }
 
-  /* Primary: emerald-tinted glass. Mostly glass; the tint is what says "primary". */
   .ag-btn-primary {
-    --ag-btn-tint: 0.26;
-    --ag-btn-edge: 0.34;
-    --ag-btn-glow: 0.38;
-    color: rgb(220 252 235);
-    background-color: rgb(9 20 16 / 0.62);
-    background-image:
-      linear-gradient(180deg, rgb(255 255 255 / 0.085) 0%, rgb(255 255 255 / 0.025) 48%, rgb(255 255 255 / 0) 52%),
-      radial-gradient(130% 150% at 50% -10%, rgb(52 211 153 / var(--ag-btn-tint)), rgb(16 185 129 / calc(var(--ag-btn-tint) * 0.45)) 60%, rgb(16 185 129 / calc(var(--ag-btn-tint) * 0.3)));
-    box-shadow:
-      inset 0 1px 0 rgb(209 250 229 / 0.16),
-      inset 0 0 0 1px rgb(52 211 153 / var(--ag-btn-edge)),
-      inset 0 -8px 16px -12px rgb(0 0 0 / 0.5),
-      inset 0 0 14px rgb(16 185 129 / 0.08),
-      0 1px 2px rgb(0 0 0 / 0.45),
-      0 8px 22px -12px rgb(16 185 129 / var(--ag-btn-glow));
+    color: var(--ag-platinum-ink, #0b0c0e);
+    font-weight: 550;
+    background-color: var(--ag-platinum, #eceef0);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 1px 2px rgb(0 0 0 / 0.4);
   }
-  .ag-btn-primary:hover:not(:disabled) {
-    --ag-btn-tint: 0.34;
-    --ag-btn-edge: 0.46;
-    --ag-btn-glow: 0.55;
-    color: rgb(240 253 244);
-  }
-  .ag-btn-primary:active:not(:disabled) {
-    --ag-btn-tint: 0.28;
-    --ag-btn-glow: 0.24;
-    box-shadow:
-      inset 0 1px 3px rgb(0 0 0 / 0.35),
-      inset 0 0 0 1px rgb(52 211 153 / 0.36),
-      0 1px 1px rgb(0 0 0 / 0.4),
-      0 4px 12px -10px rgb(16 185 129 / 0.3);
-  }
+  .ag-btn-primary:hover:not(:disabled) { background-color: var(--ag-platinum-hover, #fff); }
+  .ag-btn-primary:active:not(:disabled) { background-color: var(--ag-platinum-press, #d9dcdf); box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.12); }
 
-  /* Secondary: neutral dark glass, a faint edge, a minimal lift on hover. */
   .ag-btn-secondary {
-    color: rgb(var(--ag-text) / 0.88);
-    background-color: rgb(255 255 255 / 0.03);
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0.012) 50%, rgb(255 255 255 / 0) 52%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.07),
-      inset 0 0 0 1px rgb(255 255 255 / 0.085),
-      0 1px 2px rgb(0 0 0 / 0.35);
+    color: var(--ag-fg, #f2f2f3);
+    background-color: var(--ag-control, #1b1d20);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 1px rgb(0 0 0 / 0.3);
   }
   .ag-btn-secondary:hover:not(:disabled) {
-    color: rgb(var(--ag-text));
-    background-color: rgb(255 255 255 / 0.055);
-    translate: 0 -0.5px;
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.09),
-      inset 0 0 0 1px rgb(200 245 225 / 0.15),
-      0 1px 2px rgb(0 0 0 / 0.35),
-      0 8px 18px -12px rgb(0 0 0 / 0.8);
+    background-color: var(--ag-control-hover, #222428);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 1px rgb(0 0 0 / 0.3);
   }
-  .ag-btn-secondary:active:not(:disabled) {
-    translate: 0 0.5px;
-    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.1);
-  }
+  .ag-btn-secondary:active:not(:disabled) { box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.1); }
 
-  /* Ghost: text until hovered; then a breath of glass. */
-  .ag-btn-ghost {
-    color: rgb(var(--ag-text-muted));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .ag-btn-ghost:hover:not(:disabled) {
-    color: rgb(var(--ag-text));
-    background-color: rgb(255 255 255 / 0.05);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
-  }
+  .ag-btn-ghost { color: var(--ag-fg-2, #a1a5ad); }
+  .ag-btn-ghost:hover:not(:disabled) { color: var(--ag-fg, #f2f2f3); background-color: rgb(255 255 255 / 0.05); }
 
-  /* Destructive: the same glass, with red light instead of emerald. */
   .ag-btn-destructive {
-    color: rgb(254 205 205);
-    background-color: rgb(24 10 10 / 0.6);
-    background-image:
-      linear-gradient(180deg, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0.015) 48%, rgb(255 255 255 / 0) 52%),
-      radial-gradient(130% 150% at 50% -10%, rgb(248 113 113 / 0.16), rgb(239 68 68 / 0.07) 60%);
-    box-shadow:
-      inset 0 1px 0 rgb(254 226 226 / 0.1),
-      inset 0 0 0 1px rgb(248 113 113 / 0.28),
-      0 1px 2px rgb(0 0 0 / 0.45);
+    color: #f0b8b1;
+    background-color: rgb(217 120 110 / 0.10);
+    box-shadow: inset 0 0 0 1px rgb(217 120 110 / 0.30);
   }
   .ag-btn-destructive:hover:not(:disabled) {
-    color: rgb(254 226 226);
-    box-shadow:
-      inset 0 1px 0 rgb(254 226 226 / 0.12),
-      inset 0 0 0 1px rgb(248 113 113 / 0.42),
-      0 1px 2px rgb(0 0 0 / 0.45),
-      0 8px 22px -12px rgb(239 68 68 / 0.4);
+    color: #f6cdc7;
+    background-color: rgb(217 120 110 / 0.16);
+    box-shadow: inset 0 0 0 1px rgb(217 120 110 / 0.45);
   }
 
   /* Light theme: the same panes, lit by a bright room. */
