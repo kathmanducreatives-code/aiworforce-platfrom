@@ -88,6 +88,8 @@ export interface WatchSubject {
   scope?: WatchScope;
   /** The plan's own limits, stated by the user (absent = deployment caps only). They only narrow. */
   limits?: { max_searches?: number | null; max_source_reads?: number | null };
+  /** Job roles the user asked LISA to watch hiring for ("operations managers"). Absent = the Brain's titles. */
+  roles?: string[];
 }
 
 /**

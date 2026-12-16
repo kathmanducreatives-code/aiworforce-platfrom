@@ -36,6 +36,8 @@ export type WorkforceCapability =
   | "identity_resolution"        // ATLAS: LISA company → account (reuse; new identities need research)
   | "company_verification"       // ATLAS: lead-pipeline verify_plan / verify_run
   | "company_research_planning"  // ATLAS: qualification plan + signal → ATLAS handoff (planning only)
+  | "decision_maker_discovery"   // ATLAS: people in buying roles at companies already in scope (lead action)
+  | "contact_verification"       // ATLAS: contact evidence for those people (only when explicitly asked)
   | "opportunity_evaluation"     // ORION: evidence-backed evaluation (executive brief engine)
   | "opportunity_prioritisation" // ORION: ranking with the Company Brain
   | "content_ideas"              // LYRA: topics from verified intelligence
@@ -55,7 +57,12 @@ export interface TaskSpec {
   /** Used when completed, but the task proceeds without it (labelled) if it is blocked. */
   soft_depends_on: string[];
   optional: boolean;
+  /** What the task works with, when the request or the Company Brain supplied it. Editable before approval. */
+  inputs?: { roles?: RoleInput };
 }
+
+/** Roles for decision-maker work: the user's own words first, else the Company Brain's buyer personas. */
+export interface RoleInput { values: string[]; basis: "request" | "company_brain" | "none"; editable: true }
 
 export type LisaTurnMode = Exclude<LisaMode, "watch">;
 
@@ -82,6 +89,8 @@ export interface RouteContext {
   /** The Signals page panel's chip, when the message came from it. A hint. */
   panelMode: LisaMode | null;
   directives: Directives;
+  /** Company Brain buyer persona titles: editable defaults for decision-maker work when no role was asked. */
+  buyerPersonas?: string[] | null;
 }
 
 // ── what a part asks for ──────────────────────────────────────────────────────────────────────
@@ -116,6 +125,10 @@ const isEngagement = (part: RequestPart) =>
   events(part).some((e) => e === "post" || e === "comment") ||
   (part.subject.references ?? []).some((r) => LINKEDIN_URL.test(r.value ?? ""));
 
+/** Work on PEOPLE (decision-makers, contacts): the subject is a person, or the part names a role. */
+const isPersonWork = (part: RequestPart) => part.subject.entity === "person" || hasRole(part);
+const heldRefs = (part: RequestPart) => (part.subject.references ?? []).some((r) => r.kind === "saved_set" || r.kind === "prior_result");
+
 /** A company population defined ONLY by market news (no role, no job-posting evidence). */
 const isMarketEventCompanySearch = (part: RequestPart) =>
   part.subject.entity === "company" && events(part).length > 0 && events(part).every((e) => NEWS_EVENTS.has(e)) && !hasRole(part);
@@ -123,9 +136,16 @@ const isMarketEventCompanySearch = (part: RequestPart) =>
 interface PartWork { agent: WorkforceAgent; capability: WorkforceCapability; servedBy: "turn" | "router" }
 
 /** What ONE understood part needs. Null: not workforce-specific (the router serves it). */
-export function classifyPart(part: RequestPart, ctx: RouteContext, priorDiscovery: boolean): PartWork | null {
+export function classifyPart(part: RequestPart, ctx: RouteContext, priorDiscovery: boolean, priorPeople = false): PartWork | null {
   const lisaHinted = ctx.addressed === "lisa" || ctx.panelMode !== null;
   const e = part.subject.entity;
+  // PEOPLE AT COMPANIES ALREADY IN SCOPE (2026-12-16). Finding decision-makers at the companies an
+  // earlier step produces (or the workspace holds) is decision-maker discovery, never a second company
+  // verification. Checking the contact evidence of people an earlier step finds is contact verification.
+  if ((part.objective === "research" || part.objective === "source") && isPersonWork(part) && !isEngagement(part)) {
+    if (priorPeople && part.objective === "research") return { agent: "atlas", capability: "contact_verification", servedBy: "turn" };
+    if (priorDiscovery || (part.objective === "research" && heldRefs(part))) return { agent: "atlas", capability: "decision_maker_discovery", servedBy: "turn" };
+  }
   switch (part.objective) {
     case "source":
     case "monitor": {
@@ -185,7 +205,9 @@ const analysisMode = (ctx: RouteContext, part: RequestPart | undefined): LisaTur
 };
 
 /** Discovery-shaped work: what a later part may depend on. */
-const PRODUCES: ReadonlySet<WorkforceCapability> = new Set(["market_event_discovery", "company_discovery", "company_verification", "company_research_planning", "identity_resolution"]);
+const PRODUCES: ReadonlySet<WorkforceCapability> = new Set(["market_event_discovery", "company_discovery", "company_verification", "company_research_planning", "identity_resolution", "decision_maker_discovery"]);
+/** Work that yields PEOPLE a later part may check. */
+const PRODUCES_PEOPLE: ReadonlySet<WorkforceCapability> = new Set(["decision_maker_discovery"]);
 
 export function decideWorkforce(request: RequestV1, ctx: RouteContext): WorkforceDecision {
   // 1. Controls of EXISTING plans. Never create, never run: answered by the plan's own controls.
@@ -197,15 +219,22 @@ export function decideWorkforce(request: RequestV1, ctx: RouteContext): Workforc
   // 2. Every part, judged on its own (Chat Brain already split the message and set depends_on).
   const work: Array<{ part: RequestPart; w: PartWork | null }> = [];
   const doneBefore = new Set<string>();
+  const peopleBefore = new Set<string>();
+  const orionBefore = new Set<string>();
   for (const part of request.parts) {
     const deps = part.depends_on ?? [];
     const prior = deps.some((d) => doneBefore.has(d)) ||
       // a later part that names no dependency but follows discovery in the same message
       (deps.length === 0 && work.some((x) => x.w && PRODUCES.has(x.w.capability)) && (part.subject.references ?? []).some((r) => r.kind === "prior_result"));
-    let w = classifyPart(part, ctx, prior);
-    if (w && ctx.directives.no_verify && (w.capability === "company_verification" || w.capability === "company_research_planning") && prior) w = null;
+    const priorPeople = deps.some((d) => peopleBefore.has(d));
+    // A further analysis of ORION's own evaluation in this message ("then prioritise them") is ORION's work too.
+    const afterOrion = (part.objective === "read" || part.objective === "converse") && deps.some((d) => orionBefore.has(d));
+    let w = classifyPart(part, ctx, prior || afterOrion, priorPeople);
+    if (w && ctx.directives.no_verify && (w.capability === "company_verification" || w.capability === "company_research_planning" || w.capability === "contact_verification") && prior) w = null;
     work.push({ part, w });
     if (w && PRODUCES.has(w.capability)) doneBefore.add(part.id);
+    if (w && PRODUCES_PEOPLE.has(w.capability)) peopleBefore.add(part.id);
+    if (w && w.capability === "opportunity_evaluation") orionBefore.add(part.id);
   }
   const servedAll = work.filter((x): x is { part: RequestPart; w: PartWork } => x.w !== null);
   // "LISA-only task": the user's explicit agent restriction narrows the plan to that agent's work.
@@ -250,8 +279,9 @@ export function decideWorkforce(request: RequestV1, ctx: RouteContext): Workforc
     };
   }
 
-  // 4. More than one agent: a mission with explicit dependencies.
-  if (agents.size > 1) return missionDecision(served, ctx);
+  // 4. More than one agent, or work on people (its availability and roles are shown step by step):
+  // a mission with explicit dependencies.
+  if (agents.size > 1 || caps.some((c) => c === "decision_maker_discovery" || c === "contact_verification")) return missionDecision(served, ctx);
 
   // 5. One agent, one kind of work.
   const { part, w } = served[0];
@@ -278,7 +308,9 @@ const TITLES: Record<WorkforceCapability, string> = {
   identity_resolution: "Resolve company identities",
   company_verification: "Verify and qualify against the Company Brain",
   company_research_planning: "Plan research on the referenced companies",
-  opportunity_evaluation: "Evaluate the opportunities",
+  decision_maker_discovery: "Find the decision-makers",
+  contact_verification: "Verify the contacts",
+  opportunity_evaluation: "Evaluate and prioritise the opportunities",
   opportunity_prioritisation: "Prioritise the best opportunities",
   content_ideas: "Suggest content topics",
   content_draft: "Draft content (unpublished)",
@@ -286,73 +318,158 @@ const TITLES: Record<WorkforceCapability, string> = {
   plan_control: "Control an existing plan",
 };
 
+/** Steps that ACQUIRE new evidence about companies or people (ATLAS). */
+const ACQUISITION: ReadonlySet<WorkforceCapability> = new Set(["identity_resolution", "company_verification", "company_research_planning", "decision_maker_discovery", "contact_verification"]);
+const DISCOVERY_CAPS: ReadonlySet<WorkforceCapability> = new Set(["market_event_discovery", "company_discovery"]);
+/** A qualifier on the requested OUTCOME that only verified evidence satisfies ("only verified companies"). */
+const VERIFIED_DEMAND = /\b(verified|confirmed)\b/i;
+export function demandsVerified(part: RequestPart): boolean {
+  const c = part.constraints;
+  return [...(c?.evidence ?? []), ...(c?.conditions ?? [])].some((x) => VERIFIED_DEMAND.test(String(x)));
+}
+/** What a verification must establish: required events and freshness, evidence, population filters. */
+export function researchScope(part: RequestPart): string {
+  const req = (part.requirements ?? []).map((r) => `${r.event}/${r.recency_days ?? ""}`).sort();
+  const ev = (part.constraints?.evidence ?? []).map((x) => String(x).trim().toLowerCase()).sort();
+  const filters = (part.subject.filters ?? []).filter((f) => f.field !== "role").map((f) => JSON.stringify([f.field, f.op, f.value])).sort();
+  return JSON.stringify({ req, ev, filters, only: !!part.constraints?.requirements_exclusive });
+}
+/** Words that name people in general, not a role: "relevant decision-makers" leaves the roles open. */
+const GENERIC_PEOPLE = /^(the |relevant |key |right |appropriate )?(decision[- ]?makers?|contacts?|people|persons?|buyers?|stakeholders?|leaders?|executives?)$/i;
+const uniqCi = (xs: string[]) => { const seen = new Set<string>(); return xs.filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); };
+/** The user's own role words first; else the Company Brain's buyer personas as editable defaults. Never a question. */
+export function rolesFor(part: RequestPart, ctx: RouteContext): RoleInput {
+  const said = uniqCi([
+    ...(part.subject.filters ?? []).filter((f) => f.field === "role" && f.op !== "not").flatMap((f) => Array.isArray(f.value) ? f.value : [f.value]),
+    ...(part.requirements ?? []).flatMap((r) => r.qualifier?.role_terms ?? []),
+  ].map((x) => String(x ?? "").trim()).filter((x) => x && !GENERIC_PEOPLE.test(x)));
+  if (said.length) return { values: said, basis: "request", editable: true };
+  const brain = uniqCi((ctx.buyerPersonas ?? []).map((x) => String(x ?? "").trim()).filter(Boolean)).slice(0, 8);
+  return brain.length ? { values: brain, basis: "company_brain", editable: true } : { values: [], basis: "none", editable: true };
+}
+
 /**
- * The mission's task graph. A part's own work, expanded where one ask is two steps of the workflow
- * (ATLAS: resolve identities, then verify; ORION: evaluate, then prioritise). Dependencies come
- * from Chat Brain's `depends_on` (and order, for an earlier discovery the part points back at).
- * ORION depends HARD on discovery and SOFT on ATLAS verification: a blocked verification never
- * stops ORION, it only labels ORION's evidence "not verified".
+ * The mission's task graph (2026-12-16). Each understood part is served by the step its outcome needs,
+ * and steps are built ONCE per equivalent company population and research scope:
+ *   • a POPULATION is what a step works on: the companies one discovery finds, or the held records a
+ *     part references. Two asks over the same population share its identity resolution;
+ *   • a verification is shared only when its scope (required events, freshness, evidence, filters) is
+ *     the same — a genuinely different check of the same companies stays its own step (and its own cap);
+ *   • decision-makers are their own step (never a second company verification), keyed by population and roles.
+ * DEPENDENCIES FOLLOW THE REQUESTED OUTCOME. Acquisition depends hard on what it needs (decision-makers
+ * on company identities; on verification only when the reading orders them after it; contact checks on
+ * the people). Analysis (ORION) depends hard on discovery and SOFT on ATLAS's evidence — it proceeds on
+ * what is available, labelled — unless the outcome itself demands verified evidence, which makes that
+ * evidence hard. A hard step that is blocked blocks its dependents visibly (deriveMission): nothing
+ * waits forever and nothing required is skipped.
  */
 function missionDecision(served: Array<{ part: RequestPart; w: PartWork }>, ctx: RouteContext): WorkforceDecision {
   const tasks: TaskSpec[] = [];
-  const byPart = new Map<string, string[]>(); // part id → its task ids (last one is what dependents wait for)
+  const byKey = new Map<string, TaskSpec>();
+  const outcome = new Map<string, string[]>();     // part id → the task ids its dependents wait for
+  const taskPop = new Map<string, string>();       // task id → the company population it works on
+  const popDiscovery = new Map<string, string[]>(); // population → the discovery tasks that produce it
+  const popFromEvents = new Set<string>();         // populations known only from market events (need identities)
+  const partPop = new Map<string, string>();       // part id → its population (independent parts sharing one scan differ)
   let n = 0;
-  const add = (agent: WorkforceAgent, capability: WorkforceCapability, part: RequestPart, depends_on: string[], soft: string[] = [], optional = false) => {
-    const id = `t${++n}`;
-    tasks.push({ id, agent, capability, title: TITLES[capability], part_ids: [part.id], depends_on, soft_depends_on: soft, optional });
-    byPart.set(part.id, [...(byPart.get(part.id) ?? []), id]);
-    return id;
+  const get = (id: string) => tasks.find((t) => t.id === id)!;
+  const add = (key: string | null, agent: WorkforceAgent, capability: WorkforceCapability, part: RequestPart, pop: string,
+    hard: string[], soft: string[] = [], optional = false, inputs?: TaskSpec["inputs"]): TaskSpec => {
+    const found = key ? byKey.get(key) : undefined;
+    if (found) { if (!found.part_ids.includes(part.id)) found.part_ids.push(part.id); return found; }
+    const h = [...new Set(hard)];
+    const t: TaskSpec = { id: `t${++n}`, agent, capability, title: TITLES[capability], part_ids: [part.id],
+      depends_on: h, soft_depends_on: [...new Set(soft)].filter((x) => !h.includes(x)), optional, ...(inputs ? { inputs } : {}) };
+    tasks.push(t); taskPop.set(t.id, pop); if (key) byKey.set(key, t);
+    return t;
   };
-  const lastOf = (partIds: string[]) => partIds.flatMap((p) => (byPart.get(p) ?? []).slice(-1));
+  const closure = (ids: string[]): TaskSpec[] => {
+    const seen = new Set<string>(); const out: TaskSpec[] = [];
+    const visit = (id: string) => { if (seen.has(id)) return; seen.add(id); const t = get(id); if (!t) return; out.push(t); [...t.depends_on, ...t.soft_depends_on].forEach(visit); };
+    ids.forEach(visit);
+    return out;
+  };
+  const identityFor = (pop: string, part: RequestPart) => popFromEvents.has(pop)
+    ? add(`identity|${pop}`, "atlas", "identity_resolution", part, pop, popDiscovery.get(pop) ?? []) : null;
   let lastDiscovery: string[] = [];
-  let verification: string[] = [];
-  // ONE LISA discovery per message: several independent market-event parts (the understanding split
-  // one ask's scope clauses into parts) are one scan plan, never duplicate steps.
-  let lisaDiscovery: string | null = null;
+  let lisaDiscovery: TaskSpec | null = null;
+  let orionFirst: TaskSpec | null = null;
+
   for (const { part, w } of served) {
-    const explicit = lastOf(part.depends_on ?? []);
-    const deps = explicit.length ? explicit : (w.capability === "market_event_discovery" || w.capability === "company_discovery") ? [] : tasks.length ? [tasks[tasks.length - 1].id] : [];
+    const explicit = [...new Set((part.depends_on ?? []).flatMap((d) => outcome.get(d) ?? []))];
+    const deps = explicit.length ? explicit : DISCOVERY_CAPS.has(w.capability) ? [] : tasks.length ? [tasks[tasks.length - 1].id] : [];
+    const refs = (part.subject.references ?? []).map((r) => `${r.kind}:${String(r.value ?? "").trim().toLowerCase()}`).sort();
+    const upPops = [...new Set((explicit.length
+      ? (part.depends_on ?? []).map((d) => partPop.get(d))
+      : deps.map((d) => taskPop.get(d))).filter((x): x is string => !!x))].sort();
+    const pop = upPops.length ? upPops.join("+") : refs.length ? `refs:${refs.join(",")}` : "workspace";
+    let served_by: TaskSpec | null = null;
     switch (w.capability) {
-      case "market_event_discovery":
+      case "market_event_discovery": {
+        // ONE LISA discovery per message: independent market-event parts are one scan plan.
+        // Each part keeps its OWN population (different filters = different companies) inside the one scan.
         if (lisaDiscovery && deps.length === 0) {
-          const t = tasks.find((x) => x.id === lisaDiscovery)!;
-          t.part_ids.push(part.id);
-          byPart.set(part.id, [...(byPart.get(part.id) ?? []), t.id]);
-          lastDiscovery = [t.id];
-          break;
+          const t = lisaDiscovery; t.part_ids.push(part.id);
+          const own = `pop:${t.id}/${part.id}`; partPop.set(part.id, own); popDiscovery.set(own, [t.id]); popFromEvents.add(own);
+          served_by = t; break;
         }
-        lastDiscovery = [add(w.agent, w.capability, part, deps)];
-        lisaDiscovery = lastDiscovery[0];
+        const t = add(null, w.agent, w.capability, part, "", deps);
+        const own = `pop:${t.id}`; taskPop.set(t.id, own); partPop.set(part.id, own); popDiscovery.set(own, [t.id]); popFromEvents.add(own);
+        lisaDiscovery = t; lastDiscovery = [t.id]; served_by = t;
         break;
-      case "company_discovery":
-        lastDiscovery = [add(w.agent, w.capability, part, deps)];
+      }
+      case "company_discovery": {
+        const t = add(null, w.agent, w.capability, part, "", deps);
+        const own = `pop:${t.id}`; taskPop.set(t.id, own); partPop.set(part.id, own); popDiscovery.set(own, [t.id]);
+        lastDiscovery = [t.id]; served_by = t;
         break;
+      }
       case "company_verification":
       case "company_research_planning": {
         if (ctx.directives.no_verify) break;
-        // Companies from LISA events first need an identity ATLAS can verify.
-        const fromEvents = tasks.some((t) => deps.includes(t.id) && t.capability === "market_event_discovery");
-        const resolve = fromEvents ? add("atlas", "identity_resolution", part, deps) : null;
-        verification = [add("atlas", "company_verification", part, resolve ? [resolve] : deps)];
+        const identity = identityFor(pop, part);
+        served_by = add(`verify|${pop}|${researchScope(part)}`, "atlas", "company_verification", part, pop, identity ? [identity.id] : deps);
         break;
       }
+      case "decision_maker_discovery": {
+        const identity = identityFor(pop, part);
+        // Ordered after a verification by the reading: people at VERIFIED companies (hard). Otherwise the
+        // population's verifications only label the result (soft) — ICP qualification is not a universal gate.
+        const orderedAfter = deps.filter((d) => get(d)?.capability === "company_verification");
+        const hard = [...(identity ? [identity.id] : deps.filter((d) => get(d)?.capability !== "company_verification")), ...orderedAfter];
+        const soft = tasks.filter((t) => t.capability === "company_verification" && taskPop.get(t.id) === pop).map((t) => t.id);
+        const roles = rolesFor(part, ctx);
+        served_by = add(`dm|${pop}|${roles.values.map((r) => r.toLowerCase()).sort().join(",")}`, "atlas", "decision_maker_discovery", part, pop, hard, soft, false, { roles });
+        break;
+      }
+      case "contact_verification":
+        served_by = add(`cv|${deps.join(",")}|${researchScope(part)}`, "atlas", "contact_verification", part, pop, deps);
+        break;
       case "opportunity_evaluation": {
-        // Hard on discovery, soft on verification.
-        const hard = deps.filter((d) => !verification.includes(d) && !tasks.find((t) => t.id === d && t.agent === "atlas" && t.capability === "identity_resolution"));
-        const evaluate = add("orion", "opportunity_evaluation", part, hard.length ? hard : lastDiscovery, verification);
-        add("orion", "opportunity_prioritisation", part, [evaluate]);
+        // ONE ORION step for evaluation and prioritisation (one outcome); a second ORION ask in the same
+        // message is its own step after the first.
+        const ups = closure(deps);
+        const strict = demandsVerified(part);
+        const hard = ups.filter((t) => !ACQUISITION.has(t.capability) || (strict && (t.capability === "company_verification" || t.capability === "contact_verification"))).map((t) => t.id);
+        const soft = ups.filter((t) => ACQUISITION.has(t.capability) && t.capability !== "identity_resolution" && !hard.includes(t.id)).map((t) => t.id);
+        served_by = orionFirst
+          ? add(null, "orion", "opportunity_prioritisation", part, pop, [orionFirst.id, ...hard], soft)
+          : add(null, "orion", "opportunity_evaluation", part, pop, hard.length || ups.length ? hard : lastDiscovery, soft);
+        orionFirst ??= served_by;
         break;
       }
       case "signal_analysis":
-        add("lisa", "signal_analysis", part, deps.length ? deps : lastDiscovery);
+        served_by = add(null, "lisa", "signal_analysis", part, pop, deps.length ? deps : lastDiscovery);
         break;
       case "content_draft":
       case "content_ideas":
-        add("lyra", w.capability, part, deps, [], true);
+        served_by = add(null, "lyra", w.capability, part, pop, deps, [], true);
         break;
       default:
-        add(w.agent, w.capability, part, deps);
+        served_by = add(null, w.agent, w.capability, part, pop, deps);
     }
+    if (served_by) outcome.set(part.id, [served_by.id]);
+    if (!partPop.has(part.id)) partPop.set(part.id, pop);
   }
   const first = tasks.find((t) => t.depends_on.length === 0) ?? tasks[0];
   return {

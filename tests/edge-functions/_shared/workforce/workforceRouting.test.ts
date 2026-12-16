@@ -88,7 +88,7 @@ const CASES: Record<string, Case> = {
     kind: "mission", who: "orion", capability: "opportunity_evaluation",
     check: (d) => {
       assert(d.kind === "mission");
-      assertEquals(d.tasks.map((t) => `${t.agent}:${t.capability}`), ["atlas:company_discovery", "atlas:company_verification", "orion:opportunity_evaluation", "orion:opportunity_prioritisation"]);
+      assertEquals(d.tasks.map((t) => `${t.agent}:${t.capability}`), ["atlas:company_discovery", "atlas:company_verification", "orion:opportunity_evaluation"]);
       assertEquals(d.tasks[1].depends_on, ["t1"]);
       assertEquals(d.tasks[2].depends_on, ["t1"], "ORION needs the discovery");
       assertEquals(d.tasks[2].soft_depends_on, ["t2"], "…and uses verification when it exists");
@@ -154,7 +154,7 @@ const CASES: Record<string, Case> = {
     msgs: ["@ORION find our best sales opportunities"],
     parts: [{ objective: "read", entity: "company", shape: "answer" }], kind: "router", who: "orion", capability: "workspace_answer",
   },
-  "E4 the workflow: US manufacturers with expansion plans → LISA → ATLAS → ATLAS → ORION → ORION": {
+  "E4 the workflow: US manufacturers with expansion plans → LISA → ATLAS → ATLAS → ORION (one evaluate-and-prioritise step)": {
     msgs: ["Find US manufacturers that recently announced expansion plans, determine which match our ICP, and recommend the best opportunities."],
     parts: [{ objective: "source", entity: "company", events: ["expansion"], filters: MFG },
       { objective: "research", entity: "company", refs: [["prior_result", "which", "all"]], deps: ["p1"] },
@@ -164,8 +164,8 @@ const CASES: Record<string, Case> = {
       assert(d.kind === "mission");
       assertEquals(d.tasks.map((t) => `${t.agent}:${t.capability}`), [
         "lisa:market_event_discovery", "atlas:identity_resolution", "atlas:company_verification",
-        "orion:opportunity_evaluation", "orion:opportunity_prioritisation"]);
-      assertEquals(d.tasks.map((t) => t.depends_on), [[], ["t1"], ["t2"], ["t1"], ["t4"]]);
+        "orion:opportunity_evaluation"]);
+      assertEquals(d.tasks.map((t) => t.depends_on), [[], ["t1"], ["t2"], ["t1"]]);
       assertEquals(d.tasks[3].soft_depends_on, ["t3"]);
       assertEquals(d.first.agent, "lisa");
     },
@@ -180,7 +180,7 @@ const CASES: Record<string, Case> = {
       assert(d.kind === "mission");
       const lyra = d.tasks.find((t) => t.agent === "lyra")!;
       assert(lyra.optional); assertEquals(lyra.capability, "content_draft");
-      assertEquals(lyra.depends_on, [d.tasks.find((t) => t.capability === "opportunity_prioritisation")!.id]);
+      assertEquals(lyra.depends_on, [d.tasks.find((t) => t.capability === "opportunity_evaluation")!.id]);
     },
   },
   "G1 LinkedIn engagement is not LISA (existing engagement surface)": {

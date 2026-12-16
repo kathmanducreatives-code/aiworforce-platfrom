@@ -88,7 +88,7 @@ for (const [label, echo] of [["clean reading", false], ["the model also lists th
     assertEquals(t.monitoring_plans.length, 1, out.content);
     const p = planOf(t);
     assertEquals(p.signal_categories, ["expansion"]);
-    assertEquals(p.estimated_usage.max_searches_per_scan, 3);
+    assertEquals(p.estimated_usage.max_searches_per_scan, 2); // The estimate counts the searches LISA's planner will run (plant + capacity for one industry), within the user's cap of 3 (scope.max_searches).
     assertEquals((p.target.scope.excluded_categories as string[]).sort(), ["hiring", "technology"]);
     assertEquals(p.target.scope.excluded_facility_types, ["distribution_center"]);
     assertEquals(p.target.scope.facility_types, ["plant"]);

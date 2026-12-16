@@ -127,7 +127,7 @@ Deno.test("LISA-only task with ORION O1 on: LISA's draft alone — no ORION or A
   assertEquals(missionsOf(t).length, 0, "no ORION/ATLAS mission");
   const p = planOf(t);
   assertEquals(p.signal_categories, ["expansion"]);
-  assertEquals(p.estimated_usage.max_searches_per_scan, 3);
+  assertEquals(p.estimated_usage.max_searches_per_scan, 2); // The estimate counts the searches LISA's planner will run (plant + capacity for one industry), within the user's cap of 3 (scope.max_searches).
   assertEquals(net.functionCalls.length, 0);
   const trace = traceOf(out, t);
   assert(trace, "LISA's reply carries the routing trace");

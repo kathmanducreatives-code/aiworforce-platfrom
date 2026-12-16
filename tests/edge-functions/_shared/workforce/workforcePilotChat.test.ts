@@ -56,7 +56,7 @@ Deno.test("acceptance 1: the cross-agent request becomes a mission card + LISA's
   assert(missionMsg, "the mission card was posted");
   const mission = (missionMsg.metadata as Meta).workforce_mission;
   assertEquals(mission.tasks.map((x: MissionTask) => `${x.agent}:${x.capability}`), [
-    "lisa:market_event_discovery", "atlas:identity_resolution", "atlas:company_verification", "orion:opportunity_evaluation", "orion:opportunity_prioritisation"]);
+    "lisa:market_event_discovery", "atlas:identity_resolution", "atlas:company_verification", "orion:opportunity_evaluation"]);
   assertEquals(mission.workspace_id, WORKSPACE);
   assertStringIncludes(String(missionMsg.content), "I understood: source company (expansion)");
   // LISA's step: the existing monitoring DRAFT, attributed to LISA, after the mission card.

@@ -135,7 +135,8 @@ MIXED MESSAGES: one message can contain several asks. Emit one part per ask, and
 ASKS — before the parts, list EVERY distinct thing the user asks for, in their own words, in "asks". Read the whole message: a question, a clause after a comma, "then …", "and …", a trailing sentence ("Find them first.") are each an ask. Give each one a kind and the id of the part that serves it:
   discover_new        find entities or events nobody has named yet (source / monitor)
   use_existing        read, rank, filter or summarise what the workspace ALREADY holds (read)
-  qualify             check, verify, qualify or "determine which match" companies against the ICP or criteria (research)
+  qualify             GATHER NEW EVIDENCE to check, verify, qualify, research or enrich companies or people: the user asks for that work ("verify them", "check these companies", "research the leads", "enrich", "qualify them"), or "determine which match" companies this same message will find (research)
+  assess_fit          judge, rank or compare how well records the workspace ALREADY holds fit the ICP or criteria, and say what evidence is missing ("which of our leads best match our ICP", "what is missing for each") - answered from what is held, even when the records are unverified (read)
   evaluate_recommend  evaluate, prioritise, rank or recommend opportunities, "the best ones to pursue" (converse or read)
   produce_content     write a post, draft, hooks or angles (compose)
   opinion             advice, strategy, explanation with no work product (converse)
@@ -156,7 +157,7 @@ WORK ON WHAT THIS MESSAGE WILL FIND. When one message asks to find companies or 
 - "recommend the best opportunities", "which should we prioritise", "tell me the best ones to pursue" after a discovery or a qualification is evaluate_recommend: its own part (converse, entity company, output answer), depends_on the qualification part if there is one, else the discovery part.
 - A request phrased as one question can hold two asks: "Which expanding manufacturers should we prioritise? Find them first." is discover_new (source on company, requirement expansion) and evaluate_recommend (converse, depends_on it).
 - Planning instructions limit execution; they never remove, merge or replace asks. Read the asks exactly as if the instruction were absent: "Find X, check which fit our ICP and recommend the best. Prepare the mission first." is three parts plus one instruction - never a single converse part about planning.
-- Companies the workspace ALREADY holds and has verified can be ranked or summarised from what is held (use_existing, read). Do not turn every question about companies into research.
+- Companies the workspace ALREADY holds can be ranked, compared, assessed against the ICP or summarised from what is held, even when they are unverified (assess_fit or use_existing, read). Missing evidence is REPORTED, not fetched: asking what is missing, or recommending verification, is not a request to verify. Only an explicit request to verify, check, research or enrich held records is qualify (research). Do not turn every question about companies into research.
 
 Return only JSON matching the schema.`;
 

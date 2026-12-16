@@ -19,7 +19,8 @@ import type { RequestV1, RequestPart } from "./requestV1.ts";
 export const ASK_KINDS = [
   "discover_new",        // find entities or events nobody has named yet
   "use_existing",        // read, rank or summarise what the workspace already holds
-  "qualify",             // check / verify / qualify companies against the ICP or criteria
+  "qualify",             // gather NEW evidence to check / verify / qualify companies (an explicit ask, or companies this message finds)
+  "assess_fit",          // judge, rank or compare how well HELD records fit the ICP and say what evidence is missing (no new evidence)
   "evaluate_recommend",  // evaluate, prioritise, recommend the best opportunities
   "produce_content",     // write a post, draft, angles
   "opinion",             // advice, strategy, explanation
@@ -61,13 +62,16 @@ const SERVES: Record<Exclude<AskKind, "instruction">, ReadonlyArray<RequestPart[
   // Existing, already-verified companies may be answered from what is held; a check of companies
   // this same message is about to find cannot (see `qualifyMustResearch`).
   qualify: ["research", "read"],
+  // Judging fit from what is held is analysis (read). Of companies this same message will find it can
+  // only be done by checking them (research): see the order check below.
+  assess_fit: ["read", "converse", "research"],
   evaluate_recommend: ["converse", "read"],
   produce_content: ["compose", "converse"],
   opinion: ["converse", "read"],
 };
 /** Kinds of work that are separate steps when they appear in one message. */
 const SEPARATE: ReadonlyArray<[AskKind, AskKind]> = [
-  ["discover_new", "qualify"], ["discover_new", "evaluate_recommend"], ["qualify", "evaluate_recommend"], ["discover_new", "produce_content"],
+  ["discover_new", "qualify"], ["discover_new", "assess_fit"], ["discover_new", "evaluate_recommend"], ["qualify", "evaluate_recommend"], ["discover_new", "produce_content"],
 ];
 
 export interface Completeness { checked: boolean; work_asks: number; violations: string[] }
@@ -109,7 +113,8 @@ export function checkCompleteness(request: RequestV1, asks: readonly Ask[]): Com
   // Order of work: qualification and recommendation need the discovery (and the recommendation the qualification).
   const firstOf = (k: AskKind) => work.find((w) => w.kind === k && w.part_id && byId.has(w.part_id));
   const discovery = firstOf("discover_new");
-  const qualify = firstOf("qualify");
+  // Judging the fit of companies this message is about to find is a check of them (nothing is held yet).
+  const qualify = firstOf("qualify") ?? (discovery ? firstOf("assess_fit") : undefined);
   const evaluate = firstOf("evaluate_recommend");
   if (discovery && qualify && qualify.part_id !== discovery.part_id) {
     const q = byId.get(qualify.part_id!)!;

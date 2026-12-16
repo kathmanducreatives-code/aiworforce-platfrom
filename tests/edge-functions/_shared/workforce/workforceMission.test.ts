@@ -31,10 +31,10 @@ const scanned: MissionFacts = {
   apify: "not_connected",
 };
 
-Deno.test("new mission: what was understood, five tasks, LISA first; nothing approved, nothing spent", () => {
+Deno.test("new mission: what was understood, four tasks (one ORION evaluate-and-prioritise step), LISA first; nothing approved, nothing spent", () => {
   const m = mission();
   assertEquals(m.understood.map((p) => [p.objective, p.entity, p.events]), [["source", "company", ["expansion"]], ["research", "company", []], ["converse", "company", []]]);
-  assertEquals(m.tasks.map((t) => [t.agent, t.status]), [["lisa", "planned"], ["atlas", "waiting"], ["atlas", "waiting"], ["orion", "waiting"], ["orion", "waiting"]]);
+  assertEquals(m.tasks.map((t) => [t.agent, t.status]), [["lisa", "planned"], ["atlas", "waiting"], ["atlas", "waiting"], ["orion", "waiting"]]);
   assertEquals(m.status, "planned");
   assert(m.tasks.every((t) => t.spend.actual_usd === null), "no actual spend");
   assert(m.tasks.every((t) => t.handoff.workspace_id === WS && t.handoff.mission_id === "m-1" && t.handoff.brain_fingerprint === "brain@2026-12-01"));
@@ -79,9 +79,9 @@ Deno.test("ATLAS blocked (no Apify): LISA completes, ATLAS is blocked honestly, 
 
 Deno.test("resume after ORION's evaluation: ORION done (labelled unverified), ATLAS still blocked, LISA not repeated", () => {
   const m = deriveMission(mission(), { ...scanned, orion: { evaluated_at: "2026-12-07T11:00:00Z", recommendations: 3 } });
-  assertEquals(m.tasks.map((t) => t.status), ["completed", "blocked", "blocked", "completed", "completed"]);
+  assertEquals(m.tasks.map((t) => t.status), ["completed", "blocked", "blocked", "completed"]);
   assertStringIncludes(m.tasks[3].next, "unverified evidence");
-  assertStringIncludes(m.tasks[4].next, "3 next steps");
+  assertStringIncludes(m.tasks[3].next, "3 next steps");
   assertEquals(m.status, "blocked", "resumable: the blocked steps remain");
 });
 
@@ -91,14 +91,14 @@ Deno.test("Apify connected later: verification awaits its own approval; then ver
   const verified = deriveMission(mission(), { ...scanned, apify: "available", signals: scanned.signals.map((s) => ({ ...s, account_id: s.account_id ?? "acct-ridge" })),
     leads: [{ id: "l1", account_id: "acct-harbor", name: "Harbor", verdict: "qualified" }, { id: "l2", account_id: "acct-ridge", name: "Ridgeview", verdict: "pending" }],
     orion: { evaluated_at: "2026-12-07T12:00:00Z", recommendations: 2 } });
-  assertEquals(verified.tasks.map((t) => t.status), ["completed", "completed", "completed", "completed", "completed"]);
+  assertEquals(verified.tasks.map((t) => t.status), ["completed", "completed", "completed", "completed"]);
   assertFalse(verified.tasks[3].next.includes("unverified"));
   assertEquals(verified.status, "completed");
 });
 
 Deno.test("a failed or rejected LISA plan cancels the steps that depend on it; nothing runs on invented input", () => {
   const failed = deriveMission(mission(), { ...scanned, scan: { status: "failed", credits: 0, model_usd: 0, provider_calls: 1 }, signals: [] });
-  assertEquals(failed.tasks.map((t) => t.status), ["failed", "cancelled", "cancelled", "cancelled", "cancelled"]);
+  assertEquals(failed.tasks.map((t) => t.status), ["failed", "cancelled", "cancelled", "cancelled"]);
   assertEquals(failed.status, "failed");
   const rejected = deriveMission(mission(), { ...EMPTY_FACTS, monitoringPlan: { id: "p", status: "rejected", estimated_usd: null, title: null } });
   assertEquals(rejected.status, "cancelled");

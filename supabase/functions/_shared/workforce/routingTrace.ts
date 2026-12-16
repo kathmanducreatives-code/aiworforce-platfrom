@@ -23,7 +23,7 @@ export interface RoutingTrace {
   version: typeof ROUTING_TRACE_VERSION;
   understanding: { ok: boolean; reason: string | null; repaired: boolean; repairs: number; models: string[];
     /** The semantic completeness check (ask KINDS and counts only — never the user's words). */
-    completeness?: { checked: boolean; asks: string[]; repair_sent: boolean; repair_result: string | null; remaining: number } | null };
+    completeness?: { checked: boolean; asks: string[]; ask_parts?: string[]; repair_sent: boolean; repair_result: string | null; remaining: number } | null };
   request: {
     objective: string;
     parts: Array<{ id: string; objective: string; entity: string; output: string; count: number | null;
@@ -34,6 +34,8 @@ export interface RoutingTrace {
   } | null;
   /** Parts normalizeParts folded or merged (ids and why). */
   part_merges?: Array<{ into: string; from: string; why: string }>;
+  /** Parts whose objective was corrected from the ask inventory (held-records analysis → read). */
+  part_rewrites?: Array<{ part: string; from: string; to: string; why: string }>;
   addressed: string | null;
   panel_mode: string | null;
   directives: Directives | null;

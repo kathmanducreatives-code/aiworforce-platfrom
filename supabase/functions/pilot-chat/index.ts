@@ -2432,7 +2432,13 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     const panelMode = actionSource === "signals_lisa"
       ? parseLisaMode((actionMetadata as Record<string, unknown> | null)?.lisa_mode) : null;
     let directives = readDirectives(message);
-    const routeCtx = { addressed, panelMode, directives };
+    // Buyer persona titles from the Company Brain: editable defaults for decision-maker steps when the
+    // request names no role (never a question to the user).
+    const buyerPersonas = (() => { try {
+      const t = (chatBrain.shared as { canonical?: { buyer_personas?: { titles?: unknown } } } | null)?.canonical?.buyer_personas?.titles;
+      return Array.isArray(t) ? t.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
+    } catch { return []; } })();
+    const routeCtx = { addressed, panelMode, directives, buyerPersonas };
     let workforce: WorkforceDecision | null = null;
     const routeMeta = (agent: string, extra: Record<string, unknown> = {}) => ({
       agent, route: workforce?.basis === "fallback" ? "fallback" : addressed ? (normalizeAgent(requestedAgent) ? "explicit" : "mention") : panelMode ? "panel" : "understanding",
@@ -2667,9 +2673,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     // equivalent event discoveries become one scan (normalizeParts). Execution instructions the
     // understanding read (plan only, an agent restriction) join the directives.
     let partMerges: ReturnType<typeof normalizeParts>["merges"] = [];
+    let partRewrites: ReturnType<typeof normalizeParts>["rewrites"] = [];
     if (understood.ok) {
       const norm = normalizeParts(understood.request, understood.completeness?.asks ?? null);
-      understood.request = norm.request; partMerges = norm.merges;
+      understood.request = norm.request; partMerges = norm.merges; partRewrites = norm.rewrites;
       directives = applyExecution(directives, understood.request.execution);
       routeCtx.directives = directives;
     }
@@ -2687,9 +2694,11 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       understanding: { ok: understood.ok, reason: understood.ok ? null : understood.reason, repaired: understood.ok ? understood.repaired : false,
         repairs: understood.ok ? understood.repairs.length : 0, models: understandingModels,
         completeness: understood.ok && understood.completeness ? { checked: understood.completeness.checked, asks: understood.completeness.asks.map((a) => a.kind),
+          ask_parts: understood.completeness.asks.map((a) => `${a.kind}:${a.part_id ?? "-"}`),
           repair_sent: understood.completeness.repair_sent, repair_result: understood.completeness.repair_result, remaining: understood.completeness.remaining.length } : null },
       request: understood.ok ? traceRequest(understood.request) : null,
       part_merges: partMerges,
+      part_rewrites: partRewrites,
       addressed: addressed ?? null, panel_mode: panelMode ?? null, directives,
       workforce: traceDecision(workforce),
       router: null,

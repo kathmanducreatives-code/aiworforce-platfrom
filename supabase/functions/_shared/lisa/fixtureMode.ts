@@ -117,6 +117,8 @@ export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; n
   const lim = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
   const limits = lim(sc.max_searches) != null || lim(sc.max_source_reads) != null
     ? { limits: { max_searches: lim(sc.max_searches), max_source_reads: lim(sc.max_source_reads) } } : {};
+  const roles = list(sc.roles);
+  const rolesPart = roles.length ? { roles } : {};
   const not_collected = plan.signal_categories.filter((c) => !(LISA_CATEGORIES as readonly string[]).includes(c));
   if (!categories.length) return { ok: false, reason: `LISA does not collect ${plan.signal_categories.join(", ")} yet` };
   if (plan.kind === "company") {
@@ -124,7 +126,7 @@ export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; n
     const domain = canonicalDomain(identifier) ?? canonicalDomain(identifier.replace(/^.*linkedin\.com\/company\//i, ""));
     if (!domain) return { ok: false, reason: "the plan's company has no usable domain" };
     return { ok: true, not_collected, watch: { kind: "tracked_company", domain, name: String(plan.target.label ?? domain), origin: "watchlist",
-      categories, cadence_minutes: 7 * 24 * 60, ...limits } };
+      categories, cadence_minutes: 7 * 24 * 60, ...limits, ...rolesPart } };
   }
   const industries = list(plan.target.industries);
   const geographies = list(plan.target.locations ?? plan.target.geographies);
@@ -136,7 +138,7 @@ export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; n
   const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : null;
   const company_size = sz && (num(sz.min) != null || num(sz.max) != null) ? { min: num(sz.min), max: num(sz.max) } : null;
   return { ok: true, not_collected, watch: { kind: "market", domain: null, name: `ICP: ${industries.slice(0, 2).join(", ") || plan.title}`,
-    origin: "icp", categories, cadence_minutes: 7 * 24 * 60, ...limits, scope: { industries, geographies,
+    origin: "icp", categories, cadence_minutes: 7 * 24 * 60, ...limits, ...rolesPart, scope: { industries, geographies,
       ...(excluded_facility_types.length ? { excluded_facility_types } : {}),
       ...(Number.isFinite(days) && days > 0 ? { window_days: days } : {}),
       ...(facility_types.length ? { facility_types } : {}),

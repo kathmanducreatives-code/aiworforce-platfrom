@@ -55,7 +55,7 @@ export interface HandoffContext {
   approval: "not_needed" | "required" | "granted";
 }
 
-export type ProviderState = "available" | "not_connected" | "unknown" | "not_needed";
+export type ProviderState = "available" | "not_connected" | "unknown" | "not_needed" | "not_deployed";
 
 export interface MissionTask extends TaskSpec {
   status: TaskStatus;
@@ -104,6 +104,7 @@ export function createMission(i: {
   request: RequestV1; tasks: TaskSpec[]; addressed: WorkforceAgent | null; directives: Directives;
   brain_fingerprint?: string | null;
 }): WorkforceMission {
+  const rolesKnown = i.tasks.some((t) => t.capability === "decision_maker_discovery" && (t.inputs?.roles?.values.length ?? 0) > 0);
   const m: WorkforceMission = {
     version: WORKFORCE_MISSION_VERSION, mission_id: i.mission_id, workspace_id: i.workspace_id,
     conversation_id: i.conversation_id, created_at: i.created_at, utterance: i.request.utterance,
@@ -113,7 +114,11 @@ export function createMission(i: {
       handoff: { ...emptyHandoff(i.workspace_id, i.mission_id, t.id), brain_fingerprint: i.brain_fingerprint ?? null },
     })),
     status: "planned",
-    unknowns: (i.request.ambiguity ?? []).map((a) => a.question).filter(Boolean),
+    // A non-blocking question about which roles to target is not asked when the roles are already
+    // known (the user's words, or the Company Brain's buyer personas as editable defaults).
+    unknowns: (i.request.ambiguity ?? [])
+      .filter((a) => !(rolesKnown && !a.blocking && /\b(role|persona|title|decision)/i.test(`${a.field} ${a.question}`)))
+      .map((a) => a.question).filter(Boolean),
     result: null,
   };
   return deriveMission(m, EMPTY_FACTS);
@@ -140,15 +145,27 @@ export interface MissionFacts {
   lyraDrafts: number;
   /** The user cancelled the mission (a stop of its LISA plan, or rejection). */
   cancelled: boolean;
+  /**
+   * Can ATLAS find decision-makers / check contact evidence on this deployment? The lead-action
+   * function that does it (run-lead-action) is not deployed on Brain TEST: "not_deployed" until it is.
+   * Optional so facts written before this field read as not deployed.
+   */
+  peopleCapability?: ProviderState;
 }
 
 export const EMPTY_FACTS: MissionFacts = {
   monitoringPlan: null, scan: null, signals: [], atlasDiscovery: null, leads: [], apify: "unknown",
-  orion: null, lyraDrafts: 0, cancelled: false,
+  orion: null, lyraDrafts: 0, cancelled: false, peopleCapability: "not_deployed",
 };
 
 const SCAN_DONE = new Set(["ok", "partial", "empty"]);
 const SCAN_FAILED = new Set(["failed", "budget_exhausted", "abandoned"]);
+const PEOPLE_BLOCKER = "Finding decision-makers and checking contact evidence is not available on this workspace yet (the lead-action service is not deployed). Nothing will run and no price is quoted until it is.";
+const rolesText = (t: MissionTask) => {
+  const r = t.inputs?.roles;
+  if (!r || !r.values.length) return "no roles given yet (add them before approval)";
+  return `${r.values.join(", ")}${r.basis === "company_brain" ? " (from your Company Brain buyer personas — edit before approval)" : ""}`;
+};
 const APIFY_BLOCKER = "Apify is not connected for this workspace: connect your own Apify key in Integrations → Lead data providers. Nothing else is blocked.";
 
 /** Recompute every task's status, next step, spend and handoff from the facts. Total and pure. */
@@ -174,6 +191,15 @@ export function deriveMission(mission: WorkforceMission, f: MissionFacts): Workf
 
     if (f.cancelled) { set("cancelled", "Cancelled."); tasks.push(t); done.set(t.id, t.status); continue; }
     if (hardDead) { set("cancelled", "An earlier step did not complete, so this one will not run."); tasks.push(t); done.set(t.id, t.status); continue; }
+    // A REQUIRED earlier step that is blocked blocks this one visibly: never a silent bypass, never an
+    // endless wait. (Verification keeps its own rule below: it reports its own provider blocker.)
+    const blockedOn = t.depends_on.filter((d) => done.get(d) === "blocked");
+    const stepNo = (id: string) => `step ${mission.tasks.findIndex((x) => x.id === id) + 1}`;
+    if (blockedOn.length && t.capability !== "company_verification") {
+      set("blocked", `Needs ${blockedOn.map(stepNo).join(" and ")} first, which ${blockedOn.length === 1 ? "is" : "are"} blocked.`,
+        tasks.find((x) => x.id === blockedOn[0])?.blocker ?? null);
+      tasks.push(t); done.set(t.id, t.status); continue;
+    }
 
     switch (t.capability as WorkforceCapability) {
       case "market_event_discovery": {
@@ -225,15 +251,26 @@ export function deriveMission(mission: WorkforceMission, f: MissionFacts): Workf
         set("awaiting_approval", "Review ATLAS's verification plan (free) and approve its capped spend.");
         break;
       }
+      case "decision_maker_discovery":
+      case "contact_verification": {
+        const cap = f.peopleCapability ?? "not_deployed";
+        t.handoff.provider_requirements = [{ provider: "lead_actions", status: cap,
+          why: t.capability === "decision_maker_discovery" ? "find people in the requested roles at the companies in scope" : "check the contact evidence of the people found" }];
+        t.spend = { estimated_usd: null, actual_usd: null, note: cap === "available" ? "priced by ATLAS's plan before approval" : "no price: the capability is not available here" };
+        const what = t.capability === "decision_maker_discovery" ? `Roles: ${rolesText(t)}.` : "Contact evidence for the decision-makers found.";
+        if (cap !== "available") { set("blocked", `${what} Planned, not run.`, PEOPLE_BLOCKER); break; }
+        if (!hardReady) { set("waiting", `${what} Waits for the companies.`); break; }
+        t.handoff.approval = "required";
+        set("awaiting_approval", `${what} Review ATLAS's plan and approve it before anything runs.`);
+        break;
+      }
       case "opportunity_evaluation":
       case "opportunity_prioritisation": {
         if (!hardReady) { set("waiting", "Waits for the discovery."); break; }
-        const unverified = softStates.some((s) => s === "blocked" || s === "awaiting_approval" || s === "waiting");
+        const unverified = softStates.some((s) => s !== undefined && s !== "completed");
         if (f.orion) {
-          set("completed", t.capability === "opportunity_evaluation"
-            ? `Evaluated${unverified ? " from unverified evidence (ATLAS has not checked the companies)" : ""}.`
-            : `${f.orion.recommendations} next steps recommended.`);
-        } else set("ready", `Ready: ask ORION to resume this mission to evaluate${unverified ? " (on unverified evidence, labelled as such)" : ""}.`);
+          set("completed", `Evaluated${unverified ? " from unverified evidence (ATLAS's checks are not complete)" : ""}; ${f.orion.recommendations} next steps recommended.`);
+        } else set("ready", `Ready: ask ORION to resume this mission to evaluate and prioritise${unverified ? " (on unverified evidence where ATLAS has not checked it, labelled as such)" : ""}.`);
         break;
       }
       case "signal_analysis":
@@ -264,7 +301,7 @@ export function deriveMission(mission: WorkforceMission, f: MissionFacts): Workf
     : any("blocked") ? "blocked"
     : "planned";
   const unknowns = [...new Set([...mission.unknowns,
-    ...(f.apify !== "available" && tasks.some((t) => t.status === "blocked")
+    ...(f.apify !== "available" && tasks.some((t) => t.status === "blocked" && t.blocker === APIFY_BLOCKER)
       ? ["Company identity, size, industry and business model are unverified until ATLAS can read them (Apify)."] : []),
     ...(unresolved.length ? [`${unresolved.length} companies are known by name only.`] : []),
   ])];

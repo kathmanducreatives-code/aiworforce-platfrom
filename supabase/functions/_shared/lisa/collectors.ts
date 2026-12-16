@@ -45,8 +45,10 @@ export interface CollectContext {
   geographies: string[];
   /** Calendar year (kept for fixtures and logs; recency comes from the window). */
   year: number;
-  /** Titles whose HIRING is a buying signal: jobs_to_watch ∪ hiring triggers. Never buyer personas. */
+  /** Titles whose HIRING is a buying signal: the roles the user asked for, else jobs_to_watch ∪ hiring triggers. Never buyer personas. */
   jobTitles?: string[];
+  /** Roles the user asked LISA to watch hiring for (the plan's scope.roles). */
+  roles?: string[];
   /** V2.2: the requested discovery window (days). Overrides each category's default recency. */
   window_days?: number | null;
   /** V2.2: facility classes the request is about (["plant"]). Absent = the industry decides. */
@@ -106,9 +108,17 @@ const COLLECTORS: Record<LisaCategory, Collector> = {
   },
   hiring: {
     category: "hiring", status: "implemented", window_days: 60,
-    queries: (s, c) => s.kind === "market"
-      ? industries(c).map((i) => q(`${i} company to hire new jobs expansion ${firstGeo(c)}`))
-      : [q(`${named(s)} hiring new jobs expansion`)],
+    // The roles the user asked for are the query (one search per role, within the category cap);
+    // without them, the industry's general hiring announcements.
+    queries: (s, c) => {
+      const roles = (c.roles ?? []).map((r) => r.trim()).filter(Boolean);
+      if (s.kind === "market") {
+        return roles.length && industries(c).length
+          ? roles.map((r) => q(`${industryNoun(firstIndustry(c))} hiring ${r} ${firstGeo(c)}`))
+          : industries(c).map((i) => q(`${i} company to hire new jobs expansion ${firstGeo(c)}`));
+      }
+      return roles.length ? roles.map((r) => q(`${named(s)} hiring ${r}`)) : [q(`${named(s)} hiring new jobs expansion`)];
+    },
   },
   product_launch: {
     category: "product_launch", status: "implemented", window_days: 60,

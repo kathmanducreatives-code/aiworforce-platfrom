@@ -100,7 +100,7 @@ Deno.test("understandRequest: an incomplete but well-formed compound reading is 
     assertStringIncludes(net.modelCalls[1].system, "INCOMPLETE");
     const d = decideWorkforce(out.request, { addressed: null, panelMode: null, directives: readDirectives(T5) });
     assert(d.kind === "mission");
-    assertEquals(d.tasks.map((t) => `${t.agent}:${t.capability}`), ["lisa:market_event_discovery", "atlas:identity_resolution", "atlas:company_verification", "orion:opportunity_evaluation", "orion:opportunity_prioritisation"]);
+    assertEquals(d.tasks.map((t) => `${t.agent}:${t.capability}`), ["lisa:market_event_discovery", "atlas:identity_resolution", "atlas:company_verification", "orion:opportunity_evaluation"]);
   } finally { net.restore(); }
 });
 

@@ -145,7 +145,10 @@ export function collectContext(brain: SharedBrainContext | null, now: Date, subj
     geographies: scope?.geographies.length ? scope.geographies : (tc?.geography ?? []),
     year: now.getUTCFullYear(),
     // Jobs whose hiring is a signal — NOT buyer personas (a CEO buyer is not an AE vacancy).
-    jobTitles: [...new Set([...(canon?.jobs_to_watch ?? []), ...(canon?.triggers?.hiring ?? [])].map((t) => String(t).trim()).filter(Boolean))],
+    // The user's requested roles first; otherwise the Brain's watched titles.
+    jobTitles: subject?.roles?.length ? [...new Set(subject.roles.map((t) => t.trim()).filter(Boolean))]
+      : [...new Set([...(canon?.jobs_to_watch ?? []), ...(canon?.triggers?.hiring ?? [])].map((t) => String(t).trim()).filter(Boolean))],
+    ...(subject?.roles?.length ? { roles: subject.roles } : {}),
     window_days: scope?.window_days ?? null,
     facility_types: scope?.facility_types ?? null,
   };

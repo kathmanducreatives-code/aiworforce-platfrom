@@ -94,7 +94,7 @@ for (const [label, reading] of READINGS) {
     const plan = t.monitoring_plans[0] as Record<string, unknown>;
     const scope = (plan.target as { scope: Record<string, unknown> }).scope;
     assertEquals(plan.signal_categories, ["expansion"]);
-    assertEquals((plan.estimated_usage as { max_searches_per_scan: number }).max_searches_per_scan, 3);
+    assertEquals((plan.estimated_usage as { max_searches_per_scan: number }).max_searches_per_scan, 2); // The estimate counts the searches LISA's planner will run (plant + capacity for one industry), within the user's cap of 3 (scope.max_searches).
     assertEquals(plan.frequency, "once");
     assertEquals(scope.window_days, 90);
     assertEquals((plan.target as { company_size: unknown }).company_size, { min: 10, max: 200 });
@@ -119,7 +119,7 @@ for (const [label, reading] of READINGS) {
     const plan = t.monitoring_plans[0] as Record<string, unknown>;
     const scope = (plan.target as { scope: Record<string, unknown> }).scope;
     assertEquals(plan.signal_categories, ["expansion"]);
-    assertEquals((plan.estimated_usage as { max_searches_per_scan: number }).max_searches_per_scan, 3);
+    assertEquals((plan.estimated_usage as { max_searches_per_scan: number }).max_searches_per_scan, 2); // The estimate counts the searches LISA's planner will run (plant + capacity for one industry), within the user's cap of 3 (scope.max_searches).
     assertEquals(scope.facility_types, ["plant"]);
     assertEquals(scope.excluded_facility_types, ["distribution_center"]);
     assertFalse(/planned it as a mission/i.test(out.content), out.content);

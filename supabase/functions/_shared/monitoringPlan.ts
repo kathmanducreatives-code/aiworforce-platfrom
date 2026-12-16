@@ -19,6 +19,8 @@ import { priceFor } from "./creditPricing.ts";
 import { MAX_SEARCHES_PER_SCAN } from "./signalScanBudget.ts";
 import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap, uniqueTerms } from "./monitorTargetGuard.ts";
 import { windowFromRequest } from "./lisa/window.ts";
+import { planQueries } from "./lisa/collectors.ts";
+import type { WatchSubject } from "./lisa/types.ts";
 import { mergeConstraints } from "./workforce/normalizeParts.ts";
 import { categoriesFrom, decideCategories, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
@@ -39,15 +41,22 @@ export interface ProviderReadiness {
   source_reading?: boolean;
 }
 export function sourcesFor(categories: readonly SignalCategory[], r: ProviderReadiness): PlanSource[] {
-  return categories.map((category): PlanSource => {
+  const news = (category: SignalCategory, source: string): PlanSource => ({ category, source, ready: r.lisa,
+    why: r.lisa ? (r.fixture_mode ? "fixture replay only — not real market evidence" : "configured") : "LISA's evidence provider is not configured on this project" });
+  return categories.flatMap((category): PlanSource[] => {
     if (category === "hiring") {
-      return { category, source: "Job postings (shared capability engine)", ready: r.jobs,
-        why: r.jobs ? "configured" : "no job-posting provider is configured on this project" };
+      // Two different sources, never conflated (2026-12-16): hiring ANNOUNCEMENTS in news and press,
+      // which LISA's searches collect (and which the estimate counts), and dedicated JOB POSTINGS,
+      // which need their own provider.
+      return [
+        news(category, "Hiring announcements in news, press and company pages (LISA)"),
+        { category, source: "Job postings (dedicated job-posting provider)", ready: r.jobs,
+          why: r.jobs ? "configured" : "no job-posting provider is configured on this project" },
+      ];
     }
     // Not "independently verified": each signal is labelled by what its sources actually are — a
     // company's own announcement is never presented as independent corroboration.
-    return { category, source: "News, press and company pages (LISA; each signal states whether it is company-announced or independently corroborated)", ready: r.lisa,
-      why: r.lisa ? (r.fixture_mode ? "fixture replay only — not real market evidence" : "configured") : "LISA's evidence provider is not configured on this project" };
+    return [news(category, "News, press and company pages (LISA; each signal states whether it is company-announced or independently corroborated)")];
   });
 }
 
@@ -67,6 +76,8 @@ export interface MonitoringPlanDraft {
   /** V2.2: what the request scoped (absent on plans drafted before V2.2 — they run as before). */
   scope?: {
     window_days: number | null; facility_types: string[] | null;
+    /** Job roles the user asked to watch hiring for, verbatim ("operations managers"). */
+    roles?: string[];
     /** The user's explicit limits (monitoringInstructions.ts). Absent on older plans. */
     excluded_categories?: SignalCategory[]; excluded_facility_types?: string[];
     mixed_use_requires_manufacturing?: boolean; max_searches?: number | null; max_source_reads?: number | null;
@@ -108,6 +119,17 @@ export function facilityTypesFrom(text: string): string[] | null {
   if (/\b(manufactur\w*|factor(y|ies)|plants?|production)\b/i.test(text)) out.push("plant");
   if (/\b(distribution (cent(er|re)s?|hubs?)|warehous\w*|fulfil?ment|logistics (hubs?|cent(er|re)s?))\b/i.test(text)) out.push("distribution_center");
   return out.length ? out : null;
+}
+
+/** Words that name people in general, not a role. */
+const GENERIC_ROLE = /^(the |relevant |key )?(decision[- ]?makers?|people|persons?|staff|workers?|employees?|roles?|jobs?|positions?)$/i;
+/** The job roles the request itself names: role filters and the requirements' role terms (the user's words). */
+export function requestedRoles(part: RequestPart): string[] {
+  const out: string[] = [];
+  for (const f of part.subject.filters ?? []) if (f.field === "role" && f.op !== "not") out.push(...(Array.isArray(f.value) ? f.value : [f.value]).map((x) => String(x ?? "")));
+  for (const r of part.requirements ?? []) out.push(...(r.qualifier?.role_terms ?? []).map(String));
+  const seen = new Set<string>();
+  return out.map((x) => x.trim()).filter((x) => x && !GENERIC_ROLE.test(x) && !seen.has(x.toLowerCase()) && (seen.add(x.toLowerCase()), true));
 }
 
 export type PlanRefusal = "not_a_monitor_request" | "no_target" | "target_excluded" | "unresolved_company" | "nothing_to_watch";
@@ -184,24 +206,37 @@ export function buildMonitoringPlan(input: {
   const frequency = /\b(daily|every day|each day)\b/i.test(input.message) ? "daily"
     : /\b(weekly|every week|each week)\b/i.test(input.message) ? "weekly" : "once";
   const scans_per_week = frequency === "daily" ? 7 : 1;
-  const searches = Math.min(MAX_SEARCHES_PER_SCAN, signal_categories.length * 3, instructions.max_searches ?? Infinity);
-  const credits = priceFor("signal_search");
-  // V2.2: bounded original-source reading. Platform credits count searches AND source reads; the
-  // Firecrawl credits, provider USD and model USD are internal estimates shown apart from them.
-  const reads = input.readiness.source_reading ? Math.min(SOURCE_READS_PER_SCAN, instructions.max_source_reads ?? Infinity) : 0, readCredits = priceFor("signal_source_read");
-  const firecrawl = searches * FIRECRAWL_CREDITS_PER_SEARCH + reads * 1;
-  const perScan = searches * credits + reads * readCredits;
-  const estimated_usage = {
-    scans_per_week, max_searches_per_scan: searches, credits_per_search: credits,
-    max_credits_per_scan: perScan, max_credits_per_week: perScan * scans_per_week,
-    max_source_reads_per_scan: reads, platform_credits_per_source_read: readCredits,
-    max_firecrawl_credits_per_scan: firecrawl, max_provider_usd_per_scan: Math.round(firecrawl * FIRECRAWL_USD_PER_CREDIT * 1000) / 1000,
-    max_model_usd_per_scan: reads ? MODEL_USD_PER_SCAN : 0,
-    note: input.readiness.fixture_mode
-      ? "Upper bound for a REAL provider. In fixture mode runs use synthetic test data and charge 0 credits."
-      : "Upper bound from the price table and the scan cap; the workspace's monitoring budget ceiling still applies.",
-    fixture_mode: !!input.readiness.fixture_mode,
+  // The user's own search cap, stored on the plan and applied at run time (it only narrows).
+  const searchCap = Math.min(MAX_SEARCHES_PER_SCAN, signal_categories.length * 3, instructions.max_searches ?? Infinity);
+  const roles = requestedRoles(part);
+  // ESTIMATED FROM WHAT CAN RUN (2026-12-16). The searches are counted with LISA's own query planner
+  // (the one lisa-monitor runs), for this plan's target, categories, roles and cap — not a per-category
+  // allowance. Source reads only when reading is configured and something is searched.
+  const usageFor = (subject: WatchSubject) => {
+    const searches = input.readiness.lisa ? Math.min(searchCap, planQueries(subject, {
+      industries: subject.scope?.industries ?? [], geographies: subject.scope?.geographies ?? [], year: 2000,
+      window_days: subject.scope?.window_days ?? null, facility_types: subject.scope?.facility_types ?? null, roles: subject.roles,
+    }).length) : 0;
+    const credits = priceFor("signal_search");
+    // V2.2: bounded original-source reading. Platform credits count searches AND source reads; the
+    // Firecrawl credits, provider USD and model USD are internal estimates shown apart from them.
+    const reads = input.readiness.source_reading && searches > 0 ? Math.min(SOURCE_READS_PER_SCAN, instructions.max_source_reads ?? Infinity) : 0, readCredits = priceFor("signal_source_read");
+    const firecrawl = searches * FIRECRAWL_CREDITS_PER_SEARCH + reads * 1;
+    const perScan = searches * credits + reads * readCredits;
+    return {
+      scans_per_week, max_searches_per_scan: searches, credits_per_search: credits,
+      max_credits_per_scan: perScan, max_credits_per_week: perScan * scans_per_week,
+      max_source_reads_per_scan: reads, platform_credits_per_source_read: readCredits,
+      max_firecrawl_credits_per_scan: firecrawl, max_provider_usd_per_scan: Math.round(firecrawl * FIRECRAWL_USD_PER_CREDIT * 1000) / 1000,
+      max_model_usd_per_scan: reads ? MODEL_USD_PER_SCAN : 0,
+      note: input.readiness.fixture_mode
+        ? "Upper bound for a REAL provider. In fixture mode runs use synthetic test data and charge 0 credits."
+        : "Upper bound from LISA's search plan and the scan cap; the workspace's monitoring budget ceiling still applies.",
+      fixture_mode: !!input.readiness.fixture_mode,
+    };
   };
+  const searches = searchCap;
+  const reads = input.readiness.source_reading ? Math.min(SOURCE_READS_PER_SCAN, instructions.max_source_reads ?? Infinity) : 0;
 
   const targeting = input.targeting;
   const constraints: MonitoringPlanDraft["constraints"] = {
@@ -232,6 +267,7 @@ export function buildMonitoringPlan(input: {
     ...(instructions.excluded_facility_types.length ? { excluded_facility_types: instructions.excluded_facility_types } : {}),
     ...(instructions.mixed_use_requires_manufacturing ? { mixed_use_requires_manufacturing: true } : {}),
     ...(instructions.max_searches != null ? { max_searches: searches } : {}),
+    ...(roles.length ? { roles } : {}),
     ...(instructions.max_source_reads != null ? { max_source_reads: reads } : {}),
     ...(decision.left_out.length ? { left_out: decision.left_out } : {}),
     instructions_version: PLAN_INSTRUCTIONS_VERSION,
@@ -257,6 +293,8 @@ export function buildMonitoringPlan(input: {
     const hit = excludedAll.find((e) => termsOverlap(company.label, e) || termsOverlap(company.identifier, e));
     if (hit) return { ok: false, refusal: "target_excluded" };
     if (!looksLikeCompanyIdentity(company.identifier)) return { ok: false, refusal: "unresolved_company" };
+    const estimated_usage = usageFor({ kind: "tracked_company", domain: company.identifier, name: company.label, origin: "watchlist",
+      categories: signal_categories as WatchSubject["categories"], cadence_minutes: 0, ...(roles.length ? { roles } : {}) });
     return { ok: true, plan: {
       version: MONITORING_PLAN_VERSION, kind: "company", title: `Watch ${company.label}`,
       target: { label: company.label, identifier: company.identifier },
@@ -272,10 +310,14 @@ export function buildMonitoringPlan(input: {
   const size = said.size ?? targeting?.company_size ?? { min: null, max: null };
   const sizeText = size.min != null || size.max != null ? ` with ${size.min ?? "?"}–${size.max ?? "?"} employees` : "";
   const label = `${tLocations.join(", ") || "Any region"} ${tIndustries.join(", ") || "companies"}${sizeText}`.trim();
+  const estimated_usage = usageFor({ kind: "market", domain: null, name: label, origin: "icp",
+    categories: signal_categories as WatchSubject["categories"], cadence_minutes: 0, ...(roles.length ? { roles } : {}),
+    scope: { industries: tIndustries, geographies: tLocations, window_days: scope.window_days, facility_types: scope.facility_types } });
   return { ok: true, plan: {
     version: MONITORING_PLAN_VERSION, kind: "icp", title: `Monitor ${label}`,
     target: { label, industries: tIndustries, locations: tLocations, company_size: size,
-      business_models: targeting?.business_models ?? [], buyer_personas: targeting?.buyer_personas ?? [], job_titles: targeting?.job_titles ?? [],
+      // The roles the user asked for ARE the watched job titles; the Brain's only when none were asked.
+      business_models: targeting?.business_models ?? [], buyer_personas: targeting?.buyer_personas ?? [], job_titles: roles.length ? roles : targeting?.job_titles ?? [],
       qualification: targeting?.qualification ?? { required_evidence: [], reject_if: [], manual_review_if: [] },
       // NEGATIVE criteria, kept apart from the positive target above.
       excluded_industries: excludedAll },
@@ -311,6 +353,7 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
     p.estimated_usage.fixture_mode
       ? `- Estimated usage: 0 credits here — fixture mode uses synthetic test data and is never charged (with a real provider: up to ${p.estimated_usage.max_searches_per_scan} searches, ${p.estimated_usage.max_credits_per_scan} credits per scan)`
       : `- Estimated usage: up to ${p.estimated_usage.max_searches_per_scan} searches${p.estimated_usage.max_source_reads_per_scan ? ` and ${p.estimated_usage.max_source_reads_per_scan} source reads` : ""} (${p.estimated_usage.max_credits_per_scan} credits) per scan${p.frequency === "once" ? "" : `, ${p.estimated_usage.max_credits_per_week} credits per week at most`}`,
+    ...(p.scope?.roles?.length ? [`- Roles: ${p.scope.roles.join(", ")}`] : []),
     ...(p.scope?.window_days ? [`- Time window: announcements from the last ${p.scope.window_days} days (older ones are shown separately)`] : []),
     ...(p.kind === "icp" ? [`- Target: ${p.target.label}`] : [`- Company: ${p.target.label}`]),
     ...(p.constraints.request_exclusions?.length ? [`- Excluded by your request: ${p.constraints.request_exclusions.join("; ")}`] : []),
@@ -327,7 +370,10 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
       ? "Review it on the Signals page: **Approve**, then **Run once** for a single scan (owner, admin or editor). Recurring monitoring is not needed for this plan. Nothing runs before that."
       : `Review it on the Signals page: **Approve**, then **Run once** to try it, or **Activate** to start ${p.frequency} monitoring (owner, admin or editor). Nothing runs before that.`,
   ];
-  if (p.sources.some((s) => !s.ready)) lines.push("", `Some sources are not configured yet, so ${p.frequency === "once" ? "a run" : "a run or activated monitoring"} would not collect those categories until they are.`);
+  // Only a category with NO ready source goes uncollected (hiring announcements still run without a job-posting provider).
+  const uncollected = p.signal_categories.filter((c) => !p.sources.some((s) => s.category === c && s.ready));
+  if (uncollected.length) lines.push("", `${uncollected.map(categoryLabel).join(", ")}: no source is configured yet, so ${p.frequency === "once" ? "a run" : "a run or activated monitoring"} would not collect ${uncollected.length === 1 ? "it" : "them"} until one is.`);
+  else if (p.sources.some((s) => !s.ready)) lines.push("", "Sources marked not available are skipped; the estimate counts only the searches and source reads that can run.");
   return lines.join("\n");
 }
 

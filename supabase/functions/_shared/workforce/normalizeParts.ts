@@ -20,6 +20,12 @@
 import type { RequestConstraints, RequestLimits, RequestPart, RequestV1 } from "../requestV1.ts";
 
 export interface AskLike { kind: string; part_id: string | null }
+/**
+ * A part whose objective was corrected from the model's own ask inventory (2026-12-16, S2):
+ * "research" on records the workspace ALREADY holds, asked for only to analyse them (rank, compare,
+ * judge fit, report missing evidence), is a read. Analysis never authorises acquiring new evidence.
+ */
+export interface PartRewrite { part: string; from: "research"; to: "read"; why: "analysis_of_held_records" }
 export interface PartMerge { into: string; from: string; why: "scope_fragment" | "fact_extraction" | "equivalent_event_discovery" | "duplicate_company_discovery" }
 
 const DISCOVERY = new Set(["source", "monitor"]);
@@ -72,9 +78,37 @@ function dependsOn(parts: RequestPart[], a: string, b: string, seen = new Set<st
   return !!p && (p.depends_on ?? []).some((d) => d === b || dependsOn(parts, d, b, seen));
 }
 
-export function normalizeParts(request: RequestV1, asks: readonly AskLike[] | null | undefined): { request: RequestV1; merges: PartMerge[] } {
+/** Ask kinds that analyse what is held. None of them asks for new evidence. */
+const ANALYSIS_ASKS: ReadonlySet<string> = new Set(["use_existing", "assess_fit", "evaluate_recommend", "opinion"]);
+/** References to records the workspace or this conversation already holds (never a bare name). */
+const HELD_REFS: ReadonlySet<string> = new Set(["saved_set", "prior_result"]);
+
+export function normalizeParts(request: RequestV1, asks: readonly AskLike[] | null | undefined): { request: RequestV1; merges: PartMerge[]; rewrites: PartRewrite[] } {
   let parts = request.parts.map((p) => ({ ...p }));
   const merges: PartMerge[] = [];
+  const rewrites: PartRewrite[] = [];
+
+  // 0. ANALYSIS OF HELD RECORDS IS NOT RESEARCH (S2, Brain TEST 2026-12-14). "Which of our 10 existing
+  // leads best match our ICP? Rank them and explain what evidence is missing" was read once as research
+  // (→ an ATLAS verification mission) and once as read (→ ORION answered from the 10 stored leads). The
+  // model's OWN ask inventory says which it is: a research part over held records (saved set / earlier
+  // result, nothing this message discovers upstream) that only analytical asks point at is a read.
+  // An explicit verification ask ("verify them", kind qualify) keeps it research. No inventory, or no
+  // ask pointing at the part: unchanged (nothing to judge from).
+  const discoveryIds = new Set(parts.filter((p) => DISCOVERY.has(p.objective)).map((p) => p.id));
+  for (const p of parts) {
+    if (p.objective !== "research") continue;
+    const refs = p.subject.references ?? [];
+    if (!refs.length || !refs.every((r) => HELD_REFS.has(r.kind))) continue;
+    if ([...discoveryIds].some((d) => dependsOn(parts, p.id, d))) continue;
+    const pointing = (asks ?? []).filter((a) => a.part_id === p.id && a.kind !== "instruction");
+    if (!pointing.length || !pointing.every((a) => ANALYSIS_ASKS.has(a.kind))) continue;
+    rewrites.push({ part: p.id, from: "research", to: "read", why: "analysis_of_held_records" });
+  }
+  if (rewrites.length) {
+    const ids = new Set(rewrites.map((r) => r.part));
+    parts = parts.map((p) => ids.has(p.id) ? { ...p, objective: "read" as const } : p);
+  }
   const apply = (into: string, from: string, why: PartMerge["why"]) => {
     const a = parts.find((p) => p.id === into)!, b = parts.find((p) => p.id === from)!;
     parts = parts.filter((p) => p.id !== from).map((p) => p.id === into ? fold(a, b)
@@ -127,5 +161,8 @@ export function normalizeParts(request: RequestV1, asks: readonly AskLike[] | nu
       }
     }
   }
-  return { request: merges.length ? { ...request, parts } : request, merges };
+  const changed = merges.length || rewrites.length;
+  // The dominant objective follows: a request with no research left is not a research request.
+  const objective = request.objective === "research" && rewrites.length && !parts.some((p) => p.objective === "research") ? "read" as const : request.objective;
+  return { request: changed ? { ...request, objective, parts } : request, merges, rewrites };
 }
