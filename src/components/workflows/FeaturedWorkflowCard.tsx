@@ -30,7 +30,7 @@ export default function FeaturedWorkflowCard({ workflow, status, reason, onSelec
       <WorkflowThumbnail workflow={workflow} height={148} />
       <div className="flex flex-col gap-3 p-6 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10.5px] uppercase tracking-[0.14em] font-mono font-semibold text-[var(--ag-fg)] border border-white/10 bg-white/[0.04] rounded-full px-2 py-0.5">
+          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ag-fg-2)]">
             <Sparkles className="w-3 h-3" /> Start here
           </span>
         </div>

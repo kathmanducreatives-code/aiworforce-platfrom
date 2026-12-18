@@ -201,7 +201,7 @@ export default function PilotBriefing({ totals, compact = false }: Props) {
               ))}
             </ul>
             <div className="mt-4 inline-flex items-center gap-2.5 rounded-lg bg-[var(--ag-fill)] px-3 py-1.5 shadow-[inset_0_0_0_1px_var(--ag-line),inset_2px_0_0_rgb(var(--ag-emerald)/0.8)]">
-              <span className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-emerald-300">Next move</span>
+              <span className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">Next move</span>
               <span className="text-[14.5px] text-neutral-100">{next.label}</span>
             </div>
           </div>

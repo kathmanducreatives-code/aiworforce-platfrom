@@ -62,7 +62,7 @@ export default function Step2Department({ value, onChange, error }: Props) {
                     <span className="text-[10px] text-muted-foreground">{d.agents.join(', ')}</span>
                   </>
                 ) : (
-                  <span className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Be the first</span>
+                  <span className="text-[10px] text-[var(--ag-fg-3)] font-semibold uppercase tracking-wider">Be the first</span>
                 )}
               </div>
             </button>

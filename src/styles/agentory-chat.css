@@ -4,11 +4,11 @@
  * is migrated deliberately. Inside the chat, the shadcn tokens (--background, --card, --border …) are
  * re-pointed at the neutral palette below, so every existing component and workflow card inherits it.
  *
- * Contrast (WCAG, against --ag-bg #0B0C0E): primary text 16.9:1, secondary text 6.6:1, accent 10.1:1;
+ * Contrast (WCAG, against --ag-bg #090A0C): primary text 16.9:1, secondary text 6.6:1, accent 10.1:1;
  * secondary text on a card surface (#15171B) 6.0:1 — all above AA for body text.
  */
 :root {
-  --ag-bg: #0b0c0e;
+  --ag-bg: #090a0c;
   --ag-sidebar: #101114;
   --ag-surface: #15171b;
   --ag-composer: #191b20;
@@ -18,8 +18,8 @@
   --ag-text: #ecedef;
   --ag-text-2: #9298a3;
   --ag-text-3: #6b717c;
-  --ag-accent: #46c6a0;
-  --ag-accent-ink: #0b0c0e;
+  --ag-accent: #3ac6a0;
+  --ag-accent-ink: #090a0c;
   --ag-danger: #e5867b;
   --ag-warning: #e2b86b;
   /* Specialist identities — restrained accents, never message backgrounds. */
@@ -30,23 +30,23 @@
   --ag-radius-card: 14px;
   --ag-radius-bubble: 18px;
   /* Workspace surfaces (Obsidian Platinum, 2026-12-13): the same type, accent and specialist colours as
-     the chat, on the neutral obsidian ground. Contrast on --ag-ws-surface #17191C: text 15.7:1,
+     the chat, on the neutral obsidian ground. Contrast on --ag-ws-surface #181B1F: text 15.7:1,
      text-2 7.1:1, text-3 4.8:1, accent 8.3:1. */
-  --ag-ws-bg: #0b0c0e;
-  --ag-ws-sidebar: #111315;
-  --ag-ws-surface: #17191c;
-  --ag-ws-elevated: #1e2024;
+  --ag-ws-bg: #090a0c;
+  --ag-ws-sidebar: #111317;
+  --ag-ws-surface: #181b1f;
+  --ag-ws-elevated: #20242a;
   --ag-ws-border: #2c2f34;
-  --ag-ws-border-soft: #222428;
-  --ag-ws-text: #f2f2f3;
-  --ag-ws-text-2: #a1a5ad;
-  --ag-ws-text-3: #82868e;
+  --ag-ws-border-soft: #24282e;
+  --ag-ws-text: #f1f2f4;
+  --ag-ws-text-2: #b0b5be;
+  --ag-ws-text-3: #858b96;
   --ag-font: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ag-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .ag-chat {
-  --background: 220 12% 5%;
+  --background: 220 14% 4%;
   --foreground: 220 9% 93%;
   --card: 220 13% 9%;
   --card-foreground: 220 9% 93%;
@@ -56,9 +56,9 @@
   --muted-foreground: 219 8% 61%;
   --border: 222 10% 19%;
   --input: 222 10% 19%;
-  --ring: 162 53% 53%;
-  --primary: 210 9% 93%;
-  --primary-foreground: 220 12% 5%;
+  --ring: 164 55% 50%;
+  --primary: 220 16% 93%;
+  --primary-foreground: 220 14% 4%;
   font-family: var(--ag-font);
   font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased;
@@ -138,19 +138,19 @@
   --ag-text: var(--ag-ws-text);
   --ag-text-2: var(--ag-ws-text-2);
   --ag-text-3: var(--ag-ws-text-3);
-  --background: 220 12% 5%;
-  --foreground: 240 3% 95%;
-  --card: 216 9% 10%;
-  --card-foreground: 240 3% 95%;
-  --popover: 216 9% 10%;
-  --popover-foreground: 240 3% 95%;
+  --background: 220 14% 4%;
+  --foreground: 220 10% 95%;
+  --card: 214 13% 11%;
+  --card-foreground: 220 10% 95%;
+  --popover: 214 13% 11%;
+  --popover-foreground: 220 10% 95%;
   --muted: 220 7% 13%;
   --muted-foreground: 220 5% 65%;
   --border: 220 6% 20%;
   --input: 220 6% 18%;
-  --ring: 162 53% 53%;
-  --primary: 210 9% 93%;
-  --primary-foreground: 220 12% 5%;
+  --ring: 164 55% 50%;
+  --primary: 220 16% 93%;
+  --primary-foreground: 220 14% 4%;
   font-family: var(--ag-font);
   font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased;

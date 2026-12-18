@@ -61,47 +61,57 @@ export default function OrionExecutiveCard({ data, generateSignal }: { data: Pre
   const actions: Line[] = brief ? brief.recommended_actions.map((r) => ({ id: r.id, title: r.action, detail: r.why, route: r.route })) : [];
   const stamp = brief ? new Date(brief.generated_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 
-  // No brief yet: one quiet row, not an empty panel. "Brief me" is the same request as before.
+  const briefButton = (primary: boolean) => (
+    <button type="button" className={`pd-btn ${primary ? 'ag-emerald-btn-glow' : 'ag-emerald-btn-glass'}`} onClick={() => void generate()} disabled={generating || !data.workspaceId}>
+      {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+      {generating ? 'Briefing…' : brief ? 'New brief' : 'Brief me'}
+    </button>
+  );
+
+  // No brief yet: the heading and one quiet line, not an empty panel. "Brief me" is the same request as before.
   if (!brief && !data.briefs.isLoading && !data.briefs.isError) {
     return (
-      <section id="orion-brief" className="pd-orion-row ag-emerald-glass" aria-label="Orion executive intelligence" data-compact="true">
-        <span className="pd-orion__avatar"><AgentPortrait agentId="orion" size={28} decorative interactive={false} /></span>
-        <p className="pd-orion-row__text">
-          <b>Orion · Executive intelligence</b>
-          <span className="pd-meta">No brief yet — Orion reads your signals, leads, drafts and Company Brain, then names what matters most.</span>
-        </p>
-        {error && <span className="pd-meta text-[#eda198]" role="alert">{error}</span>}
-        <button type="button" className="pd-btn ag-emerald-btn-glass" onClick={() => void generate()} disabled={generating || !data.workspaceId}>
-          {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
-          {generating ? 'Briefing…' : 'Brief me'}
-        </button>
+      <section id="orion-brief" className="pd-sec pd-exec" aria-labelledby="pd-exec-title" data-compact="true">
+        <header className="pd-sec__head">
+          <div className="min-w-0">
+            <h2 id="pd-exec-title" className="pd-sec__title">Executive intelligence</h2>
+            <p className="pd-exec__id">
+              <span className="pd-orion__avatar"><AgentPortrait agentId="orion" size={20} decorative interactive={false} /></span>
+              <span>Orion</span><span className="pd-exec__sep" aria-hidden>·</span>
+              <span className="pd-meta">No brief yet — Orion reads your signals, leads, drafts and Company Brain, then names what matters most.</span>
+            </p>
+          </div>
+          {briefButton(false)}
+        </header>
+        {error && <p className="pd-body text-[#eda198]" role="alert">{error}</p>}
       </section>
     );
   }
 
   return (
-    <section id="orion-brief" className="pd-card pd-orion ag-emerald-glass ag-emerald-glass--exec" aria-label="Orion executive intelligence">
-      <div className="pd-card__head">
-        <div className="flex items-center gap-3">
-          <span className="pd-orion__avatar"><AgentPortrait agentId="orion" size={34} decorative interactive={false} /></span>
-          <div className="min-w-0">
-            <h2 className="pd-card-title">Orion · Executive intelligence</h2>
+    <section id="orion-brief" className="pd-sec pd-exec" aria-labelledby="pd-exec-title">
+      <header className="pd-sec__head">
+        <div className="min-w-0">
+          <h2 id="pd-exec-title" className="pd-sec__title">Executive intelligence</h2>
+          <p className="pd-exec__id">
+            <span className="pd-orion__avatar"><AgentPortrait agentId="orion" size={20} decorative interactive={false} /></span>
+            <span>Orion</span>
             {brief && (
-              <p className="pd-orion__stamp pd-meta">
+              <>
+                <span className="pd-exec__sep" aria-hidden>·</span>
                 <time dateTime={brief.generated_at}>{stamp}</time>
-                <span aria-hidden>·</span>
-                <span className="pd-chip" data-tone={outdated ? 'attention' : 'success'}><i aria-hidden />{outdated ? `Out of date · ${formatAgo(brief.generated_at, data.now) ?? ''}` : `Current · ${formatAgo(brief.generated_at, data.now) ?? ''}`}</span>
-                <span className="pd-chip" data-tone={brief.brain.used ? 'success' : 'attention'}><i aria-hidden />{brief.brain.used ? `Aligned to ${brief.brain.company ?? 'Company Brain'}` : 'Company Brain not used'}</span>
+                <span className="pd-exec__sep" aria-hidden>·</span>
+                <span className="pd-inline" data-tone={outdated ? 'attention' : 'success'}><i aria-hidden />{outdated ? `Out of date · ${formatAgo(brief.generated_at, data.now) ?? ''}` : `Current · ${formatAgo(brief.generated_at, data.now) ?? ''}`}</span>
+                <span className="pd-exec__sep" aria-hidden>·</span>
+                <span className="pd-inline" data-tone={brief.brain.used ? 'success' : 'attention'}><i aria-hidden />{brief.brain.used ? `Aligned to ${brief.brain.company ?? 'Company Brain'}` : 'Company Brain not used'}</span>
+                <span className="pd-exec__sep" aria-hidden>·</span>
                 <span>{CONFIDENCE_LABEL[brief.confidence.overall]}</span>
-              </p>
+              </>
             )}
-          </div>
+          </p>
         </div>
-        <button type="button" className={`pd-btn ${!brief || outdated ? 'ag-emerald-btn-glow' : 'ag-emerald-btn-glass'}`} onClick={() => void generate()} disabled={generating || !data.workspaceId}>
-          {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
-          {generating ? 'Briefing…' : brief ? 'New brief' : 'Brief me'}
-        </button>
-      </div>
+        {briefButton(!brief || outdated)}
+      </header>
 
       {error && <p className="pd-body text-[#eda198] mb-3" role="alert">{error}</p>}
 
@@ -121,7 +131,7 @@ export default function OrionExecutiveCard({ data, generateSignal }: { data: Pre
         </div>
       ) : (
         <>
-          <p className="pd-orion__summary">{outdated && <span className="pd-chip mr-2" data-tone="attention"><i aria-hidden />Historical</span>}{brief.summary}</p>
+          <p className="pd-orion__summary">{outdated && <span className="pd-inline mr-2" data-tone="attention"><i aria-hidden />Historical</span>}{brief.summary}</p>
           {!expanded ? (
             <div className="pd-orion__cols">
               <Column title="Developments" lines={developments} empty="No new market developments." onOpen={navigate} />

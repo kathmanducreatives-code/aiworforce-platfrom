@@ -11,14 +11,31 @@
   min-height: 100vh;
   color: var(--ag-glass-text);
   /* The chat composer and helpers read the workspace tokens; on this page they are neutral. */
-  --ag-ws-bg: var(--ag-glass-deep);
-  --ag-ws-surface: #0e1113;
-  --ag-ws-elevated: #14181b;
-  --ag-ws-border: rgb(255 255 255 / 0.12);
-  --ag-ws-border-soft: rgb(255 255 255 / 0.08);
-  --ag-ws-text: var(--ag-glass-text);
-  --ag-ws-text-2: var(--ag-glass-text-2);
-  --ag-ws-text-3: var(--ag-glass-text-3);
+  /* Obsidian Platinum v2 — one palette for the page: obsidian / graphite / platinum, emerald only as accent. */
+  --pd-canvas: #090a0c;
+  --pd-surface: #111317;
+  --pd-elevated: #181b1f;
+  --pd-hover: #20242a;
+  --pd-text: #f1f2f4;
+  --pd-text-2: #b0b5be;
+  --pd-text-3: #858b96;
+  --pd-line: rgb(255 255 255 / 0.07);     /* default hairline (6–9%) */
+  --pd-line-strong: rgb(255 255 255 / 0.12); /* elevated edge (10–14%) */
+  --pd-emerald: #3ac6a0;
+  --pd-t: 180ms;
+  --ag-glass-text: var(--pd-text);
+  --ag-glass-text-2: var(--pd-text-2);
+  --ag-glass-text-3: var(--pd-text-3);
+  --ag-glass-edge-soft: var(--pd-line);
+  --ag-glass-edge: var(--pd-line-strong);
+  --ag-ws-bg: var(--pd-canvas);
+  --ag-ws-surface: var(--pd-surface);
+  --ag-ws-elevated: var(--pd-elevated);
+  --ag-ws-border: var(--pd-line-strong);
+  --ag-ws-border-soft: var(--pd-line);
+  --ag-ws-text: var(--pd-text);
+  --ag-ws-text-2: var(--pd-text-2);
+  --ag-ws-text-3: var(--pd-text-3);
 }
 
 /* The light on this page is the app's one backdrop (AmbientBackdrop, `dashboard` variant: the Lead Library
@@ -37,11 +54,11 @@
 /* ── type ── */
 .pd h1, .pd h2, .pd h3 { letter-spacing: -0.011em; }
 .pd-title {
-  font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; color: var(--ag-glass-text);
+  font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -0.028em; color: var(--pd-text);
 }
-.pd-title__name { color: #fff; }
+.pd-title__name { color: var(--pd-text); }
 .pd-card-title { font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--ag-glass-text); }
-.pd-meta { font-size: 12px; line-height: 1.45; color: var(--ag-glass-text-3); }
+.pd-meta { font-size: 12.5px; line-height: 1.45; color: var(--pd-text-3); }
 .pd-body { font-size: 14px; line-height: 1.55; color: var(--ag-glass-text-2); }
 .pd-eyebrow { font-size: 11.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--ag-glass-text-3); }
 .pd-mono { font-family: var(--ag-mono); font-size: 12px; }
@@ -62,28 +79,29 @@
 }
 .pd-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 32px; padding: 0 13px; border-radius: 9px;
+  height: 32px; padding: 0 12px; border-radius: var(--ag-r-btn, 8px);
   font-size: 13px; font-weight: 500; white-space: nowrap;
+  transition: background-color var(--pd-t) ease, color var(--pd-t) ease, box-shadow var(--pd-t) ease;
 }
 .pd-btn:disabled { opacity: .55; cursor: not-allowed; }
 
-/* status chip: a hairline pill, the tone carried by the dot */
-.pd-chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px;
-  border-radius: 999px; font-size: 11.5px; font-weight: 500; white-space: nowrap;
-  color: var(--ag-glass-text-2); background: rgb(14 17 19 / 0.62);
-  box-shadow: inset 0 0 0 1px rgb(214 255 240 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  /* no backdrop blur: ten 22px chips, nothing legible behind them (Stage E) */
+/* Status is a dot and a word — inline, never a capsule. The tone is carried by the dot; text stays
+   neutral except attention/danger, which are muted amber/coral. (.pd-chip is the same thing, kept for callers.) */
+.pd-chip, .pd-inline {
+  display: inline-flex; align-items: center; gap: 7px; padding: 0;
+  font-size: 12.5px; font-weight: 450; white-space: nowrap; line-height: 1.4;
+  color: var(--pd-text-2); background: none; border: 0;
 }
-.pd-chip i { width: 6px; height: 6px; border-radius: 999px; background: #737373; flex: none; }
-.pd-chip[data-tone='success'] i { background: var(--ag-glass-emerald-hi); }
-.pd-chip[data-tone='info'] i { background: var(--ag-info); }
-.pd-chip[data-tone='attention'] { color: #f5c46b; }
-.pd-chip[data-tone='attention'] i { background: var(--ag-attention); }
-.pd-chip[data-tone='danger'] { color: #ff8a80; }
-.pd-chip[data-tone='danger'] i { background: var(--ag-negative); }
-button.pd-chip { transition: box-shadow var(--ag-glass-t) ease, color var(--ag-glass-t) ease; }
-button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color: var(--ag-glass-text); }
+.pd-chip i, .pd-inline i { width: 6px; height: 6px; border-radius: 999px; background: #6b7079; flex: none; }
+.pd-chip[data-tone='success'] i, .pd-inline[data-tone='success'] i { background: var(--pd-emerald); }
+.pd-chip[data-tone='info'] i, .pd-inline[data-tone='info'] i { background: var(--ag-info); }
+.pd-chip[data-tone='attention'], .pd-inline[data-tone='attention'] { color: #dcb878; }
+.pd-chip[data-tone='attention'] i, .pd-inline[data-tone='attention'] i { background: var(--ag-attention); }
+.pd-chip[data-tone='danger'], .pd-inline[data-tone='danger'] { color: #e5958b; }
+.pd-chip[data-tone='danger'] i, .pd-inline[data-tone='danger'] i { background: var(--ag-negative); }
+button.pd-chip { border-radius: 6px; padding: 2px 6px; margin: -2px -6px; transition: background-color var(--pd-t) ease, color var(--pd-t) ease; }
+button.pd-chip:hover { background: rgb(255 255 255 / 0.05); color: var(--pd-text); }
+button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-offset: 2px; }
 
 .pd-skel { display: block; height: 10px; border-radius: 4px; background: rgb(255 255 255 / 0.06); }
 @media (prefers-reduced-motion: no-preference) {
@@ -92,29 +110,38 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
 }
 
 /* ── A. header ── */
-.pd-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.pd-header__sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.pd-header__sep { color: #444; }
-.pd-header__status { display: flex; gap: 8px; flex-wrap: wrap; }
+.pd-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding-top: 6px; }
+.pd-header__sub { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--pd-text-3); }
+.pd-header__sub > :first-child { color: var(--pd-text-2) !important; font-size: 13px !important; }
+.pd-header__sep { color: #4a4e56; }
+/* statuses share the metadata's baseline at the right */
+.pd-header__status { display: flex; gap: 6px 20px; flex-wrap: wrap; padding-bottom: 1px; }
 
 /* ── B. composer: ONE glass surface — the input, its controls and the suggestion chips all sit directly on it.
    The shared composer is `.ag-composer--embedded` here (agentory-foundation.css): no inner box, so nothing nests;
    its send button and agent selector come from the same shared material as the chat's. ── */
-.pd-composer { padding: 6px 8px 10px; transition: border-color var(--ag-glass-t) ease, box-shadow var(--ag-glass-t) ease; }
+.pd-composer {
+  padding: 6px 8px 10px; border-radius: 16px;
+  transition: border-color var(--pd-t) ease, box-shadow var(--pd-t) ease;
+}
 .pd-composer__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* focus lights the whole surface, not a box inside it */
 /* Stage G: the glass card rules out-ranked this, so the composer showed no focus at all. */
-.pd-card.pd-composer:focus-within { border-color: rgb(255 255 255 / 0.20); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--ag-focus-ring), var(--ag-glass-shadow); }
-/* short chips, separated from the input by a hairline */
-.pd-composer [aria-label='Suggested requests'] { margin: 4px 6px 0; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / 0.06); gap: 6px; }
+.pd-card.pd-composer:focus-within { border-color: rgb(255 255 255 / 0.18); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--ag-focus-ring), var(--ag-glass-shadow); }
+/* Suggestions sit on the same glass, below the controls — no inner hairline, no boxes: small quiet text buttons. */
+.pd-composer [aria-label='Suggested requests'] { margin: 2px 8px 0; padding-top: 4px; gap: 4px; }
 .pd-composer .ag-suggestion {
-  height: 28px; padding: 0 11px; font-size: 12px;
-  border-color: rgb(255 255 255 / 0.10);
-  background: rgb(255 255 255 / 0.03);
-  color: var(--ag-glass-text-2);
-  transition: border-color var(--ag-glass-t) ease, color var(--ag-glass-t) ease, background-color var(--ag-glass-t) ease;
+  height: 26px; padding: 0 10px; font-size: 12px; border-radius: 7px;
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.035);
+  color: var(--pd-text-3);
+  transition: color var(--pd-t) ease, background-color var(--pd-t) ease;
 }
-.pd-composer .ag-suggestion:hover { border-color: rgb(255 255 255 / 0.22); color: var(--ag-glass-text); background: rgb(255 255 255 / 0.06); }
+.pd-composer .ag-suggestion:hover { color: var(--pd-text); background: rgb(255 255 255 / 0.07); }
+/* the agent selector is a word and a caret, not a pill */
+.pd-composer .ag-agent-selector { border-color: transparent; background: transparent; height: 28px; padding: 0 8px; border-radius: 7px; }
+.pd-composer .ag-agent-selector:hover { background: rgb(255 255 255 / 0.05); border-color: transparent; }
+.pd-composer textarea { font-size: 16px; }
 
 /* suggestions stay on one line (scrollable), so the composer keeps its height in the first viewport */
 .pd-composer [aria-label='Suggested requests'] {
@@ -135,48 +162,60 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
 @media (max-width: 1023px) { .pd-composer textarea:placeholder-shown { min-height: calc(2lh + 18px); } }
 @media (max-width: 767px) { .pd-composer textarea { font-size: 14.5px; } }
 
-/* ── below the fold ── */
-.pd-section-label { display: flex; align-items: center; gap: 14px; margin-top: 36px; }
-.pd-section-label::after { content: ''; flex: 1; height: 1px; background: var(--ag-glass-edge-soft); }
+/* ── below the fold: an editorial page. Each section is an open heading over a hairline — no stacked cards. ── */
+.pd-intel { margin-top: 4px; }
+.pd-sec { padding-top: 28px; border-top: 1px solid var(--pd-line); }
+.pd-sec + .pd-sec, .pd-helpers + .pd-sec { margin-top: 12px; }
+.pd-sec__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.pd-sec__title { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.018em; color: var(--pd-text); margin-bottom: 4px; }
+/* sub-blocks inside a section: a small label, never another card */
+.pd-sub__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 6px; }
+.pd-sub__title { font-size: 13.5px; font-weight: 500; color: var(--pd-text); }
+.pd-sub__link { margin-left: auto; }
 
 /* ── D. ORION ── */
-.pd-orion { padding: 22px 24px; }
+.pd-exec__id { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--pd-text-2); }
+.pd-exec__id time { color: var(--pd-text-3); font-variant-numeric: tabular-nums; }
+.pd-exec__sep { color: #4a4e56; }
 .pd-orion__avatar { position: relative; display: inline-grid; place-items: center; border-radius: 999px; }
 .pd-orion__avatar::before {
   content: ''; position: absolute; inset: -3px; border-radius: inherit;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
 }
 .pd-orion__stamp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
-.pd-orion__summary { font-size: 16px; line-height: 1.6; color: var(--ag-glass-text); margin: 6px 0 18px; max-width: 940px; font-weight: 450; }
+.pd-orion__summary { font-size: 17px; line-height: 1.6; color: var(--pd-text); margin: 0 0 22px; max-width: 880px; font-weight: 400; letter-spacing: -0.006em; }
 .pd-orion__cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
 .pd-orion__col { padding: 0 16px; border-left: 1px solid var(--ag-glass-edge-soft); }
 .pd-orion__col:first-child { padding-left: 0; border-left: 0; }
-.pd-orion__col h3 { font-size: 11.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--ag-glass-text-3); margin-bottom: 8px; }
+.pd-orion__col h3 { font-size: 12.5px; font-weight: 500; color: var(--pd-text-3); margin-bottom: 8px; }
 .pd-orion__col ul { display: flex; flex-direction: column; gap: 2px; }
-.pd-orion__outdated { border-left: 2px solid var(--ag-attention); padding: 2px 0 2px 12px; }
+.pd-orion__outdated { border-left: 2px solid rgb(217 169 91 / 0.7); padding: 2px 0 2px 14px; max-width: 880px; }
 
 /* list rows */
-.pd-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 10px; margin: 0 -10px; border-radius: 10px; }
-.pd-hit { width: calc(100% + 20px); text-align: left; transition: background-color var(--ag-glass-t) ease, box-shadow var(--ag-glass-t) ease; }
-.pd-hit:hover { background: rgb(255 255 255 / 0.04); }
+.pd-row { display: flex; align-items: center; gap: 14px; padding: 12px 10px; margin: 0 -10px; border-radius: 10px; }
+.pd-hit { width: calc(100% + 20px); text-align: left; transition: background-color var(--pd-t) ease; }
+.pd-hit:hover { background: rgb(255 255 255 / 0.035); }
+.pd-hit:hover .pd-row__arrow { color: var(--pd-text); transform: translateX(2px); }
+.pd-row__kind { flex: none; font-size: 12.5px; color: var(--pd-text-3); white-space: nowrap; }
+.pd-row__kind[data-tone='attention'] { color: #dcb878; }
+.pd-row__arrow { flex: none; color: var(--pd-text-3); transition: color var(--pd-t) ease, transform var(--pd-t) ease; }
 .pd-row__title { display: block; font-size: 14px; line-height: 1.4; color: var(--ag-glass-text); overflow: hidden; text-overflow: ellipsis; }
 .pd-row__meta { display: block; font-size: 12.5px; line-height: 1.45; color: var(--ag-glass-text-3); margin-top: 2px; }
 .pd-row + .pd-row { border-top: 1px solid var(--ag-glass-edge-soft); border-top-left-radius: 0; border-top-right-radius: 0; }
 .pd-hit:hover + .pd-row, .pd-row + .pd-hit:hover { border-top-color: transparent; }
 /* the most consequential recommendation is marked at its edge */
-.pd-row[data-priority='true'] { box-shadow: inset 2px 0 0 var(--ag-glass-text); background: rgb(255 255 255 / 0.03); }
+.pd-row[data-priority='true'] .pd-row__title { font-weight: 500; }
 .pd-empty { padding: 14px 0 4px; }
 .pd-empty b { display: block; font-size: 14px; font-weight: 500; color: var(--ag-glass-text); margin-bottom: 4px; }
 
 /* ── onboarding helpers (their own components) set into the same glass ── */
-.pd-helpers { display: flex; flex-direction: column; gap: 20px; }
+.pd-helpers { display: flex; flex-direction: column; gap: 20px; margin-top: 12px; }
 .pd-helpers > div, .pd-helpers > section {
   margin: 0;
-  border: 1px solid var(--ag-glass-edge-soft);
+  border: 1px solid var(--pd-line);
   border-radius: 14px;
-  background: var(--ag-glass-fill), var(--ag-glass-tint);
-  box-shadow: inset 0 1px 0 var(--ag-glass-sheen), var(--ag-glass-shadow);
-  -webkit-backdrop-filter: var(--ag-glass-blur); backdrop-filter: var(--ag-glass-blur);
+  background: rgb(17 19 23 / 0.72);
+  box-shadow: none;
 }
 
 /* ── F. workforce: four agents, the first thing on the page ── */
@@ -220,8 +259,9 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   background: radial-gradient(circle 220px at var(--tilt-gx) var(--tilt-gy), rgb(255 255 255 / 0.10), rgb(255 255 255 / 0.03) 45%, transparent 72%);
   opacity: 0; transition: opacity 420ms ease;
 }
+/* hover never scales: depth comes from tilt, lift and parallax only */
 @media (hover: hover) and (pointer: fine) {
-  .pd-agent:hover { border-color: rgb(255 255 255 / 0.20); --tilt-scale: 1.02; }
+  .pd-agent:hover { border-color: rgb(255 255 255 / 0.16); }
 }
 /* Depth on hover: the card leans toward the cursor (max 3°) and rises 3px, the portrait drifts 4–6px
    with it, and the reflection follows the cursor itself. Off for touch and reduced motion; at rest
@@ -265,21 +305,20 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   /* optical: the aurora behind is softened, not intensified — emerald stays light passing through neutral glass */
   -webkit-backdrop-filter: blur(24px) saturate(108%); backdrop-filter: blur(24px) saturate(108%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.15),        /* top edge catching light (resting: ~25% under hover) */
-    inset 0 -1px 0 rgb(255 255 255 / 0.03),
-    inset 0 0 0 1px rgb(255 255 255 / 0.075),      /* the edge, drawn inside so it never blurs */
-    inset 0 24px 48px -32px rgb(255 255 255 / 0.10); /* thickness: light inside the top of the pane */
+    inset 0 1px 0 rgb(255 255 255 / 0.10),        /* top edge catching light */
+    inset 0 0 0 1px rgb(255 255 255 / 0.055),      /* a fine neutral edge, drawn inside so it never blurs */
+    inset 0 24px 48px -32px rgb(255 255 255 / 0.07); /* thickness: light inside the top of the pane */
 }
 /* the edge itself: brighter along the top and upper left, fading down the sides — a lit bevel */
 .pd-agent[data-material='glass'] .pd-agent__glass::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
-  background: linear-gradient(160deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.075) 22%, rgb(255 255 255 / 0.03) 55%, rgb(255 255 255 / 0.075));
+  background: linear-gradient(170deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05) 24%, rgb(255 255 255 / 0.02) 60%, rgb(255 255 255 / 0.05));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 /* 3. the character: about 4:5, head to upper torso, top-anchored; its foot dissolves into the glass */
 /* The figure has its own box that ends just above the name, at every card height, so text never sits on it. */
-.pd-agent[data-material='glass'] .pd-agent__portrait { top: 18px; bottom: 96px; left: -4px; right: -4px; }
+.pd-agent[data-material='glass'] .pd-agent__portrait { top: 22px; bottom: 104px; left: -4px; right: -4px; }
 .pd-agent[data-material='glass'] .pd-agent__portrait img {
   height: 100%; object-fit: cover; object-position: center top;
   -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%); mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
@@ -288,10 +327,10 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
 }
 /* eye line: Lisa's eyes sit ~3% of the image lower than Orion, Atlas and Lyra in the supplied files */
 .pd-agent[data-material='glass'][data-agent='lisa'] .pd-agent__portrait { transform: translateY(-3%); }
-/* the room's light on the character, clipped to its silhouette: a faint mint rim from the upper right */
+/* the room's light on the character, clipped to its silhouette: a faint neutral rim from the upper right */
 .pd-agent[data-material='glass'] .pd-agent__rim {
   display: block; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(235deg, rgb(140 255 220 / 0.30), rgb(95 242 200 / 0.08) 26%, transparent 46%);
+  background: linear-gradient(235deg, rgb(235 240 245 / 0.20), rgb(235 240 245 / 0.05) 26%, transparent 46%);
   mix-blend-mode: soft-light;
   -webkit-mask: var(--pd-portrait) center top / cover no-repeat; mask: var(--pd-portrait) center top / cover no-repeat;
   transform: translate3d(var(--tilt-px), var(--tilt-py), 0) scale(var(--tilt-scale)); transform-origin: 50% 30%;
@@ -305,47 +344,47 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   transition: transform 620ms var(--ag-glass-ease);
 }
 /* 5. text: a graphite fade only where the words sit */
-.pd-agent[data-material='glass']::after { height: 44%; background: linear-gradient(180deg, transparent, rgb(9 11 12 / 0.5) 40%, rgb(9 11 12 / 0.8)); }
+/* a long, smooth portrait-to-text fade (no visible band) */
+.pd-agent[data-material='glass']::after { height: 50%; background: linear-gradient(180deg, transparent, rgb(9 10 12 / 0.28) 30%, rgb(9 10 12 / 0.66) 62%, rgb(9 10 12 / 0.84)); }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .pd-agent[data-material='glass'][data-tilt='on'] .pd-agent__sheen,
   .pd-agent[data-material='glass'][data-tilt='on'] .pd-agent__rim { transition: transform 160ms ease-out; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .pd-agent[data-material='glass']:hover .pd-agent__glass::after { background: linear-gradient(160deg, rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.10) 22%, rgb(255 255 255 / 0.04) 55%, rgb(255 255 255 / 0.10)); }
-  .pd-agent[data-material='glass']:hover .pd-agent__glass { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), inset 0 -1px 0 rgb(255 255 255 / 0.05), inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 24px 48px -32px rgb(255 255 255 / 0.12); }
+  .pd-agent[data-material='glass']:hover .pd-agent__glass::after { background: linear-gradient(170deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.07) 24%, rgb(255 255 255 / 0.03) 60%, rgb(255 255 255 / 0.07)); }
+  .pd-agent[data-material='glass']:hover .pd-agent__glass { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 24px 48px -32px rgb(255 255 255 / 0.09); }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .pd-agent[data-material='glass'] .pd-agent__glass { background: linear-gradient(165deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03)), rgb(14 18 19 / 0.82); }
 }
 @media (prefers-reduced-motion: reduce) { .pd-agent__sheen, .pd-agent__rim { transition: none; } }
-.pd-agent__status { position: absolute; top: 12px; left: 12px; z-index: 4; }
+.pd-agent__status { position: absolute; top: 16px; left: 18px; z-index: 4; }
+/* status on the card is a dot and a word, set on the glass — no capsule */
+.pd-agent__status .ag-status { height: auto; padding: 0; gap: 7px; background: none; box-shadow: none; font-size: 12.5px; font-weight: 450; color: var(--pd-text-2); text-shadow: 0 1px 8px rgb(0 0 0 / 0.6); }
 /* name, role and one action, set directly on the glass */
 .pd-agent__body {
-  position: relative; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
-  padding: 0 16px 16px;
+  position: relative; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
+  padding: 0 20px 20px;
 }
 .pd-agent__body > div { width: 100%; }
-.pd-agent__name { font-size: 20px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; color: #fff; text-shadow: 0 1px 12px rgb(0 0 0 / 0.5); }
-.pd-agent__role { margin-top: 3px; font-size: 12.5px; color: #c3c9c6; text-shadow: 0 1px 10px rgb(0 0 0 / 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-agent__name { font-size: 22px; line-height: 1.15; font-weight: 600; letter-spacing: -0.022em; color: var(--pd-text); text-shadow: 0 1px 12px rgb(0 0 0 / 0.5); }
+.pd-agent__role { margin-top: 4px; font-size: 13px; color: var(--pd-text-2); text-shadow: 0 1px 10px rgb(0 0 0 / 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* one compact text action, the same on every card: "Ask Orion →" */
 .pd-agent__action {
-  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 999px;
-  font-size: 12.5px; font-weight: 500; color: var(--ag-glass-text);
-  background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.10);
-  /* sits on .pd-agent__glass, which already blurs; a second blur on top added cost, not look (Stage E) */
-  transition: background-color var(--ag-glass-t) ease, box-shadow var(--ag-glass-t) ease;
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; margin-left: -8px; border-radius: 7px;
+  font-size: 13px; font-weight: 500; color: var(--pd-text);
+  background: transparent;
+  transition: background-color var(--pd-t) ease, color var(--pd-t) ease;
 }
-.pd-agent__action:hover { background: rgb(255 255 255 / 0.14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.12); }
-.pd-agent__action:focus-visible { outline: 2px solid var(--ag-glass-emerald); outline-offset: 2px; }
-/* a narrow card puts its action under the name */
-@container (max-width: 199px) {
-  .pd-agent__body { align-items: stretch; }
-  .pd-agent__action { justify-content: center; }
-}
+.pd-agent__action svg { color: var(--pd-text-2); transition: transform var(--pd-t) ease, color var(--pd-t) ease; }
+.pd-agent__action:hover { background: rgb(255 255 255 / 0.07); }
+.pd-agent__action:hover svg { color: var(--pd-text); transform: translateX(2px); }
+.pd-agent__action:focus-visible { outline: 2px solid var(--pd-emerald); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pd-agent__portrait img, .pd-agent__glare { transition: none; } }
 
 /* the cue under the composer: more below */
 .pd-scroll-cue {
-  justify-self: center; grid-column: 1 / -1; width: max-content; margin: -4px auto 0;
+  justify-self: center; grid-column: 1 / -1; width: max-content; margin: -10px auto -6px;
   display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-radius: 999px;
   font-size: 12px; color: var(--ag-glass-text-3); transition: color var(--ag-glass-t) ease;
 }
@@ -393,19 +432,23 @@ button.pd-chip:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); color
   /* Two columns: twelve tracks' gaps alone would exceed a phone's width. */
   .pd__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px 0 120px; gap: 12px; }
   .pd__grid > * { grid-column: 1 / -1; }
-  .pd-title { font-size: 23px; }
+  .pd-title { font-size: 26px; }
+  .pd-header__sep--slash { display: none; }
+  .pd-header__sub { column-gap: 10px; }
+  .pd-sec__title { font-size: 20px; }
+  .pd-sec__head { flex-wrap: wrap; }
   .pd-card { padding: 16px; }
   .pd-orion__cols { grid-template-columns: minmax(0, 1fr); }
   .pd-orion__col { padding: 0; border-left: 0; }
   .pd-workforce__grid { gap: 10px; }
   .pd-agent { height: clamp(240px, 66vw, 300px); }
-  .pd-agent__body { padding: 0 10px 10px; }
-  .pd-agent__status { top: 10px; left: 10px; }
-  .pd-agent__name { font-size: 17px; }
+  .pd-agent__body { padding: 0 12px 12px; gap: 8px; }
+  .pd-agent__status { top: 12px; left: 12px; }
+  .pd-agent__name { font-size: 18px; }
+  .pd-agent__action { height: 26px; font-size: 12.5px; }
   /* roles may wrap on a phone; two lines are reserved so the four names stay aligned */
   .pd-agent__role { font-size: 11.5px; white-space: normal; line-height: 1.4; min-height: 2.8em; }
   .pd-agent[data-material='glass'] .pd-agent__portrait { top: 14px; bottom: 112px; }
-  .pd-section-label { margin-top: 28px; }
 }
 
 /* ══ Lower dashboard — one analytical surface, fewer boxes ══════════════════
@@ -433,15 +476,12 @@ button.pd-status__item[data-tone='attention']:hover { color: #f8d48f; }
 .pd-attention > * { grid-column: auto; }
 @media (min-width: 1100px) { .pd-attention--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Growth Intelligence — the surface */
-.pd-gi { padding: 26px 28px 24px; border-radius: 20px; }
-.pd-gi__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
-.pd-gi__title { font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: var(--ag-glass-text); margin-bottom: 3px; }
+/* Growth Intelligence — an open section, ~60/40 */
 .pd-gi__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 @media (min-width: 1100px) {
-  .pd-gi__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .pd-gi__col--metrics { padding-right: 28px; }
-  .pd-gi__col--activity { padding-left: 28px; border-left: 1px solid var(--ag-glass-edge-soft); }
+  .pd-gi__body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .pd-gi__col--metrics { padding-right: 36px; }
+  .pd-gi__col--activity { padding-left: 36px; border-left: 1px solid var(--pd-line); }
 }
 @media (max-width: 1099px) {
   .pd-gi__col--activity { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--ag-glass-edge-soft); }
@@ -449,26 +489,26 @@ button.pd-status__item[data-tone='attention']:hover { color: #f8d48f; }
 .pd-gi__col { min-width: 0; display: flex; flex-direction: column; }
 .pd-gi__block + .pd-gi__block { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--ag-glass-edge-soft); }
 .pd-gi__blockhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.pd-gi__label { font-size: 12.5px; font-weight: 500; color: var(--ag-glass-text-2); }
+.pd-gi__label { font-size: 13.5px; font-weight: 500; color: var(--pd-text); }
 .pd-gi__note { font-size: 12px; line-height: 1.5; color: var(--ag-glass-text-3); margin-top: 10px; max-width: 60ch; }
 .pd-gi__blockhead + .pd-gi__note { margin-top: 0; }
 
 /* lead qualification bars */
 .pd-gi__bars { display: flex; flex-direction: column; gap: 9px; }
 .pd-gi__bar { display: grid; grid-template-columns: 112px minmax(0, 1fr) 44px; align-items: center; gap: 14px; font-size: 13px; color: var(--ag-glass-text-2); }
-.pd-gi__bar-track { height: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.06); overflow: hidden; }
+.pd-gi__bar-track { height: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.06); overflow: hidden; }
 /* ordinary data is silver; emerald is reserved for verified */
 .pd-gi__bar-track span { display: block; height: 100%; border-radius: 999px; background: var(--ag-data); }
-.pd-gi__bar-n { text-align: right; font-size: 13px; font-weight: 500; color: var(--ag-glass-text); font-variant-numeric: tabular-nums; }
+.pd-gi__bar-n { text-align: right; font-family: var(--ag-mono, 'Geist Mono', ui-monospace, monospace); font-size: 12.5px; font-weight: 500; color: var(--ag-glass-text); font-variant-numeric: tabular-nums; }
 .pd-gi__bar-n[data-zero='true'] { color: var(--ag-glass-text-3); font-weight: 400; }
 
 /* buying signals */
 .pd-gi__stat { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 14px; }
-.pd-gi__stat-n { font-size: 22px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; color: var(--ag-glass-text); font-variant-numeric: tabular-nums; }
+.pd-gi__stat-n { font-family: var(--ag-mono, 'Geist Mono', ui-monospace, monospace); font-size: 22px; line-height: 1; font-weight: 500; letter-spacing: -0.02em; color: var(--pd-text); font-variant-numeric: tabular-nums; }
 .pd-gi__key { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
 .pd-gi__key--verified { background: var(--ag-glass-emerald); }
 .pd-gi__chart { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 84px; align-items: end; border-bottom: 1px solid rgb(255 255 255 / 0.08); border-radius: 2px; outline: none; }
-.pd-gi__chart:focus-visible { box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(70 198 160 / 0.55); }
+.pd-gi__chart:focus-visible { box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(58 198 160 / 0.55); }
 .pd-gi__day { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .pd-gi__day::before { content: ''; position: absolute; inset: 0 -3px; border-radius: 4px; background: transparent; transition: background-color 120ms ease; }
 .pd-gi__day[data-active='true']::before { background: rgb(255 255 255 / 0.04); }
@@ -522,19 +562,20 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
 .pd-gi__event-state[data-tone='danger'] i { background: var(--ag-negative); }
 
 .pd-gi__outcome:focus-visible, .pd-gi__row:focus-visible, .pd-status__item:focus-visible, .pd-ask__btn:focus-visible {
-  outline: none; box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(70 198 160 / 0.55);
+  outline: none; box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(58 198 160 / 0.55);
 }
 
 /* Ask Orion — one quiet action under the surface */
 .pd-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.pd-ask__btn { display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 14px 0 7px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--ag-glass-text); background: rgb(255 255 255 / 0.04); border: 1px solid var(--ag-glass-edge-soft); transition: background-color var(--ag-glass-t) ease, border-color var(--ag-glass-t) ease; }
-.pd-ask__btn:hover { background: rgb(255 255 255 / 0.07); border-color: var(--ag-glass-edge); }
+/* a tertiary action: text on the page, not a pill */
+.pd-ask { padding-top: 18px; border-top: 1px solid var(--pd-line); }
+.pd-ask__btn { display: inline-flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px 0 6px; margin-left: -6px; border-radius: 8px; font-size: 13.5px; font-weight: 500; color: var(--pd-text); background: transparent; transition: background-color var(--pd-t) ease; }
+.pd-ask__btn:hover { background: rgb(255 255 255 / 0.05); }
 .pd-ask__btn:disabled { opacity: .5; }
 .pd-ask__btn > svg { color: var(--ag-glass-text-2); }
 .pd-ask__btn > :first-child { border-radius: 999px; overflow: hidden; }
 
 @media (max-width: 767px) {
-  .pd-gi { padding: 18px 16px; border-radius: 16px; }
   .pd-gi__bar { grid-template-columns: 96px minmax(0, 1fr) 36px; gap: 10px; }
   .pd-gi__chart { gap: 3px; height: 72px; }
   .pd-orion-row { flex-wrap: wrap; }

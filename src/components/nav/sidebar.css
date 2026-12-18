@@ -7,7 +7,7 @@
       colours (teal/amber/violet) are what made the old rail read as a
       template; they are gone.
    2. THE ICON NEVER MOVES. Expanded and collapsed both place the glyph's box
-      at exactly x=24: 10px of rail padding + 14px of row padding. Collapsing
+      at exactly x=23: 8px of rail padding + 15px of row padding (18px glyph, centred on x=32). Collapsing
       therefore clips the label away from a stationary icon instead of sliding
       the whole row, which is what makes the motion feel built rather than
       animated.
@@ -24,31 +24,31 @@
 .sb {
   /* geometry — these two are mirrored by MainLayout's margin and CommandDock's
      offset, so they are the sidebar's public contract. */
-  --sb-w: 240px;
-  --sb-w-collapsed: 68px;
-  --sb-pad-x: 10px;
-  --sb-row-pad-x: 14px;
-  --sb-row-h: 40px;
-  --sb-radius: 9px;
+  --sb-w: 224px;
+  --sb-w-collapsed: 64px;
+  --sb-pad-x: 8px;
+  --sb-row-pad-x: 15px;
+  --sb-row-h: 36px;
+  --sb-radius: 8px;
 
   /* surface */
-  /* graphite (#0D1111), a touch translucent so the page's light reaches its edge; no blur */
-  --sb-bg: rgb(13 17 17 / 0.94);
-  --sb-edge: rgba(255, 255, 255, 0.05);
-  --sb-divider: rgba(255, 255, 255, 0.04);
+  /* Obsidian Platinum v2: neutral graphite (#0D0F12), a touch translucent so the room's light reaches its edge; no blur */
+  --sb-bg: rgb(13 15 18 / 0.92);
+  --sb-edge: rgba(255, 255, 255, 0.06);
+  --sb-divider: rgba(255, 255, 255, 0.05);
 
   /* ink — inactive icons sit a step below inactive text, per the spec */
-  --sb-text: #8f9896;
-  --sb-text-hover: #e4e9e7;
-  --sb-text-active: #f4f7f6;
-  --sb-icon: #6a7472;
-  --sb-icon-hover: #c6cecb;
+  --sb-text: #a3a8b1;
+  --sb-text-hover: #eceef1;
+  --sb-text-active: #f1f2f4;
+  --sb-icon: #7f8590;
+  --sb-icon-hover: #c9cdd3;
 
   /* accent */
-  --sb-accent: var(--ag-primary, #46c6a0);
-  --sb-surface-active: rgb(255 255 255 / 0.045);
+  --sb-accent: var(--ag-primary, #3ac6a0);
+  --sb-surface-active: rgb(255 255 255 / 0.055);
   --sb-surface-hover: rgba(255, 255, 255, 0.035);
-  --sb-focus: 0 0 0 1px rgb(70 198 160 / 0.7), 0 0 0 4px rgb(70 198 160 / 0.14);
+  --sb-focus: 0 0 0 1px rgb(58 198 160 / 0.7), 0 0 0 4px rgb(58 198 160 / 0.14);
 
   /* motion */
   --sb-t-color: 140ms;
@@ -78,7 +78,7 @@
   padding: 10px var(--sb-pad-x) 6px;
 }
 
-/* The avatar's centre lands on x=34 in both widths (10 + 9 + 15), the same
+/* The avatar's centre lands on x=32 in both widths (8 + 9 + 15), the same
    axis every nav glyph sits on — so the whole rail shares one vertical line. */
 .sb__account-trigger {
   position: relative;
@@ -100,7 +100,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .sb__account-trigger:hover { background: rgba(255, 255, 255, 0.03); }
-  .sb__account-trigger:hover .sb__account-chevron { color: #9aa29e; }
+  .sb__account-trigger:hover .sb__account-chevron { color: #b0b5be; }
 }
 .sb__account-trigger[data-state='open'] { background: rgba(255, 255, 255, 0.035); }
 .sb__account-trigger:focus-visible { box-shadow: var(--sb-focus); }
@@ -112,9 +112,9 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #151a1b;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
-  color: #dfe7e4;
+  background: #181b1f;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.10);
+  color: #e9ebef;
   font-size: 12px;
   font-weight: 600;
 }
@@ -133,20 +133,20 @@
   font-size: 13.5px;
   font-weight: 550;
   letter-spacing: -0.01em;
-  color: #eef3f0;
+  color: #f1f2f4;
 }
 .sb__account-plan {
   display: block;
   margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 11px;
-  color: #646c68;
+  font-size: 11.5px;
+  color: #858b96;
 }
 .sb__account-chevron {
   flex: 0 0 auto;
   margin-left: 8px;
-  color: #565e5a;
+  color: #6c717b;
   transition: color var(--sb-t-color) ease-out, opacity 150ms ease-out 80ms;
 }
 .sb[data-collapsed='true'] .sb__account-meta,
@@ -168,7 +168,7 @@
 }
 .sb__nav::-webkit-scrollbar { display: none; }
 
-.sb__group + .sb__group { margin-top: 18px; }
+.sb__group + .sb__group { margin-top: 20px; }
 
 /* Section labels: present, quiet, never competing with a row. They collapse
    their own height so the groups close up cleanly in the narrow rail. */
@@ -178,11 +178,11 @@
   padding: 0 var(--sb-row-pad-x);
   display: flex;
   align-items: center;
-  font-size: 10px;
-  font-weight: 550;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #586160;
+  /* sentence case, one step below the rows: a heading for the group, not a label shouting over it */
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #7d828c;
   white-space: nowrap;
   overflow: hidden;
   transition:
@@ -258,15 +258,15 @@
   flex: 1 1 auto;
   min-width: 0;
   margin-left: 11px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 450;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.006em;
   overflow: hidden;
   text-overflow: ellipsis;
   /* Expanding: the label waits for the rail to have width before it appears. */
   transition: opacity 150ms ease-out 80ms;
 }
-.sb__row[data-active='true'] .sb__label { font-weight: 530; }
+.sb__row[data-active='true'] .sb__label { font-weight: 500; }
 /* Collapsing: it leaves immediately, before the width animation catches it. */
 .sb[data-collapsed='true'] .sb__label {
   opacity: 0;
@@ -331,18 +331,18 @@
   z-index: 0;
   border-radius: var(--sb-radius);
   /* neutral lit pane; the only emerald is the thin rail */
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.04));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  background: var(--sb-surface-active);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
-/* Aligned to the row, not the section: 20px of rail against a 40px row. */
+/* Aligned to the row, not the section: 16px of rail against a 36px row. */
 .sb__rail {
   position: absolute;
   left: calc(var(--sb-pad-x) * -1);
   top: 10px;
   z-index: 1;
   width: 2px;
-  height: 20px;
+  height: 16px;
   border-radius: 0 2px 2px 0;
   background: var(--sb-accent);
 }
@@ -357,8 +357,8 @@
   border-top: 1px solid var(--sb-divider);
 }
 
-/* 18px utility glyphs with 15px of padding: still centred on x=34. */
-.sb__footer .sb__row { height: 34px; padding: 0 15px; margin-top: 0; }
+/* 18px utility glyphs with 15px of padding: still centred on x=32. */
+.sb__footer .sb__row { height: 32px; padding: 0 15px; margin-top: 0; }
 
 .sb__button {
   width: 100%;
@@ -368,7 +368,7 @@
   text-align: left;
   cursor: pointer;
 }
-.sb__footer .sb__label { font-size: 12.5px; }
+.sb__footer .sb__label { font-size: 13px; }
 
 /* Credits read as account status, not as a call to action: no border, no glow,
    just a quieter row that happens to be emerald-inked. */
@@ -391,7 +391,7 @@
   font-size: 9.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #5f6a65;
+  color: #7d828c;
   transition: opacity 150ms ease-out 80ms;
 }
 .sb[data-collapsed='true'] .sb__credits-tag { opacity: 0; transition: opacity 90ms ease-out; }
@@ -414,6 +414,6 @@
 /* collapsed-rail tooltips (Sidebar.tsx RailTip) */
 .sb-tip {
   border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 500;
-  color: #eef3f1; background: #151a1b; border: 1px solid rgb(255 255 255 / 0.08);
+  color: #f1f2f4; background: #181b1f; border: 1px solid rgb(255 255 255 / 0.10);
   box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.8);
 }

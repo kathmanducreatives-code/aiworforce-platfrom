@@ -311,7 +311,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
               <Icon className="h-[19px] w-[19px] text-emerald-300" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-300/80">{meta.eyebrow}</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--ag-fg-3)]">{meta.eyebrow}</p>
               <DialogPrimitive.Title asChild>
                 <h2 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-foreground sm:text-[26px]">
                   {meta.title}
@@ -508,7 +508,7 @@ function ImpactPanel({ section, influences }: { section: SectionKey; influences:
       className="mt-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4"
       style={{ boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.05)' }}
     >
-      <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-emerald-300/85">
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[var(--ag-fg-3)]">
         How this affects Agentory
       </p>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground/90">{influences}</p>

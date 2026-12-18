@@ -34,7 +34,7 @@ const COMMANDS = [
 const AGENT_HEX: Record<string, string> = {
   scout: '#3B82F6',
   aria: '#8B5CF6',
-  penn: '#46c6a0',
+  penn: '#3ac6a0',
   hawk: '#14B8A6',
   scribe: '#A855F7',
 };
@@ -527,7 +527,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
                   <div className="text-[13px] text-[var(--ag-fg)]">{a.name}</div>
                   <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{a.role}</div>
                 </div>
-                {running && <span className="h-1.5 w-1.5 rounded-full bg-[#46c6a0]" />}
+                {running && <span className="h-1.5 w-1.5 rounded-full bg-[#3ac6a0]" />}
               </PopupRow>
             );
           })}
@@ -625,7 +625,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             className={cn(
               'h-8 w-8 shrink-0 rounded-full flex items-center justify-center transition-colors sm:ml-0 ml-auto',
               hasText && !submitting
-                ? 'bg-[var(--ag-accent,#75C8B1)] text-[var(--ag-accent-ink,#0B0C0E)] hover:brightness-110'
+                ? 'bg-[var(--ag-accent,#75C8B1)] text-[var(--ag-accent-ink,#090A0C)] hover:brightness-110'
                 : 'bg-white/[0.06] text-[var(--ag-text-3,#6B717C)] cursor-not-allowed',
             )}
             aria-label={submitting ? 'Sending' : 'Send message'}

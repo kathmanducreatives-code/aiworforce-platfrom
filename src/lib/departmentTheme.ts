@@ -30,7 +30,7 @@ export const DEPT_THEME: Record<Exclude<AgentDept, 'operations'>, DeptTheme> = {
     key: 'growth',
     label: 'Growth',
     tagline: 'Outreach, leads & pipeline',
-    hex: '#46c6a0',
+    hex: '#3ac6a0',
     icon: Megaphone,
     workflow: ['Leads Found', 'Qualified', 'Outreach Sent', 'Replied'],
     accentText: 'text-emerald-300',

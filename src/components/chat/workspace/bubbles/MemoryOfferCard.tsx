@@ -72,7 +72,7 @@ export default function MemoryOfferCard({ metadata }: { metadata: unknown }) {
       <div className="flex items-start gap-2">
         <BookmarkPlus className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-wide text-emerald-200/80">
+          <div className="text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)]">
             {offer.kind === 'decision' ? 'Business decision' : 'Lasting preference'} · suggested by ORION
           </div>
           {editing

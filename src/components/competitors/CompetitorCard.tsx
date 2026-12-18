@@ -113,7 +113,7 @@ export default function CompetitorCard({ competitor, onRefreshRequested }: { com
                         {expanded && newJobsCount > 0 && (
                             <div className="flex flex-col">
                                 <span className="text-2xl font-bold text-emerald-500 tabular-nums">+{newJobsCount}</span>
-                                <span className="text-xs text-emerald-600 dark:text-emerald-400 uppercase tracking-wider font-medium">New This Week</span>
+                                <span className="text-xs text-[var(--ag-fg-3)] dark:text-[var(--ag-fg-3)] uppercase tracking-wider font-medium">New This Week</span>
                             </div>
                         )}
                     </div>

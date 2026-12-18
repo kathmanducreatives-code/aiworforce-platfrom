@@ -105,7 +105,7 @@ export default function ClarificationCard({
         <span className="h-6 w-6 rounded-md bg-white/[0.04] border border-white/10 flex items-center justify-center">
           <HelpCircle className="h-3.5 w-3.5 text-emerald-300" />
         </span>
-        <div className="text-[10px] uppercase tracking-widest text-emerald-300/90 font-semibold">
+        <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] font-semibold">
           Orion needs one decision
         </div>
       </div>

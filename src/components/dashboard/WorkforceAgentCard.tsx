@@ -36,7 +36,7 @@ export default function WorkforceAgentCard({ agent, visual, loading, onProfile, 
   // two actions are revealed on hover or keyboard focus; the profile (top right)
   // stays available on touch. Status is still announced to screen readers, and
   // a small dot marks an agent that needs you — nothing else is always on.
-  return <AgentDepthCard className="team-agent team-agent--depth" accent={profile?.accentHex ?? '#46c6a0'} label={`${meta.name} — ${meta.role}`}>
+  return <AgentDepthCard className="team-agent team-agent--depth" accent={profile?.accentHex ?? '#3ac6a0'} label={`${meta.name} — ${meta.role}`}>
     <div className="team-agent__surface" data-just-finished={justFinished || undefined}>
       <AgentCardPortrait stage id={profile?.id ?? agent.id} name={meta.name} role={meta.role} src={profile?.avatar} />
       <div className="team-agent__shade" />

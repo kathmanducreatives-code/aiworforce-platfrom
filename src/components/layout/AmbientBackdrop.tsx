@@ -26,7 +26,7 @@ export function backdropFor(pathname: string): BackdropVariant {
 export function AmbientBackdrop({ variant }: { variant: BackdropVariant }) {
   return (
     <div className="ag-ambient" data-variant={variant} aria-hidden>
-      <div className="ag-ambient__grid" />
+      <div className="ag-ambient__grain" />
       <div className="ag-ambient__pool ag-ambient__pool--a" />
       <div className="ag-ambient__pool ag-ambient__pool--b" />
     </div>

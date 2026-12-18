@@ -194,7 +194,7 @@ function ChatNavItem({ collapsed }: { collapsed: boolean }) {
         data-active={mode !== 'closed' ? 'true' : undefined}
         aria-label={collapsed ? 'Workforce Chat' : undefined}
       >
-        <IconChat className="sb__icon" size={20} />
+        <IconChat className="sb__icon" size={18} />
         <span className="sb__label">Workforce Chat</span>
       </button>
     </RailTip>
@@ -241,7 +241,7 @@ function SidebarNavItem({ item, active, collapsed, travel }: {
           />
         </>
       )}
-      <Icon className="sb__icon" size={20} />
+      <Icon className="sb__icon" size={18} />
       <span className="sb__label">{item.label}</span>
       {item.badge && (
         <>
