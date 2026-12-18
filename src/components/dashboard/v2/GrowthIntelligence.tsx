@@ -34,21 +34,23 @@ export default function GrowthIntelligence({ data, activity, activityState: feed
   onRetry: () => void;
 }) {
   return (
-    <section className="pd-gi ag-emerald-glass" aria-labelledby="pd-gi-title">
-      <header className="pd-gi__head">
+    <section className="pd-sec pd-gi" aria-labelledby="pd-gi-title">
+      <header className="pd-sec__head">
         <div>
-          <h2 id="pd-gi-title" className="pd-gi__title">Growth Intelligence</h2>
+          <h2 id="pd-gi-title" className="pd-sec__title">Growth Intelligence</h2>
           <p className="pd-meta">What your workforce is producing — from the Lead Library, Signals and Workflows.</p>
         </div>
       </header>
+      {/* ~60/40: the two measured blocks on the left; what happened (and how workflows ended) on the right,
+          so a short activity list does not leave half the section empty. */}
       <div className="pd-gi__body">
         <div className="pd-gi__col pd-gi__col--metrics">
           <LeadQualification data={data} />
           <SignalChart data={data} />
-          <WorkflowOutcomes data={data} />
         </div>
         <div className="pd-gi__col pd-gi__col--activity">
           <ActivityTimeline items={activity} state={feedState} live={live} onRetry={onRetry} now={data.now} />
+          <WorkflowOutcomes data={data} />
         </div>
       </div>
     </section>

@@ -6,6 +6,10 @@ import { useEffect, useState } from "react";
  * Restrained: two faint emerald nebulae, one slow grid drift, two starfield
  * layers, one slow twinkle. Total brightness budget is intentionally low —
  * the UI should feel quietly infinite, not "crypto dashboard".
+ *
+ * Inside the app shell this layer is hidden (styles/agentory-ambient.css: `body:has(.ag-ambient) .ag-legacy-bg`):
+ * there the shell's AmbientBackdrop is the one background. It used to sit above it, opaque, so the
+ * ambient light never showed and these stars and grid did. Public pages keep it.
  */
 const AuthenticatedBackground = () => {
   const [isLight, setIsLight] = useState(false);
@@ -25,7 +29,7 @@ const AuthenticatedBackground = () => {
   if (isLight) {
     return (
       <div
-        className="fixed inset-0 pointer-events-none z-0"
+        className="ag-legacy-bg fixed inset-0 pointer-events-none z-0"
         style={{ background: '#FAFAFA' }}
       />
     );
@@ -33,7 +37,7 @@ const AuthenticatedBackground = () => {
 
   return (
     <div
-      className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
+      className="ag-legacy-bg fixed inset-0 pointer-events-none z-0 overflow-hidden"
       style={{ background: '#050505' }}
     >
       {/* Two faint emerald nebulae — slow breathing, low opacity */}

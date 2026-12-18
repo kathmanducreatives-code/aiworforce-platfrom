@@ -29,7 +29,7 @@ export default function DashboardComposer({ data, draft }: { data: PremiumDashbo
         embedded
         draft={draft}
         suggestions={suggestions}
-        placeholder="Ask Orion, Atlas, Lisa or Lyra — e.g. find accounts, check signals, draft a post…"
+        placeholder="What would you like your workforce to do?"
       />
     </section>
   );

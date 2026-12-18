@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, MessageSquareText, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Sparkles, X } from 'lucide-react';
 import { useRecentActivity } from '@/hooks/useRecentActivity';
 import { publishWorkforcePulse } from '@/lib/workforcePulse';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
@@ -111,13 +111,16 @@ const Dashboard = () => {
           </div>
         )}
 
-        {/* ── Below the fold: business intelligence ── */}
-        <div className="pd-section-label" id="pd-intel"><h2 className="pd-eyebrow">Business intelligence</h2></div>
+        {/* ── Below the fold: business intelligence, an editorial page — open headings and hairlines, no stacked cards.
+             Priority order: what ORION says → what needs you → what is happening. ── */}
+        <div id="pd-intel" className="pd-intel">
+          <OrionExecutiveCard data={data} generateSignal={briefSignal} />
+        </div>
 
-        {/* priority order: what ORION says → what needs you → what is happening */}
-        <OrionExecutiveCard data={data} generateSignal={briefSignal} />
-
-        <DashboardAttention data={data} onPlan={plan} onGenerateBrief={() => setBriefSignal((n) => n + 1)} />
+        <section className="pd-sec" aria-labelledby="pd-attn-title">
+          <header className="pd-sec__head"><h2 id="pd-attn-title" className="pd-sec__title">Attention &amp; recommended actions</h2></header>
+          <DashboardAttention data={data} onPlan={plan} onGenerateBrief={() => setBriefSignal((n) => n + 1)} />
+        </section>
 
         {/* Onboarding helpers keep their own visibility rules (each renders nothing once done or dismissed). */}
         <div className="pd-helpers empty:hidden"><FirstRunHelper /><DashboardChecklist /></div>
@@ -126,9 +129,9 @@ const Dashboard = () => {
 
         <div className="pd-ask">
           <button type="button" className="pd-ask__btn" onClick={askOrion} disabled={!workspaceId}>
-            <AgentPortrait agentId="orion" size={22} decorative interactive={false} />
+            <AgentPortrait agentId="orion" size={20} decorative interactive={false} />
             <span>Ask Orion about these numbers</span>
-            <MessageSquareText size={14} aria-hidden />
+            <ArrowRight size={14} aria-hidden />
           </button>
           <span className="pd-meta">Opens Workforce Chat with a prepared question — nothing is sent until you press Send.</span>
         </div>

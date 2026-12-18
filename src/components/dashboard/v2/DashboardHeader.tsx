@@ -45,7 +45,7 @@ export default function DashboardHeader({ data }: { data: PremiumDashboardData }
         <h1 className="pd-title">{greetingFor(now)}{name && <>, <span className="pd-title__name">{name}</span></>}</h1>
         <div className="pd-header__sub pd-meta">
           <span className="text-[13px] text-[var(--ag-ws-text-2)]">{workspace}</span>
-          {company && company !== workspace && <><span className="pd-header__sep" aria-hidden>/</span><span>{company}</span></>}
+          {company && company !== workspace && <><span className="pd-header__sep pd-header__sep--slash" aria-hidden>/</span><span>{company}</span></>}
           <span className="pd-header__sep" aria-hidden>·</span>
           <time dateTime={now.toISOString().slice(0, 10)}>{date}</time>
         </div>
