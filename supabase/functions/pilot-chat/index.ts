@@ -70,7 +70,7 @@ import { resolveLeadReference } from "../_shared/workforce/leadReferences.ts";
 import { ROUTING_TRACE_VERSION, surfaceFor, traceDecision, traceFlags, traceRequest, type RoutingTrace } from "../_shared/workforce/routingTrace.ts";
 import { applyExecution, readDirectives } from "../_shared/workforce/directives.ts";
 import { normalizeParts } from "../_shared/workforce/normalizeParts.ts";
-import { createMission, deriveMission, renderMission, WORKFORCE_MISSION_VERSION, type WorkforceMission } from "../_shared/workforce/mission.ts";
+import { createMission, deriveMission, missionLead, renderMission, WORKFORCE_MISSION_VERSION, type WorkforceMission } from "../_shared/workforce/mission.ts";
 import { loadMissionFacts } from "../_shared/workforce/missionFacts.ts";
 import { assessRequestFeasibility } from "../_shared/requestFeasibility.ts";
 import {
@@ -152,6 +152,7 @@ import { bindConversationWorkspace, type BindingDb } from "../_shared/conversati
 import { orionDraftSystemPrompt, draftMaxTokens, withDraftNotice, ORION_DRAFT_VERSION } from "../_shared/orionDraft.ts";
 import { retrieveEvidence, type EvidenceDb as StoredEvidenceDb } from "../_shared/evidence/retrieve.ts";
 import { orionEvidenceForTurn, orionEvidenceEnabledFor, orionAnswerShapeFor, digestFacts, presentedSubjectsFor, ORION_EVIDENCE_CONTEXT_VERSION } from "../_shared/orionEvidenceContext.ts";
+import { checkRankedList, rankedListFact, renderLeadTable, ORION_RANKED_LIST_VERSION } from "../_shared/orionRankedList.ts";
 import { composeStructuredAnswer, evidenceQuestionKind, evidenceSubjectFromMessage, renderStructuredAnswer } from "../_shared/evidence/answer.ts";
 import type { PresentedReferentSet } from "../_shared/referentPersistence.ts";
 import { buildIntegrationStatus } from "../_shared/integrationReadiness.ts";
@@ -161,7 +162,7 @@ import { routeQualifiedLead, qualifiedLeadRouteFromMission, normalizeCompanyVert
 import { inferFamilyKey, getJobFamily } from "../_shared/jobFamilyRegistry.ts";
 import { compileCompanyBrainContext } from "../_shared/companyBrainCompiler.ts";
 import { radarTargeting } from "../_shared/radarScanPlanner.ts";
-import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan } from "../_shared/monitoringPlan.ts";
+import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan, storedSource } from "../_shared/monitoringPlan.ts";
 import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
 import { lisaPlanReadiness } from "../_shared/lisa/fixtureMode.ts";
 import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb, type WorkforceIntelligence } from "../_shared/workforceIntelligence.ts";
@@ -2695,6 +2696,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         repairs: understood.ok ? understood.repairs.length : 0, models: understandingModels,
         completeness: understood.ok && understood.completeness ? { checked: understood.completeness.checked, asks: understood.completeness.asks.map((a) => a.kind),
           ask_parts: understood.completeness.asks.map((a) => `${a.kind}:${a.part_id ?? "-"}`),
+          work_requested: understood.completeness.work_requested ?? [], lost: understood.completeness.lost ?? [],
+          restored: (understood.completeness.restored ?? []).map((r) => `${r.kind}:${r.part_id}<-${r.anchored_on}`),
           repair_sent: understood.completeness.repair_sent, repair_result: understood.completeness.repair_result, remaining: understood.completeness.remaining.length } : null },
       request: understood.ok ? traceRequest(understood.request) : null,
       part_merges: partMerges,
@@ -2746,10 +2749,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           understood.request = asMonitorRequest({ ...understood.request, parts: firstParts });
         } else if (first.capability === "company_discovery") {
           // ATLAS's step is its existing discovery preview (Start = the paid step).
-          await postMission(mission, "This needs more than one agent, so I planned it as a mission. ATLAS starts; its preview card follows.");
+          await postMission(mission, `${missionLead(mission)} ATLAS starts; its preview card follows.`);
           understood.request = { ...understood.request, parts: firstParts, objective: firstParts[0]?.objective ?? understood.request.objective };
         } else {
-          await postMission(mission, "This needs more than one agent, so I planned it as a mission.");
+          await postMission(mission, missionLead(mission));
           const { data: saved } = await admin.from("messages").select("*").eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(1).maybeSingle();
           return json({ type: "reply", conversation_id: conversationId, route: "workforce_mission", message: saved });
         }
@@ -3287,7 +3290,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         const replyMonitor = async (content: string, meta: Record<string, unknown>) => {
           if (pendingMission) {
             // A mission whose first step is LISA's: the coordinating card, then LISA's plan.
-            await postMission(pendingMission, "This needs more than one agent, so I planned it as a mission. LISA starts: her scan plan follows.");
+            await postMission(pendingMission, `${missionLead(pendingMission)} LISA starts: her scan plan follows.`);
           }
           const { data: saved } = await admin.from("messages").insert({
             conversation_id: conversationId, role: "assistant", content, agent_slug: "lisa",
@@ -3339,7 +3342,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           workspace_id: workspaceId, kind: p.kind, status: "draft", title: p.title,
           // V2.2: the requested window and facility scope ride in the target JSON (no schema change).
           target: p.scope ? { ...p.target, scope: p.scope } : p.target,
-          signal_categories: p.signal_categories, sources: p.sources.map((x) => `${x.category}:${x.source}`),
+          signal_categories: p.signal_categories, sources: p.sources.map(storedSource),
           frequency: p.frequency, estimated_usage: p.estimated_usage, constraints: p.constraints,
           source_ref: `conversation:${conversationId}`, created_by: userId,
         }).select("id").single();
@@ -3522,15 +3525,25 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         const converseTask = orion?.reroute ? "complex_company_qa" : orionConverseTask(message); // rerouted reads are business questions
         const evidenceDigest = await orionEvidenceForTurn(admin as unknown as StoredEvidenceDb, { task: converseTask, workspaceId, userId, message });
         facts.push(...policyNoteFacts(turnRouting), ...(evidenceDigest ? digestFacts(evidenceDigest) : []));
+        // ── RANKED-LIST INTEGRITY (orionRankedList.ts) ────────────────────
+        // A question that ranks, compares or assesses HELD leads (the reading's own ask kinds, not its
+        // words) is answered against the stored-fit order of every retrieved lead, one row per company,
+        // and the reply is checked against it: one regeneration at most, then the stored order itself.
+        const rankAsks = (understood.completeness?.asks ?? []).filter((a) => a.kind === "assess_fit" || a.kind === "evaluate_recommend" || a.kind === "use_existing");
+        const leadTable = evidenceDigest?.lead_table;
+        const rankingContract = !!leadTable && leadTable.rows.length >= 2 && leadTable.rows.length <= 40 && rankAsks.length > 0;
+        const rankAll = understood.request.parts.some((p) => (p.subject.references ?? []).some((r) => r.kind !== "named" && r.cardinality === "all") || p.output.completeness === "all");
+        const leadTotal = evidenceDigest?.workspace?.totals.leads.status === "ok" ? evidenceDigest.workspace.totals.leads.value : null;
+        if (rankingContract) facts.push(rankedListFact(leadTable!, { all: rankAll, total: leadTotal }));
         const parts = evidenceDigest ? subQuestions(message) : [];
         const sharedIntel = await orionSharedIntel(converseTask);
-        const ai = await generateText({
+        const converseCall = (extraRule?: string) => generateText({
       onModelCall: fail.modelCalls?.sink,
       budget: fail.modelCalls,
           taskType: "pilot_chat",
           systemPrompt: converseSystemPrompt({
             workspaceContext: workspaceContextBlock, facts,
-            answerShape: evidenceDigest ? orionAnswerShapeFor(parts) : null,
+            answerShape: evidenceDigest ? orionAnswerShapeFor(parts) + (extraRule ? `\n\n${extraRule}` : "") : null,
             delegationEnabled: delegationEnabled(),
             sharedIntelligence: sharedIntel,
           }),
@@ -3551,7 +3564,28 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           workforceTask: converseTask,
           terraLimiter: createTerraRunLimiter(),
         });
-        const replyText = ai.ok && ai.content?.trim() ? ai.content.trim() : CONVERSE_UNAVAILABLE;
+        let ai = await converseCall();
+        let replyText = ai.ok && ai.content?.trim() ? ai.content.trim() : CONVERSE_UNAVAILABLE;
+        let rankedList: Record<string, unknown> | null = null;
+        if (rankingContract && ai.ok) {
+          const opts = { all: rankAll, sampleSize: evidenceDigest!.items.length };
+          const first = checkRankedList(replyText, leadTable!, opts);
+          rankedList = { version: ORION_RANKED_LIST_VERSION, rows: leadTable!.rows.length, all: rankAll, checked: first.checked, violations: first.violations, regenerated: false, fallback: false };
+          if (first.violations.length) {
+            // ONE regeneration, told exactly what was wrong. Never a loop.
+            const again = await converseCall(`YOUR PREVIOUS ANSWER BROKE THE RANKED LIST CONTRACT: ${first.violations.join("; ")}. Answer again following the contract exactly.`);
+            const text2 = again.ok && again.content?.trim() ? again.content.trim() : "";
+            const second = text2 ? checkRankedList(text2, leadTable!, opts) : null;
+            rankedList.regenerated = true;
+            rankedList.violations_after = second ? second.violations : ["regeneration_failed"];
+            if (second && !second.violations.length) { ai = again; replyText = text2; }
+            else {
+              // Still broken: the stored order is shown as it is, and nothing ORION wrote about the order.
+              rankedList.fallback = true;
+              replyText = renderLeadTable(leadTable!, { all: rankAll, total: leadTotal });
+            }
+          }
+        }
         // R1.2: what a follow-up can point at = the companies the question named,
         // then the [E#] subjects the reply actually cites — not the default list.
         const pointable = evidenceDigest ? presentedSubjectsFor(evidenceDigest, replyText) : [];
@@ -3573,6 +3607,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
               ...(orion?.reroute ? { rerouted_from: orion.reroute, reasons: orion.reasons, routing: ORION_INTELLIGENCE_VERSION } : {}),
               ...(parts.length >= 2 ? { sub_questions: parts.length } : {}),
               ...(evidenceDigest?.workspace ? { workspace_totals: true } : {}) },
+            ...(rankedList ? { orion_ranked_list: rankedList } : {}),
             ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }),
           },
         );

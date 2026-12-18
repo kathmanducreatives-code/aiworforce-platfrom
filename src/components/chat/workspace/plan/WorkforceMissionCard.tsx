@@ -5,6 +5,7 @@
 // "Resume" sends the resume control, which re-derives the state (completed steps are not repeated).
 import AgentBadge from './AgentBadge';
 import PlanStatusPill from './PlanStatusPill';
+import { estimateLine, money } from './missionEstimate';
 
 interface Task {
   id: string; agent: string; capability: string; title: string; depends_on: string[]; soft_depends_on: string[];
@@ -15,11 +16,12 @@ interface Task {
 }
 export interface WorkforceMissionView {
   mission_id: string; status: string; utterance: string; tasks: Task[]; unknowns: string[]; result: string | null;
+  /** Server-derived (workforce/mission.ts): priced steps summed, steps that may cost money but have no price. */
+  estimate?: { known_usd: number; unpriced_task_ids: string[] };
   understood: Array<{ id: string; objective: string; entity: string; events: string[] }>;
 }
 
 const SLUG: Record<string, string> = { orion: 'pilot', lisa: 'lisa', atlas: 'atlas', lyra: 'lyra' };
-const money = (n: number | null) => (n === null ? '—' : `$${n.toFixed(n < 0.1 ? 3 : 2)}`);
 const PILL: Record<string, string> = { completed: 'complete', ready: 'planning', waiting: 'planning', planned: 'planning', cancelled: 'stale' };
 
 export function isWorkforceMission(v: unknown): v is WorkforceMissionView {
@@ -71,7 +73,7 @@ export default function WorkforceMissionCard({ mission, onResume }: { mission: W
         ))}
       </ol>
       {mission.unknowns.length > 0 && <p className="mt-2 text-muted-foreground">Unknown so far: {mission.unknowns.join(' ')}</p>}
-      <p className="mt-2 text-muted-foreground">Estimated {money(est)} · actual {money(act)}. Each paid step waits for its own approval; nothing is published.</p>
+      <p className="mt-2 text-muted-foreground" data-testid="mission-estimate">{estimateLine(mission, est)} · actual {money(act)}. Each paid step waits for its own approval; nothing is published.</p>
       {mission.result && <p className="mt-1">{mission.result}</p>}
       {onResume && mission.status !== 'completed' && mission.status !== 'cancelled' && (
         <button className="mt-2 underline" onClick={onResume} data-testid="mission-resume">Resume the mission</button>

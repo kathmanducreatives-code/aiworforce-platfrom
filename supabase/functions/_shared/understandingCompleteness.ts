@@ -20,6 +20,8 @@ export const ASK_KINDS = [
   "discover_new",        // find entities or events nobody has named yet
   "use_existing",        // read, rank or summarise what the workspace already holds
   "qualify",             // gather NEW evidence to check / verify / qualify companies (an explicit ask, or companies this message finds)
+  "find_people",         // identify people at companies: decision-makers, buyers, contacts in named or implied roles (research on person)
+  "verify_contacts",     // check the contact details or current role of people already found or named (research on person)
   "assess_fit",          // judge, rank or compare how well HELD records fit the ICP and say what evidence is missing (no new evidence)
   "evaluate_recommend",  // evaluate, prioritise, recommend the best opportunities
   "produce_content",     // write a post, draft, angles
@@ -28,6 +30,28 @@ export const ASK_KINDS = [
 ] as const;
 export type AskKind = typeof ASK_KINDS[number];
 export interface Ask { text: string; kind: AskKind; part_id: string | null }
+
+/** Kinds of WORK (every kind but instruction). */
+export const WORK_KINDS = ASK_KINDS.filter((k) => k !== "instruction") as Exclude<AskKind, "instruction">[];
+
+/**
+ * THE INDEPENDENT CHECKLIST (2026-12-18). The ask inventory is the model's own list, so an ask it
+ * folds into another one ("verify the companies and identify decision-makers" listed once, as
+ * qualify) is invisible to every check that reads the inventory. The model also ticks, separately,
+ * every KIND of work the message requests. A ticked kind that no ask carries is an objective the
+ * reading lost — found by comparing two structured answers, not by matching words.
+ */
+export const WORK_REQUESTED_SCHEMA = {
+  type: "array",
+  items: { type: "string", enum: [...ASK_KINDS.filter((k) => k !== "instruction")] },
+} as const;
+
+/** The checklist from the model's raw answer. Unknown entries are dropped; duplicates collapse. */
+export function readWorkRequested(raw: unknown): AskKind[] {
+  const list = (raw && typeof raw === "object" && Array.isArray((raw as { work_requested?: unknown }).work_requested))
+    ? (raw as { work_requested: unknown[] }).work_requested : [];
+  return [...new Set(list.filter((k): k is AskKind => typeof k === "string" && (WORK_KINDS as readonly string[]).includes(k)))];
+}
 
 export const ASKS_SCHEMA = {
   type: "array",
@@ -65,16 +89,26 @@ const SERVES: Record<Exclude<AskKind, "instruction">, ReadonlyArray<RequestPart[
   // Judging fit from what is held is analysis (read). Of companies this same message will find it can
   // only be done by checking them (research): see the order check below.
   assess_fit: ["read", "converse", "research"],
+  // People are found or checked by research on person (route.ts: decision_maker_discovery /
+  // contact_verification); `source` on person is accepted because route.ts serves it the same way.
+  find_people: ["research", "source"],
+  verify_contacts: ["research"],
   evaluate_recommend: ["converse", "read"],
   produce_content: ["compose", "converse"],
   opinion: ["converse", "read"],
 };
+/** The entity a kind of work operates on, where it is fixed. */
+const ENTITY: Partial<Record<AskKind, "person">> = { find_people: "person", verify_contacts: "person" };
+
 /** Kinds of work that are separate steps when they appear in one message. */
 const SEPARATE: ReadonlyArray<[AskKind, AskKind]> = [
   ["discover_new", "qualify"], ["discover_new", "assess_fit"], ["discover_new", "evaluate_recommend"], ["qualify", "evaluate_recommend"], ["discover_new", "produce_content"],
+  // Company work and people work on the same companies are separate objectives, even in one clause.
+  ["discover_new", "find_people"], ["qualify", "find_people"], ["find_people", "verify_contacts"],
+  ["find_people", "evaluate_recommend"], ["verify_contacts", "evaluate_recommend"], ["qualify", "verify_contacts"],
 ];
 
-export interface Completeness { checked: boolean; work_asks: number; violations: string[] }
+export interface Completeness { checked: boolean; work_asks: number; violations: string[]; work_requested?: AskKind[]; lost?: AskKind[] }
 
 /** Does `part` depend, directly or through other parts, on `on`? */
 function dependsOn(parts: readonly RequestPart[], part: RequestPart, on: string, seen = new Set<string>()): boolean {
@@ -88,10 +122,17 @@ function dependsOn(parts: readonly RequestPart[], part: RequestPart, on: string,
   return false;
 }
 
-export function checkCompleteness(request: RequestV1, asks: readonly Ask[]): Completeness {
+export function checkCompleteness(request: RequestV1, asks: readonly Ask[], workRequested: readonly AskKind[] = []): Completeness {
   const work = asks.filter((a) => a.kind !== "instruction");
-  if (work.length < 2) return { checked: false, work_asks: work.length, violations: [] };
+  // COVERAGE: every kind of work the checklist ticks must be carried by an ask. A kind ticked but
+  // absent was folded into another ask or dropped. Compound only: the checklist or the inventory
+  // must name two kinds of work, so a single-ask request is never checked and costs nothing extra.
+  const kinds = new Set(work.map((a) => a.kind));
+  const lost = [...new Set(workRequested)].filter((k) => k !== "instruction" && !kinds.has(k));
+  const compound = work.length >= 2 || new Set([...kinds, ...workRequested]).size >= 2;
+  if (!compound) return { checked: false, work_asks: work.length, violations: [] };
   const v: string[] = [];
+  for (const k of lost) v.push(`the message requests ${k} work (work_requested) but no ask has kind ${k} — list it as its own ask with its own part`);
   const byId = new Map(request.parts.map((p) => [p.id, p]));
   const say = (a: Ask) => `"${a.text.slice(0, 60)}"`;
 
@@ -101,6 +142,8 @@ export function checkCompleteness(request: RequestV1, asks: readonly Ask[]): Com
     if (!SERVES[a.kind as Exclude<AskKind, "instruction">].includes(p.objective)) {
       v.push(`the ask ${say(a)} (${a.kind}) is served by ${p.id} with objective ${p.objective}, which cannot serve it`);
     }
+    const ent = ENTITY[a.kind];
+    if (ent && p.subject.entity !== ent) v.push(`the ask ${say(a)} (${a.kind}) is about people, but ${p.id} is on ${p.subject.entity} — people work is its own part on entity person`);
   }
   // Different kinds of work merged into one part.
   for (const [x, y] of SEPARATE) {
@@ -127,5 +170,74 @@ export function checkCompleteness(request: RequestV1, asks: readonly Ask[]): Com
     const needs = qualify && qualify.part_id !== evaluate.part_id ? qualify : discovery && discovery.part_id !== evaluate.part_id ? discovery : null;
     if (needs && !dependsOn(request.parts, e, needs.part_id!)) v.push(`${e.id} must depend on ${needs.part_id} (the recommendation uses its result)`);
   }
-  return { checked: true, work_asks: work.length, violations: [...new Set(v)] };
+  // People work needs the companies it looks inside, and contact checks need the people.
+  const people = firstOf("find_people");
+  const contacts = firstOf("verify_contacts");
+  const companies = qualify ?? discovery;
+  if (people && companies && people.part_id !== companies.part_id && !dependsOn(request.parts, byId.get(people.part_id!)!, companies.part_id!)) {
+    v.push(`${people.part_id} must depend on ${companies.part_id} (it finds people at those companies)`);
+  }
+  if (contacts && people && contacts.part_id !== people.part_id && !dependsOn(request.parts, byId.get(contacts.part_id!)!, people.part_id!)) {
+    v.push(`${contacts.part_id} must depend on ${people.part_id} (it checks the people that part finds)`);
+  }
+  return { checked: true, work_asks: work.length, violations: [...new Set(v)], work_requested: [...new Set(workRequested)], lost };
+}
+
+/** An objective put back by `restoreLostObjectives`. */
+export interface RestoredObjective { kind: AskKind; part_id: string; anchored_on: string }
+
+/**
+ * THE BOUNDED STRUCTURAL REPAIR (2026-12-18). Runs only after the single model repair, and only for
+ * a kind of work the model's OWN checklist ticked that its reading still does not carry. It restores
+ * only kinds whose shape is fixed by the parts already present — people work on a company population
+ * the reading already has — so nothing is guessed:
+ *
+ *   find_people      research on person, on the companies the qualify part checks (else the
+ *                    discovery finds), roles left open (the Company Brain's personas fill them as
+ *                    editable defaults downstream)
+ *   verify_contacts  research on person, on the people the find_people part finds
+ *
+ * A recommendation part, if any, is made to depend on the restored part, so the mission stays
+ * connected. Any other lost kind is left as a remaining violation (reported, never invented). PURE.
+ */
+export function restoreLostObjectives(request: RequestV1, asks: readonly Ask[], lost: readonly AskKind[]):
+  { request: RequestV1; asks: Ask[]; restored: RestoredObjective[] } {
+  const parts: Array<RequestPart & { depends_on: string[] }> = request.parts.map((p) => ({ ...p, depends_on: [...(p.depends_on ?? [])] }));
+  const outAsks = [...asks];
+  const restored: RestoredObjective[] = [];
+  const byKind = (k: AskKind) => outAsks.find((a) => a.kind === k && a.part_id && parts.some((p) => p.id === a.part_id));
+  const companyPart = () => {
+    const a = byKind("qualify") ?? byKind("discover_new");
+    const p = a && parts.find((x) => x.id === a.part_id);
+    return p && p.subject.entity === "company" ? p : undefined;
+  };
+  const nextId = () => { let n = parts.length + 1; while (parts.some((p) => p.id === `p${n}`)) n++; return `p${n}`; };
+  const add = (kind: AskKind, anchor: (typeof parts)[number], refText: string) => {
+    const id = nextId();
+    const rec = byKind("evaluate_recommend");
+    const recPart = rec && parts.find((p) => p.id === rec.part_id);
+    // Parts are routed in order: the restored part goes after its anchor and before the
+    // recommendation that uses it, so the steps stay connected.
+    const at = recPart ? parts.indexOf(recPart) : parts.length;
+    parts.splice(Math.max(at, parts.indexOf(anchor) + 1), 0, {
+      id, objective: "research",
+      subject: { entity: "person", references: [{ kind: "prior_result", value: refText, cardinality: "all" }] },
+      output: { shape: "records", count: null, completeness: "all", medium: "text" },
+      depends_on: [anchor.id],
+    });
+    outAsks.push({ text: `(restored: ${kind} — ticked in work_requested, missing from the reading)`, kind, part_id: id });
+    if (recPart && !recPart.depends_on.includes(id)) recPart.depends_on.push(id);
+    restored.push({ kind, part_id: id, anchored_on: anchor.id });
+  };
+  if (lost.includes("find_people") && !byKind("find_people")) {
+    const anchor = companyPart();
+    if (anchor) add("find_people", anchor, "the people at those companies");
+  }
+  if (lost.includes("verify_contacts") && !byKind("verify_contacts")) {
+    const a = byKind("find_people");
+    const anchor = a && parts.find((p) => p.id === a.part_id);
+    if (anchor && anchor.subject.entity === "person") add("verify_contacts", anchor, "the contacts of those people");
+  }
+  if (!restored.length) return { request, asks: [...asks], restored };
+  return { request: { ...request, parts }, asks: outAsks, restored };
 }

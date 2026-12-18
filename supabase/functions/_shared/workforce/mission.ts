@@ -82,6 +82,11 @@ export interface WorkforceMission {
   unknowns: string[];
   /** One sentence for the card's footer: the final result, or what remains. */
   result: string | null;
+  /**
+   * The mission's spend estimate (2026-12-18): the sum of the steps that have a price, and the steps
+   * that may cost money but have none yet. A total is never shown as $0 while a step is unpriced.
+   */
+  estimate?: { known_usd: number; unpriced_task_ids: string[] };
 }
 
 export function understoodParts(request: RequestV1): UnderstoodPart[] {
@@ -167,6 +172,9 @@ const rolesText = (t: MissionTask) => {
   return `${r.values.join(", ")}${r.basis === "company_brain" ? " (from your Company Brain buyer personas — edit before approval)" : ""}`;
 };
 const APIFY_BLOCKER = "Apify is not connected for this workspace: connect your own Apify key in Integrations → Lead data providers. Nothing else is blocked.";
+/** Steps that can cost money. ORION's evaluation, LISA's analysis and LYRA's drafts are free here. */
+const PAID: ReadonlySet<string> = new Set(["market_event_discovery", "company_discovery", "identity_resolution", "company_verification",
+  "company_research_planning", "decision_maker_discovery", "contact_verification"]);
 
 /** Recompute every task's status, next step, spend and handoff from the facts. Total and pure. */
 export function deriveMission(mission: WorkforceMission, f: MissionFacts): WorkforceMission {
@@ -306,10 +314,26 @@ export function deriveMission(mission: WorkforceMission, f: MissionFacts): Workf
     ...(unresolved.length ? [`${unresolved.length} companies are known by name only.`] : []),
   ])];
   const blocked = tasks.filter((t) => t.status === "blocked");
+  // WHY each step is blocked, named for what it is: a provider the workspace has not connected is not
+  // the same thing as a service that is not deployed here (hosted 0b8a6d75: the undeployed lead-action
+  // service was summarised as "blocked by a provider").
+  const byProvider = blocked.filter((t) => t.blocker === APIFY_BLOCKER).length;
+  const byService = blocked.filter((t) => t.blocker === PEOPLE_BLOCKER).length;
+  const other = blocked.length - byProvider - byService;
+  const why = [
+    byProvider ? `${byProvider} wait${byProvider === 1 ? "s" : ""} for a provider connection (Apify)` : "",
+    byService ? `${byService} need${byService === 1 ? "s" : ""} a capability that is not deployed on this workspace` : "",
+    other ? `${other} blocked` : "",
+  ].filter(Boolean).join(", ");
   const result = status === "completed" ? "All steps completed."
-    : blocked.length ? `${blocked.length} step${blocked.length === 1 ? "" : "s"} blocked by a provider; every other step continues and the mission can be resumed without repeating discovery.`
+    : blocked.length ? `${blocked.length} step${blocked.length === 1 ? "" : "s"} blocked: ${why}. Every other step continues and the mission can be resumed without repeating discovery.`
     : null;
-  return { ...mission, tasks, status, unknowns, result };
+  const live = tasks.filter((t) => t.status !== "cancelled" && t.status !== "completed");
+  const estimate = {
+    known_usd: Math.round(live.reduce((s, t) => s + (t.spend.estimated_usd ?? 0), 0) * 1000) / 1000,
+    unpriced_task_ids: live.filter((t) => PAID.has(t.capability) && t.spend.estimated_usd == null).map((t) => t.id),
+  };
+  return { ...mission, tasks, status, unknowns, result, estimate };
 }
 
 const AGENT_NAME: Record<WorkforceAgent, string> = { orion: "ORION", lisa: "LISA", atlas: "ATLAS", lyra: "LYRA" };
@@ -317,6 +341,32 @@ const STATUS_WORDS: Record<TaskStatus, string> = {
   planned: "planned", waiting: "waiting", awaiting_approval: "awaiting your approval", ready: "ready",
   executing: "running", completed: "done", blocked: "blocked", failed: "failed", cancelled: "cancelled",
 };
+
+/** The estimate line: priced steps summed, unpriced steps named — never "$0" while one is unpriced. */
+export function estimateText(m: WorkforceMission): string {
+  const e = m.estimate;
+  if (!e) return "";
+  const steps = e.unpriced_task_ids.map((id) => m.tasks.findIndex((t) => t.id === id) + 1);
+  const known = `$${e.known_usd.toFixed(2)}`;
+  if (!steps.length) return `Estimated: ${known}${e.known_usd === 0 ? " (no paid step)" : ""}.`;
+  const list = `step${steps.length === 1 ? "" : "s"} ${steps.join(", ")}`;
+  return e.known_usd > 0
+    ? `Estimated: ${known} for the priced steps, plus ${list}, not priced yet.`
+    : `Estimated: not priced yet (${list}).`;
+}
+
+/** Distinct agents a mission involves. */
+export const missionAgents = (m: Pick<WorkforceMission, "tasks">) => new Set(m.tasks.map((t) => t.agent)).size;
+
+/**
+ * The sentence that introduces a mission card. "More than one agent" only when that is true: a
+ * people step is a mission because it is approval-gated, even when ATLAS is the only agent.
+ */
+export function missionLead(m: Pick<WorkforceMission, "tasks">): string {
+  return missionAgents(m) > 1
+    ? "This needs more than one agent, so I planned it as a mission."
+    : `This is one ${AGENT_NAME[m.tasks[0]?.agent ?? "atlas"]} task with an approval-gated step, so I planned it as a mission.`;
+}
 
 /** The mission as chat text (the card shows the same data; this is the accessible fallback). */
 export function renderMission(m: WorkforceMission): string {
@@ -333,6 +383,7 @@ export function renderMission(m: WorkforceMission): string {
     `**Mission** (${m.status.replace("_", " ")}). I understood: ${understood}.`,
     ...lines,
     m.unknowns.length ? `Unknown so far: ${m.unknowns.join(" ")}` : "",
+    m.estimate ? estimateText(m) : "",
     "Nothing is bought or published from this chat: each paid step waits for its own approval.",
     m.result ?? "",
   ].filter(Boolean).join("\n\n");

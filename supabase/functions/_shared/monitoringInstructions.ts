@@ -225,6 +225,24 @@ export function facilityClassFor(words: string): string | null {
   return null;
 }
 
+/**
+ * WHAT AN EXCLUSION EXCLUDES (2026-12-18). Hosted T1: "excluding warehouse-only and distribution-only
+ * expansions" was read with "distribution-only expansions" as kind industry. The facility rule was
+ * also applied (the text reader caught it), but the same words were stored again as an excluded
+ * INDUSTRY — which would reject every distribution company, and showed the exclusion twice.
+ *
+ * An exclusion is a facility exclusion when its words name a kind of site AND describe a site or an
+ * expansion of one ("-only", "sites", "centers", "expansions", "facilities"), whatever kind the reading
+ * gave it. Everything else keeps its kind: "distribution companies" stays an industry. Only the KIND of
+ * a qualifier is decided here; nothing is added or removed.
+ */
+const SITE_SHAPE = /(?:-|\s)only\b|\b(?:sites?|centers?|centres?|facilit(?:y|ies)|expansions?|locations?|buildings?|hubs?|depots?)\b/i;
+export function exclusionKind(x: { kind: string; value: string; event?: string | null }): string {
+  if (x.kind === "facility" || x.kind === "event") return x.kind;
+  const words = `${x.value ?? ""}`;
+  return facilityClassFor(words) && SITE_SHAPE.test(words) ? "facility" : x.kind;
+}
+
 export interface StructuredQualifiers {
   exclusions?: ReadonlyArray<{ kind: string; value: string; event?: string | null }>;
   requirements_exclusive?: boolean;
@@ -259,7 +277,8 @@ export function mergeInstructions(
   const phrases = [...text.exclusion_phrases];
   const other: MergedInstructions["other_exclusions"] = [];
   let sExcl = false;
-  for (const x of q?.exclusions ?? []) {
+  for (const x0 of q?.exclusions ?? []) {
+    const x = { ...x0, kind: exclusionKind(x0) };
     const words = `${x.event ?? ""} ${x.value ?? ""}`;
     if (x.kind === "event") {
       for (const c of categoriesFrom([words])) if (!excluded.includes(c)) { excluded.push(c); sExcl = true; }

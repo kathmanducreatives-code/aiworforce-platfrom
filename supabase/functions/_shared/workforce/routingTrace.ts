@@ -23,7 +23,7 @@ export interface RoutingTrace {
   version: typeof ROUTING_TRACE_VERSION;
   understanding: { ok: boolean; reason: string | null; repaired: boolean; repairs: number; models: string[];
     /** The semantic completeness check (ask KINDS and counts only — never the user's words). */
-    completeness?: { checked: boolean; asks: string[]; ask_parts?: string[]; repair_sent: boolean; repair_result: string | null; remaining: number } | null };
+    completeness?: { checked: boolean; asks: string[]; ask_parts?: string[]; work_requested?: string[]; lost?: string[]; restored?: string[]; repair_sent: boolean; repair_result: string | null; remaining: number } | null };
   request: {
     objective: string;
     parts: Array<{ id: string; objective: string; entity: string; output: string; count: number | null;

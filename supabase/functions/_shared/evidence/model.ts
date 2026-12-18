@@ -54,6 +54,8 @@ export interface EvidenceItem {
   provenance: { table: string; record_id: string };
   /** SYNTHETIC test fixture (fixture-mode signal): never market evidence, whatever its class. */
   synthetic?: boolean;
+  /** A lead's stored fit score, as ATLAS saved it (lead items only). Read, never computed here. */
+  score?: number | null;
 }
 
 const DAY = 86_400_000;

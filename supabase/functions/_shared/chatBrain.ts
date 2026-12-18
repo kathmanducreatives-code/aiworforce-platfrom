@@ -47,7 +47,7 @@ import {
 import { routeModel, type ModelRoute } from "./gptModelRouter.ts";
 import { SIGNAL_EVENTS, SIGNAL_SUBJECTS } from "./missionSignalDescriptor.ts";
 import { REQUEST_OBJECTIVES, REQUEST_ENTITIES, type RequestV1 } from "./requestV1.ts";
-import { ASKS_SCHEMA, checkCompleteness, readAsks, type Ask, type Completeness } from "./understandingCompleteness.ts";
+import { ASKS_SCHEMA, WORK_REQUESTED_SCHEMA, checkCompleteness, readAsks, readWorkRequested, restoreLostObjectives, type Ask, type RestoredObjective, type Completeness } from "./understandingCompleteness.ts";
 import {
   parseRequestStrict, type ParseViolation,
 } from "./requestV1Parser.ts";
@@ -135,13 +135,17 @@ MIXED MESSAGES: one message can contain several asks. Emit one part per ask, and
 ASKS — before the parts, list EVERY distinct thing the user asks for, in their own words, in "asks". Read the whole message: a question, a clause after a comma, "then …", "and …", a trailing sentence ("Find them first.") are each an ask. Give each one a kind and the id of the part that serves it:
   discover_new        find entities or events nobody has named yet (source / monitor)
   use_existing        read, rank, filter or summarise what the workspace ALREADY holds (read)
-  qualify             GATHER NEW EVIDENCE to check, verify, qualify, research or enrich companies or people: the user asks for that work ("verify them", "check these companies", "research the leads", "enrich", "qualify them"), or "determine which match" companies this same message will find (research)
+  qualify             GATHER NEW EVIDENCE to check, verify, qualify, research or enrich COMPANIES: the user asks for that work ("verify them", "check these companies", "research the leads", "enrich", "qualify them"), or "determine which match" companies this same message will find (research on company)
+  find_people         identify PEOPLE at companies: decision-makers, buyers, owners, contacts, a named role ("identify the decision-makers", "who runs operations there", "find the plant managers") (research on person, depends_on the part that finds or checks those companies; named roles go in a role filter)
+  verify_contacts     check the contact details, emails or current role of people found or named ("verify their emails", "confirm the contacts are current") (research on person, depends_on the part that finds those people)
   assess_fit          judge, rank or compare how well records the workspace ALREADY holds fit the ICP or criteria, and say what evidence is missing ("which of our leads best match our ICP", "what is missing for each") - answered from what is held, even when the records are unverified (read)
   evaluate_recommend  evaluate, prioritise, rank or recommend opportunities, "the best ones to pursue" (converse or read)
   produce_content     write a post, draft, hooks or angles (compose)
   opinion             advice, strategy, explanation with no work product (converse)
   instruction         a qualifier, not an objective: a limit on HOW to proceed ("prepare the mission first", "don't run anything", "do not verify them", "without buying records"), or a scope restriction, exclusion, evidence requirement, spending limit, condition or agent restriction on an objective. An instruction is never a part; its part_id is the part it qualifies, or null when it qualifies the whole message.
 Every ask other than an instruction has its own part. Two different kinds of work are never merged into one part.
+ONE CLAUSE CAN HOLD SEVERAL ASKS. Split by WHAT IS DONE TO WHAT: "use ATLAS to verify the companies and identify the decision-makers" is two asks - qualify (the companies) and find_people (people at them) - even though one agent does both and they share one sentence. Work on companies and work on people at those companies are always separate asks and separate parts, on the same company population.
+WORK REQUESTED — separately from "asks", tick in "work_requested" every KIND of work (every ask kind except instruction) the message requests, judged from the whole message. It is a checklist, not a list of asks: each kind once. It must agree with "asks": every kind ticked there is the kind of at least one ask.
 OBJECTIVES vs QUALIFIERS. Only an independent objective is a part. Everything else the user says QUALIFIES an objective and is stored on the part it qualifies, never as a part of its own:
 - scope (industry, geography, size, time window): that part's filters and recency_days;
 - negative instructions ("exclude", "not", "except", "leave out", "no …"): constraints.exclusions, one per excluded thing, in the user's words. An excluded event kind is kind "event" with that event, and is NEVER also a requirement. An excluded kind of site, industry, region or company is kind facility / industry / geography / company;
@@ -182,7 +186,7 @@ const RESPONSE_SCHEMA = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["asks", "parts", "execution", "ambiguity", "confidence"],
+    required: ["asks", "work_requested", "parts", "execution", "ambiguity", "confidence"],
     properties: {
       execution: {
         type: "object", additionalProperties: false,
@@ -317,6 +321,7 @@ const RESPONSE_SCHEMA = {
         },
       },
       asks: ASKS_SCHEMA,
+      work_requested: WORK_REQUESTED_SCHEMA,
       ambiguity: {
         type: "array",
         items: {
@@ -358,6 +363,8 @@ export interface CompletenessOutcome extends Completeness {
   repair_result: "resolved" | "still_incomplete" | "repair_unusable" | null;
   /** Violations left on the reading that is used (empty when resolved or never found). */
   remaining: string[];
+  /** People objectives the checklist ticked that the repaired reading still lost, put back structurally. */
+  restored?: RestoredObjective[];
 }
 export type ChatBrainOutcome =
   | { ok: true; request: RequestV1; repairs: string[]; repaired: boolean; completeness?: CompletenessOutcome }
@@ -393,6 +400,14 @@ function userPrompt(utterance: string, ctx: ChatBrainContext): string {
 export const UNDERSTANDING_MAX_TOKENS = 1500;
 /** The one retry after a cut-off read: concise, with room to finish. */
 export const UNDERSTANDING_RETRY_MAX_TOKENS = 3000;
+
+/** After the one model repair: put back lost people objectives (bounded, structural) and re-check. */
+function restore(request: RequestV1, asks: Ask[], check: Completeness, ticked: ReturnType<typeof readWorkRequested>) {
+  if (!check.lost?.length) return { request, asks, check, restored: [] as RestoredObjective[] };
+  const r = restoreLostObjectives(request, asks, check.lost);
+  if (!r.restored.length) return { request, asks, check, restored: r.restored };
+  return { request: r.request, asks: r.asks, check: checkCompleteness(r.request, r.asks, ticked), restored: r.restored };
+}
 
 export async function understandRequest(
   utterance: string, ctx: ChatBrainContext, deps: GptDeps,
@@ -446,7 +461,7 @@ export async function understandRequest(
     // same single repair a malformed one gets, told exactly which ask is missing. Single-ask
     // requests are never checked, so they cost nothing extra.
     const asks = readAsks(first.value);
-    const check = checkCompleteness(parsed.request, asks);
+    const check = checkCompleteness(parsed.request, asks, readWorkRequested(first.value));
     if (check.violations.length) {
       log("chat_brain_incomplete", { violations: check.violations, asks: asks.map((a) => ({ kind: a.kind, part: a.part_id })) });
       const second = await attempt("request_understanding_repair",
@@ -454,15 +469,20 @@ export async function understandRequest(
       const reparsed = second.ok ? parseRequestStrict(second.value, utterance) : null;
       if (reparsed?.request) {
         const asks2 = readAsks(second.ok ? second.value : null);
-        const recheck = checkCompleteness(reparsed.request, asks2);
-        log("chat_brain_completeness_repair", { resolved: recheck.violations.length === 0, remaining: recheck.violations });
-        return { ok: true, request: reparsed.request, repairs: reparsed.repairs, repaired: true,
-          completeness: { ...recheck, asks: asks2, repair_sent: true, repair_result: recheck.violations.length ? "still_incomplete" : "resolved", remaining: recheck.violations } };
+        // The repair is checked against the FIRST checklist too: a kind the first reading ticked
+        // cannot disappear by being dropped from the repaired checklist.
+        const ticked = [...new Set([...readWorkRequested(first.value), ...readWorkRequested(second.ok ? second.value : null)])];
+        const recheck = checkCompleteness(reparsed.request, asks2, ticked);
+        const fixed = restore(reparsed.request, asks2, recheck, ticked);
+        log("chat_brain_completeness_repair", { resolved: fixed.check.violations.length === 0, remaining: fixed.check.violations, restored: fixed.restored });
+        return { ok: true, request: fixed.request, repairs: reparsed.repairs, repaired: true,
+          completeness: { ...fixed.check, asks: fixed.asks, repair_sent: true, repair_result: fixed.check.violations.length ? "still_incomplete" : "resolved", remaining: fixed.check.violations, ...(fixed.restored.length ? { restored: fixed.restored } : {}) } };
       }
       // The repair failed or was unreadable: the first, well-formed reading is still usable.
-      log("chat_brain_completeness_repair", { resolved: false, unusable: true });
-      return { ok: true, request: parsed.request, repairs: parsed.repairs, repaired: false,
-        completeness: { ...check, asks, repair_sent: true, repair_result: "repair_unusable", remaining: check.violations } };
+      const fixed = restore(parsed.request, asks, check, readWorkRequested(first.value));
+      log("chat_brain_completeness_repair", { resolved: false, unusable: true, restored: fixed.restored });
+      return { ok: true, request: fixed.request, repairs: parsed.repairs, repaired: false,
+        completeness: { ...fixed.check, asks: fixed.asks, repair_sent: true, repair_result: "repair_unusable", remaining: fixed.check.violations, ...(fixed.restored.length ? { restored: fixed.restored } : {}) } };
     }
     log("chat_brain_understood", {
       objective: parsed.request.objective, parts: parsed.request.parts.length,

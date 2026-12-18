@@ -6,7 +6,7 @@
 // technology requests and genuine multi-agent requests are not suppressed.
 // This file imports only the test helpers, so it also runs unchanged against the original code
 // (see docs: which of these fail on 550d2e3).
-import { assert, assertEquals, assertFalse } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { installFakeNetwork, type Row } from "../../_helpers/fakeNetwork.ts";
 import { CONVERSATION, modelRequest, sendTurn, SUPABASE_URL, WORKSPACE } from "../../_helpers/pilotTurn.ts";
 
@@ -138,10 +138,24 @@ Deno.test("agent restriction paraphrase: 'keep the other agents out of it' plans
 
 // ── 5. Positive controls: valid hiring / technology / combined requests are NOT suppressed ──────
 Deno.test("positive control: a hiring request watches hiring", async () => {
+  // Job-posting readiness follows APIFY_API_TOKEN; other suites in the same run may leave it set, so
+  // this test pins it unset (job postings not available) and restores it afterwards.
+  const savedApify = Deno.env.get("APIFY_API_TOKEN");
+  Deno.env.delete("APIFY_API_TOKEN");
+  try {
   const { out, t } = await turn("Find US manufacturers with 10–200 employees that are hiring plant managers, last 60 days.",
     reading([{ objective: "source", entity: "signal", shape: "events", requirements: [{ event: "hiring", subject: "company", phrase: "hiring plant managers", recency_days: 60 }], filters: US_SMB }]), "lisa");
   assertEquals(t.monitoring_plans.length, 1, out.content);
   assertEquals(planOf(t).signal_categories, ["hiring"]);
+  // STORED SOURCES (2026-12-18): text[] of "category:source", the two hiring sources apart, and the one
+  // that cannot run says so in the stored row exactly as the chat rendering does.
+  const stored = planOf(t).sources;
+  assert(stored.some((x) => x.startsWith("hiring:Hiring announcements in news, press and company pages (LISA)") && !x.includes("not available")), stored.join(" | "));
+  assert(stored.some((x) => x.startsWith("hiring:Job postings (dedicated job-posting provider) [not available: ")), stored.join(" | "));
+  assertStringIncludes(out.content, "Job postings (dedicated job-posting provider) (not available:");
+  } finally {
+    if (savedApify !== undefined) Deno.env.set("APIFY_API_TOKEN", savedApify);
+  }
 });
 Deno.test("positive control: a technology-adoption request watches technology", async () => {
   const { out, t } = await turn("Which US manufacturers announced ERP or automation technology adoption this quarter?",

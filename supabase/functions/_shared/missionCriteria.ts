@@ -1684,7 +1684,7 @@ export function deriveMissionCriteria(
     push({
       kind: stated || excluding ? "hard" : "target",
       dimension: excluding ? "exclusion" : "constraint", value: { field, value },
-      label: `${excluding ? "Excluding" : field.replace(/[._]/g, " ")}: ${values.join(", ")}`,
+      label: `${excluding ? "Excluding" : field.replace(/[._]/g, " ")}: ${values.filter((v, i) => values.findIndex((w) => w.toLowerCase() === v.toLowerCase()) === i).join(", ")}`,
       source: stated ? "user_explicit" : "user_inferred",
       elevated_by: excluding ? "excluding" : null,
       user_phrase: stated ? values.find(inQuery) ?? "" : "",
@@ -2052,6 +2052,20 @@ export function criteriaSections(
     hard: [], target: [], opportunity_signals: [], hypotheses: [], time_windows: [], unsupported: [],
   };
   const add = (list: string[], line: string) => { if (line && !list.includes(line)) list.push(line); };
+  // ONE LINE PER CONSTRAINT (2026-12-18). The same hard constraint reached the ATLAS card twice when it
+  // came from two sources (the request and the Company Brain) or in two letter cases ("Excluding:
+  // Consumer retail" / "Excluding: consumer retail"). A hard line is keyed by its label, case- and
+  // order-insensitively; the user's own statement wins the attribution, nothing is dropped silently.
+  const hardKey = (label: string) => label.toLowerCase().replace(/\s+/g, " ").replace(/:\s*(.+)$/, (_m, v: string) =>
+    `: ${v.split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean).sort().join(",")}`).trim();
+  const hardSeen = new Map<string, { index: number; user: boolean }>();
+  const addHard = (c: MissionCriterion, line: string) => {
+    const k = hardKey(c.label);
+    const user = c.source === "user_explicit";
+    const prior = hardSeen.get(k);
+    if (!prior) { hardSeen.set(k, { index: sections.hard.length, user }); add(sections.hard, line); return; }
+    if (user && !prior.user) { sections.hard[prior.index] = line; hardSeen.set(k, { index: prior.index, user }); }
+  };
   for (const c of criteria) {
     const isSignal = SIGNAL_DIMENSIONS.has(c.dimension);
     if (c.status !== "ok") {
@@ -2064,7 +2078,7 @@ export function criteriaSections(
     if (c.kind === "hypothesis") add(sections.hypotheses, `${c.label.replace(/^Hypothesis: /, "")} · to be tested, never required`);
     else if (c.kind === "opportunity_signal") add(sections.opportunity_signals, `${c.label} · can rank, never reject`);
     else if (isSignal) add(sections.opportunity_signals, `${c.label} · ${c.kind === "hard" ? "required" : "target"} · ${sourceSuffix(c)}`);
-    else if (c.kind === "hard") add(sections.hard, `${c.label} · ${sourceSuffix(c)}`);
+    else if (c.kind === "hard") addHard(c, `${c.label} · ${sourceSuffix(c)}`);
     else {
       const note = opts.targetNote?.(c);
       add(sections.target, `${c.label}${note ? ` · ${note}` : ""} · ${sourceSuffix(c)}`);

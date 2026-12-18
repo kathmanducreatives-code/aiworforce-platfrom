@@ -22,7 +22,7 @@ import { windowFromRequest } from "./lisa/window.ts";
 import { planQueries } from "./lisa/collectors.ts";
 import type { WatchSubject } from "./lisa/types.ts";
 import { mergeConstraints } from "./workforce/normalizeParts.ts";
-import { categoriesFrom, decideCategories, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
+import { categoriesFrom, decideCategories, exclusionKind, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
 export { categoriesFrom, SIGNAL_CATEGORIES, type SignalCategory };
 
@@ -30,6 +30,16 @@ export const MONITORING_PLAN_VERSION = "monitoring-plan-v1" as const;
 
 /** What evidence a category needs, and which configured source can supply it. */
 export interface PlanSource { category: SignalCategory; source: string; ready: boolean; why: string }
+
+/**
+ * The stored form of a plan source (`monitoring_plans.sources` is `text[]`): "category:source", plus
+ * " [not available: why]" when the source cannot run. Before 2026-12-18 the stored text dropped
+ * readiness, so a saved plan could not show that, e.g., job postings had no provider while the chat
+ * rendering said so. The executor does not read this column; the Signals page and diagnostics do.
+ */
+export function storedSource(x: PlanSource): string {
+  return `${x.category}:${x.source}${x.ready ? "" : ` [not available: ${x.why}]`}`;
+}
 export interface ProviderReadiness {
   /** LISA's evidence pipeline (web/news search + independent verification). */
   lisa: boolean;
@@ -153,7 +163,10 @@ function requestTargeting(part: RequestPart, targeting: RadarTargeting | null) {
   for (const f of part.subject.filters ?? []) {
     const field = String(f.field);
     if (field === "industry") {
-      (f.op === "not" ? excluded : industries).push(...vals(f.value));
+      // A "not" value that names a kind of site is a facility exclusion (applied by the facility
+      // scope), never an excluded industry (exclusionKind).
+      if (f.op === "not") excluded.push(...vals(f.value).filter((v) => exclusionKind({ kind: "industry", value: v }) === "industry"));
+      else industries.push(...vals(f.value));
     } else if (field === "geography" && f.op !== "not") {
       locations.push(...vals(f.value));
     } else if (field === "employee_count" && f.op !== "not") {
@@ -342,6 +355,19 @@ const LEFT_OUT_REASON: Record<NonNullable<NonNullable<MonitoringPlanDraft["scope
   not_grounded_in_request: "not in your request", source_not_configured: "its source is not configured",
 };
 
+/**
+ * Every category the plan does not watch, with why. A category the user EXCLUDED is listed even when it
+ * was never a candidate (hosted T2/T3: hiring and technology were stored as excluded but the plan only
+ * showed them inside the raw "Excluded by your request" phrases).
+ */
+function notWatched(p: MonitoringPlanDraft): NonNullable<NonNullable<MonitoringPlanDraft["scope"]>["left_out"]> {
+  const out = [...(p.scope?.left_out ?? [])];
+  for (const c of p.scope?.excluded_categories ?? []) {
+    if (!out.some((x) => x.category === c) && !p.signal_categories.includes(c)) out.push({ category: c, reason: "excluded_by_user" });
+  }
+  return out;
+}
+
 /** The chat answer for a saved draft. Says plainly that nothing has run. */
 export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
   const lines = [
@@ -357,7 +383,7 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
     ...(p.scope?.window_days ? [`- Time window: announcements from the last ${p.scope.window_days} days (older ones are shown separately)`] : []),
     ...(p.kind === "icp" ? [`- Target: ${p.target.label}`] : [`- Company: ${p.target.label}`]),
     ...(p.constraints.request_exclusions?.length ? [`- Excluded by your request: ${p.constraints.request_exclusions.join("; ")}`] : []),
-    ...(p.scope?.left_out?.length ? [`- Not watched: ${p.scope.left_out.map((x) => `${categoryLabel(x.category)} (${LEFT_OUT_REASON[x.reason]})`).join(", ")}`] : []),
+    ...(notWatched(p).length ? [`- Not watched: ${notWatched(p).map((x) => `${categoryLabel(x.category)} (${LEFT_OUT_REASON[x.reason]})`).join(", ")}`] : []),
     ...(p.scope?.facility_types?.length ? [`- Facilities: ${p.scope.facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}${p.scope.excluded_facility_types?.length ? `; not ${p.scope.excluded_facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}` : ""}`] : []),
     ...(p.scope?.mixed_use_requires_manufacturing ? ["- Mixed-use facilities: only when the source explicitly confirms manufacturing there; unclear sites stay unresolved"] : []),
     ...(p.scope?.other_exclusions?.length ? [`- Also excluded: ${p.scope.other_exclusions.map((x) => x.value).join("; ")}`] : []),

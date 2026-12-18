@@ -88,6 +88,7 @@ function leadItem(r: Row, ws: string, now: Date): EvidenceItem {
     confidence: "medium",
     permissions: { scope: "workspace", workspace_id: ws },
     provenance: { table: "lead_candidates", record_id: String(r.id) },
+    score: typeof r.fit_score === "number" ? r.fit_score : null,
   };
 }
 

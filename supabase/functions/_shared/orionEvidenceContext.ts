@@ -25,6 +25,7 @@ import { withoutNegatedClauses } from "./orionIntelligence.ts";
 import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, type WorkspaceFacts } from "./orionWorkspaceFacts.ts";
 import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
+import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
 export const ORION_EVIDENCE_MAX_ITEMS = 8;
@@ -153,6 +154,8 @@ export interface OrionEvidenceDigest {
   items: OrionEvidenceDisplayItem[];
   /** R1.1: authoritative totals and named-account lookup (rendered BEFORE the evidence). */
   workspace?: WorkspaceFacts | null;
+  /** Every retrieved lead, one row per account, in stored-fit order (orionRankedList.ts). */
+  lead_table?: LeadTable;
 }
 
 /**
@@ -372,12 +375,13 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
       })
       : [];
     const workspace = loaded ? { ...loaded, facts: [...loaded.facts, ...brainWarningFact(got.brain?.profile), ...executiveFacts] } : null;
+    const selected = selectEvidenceForQuestion(got.items, i.message, ORION_EVIDENCE_MAX_ITEMS, now, i.executive ? { task: i.task ?? null } : null);
     const d = buildOrionEvidenceDigest({
-      items: selectEvidenceForQuestion(got.items, i.message, ORION_EVIDENCE_MAX_ITEMS, now, i.executive ? { task: i.task ?? null } : null),
+      items: selected,
       brain: got.brain, sources: got.sources, now,
       retrieved: got.items.length,
     });
-    return { ...d, workspace, retrieval_ms: Date.now() - t0 };
+    return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table: buildLeadTable(got.items, selected) };
   } catch (e) {
     console.warn("[orion-evidence] unavailable", e instanceof Error ? e.message : String(e));
     return null;
