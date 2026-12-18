@@ -33,7 +33,8 @@
 
   /* surface */
   /* Obsidian Platinum v2: neutral graphite (#0D0F12), a touch translucent so the room's light reaches its edge; no blur */
-  --sb-bg: rgb(13 15 18 / 0.92);
+  /* graphite that lets a trace of the room's light through; a titanium edge, brighter at the top */
+  --sb-bg: linear-gradient(180deg, rgb(255 255 255 / 0.018), transparent 30%), rgb(12 14 17 / 0.86);
   --sb-edge: rgba(255, 255, 255, 0.06);
   --sb-divider: rgba(255, 255, 255, 0.05);
 
@@ -332,7 +333,7 @@
   border-radius: var(--sb-radius);
   /* neutral lit pane; the only emerald is the thin rail */
   background: var(--sb-surface-active);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), inset 0 -1px 0 rgb(0 0 0 / 0.2);
 }
 
 /* Aligned to the row, not the section: 16px of rail against a 36px row. */

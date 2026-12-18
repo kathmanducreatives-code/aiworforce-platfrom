@@ -49,8 +49,10 @@ Deno.test("ids stay unique when a workflow card renders twice", () => {
 });
 
 Deno.test("the dashboard composer shows keyboard focus", () => {
-  // The glass card rules out-ranked `.pd-composer:focus-within`, so focus was invisible.
-  assert(read("src/components/dashboard/v2/premium-dashboard.css").includes(".pd-card.pd-composer:focus-within {"));
+  // Stage G: the glass card rules once out-ranked the composer's focus style, so focus was invisible.
+  // The command surface (Spatial Emerald × Titanium Glass) draws its own focus line and halo.
+  const css = read("src/components/dashboard/v2/premium-dashboard.css");
+  assert(css.includes(".pd-command__surface:focus-within {") && css.includes("var(--tg-focus-line)"));
 });
 
 Deno.test("phones: department pages keep everything on screen and nothing floats", () => {

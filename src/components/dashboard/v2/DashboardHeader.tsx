@@ -5,9 +5,9 @@ import { greetingFor, greetingName, msUntilNextHour } from '@/lib/greeting';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 
 /**
- * A. Compact workspace header: one greeting (no rotation), the workspace, today's
- * date, and the two statuses that change what the workforce can do — Company
- * Brain readiness and live work.
+ * A. The editorial header: a quiet date line, the greeting, then the workspace on one line; on the
+ * right, the two statuses that change what the workforce can do — Company Brain readiness and live
+ * work. The greeting refreshes on the hour.
  */
 export default function DashboardHeader({ data }: { data: PremiumDashboardData }) {
   const { profile } = useAuth();
@@ -21,7 +21,7 @@ export default function DashboardHeader({ data }: { data: PremiumDashboardData }
   const name = greetingName(profile?.full_name);
   const company = data.brain?.company.name || null;
   const workspace = data.workspaceName || company || 'Your workspace';
-  const date = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const date = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   const { workflows } = data;
 
   const brainChip = data.brainLoading
@@ -40,22 +40,23 @@ export default function DashboardHeader({ data }: { data: PremiumDashboardData }
         : { tone: 'neutral', label: 'No live work' };
 
   return (
-    <header className="pd-header">
-      <div className="min-w-0">
-        <h1 className="pd-title">{greetingFor(now)}{name && <>, <span className="pd-title__name">{name}</span></>}</h1>
-        <div className="pd-header__sub pd-meta">
-          <span className="text-[13px] text-[var(--ag-ws-text-2)]">{workspace}</span>
-          {company && company !== workspace && <><span className="pd-header__sep pd-header__sep--slash" aria-hidden>/</span><span>{company}</span></>}
-          <span className="pd-header__sep" aria-hidden>·</span>
-          <time dateTime={now.toISOString().slice(0, 10)}>{date}</time>
-        </div>
+    <header className="pd-hero">
+      <div className="pd-hero__text">
+        <time className="pd-hero__date" dateTime={now.toISOString().slice(0, 10)}>{date}</time>
+        <h1 className="pd-hero__title">
+          {greetingFor(now)}{name && <>, <span className="pd-hero__name">{name}</span></>}<span className="pd-hero__stop" aria-hidden>.</span>
+        </h1>
+        <p className="pd-hero__sub">
+          <span className="pd-hero__ws">{workspace}</span>
+          {company && company !== workspace && <><span className="pd-hero__sep" aria-hidden>/</span><span>{company}</span></>}
+        </p>
       </div>
-      <div className="pd-header__status">
-        <button type="button" className="pd-chip" data-tone={brainChip.tone} onClick={() => navigate('/company-brain')}>
+      <div className="pd-hero__status">
+        <button type="button" className="pd-hstatus" data-tone={brainChip.tone} onClick={() => navigate('/company-brain')}>
           <i aria-hidden />{brainChip.label}
         </button>
         {workChip && (
-          <button type="button" className="pd-chip" data-tone={workChip.tone} onClick={() => navigate('/workflows')}>
+          <button type="button" className="pd-hstatus" data-tone={workChip.tone} onClick={() => navigate('/workflows')}>
             <i aria-hidden />{workChip.label}
           </button>
         )}

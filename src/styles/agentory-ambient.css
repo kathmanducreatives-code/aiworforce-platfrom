@@ -1,70 +1,93 @@
 /* AGENTORY AMBIENT LIGHT — the app's one background (components/layout/AmbientBackdrop.tsx).
+ * Spatial Emerald × Titanium Glass (2026-12-18).
  *
- * Neutral obsidian, a restrained static grain, and two broad pools of emerald light that drift across the
- * room. Diffused, never a ribbon or an edge; it lights the room, it does not tint the cards.
- * Performance: each pool is one pre-blurred radial gradient on its own layer, moved with transform
- * only — no blur filter, no repaint per frame.
+ * An obsidian room lit by three sources and darkened at its edges:
+ *   key        a broad, diffused emerald light, high and left of centre — the room is asymmetric
+ *   fill       a restrained teal, low on the far right
+ *   reflection a cool silver light from the upper right (::before)
+ *   falloff    a vignette, so the light fades into dark instead of ending (::after)
+ * plus a barely visible static grain that keeps the large gradients from banding.
+ *
+ * Performance: each light is one pre-softened radial gradient on its own layer, moved with transform
+ * only — no blur filter, no repaint per frame. It looks finished with the motion paused.
  */
 .ag-ambient {
   position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none;
-  background: var(--ag-obsidian, #090a0c);
+  background: radial-gradient(150% 110% at 40% 0%, #0b0e0f 0%, var(--ag-obsidian, #090a0c) 45%, #070809 100%);
+  /* page intensity: one room, brighter or calmer — never a different theme */
   --ag-amb-a: 0.55;
-  --ag-amb-b: 0.4;
+  --ag-amb-b: 0.45;
+  --ag-amb-r: 0.7;
 }
 /* the dashboard is the brightest room; tables and editors stay calm */
-.ag-ambient[data-variant='dashboard'] { --ag-amb-a: 1; --ag-amb-b: 0.8; }
+.ag-ambient[data-variant='dashboard'] { --ag-amb-a: 1; --ag-amb-b: 1; --ag-amb-r: 1; }
 .ag-ambient[data-variant='leads'],
-.ag-ambient[data-variant='signals'] { --ag-amb-a: 0.7; --ag-amb-b: 0.5; }
+.ag-ambient[data-variant='signals'] { --ag-amb-a: 0.72; --ag-amb-b: 0.65; --ag-amb-r: 0.85; }
 
-/* Restrained grain, static: it keeps the large gradients from banding and gives the dark a material.
-   One tiled SVG noise, painted once. No grid, no stars. */
 .ag-ambient__grain {
   position: absolute; inset: 0; opacity: 0.05; mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   background-size: 160px 160px;
 }
 
-/* Broad light from behind the room, never a shape: each pool is a very large radial gradient whose
-   edge is far outside the viewport's interest, so only its falloff is ever seen. */
+/* Each light is a very large radial gradient whose edge lies far outside the viewport, so only its
+   falloff is ever seen — never a shape, a ribbon or a boundary. */
 .ag-ambient__pool {
   position: absolute; border-radius: 50%;
   will-change: transform; transform: translate3d(0, 0, 0);
+  transition: opacity 600ms ease; /* moving between pages eases the room brighter or calmer */
 }
-/* A: deep emerald behind the agents, centred high, ~1.1 viewports wide */
+/* key: broad emerald, flat at its centre (no hotspot), high and left of centre */
 .ag-ambient__pool--a {
-  width: 1800px; height: 1100px; top: -360px; left: 50%; margin-left: -800px;
-  background: radial-gradient(closest-side, rgb(20 112 90 / 0.30), rgb(13 89 71 / 0.17) 36%, rgb(13 70 58 / 0.06) 66%, transparent 100%);
+  width: 2200px; height: 1350px; top: -600px; left: 38%; margin-left: -1100px;
+  background: radial-gradient(closest-side, rgb(24 128 100 / 0.27), rgb(20 112 88 / 0.22) 22%, rgb(16 86 70 / 0.12) 48%, rgb(12 62 52 / 0.045) 72%, transparent);
   opacity: var(--ag-amb-a);
 }
-/* B: a cooler teal from the lower left, half the strength — it keeps the lower page from going flat */
+/* fill: teal, low on the far right */
 .ag-ambient__pool--b {
-  width: 1300px; height: 900px; bottom: -520px; left: -380px;
-  background: radial-gradient(closest-side, rgb(24 104 108 / 0.16), rgb(16 66 70 / 0.08) 48%, transparent 100%);
+  width: 1500px; height: 1000px; bottom: -600px; right: -460px;
+  background: radial-gradient(closest-side, rgb(30 116 126 / 0.24), rgb(20 80 88 / 0.10) 50%, transparent);
   opacity: var(--ag-amb-b);
 }
-/* the opacity change between pages eases, so moving from the dashboard to a table calms the room */
-.ag-ambient__pool { transition: opacity 600ms ease; }
+/* reflection: cool silver from the upper right */
+.ag-ambient::before {
+  content: ''; position: absolute; width: 1400px; height: 900px; top: -460px; right: -300px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(190 205 220 / 0.11), rgb(150 165 180 / 0.045) 50%, transparent);
+  opacity: var(--ag-amb-r);
+  will-change: transform; transition: opacity 600ms ease;
+}
+/* falloff: the edges of the room go darker */
+.ag-ambient::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(130% 100% at 42% 8%, transparent 48%, rgb(2 3 4 / 0.55));
+}
 
-/* Slow and continuous: mounted once in the shell, so a route change never restarts it. */
+/* Very slow and continuous: 68s, 84s and 90s loops that never line up. Mounted once in the shell,
+   so a route change or a scroll never restarts it. Still under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .ag-ambient__pool--a { animation: ag-amb-drift-a 56s ease-in-out infinite alternate; }
-  .ag-ambient__pool--b { animation: ag-amb-drift-b 70s ease-in-out infinite alternate; }
+  .ag-ambient__pool--a { animation: ag-amb-key 68s ease-in-out infinite alternate; }
+  .ag-ambient__pool--b { animation: ag-amb-fill 84s ease-in-out infinite alternate; }
+  .ag-ambient::before { animation: ag-amb-reflect 90s ease-in-out infinite alternate; }
 }
-@keyframes ag-amb-drift-a {
-  0% { transform: translate3d(-9%, 0, 0) scale(1); }
-  50% { transform: translate3d(2%, 40px, 0) scale(1.05); }
-  100% { transform: translate3d(10%, 10px, 0) scale(0.98); }
+@keyframes ag-amb-key {
+  0% { transform: translate3d(-6%, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, 36px, 0) scale(1.04); }
+  100% { transform: translate3d(9%, 8px, 0) scale(0.99); }
 }
-@keyframes ag-amb-drift-b {
+@keyframes ag-amb-fill {
   0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(18%, -60px, 0) scale(1.06); }
-  100% { transform: translate3d(34%, -20px, 0) scale(1); }
+  50% { transform: translate3d(-14%, -50px, 0) scale(1.05); }
+  100% { transform: translate3d(-24%, -16px, 0) scale(1); }
+}
+@keyframes ag-amb-reflect {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-12%, 40px, 0); }
 }
 
-/* One background: where the app shell mounts this light, the legacy starfield layer
-   (components/AuthenticatedBackground.tsx — opaque, above this one, with live 220px blurs) is not drawn. */
+/* One background: where the app shell mounts this light, the legacy layer is not drawn. */
 body:has(.ag-ambient) .ag-legacy-bg { display: none; }
 
-/* light theme: no emerald room, a plain neutral page */
+/* light theme: no lit room, a plain neutral page */
 [data-theme='light'] .ag-ambient { background: #f6f7f8; }
-[data-theme='light'] .ag-ambient__pool, [data-theme='light'] .ag-ambient__grain { display: none; }
+[data-theme='light'] .ag-ambient__pool, [data-theme='light'] .ag-ambient__grain,
+[data-theme='light'] .ag-ambient::before, [data-theme='light'] .ag-ambient::after { display: none; }

@@ -1,6 +1,6 @@
 // THE AGENTORY ROOM LIGHT. The one background of the app (Obsidian Platinum, 2026-12-13): a neutral
-// obsidian base, an extremely faint grid, and two large, heavily diffused pools of emerald light that
-// drift slowly (52s and 68s loops). MainLayout mounts it ONCE and picks the variant from the route
+// obsidian base, a broad emerald key light, a teal fill and a silver reflection (Spatial Emerald ×
+// Titanium Glass, 2026-12-18), drifting on 68–90s loops. MainLayout mounts it ONCE and picks the variant from the route
 // (`backdropFor`); pages never mount their own, so there is never a second layer, and because it stays
 // mounted the movement never resets when you change pages.
 //

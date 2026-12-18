@@ -31,9 +31,9 @@ export default function DepartmentHeader({ eyebrow, title, description, aside, a
   return (
     <header className={cn('flex flex-wrap items-start justify-between gap-4', compact && 'flex-nowrap items-center', className)}>
       <div className="min-w-0 flex-1 basis-[280px]">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ag-fg-3)]">{eyebrow}</p>
-        <h1 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.015em] text-foreground">{title}</h1>
-        <p className={cn('mt-1 max-w-[62ch] text-[13.5px] leading-relaxed text-[var(--ag-fg-3)]', compact && 'truncate')}>{description}</p>
+        <p className="text-[12.5px] font-medium tracking-[-0.003em] text-[var(--ag-fg-3)]">{eyebrow}</p>
+        <h1 className="mt-1.5 text-[28px] font-[560] leading-[1.15] tracking-[-0.028em] text-foreground">{title}</h1>
+        <p className={cn('mt-1.5 max-w-[62ch] text-[14px] leading-relaxed text-[var(--ag-fg-2)]', compact && 'truncate')}>{description}</p>
       </div>
       {(aside || actions) && (
         <div className={cn('flex w-full flex-col items-start gap-2 sm:w-auto sm:shrink-0 sm:items-end', compact && 'w-auto flex-row items-center gap-3')}>
