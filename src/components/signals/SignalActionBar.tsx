@@ -63,9 +63,9 @@ function ActionBtn({
   const cls = disabled
     ? "border-white/[0.06] bg-white/[0.01] text-[var(--ag-fg-3)] cursor-not-allowed"
     : primary
-      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/[0.16]"
+      ? "border-white/10 bg-white/[0.04] text-emerald-200 hover:bg-white/[0.07]"
       : active
-        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+        ? "border-white/10 bg-white/[0.04] text-emerald-300"
         : "border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-white/[0.05] hover:text-foreground";
   return (
     <button

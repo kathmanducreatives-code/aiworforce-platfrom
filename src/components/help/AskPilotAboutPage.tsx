@@ -35,7 +35,7 @@ export default function AskPilotAboutPage({ className, variant = 'chip' }: AskPi
 
   const base = 'inline-flex items-center gap-1.5 text-[12.5px] font-medium transition-colors';
   const style = variant === 'chip'
-    ? 'ag-btn ag-btn-secondary h-8 px-3 rounded-lg [&>svg]:text-emerald-300/90'
+    ? 'ag-btn ag-btn-secondary h-8 px-3 rounded-lg [&>svg]:text-[var(--ag-fg)]'
     : 'text-neutral-400 hover:text-emerald-300';
 
   return (

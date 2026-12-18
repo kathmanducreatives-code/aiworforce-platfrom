@@ -45,10 +45,10 @@
   --sb-icon-hover: #c6cecb;
 
   /* accent */
-  --sb-accent: var(--ag-primary, #1fd6a5);
+  --sb-accent: var(--ag-primary, #46c6a0);
   --sb-surface-active: rgb(255 255 255 / 0.045);
   --sb-surface-hover: rgba(255, 255, 255, 0.035);
-  --sb-focus: 0 0 0 1px rgb(31 214 165 / 0.6), 0 0 0 4px rgb(31 214 165 / 0.12);
+  --sb-focus: 0 0 0 1px rgb(70 198 160 / 0.7), 0 0 0 4px rgb(70 198 160 / 0.14);
 
   /* motion */
   --sb-t-color: 140ms;
@@ -233,9 +233,9 @@
 
 .sb__row:focus-visible { box-shadow: var(--sb-focus); }
 
-/* The one always-on emerald: the active row's icon. */
+/* The active row's icon is lit neutral; the rail carries the emerald. */
 .sb__row[data-active='true'] { color: var(--sb-text-active); }
-.sb__row[data-active='true'] .sb__icon { color: var(--sb-accent); }
+.sb__row[data-active='true'] .sb__icon { color: var(--sb-text-active); }
 /* the chat row has no shared indicator (it is not a route): a quiet surface while the chat is open */
 .sb__button[data-active='true']::before { opacity: 1; }
 
@@ -296,8 +296,8 @@
   transition: opacity 150ms ease-out 80ms;
 }
 .sb__badge--emerald {
-  background: rgba(52, 211, 153, 0.12);
-  color: #6ee7b7;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--ag-fg);
 }
 .sb[data-collapsed='true'] .sb__badge {
   opacity: 0;
@@ -330,9 +330,9 @@
   inset: 0;
   z-index: 0;
   border-radius: var(--sb-radius);
-  /* neutral lit pane; the emerald is the rail and the icon, not the fill */
-  background: linear-gradient(90deg, rgb(31 214 165 / 0.07), rgb(31 214 165 / 0.015) 60%, transparent), var(--sb-surface-active);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  /* neutral lit pane; the only emerald is the thin rail */
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.04));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 
 /* Aligned to the row, not the section: 20px of rail against a 40px row. */
@@ -345,7 +345,6 @@
   height: 20px;
   border-radius: 0 2px 2px 0;
   background: var(--sb-accent);
-  box-shadow: 0 0 6px rgb(31 214 165 / 0.35);
 }
 
 /* ── footer ──────────────────────────────────────────────────────────────── */

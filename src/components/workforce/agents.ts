@@ -93,8 +93,8 @@ export const AGENTS: Record<AgentId, AgentMeta> = {
 export const AGENT_ORDER: AgentId[] = ['pilot', 'scout', 'aria', 'penn', 'scribe'];
 
 export const accentClasses = {
-  emerald: { ring: 'ring-emerald-400/60', glow: 'shadow-[0_0_24px_rgba(16,185,129,0.35)]', text: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', stroke: '#10b981' },
-  teal:    { ring: 'ring-teal-400/60',    glow: 'shadow-[0_0_24px_rgba(45,212,191,0.30)]', text: 'text-teal-400',    bg: 'bg-teal-500/10',    border: 'border-teal-500/30',    stroke: '#2dd4bf' },
+  emerald: { ring: 'ring-white/10', glow: '', text: 'text-emerald-400', bg: 'bg-white/[0.04]', border: 'border-white/10', stroke: '#46c6a0' },
+  teal:    { ring: 'ring-white/10',    glow: 'shadow-[0_0_24px_rgba(45,212,191,0.30)]', text: 'text-teal-400',    bg: 'bg-white/[0.04]',    border: 'border-white/10',    stroke: '#2dd4bf' },
   amber:   { ring: 'ring-amber-400/60',   glow: 'shadow-[0_0_24px_rgba(251,191,36,0.30)]', text: 'text-amber-400',   bg: 'bg-amber-500/10',   border: 'border-amber-500/30',   stroke: '#fbbf24' },
   cyan:    { ring: 'ring-cyan-400/60',    glow: 'shadow-[0_0_24px_rgba(34,211,238,0.30)]', text: 'text-cyan-400',    bg: 'bg-cyan-500/10',    border: 'border-cyan-500/30',    stroke: '#22d3ee' },
   blue:    { ring: 'ring-blue-400/60',    glow: 'shadow-[0_0_24px_rgba(96,165,250,0.30)]', text: 'text-blue-400',    bg: 'bg-blue-500/10',    border: 'border-blue-500/30',    stroke: '#60a5fa' },

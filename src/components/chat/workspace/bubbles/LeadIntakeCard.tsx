@@ -106,7 +106,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
   return (
     <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 max-w-[640px]">
       <div className="flex items-center gap-2 mb-1">
-        <span className="h-6 w-6 rounded-md bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center">
+        <span className="h-6 w-6 rounded-md bg-white/[0.04] border border-white/10 flex items-center justify-center">
           <Target className="h-3.5 w-3.5 text-emerald-300" />
         </span>
         <div className="text-[13px] font-semibold text-[var(--ag-fg)]">{payload.title}</div>

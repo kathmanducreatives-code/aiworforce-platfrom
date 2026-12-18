@@ -134,7 +134,7 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
           ['flexible', 'Flexible', 'Industry and consumer-only rank results instead of blocking them. Headquarters, hiring and other requirements still apply.']] as const).map(([id, label, blurb]) => (
           <button key={id} type="button" title={blurb} onClick={() => void makePlan(choice, false, acceptLikely, id)} aria-pressed={mode === id} disabled={state !== 'idle'}
             data-testid={`strategy-mode-${id}`}
-            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${mode === id ? 'border-emerald-300/40 bg-emerald-300/[0.08] text-foreground' : 'border-white/[0.06] text-muted-foreground hover:text-foreground'}`}
+            className={`h-7 px-2.5 rounded-md text-[11.5px] border transition-colors ${mode === id ? 'border-white/10 bg-white/[0.04] text-foreground' : 'border-white/[0.06] text-muted-foreground hover:text-foreground'}`}
           >{label} Discovery</button>
         ))}
       </div>
@@ -195,7 +195,7 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
           {plan.provenance && <ProvenanceCard provenance={plan.provenance} />}
           {plan.budget && <AllocationLine budget={plan.budget} />}
           {plan.flexible && (
-            <div className="rounded-lg border border-emerald-300/25 bg-emerald-300/[0.04] px-3 py-2 space-y-1" data-testid="strategy-relaxed">
+            <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 space-y-1" data-testid="strategy-relaxed">
               <div className="text-foreground font-medium">Flexible Discovery relaxes {plan.flexible.relaxed.length === 1 ? 'one requirement' : `${plan.flexible.relaxed.length} requirements`}</div>
               {plan.flexible.relaxed.length === 0 && <p className="text-[var(--ag-fg-2)]">Nothing in this request is relaxed; it runs as Strict would.</p>}
               {plan.flexible.relaxed.map((r) => (
@@ -356,7 +356,7 @@ function RequirementList({ plan }: { plan: StrategyPlanView }) {
 }
 
 const OUTCOME_TONE: Record<OutcomeView['status'], string> = {
-  completed: 'border-emerald-300/25 bg-emerald-300/[0.05] text-emerald-200/90',
+  completed: 'border-white/10 bg-white/[0.04] text-emerald-200/90',
   completed_with_shortfall: 'border-amber-300/25 bg-amber-300/[0.05] text-amber-200/90',
   needs_verification: 'border-amber-300/25 bg-amber-300/[0.05] text-amber-200/90',
   no_results: 'border-white/10 bg-white/[0.02] text-[var(--ag-fg-2)]',
@@ -428,7 +428,7 @@ function CompanyCard({ c }: { c: CompanyRow }) {
 }
 
 const TIER_TONE: Record<MatchTier, string> = {
-  strong: 'text-emerald-300/90 border-emerald-300/30', close: 'text-sky-300/90 border-sky-300/30',
+  strong: 'text-emerald-300/90 border-white/10', close: 'text-sky-300/90 border-sky-300/30',
   exploratory: 'text-amber-200/80 border-amber-200/25', insufficient: 'text-muted-foreground border-white/10',
 };
 const STATUS_TONE = { verified: 'text-emerald-300/90', inferred: 'text-amber-200/80', unknown: 'text-[var(--ag-fg-3)]' } as const;

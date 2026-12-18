@@ -17,7 +17,7 @@ export default function LinkedInCommentSignalCard({ signal }: { signal: RawSigna
         <DecisionBadge decision={vm.decision} />
       </div>
       <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-muted-foreground">
-        {vm.intent && <span className="inline-flex items-center rounded-full border border-emerald-500/30 text-emerald-300 px-2 py-0.5">{vm.intent.replace(/_/g, " ")}</span>}
+        {vm.intent && <span className="inline-flex items-center rounded-full border border-white/10 text-[var(--ag-fg)] px-2 py-0.5">{vm.intent.replace(/_/g, " ")}</span>}
       </div>
       {vm.why_now && <p className="text-[12px] text-muted-foreground mt-2">{vm.why_now}</p>}
       <div className="mt-2"><EvidenceLink url={vm.parent_post_url} label="Open parent post" /></div>

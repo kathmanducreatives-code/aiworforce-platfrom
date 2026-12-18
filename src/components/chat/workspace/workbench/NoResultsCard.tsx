@@ -43,7 +43,7 @@ export default function NoResultsCard({ mode = 'generic', location, role }: Prop
               <button
                 key={s.label}
                 onClick={() => send(s.reply)}
-                className="group inline-flex items-center justify-between gap-2 text-[12px] px-3 py-2 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[var(--ag-fg)] transition-colors text-left"
+                className="group inline-flex items-center justify-between gap-2 text-[12px] px-3 py-2 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-white/[0.07] hover:border-white/20 hover:text-[var(--ag-fg)] transition-colors text-left"
               >
                 <span className="truncate">{s.label}</span>
                 <ArrowRight className="h-3 w-3 text-[var(--ag-fg-4)] group-hover:text-emerald-300 shrink-0" />

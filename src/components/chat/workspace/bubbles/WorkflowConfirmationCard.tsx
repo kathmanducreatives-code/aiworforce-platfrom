@@ -213,7 +213,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
 
   if (submitted || alreadyStarted) {
     return (
-      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] px-3.5 py-2.5 text-[13px] text-emerald-300 flex items-center gap-2 max-w-[640px]">
+      <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[13px] text-[var(--ag-fg)] flex items-center gap-2 max-w-[640px]">
         <Sparkles className="h-4 w-4 text-emerald-400" />
         {startLabel(payload.workflow_name, startOutcome, submitted)}
       </div>
@@ -760,7 +760,7 @@ function CriteriaRow({ row, tone }: { row: MissionRow; tone: 'user' | 'added' })
 }
 
 const TONE_CLASS: Record<string, string> = {
-  emerald: 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200',
+  emerald: 'border-white/10 bg-white/[0.04] text-emerald-200',
   sky: 'border-sky-500/20 bg-sky-500/[0.06] text-sky-200',
   neutral: 'border-white/[0.07] bg-white/[0.03] text-[var(--ag-fg)]',
 };

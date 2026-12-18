@@ -195,7 +195,7 @@ export const ProfileResultCard = ({
   }, [profile.email, revealingEmail, profile.id, toast]);
   const getScoreColor = (score: number = 0) => {
     if (score >= 90) return "text-primary border-primary";
-    if (score >= 75) return "text-emerald-400 border-emerald-400";
+    if (score >= 75) return "text-emerald-400 border-white/10";
     return "text-yellow-400 border-yellow-400";
   };
   const scoreColor = getScoreColor(profile.similarity_score);

@@ -891,7 +891,7 @@ function LeadActionOutcomeCard({ outcome, onClose }: { outcome: { kind: LeadActi
   const title = outcome.kind === 'research_company' ? 'Company research'
     : outcome.kind === 'find_decision_makers' ? 'Decision-makers' : 'Outreach draft';
   return (
-    <div className={`mx-4 mt-2 mb-1 rounded-lg border p-2.5 text-[12px] relative ${ok ? 'border-emerald-500/25 bg-emerald-500/[0.05] text-[var(--ag-fg-body)]' : 'border-amber-500/30 bg-amber-500/[0.06] text-amber-200'}`}>
+    <div className={`mx-4 mt-2 mb-1 rounded-lg border p-2.5 text-[12px] relative ${ok ? 'border-white/10 bg-white/[0.04] text-[var(--ag-fg-body)]' : 'border-amber-500/30 bg-amber-500/[0.06] text-amber-200'}`}>
       <button onClick={onClose} className="absolute top-2 right-2 text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]"><X className="h-3.5 w-3.5" /></button>
       <div className="flex items-center gap-1.5 font-semibold pr-6">
         {ok ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />}
@@ -971,7 +971,7 @@ function ConfirmDialog({ action, rows, credits, onCancel, onConfirm }: { action:
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none">
       <div className="absolute inset-0 bg-black/60 pointer-events-auto backdrop-blur-[2px]" onClick={onCancel} aria-hidden />
-      <div className="relative pointer-events-auto w-[400px] max-w-[calc(100%-32px)] rounded-xl border border-emerald-500/25 bg-gradient-to-b from-emerald-500/[0.04] to-[#0a0d12] shadow-2xl p-5 animate-in fade-in slide-in-from-bottom-2 duration-200">
+      <div className="relative pointer-events-auto w-[400px] max-w-[calc(100%-32px)] rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-[#0a0d12] shadow-2xl p-5 animate-in fade-in slide-in-from-bottom-2 duration-200">
         {/* Header */}
         <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-emerald-400/80 mb-0.5">
           Next step ready

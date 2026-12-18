@@ -18,8 +18,8 @@ export default function RecommendationBanner({ rec, onRun }: Props) {
   const isBlocked = providerMissing || prerequisiteMissing;
 
   return (
-    <div className="mx-3 mt-3 rounded-lg border border-emerald-500/25 bg-gradient-to-r from-emerald-500/[0.08] to-emerald-500/[0.02] p-2.5 flex items-center gap-3">
-      <div className="h-7 w-7 rounded-md border border-emerald-500/30 bg-emerald-500/[0.10] flex items-center justify-center shrink-0">
+    <div className="mx-3 mt-3 rounded-lg border border-white/10 bg-gradient-to-r from-white/[0.04] to-transparent p-2.5 flex items-center gap-3">
+      <div className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.04] flex items-center justify-center shrink-0">
         <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
       </div>
       <div className="min-w-0 flex-1">
@@ -37,7 +37,7 @@ export default function RecommendationBanner({ rec, onRun }: Props) {
       ) : (
         <button
           onClick={onRun}
-          className="shrink-0 inline-flex items-center gap-1.5 text-[11.5px] px-2.5 py-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/[0.12] text-emerald-100 hover:bg-emerald-500/[0.20] transition-colors"
+          className="shrink-0 inline-flex items-center gap-1.5 text-[11.5px] px-2.5 py-1.5 rounded-md border border-white/10 bg-white/[0.04] text-[var(--ag-fg)] hover:bg-white/[0.07] transition-colors"
         >
           {rec.label}
           {rec.estimated_credits > 0 && (

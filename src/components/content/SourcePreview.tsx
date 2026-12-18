@@ -44,7 +44,7 @@ export default function SourcePreview({ signal, onCreate, onAskPilot }: {
       )}
       {c.context && <p className="mt-5 text-[14.5px] leading-[1.7] text-foreground/85">{c.context}</p>}
       {c.angle && (
-        <div className={`mt-5 rounded-xl px-4 py-3 shadow-[inset_2px_0_0_rgba(16,185,129,0.6)] ${GLASS_PANEL}`}>
+        <div className={`mt-5 rounded-xl px-4 py-3  ${GLASS_PANEL}`}>
           <p className="text-[12px] font-medium text-[var(--ag-fg-3)]">Recommended angle</p>
           <p className="mt-1.5 text-[14px] leading-relaxed text-foreground/85">{c.angle}</p>
         </div>

@@ -18,7 +18,7 @@
   --ag-text: #ecedef;
   --ag-text-2: #9298a3;
   --ag-text-3: #6b717c;
-  --ag-accent: #75c8b1;
+  --ag-accent: #46c6a0;
   --ag-accent-ink: #0b0c0e;
   --ag-danger: #e5867b;
   --ag-warning: #e2b86b;
@@ -29,18 +29,18 @@
   --ag-lyra: #d98aa3;
   --ag-radius-card: 14px;
   --ag-radius-bubble: 18px;
-  /* Workspace surfaces (premium dashboard, 2026-12-03): the same type, accent and specialist colours as
-     the chat, on Agentory's dark-green ground. Contrast on --ag-ws-surface #131B17: text 15.6:1,
-     text-2 6.7:1, text-3 4.8:1, accent 9.6:1. */
-  --ag-ws-bg: #0b100e;
-  --ag-ws-sidebar: #0b0d0c;
-  --ag-ws-surface: #131b17;
-  --ag-ws-elevated: #19241e;
-  --ag-ws-border: #293a31;
-  --ag-ws-border-soft: #1f2c25;
-  --ag-ws-text: #ecf1ee;
-  --ag-ws-text-2: #93a69b;
-  --ag-ws-text-3: #7a8c81;
+  /* Workspace surfaces (Obsidian Platinum, 2026-12-13): the same type, accent and specialist colours as
+     the chat, on the neutral obsidian ground. Contrast on --ag-ws-surface #17191C: text 15.7:1,
+     text-2 7.1:1, text-3 4.8:1, accent 8.3:1. */
+  --ag-ws-bg: #0b0c0e;
+  --ag-ws-sidebar: #111315;
+  --ag-ws-surface: #17191c;
+  --ag-ws-elevated: #1e2024;
+  --ag-ws-border: #2c2f34;
+  --ag-ws-border-soft: #222428;
+  --ag-ws-text: #f2f2f3;
+  --ag-ws-text-2: #a1a5ad;
+  --ag-ws-text-3: #82868e;
   --ag-font: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ag-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -56,8 +56,8 @@
   --muted-foreground: 219 8% 61%;
   --border: 222 10% 19%;
   --input: 222 10% 19%;
-  --ring: 163 44% 62%;
-  --primary: 163 44% 62%;
+  --ring: 162 53% 53%;
+  --primary: 210 9% 93%;
   --primary-foreground: 220 12% 5%;
   font-family: var(--ag-font);
   font-feature-settings: 'ss01', 'cv11';
@@ -134,23 +134,23 @@
   --ag-surface: var(--ag-ws-surface);
   --ag-composer: var(--ag-ws-elevated);
   --ag-border: var(--ag-ws-border);
-  --ag-border-strong: #3a5145;
+  --ag-border-strong: #3a3d43;
   --ag-text: var(--ag-ws-text);
   --ag-text-2: var(--ag-ws-text-2);
   --ag-text-3: var(--ag-ws-text-3);
-  --background: 150 18% 5%;
-  --foreground: 146 12% 94%;
-  --card: 150 17% 9%;
-  --card-foreground: 146 12% 94%;
-  --popover: 148 18% 12%;
-  --popover-foreground: 146 12% 94%;
-  --muted: 148 18% 12%;
-  --muted-foreground: 146 9% 61%;
-  --border: 147 17% 19%;
-  --input: 147 17% 19%;
-  --ring: 163 44% 62%;
-  --primary: 163 44% 62%;
-  --primary-foreground: 150 18% 5%;
+  --background: 220 12% 5%;
+  --foreground: 240 3% 95%;
+  --card: 216 9% 10%;
+  --card-foreground: 240 3% 95%;
+  --popover: 216 9% 10%;
+  --popover-foreground: 240 3% 95%;
+  --muted: 220 7% 13%;
+  --muted-foreground: 220 5% 65%;
+  --border: 220 6% 20%;
+  --input: 220 6% 18%;
+  --ring: 162 53% 53%;
+  --primary: 210 9% 93%;
+  --primary-foreground: 220 12% 5%;
   font-family: var(--ag-font);
   font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased;

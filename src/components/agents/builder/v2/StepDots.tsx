@@ -39,9 +39,9 @@ export default function StepDots({ current, completed, onJump, badges }: Props) 
                   className={cn(
                     'absolute left-1/2 -translate-x-1/2 -translate-y-1/2 top-1/2 rounded-full flex items-center justify-center',
                     isDone
-                      ? 'bg-emerald-500 text-background w-4 h-4 shadow-[0_0_12px_rgba(16,185,129,0.6)]'
+                      ? 'bg-emerald-500 text-background w-4 h-4 '
                       : isCurrent
-                      ? 'bg-emerald-500/30 ring-2 ring-emerald-400 w-4 h-4'
+                      ? 'bg-white/[0.06] ring-2 ring-white/10 w-4 h-4'
                       : 'bg-card border border-border w-3 h-3',
                   )}
                   animate={isCurrent ? { scale: [1, 1.18, 1] } : { scale: 1 }}

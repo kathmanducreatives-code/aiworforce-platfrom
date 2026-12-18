@@ -28,7 +28,7 @@ const CHIPS = [
 const AGENT_HEX: Record<string, string> = {
   scout: '#3B82F6',
   aria: '#8B5CF6',
-  penn: '#10B981',
+  penn: '#46c6a0',
   hawk: '#14B8A6',
   scribe: '#A855F7',
 };
@@ -37,7 +37,7 @@ function AgentBadge({ agent, size = 24 }: { agent: AgentProfile; size?: number }
   const hex = AGENT_HEX[agent.id] ?? '#7D8590';
   return (
     <div
-      className="rounded-full flex items-center justify-center shrink-0 ring-[1.5px] ring-emerald-500/60 animate-[heroPulse_3s_ease-in-out_infinite]"
+      className="rounded-full flex items-center justify-center shrink-0 ring-[1.5px] ring-white/10 animate-[heroPulse_3s_ease-in-out_infinite]"
       style={{
         width: size,
         height: size,
@@ -166,8 +166,8 @@ export default function HeroCommandSurface() {
       {/* Local keyframes for status ring breathe */}
       <style>{`
         @keyframes heroPulse {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
-          50% { box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
+          0%, 100% { box-shadow: 0 0 0 0 rgba(70,198,160,0); }
+          50% { box-shadow: 0 0 0 3px rgba(70,198,160,0.15); }
         }
       `}</style>
 

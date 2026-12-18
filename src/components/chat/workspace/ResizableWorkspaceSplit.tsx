@@ -147,8 +147,8 @@ export default function ResizableWorkspaceSplit({ chat, workbench, workbenchOpen
         className={cn(
           'group relative cursor-col-resize select-none touch-none transition-opacity duration-200',
           'before:absolute before:inset-y-0 before:left-1/2 before:-translate-x-1/2 before:w-px before:bg-white/[0.06]',
-          'hover:before:bg-emerald-400/30',
-          dragging && 'before:bg-emerald-400/60',
+          'hover:before:bg-white/[0.07]',
+          dragging && 'before:bg-white/[0.06]',
           isCollapsed && 'opacity-0 pointer-events-none',
         )}
       >
@@ -157,8 +157,8 @@ export default function ResizableWorkspaceSplit({ chat, workbench, workbenchOpen
             'absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2',
             'h-7 w-3 rounded-full flex items-center justify-center',
             'bg-white/[0.04] border border-white/[0.06]',
-            'group-hover:bg-emerald-500/15 group-hover:border-emerald-500/30 transition-colors',
-            dragging && 'bg-emerald-500/25 border-emerald-500/40',
+            'group-hover:bg-white/[0.07] group-hover:border-white/20 transition-colors',
+            dragging && 'bg-white/[0.06] border-white/10',
           )}
         >
           <GripVertical className="h-3 w-3 text-white/40 group-hover:text-emerald-300" />

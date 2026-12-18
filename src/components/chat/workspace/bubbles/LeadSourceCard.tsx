@@ -160,9 +160,9 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
   const paneW = useChatPaneWidth();
   const twoCol = paneW >= 520;
   return (
-    <div className="rounded-2xl border border-emerald-500/22 bg-gradient-to-b from-emerald-500/[0.06] to-transparent backdrop-blur-xl p-5 w-full min-w-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+    <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-xl p-5 w-full min-w-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <div className="flex items-center gap-2.5 mb-1.5 min-w-0">
-        <span className="h-7 w-7 rounded-lg bg-emerald-500/12 border border-emerald-500/30 flex items-center justify-center shrink-0">
+        <span className="h-7 w-7 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
           <Target className="h-4 w-4 text-emerald-300" />
         </span>
         <div className="text-[15.5px] font-semibold text-[var(--ag-fg)] truncate">{payload.title}</div>
@@ -181,16 +181,16 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
               type="button"
               onClick={() => setPicked(s.source_type)}
               className={`group text-left rounded-xl border px-3.5 py-3 transition-colors flex items-start gap-3 ${
-                suggested ? 'border-emerald-500/45 bg-emerald-500/[0.08] shadow-[inset_0_1px_0_rgba(16,185,129,0.10)]' : 'border-white/[0.08] bg-white/[0.025] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30'
+                suggested ? 'border-white/10 bg-white/[0.04] ' : 'border-white/[0.08] bg-white/[0.025] hover:bg-white/[0.07] hover:border-white/20'
               }`}
             >
-              <span className="h-8 w-8 rounded-lg bg-emerald-500/12 text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+              <span className="h-8 w-8 rounded-lg bg-white/[0.04] text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
                 <Icon className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-[14.5px] font-semibold text-[var(--ag-fg)] flex items-center gap-1.5 flex-wrap">
                   {s.title}
-                  {suggested && <span className="text-[10px] uppercase tracking-wide text-emerald-300 border border-emerald-500/35 rounded px-1.5 py-0.5">suggested</span>}
+                  {suggested && <span className="text-[10px] uppercase tracking-wide text-[var(--ag-fg)] border border-white/10 rounded px-1.5 py-0.5">suggested</span>}
                   {!s.available && <span className="text-[10px] uppercase tracking-wide text-amber-300/90 border border-amber-500/35 rounded px-1.5 py-0.5">fallback</span>}
                 </div>
                 <div className="text-[12.5px] text-[var(--ag-fg-2)] mt-1 leading-relaxed">{s.description}</div>

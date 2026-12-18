@@ -225,7 +225,7 @@ export default function ChatWorkspace() {
                     onClick={() => setTabbedView('chat')}
                     className={cn(
                       'inline-flex items-center gap-1.5 text-[12px] px-3 h-7 rounded-md transition-colors',
-                      tabbedView === 'chat' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
+                      tabbedView === 'chat' ? 'bg-white/[0.04] text-emerald-200 border border-white/10' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
                     )}
                   >
                     <MessageSquare className="h-3.5 w-3.5" /> Chat
@@ -234,7 +234,7 @@ export default function ChatWorkspace() {
                     onClick={() => setTabbedView('workbench')}
                     className={cn(
                       'inline-flex items-center gap-1.5 text-[12px] px-3 h-7 rounded-md transition-colors',
-                      tabbedView === 'workbench' ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
+                      tabbedView === 'workbench' ? 'bg-white/[0.04] text-emerald-200 border border-white/10' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
                     )}
                   >
                     <FlaskConical className="h-3.5 w-3.5" /> Workbench
@@ -329,7 +329,7 @@ function WorkbenchToggleButton() {
           className={cn(
             'h-7 px-2 inline-flex items-center gap-1.5 rounded text-[12px] transition-colors',
             workbenchOpen
-              ? 'bg-emerald-500/10 text-emerald-200 border border-emerald-500/30'
+              ? 'bg-white/[0.04] text-emerald-200 border border-white/10'
               : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5',
             disabled ? 'opacity-40 cursor-not-allowed' : '',
           )}

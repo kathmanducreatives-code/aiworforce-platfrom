@@ -40,7 +40,7 @@ const AuthenticatedBackground = () => {
       <div
         className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[900px] h-[600px] rounded-full pointer-events-none"
         style={{
-          background: 'radial-gradient(circle, rgba(16, 185, 129, 0.30) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(70, 198, 160, 0.30) 0%, transparent 70%)',
           filter: 'blur(220px)',
           opacity: 0.12,
           animation: 'nebula-breathe 12s ease-in-out infinite',
@@ -49,7 +49,7 @@ const AuthenticatedBackground = () => {
       <div
         className="absolute bottom-[-10%] right-[-5%] w-[900px] h-[900px] rounded-full pointer-events-none"
         style={{
-          background: 'radial-gradient(circle, rgba(16, 185, 129, 0.25) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(70, 198, 160, 0.25) 0%, transparent 70%)',
           filter: 'blur(220px)',
           opacity: 0.08,
           animation: 'nebula-breathe 12s ease-in-out infinite 6s',
@@ -61,8 +61,8 @@ const AuthenticatedBackground = () => {
         className="absolute inset-[-50%] w-[200%] h-[200%]"
         style={{
           backgroundImage: `
-            linear-gradient(rgba(16, 185, 129, 0.04) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(16, 185, 129, 0.04) 1px, transparent 1px)
+            linear-gradient(rgba(70, 198, 160, 0.04) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(70, 198, 160, 0.04) 1px, transparent 1px)
           `,
           backgroundSize: '160px 160px',
           animation: 'grid-drift 90s linear infinite',
@@ -80,7 +80,7 @@ const AuthenticatedBackground = () => {
       <div
         className="absolute inset-0"
         style={{
-          backgroundImage: `radial-gradient(circle at 80px 40px, rgba(16, 185, 129, 0.12) 1px, transparent 1px)`,
+          backgroundImage: `radial-gradient(circle at 80px 40px, rgba(70, 198, 160, 0.12) 1px, transparent 1px)`,
           backgroundSize: '280px 280px',
         }}
       />

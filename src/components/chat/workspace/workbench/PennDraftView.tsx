@@ -7,7 +7,7 @@ import RawJsonView from './RawJsonView';
 
 const APPROVAL_TONE: Record<string, string> = {
   pending: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  approved: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  approved: 'bg-white/[0.04] text-emerald-300 border-white/10',
   rejected: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
 };
 
@@ -47,7 +47,7 @@ export default function PennDraftView({ output, approval }: { output: any; appro
                 <button
                   onClick={() => handleApproval('approve')}
                   disabled={!!pendingAction}
-                  className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/10 bg-white/[0.04] text-[var(--ag-fg)] hover:bg-white/[0.07] disabled:opacity-50"
                 >
                   {pendingAction === 'approve' ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                   Approve

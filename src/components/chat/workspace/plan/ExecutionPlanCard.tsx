@@ -34,7 +34,7 @@ const STATUS_TONE: Record<string, string> = {
   planning: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
   executing: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
   awaiting_approval: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
-  complete: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
+  complete: 'bg-white/[0.04] text-emerald-300 border-white/10',
   failed: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
 };
 

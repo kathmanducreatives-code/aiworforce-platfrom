@@ -82,7 +82,7 @@ const FolderView = () => {
   }, [folderName]);
 
   const getStatusColor = (score: number) => {
-    if (score >= 8) return "bg-green-500/15 text-green-400";
+    if (score >= 8) return "bg-white/[0.04] text-green-400";
     if (score >= 6) return "bg-blue-500/15 text-blue-400";
     if (score >= 4) return "bg-yellow-500/15 text-yellow-400";
     return "bg-red-500/15 text-red-400";
@@ -403,7 +403,7 @@ const FolderView = () => {
                         size="sm"
                         className={`px-3 transition-all duration-200 text-xs ${
                           selectedCandidates.has(candidate.id!) 
-                            ? 'bg-primary hover:bg-primary/90 text-white' 
+                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground' 
                             : 'hover:bg-muted hover:border-border hover:text-foreground'
                         }`}
                         onClick={(e) => {

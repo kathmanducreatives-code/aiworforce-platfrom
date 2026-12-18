@@ -37,7 +37,7 @@ const Header = () => {
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
         {/* Logo */}
         <div className="flex items-center gap-2.5 cursor-pointer group" onClick={() => navigate('/')}>
-          <div className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.5)] group-hover:scale-125 transition-transform animate-pulse" />
+          <div className="w-2 h-2 rounded-full bg-emerald-400 group-hover:scale-125 transition-transform animate-pulse" />
           <span className="font-display font-bold text-lg text-white tracking-tight">Agentory</span>
         </div>
 
@@ -61,7 +61,7 @@ const Header = () => {
           ) : (
             <>
               <button onClick={() => navigate('/auth')} className="text-[13.5px] text-neutral-400 hover:text-white font-medium transition-colors">Sign in</button>
-              <button onClick={() => navigate('/auth')} className="liquid-fill-btn h-[36px] px-5 bg-emerald-500/[0.04] border border-emerald-500/25 text-emerald-300 text-sm font-medium rounded-full transition-all duration-300 hover:bg-emerald-500/[0.08] hover:border-emerald-500/40 hover:shadow-[0_0_20px_rgba(16,185,129,0.15)] flex items-center justify-center">
+              <button onClick={() => navigate('/auth')} className="liquid-fill-btn h-[36px] px-5 bg-white/[0.04] border border-white/10 text-[var(--ag-fg)] text-sm font-medium rounded-full transition-all duration-300 hover:bg-white/[0.07] hover:border-white/20 flex items-center justify-center">
                 Put Agentory to work →
               </button>
             </>
@@ -98,7 +98,7 @@ const Header = () => {
           ))}
           <div className="mt-4 flex gap-3 items-center">
             <button onClick={() => navigate('/auth')} className="text-sm text-neutral-400 hover:text-white font-medium">Sign in</button>
-            <button onClick={() => navigate('/auth')} className="bg-emerald-500/[0.08] border border-emerald-500/20 text-emerald-300 text-sm font-medium px-4 py-2 rounded-full">Put Agentory to work →</button>
+            <button onClick={() => navigate('/auth')} className="bg-white/[0.04] border border-white/10 text-[var(--ag-fg)] text-sm font-medium px-4 py-2 rounded-full">Put Agentory to work →</button>
           </div>
         </div>
       )}
@@ -118,12 +118,12 @@ const Header = () => {
         /* A hairline of green at the very edge, only once lifted off the top. */
         .nav-glass.is-scrolled::after {
           content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(52,211,153,0.22), transparent);
+          background: linear-gradient(90deg, transparent, rgba(70,198,160,0.22), transparent);
         }
         /* A dot rather than an underline — quieter, and it reads as a state. */
         .nav-link::after {
           content: ''; position: absolute; left: 50%; bottom: -5px;
-          width: 3px; height: 3px; border-radius: 9999px; background: #34d399;
+          width: 3px; height: 3px; border-radius: 9999px; background: #5fd3b0;
           transform: translateX(-50%) scale(0); opacity: 0;
           transition: transform 200ms cubic-bezier(0.22,1,0.36,1), opacity 200ms ease;
         }

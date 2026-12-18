@@ -11,7 +11,7 @@ export default function ApprovalBadge({ approval, onReview }: { approval?: DBApp
   }
   if (approval.status === 'approved') {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] bg-emerald-500/10 text-emerald-300 border-emerald-500/20">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] bg-white/[0.04] text-[var(--ag-fg)] border-white/10">
         <CheckCircle2 className="h-3 w-3" /> Approved
       </span>
     );

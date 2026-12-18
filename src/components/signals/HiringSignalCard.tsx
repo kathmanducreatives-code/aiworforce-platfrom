@@ -7,13 +7,13 @@ import { hiringCardVM, DECISION_LABEL, type RawSignal } from "@/lib/radarCardPre
 import { GLASS_CARD } from "@/components/layout/workspaceStyles";
 
 const DECISION_STYLE: Record<string, string> = {
-  contact: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  contact: "border-white/10 bg-white/[0.04] text-emerald-300",
   watch: "border-sky-500/30 bg-sky-500/10 text-sky-300",
   needs_review: "border-amber-500/30 bg-amber-500/10 text-amber-300",
   skip: "border-white/10 bg-white/[0.03] text-neutral-400",
 };
 const FAMILY_STYLE: Record<string, string> = {
-  exact: "border-emerald-500/30 text-emerald-300",
+  exact: "border-white/10 text-emerald-300",
   adjacent: "border-sky-500/30 text-sky-300",
   unrelated: "border-white/10 text-neutral-400",
 };

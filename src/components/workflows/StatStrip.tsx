@@ -8,7 +8,7 @@ interface StatStripProps {
 }
 
 const TILES = [
-  { key: 'recommended', label: 'Recommended', icon: Sparkles, tint: 'text-emerald-300', glow: 'rgba(16,185,129,0.18)' },
+  { key: 'recommended', label: 'Recommended', icon: Sparkles, tint: 'text-emerald-300', glow: 'rgba(70,198,160,0.18)' },
   { key: 'ready', label: 'Ready to run', icon: CheckCircle2, tint: 'text-teal-300', glow: 'rgba(45,212,191,0.16)' },
   { key: 'setup', label: 'Setup needed', icon: Wrench, tint: 'text-amber-300', glow: 'rgba(251,191,36,0.14)' },
   { key: 'runs', label: 'Recent runs', icon: History, tint: 'text-sky-300', glow: 'rgba(56,189,248,0.16)' },

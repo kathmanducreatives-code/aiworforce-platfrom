@@ -34,7 +34,7 @@ export default function InfoHint({ topic, size = 'xs', className }: InfoHintProp
       <PopoverContent
         align="start"
         sideOffset={6}
-        className="w-72 p-3.5 rounded-xl border border-emerald-500/15 bg-[#0a0c0a]/95 backdrop-blur-md text-[13px] leading-[1.55] text-neutral-200 shadow-2xl"
+        className="w-72 p-3.5 rounded-xl border border-white/10 bg-[#0a0c0a]/95 backdrop-blur-md text-[13px] leading-[1.55] text-neutral-200 shadow-2xl"
       >
         <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-emerald-300/80 mb-1.5">
           {entry.label}

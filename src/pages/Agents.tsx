@@ -49,7 +49,7 @@ export default function Agents() {
     return { ...p, records: rows.filter(a => a.is_default !== false && (a.slug === id || (p.legacySlugs as readonly string[]).includes(a.slug))), slug: id } as Member;
   });
   const known = new Set(canonical.flatMap(a => a.records.map(r => r.id)));
-  const custom: Member[] = rows.filter(a => !known.has(a.id)).map(a => ({ id: a.id, name: a.name, title: `${a.department} specialist`, description: a.role_prompt || 'A specialist created for your workspace.', accentHex: '#10B981', capabilities: a.agent_capabilities?.filter(c => c.enabled).map(c => c.capability) ?? [], records: [a], slug: a.slug, custom: true }));
+  const custom: Member[] = rows.filter(a => !known.has(a.id)).map(a => ({ id: a.id, name: a.name, title: `${a.department} specialist`, description: a.role_prompt || 'A specialist created for your workspace.', accentHex: '#46c6a0', capabilities: a.agent_capabilities?.filter(c => c.enabled).map(c => c.capability) ?? [], records: [a], slug: a.slug, custom: true }));
   const members = [...canonical, ...custom];
   const member = members.find(a => a.id === selected);
   const loading = roster.isPending;

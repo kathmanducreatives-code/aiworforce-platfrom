@@ -5,11 +5,11 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 // Agentory buttons. The look lives in the design-system layer (index.css,
-// `.ag-btn-*`): primary is deep emerald lit from above with a restrained glow,
-// outline/secondary are quiet glass, ghost is text until hovered. One button,
-// everywhere — call sites choose a variant, not a colour.
+// `.ag-btn-*`): primary is platinum white with dark ink, outline/secondary are
+// graphite, ghost is text until hovered. Emerald is only the focus ring. One
+// button, everywhere — call sites choose a variant, not a colour.
 const buttonVariants = cva(
-  "ag-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium tracking-[-0.005em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400/60 disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "ag-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[7px] text-sm font-medium tracking-[-0.005em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(70_198_160/0.7)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

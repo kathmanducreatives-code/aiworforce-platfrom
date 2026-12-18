@@ -9,7 +9,7 @@ interface ScorePillProps {
 
 const ScorePill = ({ score, size = 'md', showLabel = false, className }: ScorePillProps) => {
     const getColor = () => {
-        if (score >= 80) return { bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/20', label: 'Excellent' };
+        if (score >= 80) return { bg: 'bg-white/[0.04]', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-white/10', label: 'Excellent' };
         if (score >= 60) return { bg: 'bg-amber-500/10', text: 'text-amber-600 dark:text-amber-400', border: 'border-amber-500/20', label: 'Good' };
         return { bg: 'bg-red-500/10', text: 'text-red-600 dark:text-red-400', border: 'border-red-500/20', label: 'Low' };
     };

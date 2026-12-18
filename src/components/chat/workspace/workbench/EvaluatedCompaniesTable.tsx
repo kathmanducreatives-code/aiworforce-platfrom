@@ -67,7 +67,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
                 )
                 : r.strongest_signal}
               {r.signal_tier && (
-                <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-emerald-500/10 text-emerald-300/90">
+                <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-white/[0.04] text-[var(--ag-fg)]">
                   Tier {r.signal_tier}
                 </span>
               )}

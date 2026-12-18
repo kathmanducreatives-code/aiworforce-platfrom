@@ -68,7 +68,7 @@ const OutreachEngine = () => {
 
                 <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)] animate-pulse"></div>
+                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
                         n8n Connected
                     </div>
                     <Button

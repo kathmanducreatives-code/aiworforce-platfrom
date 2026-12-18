@@ -132,7 +132,7 @@ export default function PilotBriefing({ totals, compact = false }: Props) {
   // If a workflow is running, display progress indicators
   if (runningRun) {
     return (
-      <section className={cn('card-premium p-6 lg:p-7 relative overflow-hidden bg-gradient-to-br from-emerald-500/[0.05] to-transparent border-emerald-500/20')}>
+      <section className={cn('card-premium p-6 lg:p-7 relative overflow-hidden bg-gradient-to-br from-white/[0.04] to-transparent border-white/10')}>
         <div className="pointer-events-none absolute -top-16 -right-16 h-36 w-36 rounded-full bg-emerald-500/10 blur-3xl animate-pulse" />
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-7 items-start">
           <div className="flex items-start gap-4 min-w-0">
@@ -145,11 +145,11 @@ export default function PilotBriefing({ totals, compact = false }: Props) {
               </h2>
               <div className="mt-4 space-y-2.5 max-w-xl">
                 <div className="flex items-center gap-3 text-[13.5px]">
-                  <span className="h-5 w-5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] text-emerald-300 flex items-center justify-center shrink-0">✓</span>
+                  <span className="h-5 w-5 rounded-full bg-emerald-500/20 border border-white/10 text-[10px] text-emerald-300 flex items-center justify-center shrink-0">✓</span>
                   <span className="text-neutral-400 line-through">Pilot started your first workflow.</span>
                 </div>
                 <div className="flex items-center gap-3 text-[14px]">
-                  <span className="h-5 w-5 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-full bg-emerald-500/10 border border-white/10 flex items-center justify-center shrink-0">
                     <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                   </span>
                   <span className="text-neutral-100 font-medium">Lyra is sourcing account opportunities.</span>

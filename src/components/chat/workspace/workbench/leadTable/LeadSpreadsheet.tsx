@@ -66,7 +66,7 @@ const COL = {
  * ── THE BLEED ───────────────────────────────────────────────────────────────
  *
  * This was `bg-[#0a0d12] group-hover:bg-white/[0.02]`, and selection was
- * `bg-emerald-500/[0.05]`. Both set the SAME CSS property, so on hover the
+ * `bg-white/[0.04]`. Both set the SAME CSS property, so on hover the
  * literal `#0a0d12` was replaced by `rgba(255,255,255,0.02)` — a 98%
  * transparent cell. For an ordinary column that is invisible; for a STICKY one
  * it is fatal, because the horizontally-scrolled columns pass underneath it and

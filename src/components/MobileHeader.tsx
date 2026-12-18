@@ -73,7 +73,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
                   cn(
                     "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-all duration-200",
                     isActive
-                      ? 'bg-emerald-500/5 border-emerald-500/10 text-emerald-400'
+                      ? 'bg-white/[0.04] border-white/10 text-emerald-400'
                       : 'text-neutral-400 border-transparent hover:text-foreground hover:bg-white/[0.02]'
                   )
                 }
@@ -90,7 +90,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
         <div className="ag-shell-panel--solid fixed inset-0 z-[60] animate-in slide-in-from-left duration-200">
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.04]">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/5 border border-emerald-500/10 flex items-center justify-center text-sm font-bold text-emerald-400">
+              <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-sm font-bold text-emerald-400">
                 {profile?.full_name?.[0] || 'A'}
               </div>
               <div>

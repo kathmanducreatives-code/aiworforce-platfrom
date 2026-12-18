@@ -15,8 +15,8 @@ interface Props {
 function StatusChip({ status }: { status: WorkflowStatus }) {
   if (status === 'ready') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.7)]" /> Ready
+      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 " /> Ready
       </span>
     );
   }
@@ -55,7 +55,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
       className={cn(
         'group text-left relative flex flex-col rounded-card border bg-white/[0.025] backdrop-blur-xl overflow-hidden transition-all duration-200',
         'border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]',
-        !disabled && 'hover:border-emerald-500/35 hover:bg-white/[0.04] hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-22px_rgba(16,185,129,0.55)]',
+        !disabled && 'hover:border-white/20 hover:bg-white/[0.04] hover:-translate-y-0.5 ',
         disabled && 'opacity-60 cursor-not-allowed',
       )}
     >
@@ -64,7 +64,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
       <div className="flex flex-col gap-3 p-5 flex-1">
         <div className="flex items-center gap-1.5 flex-wrap">
           {workflow.recommended && (
-            <span className="inline-flex items-center gap-1 text-[10.5px] uppercase tracking-[0.14em] font-mono font-semibold text-emerald-300 border border-emerald-500/30 bg-emerald-500/[0.08] rounded-full px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 text-[10.5px] uppercase tracking-[0.14em] font-mono font-semibold text-[var(--ag-fg)] border border-white/10 bg-white/[0.04] rounded-full px-2 py-0.5">
               <Sparkles className="w-3 h-3" /> Recommended
             </span>
           )}

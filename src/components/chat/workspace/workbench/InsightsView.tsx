@@ -190,7 +190,7 @@ function Stat({ k, v }: { k: string; v: string | number }) {
 
 function Card({ icon: Icon, eyebrow, children, tone = 'default' }: { icon: any; eyebrow: string; children: any; tone?: 'default' | 'good' | 'warn' }) {
   const ring =
-    tone === 'good' ? 'border-emerald-500/20 bg-emerald-500/[0.04]'
+    tone === 'good' ? 'border-white/10 bg-white/[0.04]'
     : tone === 'warn' ? 'border-amber-500/20 bg-amber-500/[0.04]'
     : 'border-white/[0.06] bg-white/[0.02]';
   const iconCls =

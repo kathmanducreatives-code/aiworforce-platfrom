@@ -6,7 +6,7 @@ import { sendAgentCommand } from "@/lib/agentCommand";
 const TYPE_BADGE: Record<string, string> = {
   competitor_engagement: "border-amber-500/30 bg-amber-500/10 text-amber-300",
   linkedin_engagement: "border-sky-500/30 bg-sky-500/10 text-sky-300",
-  hiring_signal: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  hiring_signal: "border-white/10 bg-white/[0.04] text-emerald-300",
   people_profile: "border-violet-500/30 bg-violet-500/10 text-violet-300",
 };
 
@@ -72,7 +72,7 @@ function formatDate(iso: string | null): string | null {
 }
 
 const STATUS_BADGE: Partial<Record<ReviewStatus, { label: string; className: string; icon: any }>> = {
-  saved: { label: "Saved", className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300", icon: Bookmark },
+  saved: { label: "Saved", className: "border-white/10 bg-white/[0.04] text-emerald-300", icon: Bookmark },
   reviewed: { label: "Reviewed", className: "border-sky-500/30 bg-sky-500/10 text-sky-300", icon: Check },
   ignored: { label: "Ignored", className: "border-white/10 bg-white/[0.03] text-[var(--ag-fg-3)]", icon: EyeOff },
   actioned: { label: "Actioned", className: "border-violet-500/30 bg-violet-500/10 text-violet-300", icon: Zap },
@@ -124,7 +124,7 @@ export default function SignalCard({
   );
 
   return (
-    <li className={`rounded-lg border bg-white/[0.02] px-3 py-2.5 transition-opacity ${STATUS_OPACITY[status]} ${selected ? "border-emerald-500/40 ring-1 ring-emerald-500/20" : "border-white/[0.06]"}`}>
+    <li className={`rounded-lg border bg-white/[0.02] px-3 py-2.5 transition-opacity ${STATUS_OPACITY[status]} ${selected ? "border-white/10 ring-1 ring-white/10" : "border-white/[0.06]"}`}>
       <div className="grid grid-cols-1 md:grid-cols-[1fr_220px] gap-3">
 
         {/* LEFT: main content */}
@@ -206,7 +206,7 @@ export default function SignalCard({
           {signal.matched_icp.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {signal.matched_icp.map((m) => (
-                <span key={m} className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-300">
+                <span key={m} className="text-[10px] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">
                   {m}
                 </span>
               ))}
@@ -219,7 +219,7 @@ export default function SignalCard({
               {signal.matched_icp.slice(0, 5).map((m) => {
                 const [k, v] = m.split(":");
                 return (
-                  <span key={m} className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/20 bg-emerald-500/[0.04] text-emerald-300/90">
+                  <span key={m} className="text-[10px] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">
                     <span className="text-emerald-300/60">{k}:</span> {v ?? m}
                   </span>
                 );
@@ -272,7 +272,7 @@ export default function SignalCard({
               const Icon = a.icon;
               return (
                 <button key={a.action} onClick={() => runAction(a)}
-                  className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-foreground transition-colors">
+                  className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-white/[0.07] hover:border-white/20 hover:text-foreground transition-colors">
                   <Icon className="h-3 w-3" /> {a.label}
                 </button>
               );
@@ -281,7 +281,7 @@ export default function SignalCard({
             {/* review state controls */}
             {onSetReview && (
               <div className="inline-flex items-center gap-1.5 ml-auto">
-                {reviewBtn("saved", "Save", Bookmark, "border-emerald-500/30 bg-emerald-500/10 text-emerald-300")}
+                {reviewBtn("saved", "Save", Bookmark, "border-white/10 bg-white/[0.04] text-emerald-300")}
                 {reviewBtn("reviewed", status === "reviewed" ? "Reviewed" : "Mark reviewed", Check, "border-sky-500/30 bg-sky-500/10 text-sky-300")}
                 {reviewBtn("ignored", "Ignore", EyeOff, "border-white/15 bg-white/[0.04] text-neutral-300")}
               </div>

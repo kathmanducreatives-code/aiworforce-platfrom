@@ -19,7 +19,7 @@ const getStatusConfig = (status?: string) => {
     switch (status) {
         case 'completed':
         case 'SUCCEEDED':
-            return { label: 'Completed', className: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' };
+            return { label: 'Completed', className: 'bg-white/[0.04] text-emerald-400 border-white/10' };
         case 'running':
         case 'RUNNING':
         case 'in_progress':

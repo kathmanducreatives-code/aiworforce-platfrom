@@ -102,7 +102,7 @@ export default function ContentSourcesPanel({
           <div className="space-y-2">
             {nav === "ideas" && (
               <button onClick={onNewIdea}
-                className="flex w-full items-center gap-2 rounded-xl border border-dashed border-[var(--ag-line-strong)] bg-[var(--ag-fill)] px-3 py-2.5 text-left text-[13px] font-medium text-foreground/90 transition-colors hover:border-emerald-500/25 hover:bg-emerald-500/[0.03]">
+                className="flex w-full items-center gap-2 rounded-xl border border-dashed border-[var(--ag-line-strong)] bg-[var(--ag-fill)] px-3 py-2.5 text-left text-[13px] font-medium text-foreground/90 transition-colors hover:border-white/20 hover:bg-white/[0.07]">
                 <Plus className="h-3.5 w-3.5" /> Start from your own idea
               </button>
             )}
@@ -181,6 +181,6 @@ function SourceCardView({ signal, selected, onSelect }: { signal: SourceSignalLi
 }
 
 function StatusDot({ status }: { status: string }) {
-  const cls = status === "approved" ? "bg-emerald-400/80" : status === "archived" ? "bg-white/20" : "bg-white/45";
+  const cls = status === "approved" ? "bg-white/[0.06]" : status === "archived" ? "bg-white/20" : "bg-white/45";
   return <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${cls}`} aria-hidden />;
 }

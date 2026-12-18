@@ -50,7 +50,7 @@ export const ICPCandidateCard = ({ candidate, onClick }: ICPCandidateCardProps) 
                         let badge = { emoji: '🤔', color: 'text-muted-foreground bg-muted/60 border-border shadow-sm' };
 
                         if (score >= 75) badge = { emoji: '💪', color: 'text-primary bg-primary/10 border-primary/40 shadow-[var(--shadow-glow)]' };
-                        else if (score >= 60) badge = { emoji: '👍', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/40 shadow-sm' };
+                        else if (score >= 60) badge = { emoji: '👍', color: 'text-emerald-400 bg-white/[0.04] border-white/10 shadow-sm' };
                         else if (score >= 50) badge = { emoji: '👌', color: 'text-amber-400 bg-amber-500/10 border-amber-500/40 shadow-sm' };
                         else if (score >= 40) badge = { emoji: '🤝', color: 'text-orange-400 bg-orange-500/10 border-orange-500/40 shadow-sm' };
 

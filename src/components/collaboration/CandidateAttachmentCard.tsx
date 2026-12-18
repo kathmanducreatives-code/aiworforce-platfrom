@@ -98,7 +98,7 @@ const CandidateAttachmentCard = ({ attachment, roomId }: CandidateAttachmentCard
     switch (source) {
       case 'resume_screening': return 'bg-blue-500/10 text-blue-500';
       case 'deep_search': return 'bg-purple-500/10 text-purple-500';
-      case 'linkedin_scraper': return 'bg-green-500/10 text-green-500';
+      case 'linkedin_scraper': return 'bg-white/[0.04] text-green-500';
       case 'screening_flow': return 'bg-orange-500/10 text-orange-500';
       default: return 'bg-muted text-muted-foreground';
     }

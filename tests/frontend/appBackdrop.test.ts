@@ -27,7 +27,22 @@ Deno.test("MainLayout mounts the backdrop once; no page mounts its own", () => {
   assert(!/background/.test(canvas), "the canvas paints no background");
 });
 
-Deno.test("the backdrop does not animate", () => {
-  const src = read("src/components/layout/AmbientBackdrop.tsx");
-  assert(!/animate-|animation|@keyframes|motion\./.test(src));
+Deno.test("the ambient light moves slowly, transform-only, and respects reduced motion", () => {
+  const tsx = read("src/components/layout/AmbientBackdrop.tsx");
+  // the component stays static markup: no JS animation, no motion library
+  assert(!/requestAnimationFrame|setInterval|framer-motion|motion\.div/.test(tsx));
+  const css = read("src/styles/agentory-ambient.css");
+  // slow: every loop is 40–70s
+  const durations = [...css.matchAll(/animation:\s*[\w-]+\s+(\d+)s/g)].map((m) => Number(m[1]));
+  assert(durations.length >= 1, "the light drifts");
+  for (const d of durations) assert(d >= 40 && d <= 70, `loop ${d}s is 40–70s`);
+  // cheap: keyframes move with transform only (no filter, background or size animation)
+  for (const kf of css.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)) {
+    const props = [...kf[1].matchAll(/([a-z-]+):/g)].map((m) => m[1]);
+    for (const p of props) assertEquals(p, "transform");
+  }
+  // the animation only runs when the user has not asked for reduced motion
+  const anim = css.indexOf("animation:");
+  assert(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", anim) !== -1);
+  assert(!/filter:\s*blur/.test(css), "no live blur on the backdrop");
 });

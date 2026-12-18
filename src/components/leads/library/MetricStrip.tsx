@@ -63,7 +63,7 @@ export function MetricStrip({
               METRIC_CELL,
               "relative px-3 text-left transition-colors hover:bg-white/[0.025] max-sm:min-w-[112px] max-sm:shrink-0 max-sm:snap-start",
               i !== 0 && METRIC_DIVIDER,
-              isActive && "bg-[linear-gradient(180deg,rgba(16,185,129,0.09),transparent)]",
+              isActive && "bg-[linear-gradient(180deg,rgba(255,255,255,0.045),transparent)]",
             )}
           >
             <div
