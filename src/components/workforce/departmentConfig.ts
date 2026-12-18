@@ -40,8 +40,8 @@ export const DEPT_CONFIG: Record<AgentId, DeptConfig> = {
   pilot: {
     title: 'Orion · Executive Intelligence',
     subtitle: 'Briefing, approvals and workforce command.',
-    ringHex: '#46c6a0',
-    glowRgba: 'rgba(70,198,160,0.35)',
+    ringHex: '#3ac6a0',
+    glowRgba: 'rgba(58, 198, 160,0.35)',
     iconKey: 'command',
     route: '/awaiting-you',
     badge: (_t, _b, n) => n || null,

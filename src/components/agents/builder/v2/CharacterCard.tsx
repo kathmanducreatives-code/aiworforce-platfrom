@@ -119,7 +119,7 @@ export default function CharacterCard({ form, hoverColor, completedSteps, avatar
               {...reveal}
               className="w-full max-w-xs rounded-xl border border-border/50 bg-card/40 p-3 text-left"
             >
-              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-emerald-400 font-bold mb-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] font-bold mb-1.5">
                 <Brain className="h-3 w-3" /> Brain
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">

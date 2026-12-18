@@ -7,7 +7,7 @@ export default function SectionDivider({ label, ts }: Props) {
   return (
     <div className="flex items-center gap-3 pt-2">
       <span className="h-px flex-1 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent" />
-      <span className="text-[10px] uppercase tracking-widest text-emerald-300/80 font-semibold">
+      <span className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] font-semibold">
         {label}
       </span>
       {ts && (

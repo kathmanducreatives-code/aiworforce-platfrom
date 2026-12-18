@@ -139,7 +139,7 @@ export default function GuideCard({
           <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0a0c0a]" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-emerald-300/80 flex items-center gap-1">
+          <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--ag-fg-3)] flex items-center gap-1">
             <Sparkles className="h-3 w-3" /> Orion · Guide
           </div>
           <div className="text-[11.5px] text-neutral-400 mt-0.5 tabular-nums">{index + 1} of {total}</div>

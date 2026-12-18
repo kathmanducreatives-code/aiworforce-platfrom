@@ -508,7 +508,7 @@ button.pd-status__item[data-tone='attention']:hover { color: #f8d48f; }
 .pd-gi__key { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
 .pd-gi__key--verified { background: var(--ag-glass-emerald); }
 .pd-gi__chart { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 84px; align-items: end; border-bottom: 1px solid rgb(255 255 255 / 0.08); border-radius: 2px; outline: none; }
-.pd-gi__chart:focus-visible { box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(70 198 160 / 0.55); }
+.pd-gi__chart:focus-visible { box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(58 198 160 / 0.55); }
 .pd-gi__day { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .pd-gi__day::before { content: ''; position: absolute; inset: 0 -3px; border-radius: 4px; background: transparent; transition: background-color 120ms ease; }
 .pd-gi__day[data-active='true']::before { background: rgb(255 255 255 / 0.04); }
@@ -562,7 +562,7 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
 .pd-gi__event-state[data-tone='danger'] i { background: var(--ag-negative); }
 
 .pd-gi__outcome:focus-visible, .pd-gi__row:focus-visible, .pd-status__item:focus-visible, .pd-ask__btn:focus-visible {
-  outline: none; box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(70 198 160 / 0.55);
+  outline: none; box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(58 198 160 / 0.55);
 }
 
 /* Ask Orion — one quiet action under the surface */

@@ -35,7 +35,7 @@ export default function ChatBubble({ role, agentName, text, timestamp, nested }:
   }
 
   const profile = !isUser ? resolveAgent(agentName) : null;
-  const accent = profile?.accentHex ?? '#46c6a0';
+  const accent = profile?.accentHex ?? '#3ac6a0';
   const tintBg = hexToRgba(accent, 0.06);
 
   return (

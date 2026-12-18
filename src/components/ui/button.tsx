@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 // graphite, ghost is text until hovered. Emerald is only the focus ring. One
 // button, everywhere — call sites choose a variant, not a colour.
 const buttonVariants = cva(
-  "ag-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[7px] text-sm font-medium tracking-[-0.005em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(70_198_160/0.7)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "ag-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[8px] text-sm font-medium tracking-[-0.005em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(58_198_160/0.7)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

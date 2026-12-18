@@ -20,9 +20,9 @@ Deno.test("contrast: in-app text never uses the sub-4.5:1 greys", () => {
     const m = Deno.readTextFileSync(u).match(BAD);
     if (m) offenders.push(`${u.pathname.split("/src/")[1]}: ${m[0]}`);
   }
-  assert(offenders.length === 0, "use text-[var(--ag-fg-3)] (5.4:1) instead:\n" + offenders.join("\n"));
+  assert(offenders.length === 0, "use text-[var(--ag-fg-3)] (5.8:1) instead:\n" + offenders.join("\n"));
   assert(read("src/index.css").includes("color: var(--ag-fg-3); /* was #5a6068"), ".font-label meets AA");
-  assert(read("tailwind.config.ts").includes("'text-tertiary': '#82868E'"), "text-tertiary = --ag-fg-3");
+  assert(read("tailwind.config.ts").includes("'text-tertiary': '#858B96'"), "text-tertiary = --ag-fg-3");
 });
 
 Deno.test("every dialog and drawer has a title screen readers announce", () => {

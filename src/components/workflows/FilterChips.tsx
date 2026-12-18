@@ -27,16 +27,17 @@ export default function FilterChips({ active, onChange, counts }: Props) {
           <button
             key={c.id}
             onClick={() => onChange(c.id)}
+            aria-pressed={isActive}
             className={cn(
-              'inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12.5px] transition-all border',
+              'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-[7px] text-[13px] transition-colors duration-[180ms]',
               isActive
-                ? 'bg-white/[0.04] border-white/10 text-emerald-200'
-                : 'bg-white/[0.025] border-white/[0.08] text-neutral-300 hover:text-foreground hover:border-white/[0.18]',
+                ? 'bg-white/[0.07] text-foreground'
+                : 'text-[var(--ag-fg-2)] hover:text-foreground hover:bg-white/[0.04]',
             )}
           >
             {c.label}
             {typeof n === 'number' && (
-              <span className={cn('font-mono text-[11px] tabular-nums', isActive ? 'text-emerald-300/80' : 'text-[var(--ag-fg-3)]')}>{n}</span>
+              <span className={cn('font-mono text-[11px] tabular-nums', isActive ? 'text-[var(--ag-fg-2)]' : 'text-[var(--ag-fg-3)]')}>{n}</span>
             )}
           </button>
         );

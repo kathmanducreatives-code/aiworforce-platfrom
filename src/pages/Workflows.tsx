@@ -208,27 +208,25 @@ export default function Workflows() {
 
   return (
     <div className="min-h-screen w-full pb-16">
-      {/* Background grid + glow */}
-      <div className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.035),transparent_60%)]" />
-      <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.025] [background-image:linear-gradient(rgba(255,255,255,1)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,1)_1px,transparent_1px)] [background-size:40px_40px]" />
+      {/* No page backdrop: the shell's one ambient light is the room (AmbientBackdrop). */}
 
       <div className="relative z-10 max-w-[1440px] mx-auto px-6 lg:px-10 pt-10 lg:pt-12 animate-fade-in">
         {/* Hero */}
         <header className="flex flex-col gap-5 mb-8">
           <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 self-start text-[11.5px] font-mono font-semibold uppercase tracking-[0.16em] text-[var(--ag-fg)] border border-white/10 bg-white/[0.04] rounded-full px-3 py-1.5">
+            <div className="inline-flex items-center gap-2 self-start text-[12.5px] font-medium text-[var(--ag-fg-3)]">
               <WorkflowIcon className="w-3.5 h-3.5" /> Workflow Center
             </div>
             <AskPilotAboutPage />
           </div>
           <div className="flex flex-col gap-3 max-w-3xl">
-            <h1 className="text-[34px] lg:text-[40px] font-semibold text-foreground tracking-tight flex items-center gap-2 leading-[1.05]">
+            <h1 className="text-[30px] lg:text-[32px] font-semibold text-foreground tracking-[-0.028em] flex items-center gap-2 leading-[1.15]">
               Workflows <InfoHint topic="workflows" size="sm" />
             </h1>
-            <p className="text-[15.5px] text-neutral-300 leading-relaxed">
+            <p className="text-[15px] text-[var(--ag-fg-2)] leading-relaxed">
               Run repeatable AI employee playbooks without writing a prompt. Pick a workflow, fill the inputs, and Agentory opens the output in Workbench.
             </p>
-            <p className="text-[12.5px] text-neutral-400">
+            <p className="text-[13px] text-[var(--ag-fg-3)]">
               Pick a workflow when you want a repeatable process. Use Conversations when you want custom work.
             </p>
           </div>
@@ -404,7 +402,7 @@ export default function Workflows() {
                 <p className="text-[13.5px] text-neutral-400 mt-1">Try a different search or clear filters to see everything.</p>
                 <button
                   onClick={clearFilters}
-                  className="mt-4 inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12.5px] bg-white/[0.04] border border-white/[0.10] text-foreground hover:border-white/20 hover:text-[var(--ag-fg)] transition-colors"
+                  className="ag-btn ag-btn-secondary mt-4 inline-flex items-center gap-1.5 px-3 h-8 text-[13px]"
                 >
                   <X className="w-3.5 h-3.5" /> Clear filters
                 </button>

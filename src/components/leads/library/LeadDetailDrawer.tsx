@@ -402,14 +402,16 @@ function Empty({ text }: { text: string }) {
 
 type ChipTone = "info" | "success" | "warning" | "muted";
 function Chip({ tone, children }: { tone: ChipTone; children: React.ReactNode }) {
-  const cls: Record<ChipTone, string> = {
-    info: "border-sky-400/30 bg-sky-400/10 text-sky-200",
-    success: "border-white/10 bg-white/[0.04] text-emerald-200",
-    warning: "border-amber-400/30 bg-amber-400/10 text-amber-200",
-    muted: "border-white/[0.1] bg-white/[0.04] text-[#9aa4af]",
+  // v2: dot + word, no capsule.
+  const cls: Record<ChipTone, [string, string]> = {
+    info: ["text-[#9cbbe0]", "bg-[#7ea6d8]"],
+    success: ["text-[var(--ag-fg)]", "bg-[var(--ag-primary)]"],
+    warning: ["text-[#dcb878]", "bg-[var(--ag-attention)]"],
+    muted: ["text-[var(--ag-fg-2)]", "bg-[#6b7079]"],
   };
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] uppercase tracking-wide ${cls[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 text-[12px] ${cls[tone][0]}`}>
+      <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${cls[tone][1]}`} />
       {children}
     </span>
   );

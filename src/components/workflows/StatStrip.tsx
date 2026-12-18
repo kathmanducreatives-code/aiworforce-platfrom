@@ -1,5 +1,3 @@
-import { Sparkles, CheckCircle2, Wrench, History } from 'lucide-react';
-
 interface StatStripProps {
   recommended: number;
   ready: number;
@@ -8,32 +6,29 @@ interface StatStripProps {
 }
 
 const TILES = [
-  { key: 'recommended', label: 'Recommended', icon: Sparkles, tint: 'text-emerald-300', glow: 'rgba(70,198,160,0.18)' },
-  { key: 'ready', label: 'Ready to run', icon: CheckCircle2, tint: 'text-teal-300', glow: 'rgba(45,212,191,0.16)' },
-  { key: 'setup', label: 'Setup needed', icon: Wrench, tint: 'text-amber-300', glow: 'rgba(251,191,36,0.14)' },
-  { key: 'runs', label: 'Recent runs', icon: History, tint: 'text-sky-300', glow: 'rgba(56,189,248,0.16)' },
+  { key: 'recommended', label: 'Recommended' },
+  { key: 'ready', label: 'Ready to run' },
+  { key: 'setup', label: 'Setup needed', attention: true },
+  { key: 'runs', label: 'Recent runs' },
 ] as const;
 
+/**
+ * Four counts on one hairline row — not four tinted cards (Obsidian Platinum v2). Numbers are tabular
+ * Geist Mono; only "Setup needed" carries a muted amber dot when it is non-zero.
+ */
 export default function StatStrip({ recommended, ready, setupNeeded, runs }: StatStripProps) {
   const values: Record<string, number> = { recommended, ready, setup: setupNeeded, runs };
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      {TILES.map((t) => {
-        const Icon = t.icon;
-        return (
-          <div
-            key={t.key}
-            className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] backdrop-blur-xl p-4"
-            style={{ background: `radial-gradient(120% 80% at 0% 0%, ${t.glow} 0%, rgba(0,0,0,0) 60%), rgba(255,255,255,0.025)` }}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11.5px] font-mono uppercase tracking-[0.14em] text-neutral-400">{t.label}</span>
-              <Icon className={`w-3.5 h-3.5 ${t.tint}`} />
-            </div>
-            <div className="mt-2 text-[26px] font-semibold tracking-tight text-foreground tabular-nums">{values[t.key]}</div>
-          </div>
-        );
-      })}
-    </div>
+    <dl className="grid grid-cols-2 md:grid-cols-4 border-y border-white/[0.07]">
+      {TILES.map((t, i) => (
+        <div key={t.key} className={`py-4 pr-4 ${i > 0 ? 'md:pl-5 md:border-l md:border-white/[0.07]' : ''} ${i % 2 === 1 ? 'pl-5 border-l border-white/[0.07] md:border-l' : ''}`}>
+          <dt className="flex items-center gap-2 text-[12.5px] text-[var(--ag-fg-3)]">
+            {'attention' in t && values[t.key] > 0 && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--ag-attention)]" />}
+            {t.label}
+          </dt>
+          <dd className="mt-1.5 font-mono text-[24px] font-medium tracking-[-0.02em] text-foreground tabular-nums">{values[t.key]}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

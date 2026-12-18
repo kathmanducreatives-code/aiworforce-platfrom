@@ -42,15 +42,15 @@ const PageHeader = ({ title, subtitle, breadcrumbs, primaryAction, secondaryActi
             <header className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1 basis-[280px]">
                     {eyebrow && (
-                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-emerald-300/60">{eyebrow}</p>
+                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ag-fg-3)]">{eyebrow}</p>
                     )}
                     {crumbs && (
-                        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-emerald-300/60">
+                        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ag-fg-3)]">
                             {crumbs.map((crumb, i) => (
                                 <span key={i} className="flex items-center gap-1">
                                     {i > 0 && <ChevronRight aria-hidden className="h-3 w-3 opacity-60" />}
                                     {crumb.href ? (
-                                        <button type="button" onClick={() => navigate(crumb.href!)} className="uppercase tracking-[0.2em] transition-colors hover:text-emerald-200">
+                                        <button type="button" onClick={() => navigate(crumb.href!)} className="uppercase tracking-[0.2em] transition-colors hover:text-[var(--ag-fg)]">
                                             {crumb.label}
                                         </button>
                                     ) : (

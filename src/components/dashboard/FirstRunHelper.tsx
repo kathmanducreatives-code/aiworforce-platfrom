@@ -142,7 +142,7 @@ export default function FirstRunHelper() {
 
       <div className="relative grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 p-6 lg:p-7">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.22em] text-emerald-400">
+          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.22em] text-[var(--ag-fg-3)]">
             <Sparkles className="h-3 w-3 text-emerald-300" /> Start here
           </div>
           <h3 className="mt-2 text-[22px] font-bold text-white tracking-tight">

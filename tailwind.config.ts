@@ -20,11 +20,11 @@ export default {
 		extend: {
 			colors: {
 				/* — Selective emerald (Obsidian Platinum): Tailwind's emerald scale retuned around
-				   #46C6A0 so the accent that remains (status dots, verified marks, small icons) reads
+				   #3AC6A0 so the accent that remains (status dots, verified marks, small icons) reads
 				   calm and consistent instead of saturated neon. — */
 				emerald: {
 					50: '#effaf6', 100: '#d7f3ea', 200: '#b0e6d5', 300: '#86d8bf', 400: '#5fd3b0',
-					500: '#46c6a0', 600: '#36a586', 700: '#2b836b', 800: '#246856', 900: '#1d5246', 950: '#0f2e27',
+					500: '#3ac6a0', 600: '#36a586', 700: '#2b836b', 800: '#246856', 900: '#1d5246', 950: '#0f2e27',
 				},
 				/* — Deep Space layers — */
 				'space-0': '#000000',
@@ -44,18 +44,18 @@ export default {
 				'edge-emerald': 'rgba(255, 255, 255, 0.14)',
 				/* — Emerald system — */
 				'emerald-deep': '#2f9c7d',
-				'emerald-core': '#46c6a0',
+				'emerald-core': '#3ac6a0',
 				'emerald-glow-color': '#5fd3b0',
-				'emerald-ambient': 'rgba(70, 198, 160, 0.06)',
-				'emerald-focus': 'rgba(70, 198, 160, 0.22)',
+				'emerald-ambient': 'rgba(58, 198, 160, 0.06)',
+				'emerald-focus': 'rgba(58, 198, 160, 0.22)',
 
 				/* — Legacy aliases — kept so unmigrated components don't break — */
 				border: 'rgba(255, 255, 255, 0.06)',
 				'border-subtle': 'rgba(255, 255, 255, 0.06)',
 				'border-accent': 'rgba(255, 255, 255, 0.14)',
 				'layer-0': '#08090A',
-				'layer-1': '#0B0C0E',
-				'layer-2': '#111315',
+				'layer-1': '#090A0C',
+				'layer-2': '#111317',
 				'layer-3': 'rgba(255, 255, 255, 0.04)',
 				'border-hairline': 'rgba(255, 255, 255, 0.06)',
 				'border-soft': 'rgba(255, 255, 255, 0.10)',
@@ -68,26 +68,26 @@ export default {
 				   so light-theme HSL vars still drive the actual painted color via
 				   hsl(var(--background)) in body styles — these literals are the
 				   dark-mode fallback for components that opt out of vars). */
-				background: '#0B0C0E',
-				foreground: '#F2F2F3',
-				'text-tertiary': '#82868E', /* = --ag-fg-3, 5.4:1 */
-				'surface-elevated': '#17191C',
-				'surface-hover': '#1E2024',
+				background: '#090A0C',
+				foreground: '#F1F2F4',
+				'text-tertiary': '#858B96', /* = --ag-fg-3, 5.4:1 */
+				'surface-elevated': '#181B1F',
+				'surface-hover': '#20242A',
 				primary: {
 					'100': 'rgba(255, 255, 255, 0.06)',
 					'200': 'rgba(255, 255, 255, 0.12)',
-					DEFAULT: '#ECEEF0',
-					foreground: '#0B0C0E',
+					DEFAULT: '#E9EBEF',
+					foreground: '#090A0C',
 					light: '#FFFFFF',
 					dark: '#D9DCDF'
 				},
 				secondary: {
-					DEFAULT: '#1B1D20',
-					foreground: '#F2F2F3'
+					DEFAULT: '#1B1E22',
+					foreground: '#F1F2F4'
 				},
 				accent: {
-					DEFAULT: '#1E2024',
-					foreground: '#F2F2F3',
+					DEFAULT: '#20242A',
+					foreground: '#F1F2F4',
 					secondary: 'rgba(255, 255, 255, 0.05)'
 				},
 				destructive: {
@@ -95,16 +95,16 @@ export default {
 					foreground: '#FFFFFF'
 				},
 				muted: {
-					DEFAULT: '#17191C',
-					foreground: '#A1A5AD'
+					DEFAULT: '#181B1F',
+					foreground: '#B0B5BE'
 				},
 				popover: {
-					DEFAULT: '#17191C',
-					foreground: '#F2F2F3'
+					DEFAULT: '#181B1F',
+					foreground: '#F1F2F4'
 				},
 				card: {
-					DEFAULT: '#141619',
-					foreground: '#F2F2F3'
+					DEFAULT: '#111317',
+					foreground: '#F1F2F4'
 				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
@@ -155,7 +155,7 @@ export default {
 				floating: '0 24px 64px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06)',
 				/* Emerald glow system — restrained */
 				'emerald-soft': '0 1px 2px rgba(0, 0, 0, 0.3)',
-				'emerald-focus': '0 0 0 3px rgba(70, 198, 160, 0.18)',
+				'emerald-focus': '0 0 0 3px rgba(58, 198, 160, 0.18)',
 				/* Legacy aliases — keep existing classnames working */
 				primary: '0 1px 2px rgba(0, 0, 0, 0.35)',
 				'primary-lg': '0 10px 28px -16px rgba(0, 0, 0, 0.6)',

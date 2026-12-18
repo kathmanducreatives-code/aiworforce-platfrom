@@ -171,14 +171,24 @@ function Row({ r, state, selected, onToggle, onOpen }: {
       <td className="px-3 py-2.5 align-middle">
         <span
           className={cn(
-            "inline-flex items-center rounded-md border px-2 py-1 text-[11px] font-semibold uppercase tracking-wide",
-            dTone === "success" && "border-white/10 bg-white/[0.04] text-emerald-200",
-            dTone === "warning" && "border-amber-400/40 bg-amber-400/10 text-amber-200",
-            dTone === "muted" && "border-white/[0.12] bg-white/[0.04] text-foreground/80",
-            dTone === "danger" && "border-rose-400/40 bg-rose-400/10 text-rose-200",
+            "inline-flex items-center gap-2 whitespace-nowrap text-[12.5px] font-medium",
+            dTone === "success" && "text-[var(--ag-fg)]",
+            dTone === "warning" && "text-[#dcb878]",
+            dTone === "muted" && "text-[var(--ag-fg-2)]",
+            dTone === "danger" && "text-[#eba79f]",
           )}
           title={state.priorityReason}
         >
+          <span
+            aria-hidden
+            className={cn(
+              "h-1.5 w-1.5 shrink-0 rounded-full",
+              dTone === "success" && "bg-[var(--ag-primary)]",
+              dTone === "warning" && "bg-[var(--ag-attention)]",
+              dTone === "muted" && "bg-[#6b7079]",
+              dTone === "danger" && "bg-[#d9786e]",
+            )}
+          />
           {decisionLabel(state.decision)}
         </span>
       </td>
