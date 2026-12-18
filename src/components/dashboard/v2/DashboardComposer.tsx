@@ -4,7 +4,8 @@ import { brainSuggestions } from '@/lib/dashboard/premiumDashboardModel';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 
 /**
- * B. The workforce command surface, in the page — not floating over it.
+ * B. The command surface: one titanium-glass panel with a quiet identity line ("Agentory · Company
+ * Brain connected") above the prompt; suggestions sit beneath it as a line of words.
  *
  * It IS the premium chat composer (ChatComposerPro) and the entry point into Workforce Chat
  * (`openOnFocus`): a click, tap or keyboard focus, or a suggestion, opens the chat with this draft
@@ -17,20 +18,25 @@ export default function DashboardComposer({ data, draft }: { data: PremiumDashbo
     () => brainSuggestions(data.brain, { approvals: data.approvals.length, brainReady: data.brainReady }),
     [data.brain, data.approvals.length, data.brainReady],
   );
+  const brain = data.brainLoading ? 'Reading Company Brain…' : data.brainReady ? 'Company Brain connected' : 'Company Brain incomplete';
   return (
-    <section className="pd-card pd-composer ag-chat ag-ws ag-emerald-glass ag-emerald-glass--composer" aria-label="Ask your AI workforce">
-      <div className="pd-composer__label">
-        <h2 className="pd-card-title">Ask your AI workforce</h2>
-        <span className="pd-meta hidden sm:inline">Routed to the right specialist automatically, or choose one. Plans wait for your approval.</span>
+    <section className="pd-command ag-chat ag-ws" aria-label="Ask your AI workforce">
+      <div className="pd-command__surface">
+        <h2 className="sr-only">Ask your AI workforce</h2>
+        <p className="pd-command__id">
+          <span className="pd-command__brand">Agentory</span>
+          <span className="pd-command__dot" data-ready={data.brainReady ? 'yes' : 'no'} aria-hidden />
+          <span className="pd-command__brain">{brain}</span>
+        </p>
+        <ChatComposerPro
+          listen={false}
+          openOnFocus
+          embedded
+          draft={draft}
+          suggestions={suggestions}
+          placeholder="What would you like to accomplish today?"
+        />
       </div>
-      <ChatComposerPro
-        listen={false}
-        openOnFocus
-        embedded
-        draft={draft}
-        suggestions={suggestions}
-        placeholder="What would you like your workforce to do?"
-      />
     </section>
   );
 }

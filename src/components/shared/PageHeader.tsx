@@ -31,7 +31,7 @@ interface PageHeaderProps {
 }
 
 // THE PAGE HEADER: the same proportions as the department header on Signals, the Lead Library and Content
-// (layout/department/DepartmentHeader): a tracked eyebrow, a 24px semibold title, a 13.5px muted line, the
+// (layout/department/DepartmentHeader): a quiet eyebrow, a 28px editorial title, a 14px secondary line (Spatial Emerald × Titanium Glass), the
 // page's agent or status and its actions on the right.
 const PageHeader = ({ title, subtitle, breadcrumbs, primaryAction, secondaryActions, eyebrow, aside, children }: PageHeaderProps) => {
     const navigate = useNavigate();
@@ -42,15 +42,15 @@ const PageHeader = ({ title, subtitle, breadcrumbs, primaryAction, secondaryActi
             <header className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1 basis-[280px]">
                     {eyebrow && (
-                        <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ag-fg-3)]">{eyebrow}</p>
+                        <p className="text-[12.5px] font-medium tracking-[-0.003em] text-[var(--ag-fg-3)]">{eyebrow}</p>
                     )}
                     {crumbs && (
-                        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ag-fg-3)]">
+                        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[12.5px] font-medium tracking-[-0.003em] text-[var(--ag-fg-3)]">
                             {crumbs.map((crumb, i) => (
                                 <span key={i} className="flex items-center gap-1">
                                     {i > 0 && <ChevronRight aria-hidden className="h-3 w-3 opacity-60" />}
                                     {crumb.href ? (
-                                        <button type="button" onClick={() => navigate(crumb.href!)} className="uppercase tracking-[0.2em] transition-colors hover:text-[var(--ag-fg)]">
+                                        <button type="button" onClick={() => navigate(crumb.href!)} className="transition-colors hover:text-[var(--ag-fg)]">
                                             {crumb.label}
                                         </button>
                                     ) : (
@@ -60,8 +60,8 @@ const PageHeader = ({ title, subtitle, breadcrumbs, primaryAction, secondaryActi
                             ))}
                         </nav>
                     )}
-                    <h1 className="mt-1 text-[24px] font-semibold leading-tight tracking-[-0.015em] text-foreground">{title}</h1>
-                    {subtitle && <p className="mt-1 max-w-[62ch] text-[13.5px] leading-relaxed text-[var(--ag-fg-3)]">{subtitle}</p>}
+                    <h1 className="mt-1.5 text-[28px] font-[560] leading-[1.15] tracking-[-0.028em] text-foreground">{title}</h1>
+                    {subtitle && <p className="mt-1.5 max-w-[62ch] text-[14px] leading-relaxed text-[var(--ag-fg-2)]">{subtitle}</p>}
                 </div>
 
                 {(aside || primaryAction || (secondaryActions && secondaryActions.length > 0)) && (

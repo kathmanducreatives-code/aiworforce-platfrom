@@ -117,50 +117,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 /* statuses share the metadata's baseline at the right */
 .pd-header__status { display: flex; gap: 6px 20px; flex-wrap: wrap; padding-bottom: 1px; }
 
-/* ── B. composer: ONE glass surface — the input, its controls and the suggestion chips all sit directly on it.
-   The shared composer is `.ag-composer--embedded` here (agentory-foundation.css): no inner box, so nothing nests;
-   its send button and agent selector come from the same shared material as the chat's. ── */
-.pd-composer {
-  padding: 6px 8px 10px; border-radius: 16px;
-  transition: border-color var(--pd-t) ease, box-shadow var(--pd-t) ease;
-}
-.pd-composer__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* focus lights the whole surface, not a box inside it */
-/* Stage G: the glass card rules out-ranked this, so the composer showed no focus at all. */
-.pd-card.pd-composer:focus-within { border-color: rgb(255 255 255 / 0.18); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--ag-focus-ring), var(--ag-glass-shadow); }
-/* Suggestions sit on the same glass, below the controls — no inner hairline, no boxes: small quiet text buttons. */
-.pd-composer [aria-label='Suggested requests'] { margin: 2px 8px 0; padding-top: 4px; gap: 4px; }
-.pd-composer .ag-suggestion {
-  height: 26px; padding: 0 10px; font-size: 12px; border-radius: 7px;
-  border-color: transparent;
-  background: rgb(255 255 255 / 0.035);
-  color: var(--pd-text-3);
-  transition: color var(--pd-t) ease, background-color var(--pd-t) ease;
-}
-.pd-composer .ag-suggestion:hover { color: var(--pd-text); background: rgb(255 255 255 / 0.07); }
-/* the agent selector is a word and a caret, not a pill */
-.pd-composer .ag-agent-selector { border-color: transparent; background: transparent; height: 28px; padding: 0 8px; border-radius: 7px; }
-.pd-composer .ag-agent-selector:hover { background: rgb(255 255 255 / 0.05); border-color: transparent; }
-.pd-composer textarea { font-size: 16px; }
-
-/* suggestions stay on one line (scrollable), so the composer keeps its height in the first viewport */
-.pd-composer [aria-label='Suggested requests'] {
-  flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent);
-}
-.pd-composer [aria-label='Suggested requests']::-webkit-scrollbar { display: none; }
-.pd-composer .ag-suggestion { flex: none; }
-/* tablet and phone: the composer is below the fold anyway, so chips wrap and every one stays whole */
-@media (max-width: 1023px) {
-  .pd-composer [aria-label='Suggested requests'] { flex-wrap: wrap; overflow-x: visible; -webkit-mask-image: none; mask-image: none; }
-  .pd-composer .ag-suggestion { flex: 0 1 auto; }
-}
-/* At rest the input is sized by its placeholder, not by whatever width the first render measured
-   (the shared composer auto-sizes once per value): one line on desktop, two on narrower layouts.
-   Typing hands the height back to the composer's own auto-resize. */
-.pd-composer textarea:placeholder-shown { height: auto !important; min-height: calc(1lh + 18px); }
-@media (max-width: 1023px) { .pd-composer textarea:placeholder-shown { min-height: calc(2lh + 18px); } }
-@media (max-width: 767px) { .pd-composer textarea { font-size: 14.5px; } }
+/* ── B. composer: see .pd-command in the Spatial Emerald × Titanium Glass section at the end. ── */
 
 /* ── below the fold: an editorial page. Each section is an open heading over a hairline — no stacked cards. ── */
 .pd-intel { margin-top: 4px; }
@@ -585,3 +542,228 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
 @media (prefers-reduced-motion: reduce) {
   .pd-gi__day::before, .pd-gi__row, .pd-gi__outcome, .pd-status__item, .pd-ask__btn { transition: none; }
 }
+
+/* ═══════════════ SPATIAL EMERALD × TITANIUM GLASS (2026-12-18) ═══════════════
+ * The approved flagship composition (concept C). It refines the rules above: where both set a property,
+ * this section wins. Variables (--tg-*) carry the material; the room light is agentory-ambient.css. */
+
+.pd {
+  /* the spacing scale every block below uses */
+  --tg-s1: 4px; --tg-s2: 8px; --tg-s3: 12px; --tg-s4: 16px; --tg-s5: 24px; --tg-s6: 32px; --tg-s7: 48px;
+  --tg-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --tg-t: 200ms;
+}
+
+/* One content column: generous on wide screens, never stretched. Outer margins grow with the viewport. */
+.pd .pd__grid {
+  max-width: 1440px;
+  padding: clamp(24px, 3.6vh, 44px) clamp(24px, 3.2vw, 56px) 96px;
+  gap: 0;
+}
+.pd .pd__grid > * + * { margin-top: var(--tg-s5); }
+.pd .pd__grid > #pd-composer { margin-top: var(--tg-s5); }
+.pd .pd__grid > .pd-scroll-cue { margin-top: var(--tg-s4); margin-bottom: 0; }
+.pd .pd__grid > #pd-intel { margin-top: var(--tg-s7); }
+
+/* ── header: date line, editorial greeting, workspace; statuses on the right, on the title's baseline ── */
+.pd-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--tg-s4) var(--tg-s6); flex-wrap: wrap; }
+.pd-hero__text { min-width: 0; }
+.pd-hero__date { display: block; font-size: 13px; line-height: 1.4; font-weight: 450; color: var(--tg-text-3); letter-spacing: 0.005em; }
+.pd-hero__title {
+  margin-top: 10px;
+  font-size: clamp(30px, 2.5vw, 40px); line-height: 1.08; font-weight: 500; letter-spacing: -0.034em;
+  color: var(--tg-text-2);
+  font-feature-settings: 'ss01', 'cv11';
+}
+.pd-hero__name { color: var(--tg-text); font-weight: 560; }
+.pd-hero__stop { color: var(--tg-accent-text); }
+/* one line of text that wraps as a sentence (never as two columns on a phone) */
+.pd-hero__sub { margin-top: 12px; font-size: 14px; line-height: 1.45; color: var(--tg-text-3); }
+.pd-hero__ws { color: var(--tg-text-2); }
+.pd-hero__sep { color: rgb(255 255 255 / 0.18); margin: 0 8px; }
+.pd-hero__status { display: flex; gap: 6px 20px; flex-wrap: wrap; padding-bottom: 3px; }
+.pd-hstatus {
+  display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; margin: 0 -10px;
+  border-radius: 8px; font-size: 13px; font-weight: 450; color: var(--tg-text-2);
+  transition: background-color var(--tg-t) ease, color var(--tg-t) ease;
+}
+.pd-hstatus:hover { background: rgb(255 255 255 / 0.05); color: var(--tg-text); }
+.pd-hstatus:focus-visible { outline: 2px solid var(--tg-focus); outline-offset: 2px; }
+.pd-hstatus i { width: 6px; height: 6px; border-radius: 999px; background: #6b7079; }
+.pd-hstatus[data-tone='success'] i { background: var(--tg-positive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tg-positive) 16%, transparent); }
+.pd-hstatus[data-tone='attention'] i { background: #d9a95b; }
+.pd-hstatus[data-tone='info'] i { background: #7ea6d8; }
+
+/* ── the workforce row: a quiet line above, four identical cards ── */
+.pd .pd-workforce { gap: var(--tg-s3); }
+.pd .pd-workforce__head { font-size: 13px; color: var(--tg-text-3); }
+.pd .pd-workforce__head * { font-size: 13px; }
+.pd .pd-workforce__grid { gap: var(--tg-s4); }
+
+.pd .pd-agent {
+  /* ~12% shorter than before: 296–356px, following the window height */
+  height: clamp(296px, calc(100svh - 448px), 356px);
+  border-radius: var(--tg-card-r);
+}
+/* the material: one pane (glass layer), an edge drawn as a gradient ring, a soft contact shadow */
+.pd .pd-agent[data-material='glass'] { box-shadow: var(--tg-card-shadow); }
+.pd .pd-agent[data-material='glass'] .pd-agent__glass {
+  background: var(--tg-glass-fill);
+  -webkit-backdrop-filter: var(--tg-glass-filter); backdrop-filter: var(--tg-glass-filter);
+  box-shadow: var(--tg-glass-inset);
+}
+.pd .pd-agent[data-material='glass'] .pd-agent__glass::after { background: var(--tg-edge); }
+/* no black fade: the figure dissolves into the glass by itself and the text sits on clear glass below it */
+.pd .pd-agent[data-material='glass']::after { display: none; }
+
+/* The figure: one consistent head size and eye line on all four cards, with air above the hair.
+   The supplied files put the chin at 39–46% of the image (Lisa lowest, then Lyra), so each is shifted
+   to a shared line. The box stops above the name; its lower part fades out. */
+.pd .pd-agent[data-material='glass'] .pd-agent__portrait {
+  top: 26px; bottom: 92px; left: 0; right: 0; overflow: hidden; transform: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
+          mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
+}
+.pd .pd-agent[data-material='glass'] .pd-agent__portrait img,
+.pd .pd-agent[data-material='glass'] .pd-agent__rim {
+  position: absolute; left: 50%; top: 0; width: calc(var(--tg-figure-w) * var(--tg-scale, 1)); height: auto; aspect-ratio: 4 / 5;
+  object-fit: fill;
+  transform: translate3d(calc(-50% + var(--tilt-px)), calc(var(--tg-shift, 0%) + var(--tilt-py)), 0);
+  transform-origin: 50% 30%;
+}
+.pd .pd-agent[data-material='glass'] .pd-agent__portrait img {
+  -webkit-mask-image: none; mask-image: none;
+  filter: var(--tg-figure-filter);
+}
+/* measured on the rendered cards: eye line ~90px below the card top on all four; Lyra's face is drawn
+   smaller in her file, so her figure is 6% larger */
+.pd .pd-agent[data-agent='orion'] { --tg-shift: 1%; }
+.pd .pd-agent[data-agent='atlas'] { --tg-shift: 1.1%; }
+.pd .pd-agent[data-agent='lisa'] { --tg-shift: -1.1%; }
+.pd .pd-agent[data-agent='lyra'] { --tg-shift: 1.9%; --tg-scale: 1.06; }
+/* grounding: a soft contact shade behind the shoulders, so the figure stands on the pane */
+.pd .pd-agent[data-material='glass'] .pd-agent__portrait::before {
+  content: ''; position: absolute; left: 12%; right: 12%; bottom: -6%; height: 46%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / var(--tg-ground, 0.32)), transparent);
+}
+/* the environment's light on the figure, clipped to its silhouette */
+.pd .pd-agent[data-material='glass'] .pd-agent__rim {
+  display: var(--tg-rim-display, block);
+  background: var(--tg-rim);
+  -webkit-mask: var(--pd-portrait) center top / 100% 100% no-repeat; mask: var(--pd-portrait) center top / 100% 100% no-repeat;
+}
+
+.pd .pd-agent__status { top: 16px; left: 18px; }
+.pd .pd-agent__status .ag-status { font-size: 12.5px; color: var(--tg-text-2); text-shadow: none; }
+.pd .pd-agent__body { gap: 10px; padding: 0 20px 16px; }
+.pd .pd-agent__name { font-size: 21px; font-weight: 560; letter-spacing: -0.024em; color: var(--tg-text); text-shadow: none; }
+.pd .pd-agent__role { margin-top: 3px; font-size: 13px; color: var(--tg-text-3); text-shadow: none; }
+.pd .pd-agent__action { color: var(--tg-text-2); font-weight: 450; height: 26px; }
+.pd .pd-agent__action:hover { color: var(--tg-text); background: rgb(255 255 255 / 0.06); }
+.pd .pd-agent__action:focus-visible { outline-color: var(--tg-focus); }
+
+/* hover: 2° at most (lib/dashboard/cardTilt.ts), 2px of lift, parallax and the reflection. No glow, no scale. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pd .pd-workforce__grid > .pd-agent {
+    transform: perspective(1100px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry)) translate3d(0, var(--tilt-lift), 0);
+  }
+  .pd .pd-workforce__grid > .pd-agent[data-tilt='on'] { --tilt-lift: -2px; box-shadow: var(--tg-card-shadow-hover); }
+  .pd .pd-agent[data-tilt='on'] .pd-agent__portrait img,
+  .pd .pd-agent[data-tilt='on'] .pd-agent__rim { transition: transform 160ms ease-out; }
+  .pd .pd-agent[data-material='glass']:hover .pd-agent__glass::after { background: var(--tg-edge-hover); }
+}
+.pd .pd-agent__glare { background: radial-gradient(circle 200px at var(--tilt-gx) var(--tilt-gy), rgb(255 255 255 / var(--tg-glare, 0.07)), transparent 70%); }
+
+/* ── the command surface ── */
+.pd-command { max-width: 920px; margin-inline: auto; width: 100%; position: relative; }
+.pd-command__surface {
+  position: relative; border-radius: 20px; padding: 14px 10px 8px;
+  background: var(--tg-cmd-fill);
+  -webkit-backdrop-filter: var(--tg-glass-filter); backdrop-filter: var(--tg-glass-filter);
+  box-shadow: var(--tg-glass-inset), var(--tg-card-shadow);
+  transition: box-shadow var(--tg-t) ease;
+}
+.pd-command__surface::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--tg-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: background var(--tg-t) ease;
+}
+.pd-command__surface:focus-within { box-shadow: var(--tg-glass-inset), 0 0 0 1px var(--tg-focus-line), 0 0 0 4px var(--tg-focus-halo), var(--tg-card-shadow); }
+.pd-command__id { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; font-size: 12.5px; line-height: 1.4; color: var(--tg-text-3); }
+.pd-command__brand { color: var(--tg-text); font-weight: 520; letter-spacing: -0.005em; }
+.pd-command__dot { width: 5px; height: 5px; border-radius: 999px; background: #6b7079; margin-left: 6px; }
+.pd-command__dot[data-ready='yes'] { background: var(--tg-positive); }
+.pd-command .ag-composer textarea { font-size: 18px; line-height: 1.5; letter-spacing: -0.012em; padding: 10px 16px 4px; }
+.pd-command .ag-composer textarea::placeholder { color: var(--tg-text-3); }
+/* At rest the input is sized by its placeholder, not by the width the first render measured (the shared
+   composer auto-sizes once per value): one line on desktop, two on narrower layouts. Typing hands the
+   height back to the composer's own auto-resize. */
+.pd-command .ag-composer textarea:placeholder-shown { height: auto !important; min-height: calc(1lh + 18px); }
+@media (max-width: 1023px) { .pd-command .ag-composer textarea:placeholder-shown { min-height: calc(2lh + 18px); } }
+.pd-command .ag-agent-selector { border-color: transparent !important; background: rgb(255 255 255 / 0.04) !important; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--tg-text-2); }
+.pd-command .ag-agent-selector:hover { background: rgb(255 255 255 / 0.07) !important; color: var(--tg-text); }
+.pd-command [data-testid='composer-send'] { width: 34px; height: 34px; border-radius: 10px; }
+.pd-command [data-testid='composer-send']:disabled { background: rgb(255 255 255 / 0.06); color: rgb(255 255 255 / 0.32); }
+/* suggestions: a quiet line under the surface, words not pills */
+.pd-command [aria-label='Suggested requests'] {
+  position: absolute; left: 0; right: 0; top: calc(100% + 12px); margin: 0;
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 2px;
+}
+.pd-command .ag-suggestion {
+  height: 28px !important; border: 0 !important; border-radius: 7px !important; padding: 0 10px !important;
+  font-size: 13px !important; color: var(--tg-text-3) !important; background: transparent;
+  transition: color var(--tg-t) ease, background-color var(--tg-t) ease;
+}
+.pd-command .ag-suggestion:hover { color: var(--tg-text) !important; background: rgb(255 255 255 / 0.05); }
+.pd-command .ag-suggestion + .ag-suggestion { position: relative; }
+.pd-command .ag-suggestion + .ag-suggestion::before { content: ''; position: absolute; left: -2px; top: 50%; width: 2px; height: 2px; border-radius: 9px; background: rgb(255 255 255 / 0.18); }
+.pd #pd-composer { padding-bottom: 40px; } /* room for the suggestion line */
+
+/* ── below the fold: the same editorial sections, set in the flagship type and accents ── */
+.pd .pd-scroll-cue { color: var(--tg-text-3); }
+.pd .pd-sec { border-top-color: rgb(255 255 255 / 0.07); }
+.pd .pd-sec__title { font-size: 22px; font-weight: 540; letter-spacing: -0.022em; color: var(--tg-text); }
+.pd .pd-orion__summary { font-size: 17px; line-height: 1.62; letter-spacing: -0.008em; color: var(--tg-text); }
+.pd .pd-gi__bar i, .pd .pd-gi__fill { background: var(--tg-data); }
+
+/* ── mobile: one column of cards, two across; the command surface full width ── */
+@media (max-width: 767px) {
+  .pd .pd__grid { padding: 20px 16px 96px; }
+  .pd-hero__title { font-size: 28px; }
+  .pd-hero__status { gap: 4px 16px; }
+  .pd .pd-agent { height: 252px; --tg-figure-w: 74%; }
+  /* the status gets its own line above the figure; the figure ends above the name */
+  .pd .pd-agent[data-material='glass'] .pd-agent__portrait { top: 38px; bottom: 92px; }
+  .pd .pd-agent__status { top: 12px; left: 14px; }
+  .pd .pd-workforce__head { flex-wrap: nowrap; }
+  .pd .pd-workforce__head > :last-child { white-space: nowrap; flex: none; }
+  .pd .pd-agent__name { font-size: 17px; }
+  .pd .pd-agent__body { padding: 0 14px 12px; gap: 6px; }
+  .pd .pd-agent__role { font-size: 12px; }
+  .pd-command .ag-composer textarea { font-size: 16px; }
+  .pd-command [aria-label='Suggested requests'] { position: static; justify-content: flex-start; margin-top: 10px; }
+  .pd #pd-composer { padding-bottom: 0; }
+}
+
+/* ── the titanium glass material: a neutral pane that lets a little of the room's colour through ── */
+.pd {
+  --tg-text: #f1f2f4; --tg-text-2: #b0b5be; --tg-text-3: #858b96;
+  --tg-accent-text: #3ac6a0; --tg-positive: #3ac6a0; --tg-focus: #3ac6a0;
+  --tg-focus-line: rgb(58 198 160 / 0.5); --tg-focus-halo: rgb(58 198 160 / 0.10);
+  --tg-data: #3ac6a0;
+  --tg-card-r: 18px; --tg-figure-w: 85%;
+  --tg-glass-fill: var(--ag-ti-fill);
+  --tg-cmd-fill: var(--ag-ti-fill-solid);
+  --tg-glass-filter: var(--ag-ti-filter);
+  --tg-glass-inset: var(--ag-ti-inset);
+  --tg-edge: var(--ag-ti-edge);
+  --tg-edge-hover: var(--ag-ti-edge-hover);
+  --tg-card-shadow: var(--ag-ti-shadow);
+  --tg-card-shadow-hover: var(--ag-ti-shadow-hover);
+  --tg-figure-filter: drop-shadow(0 16px 22px rgb(0 0 0 / 0.36));
+  --tg-rim: linear-gradient(222deg, rgb(215 236 232 / 0.22), rgb(215 236 232 / 0.05) 28%, transparent 48%);
+  --tg-ground: 0.34; --tg-glare: 0.07;
+}
+.pd .pd-agent__rim { mix-blend-mode: soft-light; }

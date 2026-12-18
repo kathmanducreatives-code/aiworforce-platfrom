@@ -15,7 +15,7 @@ Deno.test("Cmd+K is the command palette's alone; the chat toggles on Cmd+J", () 
 Deno.test("one page-header pattern: shared PageHeader keeps the department header's proportions", () => {
   const dept = read("src/components/layout/department/DepartmentHeader.tsx");
   const shared = read("src/components/shared/PageHeader.tsx");
-  for (const cls of ["text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[var(--ag-fg-3)]", "mt-1 text-[24px] font-semibold leading-tight tracking-[-0.015em]", "mt-1 max-w-[62ch] text-[13.5px] leading-relaxed text-[var(--ag-fg-3)]"]) {
+  for (const cls of ["text-[12.5px] font-medium tracking-[-0.003em] text-[var(--ag-fg-3)]", "mt-1.5 text-[28px] font-[560] leading-[1.15] tracking-[-0.028em]", "mt-1.5 max-w-[62ch] text-[14px] leading-relaxed text-[var(--ag-fg-2)]"]) {
     assert(dept.includes(cls) && shared.includes(cls), cls);
   }
   assert(shared.includes('aria-label="Breadcrumb"') && shared.includes('aria-current="page"'), "breadcrumbs stay navigable");

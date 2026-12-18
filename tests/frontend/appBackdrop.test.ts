@@ -32,10 +32,10 @@ Deno.test("the ambient light moves slowly, transform-only, and respects reduced 
   // the component stays static markup: no JS animation, no motion library
   assert(!/requestAnimationFrame|setInterval|framer-motion|motion\.div/.test(tsx));
   const css = read("src/styles/agentory-ambient.css");
-  // slow: every loop is 40–70s
+  // slow: every loop is 50–90s (Spatial Emerald × Titanium Glass)
   const durations = [...css.matchAll(/animation:\s*[\w-]+\s+(\d+)s/g)].map((m) => Number(m[1]));
   assert(durations.length >= 1, "the light drifts");
-  for (const d of durations) assert(d >= 40 && d <= 70, `loop ${d}s is 40–70s`);
+  for (const d of durations) assert(d >= 50 && d <= 90, `loop ${d}s is 50–90s`);
   // cheap: keyframes move with transform only (no filter, background or size animation)
   for (const kf of css.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)) {
     const props = [...kf[1].matchAll(/([a-z-]+):/g)].map((m) => m[1]);

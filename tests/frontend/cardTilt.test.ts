@@ -11,7 +11,7 @@ Deno.test("the centre of the card is the resting position", () => {
 });
 
 Deno.test("tilt stays within about 3 degrees and parallax within 4–6px, even outside the card", () => {
-  assertEquals(TILT_MAX_DEG, 3);
+  assertEquals(TILT_MAX_DEG, 2);
   assert(TILT_PARALLAX_PX >= 4 && TILT_PARALLAX_PX <= 6);
   for (const [x, y] of [[0, 0], [1, 1], [-3, 9], [NaN, Infinity]]) {
     const v = cardTiltVars(x, y);
@@ -22,8 +22,8 @@ Deno.test("tilt stays within about 3 degrees and parallax within 4–6px, even o
 
 Deno.test("the card leans toward the cursor and the reflection sits under it", () => {
   const topRight = cardTiltVars(1, 0);
-  assertEquals(topRight["--tilt-ry"], "3deg"); // right edge comes forward
-  assertEquals(topRight["--tilt-rx"], "3deg"); // top edge comes forward
+  assertEquals(topRight["--tilt-ry"], "2deg"); // right edge comes forward
+  assertEquals(topRight["--tilt-rx"], "2deg"); // top edge comes forward
   assertEquals(topRight["--tilt-px"], "5px");
   assertEquals([topRight["--tilt-gx"], topRight["--tilt-gy"]], ["100%", "0%"]);
   assertEquals(Object.keys(cardTiltVars(0.2, 0.7)).sort(), [...TILT_VARS].sort());
