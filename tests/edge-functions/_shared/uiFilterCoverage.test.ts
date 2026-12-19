@@ -30,7 +30,7 @@ import { compileCompanyBrainContext } from "../../../supabase/functions/_shared/
 import { signalCollectability } from "../../../supabase/functions/_shared/signalCollectability.ts";
 
 const FILTERS_SRC = await Deno.readTextFile(
-  new URL("../../../src/components/signals/workspace/SignalsFilters.tsx", import.meta.url),
+  new URL("../../../src/components/signals/radar/SignalFeedView.tsx", import.meta.url),
 );
 
 /** The filter ids the UI actually offers, read from the UI. */

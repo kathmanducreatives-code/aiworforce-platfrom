@@ -28,11 +28,11 @@ Deno.test("2 · Today's brief excludes fixtures from priorities and says so", ()
   const page = read("src/pages/Signals.tsx");
   assertStringIncludes(page, "signals.filter((s) => !isFixtureFeedSignal(s)).map((s) => ({");
   assertStringIncludes(page, "fixtureCount={signals.filter(isFixtureFeedSignal).length}");
-  assertStringIncludes(read("src/components/signals/workspace/TodaysSignalBrief.tsx"), "not market evidence, so not part of this brief");
+  assertStringIncludes(read("src/components/signals/radar/SignalFeedView.tsx"), "not market evidence, so not part of this brief");
 });
 
 Deno.test("3 · plan exclusions shown once, case-insensitively (display only)", () => {
-  assertStringIncludes(read("src/components/signals/workspace/MonitoringPlansPanel.tsx"), "const excluded = uniqueTerms(");
+  assertStringIncludes(read("src/components/signals/radar/PlanDetailPanel.tsx"), "const excluded = uniqueTerms(");
 });
 
 Deno.test("4 · run toast separates new events from merged duplicates", () => {

@@ -113,7 +113,7 @@ Deno.test("The composer addresses the panel's department agent and then names wh
   const src = await Deno.readTextFile(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
   assertStringIncludes(src, "else if (department) agentSlug = department;");
   assertStringIncludes(src, "agentSlug: repliedAs ?? agentSlug");
-  const lisa = await Deno.readTextFile(new URL("../../src/components/signals/workspace/LisaCopilot.tsx", import.meta.url));
+  const lisa = await Deno.readTextFile(new URL("../../src/components/signals/radar/LisaPanel.tsx", import.meta.url));
   assertStringIncludes(lisa, "department: 'lisa'");
 });
 
@@ -130,8 +130,8 @@ Deno.test("The Signals card shows the same five contributions and total the agen
 });
 Deno.test("After a successful Run once the signal list and plans refresh; the composer sends only an explicitly chosen agent", async () => {
   const page = await Deno.readTextFile(new URL("../../src/pages/Signals.tsx", import.meta.url));
-  assertStringIncludes(page, "onRunComplete={() => { void refreshFeed(); void monitoring.refresh(); }}");
-  const panel = await Deno.readTextFile(new URL("../../src/components/signals/workspace/MonitoringPlansPanel.tsx", import.meta.url));
+  assertStringIncludes(page, "onRunComplete: () => { void refreshFeed(); void monitoring.refresh(); },");
+  const panel = await Deno.readTextFile(new URL("../../src/components/signals/radar/useRadarOps.ts", import.meta.url));
   assertStringIncludes(panel, "onRunComplete?.();");
   const composer = await Deno.readTextFile(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
   // 2026-12-02: the composer's agent selector is another EXPLICIT choice; Auto ('auto') stays unset.

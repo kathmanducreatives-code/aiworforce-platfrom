@@ -40,7 +40,7 @@ Deno.test("icon-only controls and fields have accessible names", () => {
   const wf = read("src/pages/Workflows.tsx");
   for (const n of ["Search workflows", "Filter by department", "Sort workflows"]) assert(wf.includes(`aria-label="${n}"`), n);
   assert(read("src/components/leads/library/Toolbar.tsx").includes('aria-label="Search leads"'));
-  assert(read("src/components/signals/workspace/LisaCopilot.tsx").includes("aria-label={`Message ${agentName}"));
+  assert(read("src/components/signals/radar/LisaPanel.tsx").includes("aria-label={`Message ${agentName}"));
 });
 
 Deno.test("ids stay unique when a workflow card renders twice", () => {
@@ -63,6 +63,7 @@ Deno.test("phones: department pages keep everything on screen and nothing floats
   assert(shell.includes("max-sm:grid max-sm:grid-cols-2") && shell.includes("'sm:truncate'"), "metrics: 2×2 with full labels");
   const header = read("src/components/layout/department/DepartmentHeader.tsx");
   assert(header.includes("flex flex-wrap items-center gap-1.5 sm:flex-nowrap"), "header actions wrap instead of running off-screen");
-  assert(read("src/components/signals/workspace/TodaysSignalBrief.tsx").includes("min-w-0 flex-1 basis-[240px]"));
+  // Signals (Midnight Emerald): the brief stacks to one column on narrow screens instead of squeezing.
+  assert(read("src/components/signals/radar/radar.css").includes("@media (max-width: 900px) { .rd-brief { grid-template-columns: 1fr; } }"));
   assert(read("src/components/leads/library/MetricStrip.tsx").includes("max-sm:overflow-x-auto") , "lead stages scroll instead of shrinking to initials");
 });

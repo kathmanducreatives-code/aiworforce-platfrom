@@ -1,19 +1,21 @@
 /* AGENTORY AMBIENT LIGHT — the app's one background (components/layout/AmbientBackdrop.tsx).
- * Spatial Emerald × Titanium Glass (2026-12-18).
+ * Midnight Emerald (2026-12-19), refining Spatial Emerald × Titanium Glass (2026-12-18).
  *
- * An obsidian room lit by three sources and darkened at its edges:
- *   key        a broad, diffused emerald light, high and left of centre — the room is asymmetric
+ * A jet-black room with a graphite undertone, most of it dark, lit by three soft sources:
+ *   key        a localized, diffused emerald light, high and left of centre
  *   fill       a restrained teal, low on the far right
  *   reflection a cool silver light from the upper right (::before)
- *   falloff    a vignette, so the light fades into dark instead of ending (::after)
- * plus a barely visible static grain that keeps the large gradients from banding.
+ *   falloff    a vignette, so the light fades into black instead of ending (::after)
+ * plus two static, deterministic star layers (assets/ambient/stars-*.svg: tiny, sparse, mostly
+ * white and silver, a few muted emerald) and a barely visible grain that stops gradient banding.
  *
- * Performance: each light is one pre-softened radial gradient on its own layer, moved with transform
- * only — no blur filter, no repaint per frame. It looks finished with the motion paused.
+ * Performance: the stars are static images; each light is one pre-softened radial gradient on its
+ * own layer, moved with transform only — no blur filter, no canvas, no repaint per frame.
  */
 .ag-ambient {
   position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none;
-  background: radial-gradient(150% 110% at 40% 0%, #0b0e0f 0%, var(--ag-obsidian, #090a0c) 45%, #070809 100%);
+  /* jet black #050607 → obsidian #090b0d, a graphite (#111317) lift only near the top */
+  background: radial-gradient(140% 100% at 42% -10%, #0e1113 0%, #090b0d 38%, #050607 78%);
   /* page intensity: one room, brighter or calmer — never a different theme */
   --ag-amb-a: 0.55;
   --ag-amb-b: 0.45;
@@ -23,6 +25,18 @@
 .ag-ambient[data-variant='dashboard'] { --ag-amb-a: 1; --ag-amb-b: 1; --ag-amb-r: 1; }
 .ag-ambient[data-variant='leads'],
 .ag-ambient[data-variant='signals'] { --ag-amb-a: 0.72; --ag-amb-b: 0.65; --ag-amb-r: 0.85; }
+
+/* Stars: two static tiles of coprime sizes, so the pattern never visibly repeats. Low opacity, no
+   twinkle; dimmer where the light falls, so they read as texture, never as a space scene. */
+.ag-ambient__stars {
+  position: absolute; inset: 0;
+  background-image: url("../assets/ambient/stars-near.svg"), url("../assets/ambient/stars-far.svg");
+  background-size: 1471px 1031px, 887px 613px;
+  background-position: 0 0, 311px 197px;
+  opacity: var(--ag-amb-stars, 0.85);
+  -webkit-mask-image: radial-gradient(70% 60% at 38% 12%, rgb(0 0 0 / 0.45), #000 70%);
+  mask-image: radial-gradient(70% 60% at 38% 12%, rgb(0 0 0 / 0.45), #000 70%);
+}
 
 .ag-ambient__grain {
   position: absolute; inset: 0; opacity: 0.05; mix-blend-mode: overlay;
@@ -39,27 +53,27 @@
 }
 /* key: broad emerald, flat at its centre (no hotspot), high and left of centre */
 .ag-ambient__pool--a {
-  width: 2200px; height: 1350px; top: -600px; left: 38%; margin-left: -1100px;
-  background: radial-gradient(closest-side, rgb(24 128 100 / 0.27), rgb(20 112 88 / 0.22) 22%, rgb(16 86 70 / 0.12) 48%, rgb(12 62 52 / 0.045) 72%, transparent);
+  width: 1500px; height: 950px; top: -470px; left: 36%; margin-left: -750px;
+  background: radial-gradient(closest-side, rgb(26 138 108 / 0.30), rgb(20 112 88 / 0.19) 26%, rgb(14 80 66 / 0.08) 52%, rgb(10 56 46 / 0.025) 76%, transparent);
   opacity: var(--ag-amb-a);
 }
 /* fill: teal, low on the far right */
 .ag-ambient__pool--b {
-  width: 1500px; height: 1000px; bottom: -600px; right: -460px;
-  background: radial-gradient(closest-side, rgb(30 116 126 / 0.24), rgb(20 80 88 / 0.10) 50%, transparent);
+  width: 1100px; height: 760px; bottom: -480px; right: -340px;
+  background: radial-gradient(closest-side, rgb(30 116 126 / 0.20), rgb(20 80 88 / 0.07) 50%, transparent);
   opacity: var(--ag-amb-b);
 }
 /* reflection: cool silver from the upper right */
 .ag-ambient::before {
-  content: ''; position: absolute; width: 1400px; height: 900px; top: -460px; right: -300px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(190 205 220 / 0.11), rgb(150 165 180 / 0.045) 50%, transparent);
+  content: ''; position: absolute; width: 1200px; height: 760px; top: -420px; right: -260px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(190 205 220 / 0.085), rgb(150 165 180 / 0.03) 50%, transparent);
   opacity: var(--ag-amb-r);
   will-change: transform; transition: opacity 600ms ease;
 }
 /* falloff: the edges of the room go darker */
 .ag-ambient::after {
   content: ''; position: absolute; inset: 0;
-  background: radial-gradient(130% 100% at 42% 8%, transparent 48%, rgb(2 3 4 / 0.55));
+  background: radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(2 3 4 / 0.62));
 }
 
 /* Very slow and continuous: 68s, 84s and 90s loops that never line up. Mounted once in the shell,
@@ -89,5 +103,5 @@ body:has(.ag-ambient) .ag-legacy-bg { display: none; }
 
 /* light theme: no lit room, a plain neutral page */
 [data-theme='light'] .ag-ambient { background: #f6f7f8; }
-[data-theme='light'] .ag-ambient__pool, [data-theme='light'] .ag-ambient__grain,
+[data-theme='light'] .ag-ambient__pool, [data-theme='light'] .ag-ambient__grain, [data-theme='light'] .ag-ambient__stars,
 [data-theme='light'] .ag-ambient::before, [data-theme='light'] .ag-ambient::after { display: none; }
