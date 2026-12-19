@@ -36,7 +36,7 @@ const USER_BUBBLE =
 /** An agent's ordinary answer sits on the canvas (no box); identity lives in the header. */
 const AGENT_TEXT = 'chat-message-bubble ag-prose';
 /** Agent content is indented under the name on wider screens; full width on phones. */
-const AGENT_INDENT = 'pl-0 sm:pl-10';
+const AGENT_INDENT = 'ag-agent-body pl-0 sm:pl-10';
 
 function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -183,7 +183,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
 
   return (
     <div className="relative flex-1 min-h-0 flex flex-col">
-    <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto" data-testid="chat-scroll">
+    <div ref={scrollRef} onScroll={onScroll} className="ag-chat-scroll flex-1 overflow-y-auto" data-testid="chat-scroll">
     <div className="ag-thread px-4 sm:px-6 pt-8 pb-10" role="log" aria-label="Conversation" aria-live="polite">
       {messages.map((m) => {
         if (m.role === 'user') {
@@ -289,13 +289,13 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                   </div>
                 )}
                 {uiActions && uiActions.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-2 max-w-[640px]">
+                  <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Suggested next steps">
                     {uiActions.map((a, i) => (
                       <button
                         key={i}
                         type="button"
                         onClick={() => dispatchChatAction({ text: a.message, conversation_id: m.conversation_id, action_source: 'ui_actions_button' })}
-                        className="inline-flex items-center rounded-full border border-white/[0.09] bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/[0.16] px-3.5 py-1.5 text-[13.5px] font-medium text-[var(--ag-fg)] transition-colors"
+                        className="ag-followup"
                       >
                         {a.label}
                       </button>
@@ -305,7 +305,8 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 {isClarification && !leadForm && !leadSelector && (
                   <div className="mt-2">
                     <ClarificationCard
-                      question={m.content}
+                      // The question is the message itself, shown just above — the card carries the choices.
+                      question=""
                       peopleAction={peopleAction}
                       companiesAction={companiesAction}
                       agencyAction={agencyAction}
@@ -314,6 +315,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                   </div>
                 )}
                 {planMeta && (
+                  <div className="ag-wide">
                   <ExecutionPlanCard
                     planId={planMeta.plan_id}
                     meta={{
@@ -323,6 +325,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                       connector_limitations: planMeta.connector_limitations,
                     }}
                   />
+                  </div>
                 )}
                 {meta && meta.kind === 'run_checkpoint' && meta.task_id && meta.plan_id
                   && meta.continuation_owner !== 'v2_queue' && (
@@ -339,12 +342,12 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 {meta && meta.credits_required === true && <BetaAccessCard />}
                 {/* "@ATLAS verify the companies from my previous discovery": the plan card, never a new search. */}
                 {meta && meta.type === 'lead_verification' && (meta.lead_verification as LeadVerificationMeta | undefined)?.selection && (
-                  <VerifyLeadsPanel selection={(meta.lead_verification as Required<LeadVerificationMeta>).selection} title="Verify the companies from your previous discovery" />
+                  <div className="ag-wide"><VerifyLeadsPanel selection={(meta.lead_verification as Required<LeadVerificationMeta>).selection} title="Verify the companies from your previous discovery" /></div>
                 )}
                 {/* One request, several agents: the mission with its dependencies, approvals and blockers. */}
                 {meta && meta.type === 'workforce_mission' && isWorkforceMission(meta.workforce_mission) && (
-                  <WorkforceMissionCard mission={meta.workforce_mission}
-                    onResume={() => window.dispatchEvent(new CustomEvent('chat:send', { detail: 'Resume the previous incomplete mission.' }))} />
+                  <div className="ag-wide"><WorkforceMissionCard mission={meta.workforce_mission}
+                    onResume={() => window.dispatchEvent(new CustomEvent('chat:send', { detail: 'Resume the previous incomplete mission.' }))} /></div>
                 )}
                 {meta && meta.type === 'workflow_confirmation' && meta.workflow_confirmation && (
                   <div className="mt-2">

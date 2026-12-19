@@ -25,6 +25,8 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { takeHandoffOrigin } from '@/lib/chat/composerDraft';
 
 const NARROW_SPLIT_THRESHOLD = 1000;
+/** Below this width an open side panel folds the docked history (concept C). */
+const HISTORY_FOLD_WIDTH = 1440;
 
 export default function ChatWorkspace() {
   const { mode, view, close, setView, pending, workbenchOpen, workbenchClosing, historyOpen, openHistory, closeHistory, toggleHistory, setHistoryDocked, closeWorkbench } = useChatWorkspace();
@@ -55,6 +57,18 @@ export default function ChatWorkspace() {
   const isTabbed = wbVisible && !isMobile && viewportW < NARROW_SPLIT_THRESHOLD;
   const [tabbedView, setTabbedView] = useState<'chat' | 'workbench'>('workbench');
   useEffect(() => { if (isTabbed) setTabbedView('workbench'); }, [isTabbed, workbenchOpen]);
+  // Concept C: on a laptop (< 1440px) an open side panel folds the docked history away so the conversation
+  // keeps its reading width. The history's open state is untouched — closing the panel brings it back —
+  // and asking for the history while it is folded shows it anyway.
+  const [historyOverride, setHistoryOverride] = useState(false);
+  useEffect(() => { if (!wbVisible) setHistoryOverride(false); }, [wbVisible]);
+  const historyFolded = docked && wbVisible && viewportW < HISTORY_FOLD_WIDTH && !historyOverride;
+  const showDockedHistory = docked && historyOpen && !historyFolded;
+  const onHistoryButton = () => {
+    if (!docked) { openHistory(); return; }
+    if (historyFolded) { setHistoryOverride(true); if (!historyOpen) openHistory(); return; }
+    toggleHistory();
+  };
 
   // Open history once when workspace first opens, and on desktop only.
   const openedOnceRef = useRef(false);
@@ -145,10 +159,10 @@ export default function ChatWorkspace() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
-                      onClick={docked ? toggleHistory : openHistory}
+                      onClick={onHistoryButton}
                       className="ag-icon-btn"
-                      aria-label={docked && historyOpen ? 'Hide conversations' : 'Show conversations'}
-                      aria-expanded={historyOpen}
+                      aria-label={showDockedHistory ? 'Hide conversations' : 'Show conversations'}
+                      aria-expanded={docked ? showDockedHistory : historyOpen}
                       aria-controls="ag-chat-history"
                     >
                       <PanelLeft className="h-4 w-4" />
@@ -186,7 +200,7 @@ export default function ChatWorkspace() {
             <div className="flex-1 flex min-h-0 overflow-hidden">
             {/* Desktop: conversations as a collapsible column that shares the layout, never a dimmed overlay. */}
             <AnimatePresence initial={false}>
-              {docked && historyOpen && (
+              {showDockedHistory && (
                 <motion.aside
                   key="history"
                   id="ag-chat-history"
@@ -220,24 +234,20 @@ export default function ChatWorkspace() {
               />
             ) : isTabbed ? (
               <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <div className="flex items-center gap-1 px-3 h-9 border-b border-white/[0.06] bg-[#0a0d12]/60 shrink-0">
+                <div className="ag-chat-tabs" role="tablist" aria-label="Chat or Workbench">
                   <button
+                    type="button" role="tab" aria-selected={tabbedView === 'chat'}
                     onClick={() => setTabbedView('chat')}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 text-[12px] px-3 h-7 rounded-md transition-colors',
-                      tabbedView === 'chat' ? 'bg-white/[0.04] text-emerald-200 border border-white/10' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
-                    )}
+                    className="ag-chat-tab"
                   >
-                    <MessageSquare className="h-3.5 w-3.5" /> Chat
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden /> Chat
                   </button>
                   <button
+                    type="button" role="tab" aria-selected={tabbedView === 'workbench'}
                     onClick={() => setTabbedView('workbench')}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 text-[12px] px-3 h-7 rounded-md transition-colors',
-                      tabbedView === 'workbench' ? 'bg-white/[0.04] text-emerald-200 border border-white/10' : 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)]',
-                    )}
+                    className="ag-chat-tab"
                   >
-                    <FlaskConical className="h-3.5 w-3.5" /> Workbench
+                    <FlaskConical className="h-3.5 w-3.5" aria-hidden /> Workbench
                   </button>
                 </div>
                 <div className="flex-1 min-h-0 overflow-hidden relative">
@@ -327,12 +337,13 @@ function WorkbenchToggleButton() {
           onClick={onClick}
           disabled={disabled}
           className={cn(
-            'h-7 px-2 inline-flex items-center gap-1.5 rounded text-[12px] transition-colors',
+            'h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-[13px] transition-colors',
             workbenchOpen
-              ? 'bg-white/[0.04] text-emerald-200 border border-white/10'
-              : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5',
+              ? 'bg-white/[0.06] text-[var(--ag-fg)] shadow-[inset_0_0_0_1px_var(--ag-hairline-strong)]'
+              : 'text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)] hover:bg-white/[0.04]',
             disabled ? 'opacity-40 cursor-not-allowed' : '',
           )}
+          aria-pressed={workbenchOpen}
           aria-label={workbenchOpen ? 'Hide Workbench' : 'Open Workbench'}
         >
           <FlaskConical className="h-3.5 w-3.5" />
@@ -376,7 +387,7 @@ function ChatPane({
   return (
     <>
       {isMobile && <MobileNav />}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <div className="ag-chat-thread-pane flex-1 flex flex-col min-h-0 overflow-hidden">
         <ChatErrorBoundary>
           {view.kind === 'empty' && <EmptyState />}
           {view.kind === 'conversation' && <ConversationView planId={view.planId} />}

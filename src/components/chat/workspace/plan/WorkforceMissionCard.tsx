@@ -3,8 +3,15 @@
 // and the evidence it carries. Every figure is the server's derivation from each agent's own records.
 // Nothing here approves or runs anything: approvals stay in each agent's own card or page.
 // "Resume" sends the resume control, which re-derives the state (completed steps are not repeated).
-import AgentBadge from './AgentBadge';
-import PlanStatusPill from './PlanStatusPill';
+//
+// Intelligence Chat UI-2: drawn with the approved MissionView — steps are grouped into stages by their
+// HARD dependencies, so steps that can run in parallel sit side by side; soft dependencies read
+// "uses step N when available"; optional steps are dashed. Same contract, same fields, nothing derived
+// that the server did not send.
+import '@/components/intelligence/intelligence.css';
+import { MissionView } from '@/components/intelligence/plans';
+import { Status, type Tone } from '@/components/intelligence/primitives';
+import type { MissionTask } from '@/components/intelligence/contract';
 
 interface Task {
   id: string; agent: string; capability: string; title: string; depends_on: string[]; soft_depends_on: string[];
@@ -18,63 +25,71 @@ export interface WorkforceMissionView {
   understood: Array<{ id: string; objective: string; entity: string; events: string[] }>;
 }
 
-const SLUG: Record<string, string> = { orion: 'pilot', lisa: 'lisa', atlas: 'atlas', lyra: 'lyra' };
-const money = (n: number | null) => (n === null ? '—' : `$${n.toFixed(n < 0.1 ? 3 : 2)}`);
-const PILL: Record<string, string> = { completed: 'complete', ready: 'planning', waiting: 'planning', planned: 'planning', cancelled: 'stale' };
+const MISSION_STATE: Record<string, { label: string; tone: Tone }> = {
+  completed: { label: 'Completed', tone: 'positive' },
+  executing: { label: 'Running', tone: 'info' },
+  running: { label: 'Running', tone: 'info' },
+  awaiting_approval: { label: 'Needs approval', tone: 'attention' },
+  blocked: { label: 'Blocked', tone: 'attention' },
+  failed: { label: 'Failed', tone: 'negative' },
+  cancelled: { label: 'Cancelled', tone: 'muted' },
+};
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export function isWorkforceMission(v: unknown): v is WorkforceMissionView {
   const m = v as WorkforceMissionView | null;
   return !!m && typeof m.mission_id === 'string' && Array.isArray(m.tasks) && Array.isArray(m.understood);
 }
 
+/** The server's task, as the MissionView reads it. A pure re-labelling: no value is computed or guessed. */
+export function toMissionTasks(mission: WorkforceMissionView): MissionTask[] {
+  return mission.tasks.map((t) => {
+    const notes: string[] = [];
+    if (t.handoff.signal_ids.length > 0 || t.handoff.account_ids.length > 0) {
+      const parts = [
+        t.handoff.signal_ids.length ? plural(t.handoff.signal_ids.length, 'signal') : null,
+        t.handoff.account_ids.length ? plural(t.handoff.account_ids.length, 'account') : null,
+      ].filter(Boolean);
+      const levels = [...new Set(t.handoff.authority.map((a) => a.level.replace(/_/g, ' ')))];
+      notes.push(`Carries ${parts.join(', ')}${levels.length ? ` · evidence: ${levels.join(', ')}` : ''}`);
+    }
+    if (t.spend.note) notes.push(t.spend.note);
+    return {
+      id: t.id,
+      agent: t.agent as MissionTask['agent'],
+      title: t.title,
+      depends_on: t.depends_on,
+      soft_depends_on: t.soft_depends_on,
+      optional: t.optional,
+      status: t.status as MissionTask['status'],
+      next: t.next,
+      blocker: t.blocker,
+      approval: t.handoff.approval === 'required' ? 'required' : t.handoff.approval === 'granted' ? 'granted' : 'none',
+      spend: { estimated_usd: t.spend.estimated_usd, actual_usd: t.spend.actual_usd },
+      result: null,
+      notes,
+    };
+  });
+}
+
 export default function WorkforceMissionCard({ mission, onResume }: { mission: WorkforceMissionView; onResume?: () => void }) {
-  const est = mission.tasks.reduce((s, t) => s + (t.spend.estimated_usd ?? 0), 0);
-  const act = mission.tasks.reduce((s, t) => s + (t.spend.actual_usd ?? 0), 0);
-  const step = (id: string) => mission.tasks.findIndex((t) => t.id === id) + 1;
+  const state = MISSION_STATE[mission.status] ?? { label: mission.status.replace(/_/g, ' '), tone: 'neutral' as Tone };
+  const understood = mission.understood
+    .map((p) => `${p.objective} ${p.entity}${p.events.length ? ` (${p.events.join(', ')})` : ''}`)
+    .join(' → ');
   return (
-    <div className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 text-xs" data-testid="workforce-mission">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-foreground">Mission</span>
-        <PlanStatusPill status={mission.status === 'completed' ? 'complete' : mission.status} />
+    <div className="ix-scope mt-4" data-testid="workforce-mission">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-[13px] text-[var(--ag-fg-3)]">
+          Mission{understood && <> · <span className="text-[var(--ag-fg-2)]">Understood: {understood}</span></>}
+        </p>
+        <Status tone={state.tone}>{state.label}</Status>
       </div>
-      <p className="mt-1 text-muted-foreground">
-        Understood: {mission.understood.map((p) => `${p.objective} ${p.entity}${p.events.length ? ` (${p.events.join(', ')})` : ''}`).join(' → ')}
-      </p>
-      <ol className="mt-2 space-y-1.5">
-        {mission.tasks.map((t, i) => (
-          <li key={t.id} className="rounded-md bg-white/[0.02] px-2 py-1.5" data-testid={`mission-task-${t.id}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-muted-foreground">{i + 1}.</span>
-              <AgentBadge slug={SLUG[t.agent] ?? t.agent} />
-              <span className="font-medium">{t.title}{t.optional ? ' (optional)' : ''}</span>
-              <PlanStatusPill status={PILL[t.status] ?? t.status} />
-              {t.handoff.approval === 'required' && <span className="text-amber-200/80">approval required</span>}
-              {t.handoff.approval === 'granted' && <span className="text-emerald-300/80">approved</span>}
-            </div>
-            <p className="mt-0.5 text-muted-foreground">
-              {t.next}
-              {t.depends_on.length > 0 && ` · after step ${t.depends_on.map(step).join(', ')}`}
-              {t.soft_depends_on.length > 0 && ` · uses step ${t.soft_depends_on.map(step).join(', ')} when available`}
-            </p>
-            {t.blocker && <p className="text-amber-200/90" role="alert">Blocked: {t.blocker}</p>}
-            {(t.handoff.signal_ids.length > 0 || t.handoff.account_ids.length > 0) && (
-              <p className="text-muted-foreground">
-                Carries {t.handoff.signal_ids.length} signal{t.handoff.signal_ids.length === 1 ? '' : 's'}
-                {t.handoff.account_ids.length ? `, ${t.handoff.account_ids.length} account${t.handoff.account_ids.length === 1 ? '' : 's'}` : ''}
-                {t.handoff.authority.length ? ` · evidence: ${[...new Set(t.handoff.authority.map((a) => a.level.replace(/_/g, ' ')))].join(', ')}` : ''}
-              </p>
-            )}
-            {(t.spend.estimated_usd !== null || t.spend.actual_usd !== null) && (
-              <p className="text-muted-foreground">Spend: estimated {money(t.spend.estimated_usd)} · actual {money(t.spend.actual_usd)}{t.spend.note ? ` · ${t.spend.note}` : ''}</p>
-            )}
-          </li>
-        ))}
-      </ol>
-      {mission.unknowns.length > 0 && <p className="mt-2 text-muted-foreground">Unknown so far: {mission.unknowns.join(' ')}</p>}
-      <p className="mt-2 text-muted-foreground">Estimated {money(est)} · actual {money(act)}. Each paid step waits for its own approval; nothing is published.</p>
-      {mission.result && <p className="mt-1">{mission.result}</p>}
+      <MissionView title="Steps" tasks={toMissionTasks(mission)} unknowns={mission.unknowns} />
+      <p className="mt-3 text-[12.5px] text-[var(--ag-fg-3)]">Each paid step waits for its own approval; nothing is published.</p>
+      {mission.result && <p className="mt-2 text-[14px] leading-[1.6] text-[var(--ag-fg)]">{mission.result}</p>}
       {onResume && mission.status !== 'completed' && mission.status !== 'cancelled' && (
-        <button className="mt-2 underline" onClick={onResume} data-testid="mission-resume">Resume the mission</button>
+        <button type="button" className="ix-btn ix-btn--quiet mt-3" onClick={onResume} data-testid="mission-resume">Resume the mission</button>
       )}
     </div>
   );

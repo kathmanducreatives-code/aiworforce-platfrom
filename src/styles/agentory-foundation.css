@@ -124,11 +124,26 @@
 
 /* ── WORKFORCE CHAT shell: obsidian with a faint, static emerald light at the top ── */
 .ag-chat-shell {
+  /* The chat is a full-screen overlay, so the app's AmbientBackdrop sits UNDER it and cannot show
+     through. The shell paints the same room light — the same key, fill and reflection at the 'app'
+     (calm) intensity of agentory-ambient.css — still, so there is one light and no second animated
+     layer, never a separate chat background. (Intelligence Chat UI-2.) */
   background:
-    radial-gradient(ellipse 55% 30% at 50% -8%, rgb(58 198 160 / 0.045), transparent 70%),
-    var(--ag-obsidian);
+    radial-gradient(130% 100% at 42% 8%, transparent 48%, rgb(2 3 4 / 0.55)),
+    radial-gradient(1100px 675px at 38% 75px, rgb(24 128 100 / 0.15), rgb(20 112 88 / 0.12) 22%, rgb(16 86 70 / 0.066) 48%, rgb(12 62 52 / 0.025) 72%, transparent),
+    radial-gradient(750px 500px at calc(100% - 290px) calc(100% + 100px), rgb(30 116 126 / 0.108), rgb(20 80 88 / 0.045) 50%, transparent),
+    radial-gradient(700px 450px at calc(100% - 400px) -10px, rgb(190 205 220 / 0.077), rgb(150 165 180 / 0.03) 50%, transparent),
+    radial-gradient(150% 110% at 40% 0%, #0b0e0f 0%, var(--ag-obsidian, #090a0c) 45%, #070809 100%);
   will-change: transform, opacity;
 }
+/* Reading veil: the light stays, but quieter behind the conversation column. */
+.ag-chat-thread-pane { position: relative; isolation: isolate; }
+.ag-chat-thread-pane::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 58% 72% at 50% 46%, rgb(9 10 12 / 0.5), rgb(9 10 12 / 0.18) 70%, transparent);
+}
+[data-theme='light'] .ag-chat-shell { background: var(--ag-obsidian); }
+[data-theme='light'] .ag-chat-thread-pane::before { display: none; }
 .ag-chat-header {
   display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-3);
   height: 52px; padding: 0 var(--ag-space-3); flex-shrink: 0;

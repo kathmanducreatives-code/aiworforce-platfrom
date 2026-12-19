@@ -101,7 +101,7 @@ function Brief({ option, onBack, conversationId }: { option: LeadSourceOption; o
 
   if (sent) {
     return (
-      <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
+      <div className="ag-card p-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
         Brief sent to Atlas ({option.title}) — results will save to the Signal Feed. Nothing will be sent.
       </div>
     );
@@ -110,14 +110,14 @@ function Brief({ option, onBack, conversationId }: { option: LeadSourceOption; o
   const paneW = useChatPaneWidth();
   const twoCol = paneW >= 520;
   return (
-    <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 w-full min-w-0">
-      <button onClick={onBack} className="flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] hover:text-emerald-300 mb-2">
+    <div className="ag-card p-4 sm:p-5 w-full min-w-0">
+      <button onClick={onBack} className="flex items-center gap-1 text-[12px] text-[var(--ag-fg-3)] hover:text-tone-pos mb-2">
         <ArrowLeft className="h-3 w-3" /> Back to sources
       </button>
       <div className="text-[13px] font-semibold text-[var(--ag-fg)] mb-0.5 break-words">Lead Search Brief · {option.title}</div>
       <p className="text-[12px] text-[var(--ag-fg-3)] mb-3 break-words">{option.description}</p>
       {!option.available && option.fallback_note && (
-        <p className="text-[11px] text-amber-300/80 mb-3 break-words">{option.fallback_note}</p>
+        <p className="text-[12px] text-tone-attn/80 mb-3 break-words">{option.fallback_note}</p>
       )}
       <div className="grid gap-3" style={{ gridTemplateColumns: twoCol ? 'repeat(2, minmax(0,1fr))' : '1fr' }}>
         {option.fields.map((f) => (
@@ -142,8 +142,8 @@ function Brief({ option, onBack, conversationId }: { option: LeadSourceOption; o
           <Sparkles className="h-3.5 w-3.5" /> Use recommended
         </Button>
       </div>
-      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[var(--ag-fg-3)]">
-        <ShieldCheck className="h-3 w-3 text-emerald-400/70" /> Nothing will be sent.
+      <div className="flex items-center gap-1.5 mt-2 text-[12px] text-[var(--ag-fg-3)]">
+        <ShieldCheck className="h-3 w-3 text-tone-pos/70" /> Nothing will be sent.
       </div>
     </div>
   );
@@ -160,16 +160,16 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
   const paneW = useChatPaneWidth();
   const twoCol = paneW >= 520;
   return (
-    <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-transparent backdrop-blur-xl p-5 w-full min-w-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+    <div className="ag-card p-4 sm:p-5 w-full min-w-0">
       <div className="flex items-center gap-2.5 mb-1.5 min-w-0">
         <span className="h-7 w-7 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
-          <Target className="h-4 w-4 text-emerald-300" />
+          <Target className="h-4 w-4 text-tone-pos" />
         </span>
         <div className="text-[15.5px] font-semibold text-[var(--ag-fg)] truncate">{payload.title}</div>
       </div>
       <p className="text-[13.5px] text-[var(--ag-fg-2)] leading-relaxed mb-4 break-words">{payload.subtitle}</p>
       {payload.brain_missing && (
-        <p className="text-[12.5px] text-amber-300/85 mb-3 break-words">Completing your Company Brain lets Atlas prefill these and rank results to your ICP.</p>
+        <p className="text-[12.5px] text-tone-attn/85 mb-3 break-words">Completing your Company Brain lets Atlas prefill these and rank results to your ICP.</p>
       )}
       <div className="grid gap-2.5" style={{ gridTemplateColumns: twoCol ? 'repeat(2, minmax(0,1fr))' : '1fr' }}>
         {payload.sources.map((s) => {
@@ -184,14 +184,14 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
                 suggested ? 'border-white/10 bg-white/[0.04] ' : 'border-white/[0.08] bg-white/[0.025] hover:bg-white/[0.07] hover:border-white/20'
               }`}
             >
-              <span className="h-8 w-8 rounded-lg bg-white/[0.04] text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
+              <span className="h-8 w-8 rounded-lg bg-white/[0.04] text-tone-pos flex items-center justify-center shrink-0 mt-0.5">
                 <Icon className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-[14.5px] font-semibold text-[var(--ag-fg)] flex items-center gap-1.5 flex-wrap">
                   {s.title}
-                  {suggested && <span className="text-[10px] uppercase tracking-wide text-[var(--ag-fg)] border border-white/10 rounded px-1.5 py-0.5">suggested</span>}
-                  {!s.available && <span className="text-[10px] uppercase tracking-wide text-amber-300/90 border border-amber-500/35 rounded px-1.5 py-0.5">fallback</span>}
+                  {suggested && <span className="text-[12px] text-[var(--ag-fg)] border border-white/10 rounded px-1.5 py-0.5">suggested</span>}
+                  {!s.available && <span className="text-[12px] text-tone-attn/90 border border-tone-attn/35 rounded px-1.5 py-0.5">fallback</span>}
                 </div>
                 <div className="text-[12.5px] text-[var(--ag-fg-2)] mt-1 leading-relaxed">{s.description}</div>
               </div>
@@ -200,7 +200,7 @@ export default function LeadSourceCard({ payload, conversationId }: { payload: L
         })}
       </div>
       <div className="flex items-center gap-1.5 mt-4 text-[12.5px] text-[var(--ag-fg-2)]">
-        <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/80" /> {payload.safety_note}
+        <ShieldCheck className="h-3.5 w-3.5 text-tone-pos/80" /> {payload.safety_note}
       </div>
     </div>
   );

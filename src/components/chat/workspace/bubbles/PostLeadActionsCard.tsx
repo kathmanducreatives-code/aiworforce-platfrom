@@ -69,7 +69,7 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
 
   if (done) {
     return (
-      <div className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-emerald-300/90">
+      <div className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-tone-pos/90">
         <ShieldCheck className="h-3 w-3" /> {done}
       </div>
     );
@@ -100,12 +100,12 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
         >
           <span>{SHORT_LABEL[o.action] ?? o.label}</span>
           {o.credits > 0 && (
-            <span className="text-[10.5px] text-emerald-300/80 font-mono">~{o.credits}c</span>
+            <span className="text-[12px] text-tone-pos/80 font-mono">~{o.credits}c</span>
           )}
         </button>
       ))}
-      <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] ml-1">
-        <ShieldCheck className="h-3 w-3 text-emerald-400/60" /> draft-only
+      <span className="inline-flex items-center gap-1 text-[12px] text-[var(--ag-fg-3)] ml-1">
+        <ShieldCheck className="h-3 w-3 text-tone-pos/60" /> draft-only
       </span>
     </div>
   );

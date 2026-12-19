@@ -27,9 +27,9 @@ export default function UserBubble({ text, ts }: Props) {
           </TooltipTrigger>
           <TooltipContent side="top" align="end">{new Date(ts).toLocaleString()}</TooltipContent>
         </Tooltip>
-        <div className="text-[10px] text-text-tertiary text-right mt-1">{rel}</div>
+        <div className="text-[12px] text-text-tertiary text-right mt-1">{rel}</div>
       </div>
-      <div className="h-7 w-7 shrink-0 rounded-full bg-primary/15 border border-primary/40 flex items-center justify-center text-[11px] font-medium text-primary">
+      <div className="h-7 w-7 shrink-0 rounded-full bg-primary/15 border border-primary/40 flex items-center justify-center text-[12px] font-medium text-primary">
         {initial}
       </div>
     </div>

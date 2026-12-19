@@ -61,6 +61,22 @@ export const PROGRESS_COPY: Record<WorkflowStageKey, string[]> = {
   ],
 };
 
+/**
+ * One stable line per stage (Intelligence Chat UI-2). The live progress line shows only the stage the
+ * work is actually in — never a rotating sub-step ("…is rejecting weak matches") that the backend has not
+ * reported. The rotating PROGRESS_COPY is kept for callers that still need it.
+ */
+export const STAGE_LINE: Record<WorkflowStageKey, string> = {
+  general: 'Working on this step',
+  lead_sourcing: 'Sourcing companies',
+  decision_makers: 'Finding decision-makers',
+  enrichment: 'Enriching company records',
+  outreach: 'Preparing draft-only outreach',
+  content: 'Writing the draft',
+  long_running: 'Still working',
+};
+export const LONG_RUNNING_NOTE = 'This can take a little longer when external tools are involved.';
+
 /** Infer the workflow stage from a task description and/or agent slug. */
 export function inferStage(input: {
   agentSlug?: string | null;

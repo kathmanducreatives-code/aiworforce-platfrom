@@ -26,10 +26,10 @@ function fmt(ts: string) {
 }
 
 function dotForType(t: string): string {
-  if (t === 'task_completed' || t === 'plan_complete' || t === 'approved') return 'bg-emerald-400';
-  if (t === 'task_started' || t === 'agent_started') return 'bg-sky-400';
-  if (t === 'tool_failed' || t === 'rejected') return 'bg-rose-400';
-  if (t === 'awaiting_approval' || t === 'approval_created') return 'bg-amber-400';
+  if (t === 'task_completed' || t === 'plan_complete' || t === 'approved') return 'bg-tone-pos';
+  if (t === 'task_started' || t === 'agent_started') return 'bg-tone-info';
+  if (t === 'tool_failed' || t === 'rejected') return 'bg-tone-neg';
+  if (t === 'awaiting_approval' || t === 'approval_created') return 'bg-tone-attn';
   if (t === 'handoff') return 'bg-violet-400';
   return 'bg-[var(--ag-fg-4)]';
 }
@@ -48,11 +48,11 @@ export default function ActivityMiniFeed({ events }: { events: DBActivity[] }) {
   return (
     <div className="mt-4 pt-3 border-t border-white/[0.06]">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[11px] uppercase tracking-[0.14em] text-[var(--ag-fg-3)] font-semibold">Recent activity</div>
+        <div className="text-[12px] tracking-[0.14em] text-[var(--ag-fg-3)] font-semibold">Recent activity</div>
         <button
           type="button"
           onClick={() => setShowRaw((v) => !v)}
-          className="text-[10.5px] uppercase tracking-wider text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)] transition-colors"
+          className="text-[12px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)] transition-colors"
         >
           {showRaw ? 'hide debug' : 'raw'}
         </button>
@@ -62,7 +62,7 @@ export default function ActivityMiniFeed({ events }: { events: DBActivity[] }) {
           <li key={ev.id} className="flex items-center gap-2.5 text-[14px] text-[var(--ag-fg-body)]">
             <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotForType(ev.event_type as string)}`} />
             <span className="flex-1 min-w-0 truncate leading-snug">{ev.title}</span>
-            <span className="text-[11.5px] text-[var(--ag-fg-3)] shrink-0">{fmt(ev.created_at)}</span>
+            <span className="text-[12px] text-[var(--ag-fg-3)] shrink-0">{fmt(ev.created_at)}</span>
           </li>
         ))}
         {filtered.length === 0 && (

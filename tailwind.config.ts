@@ -26,6 +26,10 @@ export default {
 					50: '#effaf6', 100: '#d7f3ea', 200: '#b0e6d5', 300: '#86d8bf', 400: '#5fd3b0',
 					500: '#3ac6a0', 600: '#36a586', 700: '#2b836b', 800: '#246856', 900: '#1d5246', 950: '#0f2e27',
 				},
+				/* — Semantic status tones (Intelligence Chat UI-2): the six Status tones as utilities, so cards
+				   say positive / attention / negative / info instead of picking a Tailwind hue. Same values as
+				   --ag-positive / --ag-attention / --ag-negative / --ag-info in agentory-foundation.css. — */
+				tone: { pos: '#3ac6a0', attn: '#d9a95b', neg: '#d9786e', info: '#7c9fd9' },
 				/* — Deep Space layers — */
 				'space-0': '#000000',
 				'space-1': '#050505',

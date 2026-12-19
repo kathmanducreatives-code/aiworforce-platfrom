@@ -70,7 +70,20 @@
 .ag-chat code, .ag-chat .font-mono, .ag-chat kbd { font-family: var(--ag-mono); }
 
 /* ── Conversation canvas ─────────────────────────────────────────────── */
-.ag-thread { max-width: 840px; margin: 0 auto; width: 100%; }
+/* Intelligence Chat (UI-2, concept C): prose reads at 720px (~75 characters); structured results —
+   missions, plans, tables — break out into a 960px lane centred on the same axis. The scroller is the
+   size container, so the lane never exceeds the visible width. */
+.ag-thread { max-width: 720px; margin: 0 auto; width: 100%; }
+.ag-chat-scroll { container-type: inline-size; }
+.ag-wide {
+  --ag-wide: min(960px, 100cqw - 2rem);
+  width: var(--ag-wide); max-width: none;
+  /* centred on the thread, not on the indented agent column (--ag-indent) */
+  margin-left: calc((100% + var(--ag-indent, 0px) - var(--ag-wide)) / 2 - var(--ag-indent, 0px));
+}
+.ag-agent-body { --ag-indent: 0px; }
+@media (min-width: 640px) { .ag-agent-body { --ag-indent: 2.5rem; } }
+@media (max-width: 639px) { .ag-wide { --ag-wide: 100%; } }
 
 /* Long-form answer typography: 15px / 1.65, calm paragraph rhythm, restrained weight. */
 .ag-prose { font-size: 15px; line-height: 1.65; color: var(--ag-text); overflow-wrap: anywhere; }
@@ -108,10 +121,46 @@
 .ag-prose tbody tr:last-child td { border-bottom: 0; }
 
 /* ── Structured workflow cards: one shared frame ────────────────────── */
+/* Titanium surface without backdrop blur (cards scroll; blur would repaint every frame): a solid
+   titanium fill, the top highlight, and the same hairline edge ring as the dashboard's glass. */
 .ag-card {
-  background: var(--ag-surface); border: 1px solid var(--ag-border); border-radius: var(--ag-radius-card);
+  position: relative; border-radius: var(--ag-radius-card);
+  background: var(--ag-ti-fill-solid, var(--ag-surface));
+  border: 1px solid transparent;
+  box-shadow: var(--ag-ti-inset, none), 0 18px 40px -30px rgb(0 0 0 / 0.8);
 }
-.ag-card-header { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ag-text-2); }
+.ag-card::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--ag-ti-edge, var(--ag-border));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.ag-card-header { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ag-text-2); }
+/* One card anatomy: eyebrow (what kind of thing), title (what it is), body, then the decision row. */
+.ag-card__eyebrow { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ag-fg-3); }
+.ag-card__title { margin-top: 4px; font-size: 16px; font-weight: 600; letter-spacing: -0.012em; line-height: 1.35; color: var(--ag-fg); }
+.ag-card__foot {
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ag-hairline);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.ag-card__actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+@media (max-width: 639px) {
+  .ag-card__actions { width: 100%; }
+  .ag-card__actions > .ag-btn-primary { flex: 1; justify-content: center; }
+}
+/* A quiet inset section inside a card (criteria, inputs, task list). */
+.ag-inset { border-radius: 10px; background: rgb(255 255 255 / 0.022); box-shadow: inset 0 0 0 1px var(--ag-hairline); }
+/* Neutral tag — never coloured; meaning is carried by Status. */
+.ag-tag {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 6px;
+  font-size: 12px; color: var(--ag-fg-2); box-shadow: inset 0 0 0 1px var(--ag-hairline-strong);
+}
+/* Follow-up suggestions under an answer: quiet outlined buttons, not pills. */
+.ag-followup {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 12px; border-radius: 8px;
+  font-size: 13.5px; color: var(--ag-fg-2); box-shadow: inset 0 0 0 1px var(--ag-hairline-strong);
+  transition: color .15s, background-color .15s, box-shadow .15s; text-align: left;
+}
+.ag-followup:hover { color: var(--ag-fg); background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
 .ag-meta { font-size: 12px; color: var(--ag-text-2); }
 
 /* ── Focus and motion ───────────────────────────────────────────────── */
@@ -158,3 +207,17 @@
   color: var(--ag-ws-text);
 }
 .ag-ws code, .ag-ws .font-mono, .ag-ws kbd { font-family: var(--ag-mono); }
+
+/* Chat / Workbench switch on narrow desktops: a quiet segmented control, neutral (no emerald text). */
+.ag-chat-tabs {
+  display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; flex-shrink: 0;
+  border-bottom: 1px solid var(--ag-hairline); background: rgb(11 12 14 / 0.5);
+}
+.ag-chat-tab {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 8px;
+  font-size: 13px; color: var(--ag-fg-3); transition: color .15s, background-color .15s;
+}
+.ag-chat-tab:hover { color: var(--ag-fg-2); }
+.ag-chat-tab[aria-selected='true'] { color: var(--ag-fg); background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px var(--ag-hairline-strong); }
+/* A wide intelligence block already inside the chat's wide lane takes the lane's width. */
+.ag-wide .ix-block--wide { width: auto; margin-left: 0; }

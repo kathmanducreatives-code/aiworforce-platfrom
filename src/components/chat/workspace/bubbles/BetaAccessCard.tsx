@@ -58,12 +58,12 @@ export default function BetaAccessCard() {
   const view = betaAccessView(latest);
   const Icon = view.state === 'approved' ? CheckCircle2 : view.state === 'pending' ? Clock : KeyRound;
   const tone = view.state === 'approved'
-    ? 'border-white/10 bg-white/[0.04] text-emerald-400/80'
-    : 'border-sky-500/20 bg-sky-500/[0.04] text-sky-400/80';
+    ? 'border-white/10 bg-white/[0.04] text-tone-pos/80'
+    : 'border-tone-info/20 bg-tone-info/[0.04] text-tone-info/80';
 
   return (
     <div className={`mt-2 rounded-xl border px-3.5 py-3 max-w-[520px] ${tone}`}>
-      <div className="text-[10px] font-mono uppercase tracking-[0.18em] flex items-center gap-1.5">
+      <div className="text-[12px] font-mono tracking-[0.18em] flex items-center gap-1.5">
         <Icon className="h-3 w-3" /> {view.title}
       </div>
       <div className="mt-1 text-[12.5px] text-[var(--ag-fg-body)]">{view.body}</div>
@@ -83,14 +83,14 @@ export default function BetaAccessCard() {
             onClick={request}
             disabled={busy || !user}
             className="self-start inline-flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-md
-                       border border-sky-500/30 bg-sky-500/10 text-sky-200
-                       hover:bg-sky-500/15 disabled:opacity-50 disabled:cursor-not-allowed"
+                       border border-tone-info/30 bg-tone-info/10 text-tone-info
+                       hover:bg-tone-info/15 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {busy ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Sending…</> : 'Request beta access'}
           </button>
         </div>
       )}
-      {error && <div className="text-[11.5px] text-amber-300 mt-2">{error}</div>}
+      {error && <div className="text-[12px] text-tone-attn mt-2">{error}</div>}
     </div>
   );
 }

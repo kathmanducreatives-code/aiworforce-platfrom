@@ -47,7 +47,7 @@ export default function ApprovalCard({ approval, agentId }: Props) {
     >
       <div className="px-4 py-3 space-y-2">
         <div className="flex items-center justify-between">
-          <div className="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">
+          <div className="text-[12px] text-tone-attn font-semibold">
             {resolved ? (resolved === 'approved' ? 'Approved' : 'Rejected') : 'Waiting for your approval'}
           </div>
           {profile && <div className="text-xs text-muted-foreground">{profile.name}</div>}

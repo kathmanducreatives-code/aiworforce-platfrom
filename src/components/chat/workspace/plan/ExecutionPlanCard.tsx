@@ -1,3 +1,4 @@
+import { Status } from '@/components/intelligence/primitives';
 import { useMemo } from 'react';
 import { Loader2, Gauge, ShieldCheck, Clock } from 'lucide-react';
 import { usePlanDetail } from '@/hooks/usePlanDetail';
@@ -31,11 +32,11 @@ interface Props {
 }
 
 const STATUS_TONE: Record<string, string> = {
-  planning: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
-  executing: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
-  awaiting_approval: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
-  complete: 'bg-white/[0.04] text-emerald-300 border-white/10',
-  failed: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
+  planning: 'bg-tone-info/10 text-tone-info border-tone-info/20',
+  executing: 'bg-tone-attn/10 text-tone-attn border-tone-attn/20',
+  awaiting_approval: 'bg-tone-attn/10 text-tone-attn border-tone-attn/20',
+  complete: 'bg-white/[0.04] text-tone-pos border-white/10',
+  failed: 'bg-tone-neg/10 text-tone-neg border-tone-neg/20',
 };
 
 const TOOL_PROVIDER_KEY: Record<string, string> = {
@@ -193,7 +194,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
 
   if (loading && !plan) {
     return (
-      <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 mt-2 flex items-center gap-2 text-[12.5px] text-[var(--ag-text-2,#9298A3)]">
+      <div className="ag-card p-4 mt-2 flex items-center gap-2 text-[12.5px] text-[var(--ag-text-2,#9298A3)]">
         <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading execution plan…
       </div>
     );
@@ -202,11 +203,11 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
   if (!plan && taskCount === 0) return null;
 
   return (
-    <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 mt-3 max-w-full overflow-hidden">
+    <div className="ag-card p-4 sm:p-5 mt-3 max-w-full overflow-hidden">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-[0.14em] text-[var(--ag-fg-3)] font-semibold mb-1">Execution plan</div>
-          <div className="text-[17.5px] text-[var(--ag-fg)] font-semibold leading-snug">{title}</div>
+          <div className="ag-card__eyebrow">Execution plan</div>
+          <h4 className="ag-card__title">{title}</h4>
         </div>
         <PlanStatusPill status={normalizedStatus} />
       </div>
@@ -216,18 +217,16 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
         {totalResults > 0 && (
           <>
             <span className="text-[var(--ag-fg-4)]">·</span>
-            <span className="text-emerald-300">{totalResults} result{totalResults === 1 ? '' : 's'}</span>
+            <span className="text-[var(--ag-fg)] tabular-nums">{totalResults} result{totalResults === 1 ? '' : 's'}</span>
           </>
         )}
         {executionMode && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/[0.08] bg-white/[0.02] text-[10px] uppercase tracking-wider text-[var(--ag-fg-body)]">
-            <Gauge className="h-2.5 w-2.5" /> {executionMode}
+          <span className="ag-tag">
+            <Gauge className="h-3 w-3" aria-hidden /> {executionMode}
           </span>
         )}
         {pennInvolved && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-[10px] uppercase tracking-wider text-amber-300">
-            <ShieldCheck className="h-2.5 w-2.5" /> approval required
-          </span>
+          <Status tone="attention">Approval required</Status>
         )}
         {agentSlugs.length > 0 && (
           <>
@@ -240,15 +239,16 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
       </div>
 
       {(meta?.connector_limitations?.length ?? 0) > 0 && (
-        <div className="mt-2 text-[11px] text-amber-300 bg-amber-500/5 border border-amber-500/20 rounded px-2 py-1.5">
+        <div className="mt-3 ag-inset px-3 py-2 text-[12.5px] text-[var(--ag-fg-2)] flex items-start gap-2">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-tone-attn" aria-hidden />
           {meta!.connector_limitations!.join(' · ')}
         </div>
       )}
 
 
       {productStages.length > 0 && (
-        <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-          <div className="text-[10px] uppercase tracking-[0.14em] text-[var(--ag-fg-3)] font-semibold">What this run does</div>
+        <div className="mt-4 ag-inset p-3.5">
+          <div className="text-[12.5px] font-medium text-[var(--ag-fg-2)]">What this run does</div>
           <ol className="mt-1.5 space-y-0.5">
             {productStages.map((s, i) => (
               <li key={s.id} className="text-[12.5px] text-[var(--ag-fg-body)] flex gap-1.5">
@@ -257,7 +257,7 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
               </li>
             ))}
           </ol>
-          <div className="mt-1.5 text-[11px] text-[var(--ag-fg-3)] italic">{COMPOUND_STAGE_NOTE}</div>
+          <div className="mt-1.5 text-[12px] text-[var(--ag-fg-3)]">{COMPOUND_STAGE_NOTE}</div>
         </div>
       )}
 
@@ -302,8 +302,8 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
         // "Scout is sourcing signals through Apify".
         if (isQualifiedLead) {
           return (
-            <div className="mt-2 text-[12px] text-sky-300 flex items-center gap-2">
-              <Loader2 className="h-3 w-3 animate-spin" />
+            <div className="mt-3 text-[13px] text-[var(--ag-fg)] flex flex-wrap items-center gap-2" role="status" aria-live="polite">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-tone-info" aria-hidden />
               {runningCopy(workflowKind, null)}
               {longRunning && <span className="text-[var(--ag-fg-3)]">— this run continues in rounds until the quota is met.</span>}
             </div>
@@ -313,22 +313,22 @@ export default function ExecutionPlanCard({ planId, meta }: Props) {
       })()}
 
       {uiState === 'stale' && (
-        <div className="mt-2 flex items-center gap-2 text-[11px] text-amber-300 bg-amber-500/5 border border-amber-500/20 rounded px-2 py-1.5">
-          <Clock className="h-3 w-3" />
+        <div className="mt-3 ag-inset flex items-center gap-2 px-3 py-2 text-[12.5px] text-[var(--ag-fg-2)]">
+          <Clock className="h-3.5 w-3.5 text-tone-attn" aria-hidden />
           This run looks stale — no backend activity for a while. You can keep waiting or retry.
         </div>
       )}
       {uiState === 'running' && secondsSinceChange > 25 && (
-        <div className="mt-2 text-[11px] text-[var(--ag-fg-2)]">Still working — waiting for the latest backend update.</div>
+        <div className="mt-2 text-[12px] text-[var(--ag-fg-2)]">Still working — waiting for the latest backend update.</div>
       )}
 
       <ActivityMiniFeed events={activity} />
 
-      <div className="mt-3 flex justify-end">
+      <div className="mt-4 flex justify-end">
         <button
           type="button"
           onClick={() => setView({ kind: 'conversation', planId })}
-          className="text-[11px] text-[var(--ag-fg-3)] hover:text-[var(--ag-fg-body)] underline underline-offset-2"
+          className="text-[12.5px] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)] transition-colors"
         >
           Open full conversation →
         </button>

@@ -7,11 +7,11 @@ export default function SectionDivider({ label, ts }: Props) {
   return (
     <div className="flex items-center gap-3 pt-2">
       <span className="h-px flex-1 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent" />
-      <span className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] font-semibold">
+      <span className="text-[12px] text-[var(--ag-fg-3)] font-semibold">
         {label}
       </span>
       {ts && (
-        <span className="text-[10px] text-[var(--ag-fg-3)]">
+        <span className="text-[12px] text-[var(--ag-fg-3)]">
           {new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>
       )}

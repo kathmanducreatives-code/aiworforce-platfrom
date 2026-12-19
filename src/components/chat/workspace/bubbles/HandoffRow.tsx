@@ -30,7 +30,7 @@ export default function HandoffRow({ fromAgentId, toAgentId }: Props) {
       <Avatar p={from} />
       <ParticleTrail count={4} />
       <Avatar p={to} />
-      <span className="ml-2 text-[11px] text-muted-foreground">
+      <span className="ml-2 text-[12px] text-muted-foreground">
         <span className={from ? deptText[from.department] : ''}>{from?.name ?? '?'}</span>
         {' handed off to '}
         <span className={to ? deptText[to.department] : ''}>{to?.name ?? '?'}</span>

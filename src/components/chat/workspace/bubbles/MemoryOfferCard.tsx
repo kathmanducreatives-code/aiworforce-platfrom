@@ -68,18 +68,18 @@ export default function MemoryOfferCard({ metadata }: { metadata: unknown }) {
 
   return (
     <div data-testid="memory-offer" data-status={done ?? (later ? 'later' : 'pending')}
-      className="mt-3 max-w-[720px] rounded-[14px] border border-[rgb(117_200_177/0.28)] bg-[rgb(117_200_177/0.06)] px-3.5 py-3 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
+      className="mt-3 max-w-[720px] ag-card px-4 py-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
       <div className="flex items-start gap-2">
-        <BookmarkPlus className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
+        <BookmarkPlus className="mt-0.5 h-4 w-4 shrink-0 text-tone-pos" aria-hidden />
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-wide text-[var(--ag-fg-3)]">
+          <div className="text-[12px] text-[var(--ag-fg-3)]">
             {offer.kind === 'decision' ? 'Business decision' : 'Lasting preference'} · suggested by ORION
           </div>
           {editing
             ? <Input className="mt-1 h-8" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit before remembering" autoFocus />
             : <div className="mt-0.5 font-medium">{done === 'remembered' && live.data?.remembered && status === 'corrected'
               ? formatValue(live.data.remembered.value_type, live.data.remembered.value) : offer.summary}</div>}
-          {done === 'remembered' && <p className="mt-1 inline-flex items-center gap-1 text-emerald-200"><Check className="h-3.5 w-3.5" aria-hidden />{status === 'corrected' ? 'Remembered with your edit.' : 'Remembered.'} Every agent uses it from its next run.</p>}
+          {done === 'remembered' && <p className="mt-1 inline-flex items-center gap-1 text-tone-pos"><Check className="h-3.5 w-3.5" aria-hidden />{status === 'corrected' ? 'Remembered with your edit.' : 'Remembered.'} Every agent uses it from its next run.</p>}
           {done === 'declined' && <p className="mt-1 inline-flex items-center gap-1 text-[var(--ag-fg-2)]"><X className="h-3.5 w-3.5" aria-hidden />Not remembered. ORION will not suggest it again.</p>}
           {done === 'withdrawn' && <p className="mt-1 text-[var(--ag-fg-2)]">This suggestion was withdrawn.</p>}
           {!done && later && <p className="mt-1 inline-flex items-center gap-1 text-[var(--ag-fg-2)]"><Clock className="h-3.5 w-3.5" aria-hidden />Waiting in your Company Brain review queue.</p>}
@@ -90,8 +90,8 @@ export default function MemoryOfferCard({ metadata }: { metadata: unknown }) {
                 onCancel={() => setConflict(null)} />
             </div>
           )}
-          {!done && !later && !conflict && offer.conflict && <p className="mt-1 text-amber-200/90">{offer.conflict}</p>}
-          {error && <p role="alert" className="mt-1 text-red-300">{error}</p>}
+          {!done && !later && !conflict && offer.conflict && <p className="mt-1 text-tone-attn/90">{offer.conflict}</p>}
+          {error && <p role="alert" className="mt-1 text-tone-neg">{error}</p>}
           {!done && !later && !conflict && (canEditBrain ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {editing ? (
