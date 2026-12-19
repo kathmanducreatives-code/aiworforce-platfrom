@@ -25,6 +25,7 @@
 // stays country scope. PURE.
 
 import type { DatePrecision } from "./window.ts";
+import { isWireService } from "./sourceQuality.ts";
 
 export const EVENT_FACTS_VERSION = "lisa-event-facts-v1" as const;
 /** Page text the model sees (characters). Larger pages are cut, never summarised by another call. */
@@ -326,6 +327,14 @@ export function validateFact(raw: RawFact, page: { text: string; url: string; ho
       if (!DOMAIN_RE.test(d)) return { ok: false, reason: "bad_domain" };
       const onHost = !!page.host && (page.host === d || page.host.endsWith(`.${d}`));
       if (!has(d) && !onHost) return { ok: false, reason: "domain_not_supported" };
+      // D1 · NEVER THE PUBLISHER'S HOST. A domain supported only by being the page's host is the
+      // company's own site only when the host is not a wire service and the passage names it
+      // ("Acme Fabrication …" on acme.com). A newswire or news page does not name itself.
+      if (!has(d) && onHost) {
+        const label = d.split(".")[0].replace(/[^a-z0-9]/g, "");
+        const said = excerpt.toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (isWireService(page.host!) || label.length < 3 || !said.includes(label)) return { ok: false, reason: "publisher_domain" };
+      }
       return { ok: true, fact: { ...base, value: d, qualifier: "exact" } };
     }
     case "industry": case "business_model": case "event_description": {

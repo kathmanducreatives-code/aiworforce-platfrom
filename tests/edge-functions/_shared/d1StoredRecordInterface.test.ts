@@ -112,3 +112,20 @@ Deno.test("D1 signal_id · an existing lead with no signal is linked; one linked
   await persistRows(c.store, [row()], () => NOW);
   assertEquals(c.leads[0].signal_id, null, "a discovery update without a hand-off links nothing");
 });
+
+// ── lisa.company.domain is never the source's host ───────────────────────────
+
+Deno.test("D1 company domain · a publisher's or wire service's host is never stored as the company's domain", async () => {
+  const { validateFact } = await import("../../../supabase/functions/_shared/lisa/eventFacts.ts");
+  const text = "Brightline Machining will open a new manufacturing plant in Dayton, Ohio, adding 120 jobs.";
+  const fact = (value: string) => ({ field: "company_domain", value, excerpt: text });
+  const page = (host: string) => ({ text, url: `https://${host}/news/a`, host });
+  assertEquals(validateFact(fact("prnewswire.com") as never, page("www.prnewswire.com")), { ok: false, reason: "publisher_domain" });
+  assertEquals(validateFact(fact("daytondailynews.com") as never, page("daytondailynews.com")), { ok: false, reason: "publisher_domain" });
+  const own = validateFact(fact("brightlinemachining.com") as never, page("brightlinemachining.com"));
+  assert(own.ok && own.fact.value === "brightlinemachining.com", "the company's own site is kept");
+  // A domain the passage itself states is kept wherever it is published.
+  const stated = "Brightline Machining (brightlinemachining.com) will open a new plant in Dayton, Ohio.";
+  const onWire = validateFact({ field: "company_domain", value: "brightlinemachining.com", excerpt: stated } as never, { text: stated, url: "https://www.prnewswire.com/a", host: "www.prnewswire.com" });
+  assert(onWire.ok, "stated in the passage");
+});
