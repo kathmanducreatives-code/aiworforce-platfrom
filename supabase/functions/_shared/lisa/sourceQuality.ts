@@ -28,6 +28,56 @@ export function normalizeUrl(raw: string | null | undefined): string | null {
   return `https://${host}${path === "/" ? "" : path}${q}`;
 }
 
+/**
+ * D1 · Search-engine and social redirect links are not original sources. Firecrawl's news results come
+ * back as `https://www.google.com/goto?url=<opaque token>`; stored as a signal's source, nobody can open
+ * the publisher's page from it and the "original https source" rule is broken. A redirect whose target
+ * is a plain http(s) URL in a known parameter is unwrapped; any other redirect has no usable source.
+ */
+const REDIRECT_PATHS: Array<{ host: RegExp; path: RegExp; params: string[] }> = [
+  { host: /(^|\.)google\.[a-z.]+$/, path: /^\/(goto|url|amp\/s)\b/, params: ["url", "q", "u"] },
+  { host: /^news\.google\.[a-z.]+$/, path: /^\//, params: ["url"] },
+  { host: /(^|\.)bing\.com$/, path: /^\/(news\/apiclick|ck\/a)/, params: ["url", "u"] },
+  { host: /^r\.search\.yahoo\.com$/, path: /^\//, params: [] },
+  { host: /(^|\.)duckduckgo\.com$/, path: /^\/l\/?$/, params: ["uddg"] },
+  { host: /^(l|lm)\.facebook\.com$/, path: /^\/l\.php/, params: ["u"] },
+  { host: /^t\.co$/, path: /^\//, params: [] },
+  { host: /^lnkd\.in$/, path: /^\//, params: [] },
+];
+
+function redirectRule(u: URL) {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  return REDIRECT_PATHS.find((r) => r.host.test(host) && r.path.test(u.pathname)) ?? null;
+}
+
+/** True when the URL is a search-engine or social redirect, not a publisher's page. */
+export function isRedirectUrl(raw: string | null | undefined): boolean {
+  try { return redirectRule(new URL(String(raw ?? "").trim())) !== null; } catch { return false; }
+}
+
+/**
+ * The publisher URL behind a redirect: the input itself when it is not a redirect, the decoded target
+ * when the redirect carries a plain http(s) URL, and null when the target cannot be recovered (an opaque
+ * token). Never fetches anything.
+ */
+export function originalSourceUrl(raw: string | null | undefined): string | null {
+  const s = String(raw ?? "").trim();
+  let u: URL;
+  try { u = new URL(s); } catch { return null; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  const rule = redirectRule(u);
+  if (!rule) return s;
+  for (const k of rule.params) {
+    const v = u.searchParams.get(k);
+    if (!v) continue;
+    try {
+      const t = new URL(v);
+      if ((t.protocol === "http:" || t.protocol === "https:") && !redirectRule(t)) return t.toString();
+    } catch { /* an opaque token, not a URL */ }
+  }
+  return null;
+}
+
 const LEGAL_SUFFIX = /[,\s]+(incorporated|inc|llc|l\.l\.c|ltd|limited|corp|corporation|co|company|plc|gmbh|ag|sa|s\.a|bv|nv|pty|lp|llp)\.?$/i;
 /** A company name as an identity: casing, punctuation, "&", leading "The" and legal suffixes removed. */
 export function normalizeCompany(name: string | null | undefined): string {

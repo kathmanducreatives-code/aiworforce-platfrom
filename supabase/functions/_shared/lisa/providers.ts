@@ -21,6 +21,7 @@ import type { JobPosting, JobPostingSource, JobSearchResult, SearchHit, SearchRe
 import { buildLinkedInJobsSearchUrls, JOBS_ACTOR_MAX_COUNT, JOBS_ACTOR_MIN_COUNT } from "../curiousCoderJobsInput.ts";
 import { normalizeApifyJobRow } from "../apifyJobsNormalizer.ts";
 import { allowedScrapeUrl } from "../firecrawlRequestGuard.ts";
+import { originalSourceUrl } from "./sourceQuality.ts";
 
 /** Firecrawl `tbs` for a date window (days). Verified values: qdr:d / qdr:w / qdr:m / qdr:y. */
 export function tbsForWindow(days: number | undefined): string | null {
@@ -88,15 +89,17 @@ export function firecrawlSource(apiKey: string | undefined, fetchImpl: typeof fe
         if (!web && !news) return { hits: [], error: "invalid_response", credits: Number(data?.creditsUsed) || 0 };
         const now = opts.now?.() ?? new Date();
         const str = (v: unknown) => (typeof v === "string" ? v : null);
+        // D1: unwrap redirects that carry the publisher URL; an opaque one stays and extract() drops it.
+        const sourceUrl = (v: unknown) => { const u = str(v); return u ? (originalSourceUrl(u) ?? u) : null; };
         const hits: SearchHit[] = [
           ...(news ?? []).map((h: Record<string, unknown>) => {
             const d = parseRelativeDate(h.date, now);
-            return { url: str(h.url), title: str(h.title), description: str(h.snippet) ?? str(h.description), markdown: str(h.markdown),
+            return { url: sourceUrl(h.url), title: str(h.title), description: str(h.snippet) ?? str(h.description), markdown: str(h.markdown),
               published_at: d.date, published_precision: d.precision, kind: "news" as const };
           }),
           ...(web ?? []).map((h: Record<string, unknown>) => {
             const d = parseRelativeDate(h.publishedDate ?? h.date, now);
-            return { url: str(h.url), title: str(h.title), description: str(h.description), markdown: str(h.markdown),
+            return { url: sourceUrl(h.url), title: str(h.title), description: str(h.description), markdown: str(h.markdown),
               published_at: d.date, published_precision: d.precision, kind: "web" as const };
           }),
         ];

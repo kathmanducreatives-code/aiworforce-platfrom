@@ -9,7 +9,7 @@
 // PURE.
 
 import type { DropReason, JobPosting, LisaCategory, Observation, SearchHit, WatchSubject } from "./types.ts";
-import { isWireService, normalizeUrl } from "./sourceQuality.ts";
+import { isRedirectUrl, isWireService, normalizeUrl } from "./sourceQuality.ts";
 import { assessCandidateName } from "./identity.ts";
 import { datesIn } from "./eventFacts.ts";
 
@@ -284,6 +284,8 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   if (!hit || typeof hit !== "object") return drop("invalid_hit");
   const domain = domainOf(url);
   if (!url || !domain) return drop("missing_source");
+  // D1: a redirect (google.com/goto …) is not the original source; providers unwrap the ones they can.
+  if (isRedirectUrl(url)) return drop("redirect_not_original");
   const title = String(hit.title ?? "").trim();
   const description = String(hit.description ?? "").trim();
   const body = String(hit.markdown ?? "").slice(0, 4000);

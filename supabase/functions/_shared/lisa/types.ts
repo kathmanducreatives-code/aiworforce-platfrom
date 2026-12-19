@@ -254,4 +254,6 @@ export type DropReason =
   | "out_of_window"               // dated before the scan window
   // V2.2
   | "identity_unresolved"         // no company could be established (headline and, if read, source)
+  // D1
+  | "redirect_not_original"       // a search-engine/social redirect whose publisher URL cannot be recovered
   | "facility_out_of_scope";      // e.g. a warehouse on a request about manufacturing plants
