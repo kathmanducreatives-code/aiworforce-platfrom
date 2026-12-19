@@ -101,6 +101,7 @@ verification never touch the ceiling; each has its own hard cap (below).
 | 0 baseline | — | 2026-12-19 | ready | — | $0.2466 |
 | 1 LISA scan | 06:39 UTC (plan `613fe2de`, Run once) | 06:39:26–38, `ok` | 10 hits → 1 new signal (PG Technologies, unqualified, no date, 0 facts). **STOP:** its source is a `google.com/goto` redirect, not the original article. | 4 platform credits (36→32); provider $0.03; model ≤ $0.003 (worst case; the one read call failed with `http_error`); total $0.033 | $0.2466 (unchanged) |
 | 1b LISA scan (re-run after A2d) | 06:48 UTC | 06:53:13–25, `ok` | 10 hits: 6 dropped `redirect_not_original` (fix works), 2 `not_an_event`, 1 `below_significance`, 1 new signal (Lockheed Martin, publisher URL, `source_reported` 2026-10-14 day). Unqualified (outside 10–200 employees). The fact reading failed again (`http_error`). | 3 platform credits (32→29); provider $0.025; model ≤ $0.0029 (worst case); total $0.028 | $0.2466 (unchanged) |
+| 1c LISA scan (after A2e) | 07:14 UTC | 07:14:50–15:27, `ok` | Fact reading works: 4 model calls, 0 failures, 26 facts kept, 3 rejected; 4 redirects dropped. 3 new signals, all `unqualified` (ICP fit pending: employee count unknown): Johnson & Johnson (jnj.com newsroom, `source_reported` 2026-12-01 day, 17 facts), Eaton and Fuyao Glass (both from one globalxetfs.com roundup, date `unknown`, 0 facts). | 6 platform credits (29→23); provider $0.04; model **$0.0061 measured** (13,463 in / 2,261 out tokens); total $0.046 | $0.2466 (unchanged) |
 | 2 hand-off #1 | | | | | |
 | 2 hand-offs #2–5 | | | | | |
 | 3 verification | | | | | |
@@ -155,3 +156,18 @@ verification never touch the ceiling; each has its own hard cap (below).
 - **A2e applied 2026-12-19 07:13:24 UTC:** lisa-monitor v28 runs `2956c4ab` (deploy-status CURRENT).
   An unauthenticated request gets 401; a request with the publishable key gets the function's own 400,
   so it boots. No secret was changed. Rollback: `--ref 5bf1a5fb`.
+
+### Stage 1c: fact reading fixed; nothing in the ICP yet
+
+- **The A2e fix is confirmed live:** `model_failures` {}, `facts_kept` 26, and the model cost is
+  measured, not a worst-case estimate.
+- **The J&J company domain is correct.** `jnj.com` equals the source host because the source is the
+  company's own newsroom (`source_type` company_site). That is not the publisher-domain case the stop
+  rule targets.
+- **Every result is a large enterprise.** The two generic queries ("manufacturer announces new
+  manufacturing plant United States", "… expands production capacity …") surface Lockheed, J&J, Eaton
+  and Fuyao, all far above the plan's 10–200 employees. LISA marks them unqualified because the
+  employee count is unknown; ATLAS would reject them on size.
+- **Stage 2 decision:** handing off one of these (e.g. J&J) would test the hand-off interface: a lead
+  with `signal_id`, ≤ 5 LeadOcean records, model ≤ $0.013. The expected verdict is "outside ICP". A
+  qualified small-manufacturer hand-off needs better-targeted queries first.
