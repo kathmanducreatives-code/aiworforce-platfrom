@@ -118,3 +118,16 @@ verification never touch the ceiling; each has its own hard cap (below).
 - **Fix needed before the next scan (offline, then a lisa-monitor redeploy that needs approval):**
   refuse or resolve aggregator redirect URLs (`google.com/goto`, `news.google.com`) before a hit can
   become a signal, and prefer the web results that carry the publisher's URL.
+
+### A2d: lisa-monitor redeploy with the redirect fix (needs approval)
+
+- **Code:** `5bf1a5fb`. Redirect links are unwrapped when they carry the publisher URL; otherwise they are
+  dropped as `redirect_not_original` before they can become a signal.
+  Tests: `tests/edge-functions/_shared/lisa/d1RedirectSource.test.ts`.
+- **Deploy:** `brain-test deploy-fn --ref 5bf1a5fb --confirm jekgwafobrzamoupehnn lisa-monitor`.
+  Rollback: `--ref a1ab8baa`.
+- **Expected effect on the next scan:** most Firecrawl news results are dropped, because they are
+  opaque Google links. The scan then leans on the web results, which carry publisher URLs. It may
+  find fewer signals for the same 8 credits.
+- **The existing signal `34855bc3` (PG Technologies) keeps its redirect source.** The database is
+  read-only for me. It is unqualified and must not be handed off.
