@@ -12,6 +12,8 @@
 // The query mirrors the server's recommended discovery action, for one company.
 // D1 (2026-12-19): no "after its <kind> signal" clause — the mission interpreter read it as a required
 // requirement no tool can check and blocked the plan. The signal itself travels as signalId.
+// Then "Qualify X against our ICP" was filed whole as an uncheckable requirement too (hosted, 13:1x UTC);
+// "Qualify X as a customer" is the named-company form the interpreter is tested on (the Brain applies anyway).
 
 export interface HandoffCardInput {
   store: string;
@@ -32,7 +34,7 @@ export function atlasHandoffOffer(c: HandoffCardInput): HandoffOffer | null {
   if (!company || !UUID.test(c.id)) return null;
   return {
     signalId: c.id.toLowerCase(),
-    query: `Qualify ${company} against our ICP`,
+    query: `Qualify ${company} as a customer`,
     messageId: `signal-${c.id.toLowerCase()}`,
   };
 }
