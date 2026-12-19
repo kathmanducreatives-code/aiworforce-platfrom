@@ -99,8 +99,22 @@ verification never touch the ceiling; each has its own hard cap (below).
 | Stage | Approved | Ran | Result | Spend (measured) | Headroom after |
 |---|---|---|---|---|---|
 | 0 baseline | — | 2026-12-19 | ready | — | $0.2466 |
-| 1 LISA scan | pending | | | | |
+| 1 LISA scan | 06:39 UTC (plan `613fe2de`, Run once) | 06:39:26–38, `ok` | 10 hits → 1 new signal (PG Technologies, unqualified, no date, 0 facts). **STOP:** its source is a `google.com/goto` redirect, not the original article. | 4 platform credits (36→32); provider $0.03; model ≤ $0.003 (worst case; the one read call failed with `http_error`); total $0.033 | $0.2466 (unchanged) |
 | 2 hand-off #1 | | | | | |
 | 2 hand-offs #2–5 | | | | | |
 | 3 verification | | | | | |
 | 5 ORION | | | | | |
+
+### Stage 1 findings (2026-12-19)
+
+- **Source URLs are Google News redirects.** 8 of the 10 search hits had a `https://www.google.com/goto?url=…`
+  URL (Firecrawl news results). The saved signal stores that redirect as `source_url`, so the stop rule
+  "a signal with no original https source" applies. No hit carried a date, so `occurred_at_basis` is
+  correctly `unknown`.
+- **Reading was weak:** 3 pages planned, 2 read (1 blocked, 1 too little text). The one extraction
+  call failed (`http_error`), so no facts were kept. The model spend is the worst-case estimate.
+- **Nothing to hand off:** the only new signal is `unqualified`, and its source is not the original.
+  Stage 2 is not started.
+- **Fix needed before the next scan (offline, then a lisa-monitor redeploy that needs approval):**
+  refuse or resolve aggregator redirect URLs (`google.com/goto`, `news.google.com`) before a hit can
+  become a signal, and prefer the web results that carry the publisher's URL.
