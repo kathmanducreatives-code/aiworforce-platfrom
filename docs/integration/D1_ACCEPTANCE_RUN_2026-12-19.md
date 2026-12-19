@@ -225,3 +225,21 @@ verification never touch the ceiling; each has its own hard cap (below).
   2. allow `single_source` when LISA read the original article and kept grounded facts (code +
      lead-pipeline redeploy);
   3. scan for self-reported small-manufacturer news (company newsrooms) or wait for corroboration.
+
+### A2g: hand-off from a grounded single source (needs approval)
+
+- **Code:** `abc5ca6d`. `handoffEligible()` accepts a verified signal as before. It also accepts a
+  `single_source` signal, but only when all of these hold:
+  - LISA read that signal's own source (not a redirect) within 180 days;
+  - the source is `independent_reporting` or `official_announcement`;
+  - grounded facts name the company and the event.
+- **Labelling:** `isVerifiedSignal` is unchanged. The hand-off now says `verified: false`,
+  `basis: grounded_single_source`.
+- **Eligible now:** AmericanMaid (`fbe1521b`) and Brunk (`73749b8c`). Gould (unread Facebook post)
+  stays refused.
+- **Tests:** `d1GroundedSingleSourceHandoff.test.ts`; 424 hand-off-related tests and the D1 suites pass.
+- **Deploy:** `brain-test deploy-fn --ref abc5ca6d --confirm jekgwafobrzamoupehnn lead-pipeline`.
+  Rollback: `--ref b50a22fa`. This build also carries the LISA fixes already live in lisa-monitor
+  (shared code).
+- **pilot-chat:** also builds hand-offs (specialistTurns.ts). It is Account 1's and is not redeployed
+  here, so ORION/chat keeps the old rule until Account 1 deploys.
