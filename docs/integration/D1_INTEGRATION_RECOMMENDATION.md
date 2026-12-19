@@ -66,7 +66,9 @@
   - the goal-progress line names "leads with status qualified (not verified)".
 - Fix `atlasVerification()` so it does not call a discovery-time `eligible` "verified".
 
-Each piece is about 10 lines. They need one decision from you, because they change R2's accepted wording.
+Each piece is about 10 lines.
+
+**Decision (owner, 2026-12-19): after D1.** Not a D1 prerequisite. D1 stage 5 is graded with the manual Q1/Q2 check in §6, and the fix follows as its own reviewed patch once D1 acceptance is complete.
 
 ## 6. Exact D1 deployment prerequisites
 
