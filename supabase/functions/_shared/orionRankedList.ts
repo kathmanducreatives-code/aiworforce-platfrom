@@ -90,16 +90,16 @@ const fitText = (r: LeadRow) => (r.fit == null ? "no fit score stored" : `fit ${
 /** The contract ORION answers against. */
 export function rankedListFact(t: LeadTable, opts: { all: boolean; total?: number | null }): GroundedFact {
   const lines = t.rows.map((r) =>
-    `${r.position}${r.tie ? "=" : ""}. ${r.name} — ${fitText(r)}; status ${r.status}; ${r.verification_label}` +
+    `${r.position}. ${r.name} — ${fitText(r)}${r.tie && r.fit != null ? ` (tied with ${t.rows.filter((o) => o !== r && o.fit === r.fit).map((o) => o.name).join(", ")})` : ""}; status ${r.status}; ${r.verification_label}` +
     `${r.refs.length ? `; evidence ${r.refs.map((n) => `[E${n}]`).join(" ")}` : "; no [E#] item in the sample"}` +
     `${r.lead_ids.length > 1 ? `; ${r.lead_ids.length} lead records of ONE company — list it once` : ""}`);
   const missing = opts.total != null && opts.total > t.rows.length + t.duplicates + t.unnamed
     ? ` The workspace holds ${opts.total} lead records; ${opts.total - t.rows.length - t.duplicates - t.unnamed} were not retrieved here — say so instead of ranking them.` : "";
   return workspaceFact([
-    `HELD LEADS — RANKED LIST CONTRACT (${t.rows.length} companies, ordered by the fit score ATLAS stored; "=" marks a tie). This is the order already stored, not a new assessment.${missing}`,
+    `HELD LEADS — RANKED LIST CONTRACT (${t.rows.length} companies, ordered by the fit score ATLAS stored; ties are named on their rows). This is the order already stored, not a new assessment.${missing}`,
     ...lines,
     "RULES for any ranked or numbered list of these leads:",
-    "- List each company AT MOST ONCE, under the name shown, with the position shown (1, 2, 3 … with no gaps). Companies marked \"=\" may be listed in either order and must be called a tie.",
+    "- List each company AT MOST ONCE, under the name shown, with the position shown (1, 2, 3 … with no gaps). Companies shown as tied may be listed in either order; write the tie in words (\"tied with …\"), never as \"3=\".",
     opts.all ? `- The user asked about ALL of them: list all ${t.rows.length}.` : "- You may list fewer, but keep the order and the positions shown.",
     "- Never place a lower stored fit above a higher one. If the evidence argues for a different order, keep the list as shown and explain the override AFTER the list, citing the [E#] that supports it.",
     "- A company with no fit score stored is listed after the scored ones and called unscored — never given a score.",
@@ -116,13 +116,16 @@ const NEGATED_VERIFIED = /\b(?:un(?:verified|qualified)|not\s+(?:yet\s+)?(?:been
 /** Which held company a list line is about: the longest held name it contains (whole words). */
 function rowFor(line: string, t: LeadTable): LeadRow | null {
   const text = ` ${norm(line)} `;
-  let best: LeadRow | null = null;
+  // The row's company is the one named FIRST on the line (R3: a row may name others, e.g. "tied with
+  // Borealis Plastics"); at the same place the longer name wins ("Acme Fabrication" over "Acme").
+  let best: LeadRow | null = null, bestAt = Infinity, bestLen = 0;
   for (const r of t.rows) {
     const n = norm(r.name);
     const d = r.domain ? norm(r.domain.replace(/^www\./, "")) : "";
-    if ((n.length >= 2 && text.includes(` ${n} `)) || (d && text.includes(` ${d} `))) {
-      if (!best || n.length > norm(best.name).length) best = r;
-    }
+    const at = Math.min(n.length >= 2 && text.includes(` ${n} `) ? text.indexOf(` ${n} `) : Infinity,
+      d && text.includes(` ${d} `) ? text.indexOf(` ${d} `) : Infinity);
+    if (at === Infinity) continue;
+    if (at < bestAt || (at === bestAt && n.length > bestLen)) { best = r; bestAt = at; bestLen = n.length; }
   }
   return best;
 }
@@ -204,13 +207,17 @@ export function checkRankedList(reply: string, t: LeadTable, opts: { all: boolea
 
 /** The deterministic list used when a regenerated answer still fails the check. */
 export function renderLeadTable(t: LeadTable, opts: { all: boolean; total?: number | null }): string {
+  // TIES (R3): "3=." is not a list marker — Markdown renders it as text and the numbering breaks. Each row
+  // keeps its position (1..n, the order shown) and a tie is said in words, naming who it is tied with.
+  const tiedWith = (r: LeadRow) => r.tie && r.fit != null
+    ? t.rows.filter((o) => o !== r && o.fit === r.fit).map((o) => o.name) : [];
   const rows = t.rows.map((r) =>
-    `${r.position}${r.tie ? "=" : ""}. **${r.name}** — ${fitText(r)}; status ${r.status}; evidence: ${r.verification_label}` +
+    `${r.position}. **${r.name}** — ${fitText(r)}${tiedWith(r).length ? ` (tied with ${tiedWith(r).join(", ")})` : ""}; status ${r.status}; evidence: ${r.verification_label}` +
     `${r.refs.length ? ` ${r.refs.map((n) => `[E${n}]`).join(" ")}` : ""}` +
     `${r.supports_verified ? "" : ". Missing: independent verification of fit (ATLAS has not verified it)"}` +
     `${r.lead_ids.length > 1 ? `. Note: ${r.lead_ids.length} lead records exist for this company` : ""}.`);
   const notes = [
-    "Ordered by the fit score ATLAS stored when it saved each lead — not a new assessment; companies marked \"=\" are tied.",
+    "Ordered by the fit score ATLAS stored when it saved each lead — not a new assessment; tied scores are named on their rows and keep the stored order (then name).",
     ...(t.rows.some((r) => r.fit == null) ? ["Unscored companies are listed last, without a score."] : []),
     ...(t.duplicates ? [`${t.duplicates} duplicate lead record${t.duplicates === 1 ? "" : "s"} of the same compan${t.duplicates === 1 ? "y" : "ies"} ${t.duplicates === 1 ? "is" : "are"} shown once.`] : []),
     ...(opts.total != null && opts.total > t.rows.length + t.duplicates + t.unnamed ? [`The workspace holds ${opts.total} lead records; only ${t.rows.length + t.duplicates + t.unnamed} were read here.`] : []),

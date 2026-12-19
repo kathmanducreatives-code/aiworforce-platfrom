@@ -27,7 +27,7 @@ Deno.test("the table: one row per company, stored-fit order, explicit ties, unsc
   assertEquals(T.rows[0].lead_ids, ["1", "7"]);
   assertEquals(T.rows[0].fits, [34, 30]);
   const fact = rankedListFact(T, { all: true, total: 7 }).text;
-  assertStringIncludes(fact, "1=. Acme Fabrication — fit 34 (records: 34, 30)");
+  assertStringIncludes(fact, "1. Acme Fabrication — fit 34 (records: 34, 30) (tied with Borealis Plastics)");
   assertStringIncludes(fact, "list all 6");
   assertStringIncludes(fact, "2 lead records of ONE company — list it once");
   assertStringIncludes(fact, "not a new assessment");
@@ -96,7 +96,8 @@ Deno.test("prose without a ranked list, or a list of one, is not checked", () =>
 
 Deno.test("the fallback is the stored order itself, labelled, with every company once and what is missing", () => {
   const out = renderLeadTable(T, { all: true, total: 7 });
-  assertStringIncludes(out, "1=. **Acme Fabrication** — fit 34 (records: 34, 30)");
+  assertStringIncludes(out, "1. **Acme Fabrication** — fit 34 (records: 34, 30) (tied with Borealis Plastics)");
+  assert(!/^\d+=\./m.test(out), "no \"N=.\" markers: Markdown does not render them as a list");
   assertStringIncludes(out, "6. **Foundry Six** — no fit score stored");
   assertStringIncludes(out, "not a new assessment");
   assertStringIncludes(out, "1 duplicate lead record");

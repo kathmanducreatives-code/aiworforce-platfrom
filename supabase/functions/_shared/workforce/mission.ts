@@ -21,6 +21,7 @@ import type { RequestV1 } from "../requestV1.ts";
 import type { WorkforceAgent } from "../workforceRouting.ts";
 import type { Directives } from "./directives.ts";
 import type { TaskSpec, WorkforceCapability } from "./route.ts";
+import type { MissionCompleteness } from "./missionCompleteness.ts";
 
 export const WORKFORCE_MISSION_VERSION = "workforce-mission-1" as const;
 
@@ -87,6 +88,8 @@ export interface WorkforceMission {
    * that may cost money but have none yet. A total is never shown as $0 while a step is unpriced.
    */
   estimate?: { known_usd: number; unpriced_task_ids: string[] };
+  /** R3: the mission checked against the request's own ask inventory (missionCompleteness.ts). */
+  check?: MissionCompleteness;
 }
 
 export function understoodParts(request: RequestV1): UnderstoodPart[] {
@@ -274,11 +277,15 @@ export function deriveMission(mission: WorkforceMission, f: MissionFacts): Workf
       }
       case "opportunity_evaluation":
       case "opportunity_prioritisation": {
-        if (!hardReady) { set("waiting", "Waits for the discovery."); break; }
+        // The requested number of recommendations (R3: "recommend the three best") is part of the step.
+        const want = t.inputs?.count ?? null;
+        const top = want ? ` Recommends the ${want} best, as asked.` : "";
+        if (!hardReady) { set("waiting", `Waits for the discovery.${top}`); break; }
         const unverified = softStates.some((s) => s !== undefined && s !== "completed");
         if (f.orion) {
-          set("completed", `Evaluated${unverified ? " from unverified evidence (ATLAS's checks are not complete)" : ""}; ${f.orion.recommendations} next steps recommended.`);
-        } else set("ready", `Ready: ask ORION to resume this mission to evaluate and prioritise${unverified ? " (on unverified evidence where ATLAS has not checked it, labelled as such)" : ""}.`);
+          const n = want ? Math.min(want, f.orion.recommendations) : f.orion.recommendations;
+          set("completed", `Evaluated${unverified ? " from unverified evidence (ATLAS's checks are not complete)" : ""}; ${n} ${want ? `of the ${want} requested ` : ""}recommendation${n === 1 ? "" : "s"}.`);
+        } else set("ready", `Ready: ask ORION to resume this mission to evaluate and prioritise${unverified ? " (on unverified evidence where ATLAS has not checked it, labelled as such)" : ""}.${top}`);
         break;
       }
       case "signal_analysis":
@@ -325,8 +332,14 @@ export function deriveMission(mission: WorkforceMission, f: MissionFacts): Workf
     byService ? `${byService} need${byService === 1 ? "s" : ""} a capability that is not deployed on this workspace` : "",
     other ? `${other} blocked` : "",
   ].filter(Boolean).join(", ");
+  // What still moves (R3): "every other step continues" only when another step can. A one-step mission,
+  // or one whose remaining steps all wait on the blocked one, says that nothing else runs yet.
+  const moving = tasks.filter((t) => !["blocked", "cancelled", "completed", "failed"].includes(t.status)).length;
+  const rest = moving ? `The other ${moving === 1 ? "step continues" : `${moving} steps continue`}`
+    : tasks.length === 1 ? "Nothing else is planned in this mission" : "No other step can run until it is resolved";
+  const resumable = tasks.some((t) => t.capability === "market_event_discovery" || t.capability === "company_discovery") ? " without repeating discovery" : "";
   const result = status === "completed" ? "All steps completed."
-    : blocked.length ? `${blocked.length} step${blocked.length === 1 ? "" : "s"} blocked: ${why}. Every other step continues and the mission can be resumed without repeating discovery.`
+    : blocked.length ? `${blocked.length} step${blocked.length === 1 ? "" : "s"} blocked: ${why}. ${rest}, and the mission can be resumed${resumable}.`
     : null;
   const live = tasks.filter((t) => t.status !== "cancelled" && t.status !== "completed");
   const estimate = {

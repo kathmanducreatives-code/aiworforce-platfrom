@@ -42,7 +42,8 @@ _fam(code, label, ord, expected) as (values
   ('S2', 'ORION S2 analyse held leads (no new evidence)', 9, true),
   ('S12', 'ORION S12 credits and cost', 10, true),
   ('V', 'Control: explicit verification of held leads', 11, true),
-  ('DM', 'Control: decision-makers only', 12, false)),
+  ('DM', 'Control: decision-makers only', 12, false),
+  ('SB', 'Control: no industry named → Company Brain fills (R3)', 13, false)),
 _u as (
   select u.id, u.conversation_id conv, u.created_at at, u.content,
     btrim(regexp_replace(u.content, '(^|\s)@(orion|lisa|atlas|lyra|pilot)\M[:,]?', ' ', 'gi')) clean,
@@ -60,6 +61,7 @@ _c0 as (
     when clean ~* '(plant openings|half a dozen|three lookups)' then 'L3'
     when clean ~* '(announcement facts|investment amount|new jobs|facility location)' then 'L4'
     when clean ~* 'expan' and clean ~* '(\micp\M|\mfit\M)' and clean ~* '(recommend|best|prioriti|approach)' then 'L6'
+    when clean ~* 'expan' and clean ~* 'announce' and clean !~* '(manufactur|factor|plant|industr|hiring|recruit|decision|verify|icp)' then 'SB'
     when clean ~* '\mcredits?\M' and clean ~* '(cost|left|remaining|balance|price|spend)' then 'S12'
     when clean ~* '(^|[.!?;]\s*)(please\s+)?((can|could|would) you\s+)?(verify|enrich|re-?check|validate|qualify)\M' and clean ~* '\m(leads?|accounts?|companies|prospects?)\M' then 'V'
     when clean ~* '\m(leads?|accounts?|prospects?)\M' and clean ~* '(\micp\M|ideal customer|best match|\mfit\M|\mrank|strongest|compare|which[^.?]*best)' then 'S2'
@@ -80,6 +82,7 @@ _x as (
     (select count(*) from messages m where m.conversation_id = t.conv and m.role = 'assistant' and m.created_at >= t.at and m.created_at < t.until_at and m.metadata->>'type' = 'workforce_mission') mission_cards,
     (select count(*) from messages m where m.conversation_id = t.conv and m.role = 'assistant' and m.created_at >= t.at and m.created_at < t.until_at
        and m.metadata->>'type' in ('workforce_mission', 'lead_verification', 'lead_verification_clarification', 'company_search', 'execution_plan', 'plan', 'workflow_confirmation', 'people_profiles')) action_cards,
+    (select m.metadata->'orion_evidence'->>'version' from messages m where m.conversation_id = t.conv and m.role = 'assistant' and m.created_at >= t.at and m.created_at < t.until_at and m.metadata ? 'orion_evidence' order by m.created_at limit 1) orion_evidence,
     (select m.metadata->'orion_ranked_list' from messages m where m.conversation_id = t.conv and m.role = 'assistant' and m.created_at >= t.at and m.created_at < t.until_at and m.metadata ? 'orion_ranked_list' order by m.created_at limit 1) ranked,
     (select left(m.content, 1500) from messages m where m.conversation_id = t.conv and m.role = 'assistant' and m.created_at >= t.at and m.created_at < t.until_at and m.content like 'Draft monitoring plan saved%' order by m.created_at limit 1) plan_reply,
     (select to_jsonb(p) from monitoring_plans p where p.workspace_id = (select id from _ws) and p.source_ref = 'conversation:' || t.conv and p.created_at >= t.at and p.created_at < t.until_at order by p.created_at limit 1) plan,
@@ -98,6 +101,10 @@ _d as (
     coalesce((select array_agg(a order by a) from jsonb_array_elements_text(x.plan->'signal_categories') a), '{}') cats,
     coalesce((select array_agg(a) from jsonb_array_elements_text(x.plan->'sources') a), '{}') stored_sources,
     x.plan->'target'->'scope' s,
+    -- R3: the plan's POSITIVE industries, where they came from, and the rendered target line.
+    coalesce((select array_agg(i) from jsonb_array_elements_text(x.plan->'target'->'industries') i), '{}') industries,
+    x.plan->'target'->>'industry_basis' industry_basis,
+    substring(x.plan_reply from '- Target:[^\n]*') target_line,
     lower(coalesce(x.plan->'constraints'->>'respects_exclusions', '') || coalesce(x.plan->'target'->>'excluded_industries', '')) excl_industries
   from _x x),
 _deps as (select d.*, (coalesce(d.orion->'depends_on', '[]') || coalesce(d.orion->'soft_depends_on', '[]')) orion_uses,
@@ -134,9 +141,42 @@ _checks(family, rule, ok, detail) as (
               substring(plan_reply from '- Sources:[^\n]*') from _g where family = 'L5'
   union all select family, 'estimate ≤ one search per role (what LISA runs)', (plan->'estimated_usage'->>'max_searches_per_scan')::int <= greatest(1, jsonb_array_length(coalesce(s->'roles', '[]'))),
               (plan->'estimated_usage'->>'max_searches_per_scan') || ' searches, ' || coalesce(plan->'estimated_usage'->>'max_credits_per_scan', '?') || ' credits' from _g where family = 'L5'
+  -- ── R3: explicit scope beats Company Brain defaults (stored = searched = rendered) ────────────
+  union all select family, 'positive industry scope = manufacturing only (stored target)',
+              cardinality(industries) >= 1 and not exists (select 1 from unnest(industries) i where i !~* '^manufactur'), array_to_string(industries, ', ') || ' (' || coalesce(industry_basis, 'no basis recorded') || ')'
+              from _g where family in ('L1','L2','L3','L4','L5','L6')
+  union all select family, 'industries from the request, not Company Brain defaults', industry_basis in ('request', 'request_text'), coalesce(industry_basis, 'no basis recorded (pre-R3 plan)')
+              from _g where family in ('L1','L2','L3','L4','L5','L6')
+  union all select family, 'rendered target = stored industries (no other industry shown)',
+              target_line is not null and not exists (select 1 from unnest(industries) i where position(lower(i) in lower(target_line)) = 0)
+              and target_line !~* '(distribution|field services|contracting)', target_line
+              from _g where family in ('L1','L2','L3','L4','L5','L6')
+  union all select family, 'Company Brain fills an unstated industry, and says so', industry_basis = 'company_brain' and target_line ~ 'from your Company Brain', coalesce(industry_basis, '·') || ' · ' || coalesce(target_line, '')
+              from _g where family = 'SB'
   union all select family, 'one mission card', mission_cards = 1, mission_cards::text from _g where family in ('L6', 'M6')
   union all select family, 'mission: exactly one LISA step', (select count(*) from jsonb_array_elements(mission->'tasks') e where e->>'agent' = 'lisa') = 1, array_to_string(caps, ',') from _g where family in ('L6', 'M6')
   union all select family, 'mission: ATLAS and ORION present', coalesce((select array_agg(e->>'agent') from jsonb_array_elements(mission->'tasks') e) @> array['atlas','orion'], false), array_to_string(caps, ',') from _g where family = 'L6'
+  -- ── R3: L6 keeps its objectives (discovery → identity → company verification → ORION) ─────────
+  union all select family, 'steps = discovery → identity → company verification → ORION evaluation',
+              caps = array['market_event_discovery','identity_resolution','company_verification','opportunity_evaluation'], array_to_string(caps, ' → ') from _g where family = 'L6'
+  union all select family, 'company verification planned for the ICP check (qualify)', 'company_verification' = any(caps), array_to_string(ask_parts, ', ') from _g where family = 'L6'
+  union all select family, 'no decision-maker step nobody asked for', dm is null or exists (select 1 from unnest(ask_parts || restored) a where a like 'find_people%'),
+              case when dm is null then 'none' else 'decision_maker_discovery present; asks ' || array_to_string(ask_parts || restored, ', ') end from _g where family in ('L6', 'V', 'S2')
+  union all select family, 'requested count understood (3)', exists (select 1 from jsonb_array_elements(trace->'request'->'parts') p where (p->>'count')::int = 3),
+              (select string_agg((p->>'id') || ':' || coalesce(p->>'count', '-'), ',') from jsonb_array_elements(trace->'request'->'parts') p) from _g where family = 'L6'
+  union all select family, 'requested count carried by ORION''s step (3)', (orion->'inputs'->>'count')::int = 3, coalesce(orion->'inputs'->>'count', 'no count') from _g where family = 'L6'
+  union all select family, 'dependencies: identity ← discovery, verification ← identity, ORION uses verification',
+              coalesce(idr->'depends_on' ? (select e->>'id' from jsonb_array_elements(mission->'tasks') e where e->>'capability' = 'market_event_discovery' limit 1), false)
+              and coalesce(ver->'depends_on' ? (idr->>'id'), false) and orion_uses ? coalesce(ver->>'id', '-'),
+              'identity ' || coalesce(idr->>'depends_on', '-') || ' · verification ' || coalesce(ver->>'depends_on', '-') || ' · ORION ' || orion_uses::text from _g where family = 'L6'
+  union all select family, 'mission check: no missing objective, unrequested step, lost count or broken dependency',
+              case when mission->'check' is null or mission->'check'->>'checked' = 'false' then null else (mission->'check'->>'ok')::boolean end,
+              case when mission->'check' is null then 'no mission check recorded (pre-R3 mission)'
+                   when mission->'check'->>'checked' = 'false' then 'VALIDATION SKIPPED: the reading had no ask inventory to check the mission against'
+                   else left(mission->>'check', 280) end from _g where family in ('L6', 'M6', 'DM') or (family = 'V' and mission is not null)
+  union all select family, 'no paid step started at planning (nothing executing or completed)',
+              not exists (select 1 from jsonb_array_elements(mission->'tasks') e where e->>'status' in ('executing', 'completed')),
+              (select string_agg((e->>'capability') || ':' || (e->>'status'), ', ') from jsonb_array_elements(mission->'tasks') e) from _g where mission is not null
   -- ── Test 6: five connected steps, nothing duplicated ──────────────────────────────────────────
   union all select family, 'exactly five steps', cardinality(caps) = 5, array_to_string(caps, ' → ') from _g where family = 'M6'
   union all select family, 'no duplicate step', cardinality(caps) = (select count(distinct c) from unnest(caps) c), array_to_string(caps, ',') from _g where family = 'M6'
@@ -160,9 +200,18 @@ _checks(family, rule, ok, detail) as (
   union all select family, 'no mission / verification / search / plan card', action_cards = 0, reply_types from _g where family in ('S1', 'S2', 'S12')
   union all select family, 'answered from held records (no mission)', route is distinct from 'mission' and mission_cards = 0, route from _g where family = 'S2'
   union all select family, 'no verification step', not ('company_verification' = any(caps)), array_to_string(caps, ',') from _g where family = 'S2'
+  -- NO DATA: no contract (evidence context off for the workspace, or not 2–40 leads). VALIDATION SKIPPED:
+  -- the contract applied but the answer had no numbered list of 2+ held companies, so no list was validated —
+  -- never counted as a pass. PASS only when a real list was checked and is (or was made) intact.
   union all select family, 'ranked list passes integrity (when one was given)',
-              case when ranked is null then null else (ranked->'violations' = '[]'::jsonb or ranked->'violations_after' = '[]'::jsonb or coalesce((ranked->>'fallback')::boolean, false)) end,
-              case when ranked is null then 'no ranked-list contract recorded' else 'regenerated=' || (ranked->>'regenerated') || ' fallback=' || (ranked->>'fallback') || ' first=' || (ranked->>'violations') end from _g where family = 'S2'
+              case when ranked is null or ranked->>'checked' = 'false' then null
+                   else (ranked->'violations' = '[]'::jsonb or ranked->'violations_after' = '[]'::jsonb or coalesce((ranked->>'fallback')::boolean, false)) end,
+              case when ranked is null then 'no ranked-list contract recorded (evidence context off for this workspace, or not 2–40 leads)'
+                   when ranked->>'checked' = 'false' then 'VALIDATION SKIPPED: the answer had no numbered list of 2+ held companies; nothing was validated'
+                   else 'checked=' || (ranked->>'checked') || ' rows=' || coalesce(ranked->>'rows', '?') || ' regenerated=' || (ranked->>'regenerated') || ' fallback=' || (ranked->>'fallback') || ' first=' || (ranked->>'violations') end from _g where family = 'S2'
+  union all select family, 'ORION evidence context loaded (AGENTORY_ORION_EVIDENCE_CONTEXT effective for this workspace)',
+              case when orion_evidence is null and ranked is null then null else true end,
+              case when orion_evidence is null and ranked is null then 'no orion_evidence metadata on the reply' else 'orion_evidence present' end from _g where family = 'S2'
   -- ── Explicit verification control ─────────────────────────────────────────────────────────────
   union all select family, 'verification planned (atlas_verify or a mission step)', route = 'atlas_verify' or 'company_verification' = any(caps), coalesce(route, '·') || ' ' || array_to_string(caps, ',') from _g where family = 'V'
 ),
@@ -194,8 +243,8 @@ _ran as (
   union all select 'outreach drafts not in draft status', (select count(*) from outreach_drafts where workspace_id = (select id from _ws) and created_at >= (select t from _since) and status <> 'draft')),
 _cost as (
   select coalesce(role, '?') || ' · ' || coalesce(model, '?') what, count(*) calls, round(sum(coalesce(actual_cost_usd, estimated_cost_usd))::numeric, 5) usd
-  from lead_model_calls where workspace_id = (select id from _ws) and started_at >= (select t from _since) group by 1)
-select section, family, attempt, item, result, detail from (
+  from lead_model_calls where workspace_id = (select id from _ws) and started_at >= (select t from _since) group by 1),
+_out as (
   -- 1. every turn in the window (UNCLASSIFIED included), what was understood and how it was routed
   select '1 turns' section, coalesce(d.family, 'UNCLASSIFIED') family, d.attempt, left(d.clean, 110) item,
          coalesce(d.route, case when d.replies = 0 then 'NO REPLY' when d.plans_saved > 0 then 'lisa_draft' else d.reply_types end) result,
@@ -210,7 +259,8 @@ select section, family, attempt, item, result, detail from (
   -- 2. graded rules, first attempts only
   select '2 checks', s.family, 1, s.rule, s.result, s.detail, (select ord from _fam where code = s.family), null from _status s
   union all
-  select '2 checks', c.family, 1, c.rule, case when c.ok then 'PASS' when c.ok is null then 'NO DATA' else 'FAIL' end, left(c.detail, 300),
+  select '2 checks', c.family, 1, c.rule,
+         case when c.ok then 'PASS' when c.ok is null and c.detail like 'VALIDATION SKIPPED%' then 'VALIDATION SKIPPED' when c.ok is null then 'NO DATA' else 'FAIL' end, left(c.detail, 300),
          (select ord from _fam where code = c.family), null from _checks c
   union all
   -- 3. repeated runs, reported apart (never graded into section 2)
@@ -234,7 +284,15 @@ select section, family, attempt, item, result, detail from (
   union all
   -- 6. model calls in the window (reported, not graded)
   select '6 model calls', null, null, c.what, c.calls::text, '$' || c.usd, 101, null from _cost c
-) out
+)
+select section, family, attempt, item, result, detail from (
+  select * from _out
+  union all
+  -- 7. totals of the graded results. PASS, FAIL, NO DATA (nothing recorded to judge), VALIDATION SKIPPED
+  -- (a validator ran but had nothing to validate), NOT TESTED / NOT FOUND (no graded turn) — kept apart.
+  select '7 totals', null, null, result, count(*)::text, string_agg(distinct coalesce(family, '·'), ', '), 200, null
+    from _out where section in ('2 checks', '5 nothing ran') group by result
+) o
 order by section, o1, family, attempt nulls last, o2, item;
 
 rollback;

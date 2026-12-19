@@ -116,7 +116,7 @@ Subjects: ${SIGNAL_SUBJECTS.join(", ")}.
 Put the user's own words for a role in qualifier.role_terms, verbatim - not a normalised form. Their words decide what counts as evidence.
 If the message requires evidence you have no event for, do not force it into a near-miss event. Leave requirements empty and record it as ambiguity.
 
-FILTERS narrow a population: industry, business_model, geography, employee_count, stage, company_name, role. employee_count takes {min,max}. Only include what the message actually states. Do not infer a geography or an industry the user did not say.
+FILTERS narrow a population: industry, business_model, geography, employee_count, stage, company_name, role. employee_count takes {min,max}. Only include what the message actually states. Do not infer a geography or an industry the user did not say. An industry the message DOES say is a filter even when it sits inside an event phrase: "US manufacturing expansions" is industry manufacturing plus geography United States. A company part's filters describe the COMPANIES; a role filter belongs only on a part about people (entity person).
 
 OUTPUT shape: records (a list of entities), events (signal activity), answer (prose), artifact (content).
 count is the number they asked for, or null if they named none. Never invent a number.
@@ -135,7 +135,7 @@ MIXED MESSAGES: one message can contain several asks. Emit one part per ask, and
 ASKS — before the parts, list EVERY distinct thing the user asks for, in their own words, in "asks". Read the whole message: a question, a clause after a comma, "then …", "and …", a trailing sentence ("Find them first.") are each an ask. Give each one a kind and the id of the part that serves it:
   discover_new        find entities or events nobody has named yet (source / monitor)
   use_existing        read, rank, filter or summarise what the workspace ALREADY holds (read)
-  qualify             GATHER NEW EVIDENCE to check, verify, qualify, research or enrich COMPANIES: the user asks for that work ("verify them", "check these companies", "research the leads", "enrich", "qualify them"), or "determine which match" companies this same message will find (research on company)
+  qualify             GATHER NEW EVIDENCE to check, verify, qualify, research or enrich COMPANIES (always a part on entity company, never person — "which of those companies fit our ICP" is qualify; "the best to approach" is evaluate_recommend, not people work): the user asks for that work ("verify them", "check these companies", "research the leads", "enrich", "qualify them"), or "determine which match" companies this same message will find (research on company)
   find_people         identify PEOPLE at companies: decision-makers, buyers, owners, contacts, a named role ("identify the decision-makers", "who runs operations there", "find the plant managers") (research on person, depends_on the part that finds or checks those companies; named roles go in a role filter)
   verify_contacts     check the contact details, emails or current role of people found or named ("verify their emails", "confirm the contacts are current") (research on person, depends_on the part that finds those people)
   assess_fit          judge, rank or compare how well records the workspace ALREADY holds fit the ICP or criteria, and say what evidence is missing ("which of our leads best match our ICP", "what is missing for each") - answered from what is held, even when the records are unverified (read)
