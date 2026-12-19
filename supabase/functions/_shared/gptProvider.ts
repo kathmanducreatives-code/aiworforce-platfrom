@@ -694,3 +694,17 @@ export function gptDiagnostics<T>(
     ...(r.ok ? {} : { failure_code: r.code, detail: r.detail }),
   };
 }
+
+/**
+ * D1 · A `GptDeps.log` that writes one parseable line per event: `[<tag>] <event> <json>`. Used by
+ * functions whose model calls are not metered in lead_model_calls (lead-pipeline), so the priced
+ * `gpt_call_telemetry` reaches the function logs. Never throws; meta that cannot be serialised is
+ * replaced by its type. Carries no prompt text (telemetry holds tokens, model and cost only).
+ */
+export function gptLogger(tag: string, sink: (line: string) => void = (l) => console.log(l)): NonNullable<GptDeps["log"]> {
+  return (msg, meta) => {
+    let json = "{}";
+    try { json = JSON.stringify(meta ?? {}) ?? "{}"; } catch { json = JSON.stringify({ unserialisable: typeof meta }); }
+    try { sink(`[${tag}] ${msg} ${json}`); } catch { /* logging never breaks a call */ }
+  };
+}

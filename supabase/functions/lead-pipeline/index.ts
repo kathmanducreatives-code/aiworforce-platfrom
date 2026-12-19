@@ -15,6 +15,7 @@ import type { LisaHeldForLead } from "../_shared/leadPipeline/lisaHeldEvidence.t
 import { evidenceLevel, heldFacts, type CanonicalSignalRow } from "../_shared/signalHandoff.ts";
 import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
+import { gptLogger } from "../_shared/gptProvider.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateUser, defaultAuthDeps } from "../_shared/requestAuth.ts";
 import { readFlags } from "../_shared/discoveryProviders/flags.ts";
@@ -181,7 +182,12 @@ Deno.serve(withBuildStamp(async (req) => {
     evidenceCache: ["1", "true", "yes", "on"].includes((env("DISCOVERY_EVIDENCE_CACHE_ENABLED") ?? "").trim().toLowerCase()) ? supabaseEvidenceCache(admin) : null,
   };
   // MISSION CONTRACT v4: the shared wiring (contractModeDeps.ts) the offline acceptance runs too.
-  const contract = contractModeDeps(admin, gptContractGenerate());
+  // D1 · EVERY lead-pipeline model call leaves a priced trace. These calls are not in
+  // lead_model_calls (and so not under MODEL_SPEND_CEILING_USD); without a logger gptStructured
+  // printed nothing, so a hand-off's model spend could not be measured at all. Log only: one JSON
+  // line per call (`gpt_call_telemetry` with estimated_cost_usd), no behaviour change.
+  const gptLog = gptLogger("lead-pipeline");
+  const contract = contractModeDeps(admin, gptContractGenerate({ log: gptLog }));
   // GPT reads the request (the mission compiler); no deterministic fallback stands in for it.
   const interpretRequest: StrategyDeps["interpret"] = contractMode ? contract.interpret! : async (query, ws, requestedCount) => {
     // The workspace's own Company Brain as context (read-only, this workspace only,
@@ -217,7 +223,7 @@ Deno.serve(withBuildStamp(async (req) => {
     return Promise.resolve({ mission: c.mission, brain: { status: brain.status, fields: brain.fields, applied: c.brainApplied, rejected: c.brainRejected },
       workspaceExclusions: workspaceExclusionsOf(replay.brain.exclusions as never) });
   };
-  const groundingFor = (query: string) => modelGrounder(createGptStrategistGenerateJson({}, (() => { const route = routeModel("grounded_evidence_evaluation");
+  const groundingFor = (query: string) => modelGrounder(createGptStrategistGenerateJson({ log: gptLog }, (() => { const route = routeModel("grounded_evidence_evaluation");
     return { model: route.model, reasoningEffort: route.reasoning_effort, tier: route.tier, purpose: route.stage, reason: route.reason }; })()), query);
   try {
     if (verifyReq) {
@@ -256,7 +262,7 @@ Deno.serve(withBuildStamp(async (req) => {
         recompile: recompileRequest,
         // Approval tokens are MAC'd with a key derived from the service-role key (no new secret).
         signer: await planSigner(env("SUPABASE_SERVICE_ROLE_KEY") ?? ""),
-        advisor: createStrategyAdvisorGenerateJson(),
+        advisor: createStrategyAdvisorGenerateJson({ log: gptLog }),
         // G4: the workspace's Brain rules now, for a run to compare with what its approval assumed.
         brainFingerprint: contract.brainFingerprint,
         // The run's Workbench plan: one task_plans row in THIS workspace (the same shape
