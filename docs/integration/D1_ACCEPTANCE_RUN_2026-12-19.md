@@ -102,6 +102,7 @@ verification never touch the ceiling; each has its own hard cap (below).
 | 1 LISA scan | 06:39 UTC (plan `613fe2de`, Run once) | 06:39:26–38, `ok` | 10 hits → 1 new signal (PG Technologies, unqualified, no date, 0 facts). **STOP:** its source is a `google.com/goto` redirect, not the original article. | 4 platform credits (36→32); provider $0.03; model ≤ $0.003 (worst case; the one read call failed with `http_error`); total $0.033 | $0.2466 (unchanged) |
 | 1b LISA scan (re-run after A2d) | 06:48 UTC | 06:53:13–25, `ok` | 10 hits: 6 dropped `redirect_not_original` (fix works), 2 `not_an_event`, 1 `below_significance`, 1 new signal (Lockheed Martin, publisher URL, `source_reported` 2026-10-14 day). Unqualified (outside 10–200 employees). The fact reading failed again (`http_error`). | 3 platform credits (32→29); provider $0.025; model ≤ $0.0029 (worst case); total $0.028 | $0.2466 (unchanged) |
 | 1c LISA scan (after A2e) | 07:14 UTC | 07:14:50–15:27, `ok` | Fact reading works: 4 model calls, 0 failures, 26 facts kept, 3 rejected; 4 redirects dropped. 3 new signals, all `unqualified` (ICP fit pending: employee count unknown): Johnson & Johnson (jnj.com newsroom, `source_reported` 2026-12-01 day, 17 facts), Eaton and Fuyao Glass (both from one globalxetfs.com roundup, date `unknown`, 0 facts). | 6 platform credits (29→23); provider $0.04; model **$0.0061 measured** (13,463 in / 2,261 out tokens); total $0.046 | $0.2466 (unchanged) |
+| 1d LISA scan (after A2f) | 07:29 UTC | 07:33:09–39, `ok` | The small-company searches work: 3 new signals from small manufacturers. **AmericanMaid Plastics** (plasticsnews.com, Fort Scott KS plant, `source_reported` 2026-11-10 day; US geography and industry confirmed), **Brunk Industries** (dced.pa.gov, $31.7M, 64 jobs, `source_reported` 2026-08-12 day; metal forming), **Gould Industries** (a Facebook video post, date `unknown`, weak). All `unqualified` only because the employee count is unknown. 0 model failures, 18 facts kept. | 4 platform credits (23→19); provider $0.03; model **$0.0029 measured** (2 calls, now also in the function logs); total $0.033 | $0.2466 (unchanged) |
 | 2 hand-off #1 | | | | | |
 | 2 hand-offs #2–5 | | | | | |
 | 3 verification | | | | | |
@@ -190,3 +191,20 @@ verification never touch the ceiling; each has its own hard cap (below).
 - **A2f applied 2026-12-19 07:26:57 UTC:** lisa-monitor v29 runs `d0ec685c` (deploy-status CURRENT).
   An unauthenticated request gets 401; a request with the publishable key gets the function's own 400,
   so it boots. No secret was changed. Rollback: `--ref 2956c4ab`.
+
+### Stage 2 proposal: hand-off #1
+
+- **Candidate: AmericanMaid Plastics,** signal `fbe1521b`.
+  - **Source:** trade press, an original article dated by the source.
+  - **Confirmed:** US geography and industry.
+  - **Only gap ATLAS can close:** employee count.
+- **Runner-up: Brunk Industries** (`73749b8c`, a Pennsylvania DCED release).
+- **Bound:** Qualify with ATLAS, `requested_count` 1, ≤ 5 LeadOcean records, Apify $0, model ≤ $0.013.
+  - The model spend is measured only if A2c (lead-pipeline logging at `b50a22fa` or later) is
+    deployed first.
+- **Acceptance checks:**
+  - the lead carries `signal_id` = `fbe1521b-…`;
+  - LeadOcean records ≤ 5;
+  - the verdict reflects the employee count found;
+  - nothing is written outside Northwind;
+  - no enrichment or outreach.
