@@ -33,7 +33,10 @@ export function sharedFactModel(i: { deps?: GptDeps; now: () => Date }): FactMod
     worstCaseUsd: (chars, maxOut) => worstCaseModelUsd(route.model, chars, maxOut, i.now()),
     async extract({ system, user, schema, maxTokens }) {
       const r = await gptStructured<unknown>({
-        purpose: route.stage, system, user, schema: { name: "lisa_event_facts", schema: schema as unknown as Record<string, unknown> },
+        purpose: route.stage, system, user, // D1: EXTRACTION_SCHEMA is already { name, schema }. Wrapping it again sent
+        // json_schema.schema = { name, schema: {...} } (not a JSON Schema), so OpenAI refused every source
+        // reading since 2026-12-09 (http_error) and no hosted signal could ever carry extracted facts.
+        schema: { name: schema.name, schema: schema.schema as unknown as Record<string, unknown> },
         model: route.model, reasoningEffort: route.reasoning_effort, tier: route.tier, routing_reason: route.reason,
         temperature: 0, maxTokens, noTransientRetry: true,
       }, i.deps ?? {});

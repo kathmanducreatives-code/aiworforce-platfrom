@@ -54,6 +54,7 @@ import { cachedSourceFacts } from "../_shared/lisa/reads.ts";
 import { firecrawlPageSource, type PageSource } from "../_shared/lisa/providers.ts";
 import type { FactModel, SourceReader } from "../_shared/lisa/sourceReading.ts";
 import { sharedFactModel } from "../_shared/lisa/factModel.ts";
+import { gptLogger } from "../_shared/gptProvider.ts";
 import type { EventFactsV1 } from "../_shared/lisa/eventFacts.ts";
 import { apifyJobsSource, LISA_JOBS_KEY, LISA_SEARCH_KEY, providerReadiness } from "../_shared/lisa/providers.ts";
 import { estimateRun, PRICE_TABLE, priceFor as usdPriceFor, RunCostMeter, type RunCaps } from "../_shared/lisa/costModel.ts";
@@ -171,7 +172,7 @@ function sourceReaderFor(deps: LisaDeps, workspaceId: string, r: { run_key: stri
   const env = (k: string) => deps.env(k);
   return {
     pages: deps.pageSource ?? firecrawlPageSource(env(LISA_SEARCH_KEY), fetch),
-    model: deps.factModel ?? sharedFactModel({ now: () => now }),
+    model: deps.factModel ?? sharedFactModel({ now: () => now, deps: { log: gptLogger("lisa-monitor") } }),
     budget: ledgerBudget({ db: deps.admin as unknown as CreditDb, workspace_id: workspaceId, run_key: r.run_key,
       mode: resolveCreditEnforcement(env), scheduled: false, remainingPeriodCredits: null, price: r.price, capability: "signal_source_read" }),
     cached: r.cached ?? undefined,
