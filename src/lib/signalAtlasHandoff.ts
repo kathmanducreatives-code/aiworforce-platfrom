@@ -10,6 +10,8 @@
 //   * never a signal LISA already marked as a confirmed mismatch for the ICP;
 //   * a company must be named.
 // The query mirrors the server's recommended discovery action, for one company.
+// D1 (2026-12-19): no "after its <kind> signal" clause — the mission interpreter read it as a required
+// requirement no tool can check and blocked the plan. The signal itself travels as signalId.
 
 export interface HandoffCardInput {
   store: string;
@@ -28,10 +30,9 @@ export function atlasHandoffOffer(c: HandoffCardInput): HandoffOffer | null {
   if (c.store !== 'signal_events' || c.isFixture || c.prospectTone === 'mismatch') return null;
   const company = (c.company ?? '').trim();
   if (!company || !UUID.test(c.id)) return null;
-  const kind = c.typeLabel.trim().toLowerCase() || 'company';
   return {
     signalId: c.id.toLowerCase(),
-    query: `Qualify ${company} against our ICP after its ${kind} signal`,
+    query: `Qualify ${company} against our ICP`,
     messageId: `signal-${c.id.toLowerCase()}`,
   };
 }

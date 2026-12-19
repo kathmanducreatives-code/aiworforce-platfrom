@@ -278,7 +278,7 @@ export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: str
     exclusion_check: { checked: !!scope, matched: null },
     recommended_discovery_action: {
       kind: "qualify_company", mode: fixture ? "dry_run_only" : "proposal",
-      query: `Qualify ${company.name}${company.domain ? ` (${company.domain})` : ""} against our ICP after its ${kind} signal`,
+      query: `Qualify ${company.name}${company.domain ? ` (${company.domain})` : ""} against our ICP`,
       requested_count: 1, company_domain: company.domain_verified ? company.domain : null,
       requires_approval: true, paid_discovery: "requires_mission_approval",
     },

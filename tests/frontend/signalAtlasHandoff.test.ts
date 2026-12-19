@@ -11,7 +11,7 @@ const base = { store: "signal_events", id: SIG, company: "Brightline Machining",
 Deno.test("offer: canonical, real, named, not a confirmed mismatch → one-company qualify plan", () => {
   assertEquals(atlasHandoffOffer(base), {
     signalId: SIG.toLowerCase(),
-    query: "Qualify Brightline Machining against our ICP after its expansion signal",
+    query: "Qualify Brightline Machining against our ICP",
     messageId: `signal-${SIG.toLowerCase()}`,
   });
 });
