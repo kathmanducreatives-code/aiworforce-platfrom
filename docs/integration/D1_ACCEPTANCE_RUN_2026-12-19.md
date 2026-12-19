@@ -256,3 +256,11 @@ verification never touch the ceiling; each has its own hard cap (below).
   - LeadOcean proves neither, so no hand-off can be planned until the owner connects Apify (A3).
 - **Next:** with Apify connected, re-plan with limits of 5 LeadOcean records and Apify ≤ $0.25 (the
   approval caps). Review the plan, then approve.
+- **A3a applied 2026-12-19:** `PROVIDER_APIFY_DISCOVERY_ENABLED=true` on jekgwafobrzamoupehnn via the
+  Management API (HTTP 201). There are now 40 secrets; the stored digest `b5bea41b6c62` = "true".
+  provider-connections, lead-pipeline and lisa-monitor answer with their own responses, so they boot;
+  lead-pipeline is still CURRENT at `abc5ca6d` (v24, version bump only).
+  - **Effect:** allowlisted workspaces may connect their **own** Apify key, and lead-pipeline may plan
+    Apify steps for them. There is no deployment token.
+  - **Rollback:** set it to false or delete it.
+  - **Still to do:** the owner connects the Northwind Apify key in the test app (A3).
