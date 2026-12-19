@@ -1,0 +1,106 @@
+# D1 acceptance run: budget, approvals, stop rules and stage log (2026-12-19)
+
+- **Where:** Brain TEST `jekgwafobrzamoupehnn`, Northwind workspace `b808bdab-…`.
+- **Deployed:** lead-pipeline v21 and lisa-monitor v26, both at `a1ab8baa`. pilot-chat v36 at `6b869e7` (Account 1).
+- **Monitor (read-only):** `scripts/test-env/d1-spend-snapshot.sh <since>`, run after every stage.
+- **Restrictions:** D2 stays offline, atomic writes stay off, no contact enrichment, no outreach,
+  no recurring monitoring.
+
+## Baseline (read-only, 06:4x UTC)
+
+| Item | Value |
+|---|---|
+| Model meter (30 days, `lead_model_calls`) | **$0.2534** of $0.50, **headroom $0.2466**. 161 calls, 0 unpriced. Next roll-off: 12-28 (−$0.0111). |
+| Platform credits | 36, 0 reserved |
+| LeadOcean | connected, 953 records left |
+| Apify | **not connected** (needed only for stage 3) |
+| Plan `613fe2de` | draft, once, expansion, plants only (`manufacturing_confirmed`), `lisa-instructions-2`. Bound: 2 searches, 6 reads, 8 credits, provider $0.07, model $0.03. Unchanged from the snapshot taken before compaction. |
+| Signals / leads | 17 signals, 10 leads (0 with `signal_id`), 4 earlier LISA runs (last 12-09) |
+| Runtime check | D1 rehearsal + stored-record tests pass on `a1ab8baa` (11/11). |
+
+## Budget, recalculated
+
+**Only chat consumes the $0.2466 headroom.** `authorizeModelSpend` meters `lead_model_calls`, and
+only pilot-chat and the other chat functions write there. LISA, the ATLAS hand-offs and
+verification never touch the ceiling; each has its own hard cap (below).
+
+| Stage | Hard bound | Counted by the ceiling? | How it is measured |
+|---|---|---|---|
+| 1 LISA scan | Firecrawl ≤ 14 credits ≈ **$0.07**, model ≤ **$0.03**, run total ≤ **$0.12** (`LISA_RUN_MAX_TOTAL_USD`), **≤ 8 platform credits** | no | `lisa_scan_runs` (credits, `model_usd`, `counts.cost`), credit balance |
+| 2 hand-off #1 | Model ≤ **$0.013** per plan: the interpreter (gpt-5.6-luna, 4,000 output tokens) costs ≤ $0.0056 and the advisor ≤ $0.0010, each with one transient retry. LeadOcean ≤ **5 records**. Apify **$0**. | no | LeadOcean in `provider_usage_ledger`. Model: **unrecorded on `a1ab8baa`**; recorded in the logs after A2c. |
+| 2 hand-offs #2–5 | ≤ **$0.053** model, ≤ **20 records** (+ $0.013 for each re-plan) | no | as above |
+| 3 verification (≤ 5) | Apify ≤ **$0.25**, model ≤ **$0.10** (the approval's caps; hard limits $1 / $0.50) | no | Apify run receipts. Model is only an estimate (calls × $0.01, `actual: null`). |
+| 5 ORION | ≤ **$0.12** reserved (2 turns at 3× the worst observed turn, $0.0194) | **yes** | the meter, after each turn |
+
+- **Worst case for the whole pilot:** ≈ **$0.66**, plus 8 platform credits and ≤ 25 LeadOcean records.
+  Of that, only ORION's ≤ $0.12 counts against the $0.2466 headroom.
+- **Ceiling reserve:** stop all chat when headroom falls below **$0.06**. That is 3× the worst
+  observed turn and more than one route-capped call ($0.05). The ceiling is checked before each turn,
+  so this keeps one turn of margin.
+- **Usable for chat:** $0.2466 − $0.06 = **$0.1866**. Every operator chat turn during the pilot draws
+  from this same pool.
+- **ORION is re-measured after its first turn.** Account 1's ORION revision `c2b0c9d` (not yet
+  deployed) may regenerate a non-conforming answer, which adds calls. If turn 1 costs more than
+  $0.06, stop and recalculate before turn 2.
+
+## Approvals for each stage (each separate; nothing runs without it)
+
+1. **Stage 1, the first paid scan.** You approve plan `613fe2de` in the UI, then press **Run once**.
+   Maximum: 2 searches, 6 source reads, **8 platform credits, ≤ $0.12** provider + model.
+2. **Before stage 2, optional A2c.** Redeploy lead-pipeline from `b50a22fa` so hand-off model calls
+   are logged. It is log only, with no behaviour change. Rollback is `a1ab8baa`.
+   - Without A2c, hand-off model spend stays a hard bound, not a measurement.
+3. **Stage 2, hand-off #1 only.** Approve one `qualify_company` plan (`requested_count` 1, ≤ 5
+   LeadOcean records, Apify $0).
+4. **Stage 2, hand-offs #2–5.** These are approved one at a time, and only after hand-off #1 passes
+   its acceptance checks.
+5. **Stage 3.** Needs A3 (Apify connected); see the guide below. You approve one verify plan.
+6. **Stage 5.** One ORION turn, then re-measure before the next.
+
+## Stop rules (any one of these stops the run; nothing is retried automatically)
+
+- **Unexpected cost:** an estimate over its cap; `cost_cap` or `budget_refused`; credits dropping by
+  more than the run reports; LeadOcean records above the approved number; an Apify receipt above its
+  cap.
+- **Failures:** a provider error; `persist_failed` > 0.
+- **Bad evidence:**
+  - a signal with no original https source;
+  - a `source_reported` date whose `date_precision` is `approximate`;
+  - a company domain equal to the source host or a wire service.
+- **Broken hand-off records:** a hand-off lead without `signal_id`; any write outside Northwind.
+- **Capability blockers:** `apify_not_connected`, `handoff_unavailable` or `approvals_unavailable`.
+- **Ceiling:** headroom below $0.06 before any chat turn.
+
+## Connecting Apify to Northwind (A3), without exposing the key
+
+1. **Create the key at Apify,** signed in to **your own** Apify account (console.apify.com →
+   Settings → API & Integrations).
+   - Create a **new** token named, for example, `agentory-northwind-test`.
+   - If Apify offers a scoped token, restrict it to the actors verification uses:
+     `harvestapi/linkedin-company` and `apify/website-content-crawler`.
+   - The full allowlist the pipeline accepts adds `harvestapi/linkedin-company-search`,
+     `harvestapi/linkedin-job-search`, `harvestapi/linkedin-company-posts` and
+     `harvestapi/linkedin-profile-posts`.
+   - Agentory's connection check reads `/v2/users/me`. If a scoped token fails that check, keep the
+     scope and also allow reading account info. If that isn't offered, use an unscoped token and set
+     a low monthly usage limit in Apify's billing settings, for example $5.
+2. **Copy the token straight into Agentory.** In the local TEST UI (`http://localhost:8101`),
+   signed in as the Northwind owner, go to Settings → Integrations → Lead data providers → **Apify**
+   → Connect, and paste it there. The key goes server-side into Vault. Only a fingerprint is stored
+   in `workspace_provider_connections`, and Agentory never displays it again.
+3. **Never paste the key anywhere else:** not into chat, not into a file or terminal, not into a
+   project secret. `APIFY_API_TOKEN` stays unset.
+4. **Tell me when it is connected.** I check read-only that the Northwind row shows `apify` /
+   `connected` with a fingerprint, and that no other workspace has gained a connection.
+5. **Rollback:** Disconnect in the same screen, then revoke the token at Apify.
+
+## Stage log
+
+| Stage | Approved | Ran | Result | Spend (measured) | Headroom after |
+|---|---|---|---|---|---|
+| 0 baseline | — | 2026-12-19 | ready | — | $0.2466 |
+| 1 LISA scan | pending | | | | |
+| 2 hand-off #1 | | | | | |
+| 2 hand-offs #2–5 | | | | | |
+| 3 verification | | | | | |
+| 5 ORION | | | | | |
