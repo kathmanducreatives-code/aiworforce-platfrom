@@ -26,7 +26,7 @@ Deno.test("no department surface hardcodes a status; all use useDepartmentAgentS
   const surfaces = [
     "src/pages/Signals.tsx", "src/pages/LeadLibrary.tsx", "src/pages/Content.tsx",
     "src/components/layout/department/AgentStatus.tsx", "src/components/leads/library/AtlasStrip.tsx",
-    "src/components/content/ScribePanel.tsx", "src/components/signals/workspace/LisaCopilot.tsx",
+    "src/components/content/ScribePanel.tsx", "src/components/signals/radar/LisaPanel.tsx",
     "src/components/layout/DepartmentWorkspaceShell.tsx",
   ];
   for (const f of surfaces) assertFalse(/On duty/i.test(code(await read(f))), `${f} must not claim a fixed status`);

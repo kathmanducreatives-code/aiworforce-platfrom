@@ -28,7 +28,8 @@ Deno.test("card Sources: without the join only nothing is listed; with the store
 });
 
 Deno.test("fixture confidence is never worded as real-world confidence", () => {
-  const card = read("src/components/signals/workspace/CanonicalSignalCard.tsx");
-  assertStringIncludes(card, "Fixture confidence (synthetic, not real-world): {v.confidence}");
-  assertStringIncludes(card, "v.isFixture");
+  const card = read("src/components/signals/radar/SignalIntelPanel.tsx");
+  assertStringIncludes(card, "{v.isFixture ? 'Fixture confidence (synthetic, not real-world)' : 'Confidence the event is real'}");
+  // The feed row never shows a fixture's confidence at all.
+  assertStringIncludes(read("src/components/signals/radar/SignalRow.tsx"), "{v.confidence && !v.isFixture &&");
 });

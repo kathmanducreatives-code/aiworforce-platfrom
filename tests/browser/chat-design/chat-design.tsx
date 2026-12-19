@@ -11,7 +11,9 @@ import { ChatWorkspaceProvider, useChatWorkspace } from '@/contexts/ChatWorkspac
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
 import ChatWorkspace from '@/components/chat/workspace/ChatWorkspace';
-import SignalsFeedList from '@/components/signals/workspace/SignalsFeedList';
+import '@/components/signals/radar/radar.css';
+import SignalRow from '@/components/signals/radar/SignalRow';
+import SignalIntelPanel from '@/components/signals/radar/SignalIntelPanel';
 import { normalizeSignalEventRow } from '@/lib/signalEventProjection';
 import { SCENE, CONVERSATION_ID } from './scenes';
 
@@ -67,8 +69,9 @@ function App() {
                 Design preview — fictional data, offline
               </div>
               {SCENE.signals ? (
-                <div className="relative z-[60] mx-auto max-w-3xl p-6 pt-12" data-testid="signal-scene">
-                  <SignalsFeedList signals={[signalRow]} loading={false} accentHex="#5B8DEF" />
+                <div className="rd relative z-[60] mx-auto grid max-w-3xl gap-4 p-6 pt-12" data-testid="signal-scene">
+                  <ul className="rd-surface rd-list"><li><SignalRow signal={signalRow} onOpen={() => {}} /></li></ul>
+                  <div className="rd-surface rd-panel"><SignalIntelPanel signal={signalRow} /></div>
                 </div>
               ) : <ChatWorkspace />}
             </div>

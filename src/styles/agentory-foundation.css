@@ -126,14 +126,16 @@
 .ag-chat-shell {
   /* The chat is a full-screen overlay, so the app's AmbientBackdrop sits UNDER it and cannot show
      through. The shell paints the same room light — the same key, fill and reflection at the 'app'
-     (calm) intensity of agentory-ambient.css — still, so there is one light and no second animated
+     (calm) intensity of agentory-ambient.css, with the same static stars — still, so there is one light and no second animated
      layer, never a separate chat background. (Intelligence Chat UI-2.) */
   background:
-    radial-gradient(130% 100% at 42% 8%, transparent 48%, rgb(2 3 4 / 0.55)),
-    radial-gradient(1100px 675px at 38% 75px, rgb(24 128 100 / 0.15), rgb(20 112 88 / 0.12) 22%, rgb(16 86 70 / 0.066) 48%, rgb(12 62 52 / 0.025) 72%, transparent),
-    radial-gradient(750px 500px at calc(100% - 290px) calc(100% + 100px), rgb(30 116 126 / 0.108), rgb(20 80 88 / 0.045) 50%, transparent),
-    radial-gradient(700px 450px at calc(100% - 400px) -10px, rgb(190 205 220 / 0.077), rgb(150 165 180 / 0.03) 50%, transparent),
-    radial-gradient(150% 110% at 40% 0%, #0b0e0f 0%, var(--ag-obsidian, #090a0c) 45%, #070809 100%);
+    radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(2 3 4 / 0.62)),
+    radial-gradient(750px 475px at 36% 5px, rgb(26 138 108 / 0.165), rgb(20 112 88 / 0.105) 26%, rgb(14 80 66 / 0.044) 52%, rgb(10 56 46 / 0.014) 76%, transparent),
+    radial-gradient(550px 380px at calc(100% - 210px) calc(100% + 100px), rgb(30 116 126 / 0.09), rgb(20 80 88 / 0.032) 50%, transparent),
+    radial-gradient(600px 380px at calc(100% - 340px) -40px, rgb(190 205 220 / 0.06), rgb(150 165 180 / 0.02) 50%, transparent),
+    url("../assets/ambient/stars-near.svg") 0 0 / 1471px 1031px,
+    url("../assets/ambient/stars-far.svg") 311px 197px / 887px 613px,
+    radial-gradient(140% 100% at 42% -10%, #0e1113 0%, #090b0d 38%, #050607 78%);
   will-change: transform, opacity;
 }
 /* Reading veil: the light stays, but quieter behind the conversation column. */
