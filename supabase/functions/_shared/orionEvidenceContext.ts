@@ -23,6 +23,8 @@ import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
 import { retrieveEvidence, type EvidenceDb } from "./evidence/retrieve.ts";
 import { withoutNegatedClauses } from "./orionIntelligence.ts";
 import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, type WorkspaceFacts } from "./orionWorkspaceFacts.ts";
+import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
+import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
 export const ORION_EVIDENCE_MAX_ITEMS = 8;
@@ -56,7 +58,9 @@ const host = (u: string | null) => { try { return u ? new URL(u).hostname.replac
  * current items. Company Brain workspace facts are excluded — the profile block
  * already carries them.
  */
-export function selectEvidenceForQuestion(items: readonly EvidenceItem[], message: string, max = ORION_EVIDENCE_MAX_ITEMS, now: Date = new Date()): EvidenceItem[] {
+export function selectEvidenceForQuestion(items: readonly EvidenceItem[], message: string, max = ORION_EVIDENCE_MAX_ITEMS, now: Date = new Date(),
+  /** Phase O1 (executive context on): the converse task, for executive relevance and whole-lead-set coverage. */
+  exec: { task?: string | null } | null = null): EvidenceItem[] {
   const m = ` ${norm(message)} `;
   max = Math.max(max, requestedItemCount(message) ?? 0);
   let pool = items.filter((e) => e.source_type !== "company_brain" || !!e.subject.name);
@@ -101,6 +105,23 @@ export function selectEvidenceForQuestion(items: readonly EvidenceItem[], messag
       (d.length > 3 && m.includes(d));
   });
   const rest = pool.filter((e) => !named.includes(e));
+  // PHASE O1 · THE WHOLE LEAD SET WHEN IT FITS. Live (S2), "which of our 10
+  // leads…" ranked 8: the digest stopped at 8 although the workspace held 10.
+  // With the executive context on, a question about leads (or an executive
+  // question) sees every lead when there are no more than the asked-for cap.
+  if (exec) {
+    const leadCount = pool.filter((e) => e.source_type === "lead").length;
+    if ((aboutLeads || isExecutiveQuestion(message, exec.task)) && leadCount > 0 && leadCount <= ORION_EVIDENCE_MAX_ITEMS_ASKED) {
+      max = Math.max(max, Math.min(ORION_EVIDENCE_MAX_ITEMS_ASKED, aboutLeads && !aboutSignals ? leadCount : leadCount + 2));
+      // Executive questions spanning sources: leads first, so none is crowded out by signals.
+      if (!aboutSignals) {
+        const order = (e: EvidenceItem) => (e.source_type === "lead" ? 0 : 1);
+        rest.sort((a, b) => order(a) - order(b));
+      }
+    }
+    // S1: "what should we focus on to reach our goal" names no pipeline word, and got no records.
+    if (!named.length && !PIPELINE_RE.test(message) && isExecutiveQuestion(message, exec.task)) return [...rest].slice(0, max);
+  }
   // R1.2 · RELEVANT EVIDENCE ONLY. Live, eight ATLAS lead records were attached
   // to a Company Brain audit and to content about Agentory itself, because the
   // selection always filled up to `max` from the pool. Records about other
@@ -331,6 +352,8 @@ export function orionAnswerShapeFor(subQuestions: readonly string[]): string {
  */
 export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
   workspaceId: string; userId: string; message: string; now?: Date; withWorkspaceFacts?: boolean;
+  /** Phase O1: add goal progress, credits and Brain examples, and widen selection (executive context on). */
+  executive?: boolean; task?: string | null;
 }): Promise<OrionEvidenceDigest | null> {
   try {
     const now = i.now ?? new Date();
@@ -342,9 +365,16 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
     // Membership verified by the retrieval above; totals are read for the same workspace only.
     const loaded = i.withWorkspaceFacts === false ? null
       : await loadWorkspaceFacts(db as unknown as Parameters<typeof loadWorkspaceFacts>[0], { workspaceId: i.workspaceId, message: i.message, now });
-    const workspace = loaded ? { ...loaded, facts: [...loaded.facts, ...brainWarningFact(got.brain?.profile)] } : null;
+    const executiveFacts = i.executive && loaded
+      ? await loadExecutiveFacts(db as unknown as Parameters<typeof loadExecutiveFacts>[0], {
+        workspaceId: i.workspaceId, profile: got.brain?.effective_profile ?? got.brain?.profile ?? null, totals: loaded.totals,
+        canonical: got.brain?.canonical ?? null,
+      })
+      : [];
+    const workspace = loaded ? { ...loaded, facts: [...loaded.facts, ...brainWarningFact(got.brain?.profile), ...executiveFacts] } : null;
     const d = buildOrionEvidenceDigest({
-      items: selectEvidenceForQuestion(got.items, i.message, ORION_EVIDENCE_MAX_ITEMS, now), brain: got.brain, sources: got.sources, now,
+      items: selectEvidenceForQuestion(got.items, i.message, ORION_EVIDENCE_MAX_ITEMS, now, i.executive ? { task: i.task ?? null } : null),
+      brain: got.brain, sources: got.sources, now,
       retrieved: got.items.length,
     });
     return { ...d, workspace, retrieval_ms: Date.now() - t0 };
@@ -378,5 +408,5 @@ export async function orionEvidenceForTurn(db: EvidenceDb, i: {
   try { return (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(k); } catch { return undefined; }
 }): Promise<OrionEvidenceDigest | null> {
   if (i.task === "simple_chat" || !orionEvidenceEnabledFor(i.workspaceId, read)) return null;
-  return await loadOrionEvidenceDigest(db, i);
+  return await loadOrionEvidenceDigest(db, { ...i, executive: orionExecutiveEnabledFor(i.workspaceId, read) });
 }

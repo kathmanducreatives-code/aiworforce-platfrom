@@ -38,6 +38,7 @@
 // objectives under an explicit "do not execute" become `converse`, and a draft
 // never reaches the router at all.
 
+import { isCreditsQuestion } from "./orionExecutiveIntent.ts";
 import type { RequestPart, RequestV1 } from "./requestV1.ts";
 import { orionAnswersCompoundRead } from "./departmentRouting.ts";
 import { planRead } from "./readSurface.ts";
@@ -284,7 +285,7 @@ export function readSurfaceMisfit(request: RequestV1, message: string): "no_read
  * router. `evidenceEnabled` is AGENTORY_ORION_EVIDENCE_CONTEXT for this
  * workspace; `delegationEnabled` is AGENTORY_DELEGATION_ENABLED.
  */
-export function orionRoute(understood: RequestV1, message: string, o: { evidenceEnabled: boolean; delegationEnabled: boolean }): OrionRouting {
+export function orionRoute(understood: RequestV1, message: string, o: { evidenceEnabled: boolean; delegationEnabled: boolean; executiveEnabled?: boolean }): OrionRouting {
   const planStage = sourcingPlanStage(understood, message);
   const request = planStage ?? understood;
   const unchanged: OrionRouting = { request, reroute: null, reasons: planStage ? ["plan_is_a_sourcing_stage"] : [], draft: null };
@@ -312,6 +313,15 @@ export function orionRoute(understood: RequestV1, message: string, o: { evidence
   // Flag-independent: a dead end or a status report for advice is never the right answer.
   const misfit = readSurfaceMisfit(request, message);
   if (misfit) return { request: asConverse(request), reroute: "analytical_read", reasons: [misfit], draft: null };
+
+  // PHASE O1 · CREDITS AND COST ARE ORION'S ANSWER. Live (S12), "how many credits
+  // do we have left and what would verifying 10 leads cost?" was read as a
+  // workspace summary and served the daily brief, which answered neither part.
+  // With the executive context on, ORION answers from the credit ledger and the
+  // price list. Never when the turn carries a paid part (that is a request to act).
+  if (o.executiveEnabled && o.evidenceEnabled && isCreditsQuestion(message) && !request.parts.some((p) => PAID.has(p.objective))) {
+    return { request: asConverse(request), reroute: "analytical_read", reasons: ["credits_and_cost"], draft: null };
+  }
 
   if (!o.evidenceEnabled) {
     // R1 behaviour without the evidence context: only the compound rule existed,
