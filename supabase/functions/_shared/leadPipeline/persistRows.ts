@@ -37,8 +37,8 @@ export interface LeadStore {
   findContactByLinkedin(workspaceId: string, linkedinUrl: string): Promise<{ id: string; raw: Record<string, unknown> | null } | null>;
   insertContact(row: Record<string, unknown>): Promise<Inserted>;
   updateContact(id: string, patch: Record<string, unknown>): Promise<void>;
-  findLeadById(workspaceId: string, id: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null } | null>;
-  findPipelineLeadForAccount(workspaceId: string, accountId: string, leadType: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null } | null>;
+  findLeadById(workspaceId: string, id: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null; signal_id?: string | null } | null>;
+  findPipelineLeadForAccount(workspaceId: string, accountId: string, leadType: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null; signal_id?: string | null } | null>;
   insertLead(row: Record<string, unknown>): Promise<Inserted>;
   updateLead(id: string, patch: Record<string, unknown>): Promise<void>;
   /** One transaction per row (held migration). Absent = the idempotent step-by-step path. */
@@ -77,6 +77,7 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
         // An existing Lead keeps its id and stage. Its attribution is MERGED (never a wholesale
         // replace that would erase verified evidence), and its status follows the effective verdict.
         await updateExistingLead(store, r.lead_candidate.workspace_id, existing, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now, at);
+        await linkSignal(store, existing, r.lead_candidate.signal_id);
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: existing.id, action: "updated" });
         continue;
       }
@@ -85,6 +86,7 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
         const winner = await store.findPipelineLeadForAccount(r.lead_candidate.workspace_id, accountId, r.lead_candidate.lead_type);
         if (!winner) throw new Error("lead insert conflicted and no existing lead was found");
         await updateExistingLead(store, r.lead_candidate.workspace_id, winner, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now, at);
+        await linkSignal(store, winner, r.lead_candidate.signal_id);
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: winner.id, action: "updated" });
         continue;
       }
@@ -94,6 +96,16 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
     }
   }
   return out;
+}
+
+/**
+ * D1 · A hand-off that meets a lead already in the workspace links it to the signal when the lead has
+ * none. A lead already linked to another signal keeps its link (never overwritten). Column only: the
+ * lead's raw.agentory_pipeline is untouched.
+ */
+async function linkSignal(store: LeadStore, lead: { id: string; signal_id?: string | null }, signalId: string | undefined): Promise<void> {
+  if (!signalId || lead.signal_id) return;
+  await store.updateLead(lead.id, { signal_id: signalId });
 }
 
 async function upsertAccount(store: LeadStore, r: PipelineRow, at: string): Promise<string> {
@@ -207,8 +219,8 @@ export function supabaseLeadStore(admin: SupabaseClient, opts: { transactional?:
     findContactByLinkedin: (ws, u) => one(admin.from("contacts").select("id, raw").eq("workspace_id", ws).eq("linkedin_url", u).limit(1).maybeSingle()),
     insertContact: (row) => insert("contacts", row),
     updateContact: (id, p) => update("contacts", id, p),
-    findLeadById: (ws, id) => one(admin.from("lead_candidates").select("id, raw, status").eq("workspace_id", ws).eq("id", id).maybeSingle()),
-    findPipelineLeadForAccount: (ws, a, t) => one(admin.from("lead_candidates").select("id, raw, status").eq("workspace_id", ws).eq("account_id", a).eq("lead_type", t).order("created_at", { ascending: true }).limit(1).maybeSingle()),
+    findLeadById: (ws, id) => one(admin.from("lead_candidates").select("id, raw, status, signal_id").eq("workspace_id", ws).eq("id", id).maybeSingle()),
+    findPipelineLeadForAccount: (ws, a, t) => one(admin.from("lead_candidates").select("id, raw, status, signal_id").eq("workspace_id", ws).eq("account_id", a).eq("lead_type", t).order("created_at", { ascending: true }).limit(1).maybeSingle()),
     insertLead: (row) => insert("lead_candidates", row),
     updateLead: (id, p) => update("lead_candidates", id, p),
     ...(opts.atomic ? { pipeline: supabasePipelineStore(admin) } : {}),

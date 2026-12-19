@@ -656,7 +656,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     runPlanId = d.recordRunPlan && d.userId ? await d.recordRunPlan({ workspaceId: req.workspaceId, userId: d.userId, query: token?.query ?? req.query,
       planHash: plan.planHash, status: run.status === "partial" ? "partial" : "completed", summary, signal: handoff ? { id: handoff.signal.id, kind: handoff.signal.kind } : null }) : null;
   } catch (e) { console.error("[lead-pipeline] run plan not recorded", { name: (e as Error)?.name }); runPlanId = null; }
-  const projected = [...run.queue, ...run.review].map((l) => projectPipelineLead(l, { workspaceId: req.workspaceId, values: [], planId: runPlanId })).filter((x): x is PipelineRow => !!x);
+  const projected = [...run.queue, ...run.review].map((l) => projectPipelineLead(l, { workspaceId: req.workspaceId, values: [], planId: runPlanId, signalId: handoff?.signal.id ?? null })).filter((x): x is PipelineRow => !!x);
   const persisted = await d.persist(projected, 0);
   const saved = saveOutcome(run.status, run.reason ?? null, persisted, projected.length);
   // FLEXIBLE DISCOVERY counts only Strong and Close matches toward the number asked for; the rest

@@ -103,6 +103,18 @@ export function originFor(s: Pick<LisaSignal, "watch_origin" | "subject_type" | 
   return s.collection_method === "lisa_v2_on_demand" ? "manual_scan" : "scheduled_monitor";
 }
 
+/**
+ * D1 · The date the ORIGINAL SOURCE supplied, or null. A date stated in the source text, read from
+ * the page, or published as an exact date is source-reported. A date Agentory computed from a
+ * relative phrase ("3 months ago") and the retrieval time is not: it is kept only as
+ * `lisa.approximate_date` and never becomes `occurred_at` or `lisa.event_date`, which ORION, the
+ * Signals card and the hand-off read as the event date.
+ */
+export function sourceEventDate(s: Pick<LisaSignal, "event_date" | "date_precision">): string | null {
+  if (!s.event_date || s.date_precision === "approximate") return null;
+  return /^\d{4}-\d{2}-\d{2}/.test(s.event_date) ? s.event_date.slice(0, 10) : null;
+}
+
 /** The `normalized_value.lisa` block — everything a downstream agent needs. */
 export function lisaBlock(s: LisaSignal): Record<string, unknown> {
   return {
@@ -116,7 +128,10 @@ export function lisaBlock(s: LisaSignal): Record<string, unknown> {
     },
     title: clean(s.title),
     description: clean(s.description),
-    event_date: s.event_date,
+    event_date: sourceEventDate(s),
+    ...(s.event_date && !sourceEventDate(s) ? { approximate_date: s.event_date } : {}),
+    ...(s.date_precision !== undefined ? { date_precision: s.date_precision } : {}),
+    date_basis: sourceEventDate(s) ? "source_reported" : "unknown",
     discovered_at: s.discovered_at,
     event_instance: s.event_instance,
     source_url: safeUrl(s.source_url) ?? s.source_url,
@@ -155,8 +170,9 @@ export async function recordArgs(s: LisaSignal): Promise<{ p_workspace_id: strin
     p_event: {
       origin: originFor(s), signal_type: s.signal_type, signal_category: s.signal_category,
       evidence_category: EVIDENCE_CATEGORY[s.category], subject_type: s.subject_type, subject_key: s.subject_key,
-      occurred_at: s.event_date ? `${s.event_date}T00:00:00Z` : null,
-      occurred_at_basis: s.event_date ? "source_reported" : "unknown",
+      // source_reported ONLY when the original source supplied the date (sourceEventDate).
+      occurred_at: sourceEventDate(s) ? `${sourceEventDate(s)}T00:00:00Z` : null,
+      occurred_at_basis: sourceEventDate(s) ? "source_reported" : "unknown",
       observed_at: s.discovered_at, expires_at: expires, dedupe_key: s.dedupe_key,
       provider: s.provider, source_url: safeUrl(s.source_url) ?? s.source_url, normalized_value,
     },

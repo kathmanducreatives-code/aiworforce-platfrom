@@ -206,6 +206,12 @@ export interface LisaSignal {
   title: string;
   description: string;
   event_date: string | null;
+  /**
+   * D1 · How exact `event_date` is. "approximate" = derived by Agentory from a relative provider date
+   * ("3 months ago") and the retrieval time — NOT a date the source supplied, so it is never stored
+   * as the event date (occurred_at stays null, basis "unknown"). Absent on older signals.
+   */
+  date_precision?: "day" | "month" | "year" | "approximate" | null;
   discovered_at: string;
   source_url: string;
   source_type: Observation["source_type"];

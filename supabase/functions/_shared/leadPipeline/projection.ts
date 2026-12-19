@@ -27,10 +27,10 @@ export interface PipelineRow {
   existingLeadId: string | null;
   account: { workspace_id: string; name: string; domain: string | null; website_url: string | null; linkedin_url: string | null; location: string | null; industry: string | null; employee_count: string | null; source: string; raw: Record<string, unknown> };
   contact: { workspace_id: string; full_name: string | null; title: string | null; linkedin_url: string | null; company: string | null; location: string | null; email: null; phone: string | null; source: string; raw: Record<string, unknown> } | null;
-  lead_candidate: { workspace_id: string; plan_id?: string; lead_type: string; status: string; fit_score: number | null; priority: number | null; reason: string; next_action: string | null; raw: Record<string, unknown> };
+  lead_candidate: { workspace_id: string; plan_id?: string; signal_id?: string; lead_type: string; status: string; fit_score: number | null; priority: number | null; reason: string; next_action: string | null; raw: Record<string, unknown> };
 }
 
-export function projectPipelineLead(l: PipelineLead, ctx: { workspaceId: string; values: PipelineRun["contactValues"]; planId?: string | null }): PipelineRow | null {
+export function projectPipelineLead(l: PipelineLead, ctx: { workspaceId: string; values: PipelineRun["contactValues"]; planId?: string | null; signalId?: string | null }): PipelineRow | null {
   // Rejected leads never reach the Leads tables; neither does a lead screened
   // out before verification (nothing was verified, nothing is for review).
   if (l.statuses.qualification === "ineligible" || l.statuses.screening === "screened_out") return null;
@@ -72,7 +72,10 @@ export function projectPipelineLead(l: PipelineLead, ctx: { workspaceId: string;
         person_location: l.person.location ? { value: l.person.location, status: "provider_reported", source: "leadocean" } : null, provider_person_id: l.person.providerPersonId, role_family: l.person.roleFamily, role_family_source: l.person.verification.role, verification: l.person.verification, phone: l.phone } },
     } : null,
     lead_candidate: {
-      workspace_id: ctx.workspaceId, ...(ctx.planId ? { plan_id: ctx.planId } : {}), lead_type: "lead_pipeline",
+      workspace_id: ctx.workspaceId, ...(ctx.planId ? { plan_id: ctx.planId } : {}),
+      // D1 · A LISA → ATLAS hand-off lead carries its canonical signal (ORION links the buying trigger by it).
+      ...(ctx.signalId ? { signal_id: ctx.signalId } : {}),
+      lead_type: "lead_pipeline",
       status: l.statuses.qualification === "eligible" ? "qualified" : "new",
       fit_score: l.rank.score, priority: null,
       reason: l.rank.explanation,

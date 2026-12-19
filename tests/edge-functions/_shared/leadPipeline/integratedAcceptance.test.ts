@@ -502,6 +502,9 @@ Deno.test("N5. handoff: a REAL signal proposes, runs within its approval, and th
   assertEquals(r.status, 200);
   assertEquals(recorded, [{ id: real.id, kind: "expansion" }]);
   assertEquals(h.apifyCalls, 0);
+  // D1 / ORION §5: EVERY hand-off lead carries the canonical signal id (ORION links the trigger by it).
+  assert(h.tables.leads.length > 0, "the hand-off persisted leads");
+  assertEquals(h.tables.leads.map((l) => (l as Row).signal_id), h.tables.leads.map(() => real.id));
 });
 
 Deno.test("N6. fictional companies never reach a provider: .example / .test / .invalid domains are dry run only", () => {

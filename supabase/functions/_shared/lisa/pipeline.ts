@@ -221,7 +221,7 @@ export function buildSignals(
       subject_type: subject.kind === "competitor" ? "competitor" : "company", subject_key: g.subjectKey,
       company_name: first.company_name, company_domain: first.company_domain,
       title: primary.title.slice(0, 200), description: primary.description.slice(0, 600),
-      event_date, discovered_at: discovered, source_url: primary.source_url, source_type: primary.source_type,
+      event_date, date_precision: precision, discovered_at: discovered, source_url: primary.source_url, source_type: primary.source_type,
       evidence: g.obs.map((o) => ({ url: o.source_url, domain: o.source_domain, excerpt: o.excerpt, observed_at: discovered,
         negation: o.negation, source_type: o.source_type, attributes: o.attributes })),
       verification, relevance: null, dedupe_key: key, legacy_dedupe_key: g.legacy && g.legacy !== key ? g.legacy : null, event_instance: g.instance,
