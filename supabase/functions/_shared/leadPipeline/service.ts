@@ -793,6 +793,16 @@ export function syntheticReason(i: { handoff: SignalAtlasHandoffV1 | null; synth
  * account); otherwise the company is named only, and its identity is researched by name.
  */
 export function structuredCompanyOf(h: SignalAtlasHandoffV1): StructuredCompany {
+  // Account 2's server-built target (signalHandoff.ts `qualification_target`) is the source when
+  // present: its domain is an identifier only when its basis proves it (a linked account, or the
+  // source is the company's own site); an `unverified` domain is a mention, never identity.
+  const t = h.qualification_target;
+  if (t) {
+    const domain = t.company_domain?.trim() || null;
+    const proven = !!domain && (t.company_domain_basis === "linked_account" || t.company_domain_basis === "company_site");
+    return { name: t.company_name, domain: proven ? domain : null, linkedinUrl: null,
+      ...(domain && !proven ? { aliases: [domain] } : {}), source: "signal_handoff", ref: t.source_signal_id };
+  }
   const domain = h.company.domain?.trim() || null;
   return { name: h.company.name, domain: h.company.domain_verified ? domain : null, linkedinUrl: null,
     // An unproven domain is how the hand-off's query may mention the company, never its identifier.

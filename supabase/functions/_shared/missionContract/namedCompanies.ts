@@ -29,6 +29,18 @@ export interface StructuredCompany {
   ref: string | null;
 }
 
+/** How a structured company may be referred to in request text: its name first, then its identifiers and aliases. */
+export const companyMentions = (c: StructuredCompany): string[] =>
+  [c.name, c.domain, c.linkedinUrl, ...(c.aliases ?? [])].filter((x): x is string => !!x?.trim()).map((x) => x.trim());
+
+/**
+ * Is the WHOLE request only the qualification task about one of these structured companies
+ * ("Qualify <name> as a customer", "Qualify <name> (<domain>) as a customer", "Qualify this
+ * company against our ICP")? Then the company is the target and nothing in the text needs reading.
+ */
+export const handoffTaskOnly = (query: string, companies: readonly StructuredCompany[]): StructuredCompany[] =>
+  companies.filter((c) => String(c?.name ?? "").trim() && qualificationObjectiveOnly(query, companyMentions(c)));
+
 const DOMAIN = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 export const isCompanyDomain = (v: string) => DOMAIN.test(v.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0]) && !/linkedin\.com/i.test(v);
 export const isCompanyLinkedinUrl = (v: string) => /linkedin\.com\/company\/[^/?#\s]+/i.test(v);

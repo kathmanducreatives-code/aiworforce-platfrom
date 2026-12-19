@@ -30,7 +30,7 @@ const AUDIENCE_NEGATION_RE = /\b(?:exclude[sd]?|excluding|no|not|non|without|exc
 import { DEFAULT_SIGNAL_WINDOWS, type CanonicalSignalKind } from "../signalKinds.ts";
 import { SIGNAL_WINDOWS_PROPERTY } from "../missionInterpretationContract.ts";
 import { canonicalTitleOf } from "../roleFamilies.ts";
-import { companyCardText, companyNameKey, companyNameOnly, identityStatusOf, qualificationObjectiveOnly, type StructuredCompany } from "./namedCompanies.ts";
+import { companyCardText, companyMentions, companyNameKey, companyNameOnly, handoffTaskOnly, identityStatusOf, qualificationObjectiveOnly, type StructuredCompany } from "./namedCompanies.ts";
 import {
   familyOfTitle, parseUnderstanding, PLACE_IDS, spanInRequest, titleTerm, UNDERSTANDING_INSTRUCTION, UNDERSTANDING_SCHEMA,
   validateUnderstanding,
@@ -136,6 +136,19 @@ export const CONTRACT_INSTRUCTION = [
   "The task of qualifying it ('qualify', 'as a customer', 'against our ICP', 'is it a fit') is the objective, not a property of a company:",
   "it adds no industry, place, size or signal, and never goes in unsupported.",
 ].join(" ");
+
+/**
+ * The reading of a request that states nothing but the qualification task about a structured
+ * hand-off company: no roles, places, industries, signals or unsupported words. Used INSTEAD of a
+ * model call (gptInterpreter `readContract`), so the hand-off's company — not a re-reading of its
+ * query — decides the contract. Every requirement then comes from the company and the Brain.
+ */
+export const HANDOFF_TASK_READING = Object.freeze({
+  understanding: { roles: [], role_match: "any", places: [], industries: [], signals: [], signal_logic: "all", ambiguities: [], unsupported: [] },
+  signal_windows: [], deliverable: { entity: "company", count: null, count_span: null, person_roles: [] },
+  company_size: null, funding_stages: [], forbid_broadening: [], named_companies: [],
+});
+export const HANDOFF_TASK_MODEL = "deterministic:signal_handoff";
 
 export interface ContractProposalV4 {
   understanding: unknown;
@@ -638,9 +651,10 @@ export function namedCompanies(
   // ("Qualify Acme Inc. as a customer", "Qualify this company against our ICP") — decided from
   // the words, not the model, so a reading that missed the name still gets it. Otherwise the
   // hand-off is context for a wider mission ("Find 5 companies we should sell to"): no change.
-  const mentionsOf = (c: StructuredCompany) => [c.name, c.domain, c.linkedinUrl, ...(c.aliases ?? [])].filter((x): x is string => !!x?.trim()).map((x) => x.trim());
+  const mentionsOf = companyMentions;
+  const byTask = handoffTaskOnly(query, offered);
   const handed = offered.filter((c) => modelNamed.some((m) => companyNameKey(m.name) === companyNameKey(c.name)) ||
-    (modelNamed.length === 0 && qualificationObjectiveOnly(query, mentionsOf(c))));
+    (modelNamed.length === 0 && byTask.includes(c)));
   for (const c of handed) {
     const id = (c.domain && isCompanyDomainValue(c.domain) ? c.domain.trim().toLowerCase() : null) ?? (c.linkedinUrl && /linkedin\.com\/company\//i.test(c.linkedinUrl) ? c.linkedinUrl.trim() : null);
     companies.push(id ?? c.name.trim());

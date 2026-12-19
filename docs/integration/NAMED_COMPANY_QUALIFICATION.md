@@ -1,7 +1,8 @@
 # Named-company qualification: fix for the D1 stage 2b blocker
 
 **Owner:** Account 1 (mission interpreter). **For:** Account 2 (lead-pipeline deploy, D1 run sheet).
-**Branch:** `claude/named-company-qualification`, based on `6039a43d` (Account 2's run sheet head).
+**Branch:** `claude/named-company-qualification`: `3c3c4072`, merged with Account 2's
+`51565526` (structured target), and reconciled (§7).
 **Status:** implemented and regression-tested offline. **Not deployed.** Deploying is Account 2's
 decision on Brain TEST (`jekgwafobrzamoupehnn`) only.
 
@@ -86,7 +87,7 @@ Rules:
 ### Commands (Account 2, Mac, after approval)
 
 ```bash
-brain-test deploy-fn --ref <branch head sha> --confirm jekgwafobrzamoupehnn lead-pipeline
+brain-test deploy-fn --ref <combined head, see §7> --confirm jekgwafobrzamoupehnn lead-pipeline
 ```
 
 Rollback:
@@ -134,3 +135,75 @@ companies only.
 
 Full edge suite: **10,974 passed, 0 failed**. `deno check` is clean for lead-pipeline, pilot-chat,
 lisa-monitor, provider-discovery and run-agent.
+
+## 7. Reconciliation with Account 2's structured target (`51565526`)
+
+Account 2's `SignalQualificationTargetV1` (`docs/integration/D1_STRUCTURED_HANDOFF_INTERFACE.md`) and
+Account 1's `StructuredCompany` are two sides of one contract. They are now joined.
+
+**The producer–consumer seam.** `service.ts` `structuredCompanyOf(handoff)` reads
+`handoff.qualification_target` when present and falls back to `handoff.company` otherwise:
+
+| Target field | → StructuredCompany | Rule |
+|---|---|---|
+| `company_name` | `name` | as stored |
+| `company_domain` + basis `linked_account` / `company_site` | `domain` (identifier) | proven only by the row |
+| `company_domain` + basis `unverified` | `aliases` | recognised as a mention, **never** identity |
+| `source_signal_id` | `ref` | binds the contract origin to the signal |
+| `known.*` (`source_stated`) | — | **not used**: adds no requirement and satisfies none |
+| `qualification_objective.criteria = company_brain` | — | the Brain's REQUIRED rules, unchanged |
+
+**Answers to Account 2's questions**
+
+1. **Deterministic contract for hand-offs: yes, when the request is only the hand-off's own task.** If
+   the whole request is the qualification task about the target ("Qualify <name> as a customer", the
+   frontend's query), `readContract` uses no model call. The contract is built from the target plus the
+   Brain (`provenance.model = "deterministic:signal_handoff"`). A request with any other words is read
+   by the model, with the target as structured input, so extra restrictions are kept and an
+   unsupported one still blocks. In both cases `strategy_run` replays the signed contract (`recompile`).
+2. **Routing for `name_only` / `domain_unverified`:** `apify.company_lookup` (`harvestapi/linkedin-company`
+   with `searches`), then `apify.linkedin_company_record`. There is no separate company search and no
+   additional companies.
+   - **Matching rule:** exact name key only (case, punctuation and a trailing legal form ignored).
+   - **Records:** a record without a LinkedIn company URL is dropped, so a match always supplies the
+     company URL (and its website when it has one).
+   - **Outcomes:** more than one match is ambiguous (none admitted); no match is not found.
+   - **Consistency:** this matches the rule in `suppliedCompanyIdentity.ts`. A name never resolves by
+     itself; the provider's search result is what confirms it.
+3. **`known.*` on the card:** they may be shown as "source stated" (as `held_facts` are). They never
+   satisfy a requirement; size, HQ and industry come from the record step. The card wiring is not
+   built yet (no frontend change in this branch).
+4. **Version:** `signal-qualification-target-v1` accepted as is.
+
+**One difference to note:** the target says an unresolved identity goes to **review**. Today an
+ambiguous or not-found name writes **no lead row at all**. The run's step reason states why, e.g.
+"is ambiguous: 2 different companies have that name …; none was chosen". The binding guarantee
+(**never qualified**) holds either way. Writing an unresolved company as a review row can follow if
+the owner wants it.
+
+**Verified offline with the hosted AmericanMaid row shape (signal `fbe1521b`), through the real
+handler** (`namedCompanyQualification.test.ts` D1–D5):
+- **Plan.** 200 `ready` with no model call. The automatic strategy is chosen with LeadOcean connected
+  as well, and makes 0 LeadOcean calls with an estimate of 0 records. The steps are `apify.company_lookup`
+  (≤ 5 records), then `apify.linkedin_company_record` (1). The Apify worst case is **$0.0241**, within
+  the **$0.25** default cap.
+- **Contract.** `known_companies` = "AmericanMaid Plastics Inc." (to be researched, origin
+  `signal_handoff`). The Brain's REQUIRED size rule is present. There are no unsupported items, and
+  the target adds nothing besides the company.
+- **Approval enforcement.** All of these buy nothing and write nothing (0 Apify, 0 LeadOcean):
+  - no approval → 400 `approval_missing`;
+  - an approval below the plan's Apify worst case → refused;
+  - a forged plan hash → refused;
+  - `max_apify_usd` below the worst case → the plan is never `ready`.
+- **Approved run.** Spend stays within the approval and the cap. It makes exactly one lookup for
+  "AmericanMaid Plastics Inc." and one record read, and the company comes out `eligible` against the
+  Brain.
+- **Ambiguity.** Two records share the name: neither is chosen, there is no record purchase, nothing
+  is written, and the reason is stated.
+- **Outside the ICP.** At size 1001–5000 the company is identified and never qualified.
+
+**Combined baseline.** Every deployed lead-pipeline / lisa-monitor fix is an ancestor:
+`a1ab8baa`, `b50a22fa`, `abc5ca6d` (current lead-pipeline), plus `72677d0f` and `2511fd98`. The
+pilot-chat line (R3 `6b869e7`, ORION `c2b0c9d`) is not merged here, and lead-pipeline bundles **none**
+of the files that line changed. Lead-pipeline's bundle differs from the deployed `abc5ca6d` in 11
+files, all from these two changes.

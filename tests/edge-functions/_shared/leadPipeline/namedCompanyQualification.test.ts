@@ -23,7 +23,11 @@ import { companyNameKey, identityStatusOf, qualificationObjectiveOnly } from "..
 import { buildSignalAtlasHandoff, type CanonicalSignalRow } from "../../../../supabase/functions/_shared/signalHandoff.ts";
 import type { StrategyPlan } from "../../../../supabase/functions/_shared/leadPipeline/strategy.ts";
 import type { ActorInvoker } from "../../../../supabase/functions/_shared/discoveryProviders/adapters/apify.ts";
-import { deps as baseDeps, WS } from "./mrleFixtures.ts";
+import { deps as baseDeps, ENV, WS } from "./mrleFixtures.ts";
+import { readPipelineFlags } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
+import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
+import { leadOceanAdapter } from "../../../../supabase/functions/_shared/discoveryProviders/adapters/leadocean.ts";
+import { mockFetch, noSleep } from "../discoveryProviders/fixtures.ts";
 
 // ── Fixtures ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -99,16 +103,29 @@ function apify(byName: Record<string, unknown[]>) {
   return { invoke, calls };
 }
 
-function harness(answer: unknown, o: { profile?: unknown; byName?: Record<string, unknown[]>; signals?: CanonicalSignalRow[] } = {}) {
+function harness(answer: unknown, o: { profile?: unknown; byName?: Record<string, unknown[]>; signals?: CanonicalSignalRow[]; leadocean?: boolean } = {}) {
   const x = baseDeps({ ground: false });
   const ap = apify(o.byName ?? {});
+  const modelCalls: string[] = [];
+  const counted: ContractGenerate = (q) => { modelCalls.push(q); return recorded(answer)(q); };
+  // `leadocean`: the workspace ALSO has LeadOcean connected and enabled (as Brain TEST does); every
+  // HTTP call it would make is recorded, and none may happen for a by-name qualification.
+  const env = o.leadocean ? { ...ENV, PROVIDER_LEADOCEAN_ENABLED: "true", LEADOCEAN_COMMERCIAL_TERMS_CONFIRMED: "true" } : ENV;
+  const lo = mockFetch({ "POST /v1/search": [{ status: 500, body: { error: { message: "must not be called" } } }] });
   const d: StrategyDeps = {
     ...x.d, now: NOW,
+    ...(o.leadocean ? {
+      flags: readPipelineFlags((k) => env[k]), discoveryFlags: readFlags((k) => env[k]),
+      store: { ...(x.d.store as object),
+        list: () => Promise.resolve([{ provider: "apify", status: "connected", usage: null }, { provider: "leadocean", status: "connected", usage: { remaining: 953, restrictions: [] } }]),
+        secret: (w: string, p: string) => Promise.resolve(w === WS ? (p === "apify" ? "ws-apify-key" : "lo-key") : null) } as never,
+      leadoceanFor: () => ({ adapter: leadOceanAdapter({ apiKey: "offline-test-key", fetch: lo.fetch, sleep: noSleep, now: NOW() }), deps: null as never }),
+    } : {}),
     apifyFor: () => ({ apify: ap.invoke, apifyRuns: null }) as never,
-    ...contractModeDeps(brainDb(o.profile ?? PROFILE), recorded(answer), { now: NOW }),
+    ...contractModeDeps(brainDb(o.profile ?? PROFILE), counted, { now: NOW }),
     loadSignal: (ws: string, id: string) => Promise.resolve((o.signals ?? []).find((r) => r.workspace_id === ws && r.id === id) ?? null) as never,
   } as StrategyDeps;
-  return { d, ap, written: x.written };
+  return { d, ap, written: x.written, modelCalls, loCalls: lo.calls };
 }
 const request = (b: Record<string, unknown>) => parseStrategyRequest({ workspace_id: WS, walk_id: "nc-walk", strategy: "apify_only", ...b })!;
 async function plan(h: ReturnType<typeof harness>, query: string, extra: Record<string, unknown> = {}) {
@@ -370,4 +387,139 @@ Deno.test("P3 · a company outside a REQUIRED ICP rule is identified but never q
 Deno.test("P4 · a company supplied by domain keeps its existing route: no name lookup is planned", () => {
   const { contract } = contractFromProposal("Qualify harbormolding.example as a customer", reading({ named: [{ span: "harbormolding.example", name: "harbormolding.example" }], unsupported: [{ span: "as a customer" }] }) as never);
   assertEquals(identityStatusOf(known(contract)!.companies[0]), "supplied_identifier");
+});
+
+// ── D. D1 combined: Account 2's structured target (signalHandoff.ts `qualification_target`) ─────
+// The hosted AmericanMaid row shape (signal fbe1521b, read 2026-12-19 07:33 UTC; the same shape as
+// d1StructuredHandoffTarget.test.ts), in THIS harness's workspace. The Apify answers are synthetic
+// (.example); nothing leaves the process. The plan's request is the hand-off's own query.
+
+const AM_ID = "fbe1521b-0cad-496e-991d-b818f0a6b474";
+const AM_URL = "https://plasticsnews.com/processors/injection-molding/pn-americanmaid-plastics-fort-scott-kansas-plant";
+const amFact = (field: string, value: string | number) => ({ field, value, excerpt: `…${value}…`, source_url: AM_URL });
+function americanMaidRow(): CanonicalSignalRow {
+  return {
+    id: AM_ID, workspace_id: WS, signal_type: "geographic_expansion", signal_category: "expansion",
+    origin: "lisa", subject_type: "company", subject_key: "americanmaid-plastics-inc", account_id: null,
+    occurred_at: "2026-11-10T00:00:00Z", occurred_at_basis: "source_reported", observed_at: "2026-12-19T07:33:39Z",
+    verification_status: "unverified", confidence: "low", provider: "firecrawl", source_url: AM_URL, lifecycle_status: "active", dedupe_key: "k",
+    normalized_value: { lisa: {
+      company: { name: "AmericanMaid Plastics Inc.", domain: null }, category: "expansion",
+      title: "AmericanMaid housewares expands production to the Midwest",
+      description: "AmericanMaid Plastics is adding a Fort Scott, Kan., injection and blow molding plant expected to open in April 2027.",
+      event_date: "2026-11-10", date_basis: "source_reported", verification: { level: "single_source" },
+      assessment: { prospect_status: "unqualified", icp_fit: { status: "pending", mismatches: [], gaps: ["employee count unknown — cannot confirm the 10–200 employee target"] } },
+      facts: { read_at: "2026-12-19T07:33:05.754Z", source_url: AM_URL, source_class: "independent_reporting",
+        facts: [amFact("company_name", "AmericanMaid Plastics Inc."), amFact("industry", "plastic housewares processing"),
+          amFact("event_type", "new_manufacturing_facility"), amFact("facility_region", "Kansas"), amFact("publication_date", "2026-11-10")] },
+    } },
+  } as unknown as CanonicalSignalRow;
+}
+const AM = rec("americanmaid-plastics", "AmericanMaid Plastics", "americanmaid.example");
+const AM_TWIN = rec("americanmaid-plastics-ltd", "AmericanMaid Plastics Ltd", "americanmaid-ltd.example", { country: "CA" });
+function amHandoff() {
+  const row = americanMaidRow();
+  const built = buildSignalAtlasHandoff(row, WS, null, NOW());
+  assert(built.ok, JSON.stringify(built));
+  return { row, handoff: built.handoff, query: built.handoff.recommended_discovery_action.query };
+}
+// The model would answer badly if asked (the live 2b shape); the point is that it is NOT asked.
+const BAD_READING = reading({ legacy: true, unsupported: [{ span: "AmericanMaid Plastics Inc." }, { span: "as a customer" }] });
+
+Deno.test("D1 · the real AmericanMaid hand-off plans from the structured target: no model call, name-only identity to research, the Brain's REQUIRED ICP intact", async () => {
+  const { row, handoff, query } = amHandoff();
+  assertEquals(query, "Qualify AmericanMaid Plastics Inc. as a customer");
+  assertEquals(handoff.qualification_target?.identity.status, "name_only");
+  assertEquals(structuredCompanyOf(handoff), { name: "AmericanMaid Plastics Inc.", domain: null, linkedinUrl: null, source: "signal_handoff", ref: AM_ID });
+  const h = harness(BAD_READING, { signals: [row], leadocean: true });
+  // The frontend sends no strategy: the planner chooses, with LeadOcean connected too.
+  const { r, body, contract, plan: p } = await plan(h, query, { signal_id: AM_ID, strategy: undefined, requested_count: 1 });
+  assertEquals(r.status, 200, JSON.stringify(body).slice(0, 600));
+  assertEquals(h.modelCalls, [], "the hand-off's own task is not re-read by a model");
+  assertEquals(contract!.provenance.model, "deterministic:signal_handoff", "the provenance says no model read it");
+  // Unresolved identity: a research requirement, never verified.
+  const k = known(contract)!;
+  assertEquals([k.companies, k.necessity, k.origin.policy], [["AmericanMaid Plastics Inc."], "required", "signal_handoff"]);
+  assertEquals(identityStatusOf(k.companies[0]), "to_resolve");
+  assertStringIncludes(k.display.label, "identity to be researched and proven by name");
+  // The mandatory ICP is the Brain's, unchanged; the article's industry/region add and satisfy nothing.
+  const req = contract!.requirements.filter((x) => x.necessity === "required").map((x) => x.id).sort();
+  assert(req.includes("brain:company_size"), `REQUIRED size rule kept: ${req}`);
+  assertEquals(contract!.requirements.filter((x) => x.origin.policy === "signal_handoff").map((x) => x.id), ["known_companies"], "the target adds only the company");
+  assertEquals(unsupportedOf(contract), []);
+  assertEquals(approvability(contract!).ok, true);
+  // Planning: the by-name lookup first, the record second; no LeadOcean, no other company search.
+  assertEquals(p!.status, "ready");
+  assertEquals(p!.steps.map((s) => s.capability), ["apify.company_lookup", "apify.linkedin_company_record"]);
+  assertEquals(p!.estimate.leadoceanRecords, 0);
+  assert(p!.estimate.apifyUsd > 0 && p!.estimate.apifyUsd <= 0.25, `inside the $0.25 Apify cap: ${p!.estimate.apifyUsd}`);
+  assertEquals([h.ap.calls.length, h.loCalls.length], [0, 0], "planning buys nothing");
+  assertEquals((body.handoff as { signal_id: string }).signal_id, AM_ID);
+});
+
+Deno.test("D2 · the $0.25 Apify cap and the approval are enforced: no approval, a smaller approval, a changed plan, or a lower cap buys nothing", async () => {
+  const { row, query } = amHandoff();
+  const h = harness(BAD_READING, { signals: [row], byName: { "AmericanMaid Plastics Inc.": [AM] }, leadocean: true });
+  const { body, plan: p } = await plan(h, query, { signal_id: AM_ID, strategy: undefined, requested_count: 1 });
+  const go = (approval: Record<string, unknown> | undefined, extra: Record<string, unknown> = {}) =>
+    handleStrategyRequest(request({ action: "strategy_run", query, signal_id: AM_ID, strategy: undefined, requested_count: 1, ...(approval ? { approval } : {}), ...extra }), h.d);
+  const none = await go(undefined);
+  assertEquals([none.status, (none.body as { code: string }).code], [400, "approval_missing"]);
+  const short = await go({ plan_hash: p!.planHash, apify_usd: p!.estimate.apifyUsd / 2, token: body.approval_token });
+  assert(short.status >= 400, `an approval below the plan's Apify worst case is refused: ${short.status} ${JSON.stringify(short.body).slice(0, 200)}`);
+  const forged = await go({ plan_hash: "0".repeat(64), apify_usd: p!.estimate.apifyUsd, token: body.approval_token });
+  assert(forged.status >= 400, `a plan hash that is not the signed plan is refused: ${forged.status}`);
+  assertEquals([h.ap.calls.length, h.loCalls.length, h.written.length], [0, 0, 0], "nothing bought, nothing written");
+  // A cap below the plan's worst case: no plan to approve at all.
+  const capped = await plan(h, query, { signal_id: AM_ID, strategy: undefined, requested_count: 1, max_apify_usd: p!.estimate.apifyUsd / 2 });
+  assert(capped.plan?.status !== "ready", `over the cap is never ready: ${JSON.stringify(capped.body).slice(0, 300)}`);
+  assertEquals(h.ap.calls.length, 0);
+  // The approved run: spend inside the approval and the cap, one company, no LeadOcean.
+  const ok = await go({ plan_hash: p!.planHash, apify_usd: p!.estimate.apifyUsd, token: body.approval_token });
+  assertEquals(ok.status, 200, JSON.stringify(ok.body).slice(0, 400));
+  const run = ok.body as { spend: { apifyUsd: number; leadoceanRecords: number }; queue: { company: { name: string }; statuses: { qualification: string } }[]; steps: { capability: string; reason: string | null }[] };
+  assert(run.spend.apifyUsd <= p!.estimate.apifyUsd + 1e-9 && run.spend.apifyUsd <= 0.25);
+  assertEquals([run.spend.leadoceanRecords, h.loCalls.length], [0, 0]);
+  assertEquals(h.ap.calls.map((c) => Array.isArray(c.input.searches) ? `lookup:${(c.input.searches as string[]).join("|")}` : "record"), ["lookup:AmericanMaid Plastics Inc.", "record"]);
+  assertEquals(run.queue.map((l) => [l.company.name, l.statuses.qualification]), [["AmericanMaid Plastics", "eligible"]]);
+});
+
+Deno.test("D3 · two companies share AmericanMaid's name: neither is chosen, nothing qualifies or is written, and the run says why", async () => {
+  const { row, query } = amHandoff();
+  const h = harness(BAD_READING, { signals: [row], byName: { "AmericanMaid Plastics Inc.": [AM, AM_TWIN] }, leadocean: true });
+  const { body, plan: p } = await plan(h, query, { signal_id: AM_ID, strategy: undefined, requested_count: 1 });
+  const ran = await run(h, query, p!, body.approval_token, { signal_id: AM_ID, strategy: undefined, requested_count: 1 });
+  assertEquals(ran.status, 200, JSON.stringify(ran.body).slice(0, 300));
+  const b = ran.body as { queue: unknown[]; review: unknown[]; steps: { capability: string; reason: string | null }[] };
+  assertEquals([b.queue.length, b.review.length, h.written.length], [0, 0, 0]);
+  assertStringIncludes(b.steps[0].reason ?? "", "is ambiguous: 2 different companies have that name");
+  assertStringIncludes(b.steps[0].reason ?? "", "none was chosen");
+  assertEquals(h.ap.calls.length, 1, "no record is bought for a company that was not identified");
+});
+
+Deno.test("D4 · outside the Brain's REQUIRED ICP: AmericanMaid is identified but never qualified", async () => {
+  const { row, query } = amHandoff();
+  const BIG = rec("americanmaid-plastics", "AmericanMaid Plastics", "americanmaid.example", { band: [1001, 5000] });
+  const h = harness(BAD_READING, { signals: [row], byName: { "AmericanMaid Plastics Inc.": [BIG] }, leadocean: true });
+  const { body, plan: p } = await plan(h, query, { signal_id: AM_ID, strategy: undefined, requested_count: 1 });
+  const ran = await run(h, query, p!, body.approval_token, { signal_id: AM_ID, strategy: undefined, requested_count: 1 });
+  const b = ran.body as { queue: { statuses: { qualification: string } }[]; review: { statuses: { qualification: string } }[] };
+  assertEquals([...b.queue, ...b.review].filter((l) => l.statuses.qualification === "eligible").length, 0, "size 1001–5000 fails the REQUIRED 10–200 rule");
+});
+
+Deno.test("D5 · a request with anything beyond the hand-off's task is read by the model as usual (with the structured company), and unsupported words still block", async () => {
+  const { row } = amHandoff();
+  const q = "Qualify AmericanMaid Plastics Inc. as a customer if they sell to hospitals";
+  const h = harness(reading({ named: [{ span: "AmericanMaid Plastics Inc.", name: "AmericanMaid Plastics Inc." }], unsupported: [{ span: "if they sell to hospitals" }] }), { signals: [row], leadocean: true });
+  const { r, body } = await plan(h, q, { signal_id: AM_ID, strategy: undefined, requested_count: 1 });
+  assertEquals(h.modelCalls.length, 1, "the extra words are read");
+  assertEquals([r.status, body.status], [422, "not_approvable"], "an unsupported REQUIRED restriction still blocks approval");
+  const reasons = (body.reasons as string[]).join(" ");
+  assertStringIncludes(reasons, "if they sell to hospitals");
+  assertFalse(reasons.includes("AmericanMaid"), `only the restriction blocks; the company and the task do not: ${reasons}`);
+  // The same reading as a contract: the structured company is the target, the restriction unsupported.
+  const c = contractFromProposal(q, reading({ named: [{ span: "AmericanMaid Plastics Inc.", name: "AmericanMaid Plastics Inc." }], unsupported: [{ span: "if they sell to hospitals" }] }) as never,
+    { companies: [structuredCompanyOf(amHandoff().handoff)] }).contract;
+  assertEquals([known(c)?.companies, unsupportedOf(c).length], [["AmericanMaid Plastics Inc."], 1]);
+  assertEquals(h.ap.calls.length, 0);
 });

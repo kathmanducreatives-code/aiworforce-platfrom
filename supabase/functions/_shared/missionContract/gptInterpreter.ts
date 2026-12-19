@@ -8,8 +8,8 @@ import { gptStructured } from "../gptProvider.ts";
 import { routeModel } from "../gptModelRouter.ts";
 import { compileContract, ContractInvalidError, type CompiledContractMission } from "./compile.ts";
 import { contractHash, type MissionContract } from "./contract.ts";
-import type { StructuredCompany } from "./namedCompanies.ts";
-import { CONTRACT_INSTRUCTION, contractFromProposal, type ContractProposalV4, GPT_CONTRACT_SCHEMA_V4 } from "./interpret.ts";
+import { handoffTaskOnly, type StructuredCompany } from "./namedCompanies.ts";
+import { CONTRACT_INSTRUCTION, contractFromProposal, type ContractProposalV4, GPT_CONTRACT_SCHEMA_V4, HANDOFF_TASK_MODEL, HANDOFF_TASK_READING } from "./interpret.ts";
 
 export const CONTRACT_SYSTEM_PROMPT = [
   "You read a request for B2B leads into a structured mission. You never invent a requirement and never drop one.",
@@ -48,7 +48,12 @@ export type ContractInterpretation =
  * so the empty-mission check must run on the contract AFTER that, not on the request alone.
  */
 export async function readContract(query: string, generate: ContractGenerate, input: ContractInput = {}): Promise<{ ok: true; contract: MissionContract; rejected: { item: string; reason: string }[] } | { ok: false; error: string }> {
-  const g = await generate(query);
+  // A STRUCTURED HAND-OFF WHOSE REQUEST IS ONLY ITS OWN QUALIFICATION TASK (D1 2026-12-19): the
+  // server already knows the company; there is nothing in the words to read, so no model is asked
+  // and no reading can drop or invent the company. Anything else in the request is read as usual.
+  const g = input.companies?.length && handoffTaskOnly(query, input.companies).length
+    ? { ok: true as const, value: structuredClone(HANDOFF_TASK_READING), model: HANDOFF_TASK_MODEL }
+    : await generate(query);
   if (!g.ok) return { ok: false, error: g.code };
   try {
     const { contract, rejected } = contractFromProposal(query, g.value as ContractProposalV4, { model: g.model, companies: input.companies ?? [] });
