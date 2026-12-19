@@ -37,12 +37,12 @@ const invoke: Invoke = !import.meta.env.DEV || MOCK === 'off' ? invokeFunction a
 const nameOf = (p: string) => PROVIDER_LABEL[p] ?? p;
 const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-muted-foreground' } as const;
 
-export function StrategyDiscoveryPanel({ messageId, query, requestedCount, conversationId }: { messageId: string; query: string; requestedCount?: number | null; conversationId?: string | null }) {
+export function StrategyDiscoveryPanel({ messageId, query, requestedCount, conversationId, signalId }: { messageId: string; query: string; requestedCount?: number | null; conversationId?: string | null; signalId?: string | null }) {
   if ((!strategyDiscoveryUiEnabled() && MOCK === 'off') || !query.trim()) return null;
-  return <Panel messageId={messageId} query={query} requestedCount={requestedCount ?? null} conversationId={conversationId ?? null} />;
+  return <Panel messageId={messageId} query={query} requestedCount={requestedCount ?? null} conversationId={conversationId ?? null} signalId={signalId ?? null} />;
 }
 
-function Panel({ messageId, query, requestedCount, conversationId }: { messageId: string; query: string; requestedCount: number | null; conversationId: string | null }) {
+function Panel({ messageId, query, requestedCount, conversationId, signalId }: { messageId: string; query: string; requestedCount: number | null; conversationId: string | null; signalId: string | null }) {
   const openWorkbench = useOptionalChatWorkspace()?.openWorkbench ?? null;
   const { workspaceId: realWorkspace } = useWorkspace();
   // The development simulation needs no workspace: nothing reaches a server.
@@ -70,7 +70,7 @@ function Panel({ messageId, query, requestedCount, conversationId }: { messageId
   // An approval the server refused (stale, expired, plan changed…): it cannot be sent again.
   const [staleApproval, setStaleApproval] = useState(false);
 
-  const request = (c: StrategyChoice, ro = reviewOnly, al = acceptLikely, m = mode, b = budget) => ({ workspaceId: workspaceId ?? '', messageId, query, choice: c, requestedCount, reviewOnly: ro, acceptLikely: al, mode: m, budget: b });
+  const request = (c: StrategyChoice, ro = reviewOnly, al = acceptLikely, m = mode, b = budget) => ({ workspaceId: workspaceId ?? '', messageId, query, choice: c, requestedCount, reviewOnly: ro, acceptLikely: al, mode: m, budget: b, signalId });
 
   const makePlan = async (c: StrategyChoice, ro = false, al = acceptLikely, m = mode, b = budget) => {
     if (!workspaceId) return;

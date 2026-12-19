@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import { signalView } from '@/lib/signalCardView';
 import { evidenceSources, prospectView, qualificationGaps, timingView, verificationExplanation } from '@/lib/lisaRealView';
+import { StrategyDiscoveryPanel } from '@/components/discovery/StrategyDiscoveryPanel';
+import { atlasHandoffOffer } from '@/lib/signalAtlasHandoff';
 
 export type CardReview = 'reviewed' | 'saved' | 'ignored';
 
@@ -37,6 +39,9 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
   const qualGaps = v.store === 'signal_events' ? qualificationGaps(signal) : [];
   const prospect = v.store === 'signal_events' ? prospectView(signal) : null;
   const timing = v.store === 'signal_events' ? timingView(signal) : null;
+  // D1: qualify THIS company with ATLAS from the signal (one company, approval-gated, server-checked).
+  const handoff = atlasHandoffOffer({ store: v.store, id: v.id, company: v.company, typeLabel: v.typeLabel, isFixture: v.isFixture, prospectTone: prospect?.tone ?? null });
+  const [qualifying, setQualifying] = useState(false);
 
   return (
     <article
@@ -158,7 +163,18 @@ export default function CanonicalSignalCard({ signal, reviewStatus, onReview, ac
             </button>
           </>
         )}
+        {handoff && (
+          <button onClick={() => setQualifying((q) => !q)} className="inline-flex h-7 items-center gap-1 rounded-md border border-white/10 px-2 text-[12px] hover:bg-white/5"
+            aria-expanded={qualifying} data-testid="qualify-with-atlas" title="Plans ATLAS research for this one company. Nothing is bought until an owner or admin approves the plan.">
+            {qualifying ? 'Hide ATLAS plan' : 'Qualify with ATLAS'}
+          </button>
+        )}
       </footer>
+      {handoff && qualifying && (
+        <div className="mt-3 border-t border-white/[0.06] pt-3" data-testid="atlas-handoff-panel">
+          <StrategyDiscoveryPanel messageId={handoff.messageId} query={handoff.query} requestedCount={1} signalId={handoff.signalId} />
+        </div>
+      )}
     </article>
   );
 }
