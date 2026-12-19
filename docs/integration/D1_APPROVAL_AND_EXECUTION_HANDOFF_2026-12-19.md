@@ -1,23 +1,30 @@
 # D1: consolidated approval and execution handoff (Account 2, 2026-12-19)
 
 - **Branch:** `claude/d1-discovery-readiness` (from R2 `db2eba1d`).
+- **Revision 2:** adds the stored-record interface that ORION reads (Account 1,
+  `ORION_D1_EVALUATION.md` §5 at `9fdcba76`). The deploy target is now **`a1ab8baa`**, which carries
+  three write-side fixes, and there is a new approval **A2b** for lisa-monitor. See §5a.
 - **Scope:** Brain TEST `jekgwafobrzamoupehnn`; Northwind workspace `b808bdab-224a-4dff-84e1-35273cd2b2d7`.
 - **Supersedes:** §6 (costs) of `D1_DISCOVERY_READINESS_2026-12-19.md`. The cost basis is corrected in §2.
 - **Method:** every fact below was read live, read-only, on 2026-12-19. Secret values were compared
   by digest only and never printed or requested.
 
-## 1. Approvals needed (four, independent unless noted)
+## 1. Approvals needed (five, independent unless noted)
 
 | # | What | Exact scope | Change | Rollback |
 |---|---|---|---|---|
 | **A1** | Temporary model-spend ceiling | **Project-wide** secret on `jekgwafobrzamoupehnn`. Each workspace is metered separately (30 days), so the higher ceiling applies to every workspace on Brain TEST. 30-day spend today: Northwind **$0.2534**, LISA Fixture $0.0443, others $0. Production is not affected. | `MODEL_SPEND_CEILING_USD` 0.25 → **0.50** | Set it back to 0.25 (§3 explains the consequence). |
-| **A2** | Deploy `lead-pipeline` | One function on Brain TEST. Deployed today: 550d2e32 (v19). Target: the reviewed `db2eba1d` bundle. M-1 not applied; atomic writes off. | `scripts/test-env/brain-test deploy-fn --ref db2eba1d --confirm jekgwafobrzamoupehnn lead-pipeline` | `scripts/test-env/brain-test deploy-fn --ref 550d2e32 --confirm jekgwafobrzamoupehnn lead-pipeline` |
+| **A2** | Deploy `lead-pipeline` | One function on Brain TEST. Deployed today: 550d2e32 (v19). Target: **`a1ab8baa`**, which is the reviewed `db2eba1d` plus two guarded changes: hand-off leads get `lead_candidates.signal_id`, and a publisher's host is never stored as a company's domain. M-1 not applied; atomic writes off. | `scripts/test-env/brain-test deploy-fn --ref a1ab8baa --confirm jekgwafobrzamoupehnn lead-pipeline` | `scripts/test-env/brain-test deploy-fn --ref 550d2e32 --confirm jekgwafobrzamoupehnn lead-pipeline` |
+| **A2b** | Redeploy `lisa-monitor` | One function on Brain TEST. Deployed today: v24 at `0b8a6d75`. Target: **`a1ab8baa`**. The bundled code differs only in the two D1 fixes, plus `monitoringInstructions.exclusionKind`, which this function never reaches. Fix 1: a date LISA derived from "3 months ago" is stored with `occurred_at` null and basis `unknown`, not `source_reported`. Fix 2: a newswire's or newspaper's host is never stored as the company's domain. No cap, flag or provider setting changes. | `scripts/test-env/brain-test deploy-fn --ref a1ab8baa --confirm jekgwafobrzamoupehnn lisa-monitor` | `scripts/test-env/brain-test deploy-fn --ref 0b8a6d75 --confirm jekgwafobrzamoupehnn lisa-monitor` |
 | **A3** | Northwind Apify connection | Northwind only. The key is stored in Vault through the app (Settings → Providers → Apify), by the owner. No project secret; `APIFY_API_TOKEN` stays unset. | Owner creates an Apify key, ideally restricted to the 6 allowlisted actors (minimum `apify/website-content-crawler` + `harvestapi/linkedin-company`), and connects it. | Disconnect in Settings → Providers. Revoke the key at Apify. |
 | **A4** | Per-stage run approvals (in app) | Each paid step separately; see §4. | Signed approvals in the UI. | Not needed: each is one bounded run. |
 
 **Dependencies:**
 - **A2 must come before A3 is used.** The deployed 550d2e32 ignores workspace keys and never buys
   Apify.
+- **A2b must come before stage 1** if ORION is to rely on LISA's event dates. Without it, stage 1
+  still runs within the same caps, but a relative provider date would be stored as
+  `source_reported`, and ORION would read it as a real event date.
 - **A1 is needed only for ORION** (stage 5) and any chat turn. LISA, ATLAS hand-offs and
   verification do not go through the chat ceiling (§2).
 
@@ -96,6 +103,32 @@ The earlier $1.77 assumed $0.20 per hand-off and $0.15 per chat turn, both wrong
   hiring goals ("Account Executive", "Dispatch Manager", a sentence about hiring). LISA does not use
   `job_titles` for expansion queries (confirmed above). D1 uses `buyer_personas` only.
 
+## 5a. Stored-record interface ORION reads (Account 1 §5): status at `a1ab8baa`
+
+| ORION reads | Requirement | Status | Evidence |
+|---|---|---|---|
+| `lead_candidates.signal_id` | Set on **every** hand-off lead. | **Fixed (`787d5c08`).** Before, `strategy_run` wrote the link only on the run plan (`task_plans`), never on the lead. Now the hand-off's canonical id reaches every inserted lead. A hand-off that meets an existing lead links it only if that lead has no signal; another signal's link is never overwritten. | integratedAcceptance N5 (every persisted lead), `d1StoredRecordInterface.test.ts` (insert, link, no overwrite, no link without a hand-off). Both fail on the old code. |
+| `signal_events.occurred_at` + `occurred_at_basis` | `source_reported` only when the source gave the date. | **Fixed (`787d5c08`).** A date derived from a relative provider date (precision `approximate`) now stores `occurred_at` null, basis `unknown` and `lisa.event_date` null; it is kept only as `lisa.approximate_date`. A date written in the text, read from the page, or published as an exact date stays `source_reported`. `lisa.date_precision` and `lisa.date_basis` are now recorded. The table constraint (basis unknown ⇔ occurred_at null) always holds. | `d1StoredRecordInterface.test.ts` (3 date tests) |
+| `normalized_value.lisa.company.domain` | The company's own domain, never the source's host. | **Fixed (`a1ab8baa`).** Source reading used to accept a model-stated domain just because it equalled the page's host, for example `prnewswire.com` on a wire release. Now a domain supported only by the host is kept when the host is not a wire service and the quoted passage names it, i.e. the company's own site. A domain the passage states is kept as before. | `d1StoredRecordInterface.test.ts` (wire, newspaper, own site, stated) |
+| `raw.agentory_pipeline.company_verification.verdict` / `verified_at` / `stale` | Keep; verdict ∈ qualified / pending / rejected. | **Unchanged and confirmed.** `verify_run` writes `verdict` (`verdictOf`) and `verified_at` (`verifyExisting.ts:493`). A discovery update keeps the verification, marking it `stale: true` once it is older than the freshness window (`persistRows.ts`). | existing verifyExisting and persistRows tests |
+| `lead_candidates.fit_score` | ATLAS's stored fit. | **Unchanged and confirmed.** It comes from `rank.score` in `projectPipelineLead`. | — |
+
+**What is stored on TEST today** (read-only, 17 Northwind signals):
+- **No company domains.** `lisa.company.domain` is empty on all 17, so no publisher domain is
+  stored.
+- **6 rows are `source_reported`.** They predate V2.2 and recorded no date precision, so they cannot
+  be reclassified without a write. None of them is eligible for a hand-off.
+- **Rows created by D1** follow the fixed rules once A2b is deployed.
+
+**Judgement call for Account 1:** a relative provider date with day precision ("2 days ago") is
+treated as exact (`parseRelativeDate`, unchanged since V2.2), and so is stored as `source_reported`.
+Only coarser relative dates ("3 months ago") are `approximate`. Tell me if ORION needs day-level
+relative dates treated as unknown too.
+
+**Remaining items (not D1-blocking, owned by Account 1):**
+- separating `buyer_personas` from the Brain's hiring `job_titles` in plan building;
+- the mission-level `commercial_assessment` capability key.
+
 ## 5. New blocker found and fixed on this branch: B6
 
 - **The problem:** lead-pipeline has accepted `signal_id` since the Signals recovery, but **no
@@ -148,8 +181,12 @@ step only.
 Nothing is retried automatically.
 
 ### Stage 0: preconditions (read-only)
-1. `brain-test deploy-status --ref db2eba1d lisa-monitor pilot-chat lead-pipeline`: lisa-monitor
-   and pilot-chat must be CURRENT. lead-pipeline must be CURRENT once A2 is done.
+1. `brain-test deploy-status --ref a1ab8baa lisa-monitor lead-pipeline`: both must be CURRENT once
+   A2 and A2b are done. Read-only state on 2026-12-19:
+   - lisa-monitor v24 at `0b8a6d75`;
+   - lead-pipeline v19 at `550d2e32`;
+   - **pilot-chat v35 at `6b869e7`** (Account 1's R3, deployed 02:56 today).
+   pilot-chat is Account 1's function and this handoff does not deploy it.
 2. Snapshot: Northwind `workspace_credit_balances` (balance 36, reserved 0), counts of
    `signal_events`, `accounts`, `lead_candidates`, `provider_usage_ledger` and `lisa_scan_runs`.
 
@@ -163,7 +200,10 @@ Nothing is retried automatically.
      `counts.cost.total_usd` ≤ 0.12 and `persist_failed` = 0;
    - the credit balance dropped by exactly the run's credits, and reserved is back to 0;
    - every new `signal_events` row has an original `source_url` and an `occurred_at_basis`;
-   - every warehouse or distribution item carries `prospect_status = not_a_prospect`.
+   - every warehouse or distribution item carries `prospect_status = not_a_prospect`;
+   - (with A2b) no new row has `occurred_at_basis = 'source_reported'` while
+     `normalized_value->'lisa'->>'date_precision' = 'approximate'`;
+   - no new row's `lisa.company.domain` equals its source host or a wire-service domain.
 4. An empty result is a valid outcome. Report it; do not re-run without a new approval.
 
 ### Stage 2: ATLAS identity hand-offs (needs A2; owner/admin per company)
@@ -177,7 +217,9 @@ Nothing is retried automatically.
    - the account is created or reused with no duplicate lowercased domain;
    - the run plan records the signal;
    - LeadOcean records charged ≤ the approved number;
-   - LeadOcean people are shown as **provider-reported, unverified**.
+   - LeadOcean people are shown as **provider-reported, unverified**;
+   - **every** `lead_candidates` row of the hand-off run (`plan_id` = the run plan) has
+     `signal_id` = the signal handed off (needs A2 at `a1ab8baa`).
 5. A server refusal (`handoff_not_verified`, `handoff_icp_mismatch`, `handoff_excluded`) is a
    correct outcome. Report it; do not work around it.
 
@@ -199,6 +241,14 @@ Operations Director, Head of Operations), labelled *"role reported by LeadOcean,
 email or phone lookup, no enrichment, no outreach.
 
 ### Stage 5: ORION recommendations (needs A1)
+**Dependency (Account 1's approval, not part of this packet):** ORION's D1 corrections live on
+`claude/orion-d1-evaluation` at `9fdcba76`. They cover verification-tier ordering, "up to N" as a
+maximum, verified-only recommendations, the `signal_id` trigger link and "product fit: not
+assessed". Without that pilot-chat deploy, stage 5 runs on R3 (`6b869e7`), which ranks by stored fit
+alone (Account 1's findings F1–F9). Run stage 5 after Account 1's deploy, or accept R3's behaviour
+and check the answer by hand against the rules below. Those rules match what Account 1's checker
+enforces.
+
 1. In chat (Northwind), ask ORION for **up to three** recommendations from the verified companies,
    with evidence references.
 2. **Accept only if:**
