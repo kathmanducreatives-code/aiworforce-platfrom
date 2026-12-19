@@ -151,6 +151,9 @@ export function collectContext(brain: SharedBrainContext | null, now: Date, subj
     ...(subject?.roles?.length ? { roles: subject.roles } : {}),
     window_days: scope?.window_days ?? null,
     facility_types: scope?.facility_types ?? null,
+    // D1: the same size targetFor() judges against — the plan's, else the Brain's.
+    company_size: scope?.company_size ?? (tc?.company_size && (tc.company_size.min != null || tc.company_size.max != null)
+      ? { min: tc.company_size.min ?? null, max: tc.company_size.max ?? null } : null),
   };
 }
 

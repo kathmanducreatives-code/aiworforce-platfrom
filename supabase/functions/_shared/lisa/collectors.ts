@@ -53,6 +53,21 @@ export interface CollectContext {
   window_days?: number | null;
   /** V2.2: facility classes the request is about (["plant"]). Absent = the industry decides. */
   facility_types?: string[] | null;
+  /** D1: the requested company size (employees). A small target changes how expansion is searched. */
+  company_size?: { min: number | null; max: number | null } | null;
+}
+
+/**
+ * D1 · A SMALL TARGET IS SEARCHED DIFFERENTLY. The generic expansion queries ("manufacturer announces
+ * new manufacturing plant") rank national press releases first, so a 10–200-employee request got
+ * Lockheed, J&J and Eaton (D1 stage 1, 2026-12-19). Small and mid-sized manufacturers' expansions are
+ * reported as economic-development announcements ("to invest $4 million, create 35 jobs") and as
+ * family-owned / privately held company news. At or below this many employees, those lead the plan.
+ */
+export const SMALL_COMPANY_MAX_EMPLOYEES = 500;
+export function smallTarget(c: CollectContext): boolean {
+  const max = c.company_size?.max;
+  return typeof max === "number" && max > 0 && max <= SMALL_COMPANY_MAX_EMPLOYEES;
 }
 
 /**
@@ -92,8 +107,15 @@ const COLLECTORS: Record<LisaCategory, Collector> = {
     // Themes, not companies: a new plant, a capacity expansion, and (logistics only) a distribution centre.
     queries: (s, c) => s.kind === "market"
       ? (industries(c).length ? [
-        ...industries(c).map((i) => q(`${industryNoun(i)} announces new manufacturing plant ${firstGeo(c)}`)),
-        q(`${industryNoun(firstIndustry(c))} expands production capacity new facility jobs ${firstGeo(c)}`),
+        // D1: a small target REPLACES the two generic themes, never adds to them: a drafted plan's
+        // approved bound ("2 searches") was counted from this list, so the count must not change.
+        ...(smallTarget(c) ? [
+          q(`${industryNoun(firstIndustry(c))} to invest million create jobs new facility economic development ${firstGeo(c)}`),
+          q(`family-owned OR privately held ${industryNoun(firstIndustry(c))} expands plant adds jobs ${firstGeo(c)}`),
+        ] : [
+          ...industries(c).map((i) => q(`${industryNoun(i)} announces new manufacturing plant ${firstGeo(c)}`)),
+          q(`${industryNoun(firstIndustry(c))} expands production capacity new facility jobs ${firstGeo(c)}`),
+        ]),
         ...(industries(c).some((i) => wantsDistribution(i, c.facility_types)) && !(c.facility_types?.length && !c.facility_types.includes("distribution_center"))
           ? [q(`${industryNoun(industries(c).find((i) => wantsDistribution(i, c.facility_types)) ?? firstIndustry(c))} new distribution center warehouse opening ${firstGeo(c)}`)]
           : []),
