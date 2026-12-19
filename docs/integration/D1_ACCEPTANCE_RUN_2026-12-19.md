@@ -208,3 +208,20 @@ verification never touch the ceiling; each has its own hard cap (below).
   - the verdict reflects the employee count found;
   - nothing is written outside Northwind;
   - no enrichment or outreach.
+- **A2c applied 2026-12-19 07:48:03 UTC:** lead-pipeline v22 runs `b50a22fa` (deploy-status CURRENT;
+  unauthenticated → 401 at the gateway, publishable key → the function's own 401). It now logs every
+  model call. No secret was changed. Rollback: `--ref a1ab8baa`.
+
+### Stage 2 blocked: the hand-off accepts only verified signals
+
+- **The rule:** `buildSignalAtlasHandoff` refuses anything that is not corroborated, self-reported or
+  provider-verified (`isVerifiedSignal`). AmericanMaid, Brunk and Gould are `single_source` (one
+  third-party article), so the server answers `not_verified` before any plan or spend.
+- **The only verified new signal** is J&J (self-reported via its own newsroom), and it is outside the
+  10–200 ICP.
+- **Not changed:** loosening the rule is a policy decision.
+- **Options:**
+  1. hand off J&J as an interface-only test;
+  2. allow `single_source` when LISA read the original article and kept grounded facts (code +
+     lead-pipeline redeploy);
+  3. scan for self-reported small-manufacturer news (company newsrooms) or wait for corroboration.
