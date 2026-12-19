@@ -22,12 +22,24 @@ import type { StrategyDeps } from "./service.ts";
 
 export const BRAIN_EMPTY_QUESTION = "You asked for companies matching your Company Brain, but it has no targeting rules I can apply yet. Which industry, location, size or signal should a company match?";
 
+/** Only the named companies' identity would be checked: no REQUIRED ICP rule, from the request or the Brain. */
+export function identityOnly(c: MissionContract): boolean {
+  // Exclusions only narrow (authority.ts); they never say what a customer must BE, so a contract
+  // whose only other REQUIRED rules are exclusions still has nothing to qualify the company against.
+  const required = c.requirements.filter((r) => r.necessity === "required" && isExecutable(r) && r.dimension !== "exclusion");
+  return required.length > 0 && required.every((r) => r.dimension === "known_companies");
+}
+export function identityOnlyQuestion(c: MissionContract): string {
+  const names = c.requirements.flatMap((r) => (r.dimension === "known_companies" ? r.companies : []));
+  return `I can find ${names.join(", ")} and prove who ${names.length === 1 ? "it is" : "they are"}, but your Company Brain has no required ICP rule to qualify ${names.length === 1 ? "it" : "them"} against yet. Which industry, location, size or signal must a customer match?`;
+}
+
 export function contractModeDeps(db: unknown, generate: ContractGenerate, o: { now?: () => Date } = {}): Pick<StrategyDeps, "interpret" | "recompile" | "brainFingerprint"> {
   return {
-    interpret: async (query, ws) => {
+    interpret: async (query, ws, _count, input) => {
       // Read, apply the Brain, THEN freeze: an open request ("companies we should sell to") is
       // complete only once the Brain's ICP is on the contract (readContract's note).
-      const r = await readContract(query, generate);
+      const r = await readContract(query, generate, input ?? {});
       if (!r.ok) return { error: r.error };
       const brain = await loadBrainPlanningContext(db as never, ws);
       // "What should a company match?" is premature while the Brain may still answer it: hold it
@@ -40,8 +52,13 @@ export function contractModeDeps(db: unknown, generate: ContractGenerate, o: { n
         ? { ...applied.contract, ambiguities: [...applied.contract.ambiguities, ...held] } : applied.contract;
       // "Matching our Company Brain" with a Brain that adds nothing: ask, never plan as if it had.
       const brainAdded = withHeld.requirements.some((x) => x.origin.source === "company_brain_policy" || x.origin.source === "company_brain_preference");
-      const contract = mentionsBrainReference(query) && !brainAdded
+      const brainEmpty = mentionsBrainReference(query) && !brainAdded
         ? { ...withHeld, ambiguities: [...withHeld.ambiguities, { span: query.trim(), question: BRAIN_EMPTY_QUESTION }] } : withHeld;
+      // QUALIFYING A NAMED COMPANY NEEDS SOMETHING TO QUALIFY IT AGAINST (D1 2026-12-19). Proving who a
+      // company is never makes it a qualified customer: when nothing but its identity would be
+      // checked, ask for the ICP, never plan an identity-only "qualification".
+      const contract = !brainEmpty.ambiguities.length && identityOnly(brainEmpty)
+        ? { ...brainEmpty, ambiguities: [...brainEmpty.ambiguities, { span: query.trim(), question: identityOnlyQuestion(brainEmpty) }] } : brainEmpty;
       if (contract.ambiguities.length) {
         return { error: "needs_clarification", clarification: { questions: contract.ambiguities.map((a) => a.question), message: contract.ambiguities.map((a) => a.question).join(" ") } };
       }

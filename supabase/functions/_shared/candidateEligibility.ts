@@ -42,6 +42,7 @@
 //
 // GPT is not consulted and cannot appeal. Pure.
 
+import { companyNameKey } from "./missionContract/namedCompanies.ts";
 import type { CompanyEvidenceGraph } from "./evidenceGraph.ts";
 import { eventWithinWindow, type EvidenceDimension, type EvidenceItem } from "./candidateObservation.ts";
 import { anyOfGroupKey, type CriterionDimension, type MissionCriterion } from "./missionCriteria.ts";
@@ -614,7 +615,10 @@ function checkKnownCompanies(
       return { ...base, result: "pass", reason: `one of the companies you supplied (${sup.slug ?? sup.domain})`,
         evidence_ids: ids, provenance: provenanceOf(item) };
     }
-    if (sup.name && cand.name && (cand.name === sup.name || cand.name.startsWith(`${sup.name} `))) {
+    // The same company in another legal form passes too ("AmericanMaid Plastics Inc." = "AmericanMaid
+    // Plastics"; namedCompanies.ts companyNameKey — legal form, case and punctuation only).
+    const sameNamed = !!s.company_name && typeof id.name === "string" && companyNameKey(s.company_name) === companyNameKey(id.name);
+    if (sameNamed || (sup.name && cand.name && (cand.name === sup.name || cand.name.startsWith(`${sup.name} `)))) {
       return { ...base, result: "pass", reason: `one of the companies you supplied (${s.company_name})`,
         evidence_ids: ids, provenance: provenanceOf(item) };
     }

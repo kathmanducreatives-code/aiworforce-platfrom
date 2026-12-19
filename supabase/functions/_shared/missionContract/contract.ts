@@ -20,6 +20,7 @@
 //
 // Pure: no I/O.
 
+import { qualificationObjectiveOnly } from "./namedCompanies.ts";
 import { brainReferenceOnly, executionInstructionOnly, OPERATION_APPLIED_BY, type PipelineOperation, providerConstraintOnly, providerOnlyCue, type ProviderOnly } from "./semanticClasses.ts";
 
 export const MISSION_CONTRACT_VERSION = "mission-contract-v1" as const;
@@ -131,9 +132,12 @@ export interface MergedDuplicate {
    *   `providerConstraint` (the same provider, read from the request) is what enforces it.
    * `execution_instruction`: the words only say whether to run ("Planning only", "do not execute it
    *   yet"); planning runs nothing and a run needs the signed approval.
+   * `qualification_objective`: the words only state the qualification TASK about the named companies
+   *   ("Qualify Acme Inc. as a customer", "against our ICP"); `coveredBy` names the `known_companies`
+   *   requirement(s) they are about, and the ICP itself is the Company Brain's (namedCompanies.ts).
    * Absent on the original kind, so every existing contract hash is unchanged.
    */
-  kind?: "same_words" | "count" | "implied" | "brain_reference" | "provider_constraint" | "execution_instruction";
+  kind?: "same_words" | "count" | "implied" | "brain_reference" | "provider_constraint" | "execution_instruction" | "qualification_objective";
   /** The user's words the duplicate quoted. */
   span: string;
   /** The executable REQUIRED requirement(s) that enforce exactly those words. */
@@ -266,6 +270,15 @@ export function contractProblems(c: MissionContract): ContractProblem[] {
     }
     if (m.kind === "execution_instruction") {
       if (!executionInstructionOnly(m.span) || (m.coveredBy?.length ?? 0) > 0) p("merged_duplicate", null, `merged run instruction "${m.span}" must only say whether to run and name no requirement`);
+      continue;
+    }
+    if (m.kind === "qualification_objective") {
+      const named = (m.coveredBy ?? []).map((id) => c.requirements.find((x) => x.id === id));
+      // The companies' values, plus the name a hand-off gave them (its value may be a domain).
+      const names = named.flatMap((r) => (r?.dimension === "known_companies" ? [...r.companies, ...(r.origin.span ? [r.origin.span] : [])] : []));
+      if (!named.length || named.some((r) => r?.dimension !== "known_companies" || r.necessity !== "required") || !qualificationObjectiveOnly(m.span, names)) {
+        p("merged_duplicate", null, `merged qualification task "${m.span}" must only state the task about a REQUIRED named company it names`);
+      }
       continue;
     }
     if (m.kind === "brain_reference") {

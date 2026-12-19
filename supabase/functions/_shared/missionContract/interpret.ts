@@ -30,6 +30,7 @@ const AUDIENCE_NEGATION_RE = /\b(?:exclude[sd]?|excluding|no|not|non|without|exc
 import { DEFAULT_SIGNAL_WINDOWS, type CanonicalSignalKind } from "../signalKinds.ts";
 import { SIGNAL_WINDOWS_PROPERTY } from "../missionInterpretationContract.ts";
 import { canonicalTitleOf } from "../roleFamilies.ts";
+import { companyCardText, companyNameKey, companyNameOnly, identityStatusOf, qualificationObjectiveOnly, type StructuredCompany } from "./namedCompanies.ts";
 import {
   familyOfTitle, parseUnderstanding, PLACE_IDS, spanInRequest, titleTerm, UNDERSTANDING_INSTRUCTION, UNDERSTANDING_SCHEMA,
   validateUnderstanding,
@@ -48,7 +49,7 @@ const OP_SPAN = { type: "string" as const, description: "The user's own words, c
 export const GPT_CONTRACT_SCHEMA_V4 = Object.freeze({
   type: "object" as const,
   additionalProperties: false,
-  required: ["understanding", "signal_windows", "deliverable", "company_size", "funding_stages", "forbid_broadening", "operations", "company_status"],
+  required: ["understanding", "signal_windows", "deliverable", "company_size", "funding_stages", "forbid_broadening", "operations", "company_status", "named_companies"],
   properties: {
     understanding: UNDERSTANDING_SCHEMA,
     signal_windows: SIGNAL_WINDOWS_PROPERTY,
@@ -89,6 +90,14 @@ export const GPT_CONTRACT_SCHEMA_V4 = Object.freeze({
         properties: { span: OP_SPAN, operation: { type: "string" as const, enum: ["deduplicate", "exclude_known_records"] } },
       },
     },
+    named_companies: {
+      type: "array" as const,
+      description: "Each SPECIFIC company the user names to check or qualify ('Qualify Acme Plastics Inc.', 'Is Northwind a fit for us?'), with its name exactly as written. Not a kind of company ('manufacturers'), not an example of what to find ('companies like Stripe'). Never add a domain or website the user did not write.",
+      items: {
+        type: "object" as const, additionalProperties: false, required: ["span", "name"],
+        properties: { span: OP_SPAN, name: { type: "string" as const, description: "The company's name exactly as the user wrote it." } },
+      },
+    },
     company_status: {
       type: "array" as const,
       description: "Whether the company must be operating: 'active', 'operating', 'still in business' (active); 'defunct', 'closed' (inactive). Not a signal and not an industry.",
@@ -120,6 +129,12 @@ export const CONTRACT_INSTRUCTION = [
   // Hosted acceptance 2026-12-03: "LeadOcean-only" and "Planning only" were filed as unsupported.
   "Which data provider to use ('LeadOcean only') and whether to run ('planning only', 'do not execute it yet') are instructions,",
   "not properties of a company: never put them in unsupported.",
+  // D1 acceptance 2026-12-19: "Qualify AmericanMaid Plastics Inc. as a customer" filed the company AND the task
+  // as unsupported, so a named-company qualification could never be approved.
+  "A specific company the user names ('Qualify Acme Plastics Inc.', 'check Northwind') goes in named_companies, by its name as written,",
+  "even with no website or LinkedIn page: Agentory finds and proves its identity. Never put a named company in unsupported.",
+  "The task of qualifying it ('qualify', 'as a customer', 'against our ICP', 'is it a fit') is the objective, not a property of a company:",
+  "it adds no industry, place, size or signal, and never goes in unsupported.",
 ].join(" ");
 
 export interface ContractProposalV4 {
@@ -133,6 +148,8 @@ export interface ContractProposalV4 {
   operations?: { span: string; operation: PipelineOperation }[];
   /** Company status ("active"). Optional, as above. */
   company_status?: { span: string; status: CompanyStatus; necessity: "required" | "preferred" }[];
+  /** Companies the user names (D1, 2026-12-19). Optional: proposals before then lack it. */
+  named_companies?: { span: string; name: string }[];
 }
 
 export interface InterpretationResult {
@@ -155,7 +172,7 @@ function ownWords(span: string, words: string[]): string {
 }
 
 /** The model's v4 proposal → a validated contract (deterministic; see the header). */
-export function contractFromProposal(query: string, p: ContractProposalV4, opts: { model?: string | null } = {}): InterpretationResult {
+export function contractFromProposal(query: string, p: ContractProposalV4, opts: { model?: string | null; companies?: readonly StructuredCompany[] } = {}): InterpretationResult {
   const raw = parseUnderstanding(p.understanding);
   if (!raw) throw new Error("the model's answer carries no understanding");
   // A ROLE THE USER NAMED IS NEVER DROPPED (live study v4, M07 repeat 3: the model quoted
@@ -326,6 +343,25 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
     for (const r of g) { r.alternatives = values; r.display = { ...r.display, label: `${prefix}: ${values.join(" or ")}` }; }
   }
 
+  // ── Named companies: the company to check, by name or by its structured hand-off ──
+  // A name is admitted only when the request contains it as written (no correction, no guess);
+  // a domain or LinkedIn page only when supplied (request text or the hand-off), never inferred.
+  // Spellings of one company (legal form, case, punctuation) are one company; different names
+  // stay different companies. A hand-off naming a DIFFERENT company than the request is asked.
+  const named = namedCompanies(query, p.named_companies ?? [], opts.companies ?? [], rejected);
+  const known = named.companies.length ? {
+    ...base("known_companies", "required", named.origin,
+      `${named.companies.length === 1 ? "Company" : "Companies"} to qualify: ${named.companies.map(companyCardText).join(", ")}`,
+      named.companies.some((c) => identityStatusOf(c) === "to_resolve")
+        ? "named in the request; who it is must be found by name and proven by a provider record before it can qualify"
+        : "named in the request; the provider record must name this domain or LinkedIn page"),
+    dimension: "known_companies" as const, companies: named.companies,
+  } satisfies Requirement : null;
+  if (known) reqs.push(known);
+  const knownNames = known ? [...named.names, ...known.companies] : [];
+  // Each company's own words (name first), so "Acme Inc. (acme.com)" is the company, not a rule.
+  const knownMentions = known ? [...named.mentions, ...known.companies.filter((v) => !named.mentions.some((m) => m.includes(v))).map((v) => [v])] : [];
+
   // ── What the vocabulary cannot express: disclosed at approval, never dropped, never executed ──
   // Except an exact duplicate of a requirement already enforced (TEST live attempt
   // 2026-11-07: the SDR/BDR exclusion was both enforced AND filed as unsupported, and the
@@ -353,6 +389,17 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
   const countWordsAll = p.deliverable.count !== null ? [String(p.deliverable.count), p.deliverable.count_span ?? ""].join(" ") : null;
   const queryProvider = providerOnlyCue(query);
   for (const x of u.unsupported) {
+    // THE NAMED COMPANY AND THE TASK ABOUT IT ARE NOT UNCHECKED REQUIREMENTS (D1 2026-12-19): the name
+    // is the known_companies requirement; "qualify … as a customer / against our ICP" is the objective.
+    if (known && companyNameOnly(x.span, knownMentions)) {
+      mergedDuplicates.push({ kind: "same_words", span: x.span, coveredBy: [known.id], reason: "the company the request names: checked as its identity" });
+      continue;
+    }
+    if (known && qualificationObjectiveOnly(x.span, knownNames)) {
+      mergedDuplicates.push({ kind: "qualification_objective", span: x.span, coveredBy: [known.id],
+        reason: "the qualification task, not a company property: the named company is checked against your Company Brain's ICP" });
+      continue;
+    }
     // A REFERENCE TO THE COMPANY BRAIN IS NOT A REQUIREMENT (hosted acceptance V6, 2026-12-02):
     // "matching our Company Brain" asks for what lead-pipeline already does — apply the Brain
     // (contractModeDeps.ts), which asks instead when the Brain adds nothing. Recorded, never dropped.
@@ -416,7 +463,9 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
       evaluability: "unrepresentable", dimension: "unsupported", polarity: "include", compiledAs: "disclosed", value: `company status: ${st.status}` });
   }
 
-  const count = p.deliverable.count !== null && Number.isInteger(p.deliverable.count) && p.deliverable.count > 0 ? p.deliverable.count : null;
+  // Qualifying named companies returns at most those companies: with no stated count, the count is theirs.
+  const count = p.deliverable.count !== null && Number.isInteger(p.deliverable.count) && p.deliverable.count > 0 ? p.deliverable.count
+    : known && p.deliverable.entity === "company" ? known.companies.length : null;
   const contract: MissionContract = {
     version: MISSION_CONTRACT_VERSION,
     objective: query,
@@ -427,6 +476,7 @@ export function contractFromProposal(query: string, p: ContractProposalV4, opts:
     assumptions: assumptionsOf(reqs),
     ambiguities: [
       ...u.ambiguities.map((a) => ({ span: a.span, question: a.question })),
+      ...named.conflicts,
       ...unidentifiedRoles.map((span) => ({ span: JSON.parse(span) as string,
         question: `Which job title do you mean by ${span}? I couldn't match it to a role I can check, and I won't run without it.` })),
       ...unidentifiedPlaces.map((p) => { const span = p.startsWith('"') ? JSON.parse(p) as string : p; return { span,
@@ -560,3 +610,59 @@ function alternativeGroups(query: string, reqs: Requirement[]): Requirement[][] 
   if (industries.length > 1 && !conj(industries, /\b(both|also|as well as)\b/)) out.push(industries);
   return out;
 }
+
+// ── Named companies (D1 2026-12-19) ─────────────────────────────────────────────────────────────
+
+/**
+ * The companies to check: the model's named companies (each name must appear in the request as
+ * written) and any structured hand-off company (deterministic, not read from text). One company
+ * per identity key; a hand-off company the request does not name, when the request names another,
+ * is a question — two different companies are never merged and never silently picked.
+ */
+export function namedCompanies(
+  query: string, fromModel: readonly { span: string; name: string }[], structured: readonly StructuredCompany[], rejected: { item: string; reason: string }[],
+): { companies: string[]; names: string[]; mentions: string[][]; origin: Origin; conflicts: { span: string; question: string }[] } {
+  const norm = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+  const inQuery = (s: string) => !!s?.trim() && norm(query).includes(norm(s));
+  const modelNamed: { name: string; span: string }[] = [];
+  for (const x of fromModel) {
+    const name = String(x?.name ?? "").trim();
+    if (!name) continue;
+    if (!inQuery(name) || !inQuery(String(x.span ?? ""))) { rejected.push({ item: `company:${JSON.stringify(name)}`, reason: "quote_not_in_request" }); continue; }
+    if (!modelNamed.some((m) => companyNameKey(m.name) === companyNameKey(name))) modelNamed.push({ name, span: x.span });
+  }
+  const companies: string[] = [], names: string[] = [], mentions: string[][] = [], conflicts: { span: string; question: string }[] = [];
+  const offered = structured.filter((c) => String(c?.name ?? "").trim());
+  // A hand-off company is the company to CHECK only when the request is about it: the reading
+  // names it, or the WHOLE request is a qualification task about it, by its name or unnamed
+  // ("Qualify Acme Inc. as a customer", "Qualify this company against our ICP") — decided from
+  // the words, not the model, so a reading that missed the name still gets it. Otherwise the
+  // hand-off is context for a wider mission ("Find 5 companies we should sell to"): no change.
+  const mentionsOf = (c: StructuredCompany) => [c.name, c.domain, c.linkedinUrl, ...(c.aliases ?? [])].filter((x): x is string => !!x?.trim()).map((x) => x.trim());
+  const handed = offered.filter((c) => modelNamed.some((m) => companyNameKey(m.name) === companyNameKey(c.name)) ||
+    (modelNamed.length === 0 && qualificationObjectiveOnly(query, mentionsOf(c))));
+  for (const c of handed) {
+    const id = (c.domain && isCompanyDomainValue(c.domain) ? c.domain.trim().toLowerCase() : null) ?? (c.linkedinUrl && /linkedin\.com\/company\//i.test(c.linkedinUrl) ? c.linkedinUrl.trim() : null);
+    companies.push(id ?? c.name.trim());
+    names.push(...mentionsOf(c).filter((m) => m !== id));
+    mentions.push(mentionsOf(c));
+  }
+  for (const m of modelNamed) {
+    if (handed.some((c) => companyNameKey(c.name) === companyNameKey(m.name))) continue; // the hand-off company, named in the request
+    if (offered.length) {
+      conflicts.push({ span: m.name, question: `The request names "${m.name}", but the signal you handed over is about "${offered.map((c) => c.name.trim()).join(", ")}". Which company should I qualify?` });
+      continue;
+    }
+    companies.push(m.name);
+    names.push(m.name);
+    mentions.push([m.name]);
+  }
+  const first = handed[0] ?? null;
+  const origin: Origin = first
+    // The hand-off's own words for the company (its name, and any unproven domain it mentioned).
+    ? { source: "user_explicit", span: [first.name.trim(), ...(first.aliases ?? []).map((a) => `(${a.trim()})`)].join(" "), policy: "signal_handoff" }
+    : { source: "user_explicit", span: modelNamed[0]?.span ?? "", policy: null };
+  return { companies, names, mentions, origin, conflicts };
+}
+
+const isCompanyDomainValue = (v: string) => identityStatusOf(v) === "supplied_identifier" && !/linkedin\.com/i.test(v);
