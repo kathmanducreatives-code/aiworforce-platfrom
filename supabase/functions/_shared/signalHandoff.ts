@@ -235,6 +235,142 @@ export interface SignalAtlasHandoffV1 {
   /** V2.2: reuse these instead of paying to find them again; research only `research_needs`. */
   held_facts?: HeldFactsV1 | null;
   research_needs?: ResearchNeed[];
+  /**
+   * D1 · THE STRUCTURED TARGET (proposal, docs/integration/D1_STRUCTURED_HANDOFF_INTERFACE.md).
+   * Server-built from the canonical row; the planner reads THIS, never a re-interpretation of
+   * `recommended_discovery_action.query`. Not consumed by mission planning until Account 1 confirms.
+   */
+  qualification_target?: SignalQualificationTargetV1;
+}
+
+// ── D1 · structured LISA → ATLAS qualification target ─────────────────────────────────────────
+//
+// The live mission interpreter cannot read a name-only company out of free text ("Qualify
+// AmericanMaid Plastics Inc. as a customer" → two REQUIRED `unsupported` items, approval refused).
+// A hand-off already knows WHICH company it means; these fields carry that authoritatively.
+// Every value is read from the stored row (never the client, never a model). Identity is stated
+// with its basis: an unresolved company is a RESEARCH TARGET for approved providers, and nothing
+// here says "verified" unless the row itself proves it (a linked account, or the source is the
+// company's own site).
+export const SIGNAL_QUALIFICATION_TARGET_VERSION = "signal-qualification-target-v1" as const;
+
+/** How the company is identified BEFORE any provider runs. */
+export type TargetIdentityStatus =
+  | "linked_account"     // the row is attached to a stored account
+  | "company_site"       // the source is the company's own site (domain = source host)
+  | "domain_unverified"  // a domain was stated or inferred, but nothing confirms it is this company's
+  | "name_only";         // only a name: identity must be researched
+
+/** What qualification must establish (or confirm) with approved providers. */
+export type QualificationField = "identity" | "domain" | "industry" | "headquarters_country" | "size_band";
+export const QUALIFICATION_FIELDS: readonly QualificationField[] = ["identity", "domain", "industry", "headquarters_country", "size_band"];
+
+/** A value already held, with WHERE it came from. `source_stated` is never "verified". */
+export interface TargetKnownValue { value: string | number; basis: "linked_account" | "company_site" | "source_stated"; source_url: string | null }
+
+export interface SignalQualificationTargetV1 {
+  version: typeof SIGNAL_QUALIFICATION_TARGET_VERSION;
+  workspace_id: string;
+  source_signal_id: string;
+  company_name: string;
+  /** Only when known; `company_domain_basis` says how. Never used as proof when "unverified". */
+  company_domain: string | null;
+  company_domain_basis: "linked_account" | "company_site" | "unverified" | null;
+  account_id: string | null;
+  source_url: string;
+  signal_type: string;
+  signal_kind: SignalKind;
+  /** The source's own headline (or LISA's stored description) — verbatim, never generated. */
+  signal_summary: string | null;
+  /** The source's publication/event date, only when the SOURCE stated it. */
+  published_at: string | null;
+  published_at_basis: "source_reported" | "unknown";
+  identity: {
+    status: TargetIdentityStatus;
+    /** True only for linked_account / company_site. A grounded article naming the company is NOT identity proof. */
+    verified: boolean;
+    /** Fields the approved providers must establish before the company can be called qualified. */
+    research_required: QualificationField[];
+  };
+  /** Values already held, by field, with their basis — the planner reuses, never re-buys, and never upgrades them. */
+  known: Partial<Record<"industry" | "headquarters_country" | "facility_region", TargetKnownValue>>;
+  qualification_objective: {
+    kind: "qualify_company";
+    requested_count: 1;
+    /** The workspace's Company Brain ICP is the criteria; the target adds no requirements of its own. */
+    criteria: "company_brain";
+    establish: QualificationField[];
+    /** Identity research is allowed (and required) through APPROVED providers only. */
+    identity_research: "approved_providers_only";
+    /** An identity no provider confirms ends in review — never "qualified". */
+    if_identity_unresolved: "review_not_qualified";
+    contact_enrichment: false;
+    outreach: false;
+    additional_company_search: false;
+  };
+  evidence_basis: "verified" | "grounded_single_source";
+  provenance: { built_by: "server"; from: "signal_events"; row_id: string };
+}
+
+const TARGET_SUMMARY_MAX = 300;
+
+/** PURE. The structured target for one hand-off row; null when the row cannot name a company. */
+export function buildQualificationTarget(r: CanonicalSignalRow, workspace_id: string, basis: "verified" | "grounded_single_source"): SignalQualificationTargetV1 | null {
+  const c = signalCompany(r);
+  const source = s(r.source_url);
+  if (!c.name || !source) return null;
+  const nv = obj(r.normalized_value);
+  const lisa = obj(nv.lisa);
+  let host: string | null = null;
+  try { host = new URL(source).hostname.replace(/^www\./, "").toLowerCase(); } catch { host = null; }
+  const onCompanySite = !!c.domain && !!host && (host === c.domain || host.endsWith(`.${c.domain}`));
+  const status: TargetIdentityStatus = c.account_id ? "linked_account" : onCompanySite ? "company_site" : c.domain ? "domain_unverified" : "name_only";
+  const domainBasis = !c.domain ? null : c.account_id ? "linked_account" : onCompanySite ? "company_site" : "unverified";
+  const verified = status === "linked_account" || status === "company_site";
+  const held = heldFacts(r);
+  const hf = held?.facts ?? {};
+  // Dates: the source's own publication date first, then a source-reported event date. Never derived.
+  const pub = typeof hf.publication_date?.value === "string" ? hf.publication_date.value : null;
+  const evd = s(r.occurred_at_basis) === "source_reported" ? (s(lisa.event_date) ?? s(r.occurred_at)) : null;
+  const published_at = (pub ?? evd)?.slice(0, 10) ?? null;
+  const summaryRaw = s(lisa.title) ?? s(nv.title) ?? s(lisa.description) ?? s(nv.description);
+  const signal_summary = summaryRaw ? summaryRaw.slice(0, TARGET_SUMMARY_MAX) : null;
+  const known: SignalQualificationTargetV1["known"] = {};
+  const take = (field: string, as: keyof SignalQualificationTargetV1["known"]) => {
+    const f = hf[field];
+    if (f && (typeof f.value === "string" || typeof f.value === "number")) known[as] = { value: f.value, basis: "source_stated", source_url: f.source_url ?? source };
+  };
+  take("industry", "industry");
+  take("facility_country", "headquarters_country");
+  take("facility_region", "facility_region");
+  // Identity proof can come only from a linked account or the company's own site; everything
+  // else — including industry and location an article states — is confirmed by approved providers.
+  const research_required = QUALIFICATION_FIELDS.filter((f) =>
+    f === "identity" || f === "domain" ? !verified : true);
+  return {
+    version: SIGNAL_QUALIFICATION_TARGET_VERSION,
+    workspace_id,
+    source_signal_id: r.id,
+    company_name: c.name,
+    company_domain: c.domain,
+    company_domain_basis: domainBasis,
+    account_id: c.account_id,
+    source_url: source,
+    signal_type: r.signal_type,
+    signal_kind: signalKind(r),
+    signal_summary,
+    published_at,
+    published_at_basis: published_at ? "source_reported" : "unknown",
+    identity: { status, verified, research_required },
+    known,
+    qualification_objective: {
+      kind: "qualify_company", requested_count: 1, criteria: "company_brain", establish: [...QUALIFICATION_FIELDS],
+      identity_research: "approved_providers_only", if_identity_unresolved: "review_not_qualified",
+      contact_enrichment: false, outreach: false, additional_company_search: false,
+    },
+    evidence_basis: basis,
+    provenance: { built_by: "server", from: "signal_events", row_id: r.id },
+  };
 }
 
 export type HandoffRefusal = "wrong_workspace" | "not_active" | "not_verified" | "no_company" | "excluded" | "not_a_discovery_signal" | "icp_mismatch";
@@ -286,6 +422,7 @@ export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: str
       note: "A signal is a reason to research a company, not permission to contact anyone." },
     held_facts: heldFacts(r),
     research_needs: researchNeeds(r),
+    ...(() => { const t = buildQualificationTarget(r, workspace_id, eligibility); return t ? { qualification_target: t } : {}; })(),
   } };
 }
 
