@@ -188,6 +188,11 @@ export interface RunDeps {
   price(usage: Record<string, unknown>): number;
   /** The output contract (ORION, pending): a validated result or a reason it failed. */
   validate(response: unknown): { ok: true; result: unknown; expiresAt?: string | null } | { ok: false; reason: string };
+  /**
+   * Claims per call of runAssessment (default 2: one retry after a transport failure, rev 3 §8.5).
+   * 1 = no automatic retry: a transport failure ends the run as `failed` (D2 / pilot policy).
+   */
+  maxRounds?: number;
 }
 
 export type RunOutcome =
@@ -202,7 +207,8 @@ export type RunOutcome =
  */
 export async function runAssessment(d: RunDeps, i: { workspaceId: string; accountId: string; contextHash: string }): Promise<RunOutcome> {
   let calls = 0;
-  for (let round = 0; round < 2; round++) {
+  const rounds = Math.max(1, Math.min(2, Math.floor(d.maxRounds ?? 2)));
+  for (let round = 0; round < rounds; round++) {
     const c = await d.store.claim({ ...i, worker: d.worker, leaseSeconds: d.leaseSeconds ?? 120, reserveUsd: d.reserveUsd, budget: d.budget, call: d.call });
     if (c.outcome === "reuse") return { state: "current", assessment_id: c.assessment_id, result: c.result, reused: true, model_calls: calls };
     if (c.outcome === "in_progress") return { state: "in_progress", assessment_id: c.assessment_id };
@@ -235,5 +241,5 @@ export async function runAssessment(d: RunDeps, i: { workspaceId: string; accoun
     if (!v.ok) return { state: "failed", reason: `validation: ${v.reason}`, assessment_id: c.assessment_id, model_calls: calls };
     return { state: "current", assessment_id: c.assessment_id, result: v.result, reused: false, model_calls: calls };
   }
-  return { state: "failed", reason: "transport_failed_twice", model_calls: calls };
+  return { state: "failed", reason: rounds === 1 ? "transport_failed" : "transport_failed_twice", model_calls: calls };
 }
