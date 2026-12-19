@@ -3541,7 +3541,11 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         const rankingContract = !!leadTable && leadTable.rows.length >= 2 && leadTable.rows.length <= 40 && rankAsks.length > 0;
         const rankAll = understood.request.parts.some((p) => (p.subject.references ?? []).some((r) => r.kind !== "named" && r.cardinality === "all") || p.output.completeness === "all");
         const leadTotal = evidenceDigest?.workspace?.totals.leads.status === "ok" ? evidenceDigest.workspace.totals.leads.value : null;
-        if (rankingContract) facts.push(rankedListFact(leadTable!, { all: rankAll, total: leadTotal }));
+        // D1: "the three best" is a maximum carried from the reading (the part a ranking ask points at).
+        const rankParts = new Set(rankAsks.map((a) => a.part_id));
+        const rankCounts = understood.request.parts.filter((p) => rankParts.has(p.id) && typeof p.output.count === "number" && p.output.count > 0).map((p) => p.output.count as number);
+        const rankCount = rankAll || !rankCounts.length ? null : Math.min(...rankCounts);
+        if (rankingContract) facts.push(rankedListFact(leadTable!, { all: rankAll, total: leadTotal, count: rankCount }));
         const parts = evidenceDigest ? subQuestions(message) : [];
         const sharedIntel = await orionSharedIntel(converseTask);
         const converseCall = (extraRule?: string) => generateText({
@@ -3575,9 +3579,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         let replyText = ai.ok && ai.content?.trim() ? ai.content.trim() : CONVERSE_UNAVAILABLE;
         let rankedList: Record<string, unknown> | null = null;
         if (rankingContract && ai.ok) {
-          const opts = { all: rankAll, sampleSize: evidenceDigest!.items.length };
+          const opts = { all: rankAll, sampleSize: evidenceDigest!.items.length, count: rankCount };
           const first = checkRankedList(replyText, leadTable!, opts);
-          rankedList = { version: ORION_RANKED_LIST_VERSION, rows: leadTable!.rows.length, all: rankAll, checked: first.checked, violations: first.violations, regenerated: false, fallback: false };
+          rankedList = { version: ORION_RANKED_LIST_VERSION, rows: leadTable!.rows.length, all: rankAll, count: rankCount,
+            verified_rows: leadTable!.rows.filter((r) => r.tier === 0).length, rejected_rows: leadTable!.rows.filter((r) => r.tier === 2).length, checked: first.checked, violations: first.violations, regenerated: false, fallback: false };
           if (first.violations.length) {
             // ONE regeneration, told exactly what was wrong. Never a loop.
             const again = await converseCall(`YOUR PREVIOUS ANSWER BROKE THE RANKED LIST CONTRACT: ${first.violations.join("; ")}. Answer again following the contract exactly.`);
@@ -3589,7 +3594,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             else {
               // Still broken: the stored order is shown as it is, and nothing ORION wrote about the order.
               rankedList.fallback = true;
-              replyText = renderLeadTable(leadTable!, { all: rankAll, total: leadTotal });
+              replyText = renderLeadTable(leadTable!, { all: rankAll, total: leadTotal, count: rankCount });
             }
           }
         }

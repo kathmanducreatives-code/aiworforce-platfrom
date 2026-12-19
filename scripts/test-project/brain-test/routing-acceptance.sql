@@ -207,8 +207,8 @@ _checks(family, rule, ok, detail) as (
               case when ranked is null or ranked->>'checked' = 'false' then null
                    else (ranked->'violations' = '[]'::jsonb or ranked->'violations_after' = '[]'::jsonb or coalesce((ranked->>'fallback')::boolean, false)) end,
               case when ranked is null then 'no ranked-list contract recorded (evidence context off for this workspace, or not 2–40 leads)'
-                   when ranked->>'checked' = 'false' then 'VALIDATION SKIPPED: the answer had no numbered list of 2+ held companies; nothing was validated'
-                   else 'checked=' || (ranked->>'checked') || ' rows=' || coalesce(ranked->>'rows', '?') || ' regenerated=' || (ranked->>'regenerated') || ' fallback=' || (ranked->>'fallback') || ' first=' || (ranked->>'violations') end from _g where family = 'S2'
+                   when ranked->>'checked' = 'false' then 'VALIDATION SKIPPED: the answer had no numbered list of held companies (2+, or 1+ when a count was asked); nothing was validated'
+                   else 'checked=' || (ranked->>'checked') || ' rows=' || coalesce(ranked->>'rows', '?') || ' count=' || coalesce(ranked->>'count', 'none') || ' verified_rows=' || coalesce(ranked->>'verified_rows', '?') || ' rejected_rows=' || coalesce(ranked->>'rejected_rows', '?') || ' regenerated=' || (ranked->>'regenerated') || ' fallback=' || (ranked->>'fallback') || ' first=' || (ranked->>'violations') end from _g where family = 'S2'
   union all select family, 'ORION evidence context loaded (AGENTORY_ORION_EVIDENCE_CONTEXT effective for this workspace)',
               case when orion_evidence is null and ranked is null then null else true end,
               case when orion_evidence is null and ranked is null then 'no orion_evidence metadata on the reply' else 'orion_evidence present' end from _g where family = 'S2'
