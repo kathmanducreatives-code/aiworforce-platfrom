@@ -20,6 +20,7 @@
 // PURE and import-free, so the web app and the edge functions share it.
 
 import { exclusionMatches } from "./exclusionPhrase.ts";
+import { isRedirectUrl, normalizeUrl } from "./lisa/sourceQuality.ts";
 
 export const SIGNAL_ATLAS_HANDOFF_VERSION = "signal-atlas-handoff-v1" as const;
 
@@ -93,6 +94,36 @@ export function isVerifiedSignal(r: CanonicalSignalRow): boolean {
   const level = evidenceLevel(r);
   const active = !r.lifecycle_status || r.lifecycle_status === "active";
   return active && !!s(r.source_url) && (level === "corroborated" || level === "self_reported" || level === "provider_verified");
+}
+
+/**
+ * D1 · A SINGLE SOURCE LISA ACTUALLY READ may start a ONE-COMPANY qualification. It is still NOT
+ * "verified" (isVerifiedSignal is unchanged and every other caller keeps its meaning): ATLAS is
+ * told the basis, and its job is to confirm the company. Accepted only when ALL hold:
+ *   * the counted evidence level is single_source (never contradicted, inferred or unverified);
+ *   * LISA read THIS signal's own source URL (not a redirect), within HELD_FACT_MAX_AGE_DAYS;
+ *   * that source is an original article or an official announcement (not social, syndicated or other);
+ *   * the read kept grounded facts (value + verbatim excerpt + URL) naming the company AND the event.
+ */
+export const GROUNDED_SOURCE_CLASSES = ["independent_reporting", "official_announcement"] as const;
+export function groundedSingleSource(r: CanonicalSignalRow, now: Date = new Date()): boolean {
+  if (evidenceLevel(r) !== "single_source") return false;
+  if (r.lifecycle_status && r.lifecycle_status !== "active") return false;
+  const src = s(r.source_url);
+  if (!src || isRedirectUrl(src)) return false;
+  const h = heldFacts(r);
+  if (!h?.read_at || !h.source_url) return false;
+  const readAt = Date.parse(h.read_at);
+  if (!Number.isFinite(readAt) || now.getTime() - readAt > HELD_FACT_MAX_AGE_DAYS * 86_400_000 || readAt > now.getTime() + 86_400_000) return false;
+  if (normalizeUrl(h.source_url) !== normalizeUrl(src)) return false;
+  if (!(GROUNDED_SOURCE_CLASSES as readonly string[]).includes(h.source_class ?? "")) return false;
+  return "company_name" in h.facts && ("event_type" in h.facts || "event_description" in h.facts);
+}
+
+/** Who may start a one-company ATLAS qualification: a verified signal, or a grounded single source. */
+export function handoffEligible(r: CanonicalSignalRow, now: Date = new Date()): "verified" | "grounded_single_source" | null {
+  if (isVerifiedSignal(r)) return "verified";
+  return groundedSingleSource(r, now) ? "grounded_single_source" : null;
 }
 
 export interface SignalCompany { name: string | null; domain: string | null; domain_verified: boolean; account_id: string | null }
@@ -188,7 +219,7 @@ export interface SignalAtlasHandoffV1 {
   };
   company: SignalCompany & { name: string };
   evidence: Array<{ url: string; excerpt: string | null; source_type: string | null }>;
-  verification: { level: EvidenceLevel; verified: boolean; confidence: string | null };
+  verification: { level: EvidenceLevel; verified: boolean; confidence: string | null; basis?: "verified" | "grounded_single_source" };
   icp_relevance: IcpRelevance;
   exclusion_check: { checked: boolean; matched: null };
   recommended_discovery_action: {
@@ -208,11 +239,12 @@ export interface SignalAtlasHandoffV1 {
 
 export type HandoffRefusal = "wrong_workspace" | "not_active" | "not_verified" | "no_company" | "excluded" | "not_a_discovery_signal" | "icp_mismatch";
 
-export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: string, scope: HandoffBrainScope | null):
+export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: string, scope: HandoffBrainScope | null, now: Date = new Date()):
   { ok: true; handoff: SignalAtlasHandoffV1 } | { ok: false; reason: HandoffRefusal; detail: string } {
   if (r.workspace_id !== workspace_id) return { ok: false, reason: "wrong_workspace", detail: "The signal belongs to another workspace." };
   if (r.lifecycle_status && r.lifecycle_status !== "active") return { ok: false, reason: "not_active", detail: `The signal is ${r.lifecycle_status}.` };
-  if (!isVerifiedSignal(r)) return { ok: false, reason: "not_verified", detail: "Only a verified, sourced signal can start discovery." };
+  const eligibility = handoffEligible(r, now);
+  if (!eligibility) return { ok: false, reason: "not_verified", detail: "Only a verified signal, or a single original source LISA read and grounded, can start discovery." };
   const kind = signalKind(r);
   if (kind === "competitor" || kind === "other") return { ok: false, reason: "not_a_discovery_signal", detail: "Competitor and unclassified signals go to review, not discovery." };
   const company = signalCompany(r);
@@ -241,7 +273,7 @@ export function buildSignalAtlasHandoff(r: CanonicalSignalRow, workspace_id: str
       detected_at: s(r.observed_at), dedupe_key: s(r.dedupe_key) },
     company: { ...company, name: company.name },
     evidence,
-    verification: { level: evidenceLevel(r), verified: true, confidence: s(r.confidence) },
+    verification: { level: evidenceLevel(r), verified: eligibility === "verified", confidence: s(r.confidence), basis: eligibility },
     icp_relevance: icpRelevance(r),
     exclusion_check: { checked: !!scope, matched: null },
     recommended_discovery_action: {
