@@ -103,6 +103,7 @@ verification never touch the ceiling; each has its own hard cap (below).
 | 1b LISA scan (re-run after A2d) | 06:48 UTC | 06:53:13–25, `ok` | 10 hits: 6 dropped `redirect_not_original` (fix works), 2 `not_an_event`, 1 `below_significance`, 1 new signal (Lockheed Martin, publisher URL, `source_reported` 2026-10-14 day). Unqualified (outside 10–200 employees). The fact reading failed again (`http_error`). | 3 platform credits (32→29); provider $0.025; model ≤ $0.0029 (worst case); total $0.028 | $0.2466 (unchanged) |
 | 1c LISA scan (after A2e) | 07:14 UTC | 07:14:50–15:27, `ok` | Fact reading works: 4 model calls, 0 failures, 26 facts kept, 3 rejected; 4 redirects dropped. 3 new signals, all `unqualified` (ICP fit pending: employee count unknown): Johnson & Johnson (jnj.com newsroom, `source_reported` 2026-12-01 day, 17 facts), Eaton and Fuyao Glass (both from one globalxetfs.com roundup, date `unknown`, 0 facts). | 6 platform credits (29→23); provider $0.04; model **$0.0061 measured** (13,463 in / 2,261 out tokens); total $0.046 | $0.2466 (unchanged) |
 | 1d LISA scan (after A2f) | 07:29 UTC | 07:33:09–39, `ok` | The small-company searches work: 3 new signals from small manufacturers. **AmericanMaid Plastics** (plasticsnews.com, Fort Scott KS plant, `source_reported` 2026-11-10 day; US geography and industry confirmed), **Brunk Industries** (dced.pa.gov, $31.7M, 64 jobs, `source_reported` 2026-08-12 day; metal forming), **Gould Industries** (a Facebook video post, date `unknown`, weak). All `unqualified` only because the employee count is unknown. 0 model failures, 18 facts kept. | 4 platform credits (23→19); provider $0.03; model **$0.0029 measured** (2 calls, now also in the function logs); total $0.033 | $0.2466 (unchanged) |
+| 2 hand-off #1 (AmericanMaid) | A2g + hand-off 08:40 UTC | 2 `strategy_plan` calls, both **blocked**, nothing bought | Plan 1: the query clause "after its expansion signal" was read as an uncheckable requirement (fixed in `72677d0f`, frontend, live via the local UI). Plan 2: the company itself (`known_companies` → `identity`) has no approved tool to prove it. Only Apify capabilities prove identity and size, and Apify is not connected (A3). | model **$0.0014 measured** (2 × mission_compilation, A2c logging); 0 credits; 0 LeadOcean; 0 Apify | $0.2466 (unchanged) |
 | 2 hand-off #1 | | | | | |
 | 2 hand-offs #2–5 | | | | | |
 | 3 verification | | | | | |
@@ -243,3 +244,15 @@ verification never touch the ceiling; each has its own hard cap (below).
   (shared code).
 - **pilot-chat:** also builds hand-offs (specialistTurns.ts). It is Account 1's and is not redeployed
   here, so ORION/chat keeps the old rule until Account 1 deploys.
+- **A2g applied 2026-12-19 08:40:47 UTC:** lead-pipeline v23 runs `abc5ca6d` (CURRENT; it boots).
+  Rollback: `--ref b50a22fa`.
+
+### Stage 2 needs Apify (A3)
+
+- **Why:** qualifying a named company requires proof of `identity`; size needs `size_band`.
+  - In `strategy.ts`, only `apify.linkedin_company_record` proves both.
+  - `apify.linkedin_job_search`, `apify.linkedin_company_search` and `apify.linkedin_post_search`
+    prove identity.
+  - LeadOcean proves neither, so no hand-off can be planned until the owner connects Apify (A3).
+- **Next:** with Apify connected, re-plan with limits of 5 LeadOcean records and Apify ≤ $0.25 (the
+  approval caps). Review the plan, then approve.
