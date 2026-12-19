@@ -131,3 +131,7 @@ verification never touch the ceiling; each has its own hard cap (below).
   find fewer signals for the same 8 credits.
 - **The existing signal `34855bc3` (PG Technologies) keeps its redirect source.** The database is
   read-only for me. It is unqualified and must not be handed off.
+- **A2d applied 2026-12-19 06:46:58 UTC:** lisa-monitor v27 runs `5bf1a5fb` (deploy-status CURRENT).
+  An unauthenticated request gets 401; a request with the publishable key gets the function's own 400
+  `workspace_id must be a uuid`, so it boots. No secret was changed. lead-pipeline stays at `a1ab8baa`
+  (A2c not approved).
