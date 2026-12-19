@@ -171,3 +171,19 @@ verification never touch the ceiling; each has its own hard cap (below).
 - **Stage 2 decision:** handing off one of these (e.g. J&J) would test the hand-off interface: a lead
   with `signal_id`, ≤ 5 LeadOcean records, model ≤ $0.013. The expected verdict is "outside ICP". A
   qualified small-manufacturer hand-off needs better-targeted queries first.
+
+### A2f: small-company expansion queries (needs approval)
+
+- **Code:** `d0ec685c`. For a target with ≤ 500 employees (plan `613fe2de` is 10–200), expansion
+  searches become:
+  - "manufacturer to invest million create jobs new facility economic development United States"
+  - "family-owned OR privately held manufacturer expands plant adds jobs United States"
+
+  These **replace** the two generic queries, so the plan still makes **2 searches**: the stored plan
+  has no `max_searches`, and its approved bound was counted from this list. Large and unsized targets
+  keep the V2.2 queries.
+- **Tests:** `d1SmallTargetQueries.test.ts` (this plan's exact target; count never grows). The D1
+  rehearsal still bounds the run to ≤ 2 searches, ≤ 6 reads and ≤ 8 credits.
+- **Deploy:** `brain-test deploy-fn --ref d0ec685c --confirm jekgwafobrzamoupehnn lisa-monitor`.
+  Rollback: `--ref 2956c4ab`.
+- **No plan change:** queries are built at run time from the plan's target.
