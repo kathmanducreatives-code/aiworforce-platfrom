@@ -100,6 +100,7 @@ verification never touch the ceiling; each has its own hard cap (below).
 |---|---|---|---|---|---|
 | 0 baseline | — | 2026-12-19 | ready | — | $0.2466 |
 | 1 LISA scan | 06:39 UTC (plan `613fe2de`, Run once) | 06:39:26–38, `ok` | 10 hits → 1 new signal (PG Technologies, unqualified, no date, 0 facts). **STOP:** its source is a `google.com/goto` redirect, not the original article. | 4 platform credits (36→32); provider $0.03; model ≤ $0.003 (worst case; the one read call failed with `http_error`); total $0.033 | $0.2466 (unchanged) |
+| 1b LISA scan (re-run after A2d) | 06:48 UTC | 06:53:13–25, `ok` | 10 hits: 6 dropped `redirect_not_original` (fix works), 2 `not_an_event`, 1 `below_significance`, 1 new signal (Lockheed Martin, publisher URL, `source_reported` 2026-10-14 day). Unqualified (outside 10–200 employees). The fact reading failed again (`http_error`). | 3 platform credits (32→29); provider $0.025; model ≤ $0.0029 (worst case); total $0.028 | $0.2466 (unchanged) |
 | 2 hand-off #1 | | | | | |
 | 2 hand-offs #2–5 | | | | | |
 | 3 verification | | | | | |
@@ -135,3 +136,19 @@ verification never touch the ceiling; each has its own hard cap (below).
   An unauthenticated request gets 401; a request with the publishable key gets the function's own 400
   `workspace_id must be a uuid`, so it boots. No secret was changed. lead-pipeline stays at `a1ab8baa`
   (A2c not approved).
+
+### Stage 1b finding: every hosted source reading has been refused since 2026-12-09
+
+- **Cause:** `sharedFactModel` wrapped `EXTRACTION_SCHEMA` (already `{name, schema}`) a second time. The
+  request carried `json_schema.schema = {name, schema: {…}}`, which is not a JSON Schema, so OpenAI
+  answered non-2xx and LISA counted `model_failures.http_error`.
+- **Effect:** no hosted LISA signal has ever had extracted facts, so every one is `unqualified`, and
+  ATLAS has nothing qualified to take. The fixture tests inject their own FactModel, so none of them
+  built this request.
+- **Fix:** `2956c4ab` sends the schema itself. lisa-monitor also passes a logger to the fact model (log only).
+  Test `d1FactModelSchema.test.ts` captures the real request body and checks it against strict
+  structured-output rules; it fails on the old code.
+- **A2e (needs approval):** `brain-test deploy-fn --ref 2956c4ab --confirm jekgwafobrzamoupehnn lisa-monitor`.
+  Rollback: `--ref 5bf1a5fb`.
+- **Cost impact:** a reading that is no longer refused is billed. The bound is unchanged:
+  `max_model_usd` $0.03 per run, which the run meters before each call.
