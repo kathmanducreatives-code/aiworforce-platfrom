@@ -104,6 +104,7 @@ verification never touch the ceiling; each has its own hard cap (below).
 | 1c LISA scan (after A2e) | 07:14 UTC | 07:14:50–15:27, `ok` | Fact reading works: 4 model calls, 0 failures, 26 facts kept, 3 rejected; 4 redirects dropped. 3 new signals, all `unqualified` (ICP fit pending: employee count unknown): Johnson & Johnson (jnj.com newsroom, `source_reported` 2026-12-01 day, 17 facts), Eaton and Fuyao Glass (both from one globalxetfs.com roundup, date `unknown`, 0 facts). | 6 platform credits (29→23); provider $0.04; model **$0.0061 measured** (13,463 in / 2,261 out tokens); total $0.046 | $0.2466 (unchanged) |
 | 1d LISA scan (after A2f) | 07:29 UTC | 07:33:09–39, `ok` | The small-company searches work: 3 new signals from small manufacturers. **AmericanMaid Plastics** (plasticsnews.com, Fort Scott KS plant, `source_reported` 2026-11-10 day; US geography and industry confirmed), **Brunk Industries** (dced.pa.gov, $31.7M, 64 jobs, `source_reported` 2026-08-12 day; metal forming), **Gould Industries** (a Facebook video post, date `unknown`, weak). All `unqualified` only because the employee count is unknown. 0 model failures, 18 facts kept. | 4 platform credits (23→19); provider $0.03; model **$0.0029 measured** (2 calls, now also in the function logs); total $0.033 | $0.2466 (unchanged) |
 | 2 hand-off #1 (AmericanMaid) | A2g + hand-off 08:40 UTC | 2 `strategy_plan` calls, both **blocked**, nothing bought | Plan 1: the query clause "after its expansion signal" was read as an uncheckable requirement (fixed in `72677d0f`, frontend, live via the local UI). Plan 2: the company itself (`known_companies` → `identity`) has no approved tool to prove it. Only Apify capabilities prove identity and size, and Apify is not connected (A3). | model **$0.0014 measured** (2 × mission_compilation, A2c logging); 0 credits; 0 LeadOcean; 0 Apify | $0.2466 (unchanged) |
+| 2b hand-off #1 retry (Apify connected) | 13:14 UTC | 3 `strategy_plan` calls (planning only), all `not_approvable` (HTTP 422); nothing bought | The live mission interpreter files a name-only company as unsupported REQUIRED items ("AmericanMaid Plastics Inc.", "as a customer" / "Qualify … against our ICP"), so no `known_companies` requirement exists for Apify to prove. Not a provider problem: Apify is connected and enabled. | model **$0.0017 measured** (3 × mission_compilation); 0 credits (19); LeadOcean 953 (0 used); Apify $0 | $0.2466 (unchanged) |
 | 2 hand-off #1 | | | | | |
 | 2 hand-offs #2–5 | | | | | |
 | 3 verification | | | | | |
@@ -264,3 +265,25 @@ verification never touch the ceiling; each has its own hard cap (below).
     Apify steps for them. There is no deployment token.
   - **Rollback:** set it to false or delete it.
   - **Still to do:** the owner connects the Northwind Apify key in the test app (A3).
+
+### Stage 2b blocker: named-company qualification by name only (Account 1's interpreter)
+
+- **Apify is connected for Northwind** (13:11:49 UTC, fingerprint present; no other workspace gained a
+  connection). `PROVIDER_APIFY_DISCOVERY_ENABLED` is on (A3a).
+- **The interpreter rejects every wording tried**, all carrying `signal_id` fbe1521b:
+  - "Qualify AmericanMaid Plastics Inc. against our ICP after its expansion signal"
+  - "Qualify AmericanMaid Plastics Inc. against our ICP"
+  - "Qualify AmericanMaid Plastics Inc. as a customer"
+
+  Each time it returns REQUIRED `unsupported` items that approval refuses (`approvability()` in
+  missionContract/contract.ts). In the repo's tests, a named company reaches `known_companies`
+  (identity proof) only with a domain or LinkedIn company URL. LISA's source does not state
+  AmericanMaid's domain.
+- **Not changed:** request understanding and mission planning are Account 1's.
+- **Options:**
+  1. Account 1 makes the interpreter map a name-only named company (or the hand-off's company) to
+     `known_companies`.
+  2. With Account 1's agreement, lead-pipeline adds the hand-off company as a structural
+     `known_companies` requirement from the server-rebuilt signal, so no query text needs interpreting.
+  3. Supply a verified domain or LinkedIn URL for AmericanMaid, which needs a source that states it;
+     no guessing.
