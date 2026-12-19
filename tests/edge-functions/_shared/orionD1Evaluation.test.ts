@@ -19,9 +19,12 @@ const NOW = new Date("2026-12-20T12:00:00Z");
 
 // Rows as PostgREST returns the retrieval's select (the verification read through aliased JSON paths).
 type Lead = Record<string, unknown>;
+// A hand-off lead as lead-pipeline writes it: the LISA event is on its discovery PLAN
+// (task_plans.plan.lead_pipeline.source_signal.id) and `signal_id` is empty. `direct` sets signal_id instead.
 const lead = (id: string, name: string, domain: string, fit: number | null, status: string, created: string,
-  v: { verdict?: string; at?: string; stale?: string; signal?: string } = {}): Lead => ({
-  id, status, fit_score: fit, reason: `stored reason for ${name}`, created_at: created, signal_id: v.signal ?? null,
+  v: { verdict?: string; at?: string; stale?: string; signal?: string; direct?: boolean } = {}): Lead => ({
+  id, status, fit_score: fit, reason: `stored reason for ${name}`, created_at: created,
+  signal_id: v.signal && v.direct ? v.signal : null, plan_id: v.signal && !v.direct ? `plan-${v.signal}` : null,
   atlas_verdict: v.verdict ?? null, atlas_verified_at: v.at ?? null, atlas_verification_stale: v.stale ?? null,
   accounts: { name, domain, linkedin_url: null },
 });
@@ -41,6 +44,8 @@ const D1_LEADS = [
   lead("L4", "Megacorp Industries", "megacorp.com", 40, "rejected", "2026-12-20T09:00:00Z", { verdict: "rejected", at: "2026-12-20T10:00:00Z", signal: "S2" }),
   lead("L5", "Riverbend Plastics", "riverbend.com", 22, "new", "2026-12-20T09:00:00Z", { verdict: "pending", at: "2026-12-20T10:00:00Z", signal: "S3" }),
 ];
+const plansFor = (leads: Lead[], ws = WS) => leads.filter((l) => l.plan_id).map((l) => ({ id: l.plan_id, workspace_id: ws,
+  plan: { lead_pipeline: { plan_hash: "h", source_signal: { id: String(l.plan_id).replace(/^plan-/, ""), kind: "expansion" } } } }));
 const D1_SIGNALS = [
   // The event name differs from the account name: the link is the record (signal_id), not the name.
   signal("S1", "Prairie Metalworks Inc.", "https://www.prnewswire.com/news/prairie-opens-plant", { occurred: "2026-12-10T00:00:00Z", basis: "source_reported", eventDate: "2026-12-10" }),
@@ -58,8 +63,8 @@ function fakeDb(tables: Record<string, unknown[]>): { from(t: string): Query } {
   };
   return { from: (t: string) => q(tables[t] ?? []) };
 }
-async function retrieve(leads = D1_LEADS, signals = D1_SIGNALS): Promise<EvidenceItem[]> {
-  const got = await retrieveEvidence(fakeDb({ lead_candidates: leads.map((l) => ({ ...l, workspace_id: WS })), signal_events: signals }),
+async function retrieve(leads = D1_LEADS, signals = D1_SIGNALS, plans: unknown[] = plansFor(leads)): Promise<EvidenceItem[]> {
+  const got = await retrieveEvidence(fakeDb({ lead_candidates: leads.map((l) => ({ ...l, workspace_id: WS })), signal_events: signals, task_plans: plans }),
     { workspaceId: WS, skipMembershipCheck: true, limit: 50, perSourceLimit: 50, now: NOW });
   assert(got.ok);
   return got.items;
@@ -74,6 +79,20 @@ async function d1Table(): Promise<{ items: EvidenceItem[]; sample: EvidenceItem[
 const refOf = (sample: EvidenceItem[], src: string, name: string) => sample.findIndex((e) => e.source_type === src && e.subject.name === name) + 1;
 
 // ══ Retrieval: what ATLAS and LISA stored, read as stored ═══════════════════════════════════════
+
+Deno.test("retrieval: a hand-off lead is linked to its LISA event through its plan, or directly by signal_id", async () => {
+  const leads = [
+    lead("P", "Via Plan Co", "viaplan.com", 20, "new", "2026-12-20T09:00:00Z", { signal: "S1" }),
+    lead("D", "Direct Co", "direct.com", 20, "new", "2026-12-20T09:00:00Z", { signal: "S2", direct: true }),
+    lead("N", "No Handoff Co", "nohandoff.com", 20, "new", "2026-12-04T09:00:00Z"),
+  ];
+  const items = await retrieve(leads, []);
+  assertEquals(["Via Plan Co", "Direct Co", "No Handoff Co"].map((n) => byName(items, "lead", n).atlas?.signal_id), ["S1", "S2", null]);
+  // A plan of ANOTHER workspace links nothing; an unreadable plan table links nothing and fails nothing.
+  const foreign = await retrieve(leads, [], plansFor(leads, "22222222-2222-4222-8222-222222222222"));
+  assertEquals(byName(foreign, "lead", "Via Plan Co").atlas?.signal_id, null);
+  assertEquals(byName(foreign, "lead", "Direct Co").atlas?.signal_id, "S2");
+});
 
 Deno.test("retrieval: ATLAS's verification is read from the verification record, never from the lead's status", async () => {
   const items = await retrieve();
@@ -329,6 +348,7 @@ function e2eTables(): Record<string, Row[]> {
     lead_candidates: D1_LEADS.map((l, i) => ({ ...l, workspace_id: WORKSPACE, account_id: `a${i}` })) as Row[], accounts: [], contacts: [], outreach_drafts: [], saved_outputs: [], content_item: [],
     lisa_scan_runs: [], monitoring_subjects: [], monitoring_plans: [], signal_events: D1_SIGNALS.map((s) => ({ ...s, workspace_id: WORKSPACE })) as Row[], signal_event_evidence: [], signals: [],
     request_understanding_log: [], tasks: [], approvals: [], workspace_provider_connections: [],
+    task_plans: plansFor(D1_LEADS, WORKSPACE) as Row[],
   };
 }
 const E2E_MSG = "Of the companies we already hold, recommend the three best to approach.";
@@ -361,6 +381,8 @@ Deno.test("e2e: the count reaches ORION's contract, and a pre-D1 answer twice en
   assertEquals([rl.version, rl.count, rl.verified_rows, rl.rejected_rows, rl.regenerated, rl.fallback], ["orion-ranked-list-v2", 3, 1, 1, true, true]);
   assert((rl.violations as string[]).includes("Megacorp Industries was rejected by ATLAS verification and must not be recommended"));
   assert(prompts.some((p) => p.includes("list AT MOST 3")), "the count is in the prompt ORION answered");
+  // The hand-off link resolved through task_plans over the (faked) REST API: Prairie Metalworks' row names its trigger.
+  assert(prompts.some((p) => /Prairie Metalworks — ATLAS verified eligible[^\n]*buying trigger \[E\d+\]/.test(p)), "the trigger link reached the prompt");
   assertStringIncludes(out.content, "1. **Prairie Metalworks** — ATLAS verified eligible");
   assertFalse(/^\d+\. \*\*Megacorp/m.test(out.content));
   assertStringIncludes(out.content, "Not recommended (rejected by ATLAS verification): Megacorp Industries.");

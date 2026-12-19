@@ -196,11 +196,26 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
   try {
     const { data, error } = await db.from("lead_candidates")
       // D1: the verification verdict and the LISA event behind a hand-off lead (never the whole raw).
-      .select("id, status, fit_score, reason, created_at, signal_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, accounts(name, domain, linkedin_url)")
+      .select("id, status, fit_score, reason, created_at, signal_id, plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, accounts(name, domain, linkedin_url)")
       .eq("workspace_id", i.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (!error) {
       const rows = (data ?? []) as Row[];
-      items.push(...rows.map((r) => leadItem(r, i.workspaceId, now)));
+      // D1 · THE LISA EVENT BEHIND A HAND-OFF LEAD. The ATLAS hand-off records the event on its
+      // discovery plan (`task_plans.plan.lead_pipeline.source_signal.id`), not on the lead, so a
+      // lead without `signal_id` is linked through its `plan_id` — the same resolution lead-pipeline
+      // uses (lisaHeldForLeads). Read-only, this workspace only; a failed read links nothing.
+      const planIds = [...new Set(rows.filter((r) => !s(r.signal_id) && s(r.plan_id)).map((r) => s(r.plan_id)!))];
+      const planSignal = new Map<string, string>();
+      if (planIds.length) {
+        try {
+          const { data: plans, error: pe } = await db.from("task_plans").select("id, workspace_id, plan").eq("workspace_id", i.workspaceId).in("id", planIds.slice(0, 100));
+          if (!pe) for (const p of (plans ?? []) as Row[]) {
+            const sid = s(o(o(o(p.plan).lead_pipeline).source_signal).id);
+            if (sid && (p.workspace_id === undefined || p.workspace_id === i.workspaceId)) planSignal.set(String(p.id), sid);
+          }
+        } catch { /* no link */ }
+      }
+      items.push(...rows.map((r) => leadItem(s(r.signal_id) || !s(r.plan_id) ? r : { ...r, signal_id: planSignal.get(s(r.plan_id)!) ?? null }, i.workspaceId, now)));
       sources.lead = rows.length ? "ok" : "empty";
     }
   } catch { /* stays unavailable */ }

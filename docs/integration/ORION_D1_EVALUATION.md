@@ -55,7 +55,7 @@ The probe that reproduced these (before) and confirms the corrections (after) li
   - a tie that the count cuts through is stated in words.
 - **Recommendations.** When ATLAS has verified any company eligible, a recommendation holds **only verified companies**. The others are named after the list as needing verification. When none is verified, which is the R2 behaviour, the companies are listed and each is called "not verified". A rejected company is never recommended, but it still appears, last and labelled, in a "list all" answer.
 - **Claims.** "Verified" needs a current ATLAS verification. "Qualified" may also come from the status.
-- **Trigger link.** Each row names its buying trigger: the hand-off event's [E#], linked by `signal_id`.
+- **Trigger link.** Each row names its buying trigger: the hand-off event's [E#]. It is linked by the lead's `signal_id`, or else by its discovery plan's `source_signal`, which is where the ATLAS hand-off records it. Plans are read for this workspace only, and a failed read links nothing.
 - **Four things kept apart** (Account 2 §5): eligibility, buying trigger (with its date basis), buyer fit, and product fit. Product fit is **not assessed**: there is no commercial assessment yet (M2).
 - **Checker.** Enforces tier order, no rejected company in a recommendation, the count, verified-only recommendations when verified companies exist, and the split between "verified" and "qualified". With a count, one company line is enough to check.
 - **Fallback.** Follows the same rules, and passes its own check.
@@ -126,7 +126,7 @@ See the hand-off message.
 
 | ORION reads | Written by | Requirement |
 |---|---|---|
-| `lead_candidates.signal_id` | ATLAS hand-off (`strategy_run` from a `SignalAtlasHandoffV1`) | Set on every hand-off lead. This is how ORION links a company to its buying trigger. |
+| `lead_candidates.plan_id` → `task_plans.plan.lead_pipeline.source_signal.id` (else `lead_candidates.signal_id`) | ATLAS hand-off (`strategy_run` from a `SignalAtlasHandoffV1`, lead-pipeline `index.ts:275`) | **No change needed.** This is how ORION links a company to its buying trigger. It is the same resolution lead-pipeline uses (`lisaHeldForLeads`). Correction at review: the first version of this patch read only `signal_id`, which no writer sets for hand-off leads. |
 | `raw.agentory_pipeline.company_verification.verdict` / `.verified_at` / `.stale` | `verify_run` (`persistVerification` / `writeVerificationAtomic`), `mergeLeadUpdate` | Keep. `verdict` ∈ qualified / pending / rejected. ORION never infers a verdict from `status`. |
 | `lead_candidates.fit_score` | ATLAS discovery | ATLAS's stored fit. It orders companies only **within** a verification tier. |
 | `signal_events.occurred_at` + `occurred_at_basis` | LISA `persistence.ts` | `source_reported` only when the source gave the date. Any other basis means no event date. |
