@@ -187,3 +187,6 @@ verification never touch the ceiling; each has its own hard cap (below).
 - **Deploy:** `brain-test deploy-fn --ref d0ec685c --confirm jekgwafobrzamoupehnn lisa-monitor`.
   Rollback: `--ref 2956c4ab`.
 - **No plan change:** queries are built at run time from the plan's target.
+- **A2f applied 2026-12-19 07:26:57 UTC:** lisa-monitor v29 runs `d0ec685c` (deploy-status CURRENT).
+  An unauthenticated request gets 401; a request with the publishable key gets the function's own 400,
+  so it boots. No secret was changed. Rollback: `--ref 2956c4ab`.
