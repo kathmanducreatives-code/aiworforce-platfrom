@@ -84,12 +84,13 @@ export default function ToolStatusBadge({ toolNeeded, latestCall, connectorMissi
     text = APIFY_UNAVAILABLE_LABEL[err] ?? `${providerHint ?? label} unavailable`;
   }
 
+  // UI-2: neutral chip, meaning carried by the icon's semantic tone.
   const toneClass = {
-    idle:    'bg-white/[0.04] text-[var(--ag-fg-3)] border-white/[0.06]',
-    ok:      'bg-white/[0.04] text-emerald-300 border-white/10',
-    warn:    'bg-amber-500/10 text-amber-300 border-amber-500/20',
-    err:     'bg-rose-500/10 text-rose-300 border-rose-500/20',
-    running: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
+    idle:    'text-[var(--ag-fg-3)]',
+    ok:      'text-[var(--ag-fg-2)] [&>svg]:text-tone-pos',
+    warn:    'text-[var(--ag-fg-2)] [&>svg]:text-tone-attn',
+    err:     'text-[var(--ag-fg-2)] [&>svg]:text-tone-neg',
+    running: 'text-[var(--ag-fg-2)] [&>svg]:text-tone-info',
   }[tone];
 
   let tooltip: string | undefined;
@@ -104,7 +105,7 @@ export default function ToolStatusBadge({ toolNeeded, latestCall, connectorMissi
   }
 
   return (
-    <span title={tooltip} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] ${toneClass}`}>
+    <span title={tooltip} className={`ag-tag gap-1.5 ${toneClass}`}>
       {icon}{text}
     </span>
   );

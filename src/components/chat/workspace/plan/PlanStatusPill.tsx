@@ -1,31 +1,29 @@
+// A plan or step status as one of the six semantic tones (Intelligence Chat UI-2): a dot and a word,
+// no tinted pill. Blocked is ATTENTION like approval, not NEGATIVE like failure — a blocked run is
+// waiting on something nameable, not broken. Only work that is actually running pulses.
+import '@/components/intelligence/intelligence.css';
+import { Status, type Tone } from '@/components/intelligence/primitives';
+
 interface Props { status: string; }
 
-const STATUS_TONE: Record<string, string> = {
-  planning: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
-  running: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
-  executing: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
-  awaiting_approval: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
-  complete: 'bg-white/[0.04] text-emerald-300 border-white/10',
-  partial: 'bg-white/[0.04] text-emerald-300 border-white/10',
-  failed: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
-  // AMBER LIKE APPROVAL, NOT RED LIKE FAILURE. A blocked run is waiting on
-  // something nameable, not broken.
-  blocked: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
-  stale: 'bg-zinc-500/10 text-zinc-300 border-zinc-500/25',
+const STATUS_TONE: Record<string, Tone> = {
+  planning: 'neutral',
+  running: 'info',
+  executing: 'info',
+  awaiting_approval: 'attention',
+  complete: 'positive',
+  partial: 'positive',
+  failed: 'negative',
+  blocked: 'attention',
+  stale: 'muted',
 };
+const LABEL: Record<string, string> = { awaiting_approval: 'Needs approval', complete: 'Complete', partial: 'Partly complete' };
 
 export default function PlanStatusPill({ status }: Props) {
-  const tone = STATUS_TONE[status] ?? STATUS_TONE.planning;
-  const live = status === 'running' || status === 'executing' || status === 'planning';
+  const tone = STATUS_TONE[status] ?? 'neutral';
+  const live = status === 'running' || status === 'executing';
+  const label = LABEL[status] ?? status.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
   return (
-    <span className={`inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded border capitalize ${tone}`}>
-      {live && (
-        <span className="relative flex h-1.5 w-1.5">
-          <span className="absolute inline-flex h-full w-full rounded-full bg-current opacity-50 animate-ping" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
-        </span>
-      )}
-      {status.replace(/_/g, ' ')}
-    </span>
+    <Status tone={tone} className={live ? 'ix-status--live' : undefined}>{label}</Status>
   );
 }

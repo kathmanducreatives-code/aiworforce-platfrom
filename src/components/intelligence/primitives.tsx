@@ -23,7 +23,7 @@ export const day = (iso: string | null) => {
 const AGENT_SLUG: Record<Exclude<AgentId, 'brain'>, string> = { orion: 'orion', atlas: 'atlas', lisa: 'lisa', lyra: 'lyra' };
 
 export function agentName(a: AgentId) {
-  return a === 'brain' ? 'Agentory' : resolveAgent(AGENT_SLUG[a]).name;
+  return a === 'brain' ? 'Agentory' : resolveAgent(AGENT_SLUG[a] ?? a).name;
 }
 export function agentRole(a: AgentId) {
   if (a === 'brain') return 'Chat Brain';
@@ -40,7 +40,7 @@ export function AgentMark({ agent, size = 'sm' }: { agent: AgentId; size?: 'xs' 
       </span>
     );
   }
-  return <AgentAvatar slug={AGENT_SLUG[agent]} size={size} ring={false} />;
+  return <AgentAvatar slug={AGENT_SLUG[agent] ?? agent} size={size} ring={false} />;
 }
 
 export function MessageHeader({ agent, ts }: { agent: AgentId; ts?: string }) {

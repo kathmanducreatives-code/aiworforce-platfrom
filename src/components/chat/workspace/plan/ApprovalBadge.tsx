@@ -1,38 +1,18 @@
+import '@/components/intelligence/intelligence.css';
 import type { DBApproval } from '@/lib/orchestration';
-import { CheckCircle2, ShieldAlert, XCircle } from 'lucide-react';
+import { Status } from '@/components/intelligence/primitives';
 
+/** Where an approval stands, as a semantic status (UI-2). "Review" opens the existing approval flow. */
 export default function ApprovalBadge({ approval, onReview }: { approval?: DBApproval | null; onReview?: () => void }) {
-  if (!approval) {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] bg-amber-500/10 text-amber-300 border-amber-500/20">
-        <ShieldAlert className="h-3 w-3" /> Approval required
-      </span>
-    );
-  }
-  if (approval.status === 'approved') {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] bg-white/[0.04] text-[var(--ag-fg)] border-white/10">
-        <CheckCircle2 className="h-3 w-3" /> Approved
-      </span>
-    );
-  }
-  if (approval.status === 'rejected') {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] bg-rose-500/10 text-rose-300 border-rose-500/20">
-        <XCircle className="h-3 w-3" /> Rejected
-      </span>
-    );
-  }
+  if (!approval) return <Status tone="attention">Approval required</Status>;
+  if (approval.status === 'approved') return <Status tone="positive">Approved</Status>;
+  if (approval.status === 'rejected') return <Status tone="negative">Rejected</Status>;
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] bg-amber-500/10 text-amber-300 border-amber-500/20">
-      <ShieldAlert className="h-3 w-3" />
-      Pending approval
+    <span className="inline-flex items-center gap-2">
+      <Status tone="attention">Pending approval</Status>
       {onReview && (
-        <button
-          type="button"
-          onClick={onReview}
-          className="ml-1 underline underline-offset-2 hover:text-amber-200"
-        >
+        <button type="button" onClick={onReview}
+          className="text-[12.5px] text-[var(--ag-fg)] underline decoration-[var(--ag-fg-4)] underline-offset-2 hover:decoration-current">
           Review
         </button>
       )}

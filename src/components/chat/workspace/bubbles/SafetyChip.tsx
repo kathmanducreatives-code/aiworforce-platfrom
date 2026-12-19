@@ -14,8 +14,8 @@ export default function SafetyChip({ label = 'Draft only · Nothing sent', class
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium',
-        'border border-white/10 bg-white/[0.04] text-emerald-300',
+        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium',
+        'border border-white/10 bg-white/[0.04] text-tone-pos',
         className,
       )}
     >

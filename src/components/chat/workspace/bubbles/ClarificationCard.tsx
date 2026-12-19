@@ -64,17 +64,17 @@ function Option({
     >
       <span
         className={`h-7 w-7 rounded-md flex items-center justify-center shrink-0 ${
-          disabled ? 'bg-white/[0.03] text-[var(--ag-fg-4)]' : 'bg-white/[0.04] text-emerald-300'
+          disabled ? 'bg-white/[0.03] text-[var(--ag-fg-4)]' : 'bg-white/[0.04] text-tone-pos'
         }`}
       >
         <Icon className="h-3.5 w-3.5" />
       </span>
       <div className="min-w-0 flex-1">
         <div className={`text-[13px] font-medium ${disabled ? 'text-[var(--ag-fg-3)]' : 'text-[var(--ag-fg)]'}`}>{label}</div>
-        {sub && <div className="text-[11px] text-[var(--ag-fg-3)] truncate mt-0.5">{sub}</div>}
+        {sub && <div className="text-[12px] text-[var(--ag-fg-3)] truncate mt-0.5">{sub}</div>}
       </div>
       {!disabled && (
-        <ArrowRight className="h-3.5 w-3.5 text-[var(--ag-fg-4)] group-hover:text-emerald-300 transition-colors shrink-0" />
+        <ArrowRight className="h-3.5 w-3.5 text-[var(--ag-fg-4)] group-hover:text-tone-pos transition-colors shrink-0" />
       )}
     </button>
   );
@@ -100,17 +100,13 @@ export default function ClarificationCard({
   if (!any) return null;
 
   return (
-    <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5">
-      <div className="flex items-center gap-2 mb-2">
-        <span className="h-6 w-6 rounded-md bg-white/[0.04] border border-white/10 flex items-center justify-center">
-          <HelpCircle className="h-3.5 w-3.5 text-emerald-300" />
-        </span>
-        <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] font-semibold">
-          Orion needs one decision
-        </div>
+    <div className="ag-card p-4 sm:p-5">
+      <div className="ag-card__eyebrow">
+        <HelpCircle className="h-3.5 w-3.5 text-tone-info" aria-hidden />
+        Orion needs one decision
       </div>
       {question && (
-        <div className="text-[13px] text-[var(--ag-fg-body)] leading-relaxed mb-3">{question}</div>
+        <div className="mt-1.5 mb-3.5 text-[14px] leading-[1.6] text-[var(--ag-fg)]">{question}</div>
       )}
       <div className="space-y-2">
         {peopleAction && (

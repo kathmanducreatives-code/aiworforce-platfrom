@@ -99,12 +99,14 @@ export interface MissionTask {
   depends_on: string[];           // hard: cannot start before these finish
   soft_depends_on: string[];      // uses their output when available, never waits on them
   optional: boolean;
-  status: 'planned' | 'waiting' | 'ready' | 'running' | 'awaiting_approval' | 'blocked' | 'completed' | 'failed' | 'cancelled' | 'skipped';
+  status: 'planned' | 'waiting' | 'ready' | 'running' | 'executing' | 'awaiting_approval' | 'blocked' | 'completed' | 'failed' | 'cancelled' | 'skipped';
   next: string;
   blocker: string | null;
   approval: 'none' | 'required' | 'granted';
   spend: { estimated_usd: number | null; actual_usd: number | null };
   result: string | null;
+  /** Extra server-derived lines (what the step carries, a spend note). Optional. */
+  notes?: string[];
 }
 
 export interface CostLine { label: string; estimated_usd: number | null; cap_usd: number | null; actual_usd: number | null; note?: string }

@@ -97,23 +97,23 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
 
   if (submitted) {
     return (
-      <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
+      <div className="ag-card p-3.5 text-[13.5px] text-[var(--ag-text,#ECEDEF)]">
         Brief sent to Atlas — results will save to the Signal Feed. Nothing will be sent.
       </div>
     );
   }
 
   return (
-    <div className="rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] p-4 sm:p-5 max-w-[640px]">
+    <div className="ag-card p-4 sm:p-5 max-w-[640px]">
       <div className="flex items-center gap-2 mb-1">
         <span className="h-6 w-6 rounded-md bg-white/[0.04] border border-white/10 flex items-center justify-center">
-          <Target className="h-3.5 w-3.5 text-emerald-300" />
+          <Target className="h-3.5 w-3.5 text-tone-pos" />
         </span>
         <div className="text-[13px] font-semibold text-[var(--ag-fg)]">{payload.title}</div>
       </div>
       <p className="text-[12px] text-[var(--ag-fg-3)] leading-relaxed mb-3">{payload.subtitle}</p>
       {payload.brain_missing && (
-        <p className="text-[11px] text-amber-300/80 mb-3">
+        <p className="text-[12px] text-tone-attn/80 mb-3">
           Tip: completing your Company Brain lets Atlas prefill this and rank results to your ICP.
         </p>
       )}
@@ -125,7 +125,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
               <div key={f.key} className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2 sm:col-span-2">
                 <div>
                   <Label className="text-[12px] text-[var(--ag-fg-body)]">{f.label}</Label>
-                  <div className="text-[11px] text-[var(--ag-fg-3)]">
+                  <div className="text-[12px] text-[var(--ag-fg-3)]">
                     {values[f.key] ? 'Also draft outreach (Lyra, approval required — no send)' : 'Just find leads'}
                   </div>
                 </div>
@@ -176,8 +176,8 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
           <Sparkles className="h-3.5 w-3.5" /> Use recommended search
         </Button>
       </div>
-      <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[var(--ag-fg-3)]">
-        <ShieldCheck className="h-3 w-3 text-emerald-400/70" /> {payload.safety_note}
+      <div className="flex items-center gap-1.5 mt-2 text-[12px] text-[var(--ag-fg-3)]">
+        <ShieldCheck className="h-3 w-3 text-tone-pos/70" /> {payload.safety_note}
       </div>
     </div>
   );

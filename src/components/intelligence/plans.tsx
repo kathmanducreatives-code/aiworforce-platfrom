@@ -136,8 +136,9 @@ export function VerificationPlan({ plan }: { plan: VerificationPlanView }) {
 // ─── Component 13 · Workforce Mission ────────────────────────────────────────────────────────────────
 const TASK_STATE: Record<MissionTask['status'], { label: string; tone: Tone }> = {
   planned: { label: 'Planned', tone: 'neutral' }, waiting: { label: 'Waiting', tone: 'neutral' }, ready: { label: 'Ready', tone: 'neutral' },
-  running: { label: 'Running', tone: 'info' }, awaiting_approval: { label: 'Needs approval', tone: 'attention' },
-  blocked: { label: 'Blocked', tone: 'negative' }, completed: { label: 'Completed', tone: 'positive' },
+  running: { label: 'Running', tone: 'info' }, executing: { label: 'Running', tone: 'info' }, awaiting_approval: { label: 'Needs approval', tone: 'attention' },
+  // Attention like approval, not red like failure: a blocked step waits on something nameable.
+  blocked: { label: 'Blocked', tone: 'attention' }, completed: { label: 'Completed', tone: 'positive' },
   failed: { label: 'Failed', tone: 'negative' }, cancelled: { label: 'Cancelled', tone: 'muted' }, skipped: { label: 'Skipped', tone: 'muted' },
 };
 
@@ -162,8 +163,10 @@ export function MissionView({ title, tasks, unknowns }: { title: string; tasks: 
     return out;
   }, [tasks]);
   const num = (id: string) => tasks.findIndex((t) => t.id === id) + 1;
-  const est = tasks.reduce((s, t) => s + (t.spend.estimated_usd ?? 0), 0);
-  const act = tasks.reduce((s, t) => s + (t.spend.actual_usd ?? 0), 0);
+  // A total exists only when at least one step reports a figure; otherwise it is unknown (—), never $0.
+  const total = (xs: (number | null)[]) => (xs.some((x) => x != null) ? xs.reduce<number>((s, x) => s + (x ?? 0), 0) : null);
+  const est = total(tasks.map((t) => t.spend.estimated_usd));
+  const act = total(tasks.map((t) => t.spend.actual_usd));
   const done = tasks.filter((t) => t.status === 'completed').length;
 
   return (
@@ -174,9 +177,9 @@ export function MissionView({ title, tasks, unknowns }: { title: string; tasks: 
             <p className="ix-stage__head">Stage {si + 1}{stage.length > 1 && <span className="ix-foot-meta"> · {stage.length} in parallel</span>}</p>
             <div className="ix-stage__tasks">
               {stage.map((t) => {
-                const st = TASK_STATE[t.status];
+                const st = TASK_STATE[t.status] ?? { label: String(t.status).replace(/_/g, ' '), tone: 'muted' as Tone };
                 return (
-                  <article key={t.id} className={cn('ix-task', t.optional && 'ix-task--optional')} data-state={t.status} aria-label={`Step ${num(t.id)}: ${t.title}`}>
+                  <article key={t.id} className={cn('ix-task', t.optional && 'ix-task--optional')} data-state={t.status} data-testid={`mission-task-${t.id}`} aria-label={`Step ${num(t.id)}: ${t.title}`}>
                     <header className="ix-task__head">
                       <span className="ix-task__n ix-mono">{num(t.id)}</span>
                       <AgentMark agent={t.agent} size="xs" />
@@ -186,6 +189,7 @@ export function MissionView({ title, tasks, unknowns }: { title: string; tasks: 
                     </header>
                     <p className="ix-task__title">{t.title}</p>
                     <p className="ix-task__next">{t.result ?? t.next}</p>
+                    {t.notes?.map((n) => <p key={n} className="ix-task__note">{n}</p>)}
                     <p className="ix-task__deps">
                       {t.depends_on.length > 0 && <span>After {t.depends_on.map(num).map((n) => `step ${n}`).join(', ')}</span>}
                       {t.soft_depends_on.length > 0 && <span className="ix-task__soft">Uses step {t.soft_depends_on.map(num).join(', ')} when available</span>}
