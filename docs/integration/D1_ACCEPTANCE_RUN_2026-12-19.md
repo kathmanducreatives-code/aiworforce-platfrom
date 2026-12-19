@@ -152,3 +152,6 @@ verification never touch the ceiling; each has its own hard cap (below).
   Rollback: `--ref 5bf1a5fb`.
 - **Cost impact:** a reading that is no longer refused is billed. The bound is unchanged:
   `max_model_usd` $0.03 per run, which the run meters before each call.
+- **A2e applied 2026-12-19 07:13:24 UTC:** lisa-monitor v28 runs `2956c4ab` (deploy-status CURRENT).
+  An unauthenticated request gets 401; a request with the publishable key gets the function's own 400,
+  so it boots. No secret was changed. Rollback: `--ref 5bf1a5fb`.
