@@ -1,3 +1,4 @@
+import { estimateLine, type EstimateView } from './missionEstimate';
 // A multi-agent mission in chat (pilot-chat `metadata.workforce_mission`, workforce/mission.ts).
 // Shows what was understood, each agent's task, its dependencies, status, approval, blocker, spend
 // and the evidence it carries. Every figure is the server's derivation from each agent's own records.
@@ -20,7 +21,7 @@ interface Task {
   handoff: { signal_ids: string[]; account_ids: string[]; lead_ids: string[]; approval: string;
     authority: Array<{ ref: string; level: string }>; provider_requirements: Array<{ provider: string; status: string }> };
 }
-export interface WorkforceMissionView {
+export interface WorkforceMissionView extends EstimateView {
   mission_id: string; status: string; utterance: string; tasks: Task[]; unknowns: string[]; result: string | null;
   understood: Array<{ id: string; objective: string; entity: string; events: string[] }>;
 }
@@ -85,7 +86,7 @@ export default function WorkforceMissionCard({ mission, onResume }: { mission: W
         </p>
         <Status tone={state.tone}>{state.label}</Status>
       </div>
-      <MissionView title="Steps" tasks={toMissionTasks(mission)} unknowns={mission.unknowns} />
+      <MissionView estimateLabel={mission.estimate ? estimateLine(mission, 0) : undefined} title="Steps" tasks={toMissionTasks(mission)} unknowns={mission.unknowns} />
       <p className="mt-3 text-[12.5px] text-[var(--ag-fg-3)]">Each paid step waits for its own approval; nothing is published.</p>
       {mission.result && <p className="mt-2 text-[14px] leading-[1.6] text-[var(--ag-fg)]">{mission.result}</p>}
       {onResume && mission.status !== 'completed' && mission.status !== 'cancelled' && (

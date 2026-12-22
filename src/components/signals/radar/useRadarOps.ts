@@ -19,6 +19,7 @@ export const RUN_ERRORS: Record<string, string> = {
   plan_not_approved: 'Approve the plan first. Nothing ran.',
   plan_not_collectable: 'LISA cannot collect these categories yet. Nothing ran.',
   lisa_role_forbidden: 'Only an owner, admin or editor can run a plan.',
+  plan_instructions_invalid: 'This plan lacks valid instructions. Nothing ran. Ask LISA for a new draft.',
   plan_target_invalid: 'This plan targets something your Company Brain excludes (or no identifiable company). Nothing ran. Reject it and ask LISA again.',
   lisa_emergency_stop: 'The emergency stop is on. Nothing ran and nothing was charged.',
   cost_cap: 'This run would exceed the per-run cost cap (or a provider price is unknown). Nothing ran and nothing was charged.',

@@ -225,6 +225,12 @@ export interface PlanRequest {
    * run with different limits is refused (409 plan_changed) rather than run against them.
    */
   budget?: BudgetInput;
+  /**
+   * SIGNAL HAND-OFF (D1): the canonical `signal_events` id this plan qualifies one company for. The
+   * server rebuilds the hand-off from its own row (never from the client) and refuses unverified,
+   * excluded, mismatched, foreign-workspace or fixture-only signals before anything is planned.
+   */
+  signalId?: string | null;
 }
 
 export type ProvenanceGroup = 'request' | 'brain_default' | 'brain_memory' | 'gpt_inferred' | 'system';
@@ -304,6 +310,7 @@ function baseBody(r: PlanRequest) {
     ...(r.acceptLikely === true ? { accept_likely: true } : {}),
     ...(r.mode === 'flexible' ? { discovery_mode: 'flexible' } : {}),
     ...budgetBody(r.budget),
+    ...(r.signalId ? { signal_id: r.signalId } : {}),
   };
 }
 

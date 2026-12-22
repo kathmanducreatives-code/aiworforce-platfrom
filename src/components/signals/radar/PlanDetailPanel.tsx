@@ -1,3 +1,4 @@
+import { brainTestContracts } from '@/lib/brainTestContracts';
 // A monitoring plan in full. What matters before approving — estimated cost, limits, exclusions and
 // scope restrictions — comes first and is never hidden. The controls and their conditions are the
 // same as before: Approve / Reject a draft; Run once for an approved or active plan; Activate,
@@ -6,7 +7,7 @@
 
 import { CalendarClock, CheckCircle2, CircleSlash, Pause, Play, RotateCcw, XCircle } from 'lucide-react';
 import type { MonitoringPlanRow, PlanDecision } from '@/hooks/useMonitoringPlans';
-import { categoryLabel } from '@/lib/monitoringPlanView';
+import { categoryLabel, instructionBlock, planInstructionLines } from '@/lib/monitoringPlanView';
 import { planScheduleLine, providerLine, type ProviderStatus } from '@/lib/lisaRealView';
 import { planTargetProblem, uniqueTerms } from '../../../../supabase/functions/_shared/monitorTargetGuard';
 import { fmtDate, fmtDateTime, frequencyText, planIsFixture, planScope, planStatus, planUsage, toneClass, usd } from './radarView';
@@ -25,12 +26,14 @@ const list = (xs: string[]) => (xs.length ? xs.join(', ') : '—');
 export default function PlanDetailPanel({ plan: p, status, agentName, busy, onDecide, onRunOnce }: Props) {
   const u = planUsage(p);
   const fixture = planIsFixture(p);
-  const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> });
+  const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> }) ?? instructionBlock(p, brainTestContracts);
   const recurring = p.frequency !== 'once';
   const excluded = uniqueTerms(((p.constraints?.respects_exclusions as string[] | undefined) ?? []));
   const evidence = (p.constraints?.evidence_requirements as string[] | undefined) ?? [];
   const execution = p.constraints?.execution as string | undefined;
-  const scope = (p as unknown as { scope?: { window_days?: number | null; facility_types?: string[] | null } }).scope;
+  const instructions = planInstructionLines(p, true);
+  const scope = (p.target?.scope ?? (p as { scope?: unknown }).scope) as
+    { window_days?: number | null; facility_types?: string[] | null; excluded_facility_types?: string[] } | undefined;
   const target = planScope(p);
   const st = planStatus(p.status);
   const schedule = planScheduleLine(p, status ? !!status.schedule_enabled : null);
@@ -53,7 +56,7 @@ export default function PlanDetailPanel({ plan: p, status, agentName, busy, onDe
       <div className="rd-panel__body">
         {problem && (
           <div className="rd-notice rd-notice--attn mt-4" role="alert" data-testid="plan-problem">
-            <span>{problem.detail} This plan cannot be approved or run — reject it and ask {agentName} again.</span>
+            <span>{problem.detail} This plan cannot be approved or run. {p.status === 'draft' ? 'Reject it' : 'Cancel it'} and ask {agentName} again.</span>
           </div>
         )}
 
@@ -65,10 +68,11 @@ export default function PlanDetailPanel({ plan: p, status, agentName, busy, onDe
             <div><dt>Source reads</dt><dd>{u.max_source_reads_per_scan != null ? `${u.max_source_reads_per_scan} pages per scan` : '—'}</dd></div>
             <div><dt>Provider / model spend cap</dt><dd>{u.max_provider_usd_per_scan != null ? usd(u.max_provider_usd_per_scan) : '—'} / {u.max_model_usd_per_scan != null ? usd(u.max_model_usd_per_scan) : '—'} per scan</dd></div>
             <div><dt>Excludes</dt><dd>{list(excluded)}</dd></div>
-            <div><dt>Facility restrictions</dt><dd>{scope?.facility_types?.length ? scope.facility_types.join(', ') : 'None'}</dd></div>
+            <div><dt>Facility restrictions</dt><dd>{scope?.facility_types?.length ? scope.facility_types.join(', ') : scope?.excluded_facility_types?.length ? 'See exclusions below' : 'None'}</dd></div>
             {scope?.window_days != null && <div><dt>Event window</dt><dd>Last {scope.window_days} days</dd></div>}
             <div><dt>Evidence required</dt><dd>{list(evidence.map((e) => e.replace(/_/g, ' ')))}</dd></div>
           </dl>
+          {instructions.length > 0 && <ul data-testid="plan-instructions">{instructions.map((line, i) => <li key={i}>{line}</li>)}</ul>}
         </section>
 
         <section className="rd-psec" aria-label="Scope">

@@ -1,3 +1,4 @@
+import { brainTestContracts } from '@/lib/brainTestContracts';
 // Monitoring: plans grouped by their stored status, one compact row each; selecting a row opens its
 // full detail (PlanDetailPanel), where every approval and run control lives. Drafts are reviewed
 // there — exclusions, limits and estimated cost are on screen before Approve. Nothing is merged,
@@ -5,7 +6,7 @@
 
 import { ChevronRight, PlugZap } from 'lucide-react';
 import type { MonitoringPlanRow } from '@/hooks/useMonitoringPlans';
-import { categoryLabel } from '@/lib/monitoringPlanView';
+import { categoryLabel, instructionBlock } from '@/lib/monitoringPlanView';
 import { providerLine, type ProviderStatus } from '@/lib/lisaRealView';
 import { planTargetProblem } from '../../../../supabase/functions/_shared/monitorTargetGuard';
 import { PLAN_GROUPS, fmtDate, fmtDateTime, frequencyText, planCostText, planStatus, sameTitleCounts, toneClass } from './radarView';
@@ -62,7 +63,7 @@ export default function MonitoringView({ plans, available, status, agentName, se
                 </tr></thead>
                 <tbody>
                   {rows.map((p) => {
-                    const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> });
+                    const problem = planTargetProblem(p as unknown as { kind: string; target: Record<string, unknown>; constraints: Record<string, unknown> }) ?? instructionBlock(p, brainTestContracts);
                     const st = planStatus(p.status);
                     return (
                       <tr key={p.id} data-clickable="true" data-selected={selectedId === p.id || undefined} data-plan-status={p.status} data-plan-problem={problem?.code ?? undefined}
