@@ -232,15 +232,6 @@ function OverviewPanel({ brain, health, saved, onEdit, onSaveFields, onOpenTab, 
   const sentences = useMemo(() => buildIcpSentences(brain, clientName), [brain, clientName]);
   const sources = useMemo(() => brainSources(brain), [brain]);
   const notes = uniq(brain.evidence.confidence_notes);
-  const t = brain.target_customer;
-  const tiles: Record<string, string[]> = {
-    targeting: uniq([...t.industries, ...t.business_models, ...t.geography]),
-    buyers: uniq(brain.buyer_personas),
-    signals: uniq([...brain.triggers, ...brain.jobs_to_watch]),
-    disqualifiers: uniq([...brain.qualification_rules.required_evidence, ...brain.qualification_rules.reject_if, ...t.disqualifiers.industries]),
-    messaging: uniq([...brain.content_angles, ...brain.brand_voice.tags]),
-  };
-
   return (
     <div className="brain-overview-layout">
       <section className={cn('brain-card brain-icp', saved === 'targeting' && 'is-saved')} aria-labelledby="brain-icp-title">
@@ -289,68 +280,53 @@ function OverviewPanel({ brain, health, saved, onEdit, onSaveFields, onOpenTab, 
         )}
       </section>
 
-      <div className="brain-tiles" role="list" aria-label="Brain modules">
-        {FLOW_SECTIONS.map((s) => {
-          const values = tiles[s.drawerKey] ?? [];
-          const state = health[s.drawerKey];
-          return (
-            <button type="button" role="listitem" key={s.drawerKey} onClick={() => onOpenTab(SECTION_TAB[s.drawerKey])}
-              className={cn('brain-card brain-tile', saved === s.drawerKey && 'is-saved')} aria-label={`Open ${s.title}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="brain-tile-num">{s.number}</span>
-                <HealthBadge state={state} />
-              </div>
-              <h4 className="brain-tile-title">{s.title}</h4>
-              <p className="brain-tile-question">{s.question}</p>
-              <div className="brain-tile-values">
-                {values.length
-                  ? values.slice(0, 3).map((v) => <span key={v} className="brain-chip is-static" title={v}><span className="truncate">{v}</span></span>)
-                  : <span className="brain-field-empty">Nothing here yet</span>}
-                {values.length > 3 && <span className="brain-more">+{values.length - 3}</span>}
-              </div>
-              <span className="brain-tile-open">Open<ArrowRight size={12} aria-hidden /></span>
+      <div className="brain-card brain-directory">
+        <nav className="brain-tiles" aria-label="Brain modules">
+          {FLOW_SECTIONS.map((s) => (
+            <button type="button" key={s.drawerKey} onClick={() => onOpenTab(SECTION_TAB[s.drawerKey])}
+              className={cn('brain-tile', saved === s.drawerKey && 'is-saved')} title={s.question}>
+              <span className="brain-tile-title">{s.title}</span>
+              <HealthBadge state={health[s.drawerKey]} />
+              <ArrowUpRight size={14} aria-hidden />
             </button>
-          );
-        })}
-      </div>
-
-      <CompanyContextCard brain={brain} saved={saved} onSaveFields={onSaveFields} />
-
-      <section className="brain-card brain-sources" aria-labelledby="brain-sources-title">
-        <div className="brain-card-head">
-          <div>
-            <p className="brain-kicker">Where this came from</p>
-            <h3 id="brain-sources-title" className="brain-card-title">
-              {sources.length ? `Built from ${sources.length} source${sources.length === 1 ? '' : 's'}` : 'No sources recorded'}
-            </h3>
-          </div>
-          <span className="brain-status">{CONFIDENCE_LABEL[brain.brain_confidence]}</span>
-        </div>
-        <div className="brain-sources-grid">
-          <div>
-            {sources.length === 0
-              ? <p className="brain-field-empty">No sources were recorded when this brain was set up.</p>
-              : (
-                <ul className="brain-source-list">
-                  {sources.map((s) => (
-                    <li key={s.label}>
-                      {s.kind === 'linkedin' ? <Linkedin size={13} aria-hidden /> : <Globe size={13} aria-hidden />}
-                      {s.href
-                        ? <a href={s.href} target="_blank" rel="noopener noreferrer" className="brain-source-link">{s.label}</a>
-                        : <span className="truncate">{s.label}</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-          </div>
-          {notes.length > 0 && (
+          ))}
+        </nav>
+        <CompanyContextCard brain={brain} saved={saved} onSaveFields={onSaveFields} />
+        <details className="brain-fold">
+          <summary>
+            <Globe size={15} aria-hidden />
+            <span>Sources</span>
+            <span className="brain-fold-meta">{sources.length
+              ? `${sources.length} recorded · ${CONFIDENCE_LABEL[brain.brain_confidence]}`
+              : 'None recorded'}</span>
+            <ChevronDown size={15} aria-hidden />
+          </summary>
+          <div className="brain-sources-grid">
             <div>
-              <p className="brain-field-label">What we noticed</p>
-              <ul className="brain-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              {sources.length === 0
+                ? <p className="brain-field-empty">No sources were recorded when this brain was set up.</p>
+                : (
+                  <ul className="brain-source-list">
+                    {sources.map((s) => (
+                      <li key={s.label}>
+                        {s.kind === 'linkedin' ? <Linkedin size={13} aria-hidden /> : <Globe size={13} aria-hidden />}
+                        {s.href
+                          ? <a href={s.href} target="_blank" rel="noopener noreferrer" className="brain-source-link">{s.label}</a>
+                          : <span className="truncate">{s.label}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
             </div>
-          )}
-        </div>
-      </section>
+            {notes.length > 0 && (
+              <div>
+                <p className="brain-field-label">What we noticed</p>
+                <ul className="brain-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              </div>
+            )}
+          </div>
+        </details>
+      </div>
     </div>
   );
 }
