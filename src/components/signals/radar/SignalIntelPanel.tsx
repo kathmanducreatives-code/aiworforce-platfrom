@@ -1,6 +1,10 @@
+import { brainTestContracts } from '@/lib/brainTestContracts';
+import { atlasHandoffOffer } from '@/lib/signalAtlasHandoff';
+import { strategyDiscoveryUiEnabled } from '@/lib/strategyDiscovery';
+import { StrategyDiscoveryPanel } from '@/components/discovery/StrategyDiscoveryPanel';
 // Signal intelligence: everything the stored row says about one signal, with evidence kept apart
 // from interpretation. Same reader and fields as the previous card's Details; no new data. Suggested
-// next steps are suggestions — each needs approval and nothing runs from here.
+// next steps are suggestions — each needs approval and are separate from D1 qualification.
 
 import { useState } from 'react';
 import { ArrowUpRight, BookmarkCheck, Check, EyeOff, FlaskConical } from 'lucide-react';
@@ -27,6 +31,9 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview }: Pro
   const canonical = v.store === 'signal_events';
   const qualGaps = canonical ? qualificationGaps(signal) : [];
   const prospect = canonical ? prospectView(signal) : null;
+  const [selected, setSelected] = useState<string | null>(null);
+  const offer = brainTestContracts && strategyDiscoveryUiEnabled()
+    ? atlasHandoffOffer({ ...v, prospectTone: prospect?.tone ?? null }) : null;
   const timing = canonical ? timingView(signal) : null;
   const tone = toneClass(VERIFICATION_TONE[v.verification.tone as keyof typeof VERIFICATION_TONE] ?? 'muted');
   const raw = (signal.raw ?? {}) as { lisa?: { evidence?: Array<{ excerpt?: string; domain?: string; source_type?: string; url?: string }> } };
@@ -121,10 +128,19 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview }: Pro
               ))}
             </ul>
           ) : <p>{v.verification.tone === 'verified' ? 'No next step suggested for this signal.' : 'Nothing is suggested until the signal is verified.'}</p>}
-          <p className="mt-2 text-[12.5px] text-[var(--ag-fg-3)]">Each needs your approval in Workforce Chat; nothing runs from this page.</p>
+          <p className="mt-2 text-[12.5px] text-[var(--ag-fg-3)]">These suggestions require approval in Workforce Chat.</p>
           {v.actionsHeld.length > 0 && <p className="mt-2 text-[12.5px] text-[var(--ag-fg-3)]">Held: {v.actionsHeld.join('; ')}.</p>}
           <p className="mt-3 text-[12px] text-[var(--ag-fg-4,#5b616b)]">Stored in: {canonical ? 'canonical signal store' : 'legacy radar table'}</p>
         </section>
+        {offer && <section className="rd-psec">
+          <button type="button" className="ag-btn ag-btn-secondary" aria-expanded={selected === v.id}
+            onClick={() => setSelected(selected === v.id ? null : v.id)}>
+            {selected === v.id ? 'Hide ATLAS plan' : 'Qualify with ATLAS'}
+          </button>
+          <p>One company. Planning may use credits. Provider research requires separate approval.</p>
+          {selected === v.id && <StrategyDiscoveryPanel key={offer.signalId} messageId={offer.messageId}
+            query={offer.query} requestedCount={1} signalId={offer.signalId} />}
+        </section>}
       </div>
 
       {onReview && (

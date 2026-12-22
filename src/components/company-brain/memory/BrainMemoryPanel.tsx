@@ -81,12 +81,12 @@ export function BrainMemoryPanel({ workspaceId, canEdit }: Props) {
 
   const reviewCount = sections.pendingProposals.length + sections.needsReview.length;
   return (
-    <section id="brain-memory" aria-labelledby="brain-memory-title" className="mt-8 scroll-mt-6">
+    <section id="brain-memory" aria-labelledby="brain-memory-title" className="brain-card mt-4 scroll-mt-6">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="brain-memory-title" className="text-lg font-semibold">What Agentory knows</h2>
-          <p className="text-sm text-muted-foreground">
-            What your team decided, prefers and confirmed. Agents use {sections.servedCount} confirmed item{sections.servedCount === 1 ? '' : 's'}; anything an agent suggests waits for a person to approve it.
+          <h2 id="brain-memory-title" className="text-[15px] font-semibold">What Agentory knows</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Agents use {sections.servedCount} confirmed item{sections.servedCount === 1 ? '' : 's'}. Suggestions require your team’s approval.
           </p>
         </div>
         {canEdit ? <TeachAgentoryButton workspaceId={workspaceId} onDone={refresh} /> : (
@@ -94,7 +94,7 @@ export function BrainMemoryPanel({ workspaceId, canEdit }: Props) {
         )}
       </div>
       <Tabs defaultValue={reviewCount ? 'review' : 'preferences'}>
-        <TabsList className="flex flex-wrap h-auto">
+        <TabsList className="flex h-auto w-fit max-w-full flex-wrap justify-start gap-1">
           <TabsTrigger value="review">Needs review{reviewCount ? ` (${reviewCount})` : ''}</TabsTrigger>
           <TabsTrigger value="preferences">Preferences ({sections.preferences.length})</TabsTrigger>
           <TabsTrigger value="decisions">Decisions ({sections.decisions.length})</TabsTrigger>
@@ -175,7 +175,7 @@ function ItemCard({ card, workspaceId, canEdit, onDone }: { card: MemoryCard; wo
   });
   const busy = life.isPending || save.isPending;
   return (
-    <article className="rounded-xl border border-border p-3" aria-label={card.title}>
+    <article className="brain-memory-item" aria-label={card.title}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{card.title}</div>
@@ -242,7 +242,7 @@ function ProposalCard({ p, workspaceId, canEdit, onDone, contradicts }: {
     },
   });
   return (
-    <article className="rounded-xl border border-primary/30 bg-primary/5 p-3" aria-label={`Suggestion: ${s.title}`}>
+    <article className="brain-memory-item" aria-label={`Suggestion: ${s.title}`}>
       <div className="flex items-start gap-2">
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 flex-1">
