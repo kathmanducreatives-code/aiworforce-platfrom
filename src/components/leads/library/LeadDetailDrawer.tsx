@@ -240,7 +240,7 @@ export function LeadDetailDrawer({
                 </Button>
               </div>
               {lead.opener.generatedAt && (
-                <div className="text-[10px] text-muted-foreground mt-1">Generated {formatDistanceToNowStrict(new Date(lead.opener.generatedAt))} ago</div>
+                <div className="text-[length:var(--ag-type-meta)] text-muted-foreground mt-1">Generated {formatDistanceToNowStrict(new Date(lead.opener.generatedAt))} ago</div>
               )}
             </>
           ) : (
@@ -429,7 +429,7 @@ function ManualRow({
   return (
     <div className="rounded border border-white/[0.06] bg-white/[0.02] p-2">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</span>
+        <span className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-muted-foreground">{label}</span>
         <Chip tone="muted">{current}</Chip>
       </div>
       <div className="flex flex-wrap gap-1">
@@ -437,14 +437,14 @@ function ManualRow({
           <button
             key={v}
             onClick={() => onPick(v)}
-            className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[11px] text-[var(--ag-fg-body)] hover:bg-white/[0.07] hover:border-white/20 hover:text-[var(--ag-fg)]"
+            className="rounded border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[length:var(--ag-type-meta)] text-[var(--ag-fg-body)] hover:bg-white/[0.07] hover:border-white/20 hover:text-[var(--ag-fg)]"
           >
             {l}
           </button>
         ))}
         {blockedOptions.map((v) => (
           <span key={v} title="Requires connected integration"
-                className="rounded border border-dashed border-white/[0.08] px-2 py-0.5 text-[11px] text-muted-foreground opacity-60">
+                className="rounded border border-dashed border-white/[0.08] px-2 py-0.5 text-[length:var(--ag-type-meta)] text-muted-foreground opacity-60">
             {v} · integration-only
           </span>
         ))}

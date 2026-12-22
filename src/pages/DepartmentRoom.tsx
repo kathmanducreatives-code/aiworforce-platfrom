@@ -241,14 +241,14 @@ export default function DepartmentRoom() {
               return (
                 <div key={col.id} className="flex flex-col">
                   <div className="flex items-center justify-between mb-2 px-1">
-                    <span className="text-[11px] uppercase tracking-widest font-semibold text-muted-foreground">
+                    <span className="text-[length:var(--ag-type-meta)] uppercase tracking-widest font-semibold text-muted-foreground">
                       {label}
                     </span>
-                    <span className="text-[10px] text-[var(--ag-fg-3)] tabular-nums">{cards.length}</span>
+                    <span className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] tabular-nums">{cards.length}</span>
                   </div>
                   <div className="space-y-2 min-h-[60px]">
                     {cards.length === 0 && (
-                      <div className="rounded-xl border border-dashed border-border/40 px-3 py-6 text-center text-[11px] text-[var(--ag-fg-3)]">
+                      <div className="rounded-xl border border-dashed border-border/40 px-3 py-6 text-center text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">
                         Empty
                       </div>
                     )}
@@ -277,7 +277,7 @@ export default function DepartmentRoom() {
                             })}
                           </div>
                           {card.totalSteps > 0 && (
-                            <span className="text-[10px] text-muted-foreground tabular-nums">
+                            <span className="text-[length:var(--ag-type-meta)] text-muted-foreground tabular-nums">
                               Step {Math.min(card.doneSteps + (card.status === 'complete' ? 0 : 1), card.totalSteps)} of {card.totalSteps}
                             </span>
                           )}
@@ -295,7 +295,7 @@ export default function DepartmentRoom() {
           <div className="px-4 py-3 border-b border-border/50 flex items-center gap-2">
             <span className={cn('h-1.5 w-1.5 rounded-full', deptDot[department], 'animate-pulse')} />
             <span className="text-xs font-semibold text-foreground">#{theme.label.toLowerCase()}-room</span>
-            <span className="text-[10px] text-muted-foreground ml-auto">{deptEvents.length} messages</span>
+            <span className="text-[length:var(--ag-type-meta)] text-muted-foreground ml-auto">{deptEvents.length} messages</span>
           </div>
 
           <div className="flex-1 overflow-auto p-4 space-y-3">
@@ -317,13 +317,13 @@ export default function DepartmentRoom() {
                     className="flex items-center gap-2 py-1 px-2 rounded-lg"
                     style={{ background: `linear-gradient(90deg, ${theme.hex}10, transparent)` }}
                   >
-                    <span className="text-[10px] uppercase tracking-widest font-semibold" style={{ color: theme.hex }}>
+                    <span className="text-[length:var(--ag-type-meta)] uppercase tracking-widest font-semibold" style={{ color: theme.hex }}>
                       Handoff
                     </span>
                     <span className="text-xs text-foreground font-medium">{fromName ?? '—'}</span>
                     <ArrowRight className="h-3 w-3 text-muted-foreground" />
                     <span className="text-xs text-foreground font-medium">{toName ?? '—'}</span>
-                    <span className="text-[10px] text-muted-foreground ml-auto truncate max-w-[140px]">
+                    <span className="text-[length:var(--ag-type-meta)] text-muted-foreground ml-auto truncate max-w-[140px]">
                       {e.title}
                     </span>
                   </div>

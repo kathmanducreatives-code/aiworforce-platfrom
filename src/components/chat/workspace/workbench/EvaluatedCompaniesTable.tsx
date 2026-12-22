@@ -42,7 +42,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
     <tr className="border-t border-white/[0.05] align-top">
       <td className="py-2 pr-3">
         <div className="text-[12px] text-[var(--ag-fg-body)]">{r.company_name}</div>
-        {r.domain && <div className="text-[11px] text-[var(--ag-fg-3)]">{r.domain}</div>}
+        {r.domain && <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">{r.domain}</div>}
       </td>
       <td className="py-2 pr-3 text-[12px] text-[var(--ag-fg-3)]">
         {/* The DECLARED band is the company's size; LinkedIn members are shown
@@ -67,7 +67,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
                 )
                 : r.strongest_signal}
               {r.signal_tier && (
-                <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-white/[0.04] text-[var(--ag-fg)]">
+                <span className="ml-1.5 text-[length:var(--ag-type-meta)] px-1 py-0.5 rounded bg-white/[0.04] text-[var(--ag-fg)]">
                   Tier {r.signal_tier}
                 </span>
               )}
@@ -78,7 +78,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
       <td className="py-2 pr-3">
         {r.triage_relevance
           ? (
-            <div className="text-[11px] text-[var(--ag-fg-3)]">
+            <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">
               <span className={
                 r.triage_relevance === 'relevant' ? 'text-emerald-300/90'
                 : r.triage_relevance === 'uncertain' ? 'text-[var(--ag-fg-3)]'
@@ -89,17 +89,17 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
               {r.triage_signal_strength !== null && ` · ${r.triage_signal_strength}`}
             </div>
           )
-          : <span className="text-[11px] text-[var(--ag-fg-3)]">—</span>}
+          : <span className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">—</span>}
       </td>
       <td className="py-2 pr-3 text-[12px] text-[var(--ag-fg-3)]">{r.prequalification_score || '—'}</td>
       <td className="py-2 pr-3">
-        <div className={`text-[11px] ${r.decided ? 'text-rose-300/90' : 'text-amber-300/90'}`}>
+        <div className={`text-[length:var(--ag-type-meta)] ${r.decided ? 'text-rose-300/90' : 'text-amber-300/90'}`}>
           {LIFECYCLE_LABEL[r.status]}
         </div>
         {/* THE MOST SPECIFIC TRUE SENTENCE AVAILABLE, in order: the evaluator's
             own reasoning, why it was never investigated, why enrichment
             produced nothing, then the generic lifecycle explanation. */}
-        <div className="text-[11px] text-[var(--ag-fg-3)]">
+        <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">
           {r.mission_reasoning
             ?? r.shortlist_exclusion_explanation
             ?? (r.enrichment_state === 'provider_error' || r.enrichment_state === 'deferred'
@@ -114,7 +114,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
             // re-derived.
             <div className="mt-1 space-y-0.5">
               {r.canonical.hard_check_details.map((h) => (
-                <div key={h.criterion_id} className="text-[11px] leading-snug">
+                <div key={h.criterion_id} className="text-[length:var(--ag-type-meta)] leading-snug">
                   <span className={
                     h.result === 'pass' ? 'text-emerald-300/90'
                     : h.result === 'fail' ? 'text-rose-300/90'
@@ -149,14 +149,14 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
                 </div>
               ))}
               {r.canonical.missing_evidence.length > 0 && (
-                <div className="text-[11px] text-[var(--ag-fg-3)]">
+                <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">
                   Missing: {r.canonical.missing_evidence.slice(0, 3).join('; ')}
                 </div>
               )}
             </div>
           )
           : r.mission_failed_requirements.length > 0 && (
-            <div className="text-[11px] text-[var(--ag-fg-3)] mt-0.5">
+            <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] mt-0.5">
               {r.mission_failed_requirements.slice(0, 2).map((f) => (
                 <div key={f}>· {f}</div>
               ))}
@@ -168,7 +168,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
 
   const Head = () => (
     <thead>
-      <tr className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)]">
+      <tr className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-[var(--ag-fg-3)]">
         <th className="pb-1 pr-3 font-normal">Company</th>
         <th className="pb-1 pr-3 font-normal">Company size</th>
         <th className="pb-1 pr-3 font-normal">Strongest signal</th>
@@ -186,10 +186,10 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
     if (sectionRows.length === 0) return null;
     return (
       <details open={open}>
-        <summary className="text-[11px] uppercase tracking-wider text-[var(--ag-fg-3)] cursor-pointer hover:text-[var(--ag-fg-body)] select-none">
+        <summary className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-[var(--ag-fg-3)] cursor-pointer hover:text-[var(--ag-fg-body)] select-none">
           {title} · {sectionRows.length}
         </summary>
-        <div className="text-[11px] text-[var(--ag-fg-3)] mt-1 mb-1">{note}</div>
+        <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] mt-1 mb-1">{note}</div>
         <table className="w-full text-left">
           <Head />
           <tbody>{sectionRows.map((r) => <Row key={r.company_key} r={r} />)}</tbody>
@@ -202,7 +202,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
     <div className="p-3 space-y-3">
       <div className="flex items-start gap-2 rounded-md border border-white/10 bg-white/[0.03] p-2">
         <AlertTriangle className="h-3.5 w-3.5 text-[var(--ag-fg-3)] mt-0.5 shrink-0" />
-        <div className="text-[11px] text-[var(--ag-fg-body)]">
+        <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-body)]">
           Companies this run worked on that did not become leads. None of them count toward
           qualified companies or contact-ready leads, and no outreach or decision-maker search
           can run against them.{' '}
@@ -214,7 +214,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
       {resumable.length > 0 && (
         <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-2">
           <Clock className="h-3.5 w-3.5 text-amber-300 mt-0.5 shrink-0" />
-          <div className="text-[11px] text-[var(--ag-fg-body)]">
+          <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-body)]">
             {resumable.length} {resumable.length === 1 ? 'company' : 'companies'} still
             {' '}<strong>unfinished</strong>. The run stopped before reaching a decision on
             {' '}{resumable.length === 1 ? 'it' : 'them'} — resuming will continue from where it
@@ -251,7 +251,7 @@ export default function EvaluatedCompaniesTable({ rows }: { rows: EvaluationRow[
         open={false}
       />
 
-      <div className="flex items-center gap-3 text-[10px] text-[var(--ag-fg-3)]">
+      <div className="flex items-center gap-3 text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">
         <span className="inline-flex items-center gap-1">
           <MinusCircle className="h-3 w-3" /> {rejected.length} judged
         </span>

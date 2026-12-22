@@ -65,9 +65,9 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
         <div className="mt-4 space-y-4">
           {plan.discovery.request && <p>From the discovery: <span className="text-[var(--ag-fg)]">“{plan.discovery.request}”</span></p>}
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div><dt className="text-[12.5px] text-[var(--ag-fg-3)]">Companies</dt><dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[var(--ag-fg)]">{plan.companies.length}</dd></div>
-            <div><dt className="text-[12.5px] text-[var(--ag-fg-3)]">Evidence reused</dt><dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[var(--ag-fg)]">{plan.reusedEvidence}</dd></div>
-            <div><dt className="text-[12.5px] text-[var(--ag-fg-3)]">Open gaps</dt><dd className="mt-1 text-[13px] text-[var(--ag-fg)]">{Object.entries(plan.gapSummary).filter(([, n]) => n > 0).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(', ') || 'None'}</dd></div>
+            <div><dt className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Companies</dt><dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[var(--ag-fg)]">{plan.companies.length}</dd></div>
+            <div><dt className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Evidence reused</dt><dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[var(--ag-fg)]">{plan.reusedEvidence}</dd></div>
+            <div><dt className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Open gaps</dt><dd className="mt-1 text-[13px] text-[var(--ag-fg)]">{Object.entries(plan.gapSummary).filter(([, n]) => n > 0).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(', ') || 'None'}</dd></div>
           </dl>
           {(plan.criteriaChanges.added.length > 0 || plan.criteriaChanges.removed.length > 0) && (
             <p className="text-tone-attn">Criteria changed since discovery: {[...plan.criteriaChanges.added.map((x) => `+${x}`), ...plan.criteriaChanges.removed.map((x) => `−${x}`)].join(', ')}</p>
@@ -85,11 +85,11 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
           </ul>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="text-[12.5px] text-[var(--ag-fg-3)]">Providers</p>
+              <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Providers</p>
               <p className="mt-0.5">{plan.providers.length ? plan.providers.map((p) => `${p.provider} — ${p.step} (${p.key} key)`).join('; ') : 'None needed'}</p>
             </div>
             <div>
-              <p className="text-[12.5px] text-[var(--ag-fg-3)]">Worst-case estimate · limit</p>
+              <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Worst-case estimate · limit</p>
               <p className="mt-0.5 tabular-nums">Apify {usd(plan.estimate.apifyUsd)} · model {usd(plan.estimate.modelUsd)} — limits {usd(plan.caps.apifyUsd)} / {usd(plan.caps.modelUsd)}</p>
             </div>
           </div>
@@ -127,7 +127,7 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
               </li>
             ))}
           </ul>
-          <p className="text-[12.5px] text-[var(--ag-fg-3)] tabular-nums">Spend — estimated: Apify {usd(run.spend.estimated.apifyUsd)}, model {usd(run.spend.estimated.modelUsd)} · reserved: Apify {usd(run.spend.reserved.apifyUsd)} · actual (Apify receipts): {usd(run.spend.actual.apifyUsd)} · LeadOcean {run.spend.leadoceanRecords} · Firecrawl {run.spend.firecrawlCalls}{run.updated !== null ? ` · ${run.updated} leads updated` : ''}</p>
+          <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)] tabular-nums">Spend — estimated: Apify {usd(run.spend.estimated.apifyUsd)}, model {usd(run.spend.estimated.modelUsd)} · reserved: Apify {usd(run.spend.reserved.apifyUsd)} · actual (Apify receipts): {usd(run.spend.actual.apifyUsd)} · LeadOcean {run.spend.leadoceanRecords} · Firecrawl {run.spend.firecrawlCalls}{run.updated !== null ? ` · ${run.updated} leads updated` : ''}</p>
           <Button size="sm" variant="outline" className="h-8 rounded-lg text-[13px]" onClick={makePlan}>Plan again</Button>
         </div>
       )}

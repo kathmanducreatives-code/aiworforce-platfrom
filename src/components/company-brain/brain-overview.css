@@ -12,7 +12,7 @@
 .brain-eyebrow { font-size: 12.5px; font-weight: 500; letter-spacing: -0.003em; color: var(--ag-fg-3); }
 .brain-title { margin-top: 6px; font-size: 28px; line-height: 1.15; font-weight: 560; letter-spacing: -0.028em; color: rgb(var(--ag-text)); }
 .brain-lede { margin-top: 6px; max-width: 620px; font-size: 13px; line-height: 1.55; color: rgb(var(--ag-text-muted)); }
-.brain-sync { font-size: 11px; color: rgb(var(--ag-text-muted)); }
+.brain-sync { font-size: var(--ag-type-meta); color: rgb(var(--ag-text-muted)); }
 
 /* ── Cards ──────────────────────────────────────────────────────────────── */
 .brain-card {
@@ -29,7 +29,7 @@
 }
 .brain-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .brain-kicker { font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--ag-text-muted)); }
-.brain-card-title { margin-top: 4px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: rgb(var(--ag-text)); }
+.brain-card-title { margin-top: 4px; font-size: var(--ag-type-component); font-weight: 600; letter-spacing: -.01em; color: rgb(var(--ag-text)); }
 .brain-card-desc { margin-top: 4px; max-width: 560px; font-size: 13px; line-height: 1.5; color: rgb(var(--ag-text-muted)); }
 .brain-card-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: rgb(var(--ag-text-muted)); white-space: nowrap; }
 .brain-divider { height: 1px; margin: 18px 0; background: var(--ag-line); }
@@ -127,7 +127,7 @@ a.brain-site:hover { color: rgb(var(--ag-text)); }
 .brain-tiles { display: grid; }
 .brain-tile, .brain-fold summary {
   display: flex; align-items: center; gap: 10px; padding: 13px 18px;
-  color: rgb(var(--ag-text)); text-align: left; cursor: pointer; font-size: 13px; font-weight: 500;
+  color: rgb(var(--ag-text)); text-align: left; cursor: pointer; font-size: var(--ag-type-nav); font-weight: 500;
 }
 .brain-tile { min-width: 0; }
 .brain-tile:first-child { border-top-left-radius: 15px; }

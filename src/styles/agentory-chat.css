@@ -41,8 +41,6 @@
   --ag-ws-text: #f1f2f4;
   --ag-ws-text-2: #b0b5be;
   --ag-ws-text-3: #858b96;
-  --ag-font: 'Geist', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --ag-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .ag-chat {
@@ -86,7 +84,7 @@
 @media (max-width: 639px) { .ag-wide { --ag-wide: 100%; } }
 
 /* Long-form answer typography: 15px / 1.65, calm paragraph rhythm, restrained weight. */
-.ag-prose { font-size: 15px; line-height: 1.65; color: var(--ag-text); overflow-wrap: anywhere; }
+.ag-prose { font-size: var(--ag-type-reading); line-height: var(--ag-leading-reading); color: var(--ag-text); overflow-wrap: anywhere; }
 .ag-prose > * + *, .ag-prose [data-testid='markdown-text'] > * + * { margin-top: 0.75em; }
 .ag-prose p { margin: 0; }
 .ag-prose strong { font-weight: 600; color: var(--ag-text); }
@@ -112,7 +110,7 @@
 }
 .ag-prose hr { border: 0; border-top: 1px solid var(--ag-border); margin: 1.25em 0; }
 .ag-prose .ag-table-wrap { overflow-x: auto; border: 1px solid var(--ag-border); border-radius: 10px; }
-.ag-prose table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.5; }
+.ag-prose table { width: 100%; border-collapse: collapse; font-size: var(--ag-type-table); line-height: 1.5; }
 .ag-prose thead th {
   text-align: left; font-weight: 500; color: var(--ag-text-2); font-size: 12px; letter-spacing: 0.01em;
   background: rgb(255 255 255 / 0.025); padding: 8px 12px; border-bottom: 1px solid var(--ag-border);

@@ -54,10 +54,10 @@
 /* ── type ── */
 .pd h1, .pd h2, .pd h3 { letter-spacing: -0.011em; }
 .pd-title {
-  font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -0.028em; color: var(--pd-text);
+  font-size: var(--ag-type-display); line-height: 1.15; font-weight: 600; letter-spacing: -0.028em; color: var(--pd-text);
 }
 .pd-title__name { color: var(--pd-text); }
-.pd-card-title { font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--ag-glass-text); }
+.pd-card-title { font-size: var(--ag-type-component); line-height: 1.35; font-weight: 600; color: var(--ag-glass-text); }
 .pd-meta { font-size: 12.5px; line-height: 1.45; color: var(--pd-text-3); }
 .pd-body { font-size: 14px; line-height: 1.55; color: var(--ag-glass-text-2); }
 .pd-eyebrow { font-size: 11.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--ag-glass-text-3); }
@@ -124,7 +124,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd-sec { padding-top: 28px; border-top: 1px solid var(--pd-line); }
 .pd-sec + .pd-sec, .pd-helpers + .pd-sec { margin-top: 12px; }
 .pd-sec__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-.pd-sec__title { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.018em; color: var(--pd-text); margin-bottom: 4px; }
+.pd-sec__title { font-size: var(--ag-type-section); line-height: 1.25; font-weight: 600; letter-spacing: -0.018em; color: var(--pd-text); margin-bottom: 4px; }
 /* sub-blocks inside a section: a small label, never another card */
 .pd-sub__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 6px; }
 .pd-sub__title { font-size: 13.5px; font-weight: 500; color: var(--pd-text); }
@@ -480,7 +480,7 @@ button.pd-status__item[data-tone='attention']:hover { color: #f8d48f; }
 .pd-gi__tip[data-align='center'] { left: 50%; transform: translateX(-50%); }
 .pd-gi__tip[data-align='start'] { left: 0; }
 .pd-gi__tip[data-align='end'] { right: 0; }
-.pd-gi__axis { display: flex; justify-content: space-between; margin-top: 7px; font-size: 11px; color: var(--ag-glass-text-3); font-variant-numeric: tabular-nums; }
+.pd-gi__axis { display: flex; justify-content: space-between; margin-top: 7px; font-size: var(--ag-type-meta); color: var(--ag-glass-text-3); font-variant-numeric: tabular-nums; }
 
 /* workflow outcomes — inline */
 .pd-gi__outcomes { display: flex; flex-wrap: wrap; gap: 4px 20px; }

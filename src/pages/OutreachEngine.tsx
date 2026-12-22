@@ -61,7 +61,7 @@ const OutreachEngine = () => {
                     <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                         <Zap className="w-6 h-6 text-primary" />
                         Outreach Engine
-                        <Badge variant="secondary" className="ml-2 text-[10px] bg-primary/10 text-primary">BETA</Badge>
+                        <Badge variant="secondary" className="ml-2 text-[length:var(--ag-type-meta)] bg-primary/10 text-primary">BETA</Badge>
                     </h1>
                     <p className="text-sm text-muted-foreground mt-1">Unified command center for Content and Job-based outbound.</p>
                 </div>
@@ -98,7 +98,7 @@ const OutreachEngine = () => {
                     <TabsTrigger value="queue" className="data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none border-b-2 border-transparent rounded-none px-4 py-2 flex items-center gap-2">
                         Review Queue
                         {queue.length > 0 && (
-                            <Badge variant="destructive" className="h-5 w-5 p-0 flex items-center justify-center rounded-full text-[10px]">
+                            <Badge variant="destructive" className="h-5 w-5 p-0 flex items-center justify-center rounded-full text-[length:var(--ag-type-meta)]">
                                 {queue.length}
                             </Badge>
                         )}
