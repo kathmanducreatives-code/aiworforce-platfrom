@@ -185,7 +185,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
         <motion.div
           initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
-          className="px-4 py-3 border-b border-border bg-emerald-500/5"
+          className="px-4 py-3 border-b border-border bg-white/[0.04]"
         >
           <div className="flex items-start gap-3">
             <AgentPortrait agentId={reply.agent.id} name={reply.agent.name} size={32} decorative interactive={false} />
@@ -210,7 +210,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
                 <button
                   key={cmd}
                   onClick={() => { setQuery(cmd); runCommand(cmd); }}
-                  className="text-[11px] px-2.5 py-1.5 rounded-md bg-muted hover:bg-emerald-500/15 hover:text-emerald-400 border border-border hover:border-emerald-500/30 text-foreground transition-all text-left"
+                  className="text-[11px] px-2.5 py-1.5 rounded-md bg-muted hover:bg-white/[0.07] hover:text-[var(--ag-fg)] border border-border hover:border-white/20 text-foreground transition-all text-left"
                 >
                   {cmd}
                 </button>

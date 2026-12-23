@@ -15,7 +15,7 @@ export default function WorkflowTimeline({ items }: { items: TimelineItem[] }) {
           <span className="eyebrow">Activity</span>
           <span className="text-[12px] text-neutral-400">Today</span>
         </div>
-        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-emerald-400/70 flex items-center gap-1.5">
+        <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[var(--ag-fg-3)] flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
           Live
         </span>

@@ -129,7 +129,7 @@ export function IcpSection({ number, eyebrow, title, question, explanation, heal
             <div className="border-b border-border/20 px-6 py-6 sm:px-7 lg:border-b-0 lg:border-r lg:px-7 lg:py-8">
               <div className="flex items-start gap-4">
                 <span
-                  className="select-none bg-gradient-to-br from-emerald-400/90 via-primary/70 to-emerald-600/40 bg-clip-text text-[42px] font-semibold leading-[0.9] tracking-tight text-transparent lg:text-[48px]"
+                  className="select-none bg-gradient-to-br from-white via-white/90 to-white/60 bg-clip-text text-[42px] font-semibold leading-[0.9] tracking-tight text-transparent lg:text-[48px]"
                   style={{ filter: 'drop-shadow(0 2px 14px hsl(160 84% 52% / 0.25))' }}
                 >
                   {number}

@@ -20,9 +20,9 @@ Deno.test("contrast: in-app text never uses the sub-4.5:1 greys", () => {
     const m = Deno.readTextFileSync(u).match(BAD);
     if (m) offenders.push(`${u.pathname.split("/src/")[1]}: ${m[0]}`);
   }
-  assert(offenders.length === 0, "use text-[var(--ag-fg-3)] (5.2:1) instead:\n" + offenders.join("\n"));
+  assert(offenders.length === 0, "use text-[var(--ag-fg-3)] (5.8:1) instead:\n" + offenders.join("\n"));
   assert(read("src/index.css").includes("color: var(--ag-fg-3); /* was #5a6068"), ".font-label meets AA");
-  assert(read("tailwind.config.ts").includes("'text-tertiary': '#7D8582'"), "text-tertiary = --ag-fg-3");
+  assert(read("tailwind.config.ts").includes("'text-tertiary': '#858B96'"), "text-tertiary = --ag-fg-3");
 });
 
 Deno.test("every dialog and drawer has a title screen readers announce", () => {
@@ -40,7 +40,7 @@ Deno.test("icon-only controls and fields have accessible names", () => {
   const wf = read("src/pages/Workflows.tsx");
   for (const n of ["Search workflows", "Filter by department", "Sort workflows"]) assert(wf.includes(`aria-label="${n}"`), n);
   assert(read("src/components/leads/library/Toolbar.tsx").includes('aria-label="Search leads"'));
-  assert(read("src/components/signals/workspace/LisaCopilot.tsx").includes("aria-label={`Message ${agentName}"));
+  assert(read("src/components/signals/radar/LisaPanel.tsx").includes("aria-label={`Message ${agentName}"));
 });
 
 Deno.test("ids stay unique when a workflow card renders twice", () => {
@@ -49,8 +49,10 @@ Deno.test("ids stay unique when a workflow card renders twice", () => {
 });
 
 Deno.test("the dashboard composer shows keyboard focus", () => {
-  // The glass card rules out-ranked `.pd-composer:focus-within`, so focus was invisible.
-  assert(read("src/components/dashboard/v2/premium-dashboard.css").includes(".pd-card.pd-composer:focus-within {"));
+  // Stage G: the glass card rules once out-ranked the composer's focus style, so focus was invisible.
+  // The command surface (Spatial Emerald × Titanium Glass) draws its own focus line and halo.
+  const css = read("src/components/dashboard/v2/premium-dashboard.css");
+  assert(css.includes(".pd-command__surface:focus-within {") && css.includes("var(--tg-focus-line)"));
 });
 
 Deno.test("phones: department pages keep everything on screen and nothing floats", () => {
@@ -61,6 +63,7 @@ Deno.test("phones: department pages keep everything on screen and nothing floats
   assert(shell.includes("max-sm:grid max-sm:grid-cols-2") && shell.includes("'sm:truncate'"), "metrics: 2×2 with full labels");
   const header = read("src/components/layout/department/DepartmentHeader.tsx");
   assert(header.includes("flex flex-wrap items-center gap-1.5 sm:flex-nowrap"), "header actions wrap instead of running off-screen");
-  assert(read("src/components/signals/workspace/TodaysSignalBrief.tsx").includes("min-w-0 flex-1 basis-[240px]"));
+  // Signals (Midnight Emerald): the brief stacks to one column on narrow screens instead of squeezing.
+  assert(read("src/components/signals/radar/radar.css").includes("@media (max-width: 900px) { .rd-brief { grid-template-columns: 1fr; } }"));
   assert(read("src/components/leads/library/MetricStrip.tsx").includes("max-sm:overflow-x-auto") , "lead stages scroll instead of shrinking to initials");
 });

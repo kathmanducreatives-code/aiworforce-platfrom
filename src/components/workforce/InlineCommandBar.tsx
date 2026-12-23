@@ -37,13 +37,13 @@ export default function InlineCommandBar() {
       className={cn(
         'relative rounded-2xl px-4 py-3',
         'bg-white/[0.03] border border-white/[0.08] backdrop-blur-2xl',
-        'shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),0_0_0_1px_rgba(16,185,129,0)]',
-        'focus-within:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06),0_0_0_1px_rgba(16,185,129,0.4),0_0_38px_rgba(16,185,129,0.22)]',
+        '',
+        '',
         'transition-shadow',
       )}
     >
       <form onSubmit={onSubmit} className="flex items-center gap-3">
-        <div className="h-9 w-9 rounded-lg bg-emerald-500/12 border border-emerald-500/35 flex items-center justify-center shrink-0">
+        <div className="h-9 w-9 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
           <Command className="h-4 w-4 text-emerald-300" />
         </div>
         <input
@@ -56,7 +56,7 @@ export default function InlineCommandBar() {
         <button
           type="submit"
           disabled={!value.trim()}
-          className="h-9 w-9 rounded-lg flex items-center justify-center bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-500/35 text-emerald-200 disabled:opacity-30 transition-colors"
+          className="h-9 w-9 rounded-lg flex items-center justify-center bg-white/[0.06] hover:bg-white/[0.07] border border-white/10 text-emerald-200 disabled:opacity-30 transition-colors"
           aria-label="Plan this goal with Pilot"
         >
           <ArrowRight className="h-[18px] w-[18px]" />

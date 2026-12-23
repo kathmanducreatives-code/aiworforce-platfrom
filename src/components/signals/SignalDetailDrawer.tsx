@@ -62,7 +62,7 @@ export default function SignalDetailDrawer({
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-white/10 bg-white/5 text-neutral-300">{signalTypeLabel(signal.signal_type)}</span>
-              <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${ev.needsVerification ? "border-amber-500/30 bg-amber-500/10 text-amber-300" : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"}`}>
+              <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${ev.needsVerification ? "border-amber-500/30 bg-amber-500/10 text-amber-300" : "border-white/10 bg-white/[0.04] text-[var(--ag-fg)]"}`}>
                 {ev.needsVerification ? <ShieldAlert className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3" />} {ev.label}
               </span>
               <span className="text-[10px] px-1.5 py-0.5 rounded border border-white/10 bg-white/5 text-neutral-400">{conf.label}</span>
@@ -84,7 +84,7 @@ export default function SignalDetailDrawer({
               {signal.matched_icp.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {signal.matched_icp.slice(0, 6).map((m) => (
-                    <span key={m} className="text-[11px] px-1.5 py-0.5 rounded border border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-300/90">{m}</span>
+                    <span key={m} className="text-[11px] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">{m}</span>
                   ))}
                 </div>
               )}

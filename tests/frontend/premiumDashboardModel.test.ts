@@ -1,7 +1,7 @@
 // PREMIUM DASHBOARD — the read model, and the identity rules the dashboard rests on.
 import { assert, assertEquals, assertFalse } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  activityState, brainSuggestions, briefState, planState, recommendedActions, signalsByDay,
+  activityState, brainSuggestions, briefState, planState, recommendedActions, signalDays, signalsByDay,
   STALE_PLAN_HOURS, summarizePlans, summarizeSignals,
 } from "../../src/lib/dashboard/premiumDashboardModel.ts";
 
@@ -126,4 +126,53 @@ Deno.test("the dashboard composer is the premium composer and does not double-li
   assert(/if \(!listen\) return;/.test(pro));
   const layout = read("src/components/MainLayout.tsx");
   assert(!layout.includes("CommandDock"), "no floating composer over any page, the dashboard included");
+});
+
+// ── Growth Intelligence ────────────────────────────────────────────────────
+
+Deno.test("signal chart days: real per-day counts, verified split, and no bar for an empty day", () => {
+  const sig = (h: number, verified = false) => ({ created_at: ago(h), verified });
+  const days = signalDays([sig(1, true), sig(2), sig(24 * 3, true), sig(24 * 20)], NOW, 14, false);
+  assertEquals(days.length, 14);
+  assertEquals(days.reduce((a, d) => a + d.count, 0), 3, "the 20-day-old signal is outside the window");
+  assertEquals(days.reduce((a, d) => a + d.verified, 0), 2);
+  assert(days.every((d) => d.coverage === "full"), "an uncapped read knows every day — zero means none");
+  assert(days.some((d) => d.count === 0), "empty days stay zero, not smoothed");
+  for (let i = 1; i < days.length; i++) assert(days[i].start > days[i - 1].start, "oldest first");
+});
+
+Deno.test("signal chart days: a capped read leaves the days before it unknown, never zero", () => {
+  const sigs = Array.from({ length: 5 }, (_, i) => ({ created_at: ago(24 * 2 + i), verified: false }));
+  const days = signalDays(sigs, NOW, 14, true);
+  const oldestIdx = days.findIndex((d) => d.coverage === "partial");
+  assert(oldestIdx > 0, "the day the read stopped in is a lower bound");
+  assert(days.slice(0, oldestIdx).every((d) => d.coverage === "none"), "earlier days are unknown");
+  assert(days.slice(oldestIdx + 1).every((d) => d.coverage === "full"));
+  assertEquals(days.reduce((a, d) => a + d.count, 0), 5);
+});
+
+Deno.test("lower dashboard: one Growth Intelligence surface; no KPI grid, workforce repeat, or empty panels", () => {
+  const page = read("src/pages/Dashboard.tsx");
+  assert(page.includes("<GrowthIntelligence"), "the analytical surface is on the page");
+  assert(page.includes("<DashboardAttention"), "approvals and recommendations stay on the page");
+  assertFalse(/KpiCards|<WorkforceDetail|<ActivityCard|<GrowthCard|<MemoryReviewStrip/.test(page), "the removed boxes are gone");
+  assert(page.indexOf("<OrionExecutiveCard") < page.indexOf("<GrowthIntelligence"), "Orion explains, then the surface shows");
+  // Ask Orion reuses the composer hand-off: prefilled, Orion chosen, nothing sent.
+  assert(page.includes("setComposerDraft({ agent: 'orion' })") && page.includes("setDraft(") && page.includes("chat.setView({ kind: 'agent', slug: 'orion' })"), "a fresh Orion view, never the last open thread");
+  assertFalse(/sendAgentCommand|invokeFunction|pilot-chat/.test(page), "the dashboard sends nothing on its own");
+
+  const gi = read("src/components/dashboard/v2/GrowthIntelligence.tsx");
+  assertFalse(/pd-card|pd-kpi/.test(gi), "nothing inside the surface gets its own card");
+  assert(gi.includes("signalDays(") && gi.includes("coverage !== 'none'"), "unknown days are not drawn");
+  assert(gi.includes("Lead Library could not be read") && gi.includes("Signals could not be read"), "an unreadable source is never drawn as zero");
+  assert(/TIMELINE_LIMIT = 6/.test(gi), "four to six recent items");
+
+  const att = read("src/components/dashboard/v2/DashboardAttention.tsx");
+  assert(att.includes("decision") && att.includes("'/awaiting-you'"), "pending approvals are always named and linked");
+  assert(att.includes("['brain-memory-pending', data.workspaceId]"), "memory suggestions share the review strip's query");
+  assert(att.includes("memory suggestion") && !/remembered|decided/.test(att), "suggestions are never presented as decisions");
+
+  const orion = read("src/components/dashboard/v2/OrionExecutiveCard.tsx");
+  assert(orion.includes('data-compact="true"'), "no brief → one row, not an empty panel");
+  assert(orion.includes("Read full brief"), "the full-brief expansion is kept");
 });

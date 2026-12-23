@@ -386,7 +386,7 @@ export default function SignalFeed() {
           <div className="flex items-center gap-3 flex-wrap">
             <Radar className="h-7 w-7 text-emerald-300" />
             <h1 className="text-[30px] leading-tight font-bold text-[#F0F6FC] tracking-tight">Scout Radar</h1>
-            <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+            <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">
               ICP-aware market radar
             </span>
           </div>
@@ -478,8 +478,8 @@ export default function SignalFeed() {
       {scanRuns.filter((r) => r.scan_run_id !== "legacy").length > 1 && (
         <div className="flex items-center gap-2 text-[12px]">
           <span className="text-[var(--ag-fg-3)]">Showing:</span>
-          <button onClick={() => setScanScope("current")} className={`px-2 py-1 rounded-md border ${scanScope === "current" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-white/[0.08] text-neutral-400 hover:text-neutral-200"}`}>Current scan</button>
-          <button onClick={() => setScanScope("all")} className={`px-2 py-1 rounded-md border ${scanScope === "all" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-white/[0.08] text-neutral-400 hover:text-neutral-200"}`}>All scans ({scanRuns.filter((r) => r.scan_run_id !== "legacy").length})</button>
+          <button onClick={() => setScanScope("current")} className={`px-2 py-1 rounded-md border ${scanScope === "current" ? "border-white/10 bg-white/[0.04] text-[var(--ag-fg)]" : "border-white/[0.08] text-neutral-400 hover:text-neutral-200"}`}>Current scan</button>
+          <button onClick={() => setScanScope("all")} className={`px-2 py-1 rounded-md border ${scanScope === "all" ? "border-white/10 bg-white/[0.04] text-[var(--ag-fg)]" : "border-white/[0.08] text-neutral-400 hover:text-neutral-200"}`}>All scans ({scanRuns.filter((r) => r.scan_run_id !== "legacy").length})</button>
         </div>
       )}
 
@@ -518,7 +518,7 @@ export default function SignalFeed() {
         <span className="text-[11px] text-[var(--ag-fg-3)]">{signals.length} saved signals</span>
         <div className="ml-auto flex items-center gap-2">
           <button onClick={() => { setSelectMode((v) => !v); clearSelection(); }}
-            className={`inline-flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-md border ${selectMode ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04]"}`}>
+            className={`inline-flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-md border ${selectMode ? "border-white/10 bg-white/[0.04] text-[var(--ag-fg)]" : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04]"}`}>
             {selectMode ? <CheckSquare className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />} Select
           </button>
           <button onClick={rankAll} className="inline-flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-md border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04]">
@@ -552,7 +552,7 @@ export default function SignalFeed() {
           const c = counts[t.key];
           return (
             <button key={t.key} onClick={() => { setTab(t.key); clearFilters(); setReviewFilter(t.key === "reviewed" ? "reviewed" : "all"); }}
-              className={`text-[14px] font-medium px-3 py-1.5 rounded-md transition-colors ${active ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-300" : "text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.03] border border-transparent"}`}>
+              className={`text-[14px] font-medium px-3 py-1.5 rounded-md transition-colors ${active ? "bg-white/[0.04] border border-white/10 text-[var(--ag-fg)]" : "text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.03] border border-transparent"}`}>
               {t.label}
               {c > 0 && <span className={`ml-1.5 text-[11px] ${active ? "text-emerald-300/70" : "text-[var(--ag-fg-3)]"}`}>{c}</span>}
             </button>
@@ -568,7 +568,7 @@ export default function SignalFeed() {
           <div className="inline-flex items-center gap-0.5 rounded-md border border-white/[0.08] bg-white/[0.02] p-0.5">
             {REVIEW_FILTERS.map((f) => (
               <button key={f.key} onClick={() => setReviewFilter(f.key)}
-                className={`text-[11px] px-2 py-1 rounded transition-colors ${reviewFilter === f.key ? "bg-emerald-500/10 text-emerald-300" : "text-neutral-400 hover:text-neutral-200"}`}>
+                className={`text-[11px] px-2 py-1 rounded transition-colors ${reviewFilter === f.key ? "bg-white/[0.04] text-[var(--ag-fg)]" : "text-neutral-400 hover:text-neutral-200"}`}>
                 {f.label}
               </button>
             ))}
@@ -580,7 +580,7 @@ export default function SignalFeed() {
           )}
           {activeFilterCount > 0 && (
             <button onClick={() => { clearFilters(); setReviewFilter("all"); }}
-              className="h-8 text-[12px] inline-flex items-center gap-1.5 text-emerald-300 px-2 rounded-md border border-emerald-500/30 bg-emerald-500/10">
+              className="h-8 text-[12px] inline-flex items-center gap-1.5 text-[var(--ag-fg)] px-2 rounded-md border border-white/10 bg-white/[0.04]">
               <X className="h-3 w-3" /> Reset filters ({activeFilterCount})
             </button>
           )}
@@ -609,7 +609,7 @@ export default function SignalFeed() {
 
       {/* Bulk selection toolbar */}
       {selectMode && tab !== "drafts" && tab !== "saved" && (
-        <div className="sticky top-0 z-10 flex items-center gap-1.5 flex-wrap rounded-md border border-emerald-500/20 bg-[#0d1117]/95 backdrop-blur px-2.5 py-2">
+        <div className="sticky top-0 z-10 flex items-center gap-1.5 flex-wrap rounded-md border border-white/10 bg-[#0d1117]/95 backdrop-blur px-2.5 py-2">
           <span className="text-[12px] text-emerald-300 font-medium">{selected.size} selected</span>
           <button onClick={selectAllVisible} className="text-[11px] px-2 py-1 rounded text-neutral-300 hover:text-neutral-100">Select all visible</button>
           <button onClick={clearSelection} className="text-[11px] px-2 py-1 rounded text-neutral-400 hover:text-neutral-200 inline-flex items-center gap-1"><X className="h-3 w-3" /> Clear</button>
@@ -755,7 +755,7 @@ function SavedOutputCard({ output }: { output: SavedOutputRow }) {
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="text-[10px] px-1.5 py-0.5 rounded border border-violet-500/30 bg-violet-500/10 text-violet-300">{label}</span>
         {meta.isContentLoop && (
-          <span className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">content loop</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">content loop</span>
         )}
         {meta.competitor_related && (
           <span className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">competitor</span>
@@ -778,11 +778,11 @@ function SavedOutputCard({ output }: { output: SavedOutputRow }) {
       {isContentDraft && meta.subtype !== "comment_draft" && (
         <div className="mt-2 flex items-center gap-1.5 flex-wrap">
           <button onClick={() => { void sendAgentCommand(buildContentDraftCommand("find_engagement", output), { success: "Asked Pilot to find engagement opportunities", action_source: "signal_feed_action" }); }}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[#F0F6FC] transition-colors">
+            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors">
             <Radar className="h-3 w-3" /> Find engagement opportunities
           </button>
           <button onClick={() => { void sendAgentCommand(buildContentDraftCommand("draft_comments", output), { success: "Asked Pilot to draft comments (draft-only)", action_source: "signal_feed_action" }); }}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[#F0F6FC] transition-colors">
+            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors">
             <MessageSquare className="h-3 w-3" /> Draft comments from this
           </button>
         </div>
@@ -794,7 +794,7 @@ function SavedOutputCard({ output }: { output: SavedOutputRow }) {
 function BulkBtn({ onClick, icon: Icon, label, disabled }: { onClick: () => void; icon: any; label: string; disabled?: boolean }) {
   return (
     <button onClick={onClick} disabled={disabled}
-      className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[#F0F6FC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+      className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
       <Icon className="h-3 w-3" /> {label}
     </button>
   );
@@ -812,7 +812,7 @@ function Empty({ text }: { text: string }) {
 function EmptyWithPrompts({ onRunRadar, scanning }: { onRunRadar?: () => void; scanning?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-3 py-16 text-center">
-      <div className="p-3 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+      <div className="p-3 rounded-full bg-white/[0.04] border border-white/10">
         <Radar className="h-6 w-6 text-emerald-300" />
       </div>
       <div>
@@ -883,7 +883,7 @@ function SmartFilterEmpty({
 function NoVerifiedEmpty({ onRunRadar, scanning, onShowUnverified }: { onRunRadar?: () => void; scanning?: boolean; onShowUnverified?: () => void }) {
   return (
     <div className="flex flex-col items-center gap-3 py-16 text-center rounded-xl border border-white/[0.06] bg-white/[0.015]">
-      <div className="p-3 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+      <div className="p-3 rounded-full bg-white/[0.04] border border-white/10">
         <Radar className="h-6 w-6 text-emerald-300" />
       </div>
       <div>

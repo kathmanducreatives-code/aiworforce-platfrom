@@ -25,7 +25,7 @@ interface TalentSignal {
 }
 
 const SIGNAL_COLORS: Record<string, string> = {
-  open_to_work: 'border-l-emerald-500',
+  open_to_work: 'border-l-white/10',
   layoff_victim: 'border-l-destructive',
   published_content: 'border-l-blue-500',
   spoke_at_event: 'border-l-purple-500',

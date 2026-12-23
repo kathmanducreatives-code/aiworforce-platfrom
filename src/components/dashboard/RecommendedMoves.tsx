@@ -36,7 +36,7 @@ export default function RecommendedMoves({ brainIncomplete }: { brainIncomplete:
         ? "Finish Company Brain so Penn knows your voice."
         : "Penn prepares personalized messages for your approval.",
       onClick: gated("Draft outreach for my highest-priority saved leads."),
-      accent: "text-teal-400 bg-teal-500/10",
+      accent: "text-teal-400 bg-white/[0.04]",
     },
     {
       icon: <PenLine className="h-4 w-4" />,
@@ -52,7 +52,7 @@ export default function RecommendedMoves({ brainIncomplete }: { brainIncomplete:
       title: "Rank saved signals",
       subtitle: "Aria scores fit and urgency across your saved signals.",
       onClick: () => sendChat("Rank my saved signals by fit and urgency."),
-      accent: "text-emerald-400 bg-emerald-500/10",
+      accent: "text-emerald-400 bg-white/[0.04]",
     },
   ];
 

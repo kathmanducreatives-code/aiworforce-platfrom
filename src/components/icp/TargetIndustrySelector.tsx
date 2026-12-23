@@ -613,7 +613,7 @@ const ToggleGroup = ({
   onNeutral: () => void;
 }) => {
   return <div className="flex items-center bg-card rounded-md border border-border p-0.5 h-6">
-    <button type="button" onClick={status === 'included' ? onNeutral : onInclude} className={cn("h-full px-1.5 rounded-sm text-[10px] font-bold transition-all flex items-center gap-1", status === 'included' ? "bg-primary text-white shadow-sm" : "text-muted-foreground hover:text-primary hover:bg-primary/10")} title="Include">
+    <button type="button" onClick={status === 'included' ? onNeutral : onInclude} className={cn("h-full px-1.5 rounded-sm text-[10px] font-bold transition-all flex items-center gap-1", status === 'included' ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-primary hover:bg-primary/10")} title="Include">
       <Plus className="w-3 h-3" />
     </button>
     <div className="w-px h-3 bg-border mx-0.5" />

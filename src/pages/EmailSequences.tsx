@@ -245,22 +245,22 @@ const EmailSequences = () => {
 
   const getStatusBadge = (seq: SequenceGroup) => {
     if (seq.sent_count === seq.total_emails && seq.total_emails > 0) {
-      return <Badge variant="secondary" className="bg-primary/20 text-primary">Completed</Badge>;
+      return <Badge variant="secondary" className="bg-white/[0.05] text-[var(--ag-fg-2)]">Completed</Badge>;
     }
     if (seq.pending_count > 0) {
-      return <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-500">In Progress</Badge>;
+      return <Badge variant="secondary" className="bg-[rgb(217_169_91/0.1)] text-[#dcb878]">In Progress</Badge>;
     }
     return <Badge variant="secondary">Draft</Badge>;
   };
 
   const getEmailStatusBadge = (status: string) => {
     if (status === 'sent') {
-      return <Badge variant="secondary" className="bg-primary/20 text-primary text-xs">Sent</Badge>;
+      return <Badge variant="secondary" className="bg-white/[0.05] text-[var(--ag-fg-2)] text-xs">Sent</Badge>;
     }
     if (status === 'failed') {
       return <Badge variant="secondary" className="bg-destructive/20 text-destructive text-xs">Failed</Badge>;
     }
-    return <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-500 text-xs">Pending</Badge>;
+    return <Badge variant="secondary" className="bg-[rgb(217_169_91/0.1)] text-[#dcb878] text-xs">Pending</Badge>;
   };
 
   return (
@@ -284,11 +284,11 @@ const EmailSequences = () => {
 
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <MetricCard label="Sequences" value={sequences.length} icon={<Mail className="h-4 w-4 text-primary" />} />
-          <MetricCard label="Pending" value={sequences.reduce((acc, s) => acc + s.pending_count, 0)} icon={<Clock className="h-4 w-4 text-amber-500" />} />
-          <MetricCard label="Sent" value={sequences.reduce((acc, s) => acc + s.sent_count, 0)} icon={<Send className="h-4 w-4 text-emerald-500" />} />
-          <MetricCard label="Opens" value={sequences.reduce((acc, s) => acc + s.total_opens, 0)} icon={<Eye className="h-4 w-4 text-blue-500" />} />
-          <MetricCard label="Clicks" value={sequences.reduce((acc, s) => acc + s.total_clicks, 0)} icon={<MousePointer className="h-4 w-4 text-purple-500" />} />
+          <MetricCard label="Sequences" value={sequences.length} icon={<Mail className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Pending" value={sequences.reduce((acc, s) => acc + s.pending_count, 0)} icon={<Clock className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Sent" value={sequences.reduce((acc, s) => acc + s.sent_count, 0)} icon={<Send className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Opens" value={sequences.reduce((acc, s) => acc + s.total_opens, 0)} icon={<Eye className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Clicks" value={sequences.reduce((acc, s) => acc + s.total_clicks, 0)} icon={<MousePointer className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
         </div>
 
         {/* Create New Section */}

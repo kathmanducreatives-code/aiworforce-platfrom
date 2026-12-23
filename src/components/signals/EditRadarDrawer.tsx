@@ -37,7 +37,7 @@ function ChipInput({ label, value, onChange, placeholder }: {
       <Label className="text-[11px] uppercase tracking-wide text-neutral-400">{label}</Label>
       <div className="flex flex-wrap gap-1.5">
         {value.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-200">
+          <span key={v} className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">
             {v}
             <button onClick={() => onChange(value.filter((x) => x !== v))} className="hover:text-white">
               <X className="h-3 w-3" />

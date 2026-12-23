@@ -23,7 +23,7 @@ export default function CollaborationPreview() {
   const [step, setStep] = useState(data.steps.length - 1);
   const s = data.steps[step];
   return (
-    <div className="relative z-10 min-h-screen bg-[#0B0C0E]"><div className="mx-auto max-w-4xl space-y-4 p-4 text-[#ECE9E4] sm:p-6" data-testid="collaboration-preview">
+    <div className="relative z-10 min-h-screen bg-[#090A0C]"><div className="mx-auto max-w-4xl space-y-4 p-4 text-[#ECE9E4] sm:p-6" data-testid="collaboration-preview">
       <div className="rounded-lg border border-amber-300/40 bg-amber-300/10 px-3 py-2 text-sm text-amber-100" role="note" data-testid="simulated-banner">
         Simulated preview — fictional companies, a simulated handoff ledger and a recorded ATLAS outcome. No provider was called and this is not live customer intelligence.
       </div>

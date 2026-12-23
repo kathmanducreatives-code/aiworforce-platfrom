@@ -54,7 +54,7 @@ function Choice({ value, onChange, label, options, title }: {
       title={title}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`${SELECT_CLASS} ${active ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : ''}`}
+      className={`${SELECT_CLASS} ${active ? 'border-white/10 bg-white/[0.04] text-emerald-300' : ''}`}
     >
       <option value="any">{label}</option>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -139,7 +139,7 @@ export default function LeadFilterBar({
         <button
           onClick={() => set('hasWebsite', !filters.hasWebsite)}
           aria-pressed={filters.hasWebsite}
-          className={`px-2.5 py-1 rounded-md border transition-colors ${filters.hasWebsite ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'}`}
+          className={`px-2.5 py-1 rounded-md border transition-colors ${filters.hasWebsite ? 'border-white/10 bg-white/[0.04] text-[var(--ag-fg)]' : 'border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'}`}
         >
           Has website
         </button>
@@ -148,7 +148,7 @@ export default function LeadFilterBar({
             key={v}
             onClick={() => set('minFit', filters.minFit === v ? 0 : v)}
             aria-pressed={filters.minFit === v}
-            className={`px-2.5 py-1 rounded-md border transition-colors ${filters.minFit === v ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'}`}
+            className={`px-2.5 py-1 rounded-md border transition-colors ${filters.minFit === v ? 'border-white/10 bg-white/[0.04] text-[var(--ag-fg)]' : 'border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'}`}
           >
             Fit {v}+
           </button>
@@ -235,7 +235,7 @@ export default function LeadFilterBar({
               key={c.key}
               onClick={() => onFilters(clearFilterKey(filters, c.key))}
               title={`Remove ${c.label}`}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/[0.08] text-[11.5px] text-emerald-200 hover:bg-emerald-500/[0.14] transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-white/10 bg-white/[0.04] text-[11.5px] text-[var(--ag-fg)] hover:bg-white/[0.07] transition-colors"
             >
               {c.label}
               <X className="h-2.5 w-2.5" />

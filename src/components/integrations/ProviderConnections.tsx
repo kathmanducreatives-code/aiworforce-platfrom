@@ -27,7 +27,7 @@ const CAPABILITY_LABEL: Record<string, string> = {
 };
 
 const TONE: Record<string, string> = {
-  ok: 'bg-emerald-400/10 text-emerald-300 border-emerald-400/20',
+  ok: 'bg-white/[0.04] text-emerald-300 border-white/10',
   warn: 'bg-amber-400/10 text-amber-300 border-amber-400/20',
   bad: 'bg-red-400/10 text-red-300 border-red-400/20',
   muted: 'bg-white/[0.04] text-muted-foreground border-border',

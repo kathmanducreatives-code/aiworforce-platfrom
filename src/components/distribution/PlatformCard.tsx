@@ -95,7 +95,7 @@ export default function PlatformCard({ posting, originalJob, onSynced }: { posti
     const getStatusBadge = () => {
         if (!posting.is_active || posting.scrape_status === 'removed') return <Badge variant="destructive" className="ml-auto">Removed</Badge>;
         if (posting.drift_detected) return <Badge variant="secondary" className="bg-yellow-500/20 text-yellow-600 hover:bg-yellow-500/30 ml-auto border border-yellow-500/30">Drift Detected</Badge>;
-        if (posting.scrape_status === 'active') return <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 ml-auto border border-emerald-500/20">Active</Badge>;
+        if (posting.scrape_status === 'active') return <Badge variant="secondary" className="bg-white/[0.04] text-emerald-500 hover:bg-white/[0.07] ml-auto border border-white/10">Active</Badge>;
         return <Badge variant="secondary" className="ml-auto">Pending</Badge>;
     };
 

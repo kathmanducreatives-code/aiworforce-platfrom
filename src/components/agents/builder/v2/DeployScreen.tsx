@@ -25,7 +25,7 @@ export default function DeployScreen({ form, submitting, onDeploy, onBack }: Pro
 
       <div className="space-y-6">
         <div>
-          <span className="inline-block text-[11px] uppercase tracking-[0.18em] text-emerald-400 font-bold mb-2">Final review</span>
+          <span className="inline-block text-[11px] uppercase tracking-[0.18em] text-[var(--ag-fg-3)] font-bold mb-2">Final review</span>
           <h2 className="text-3xl md:text-4xl font-display font-black text-foreground tracking-tight mb-2">
             Ready to deploy {form.name}?
           </h2>

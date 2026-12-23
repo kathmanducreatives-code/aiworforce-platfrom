@@ -20,7 +20,7 @@ export default function MemoryReviewStrip({ workspaceId }: { workspaceId: string
   const open = () => navigate('/company-brain#brain-memory');
   return (
     <section aria-label="Things to remember" data-testid="memory-review-strip"
-      className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.06] p-4">
+      className="mb-4 rounded-xl border border-white/10 bg-white/[0.04] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BookmarkPlus className="h-4 w-4 text-emerald-300" aria-hidden />

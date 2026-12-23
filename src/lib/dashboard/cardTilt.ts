@@ -10,7 +10,7 @@
  */
 
 /** Maximum card rotation, degrees. */
-export const TILT_MAX_DEG = 3;
+export const TILT_MAX_DEG = 2;
 /** Maximum portrait parallax, pixels (horizontal; vertical is 60% of it). */
 export const TILT_PARALLAX_PX = 5;
 

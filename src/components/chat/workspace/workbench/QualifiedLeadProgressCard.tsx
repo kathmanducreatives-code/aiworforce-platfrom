@@ -84,7 +84,7 @@ export default function QualifiedLeadProgressCard({ response, candidates = [], t
           <div
             key={c.key}
             className={`rounded-lg border px-2 py-1.5 ${
-              c.group === 'lead' ? 'border-emerald-500/15 bg-emerald-500/[0.03]' : 'border-white/[0.06] bg-white/[0.02]'
+              c.group === 'lead' ? 'border-white/10 bg-white/[0.04]' : 'border-white/[0.06] bg-white/[0.02]'
             }`}
           >
             <div className="text-[9.5px] font-mono uppercase tracking-wider text-[var(--ag-fg-3)] leading-tight">{c.label}</div>

@@ -56,7 +56,7 @@ function FieldInput({ field, value, onChange }: { field: SkillField; value: any;
                 onClick={() => onChange(on ? arr.filter((x) => x !== o) : [...arr, o])}
                 className={cn(
                   'text-[10px] px-2 py-1 rounded-full border font-medium',
-                  on ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'bg-card/40 text-muted-foreground border-border/60',
+                  on ? 'bg-white/[0.04] text-emerald-300 border-white/10' : 'bg-card/40 text-muted-foreground border-border/60',
                 )}
               >{o}</button>
             );
@@ -79,7 +79,7 @@ function SkillCard({ skill, equipped, config, onToggle, onChange }: {
   return (
     <div className={cn(
       'rounded-2xl border p-4 transition-all',
-      equipped ? 'border-emerald-500/50 bg-emerald-500/[0.05]' : 'border-border/60 bg-card/40',
+      equipped ? 'border-white/10 bg-white/[0.04]' : 'border-border/60 bg-card/40',
     )}>
       <div className="flex items-start gap-3">
         <span className="w-10 h-10 rounded-lg bg-white/[0.06] border border-border/60 flex items-center justify-center text-xl shrink-0">{skill.emoji}</span>

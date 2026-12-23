@@ -15,12 +15,12 @@ export interface Swatch {
 }
 
 export const SWATCHES: Swatch[] = [
-  { key: 'emerald', label: 'Emerald', bg: 'bg-emerald-500', ring: 'ring-emerald-400', glow: 'shadow-[0_0_60px_-10px_rgba(16,185,129,0.7)]', badgeBg: 'bg-emerald-500/15', badgeText: 'text-emerald-300' },
+  { key: 'emerald', label: 'Emerald', bg: 'bg-emerald-500', ring: 'ring-white/10', glow: '', badgeBg: 'bg-white/[0.04]', badgeText: 'text-emerald-300' },
   { key: 'violet',  label: 'Violet',  bg: 'bg-violet-500',  ring: 'ring-violet-400',  glow: 'shadow-[0_0_60px_-10px_rgba(139,92,246,0.7)]', badgeBg: 'bg-violet-500/15',  badgeText: 'text-violet-300' },
   { key: 'blue',    label: 'Blue',    bg: 'bg-blue-500',    ring: 'ring-blue-400',    glow: 'shadow-[0_0_60px_-10px_rgba(59,130,246,0.7)]', badgeBg: 'bg-blue-500/15',    badgeText: 'text-blue-300' },
   { key: 'amber',   label: 'Amber',   bg: 'bg-amber-500',   ring: 'ring-amber-400',   glow: 'shadow-[0_0_60px_-10px_rgba(245,158,11,0.7)]', badgeBg: 'bg-amber-500/15',   badgeText: 'text-amber-300' },
   { key: 'coral',   label: 'Coral',   bg: 'bg-rose-500',    ring: 'ring-rose-400',    glow: 'shadow-[0_0_60px_-10px_rgba(244,63,94,0.7)]',  badgeBg: 'bg-rose-500/15',    badgeText: 'text-rose-300' },
-  { key: 'teal',    label: 'Teal',    bg: 'bg-teal-500',    ring: 'ring-teal-400',    glow: 'shadow-[0_0_60px_-10px_rgba(20,184,166,0.7)]', badgeBg: 'bg-teal-500/15',    badgeText: 'text-teal-300' },
+  { key: 'teal',    label: 'Teal',    bg: 'bg-teal-500',    ring: 'ring-white/10',    glow: 'shadow-[0_0_60px_-10px_rgba(20,184,166,0.7)]', badgeBg: 'bg-white/[0.04]',    badgeText: 'text-teal-300' },
   { key: 'pink',    label: 'Pink',    bg: 'bg-pink-500',    ring: 'ring-pink-400',    glow: 'shadow-[0_0_60px_-10px_rgba(236,72,153,0.7)]', badgeBg: 'bg-pink-500/15',    badgeText: 'text-pink-300' },
   { key: 'slate',   label: 'Slate',   bg: 'bg-slate-500',   ring: 'ring-slate-400',   glow: 'shadow-[0_0_60px_-10px_rgba(100,116,139,0.7)]',badgeBg: 'bg-slate-500/15',   badgeText: 'text-slate-300' },
 ];
@@ -48,7 +48,7 @@ export interface DeptMeta {
 }
 
 export const DEPARTMENTS: DeptMeta[] = [
-  { key: 'talent',       label: 'Talent',       description: 'Sourcing, screening, and hiring',          emoji: '🧠', agents: ['Atlas'], accent: 'text-emerald-300', border: 'border-emerald-500/50', glow: 'shadow-[0_0_40px_-12px_rgba(16,185,129,0.6)]' },
+  { key: 'talent',       label: 'Talent',       description: 'Sourcing, screening, and hiring',          emoji: '🧠', agents: ['Atlas'], accent: 'text-emerald-300', border: 'border-white/10', glow: '' },
   { key: 'growth',       label: 'Growth',       description: 'Outreach, leads, and sales',                emoji: '📈', agents: ['Lyra'],          accent: 'text-blue-300',    border: 'border-blue-500/50',    glow: 'shadow-[0_0_40px_-12px_rgba(59,130,246,0.6)]' },
   { key: 'intelligence', label: 'Intelligence', description: 'Research, monitoring, and analysis',        emoji: '🔭', agents: ['Lisa'],          accent: 'text-amber-300',   border: 'border-amber-500/50',   glow: 'shadow-[0_0_40px_-12px_rgba(245,158,11,0.6)]' },
   { key: 'content',      label: 'Content',      description: 'Writing, posting, and publishing',          emoji: '✍️', agents: ['Lyra'],        accent: 'text-violet-300',  border: 'border-violet-500/50',  glow: 'shadow-[0_0_40px_-12px_rgba(139,92,246,0.6)]' },
@@ -72,7 +72,7 @@ export interface ModelMeta {
 export const MODELS: ModelMeta[] = [
   { key: 'claude-haiku',  name: 'Claude Haiku',  provider: 'anthropic', speed: 3, cost: 1, bestFor: 'High volume writing and formatting tasks', recommendedFor: [],                       brandRing: 'ring-orange-400 shadow-[0_0_40px_-8px_rgba(249,115,22,0.6)] border-orange-500/50' },
   { key: 'claude-sonnet', name: 'Claude Sonnet', provider: 'anthropic', speed: 2, cost: 2, bestFor: 'Reasoning, screening, nuanced judgment',  recommendedFor: ['talent', 'content'],    brandRing: 'ring-orange-400 shadow-[0_0_40px_-8px_rgba(249,115,22,0.6)] border-orange-500/50' },
-  { key: 'gpt-4o',        name: 'GPT-4o',        provider: 'openai',    speed: 2, cost: 2, bestFor: 'Structured data and lead extraction',     recommendedFor: ['growth'],               brandRing: 'ring-emerald-400 shadow-[0_0_40px_-8px_rgba(16,185,129,0.6)] border-emerald-500/50' },
+  { key: 'gpt-4o',        name: 'GPT-4o',        provider: 'openai',    speed: 2, cost: 2, bestFor: 'Structured data and lead extraction',     recommendedFor: ['growth'],               brandRing: 'ring-white/10 border-white/10' },
   { key: 'gemini-pro',    name: 'Gemini Pro',    provider: 'google',    speed: 2, cost: 2, bestFor: 'Research and long document analysis',     recommendedFor: ['intelligence'],         brandRing: 'ring-blue-400 shadow-[0_0_40px_-8px_rgba(59,130,246,0.6)] border-blue-500/50' },
 ];
 

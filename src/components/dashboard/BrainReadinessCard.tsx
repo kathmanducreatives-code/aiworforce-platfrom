@@ -28,7 +28,7 @@ export default function BrainReadinessCard() {
   const pct = Math.round((completed / REQUIRED.length) * 100);
 
   return (
-    <div className="mb-6 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/[0.07] via-card/60 to-card/40 p-5 shadow-[0_0_0_1px_rgba(16,185,129,0.04)_inset]">
+    <div className="mb-6 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/[0.07] via-card/60 to-card/40 p-5 ">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0">

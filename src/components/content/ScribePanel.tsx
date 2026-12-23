@@ -122,7 +122,7 @@ export default function ScribePanel({
                     onClick={() => a.revision
                       ? run(a.id, () => onRevise(a.revision!), "Lyra wrote a new version.")
                       : run(a.id, onImage, "New image ready. The text is unchanged.")}
-                    className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-left text-[13px] text-foreground/85 transition-colors hover:border-white/[0.06] hover:bg-emerald-500/[0.04] disabled:cursor-not-allowed disabled:text-[var(--ag-fg-3)] disabled:hover:border-transparent disabled:hover:bg-transparent">
+                    className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-left text-[13px] text-foreground/85 transition-colors hover:border-white/[0.06] hover:bg-white/[0.07] disabled:cursor-not-allowed disabled:text-[var(--ag-fg-3)] disabled:hover:border-transparent disabled:hover:bg-transparent">
                     {busy === a.id
                       ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       : a.id === "visual" ? <ImageIcon className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" /> : <Sparkles className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />}
@@ -147,7 +147,7 @@ export default function ScribePanel({
                 className="block w-full resize-none bg-transparent px-3 pt-2.5 text-[13px] text-foreground/90 outline-none placeholder:text-[var(--ag-fg-3)] disabled:cursor-not-allowed" />
               <div className="flex justify-end px-2 pb-2">
                 <button type="submit" disabled={!!blocked || !ask.trim() || !!busy} aria-label="Send to Lyra"
-                  className={`inline-flex h-7 w-7 items-center justify-center rounded-md border ${ACCENT.accentBorder} ${ACCENT.accentBg} ${ACCENT.accentText} hover:bg-emerald-500/15 disabled:border-white/[0.06] disabled:bg-transparent disabled:text-[var(--ag-fg-3)]`}>
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded-md border ${ACCENT.accentBorder} ${ACCENT.accentBg} ${ACCENT.accentText} hover:bg-white/[0.07] disabled:border-white/[0.06] disabled:bg-transparent disabled:text-[var(--ag-fg-3)]`}>
                   {busy === "ask" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUp className="h-3.5 w-3.5" />}
                 </button>
               </div>
@@ -205,7 +205,7 @@ export default function ScribePanel({
                         <li key={a.id} className="min-w-0">
                           {a.url
                             ? <img src={a.url} alt={isCurrent ? "Current image" : "Earlier image"} loading="lazy"
-                                className={`aspect-square w-full rounded-lg border object-cover ${isCurrent ? "border-emerald-500/40" : "border-white/[0.06]"}`} />
+                                className={`aspect-square w-full rounded-lg border object-cover ${isCurrent ? "border-white/10" : "border-white/[0.06]"}`} />
                             : <div className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-white/[0.02] p-2 text-center text-[10.5px] leading-snug text-[var(--ag-fg-3)]" title={a.failure_reason ?? undefined}>
                                 {a.status === "failed" ? "Failed" : a.status}
                               </div>}

@@ -51,11 +51,11 @@ function Item({
       className={cn(
         'group relative w-full flex items-center justify-between pl-3 pr-3 h-10 rounded-lg text-[14px] transition-all border',
         active
-          ? 'bg-emerald-500/[0.10] text-foreground font-semibold border-emerald-500/25 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]'
+          ? 'bg-white/[0.04] text-foreground font-semibold border-white/10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]'
           : 'text-neutral-300 hover:text-foreground hover:bg-white/[0.035] border-transparent',
       )}
     >
-      {active && <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />}
+      {active && <span className="absolute left-0 top-2 bottom-2 w-[2px] rounded-r bg-emerald-400 " />}
       <span className="flex items-center gap-2.5">
         <Icon className={cn('w-3.5 h-3.5', active ? 'text-emerald-300' : 'text-[var(--ag-fg-3)] group-hover:text-neutral-300')} />
         {label}

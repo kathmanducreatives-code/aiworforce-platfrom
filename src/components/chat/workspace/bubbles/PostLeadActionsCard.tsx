@@ -69,7 +69,7 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
 
   if (done) {
     return (
-      <div className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-emerald-300/90">
+      <div className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-tone-pos/90">
         <ShieldCheck className="h-3 w-3" /> {done}
       </div>
     );
@@ -85,7 +85,7 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
         <button
           type="button"
           onClick={openResults}
-          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] font-medium bg-emerald-500/[0.12] border border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/[0.18] hover:border-emerald-500/45 transition-colors"
+          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] font-medium bg-white/[0.04] border border-white/10 text-[var(--ag-fg)] hover:bg-white/[0.07] hover:border-white/20 transition-colors"
         >
           <ExternalLink className="h-3 w-3" /> View results
         </button>
@@ -96,16 +96,16 @@ export default function PostLeadActionsCard({ payload, conversationId }: { paylo
           type="button"
           onClick={() => run(o)}
           title={o.description}
-          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] bg-white/[0.04] border border-white/[0.08] text-[var(--ag-fg-body)] hover:bg-emerald-500/[0.08] hover:border-emerald-500/30 hover:text-[var(--ag-fg)] transition-colors"
+          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] bg-white/[0.04] border border-white/[0.08] text-[var(--ag-fg-body)] hover:bg-white/[0.07] hover:border-white/20 hover:text-[var(--ag-fg)] transition-colors"
         >
           <span>{SHORT_LABEL[o.action] ?? o.label}</span>
           {o.credits > 0 && (
-            <span className="text-[10.5px] text-emerald-300/80 font-mono">~{o.credits}c</span>
+            <span className="text-[12px] text-tone-pos/80 font-mono">~{o.credits}c</span>
           )}
         </button>
       ))}
-      <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ag-fg-3)] ml-1">
-        <ShieldCheck className="h-3 w-3 text-emerald-400/60" /> draft-only
+      <span className="inline-flex items-center gap-1 text-[12px] text-[var(--ag-fg-3)] ml-1">
+        <ShieldCheck className="h-3 w-3 text-tone-pos/60" /> draft-only
       </span>
     </div>
   );

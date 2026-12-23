@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, MessageCircle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { PUBLIC_AGENT_LIST, type PublicAgentId } from '@/config/agentRegistry';
 import type { AgentVisualState, VisualAgentKey } from '@/lib/agent3d/visualState';
 import { agentStatusOf } from '@/lib/agent3d/agentStatus';
@@ -11,7 +11,7 @@ import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { attachCardTilt } from '@/lib/dashboard/cardTilt';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 import { dashboardPortrait } from './dashboardPortraits';
-import { agentPrimary, type Primary } from './agentPrimary';
+import type { Primary } from './agentPrimary';
 import AgentPortrait from '@/components/agents/AgentPortrait';
 
 interface Metric { label: string; value: string }
@@ -69,7 +69,8 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
       <div className="pd-workforce__grid" ref={gridRef}>
       {PUBLIC_AGENT_LIST.map((agent) => {
         const state = data.visual[agent.id as VisualAgentKey];
-        const primary = agentPrimary(agent.id);
+        // One consistent action on every card: talk to this specialist (Workforce Chat, agent chosen, nothing sent).
+        const primary: Primary = { label: `Ask ${agent.name}`, chat: true };
         // A supplied soft-3D cut-out (keyed by public id) wins; otherwise the registry's own portrait.
         const cutout = dashboardPortrait(agent.id);
         return (
@@ -80,7 +81,7 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
             live={data.visualFailed ? 'failed' : data.visualReady ? 'ok' : 'loading'}
             cutout={cutout}
             primary={primary}
-            onPrimary={() => (primary.chat ? talk(agent.id) : navigate(primary.route!))}
+            onPrimary={() => talk(agent.id)}
           />
         );
       })}
@@ -140,7 +141,7 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
           <p className="pd-agent__role">{agent.title}</p>
         </div>
         <button type="button" className="pd-agent__action" onClick={onPrimary}>
-          {primary.chat && <MessageCircle size={13} aria-hidden />}{primary.label}{!primary.chat && <ArrowRight size={13} aria-hidden />}
+          {primary.label}<ArrowRight size={14} aria-hidden />
         </button>
       </div>
     </article>

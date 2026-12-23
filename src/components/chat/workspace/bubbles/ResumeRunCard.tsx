@@ -1,5 +1,7 @@
+import { Status } from '@/components/intelligence/primitives';
+import '@/components/intelligence/intelligence.css';
 import { useState } from 'react';
-import { Loader2, PlayCircle, PauseCircle } from 'lucide-react';
+import { Loader2, PlayCircle } from 'lucide-react';
 import { continueWorkflow } from '@/lib/workbench/continueWorkflow';
 
 /**
@@ -55,42 +57,39 @@ export default function ResumeRunCard({
 
   if (done) {
     return (
-      <div className="mt-2 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] px-3.5 py-2.5
-                      text-[13px] text-emerald-300 flex items-center gap-2 max-w-[520px]">
-        <Loader2 className="h-4 w-4 animate-spin" />
+      <div className="mt-3 ag-card px-4 py-3 text-[13.5px] text-[var(--ag-fg)] flex items-center gap-2 max-w-[520px]" role="status">
+        <Loader2 className="h-4 w-4 animate-spin text-tone-info" aria-hidden />
         Picking up where it left off — no new search.
       </div>
     );
   }
 
   return (
-    <div className="mt-3 rounded-[14px] border border-[var(--ag-border,#2B2E35)] bg-[var(--ag-surface,#15171B)] px-4 py-3.5 max-w-[640px]">
+    <div className="mt-3 ag-card px-4 py-3.5 max-w-[640px]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-sky-400/80
-                          flex items-center gap-1.5">
-            <PauseCircle className="h-3 w-3" /> Paused
+          <div className="ag-card__eyebrow">
+            <Status tone="muted">Paused</Status>
           </div>
           {summary && (
-            <div className="mt-1 text-[12.5px] text-[var(--ag-fg-body)]">{summary}</div>
+            <div className="mt-1.5 text-[14px] leading-[1.55] text-[var(--ag-fg)]">{summary}</div>
           )}
-          <div className="mt-1 text-[11.5px] text-[var(--ag-fg-3)]">
+          <div className="mt-1 text-[12.5px] text-[var(--ag-fg-3)]">
             Continuing uses the work already paid for — it does not search again.
           </div>
         </div>
         <button
           onClick={run}
           disabled={busy}
-          className="shrink-0 inline-flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-md
-                     border border-sky-500/30 bg-sky-500/10 text-sky-200
-                     hover:bg-sky-500/15 disabled:opacity-50 disabled:cursor-not-allowed"
+          type="button"
+          className="ag-btn ag-btn-primary shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-[13px] font-medium disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {busy
             ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Starting…</>
             : <><PlayCircle className="h-3.5 w-3.5" /> Continue</>}
         </button>
       </div>
-      {error && <div className="text-[11.5px] text-amber-300 mt-2">{error}</div>}
+      {error && <div className="text-[12px] text-tone-attn mt-2">{error}</div>}
     </div>
   );
 }

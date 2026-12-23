@@ -8,7 +8,7 @@ interface GrowthScoreBadgeProps {
 
 const GrowthScoreBadge = ({ score, isHotLead }: GrowthScoreBadgeProps) => {
   const color = score >= 70
-    ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+    ? "text-emerald-400 border-white/10 bg-white/[0.04]"
     : score >= 40
     ? "text-amber-400 border-amber-500/30 bg-amber-500/10"
     : "text-muted-foreground border-border/50 bg-muted/20";

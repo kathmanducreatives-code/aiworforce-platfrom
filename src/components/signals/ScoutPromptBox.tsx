@@ -51,7 +51,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
   return (
     <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 space-y-4">
       <div className="flex items-start gap-3">
-        <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+        <div className="p-2 rounded-lg bg-white/[0.04] text-[var(--ag-fg)] border border-white/10">
           <Radar className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
@@ -90,7 +90,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
       </div>
 
       {confirming && (
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-4 space-y-3">
+        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4 space-y-3">
           <div className="flex items-start gap-2">
             <ShieldCheck className="h-4 w-4 text-emerald-300 mt-0.5" />
             <div>

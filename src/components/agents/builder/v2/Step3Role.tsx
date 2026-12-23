@@ -50,7 +50,7 @@ Always return your output as JSON with...`}
             <button
               key={t.key}
               onClick={() => onChange(t.text)}
-              className="text-xs font-medium px-3 py-1.5 rounded-full border border-border/60 bg-card/40 hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-300 text-foreground/80 transition"
+              className="text-xs font-medium px-3 py-1.5 rounded-full border border-border/60 bg-card/40 hover:border-white/20 hover:bg-white/[0.07] hover:text-[var(--ag-fg)] text-foreground/80 transition"
             >
               {t.label}
             </button>

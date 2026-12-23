@@ -84,7 +84,7 @@ export default function SpotlightOverlay({
         rx={radius}
         ry={radius}
         fill="none"
-        stroke="rgb(16, 185, 129)"
+        stroke="rgb(70, 198, 160)"
         strokeWidth="1.5"
         opacity="0.95"
         filter="url(#tour-spot-glow)"

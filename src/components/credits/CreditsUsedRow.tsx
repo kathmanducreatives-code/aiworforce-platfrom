@@ -22,7 +22,7 @@ export default function CreditsUsedRow({ variant, actual, estimated, note, class
       ? 'border-amber-500/25 bg-amber-500/[0.04] text-amber-200'
       : variant === 'partial'
         ? 'border-amber-500/20 bg-amber-500/[0.03] text-amber-100/90'
-        : 'border-emerald-500/20 bg-emerald-500/[0.03] text-emerald-200';
+        : 'border-white/10 bg-white/[0.04] text-emerald-200';
 
   const Icon = variant === 'blocked' ? AlertTriangle : variant === 'partial' ? Coins : CheckCircle2;
 

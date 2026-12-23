@@ -45,7 +45,7 @@ export default function AgentRoster({ department }: Props) {
               <button
                 key={a.id}
                 onClick={() => setOpen(a)}
-                className="group flex items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 hover:border-emerald-500/40 hover:bg-card/70 transition px-2.5 py-1.5 text-left relative"
+                className="group flex items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 hover:border-white/20 hover:bg-card/70 transition px-2.5 py-1.5 text-left relative"
               >
                 <span className={cn('relative w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0', color.bg)}>
                   {initial}
@@ -57,7 +57,7 @@ export default function AgentRoster({ department }: Props) {
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-foreground leading-tight flex items-center gap-1.5">
                     {a.name}
-                    {isNew && <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">New</span>}
+                    {isNew && <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/[0.04] text-[var(--ag-fg)] border border-white/10">New</span>}
                   </div>
                   {modelMeta && (
                     <div className="text-[10px] text-muted-foreground inline-flex items-center gap-1">

@@ -39,7 +39,7 @@ function ReactionChip({ slug, task, toolCall }: { slug: string | null; task: DBT
   const dim = task.status === 'skipped';
   return (
     <span
-      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium border shrink-0"
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[12px] font-medium border shrink-0"
       style={{
         color: dim ? '#7D8590' : accent,
         borderColor: dim ? 'rgba(125,133,144,0.25)' : `${accent}55`,
@@ -64,14 +64,14 @@ interface Props {
 }
 
 function StatusIcon({ status }: { status: DBTask['status'] }) {
-  if (status === 'complete') return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />;
-  if (status === 'running')  return <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400 shrink-0" />;
-  if (status === 'failed')   return <XCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />;
+  if (status === 'complete') return <CheckCircle2 className="h-3.5 w-3.5 text-tone-pos shrink-0" />;
+  if (status === 'running')  return <Loader2 className="h-3.5 w-3.5 animate-spin text-tone-info shrink-0" />;
+  if (status === 'failed')   return <XCircle className="h-3.5 w-3.5 text-tone-neg shrink-0" />;
   // AMBER, NOT RED. Nothing went wrong — a guard declined, and the reason is
   // rendered beside it.
-  if (status === 'blocked')  return <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" />;
+  if (status === 'blocked')  return <ShieldAlert className="h-3.5 w-3.5 text-tone-attn shrink-0" />;
   // PAUSED WITH WORK SAVED — not spinning, not finished, not broken.
-  if (status === 'ready')    return <PauseCircle className="h-3.5 w-3.5 text-sky-400 shrink-0" />;
+  if (status === 'ready')    return <PauseCircle className="h-3.5 w-3.5 text-tone-info shrink-0" />;
   if (status === 'skipped')  return <Circle className="h-3.5 w-3.5 text-[var(--ag-fg-4)] shrink-0" />;
   return <Circle className="h-3.5 w-3.5 text-[var(--ag-fg-4)] shrink-0" />;
 }
@@ -128,7 +128,7 @@ export default function ExecutionTaskRow({
       onClick={canOpenOutput ? () => onOpenOutput!(task.id, latestToolCall?.id ?? null) : undefined}
     >
       <div className="flex items-center gap-2 px-2.5 py-1.5 min-w-0">
-        <span className="text-[10.5px] font-mono text-[#6b7480] shrink-0 w-6 text-right">
+        <span className="text-[12px] font-mono text-[#6b7480] shrink-0 w-6 text-right">
           {String(index + 1).padStart(2, '0')}
         </span>
         <StatusIcon status={task.status} />
@@ -173,11 +173,11 @@ export default function ExecutionTaskRow({
       </div>
 
       {expanded && hasExpandable && (
-        <div className="px-2.5 pb-2 pl-[52px] space-y-0.5 text-[11px] text-[#A6ADB8]">
+        <div className="px-2.5 pb-2 pl-[52px] space-y-0.5 text-[12px] text-[#A6ADB8]">
           {expected && <div><span className="text-[var(--ag-fg-3)]">Output:</span> {expected}</div>}
           {success && <div><span className="text-[var(--ag-fg-3)]">Done when:</span> {success}</div>}
           {(actorKey || actorReason) && (
-            <div className="flex items-center gap-2 flex-wrap text-emerald-300/90">
+            <div className="flex items-center gap-2 flex-wrap text-tone-pos/90">
               {actorKey && <span className="font-mono">{actorKey}</span>}
               {actorReason && <span className="text-[var(--ag-fg-body)]">— {actorReason}</span>}
             </div>
@@ -186,7 +186,7 @@ export default function ExecutionTaskRow({
       )}
 
       {errorText && (
-        <div className="mx-2.5 mb-1.5 text-[11px] text-rose-300 bg-rose-500/5 border border-rose-500/20 rounded px-2 py-0.5 truncate" title={errorText}>
+        <div className="mx-2.5 mb-1.5 text-[12px] text-tone-neg bg-tone-neg/5 border border-tone-neg/20 rounded px-2 py-0.5 truncate" title={errorText}>
           {errorText}
         </div>
       )}

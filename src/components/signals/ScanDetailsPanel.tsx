@@ -6,7 +6,7 @@ import type { SourceDiagnostic } from "@/hooks/useSignalFeed";
 import { readinessLabel, sourceLabel, type ReadinessTone } from "@/lib/radarDiagnosticsView";
 
 const TONE: Record<ReadinessTone, string> = {
-  good: "border-emerald-500/30 text-emerald-300",
+  good: "border-white/10 text-emerald-300",
   warn: "border-amber-500/30 text-amber-300",
   bad: "border-rose-500/30 text-rose-300",
   neutral: "border-white/10 text-neutral-400",

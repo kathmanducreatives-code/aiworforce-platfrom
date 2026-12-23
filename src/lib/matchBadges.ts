@@ -24,7 +24,7 @@ export const getMatchBadge = (score: number): MatchBadgeConfig => {
         emoji: '💪',
         label: 'Strong Match',
         color: 'text-gray-900',
-        gradient: 'linear-gradient(135deg, #6DDBA6 0%, #34D399 100%)',
+        gradient: 'linear-gradient(135deg, #6DDBA6 0%, #5fd3b0 100%)',
         glow: '0 0 12px rgba(109,219,166,0.25)',
         textHex: '#171717',
     };

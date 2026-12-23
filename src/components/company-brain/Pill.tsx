@@ -18,19 +18,19 @@ export type PillTone = 'emerald' | 'neutral' | 'signal' | 'warning' | 'danger' |
 
 const TONE_CLS: Record<PillTone, string> = {
   emerald: [
-    'border-emerald-400/30 bg-emerald-500/[0.10] text-foreground/90',
+    'border-white/10 bg-white/[0.04] text-foreground/90',
     'shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.06)]',
-    'hover:border-emerald-400/50 hover:bg-emerald-500/[0.16]',
+    'hover:border-white/20 hover:bg-white/[0.07]',
   ].join(' '),
   neutral: [
     'border-border/45 bg-background/40 text-foreground/85',
     'shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.05)]',
-    'hover:border-emerald-400/30 hover:bg-background/55',
+    'hover:border-white/20 hover:bg-background/55',
   ].join(' '),
   signal: [
-    'border-teal-400/25 bg-teal-400/[0.08] text-foreground/88',
+    'border-white/10 bg-white/[0.04] text-foreground/88',
     'shadow-[inset_0_1px_0_0_hsl(var(--foreground)/0.05)]',
-    'hover:border-teal-400/45 hover:bg-teal-400/[0.14]',
+    'hover:border-white/20 hover:bg-white/[0.07]',
   ].join(' '),
   warning: [
     'border-amber-400/35 bg-amber-400/[0.10] text-amber-100/90',

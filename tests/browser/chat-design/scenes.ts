@@ -131,6 +131,47 @@ const STATES = [
   user('Try again please.', 2),
 ];
 
+// UI-2: the restyled structured surfaces, together. Fictional workspace data only (.example domains).
+// No lead_verification here: its panel calls the verification API on mount.
+const step = (id: string, agent: string, title: string, status: string, o: Record<string, unknown> = {}) => ({
+  id, agent, capability: 'x', title, depends_on: [], soft_depends_on: [], optional: false, status,
+  next: 'Waiting to start.', blocker: null,
+  spend: { estimated_usd: null, actual_usd: null, note: null },
+  handoff: { signal_ids: [], account_ids: [], lead_ids: [], approval: 'not_needed', authority: [], provider_requirements: [] },
+  ...o,
+});
+const UI2_MISSION = {
+  mission_id: 'm-ui2', status: 'awaiting_approval', utterance: 'Find expanding manufacturers, verify them and draft outreach.', unknowns: ['Decision-maker coverage for 2 companies'], result: null,
+  understood: [{ id: 'p1', objective: 'find', entity: 'manufacturers', events: ['expansion'] }, { id: 'p2', objective: 'draft', entity: 'outreach', events: [] }],
+  tasks: [
+    step('t1', 'lisa', 'Find expansion signals', 'completed', { next: '3 expansion signals found.', handoff: { signal_ids: ['s1', 's2', 's3'], account_ids: ['a1', 'a2'], lead_ids: [], approval: 'not_needed', authority: [{ ref: 'E1', level: 'independent_source' }], provider_requirements: [] }, spend: { estimated_usd: 0.04, actual_usd: 0.03, note: null } }),
+    step('t2', 'orion', 'Assess commercial fit', 'executing', { next: 'Scoring 2 companies against your ICP.', soft_depends_on: ['t1'] }),
+    step('t3', 'atlas', 'Verify company records', 'awaiting_approval', { depends_on: ['t1'], next: 'Plan ready — needs your approval.', handoff: { signal_ids: [], account_ids: ['a1', 'a2'], lead_ids: [], approval: 'required', authority: [], provider_requirements: [] }, spend: { estimated_usd: 0.18, actual_usd: null, note: 'Cap $0.25' } }),
+    step('t4', 'atlas', 'Find decision-makers', 'blocked', { depends_on: ['t3'], optional: true, blocker: 'Contact provider is not connected.' }),
+    step('t5', 'lyra', 'Draft outreach', 'planned', { depends_on: ['t3'], soft_depends_on: ['t4'], next: 'Drafts only — nothing is sent.' }),
+  ],
+};
+const UI2 = [
+  user('What changed with our target accounts this month?', 0),
+  agent('orion', `Two accounts moved. **Kestrel Fabrication** confirmed a second plant [E1][E2], and **Harbor Valve Works** posted six operations roles [E3]. One older note about Pinecrest Tooling is stale [E4].`, 1, {
+    orion_evidence: { version: 'orion-evidence-context-v1', cited_ids: ['E1', 'E2', 'E3', 'E4'], items: [
+      { ref: 'E1', subject: 'Kestrel Fabrication', content: 'Second production plant announced in Dayton, Ohio.', verification: 'verified', verification_label: 'Verified', date: '2026-11-03', age_days: 46, source_type: 'lisa_signal', source_host: 'daytondaily.example', source_url: 'https://daytondaily.example/kestrel' },
+      { ref: 'E2', subject: 'Kestrel Fabrication', content: 'Second line shortens lead times.', verification: 'single_source', verification_label: 'Single source', date: '2026-11-05', age_days: 44, source_type: 'web_page', source_host: 'trade-weekly.example' },
+      { ref: 'E3', subject: 'Harbor Valve Works', content: 'Six operations roles posted.', verification: 'inference', verification_label: 'Inference', date: '2026-12-01', age_days: 18, source_type: 'lead', source_host: null },
+      { ref: 'E4', subject: 'Pinecrest Tooling', content: 'Considering a new warehouse.', verification: 'stale', verification_label: 'Stale', date: '2026-06-10', age_days: 192, source_type: 'company_brain', source_host: null },
+    ] },
+    ui_actions: [{ label: 'Research Kestrel leadership', message: 'Research Kestrel leadership' }, { label: 'Compare both accounts', message: 'Compare both accounts' }],
+  }),
+  user('Run the full mission: verify them and draft outreach.', 2),
+  agent('orion', 'Here is the mission. LISA has finished; ATLAS is waiting for your approval before it spends anything.', 3, { type: 'workforce_mission', workforce_mission: UI2_MISSION }),
+  agent('orion', 'Here is a first email draft for Kestrel. It is text only.', 4, { orion_draft: { text_only: true, kinds: ['cold_email'] } }),
+  user('Find people for the Dayton plant.', 5),
+  agent('pilot', 'Do you want individual profiles, or companies that are hiring for the plant?', 6, {
+    clarification: true, people_action: { tool_name: 'source_people', summary: 'Plant and operations leaders' }, companies_action: { tool_name: 'source_companies', summary: 'Companies hiring in Dayton' },
+  }),
+  agent('atlas', 'The last search paused at a checkpoint.', 7, { kind: 'run_checkpoint', task_id: 'task-ui2', plan_id: 'plan-ui2', checkpoint_summary: '14 of 25 companies checked; 6 qualified so far.' }),
+];
+
 const SCENES: Record<string, Scene> = {
   empty: { id: 'empty', messages: [] },
   orion: { id: 'orion', messages: ORION },
@@ -138,6 +179,8 @@ const SCENES: Record<string, Scene> = {
   'atlas-plan': { id: 'atlas-plan', messages: ATLAS_PLAN },
   lisa: { id: 'lisa', messages: LISA, signals: true },
   lyra: { id: 'lyra', messages: LYRA },
+  ui2: { id: 'ui2', messages: UI2 },
+  'ui2-workbench': { id: 'ui2-workbench', messages: [...UI2, agent('atlas', 'Results are in the Workbench.', 8, { ui_panel: { kind: 'lead_results', plan_id: 'plan-ui2' } })] },
   composer: { id: 'composer', messages: ORION, draft: `Ask ATLAS to research Kestrel Fabrication's operations leadership.
 Only people currently in operations roles (plant manager, VP operations, director of manufacturing).
 Keep it to the Dayton site and exclude anyone already in our CRM.` },

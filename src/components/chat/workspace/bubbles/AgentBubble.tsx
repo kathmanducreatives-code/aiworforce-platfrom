@@ -48,7 +48,7 @@ export default function AgentBubble({ msg }: Props) {
         <div className="flex items-center gap-2 mb-1">
           <span className={cn('text-xs font-semibold', tone)}>{profile?.name ?? 'Agent'}</span>
           <span className={cn('h-1 w-1 rounded-full', dot)} />
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{dept}</span>
+          <span className="text-[12px] text-muted-foreground">{dept}</span>
         </div>
 
         <Tooltip>
@@ -81,16 +81,10 @@ export default function AgentBubble({ msg }: Props) {
                     <Loader2 className={cn('h-3.5 w-3.5 animate-spin', tone)} />
                     <span className="text-xs text-foreground/90">{msg.task.description}</span>
                   </div>
-                  <div className="h-1 rounded-full bg-foreground/10 overflow-hidden">
-                    <motion.div
-                      className={cn('h-full', dot)}
-                      initial={{ width: '0%' }}
-                      animate={{ width: '90%' }}
-                      transition={{ duration: 12, ease: 'easeOut' }}
-                    />
-                  </div>
+                  {/* UI-2: no progress bar. The old bar animated 0→90% over 12s whatever the task was doing —
+                      progress nobody measured. The spinner and the task's own description are the truth. */}
                   {profile && (
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <div className="text-[12px] text-muted-foreground">
                       {profile.model}
                     </div>
                   )}
@@ -101,7 +95,7 @@ export default function AgentBubble({ msg }: Props) {
                 <div className="space-y-3">
                   <OutputRenderer output={msg.task.output} />
                   <div className="flex items-center justify-between pt-2 border-t border-border/40">
-                    <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                    <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
                       {msg.task.output?.usage?.total_tokens != null && (
                         <span>{msg.task.output.usage.total_tokens} tokens</span>
                       )}
@@ -131,7 +125,7 @@ export default function AgentBubble({ msg }: Props) {
                             : JSON.stringify(msg.task.output, null, 2));
                           toast.success('Output copied');
                         }}
-                        className="ml-1 inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-primary px-2 py-0.5 rounded border border-border/60"
+                        className="ml-1 inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-primary px-2 py-0.5 rounded border border-border/60"
                         type="button"
                       ><Wand2 className="h-3 w-3" /> Use this</button>
                     </div>
@@ -146,7 +140,7 @@ export default function AgentBubble({ msg }: Props) {
           </TooltipTrigger>
           <TooltipContent side="top">{new Date(msg.ts).toLocaleString()}</TooltipContent>
         </Tooltip>
-        <div className="text-[10px] text-[var(--ag-fg-3)] mt-1">{rel}</div>
+        <div className="text-[12px] text-[var(--ag-fg-3)] mt-1">{rel}</div>
       </div>
     </div>
   );

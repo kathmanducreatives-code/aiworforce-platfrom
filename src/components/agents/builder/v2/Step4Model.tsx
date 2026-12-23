@@ -54,7 +54,7 @@ export default function Step4Model({ value, onChange, department, error }: Props
               )}
             >
               {recommended && (
-                <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/[0.04] text-[var(--ag-fg)] border border-white/10">
                   Recommended
                 </span>
               )}

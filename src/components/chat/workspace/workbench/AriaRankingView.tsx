@@ -66,7 +66,7 @@ export default function AriaRankingView({ output }: { output: any }) {
                     </span>
                   )}
                   {typeof r.score === 'number' && (
-                    <span className="text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-md px-2 py-0.5">
+                    <span className="text-[11px] font-semibold text-[var(--ag-fg)] bg-white/[0.04] border border-white/10 rounded-md px-2 py-0.5">
                       {Math.round(r.score)}
                     </span>
                   )}

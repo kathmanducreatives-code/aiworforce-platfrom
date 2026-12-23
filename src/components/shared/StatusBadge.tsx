@@ -8,9 +8,9 @@ interface StatusBadgeProps {
 }
 
 const statusConfig: Record<string, { bg: string; text: string; dot: string }> = {
-    active: { bg: 'bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' },
-    open: { bg: 'bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' },
-    completed: { bg: 'bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' },
+    active: { bg: 'bg-white/[0.04]', text: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' },
+    open: { bg: 'bg-white/[0.04]', text: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' },
+    completed: { bg: 'bg-white/[0.04]', text: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' },
     sent: { bg: 'bg-blue-500/10', text: 'text-blue-700 dark:text-blue-400', dot: 'bg-blue-500' },
     scheduled: { bg: 'bg-blue-500/10', text: 'text-blue-700 dark:text-blue-400', dot: 'bg-blue-500' },
     pending: { bg: 'bg-amber-500/10', text: 'text-amber-700 dark:text-amber-400', dot: 'bg-amber-500' },

@@ -21,7 +21,7 @@ export default function ChatLauncher({ compact = false, className }: { compact?:
       title="Workforce Chat (⌘J)"
       className={cn(
         'group inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] text-neutral-300 transition-colors',
-        'hover:border-emerald-500/25 hover:bg-white/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/40',
+        'hover:border-white/20 hover:bg-white/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/40',
         compact ? 'h-8 w-8 justify-center' : 'h-8 px-3',
         className,
       )}

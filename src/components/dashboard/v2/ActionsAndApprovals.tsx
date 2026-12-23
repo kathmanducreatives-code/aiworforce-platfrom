@@ -38,9 +38,9 @@ export function RecommendedActionsCard({ data, onPlan, onGenerateBrief }: {
   };
 
   return (
-    <section className="pd-card ag-emerald-glass ag-emerald-glass--elevated pd-span-half" aria-label="Recommended actions">
-      <div className="pd-card__head">
-        <div><h2 className="pd-card-title">Recommended actions</h2><p className="pd-meta">From your Company Brain and current workspace</p></div>
+    <section className="pd-sub pd-span-half" aria-label="Recommended actions">
+      <div className="pd-sub__head">
+        <h3 className="pd-sub__title">Recommended</h3><p className="pd-meta">From your Company Brain and current workspace</p>
       </div>
       {loading ? (
         <div className="space-y-3"><span className="pd-skel" style={{ width: '80%' }} /><span className="pd-skel" style={{ width: '60%' }} /><span className="pd-skel" style={{ width: '70%' }} /></div>
@@ -59,8 +59,8 @@ export function RecommendedActionsCard({ data, onPlan, onGenerateBrief }: {
                   <span className="pd-row__title">{r.title}</span>
                   <span className="pd-row__meta">{r.why}</span>
                 </span>
-                <span className="pd-chip shrink-0" data-tone={KIND_LABEL[r.kind].tone}>{KIND_LABEL[r.kind].label}</span>
-                <ArrowRight size={14} className="mt-1 shrink-0 text-[var(--ag-ws-text-3)]" aria-hidden />
+                <span className="pd-row__kind" data-tone={KIND_LABEL[r.kind].tone}>{KIND_LABEL[r.kind].label}</span>
+                <ArrowRight size={14} className="pd-row__arrow" aria-hidden />
               </button>
             </li>
           ))}
@@ -79,10 +79,10 @@ export function ApprovalsCard({ data }: { data: PremiumDashboardData }) {
   const navigate = useNavigate();
   const items = [...data.approvals].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   return (
-    <section className="pd-card ag-emerald-glass ag-emerald-glass--elevated pd-span-half" aria-label="Pending approvals">
-      <div className="pd-card__head">
-        <div><h2 className="pd-card-title">Awaiting your decision</h2><p className="pd-meta">Work paused until you approve or decline</p></div>
-        <button type="button" className="pd-link" onClick={() => navigate('/awaiting-you')}>Open Awaiting You <ArrowUpRight size={13} aria-hidden /></button>
+    <section className="pd-sub pd-span-half" aria-label="Pending approvals">
+      <div className="pd-sub__head">
+        <h3 className="pd-sub__title">Awaiting your decision</h3><p className="pd-meta">Work paused until you approve or decline</p>
+        <button type="button" className="pd-link pd-sub__link" onClick={() => navigate('/awaiting-you')}>Open Awaiting You <ArrowUpRight size={13} aria-hidden /></button>
       </div>
       {data.approvalsLoading ? (
         <div className="space-y-3"><span className="pd-skel" style={{ width: '75%' }} /><span className="pd-skel" style={{ width: '55%' }} /></div>

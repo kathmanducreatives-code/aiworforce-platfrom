@@ -5,28 +5,45 @@ agent status language, sidebar, chat text tokens).
 Every other page is still on its pre-foundation styles. This document records the foundation, what is
 inconsistent today, and the order to migrate the rest **without a big-bang rewrite**.
 
-## 1. Foundation (`src/styles/agentory-foundation.css`)
+## 1. Foundation — Obsidian Platinum (2026-12-13)
+
+Predominantly neutral (≈90–95%): obsidian, graphite, silver, platinum white. Emerald is the brand's
+**atmosphere** (the moving ambient light) and a **selective accent** (focus, active state, verified data) —
+never the default colour of a button, card, border or chart.
 
 | Token | Value | Use |
 |---|---|---|
-| `--ag-obsidian` | `#080B0C` | page background |
-| `--ag-graphite` | `#0D1111` | sidebars, drawers |
-| `--ag-elevated` | `#151A1B` | cards, menus, dialogs |
-| `--ag-elevated-2` | one step above elevated | hover rows, selected items |
-| `--ag-primary` | `#1FD6A5` | primary action, focus, active state — nothing else |
-| `--ag-mint` | `#5FF2C8` | highlight on primary (glints, live dots) |
-| `--ag-hairline` / `--ag-hairline-strong` | white 6% / 10% | borders, separators |
-| `--ag-fg`, `--ag-fg-2`, `--ag-fg-3` | text primary / secondary / tertiary | |
-| status | success, warning, danger, info | badges and dots only |
-| radii | `--ag-r-sm` 8, `--ag-r-md` 12, `--ag-r-lg` 16, `--ag-r-xl` 22 | |
-| motion | 180–280 ms, `cubic-bezier(0.2,0.8,0.2,1)`; reduced motion → opacity only | |
+| `--ag-obsidian` | `#0B0C0E` | canvas |
+| `--ag-graphite` | `#111315` | sidebar, docked panels |
+| `--ag-elevated` / `--ag-elevated-2` | `#17191C` / `#1E2024` | cards, menus / selected rows |
+| `--ag-platinum` (+ `-hover`, `-press`, `-ink`) | `#ECEEF0` on `#0B0C0E` ink (16.8:1) | primary action |
+| `--ag-control` / `--ag-control-hover` | `#1B1D20` / `#222428` | secondary buttons |
+| `--ag-primary` | `#46C6A0` | focus ring, active rail, verified data — nothing decorative |
+| `--ag-forest` | `#142D25` | the ambient light only |
+| `--ag-fg`, `--ag-fg-2`, `--ag-fg-3` | `#F2F2F3` 17.5:1, `#A1A5AD` 7.9:1, `#82868E` 5.4:1 | text |
+| `--ag-data` | `#B9BDC4` | ordinary chart data (silver) |
+| `--ag-attention` / `--ag-negative` / `--ag-info` | `#D9A95B` / `#D9786E` / `#7C9FD9` | warnings / failures / informational |
+| `--ag-r-btn` | 7px | buttons |
+| type | Geist Sans + Geist Mono, headings ≤ 600, tabular figures for data | |
+
+Tailwind mirrors this: `primary` is platinum, `card`/`popover`/`secondary`/`muted`/`accent` are graphite,
+and the `emerald` scale is retuned around `#46C6A0` so the accent that remains reads calm.
+
+Buttons (`components/ui/button.tsx` → `.ag-btn-*` in `index.css`): **primary** platinum with dark ink,
+**secondary/outline** graphite with a hairline, **ghost** text until hovered, **destructive** muted red.
+No gradients or glows; the only emerald is the keyboard focus ring.
+
+Ambient light (`components/layout/AmbientBackdrop.tsx` + `styles/agentory-ambient.css`): one backdrop at
+shell level, two diffused emerald pools drifting on 52 s / 68 s loops, transform-only, strongest on the
+dashboard and calm on tables, chat and settings; it never resets between pages and stops under
+`prefers-reduced-motion`. Pinned by `tests/frontend/appBackdrop.test.ts`.
 
 Rules:
 
 - Neutral surfaces dominate. Emerald marks *the one thing to do* and *where you are* — never a background wash.
 - Glass (translucent fill + hairline + blur) only on the dashboard hero and floating surfaces over imagery.
   Dense pages (tables, lists, settings) use opaque `--ag-elevated` — no `backdrop-filter`.
-- The dashboard keeps its aurora. Chat gets a single static, low-opacity glow. Every other page: plain obsidian.
+- One moving ambient light for the whole app (see above); chat adds only a faint static glow at the top.
 - Composer: one surface, no nested boxes (`.ag-composer`, `.ag-composer--embedded` inside a glass card).
 
 New names were used deliberately: `index.css` defines `--ag-text`/`--ag-surface` as RGB triplets while

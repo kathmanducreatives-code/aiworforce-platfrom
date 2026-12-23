@@ -24,18 +24,18 @@ export default function LeadSourcingErrorCard({ payload, conversationId }: { pay
   return (
     <div className="rounded-[14px] border border-[rgb(229_134_123/0.3)] bg-[rgb(229_134_123/0.05)] p-4 sm:p-5 max-w-[640px]">
       <div className="flex items-center gap-2 mb-1">
-        <span className="h-6 w-6 rounded-md bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-          <AlertTriangle className="h-3.5 w-3.5 text-red-300" />
+        <span className="h-6 w-6 rounded-md bg-tone-neg/10 border border-tone-neg/30 flex items-center justify-center">
+          <AlertTriangle className="h-3.5 w-3.5 text-tone-neg" />
         </span>
         <div className="text-[13px] font-semibold text-[var(--ag-fg)]">{payload.title || 'Scout could not source leads'}</div>
       </div>
       <p className="text-[12px] text-[var(--ag-fg-body)] leading-relaxed mb-2">{payload.message}</p>
-      <div className="text-[11px] text-[var(--ag-fg-3)] space-y-0.5 mb-3">
+      <div className="text-[12px] text-[var(--ag-fg-3)] space-y-0.5 mb-3">
         {payload.source_type && <div>Source: {payload.source_type}</div>}
         {payload.criteria && <div>Criteria: {payload.criteria}</div>}
         {typeof payload.count === 'number' && <div>Count: {payload.count}</div>}
-        {payload.error && <div className="text-red-300/80">Error: {payload.error}</div>}
-        <div className="text-emerald-400/70">No leads saved · no credits charged · nothing sent.</div>
+        {payload.error && <div className="text-tone-neg/80">Error: {payload.error}</div>}
+        <div className="text-tone-pos/70">No leads saved · no credits charged · nothing sent.</div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {/* Recovery pills from backend next_actions (broaden/edit/change source/…). */}

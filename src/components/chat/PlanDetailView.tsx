@@ -149,7 +149,7 @@ function StatusPill({ status }: { status: string }) {
     planning: 'bg-muted text-muted-foreground border-border',
     executing: 'bg-primary/10 text-primary border-primary/30',
     awaiting_approval: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-    complete: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+    complete: 'bg-white/[0.04] text-emerald-400 border-white/10',
     failed: 'bg-destructive/10 text-destructive border-destructive/30',
   };
   return (

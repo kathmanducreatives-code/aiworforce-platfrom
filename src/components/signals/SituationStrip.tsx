@@ -53,7 +53,7 @@ function subjectName(c: SignalCluster): string {
 }
 
 const KIND_TINT: Record<string, string> = {
-  company: "border-emerald-500/25 bg-emerald-500/[0.04]",
+  company: "border-white/10 bg-white/[0.04]",
   competitor: "border-amber-500/25 bg-amber-500/[0.04]",
   market: "border-sky-500/25 bg-sky-500/[0.04]",
 };
@@ -63,7 +63,7 @@ const BAND_LABEL: Record<string, string> = {
   high: "High priority", medium: "Worth a look", low: "Low relevance", none: "Not relevant",
 };
 const BAND_TINT: Record<string, string> = {
-  high: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
+  high: "text-emerald-300 border-white/10 bg-white/[0.04]",
   medium: "text-sky-300 border-sky-500/30 bg-sky-500/10",
   low: "text-neutral-400 border-border bg-muted/30",
   none: "text-[var(--ag-fg-3)] border-border bg-muted/20",

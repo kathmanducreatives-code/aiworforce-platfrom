@@ -81,7 +81,7 @@ export default function Step5Capabilities({ rows, onChange, department, error }:
                 key={ex.capability}
                 onClick={() => add(ex)}
                 disabled={rows.length >= MAX}
-                className="text-[11px] font-mono px-3 py-1.5 rounded-full border border-border/60 bg-card/40 hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-300 text-foreground/80 transition disabled:opacity-40"
+                className="text-[11px] font-mono px-3 py-1.5 rounded-full border border-border/60 bg-card/40 hover:border-white/20 hover:bg-white/[0.07] hover:text-[var(--ag-fg)] text-foreground/80 transition disabled:opacity-40"
               >
                 + {ex.capability} <span className="text-muted-foreground">({ex.input_type} → {ex.output_type})</span>
               </button>

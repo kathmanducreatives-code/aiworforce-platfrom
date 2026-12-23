@@ -35,8 +35,8 @@ export default function TrustSummary({ totalRaw, verified, needsVerification, la
     const accepted = cats.reduce((s, [, c]) => s + c.accepted, 0);
     const rejected = Math.max(found - accepted, 0);
     return (
-      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4 flex items-start gap-3">
-        <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-300"><ShieldCheck className="h-4 w-4" /></div>
+      <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4 flex items-start gap-3">
+        <div className="p-2 rounded-lg bg-white/[0.04] text-[var(--ag-fg)]"><ShieldCheck className="h-4 w-4" /></div>
         <div className="text-[14px] text-neutral-200 min-w-0">
           <div className="font-semibold text-foreground">Last scan summary</div>
           <div className="text-neutral-300 text-[13px] mt-0.5">

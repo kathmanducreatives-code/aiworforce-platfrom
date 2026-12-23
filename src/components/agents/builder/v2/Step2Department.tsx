@@ -29,7 +29,7 @@ export default function Step2Department({ value, onChange, error }: Props) {
               className={cn(
                 'group text-left rounded-2xl border p-5 transition-all',
                 selected
-                  ? `bg-emerald-500/[0.06] border-emerald-500/60 ${d.glow}`
+                  ? `bg-white/[0.04] border-white/10 ${d.glow}`
                   : 'border-border/60 bg-card/40 hover:border-border hover:bg-card/70',
               )}
             >
@@ -62,7 +62,7 @@ export default function Step2Department({ value, onChange, error }: Props) {
                     <span className="text-[10px] text-muted-foreground">{d.agents.join(', ')}</span>
                   </>
                 ) : (
-                  <span className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Be the first</span>
+                  <span className="text-[10px] text-[var(--ag-fg-3)] font-semibold uppercase tracking-wider">Be the first</span>
                 )}
               </div>
             </button>

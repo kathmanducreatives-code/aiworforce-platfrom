@@ -19,6 +19,17 @@ export default {
 		},
 		extend: {
 			colors: {
+				/* — Selective emerald (Obsidian Platinum): Tailwind's emerald scale retuned around
+				   #3AC6A0 so the accent that remains (status dots, verified marks, small icons) reads
+				   calm and consistent instead of saturated neon. — */
+				emerald: {
+					50: '#effaf6', 100: '#d7f3ea', 200: '#b0e6d5', 300: '#86d8bf', 400: '#5fd3b0',
+					500: '#3ac6a0', 600: '#36a586', 700: '#2b836b', 800: '#246856', 900: '#1d5246', 950: '#0f2e27',
+				},
+				/* — Semantic status tones (Intelligence Chat UI-2): the six Status tones as utilities, so cards
+				   say positive / attention / negative / info instead of picking a Tailwind hue. Same values as
+				   --ag-positive / --ag-attention / --ag-negative / --ag-info in agentory-foundation.css. — */
+				tone: { pos: '#3ac6a0', attn: '#d9a95b', neg: '#d9786e', info: '#7c9fd9' },
 				/* — Deep Space layers — */
 				'space-0': '#000000',
 				'space-1': '#050505',
@@ -34,70 +45,70 @@ export default {
 				/* — Hairlines — */
 				hairline: 'rgba(255, 255, 255, 0.06)',
 				'hairline-strong': 'rgba(255, 255, 255, 0.10)',
-				'edge-emerald': 'rgba(16, 185, 129, 0.30)',
+				'edge-emerald': 'rgba(255, 255, 255, 0.14)',
 				/* — Emerald system — */
-				'emerald-deep': '#059669',
-				'emerald-core': '#10B981',
-				'emerald-glow-color': '#34D399',
-				'emerald-ambient': 'rgba(16, 185, 129, 0.08)',
-				'emerald-focus': 'rgba(16, 185, 129, 0.25)',
+				'emerald-deep': '#2f9c7d',
+				'emerald-core': '#3ac6a0',
+				'emerald-glow-color': '#5fd3b0',
+				'emerald-ambient': 'rgba(58, 198, 160, 0.06)',
+				'emerald-focus': 'rgba(58, 198, 160, 0.22)',
 
 				/* — Legacy aliases — kept so unmigrated components don't break — */
 				border: 'rgba(255, 255, 255, 0.06)',
 				'border-subtle': 'rgba(255, 255, 255, 0.06)',
-				'border-accent': 'rgba(16, 185, 129, 0.30)',
-				'layer-0': '#000000',
-				'layer-1': '#050505',
-				'layer-2': '#0A0A0A',
+				'border-accent': 'rgba(255, 255, 255, 0.14)',
+				'layer-0': '#08090A',
+				'layer-1': '#090A0C',
+				'layer-2': '#111317',
 				'layer-3': 'rgba(255, 255, 255, 0.04)',
 				'border-hairline': 'rgba(255, 255, 255, 0.06)',
 				'border-soft': 'rgba(255, 255, 255, 0.10)',
-				'border-active': 'rgba(16, 185, 129, 0.30)',
+				'border-active': 'rgba(255, 255, 255, 0.18)',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',
-				/* Surfaces carry a trace of green in the black (the Lead Library's
-				   rgb(10,13,12)), so every card, menu and fill sits in the same room light.
+				/* Obsidian Platinum (2026-12-13): neutral surfaces; `primary` is platinum (the
+				   primary action colour), not emerald. Emerald lives in the `emerald` scale above.
 				/* Map shadcn semantic names to Deep Space layers (kept as literals
 				   so light-theme HSL vars still drive the actual painted color via
 				   hsl(var(--background)) in body styles — these literals are the
 				   dark-mode fallback for components that opt out of vars). */
-				background: '#050505',
-				foreground: '#EDEDED',
-				'text-tertiary': '#7D8582', /* = --ag-fg-3; #6B7280 was ~4:1 */
-				'surface-elevated': '#0F1312',
-				'surface-hover': '#151A19',
+				background: '#090A0C',
+				foreground: '#F1F2F4',
+				'text-tertiary': '#858B96', /* = --ag-fg-3, 5.4:1 */
+				'surface-elevated': '#181B1F',
+				'surface-hover': '#20242A',
 				primary: {
-					'100': 'rgba(16, 185, 129, 0.1)',
-					'200': 'rgba(16, 185, 129, 0.2)',
-					DEFAULT: '#10B981',
-					foreground: '#FFFFFF',
-					light: '#34D399',
-					dark: '#059669'
+					'100': 'rgba(255, 255, 255, 0.06)',
+					'200': 'rgba(255, 255, 255, 0.12)',
+					DEFAULT: '#E9EBEF',
+					foreground: '#090A0C',
+					light: '#FFFFFF',
+					dark: '#D9DCDF'
 				},
 				secondary: {
-					DEFAULT: '#0A0D0C',
-					foreground: '#EDEDED'
+					DEFAULT: '#1B1E22',
+					foreground: '#F1F2F4'
 				},
 				accent: {
-					DEFAULT: '#151A19',
-					foreground: '#EDEDED',
-					secondary: 'rgba(16, 185, 129, 0.08)'
+					DEFAULT: '#20242A',
+					foreground: '#F1F2F4',
+					secondary: 'rgba(255, 255, 255, 0.05)'
 				},
 				destructive: {
-					DEFAULT: '#F43F5E',
+					DEFAULT: '#D9786E',
 					foreground: '#FFFFFF'
 				},
 				muted: {
-					DEFAULT: '#141918',
-					foreground: '#9CA3AF'
+					DEFAULT: '#181B1F',
+					foreground: '#B0B5BE'
 				},
 				popover: {
-					DEFAULT: '#0E1211',
-					foreground: '#EDEDED'
+					DEFAULT: '#181B1F',
+					foreground: '#F1F2F4'
 				},
 				card: {
-					DEFAULT: '#0D1110',
-					foreground: '#EDEDED'
+					DEFAULT: '#111317',
+					foreground: '#F1F2F4'
 				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
@@ -147,13 +158,13 @@ export default {
 				elevated: '0 8px 24px -6px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06)',
 				floating: '0 24px 64px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06)',
 				/* Emerald glow system — restrained */
-				'emerald-soft': '0 0 24px rgba(16, 185, 129, 0.08)',
-				'emerald-focus': '0 0 32px rgba(16, 185, 129, 0.25)',
+				'emerald-soft': '0 1px 2px rgba(0, 0, 0, 0.3)',
+				'emerald-focus': '0 0 0 3px rgba(58, 198, 160, 0.18)',
 				/* Legacy aliases — keep existing classnames working */
-				primary: '0 0 24px rgba(16, 185, 129, 0.08)',
-				'primary-lg': '0 0 32px rgba(16, 185, 129, 0.25)',
+				primary: '0 1px 2px rgba(0, 0, 0, 0.35)',
+				'primary-lg': '0 10px 28px -16px rgba(0, 0, 0, 0.6)',
 				glow: '0 0 20px rgba(255, 255, 255, 0.04)',
-				'emerald-glow': '0 0 24px rgba(16, 185, 129, 0.12)'
+				'emerald-glow': '0 1px 2px rgba(0, 0, 0, 0.3)'
 			},
 			transitionTimingFunction: {
 				smooth: 'var(--transition-smooth)'
@@ -395,7 +406,7 @@ export default {
 				geist: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
 				'geist-mono': ['"Geist Mono"', 'ui-monospace', 'monospace'],
 				sans: [
-					'"DM Sans"',
+					'Geist',
 					'ui-sans-serif',
 					'system-ui',
 					'sans-serif'
@@ -407,7 +418,7 @@ export default {
 					'serif'
 				],
 				mono: [
-					'"JetBrains Mono"',
+					'"Geist Mono"',
 					'ui-monospace',
 					'monospace'
 				]

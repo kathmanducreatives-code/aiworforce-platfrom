@@ -22,7 +22,7 @@ const Stat = ({
     <div
       className={cn(
         'h-10 w-10 rounded-xl flex items-center justify-center',
-        accent === 'emerald' && 'bg-emerald-500/10 text-emerald-300',
+        accent === 'emerald' && 'bg-white/[0.04] text-emerald-300',
         accent === 'sky' && 'bg-sky-500/10 text-sky-300',
         accent === 'amber' && 'bg-amber-500/10 text-amber-300',
       )}

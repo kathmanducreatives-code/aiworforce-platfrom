@@ -203,9 +203,10 @@ Deno.test("BY DESIGN: ORION reads only canonical rows (a legacy-only row is invi
 
 // ═══ SIGNALS PAGE · rendering and controls (static: the page is React, not importable here) ══
 const read = (p: string) => Deno.readTextFileSync(new URL(`../../../../${p}`, import.meta.url));
-Deno.test("FIXED: every signal type has a card — the page renders every row through CanonicalSignalCard", () => {
-  const list = read("src/components/signals/workspace/SignalsFeedList.tsx");
-  assertStringIncludes(list, "CanonicalSignalCard");
+Deno.test("FIXED: every signal type has a card — the page renders every row through SignalRow", () => {
+  const list = read("src/components/signals/radar/SignalFeedView.tsx");
+  assertStringIncludes(list, "{p.filtered.map((s) => (");
+  assertStringIncludes(list, "<SignalRow signal={s}");
   assertFalse(list.includes("SignalCardRouter"), "no type router that drops unknown types");
   const view = read("src/lib/signalCardView.ts");
   for (const t of ["expansion", "funding", "launch", "competitor", "hiring"]) assertStringIncludes(view, t);
@@ -215,18 +216,18 @@ Deno.test("FIXED: the Signals page is LISA's — name, status, copy and panel; t
   assertStringIncludes(page, "resolveAgent('lisa')");
   assertStringIncludes(page, "useDepartmentAgentStatus(workspaceId, 'lisa')");
   assertFalse(/Lyra|resolveAgent\('scout'\)/.test(page.replace(/\/\/.*$/gm, "")), "no Lyra / scout identity left on the page");
-  const copilot = read("src/components/signals/workspace/LisaCopilot.tsx");
+  const copilot = read("src/components/signals/radar/LisaPanel.tsx");
   assertStringIncludes(copilot, "action_source: 'signals_lisa'");
   assertStringIncludes(copilot, "metadata: { department: 'lisa', lisa_mode: mode }");
   assertFalse(copilot.includes("INSIGHTS"), "no invented market insights");
-  const brief = read("src/components/signals/workspace/TodaysSignalBrief.tsx");
+  const brief = read("src/components/signals/radar/SignalFeedView.tsx");
   assertFalse(/Lyra/.test(brief));
   assertStringIncludes(brief, "Monitoring is not active");
 });
 Deno.test("FIXED: the review filter on the Signals page filters (no no-op handler)", () => {
   const page = read("src/pages/Signals.tsx");
-  assertFalse(page.includes("onReviewFilterChange={() => {}}"));
-  assertStringIncludes(page, "onReviewFilterChange={setReviewFilter}");
+  assertFalse(page.includes("onReview={() => {}}"));
+  assertStringIncludes(page, "onReview={setReviewFilter}");
   assertStringIncludes(page, "matchesReview(");
 });
 

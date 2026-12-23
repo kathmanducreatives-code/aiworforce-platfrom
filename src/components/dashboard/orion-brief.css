@@ -19,7 +19,7 @@
 .orion-action { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 500; }
 
 .orion-conf { font-size: 10px; padding: 2px 7px; border-radius: 999px; letter-spacing: .02em; }
-.orion-conf--high { color: #9ee8c3; background: #10b98122; }
+.orion-conf--high { color: #9ee8c3; background: #46c6a022; }
 .orion-conf--medium { color: #dfc995; background: #dfc99518; }
 .orion-conf--low { color: #fca5a5; background: #f8717118; }
 

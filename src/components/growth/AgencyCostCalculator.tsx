@@ -74,7 +74,7 @@ const AgencyCostCalculator = () => {
           <p className="text-lg font-bold text-primary">${SCREENING_PILOT_COST}</p>
           <p className="text-xs text-muted-foreground">ScreeningPilot</p>
         </div>
-        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-center">
+        <div className="rounded-lg border border-white/10 bg-white/[0.04] p-3 text-center">
           <p className="text-lg font-bold text-emerald-400 flex items-center justify-center gap-1">
             <TrendingDown className="h-4 w-4" /> {savingsPercent}%
           </p>

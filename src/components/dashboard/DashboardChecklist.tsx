@@ -215,14 +215,14 @@ export default function DashboardChecklist() {
   if (allCompleted || dismissed || dbState.loading || !workspaceId) return null;
 
   return (
-    <div className="mb-6 rounded-xl border border-white/[0.06] bg-neutral-950/20 p-5 backdrop-blur-sm">
-      <div className="flex items-center justify-between border-b border-white/[0.04] pb-3 mb-4">
+    <div className="mb-6 rounded-[14px] border border-white/[0.07] bg-[#111317]/70 px-5 pt-5 pb-2">
+      <div className="flex items-center justify-between pb-3">
         <div>
-          <h4 className="text-[14.5px] font-bold text-white tracking-tight">Your first Agentory loop</h4>
-          <p className="text-[12px] text-neutral-400 mt-0.5">Complete these steps to experience the full AI outreach cycle.</p>
+          <h4 className="text-[15px] font-semibold text-[var(--ag-fg)] tracking-tight">Your first Agentory loop</h4>
+          <p className="text-[12.5px] text-[var(--ag-fg-3)] mt-0.5">Complete these steps to experience the full AI outreach cycle.</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/[0.06] border border-emerald-500/20 px-2 py-0.5 rounded">
+          <span className="text-[12px] font-mono tabular-nums text-[var(--ag-fg-2)]">
             {tasks.filter((t) => t.checked).length} / 5 complete
           </span>
           <button
@@ -236,18 +236,14 @@ export default function DashboardChecklist() {
         </div>
       </div>
 
-      <div className="space-y-3.5">
+      <div className="divide-y divide-white/[0.06]">
         {tasks.map((task) => {
           const Icon = task.icon;
           return (
             <div
               key={task.id}
-              className={`flex items-start justify-between gap-4 p-2 rounded-lg border transition-all ${
-                task.checked
-                  ? 'border-emerald-500/10 bg-emerald-500/[0.01] opacity-75'
-                  : task.blocked
-                  ? 'border-white/[0.03] bg-transparent opacity-50'
-                  : 'border-white/[0.05] bg-white/[0.01] hover:bg-white/[0.02]'
+              className={`flex items-start justify-between gap-4 py-3 transition-opacity ${
+                task.checked ? 'opacity-70' : task.blocked ? 'opacity-50' : ''
               }`}
             >
               <div className="flex items-start gap-3 min-w-0">
@@ -286,7 +282,7 @@ export default function DashboardChecklist() {
                 <button
                   type="button"
                   onClick={() => navigate(task.actionRoute!)}
-                  className="h-7 px-2.5 rounded border border-white/10 hover:border-emerald-500/30 bg-white/[0.02] hover:bg-emerald-500/10 text-[11px] font-semibold text-neutral-200 hover:text-emerald-300 flex items-center gap-1 transition-colors shrink-0"
+                  className="h-7 px-2.5 rounded border border-white/10 hover:border-white/20 bg-white/[0.02] hover:bg-white/[0.07] text-[11px] font-semibold text-neutral-200 hover:text-[var(--ag-fg)] flex items-center gap-1 transition-colors shrink-0"
                 >
                   {task.actionText} <ArrowRight className="h-3 w-3" />
                 </button>

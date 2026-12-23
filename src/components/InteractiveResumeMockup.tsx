@@ -2,7 +2,7 @@ const InteractiveResumeMockup = () => {
   return (
     <div className="relative animate-float-gentle">
       {/* Glow effect behind card */}
-      <div className="absolute inset-0 bg-gradient-to-r from-teal-500/20 to-cyan-500/20 blur-3xl rounded-3xl" />
+      <div className="absolute inset-0 bg-gradient-to-r from-white/[0.04] to-cyan-500/20 blur-3xl rounded-3xl" />
       
       {/* Main card */}
       <div className="relative bg-[#1a1a1a] border border-teal-500/30 rounded-2xl p-8 

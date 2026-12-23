@@ -44,7 +44,7 @@ export function CollaborationBoardView({ board, onDecide, busy }: CollaborationB
             <Badge>Found by {AGENT[it.discovered_by]}</Badge>
             <Badge variant="outline" data-testid="verification">{it.verification}</Badge>
             {it.trusted
-              ? <Badge variant="outline" className="border-emerald-400/40 text-emerald-300"><ShieldCheck className="mr-1 h-3 w-3" />Usable for recommendations</Badge>
+              ? <Badge variant="outline" className="border-white/10 text-emerald-300"><ShieldCheck className="mr-1 h-3 w-3" />Usable for recommendations</Badge>
               : <Badge variant="outline" className="border-amber-400/40 text-amber-200"><AlertTriangle className="mr-1 h-3 w-3" />Not used for recommendations</Badge>}
             <span className="ml-auto text-sm font-semibold">{it.company}</span>
           </header>

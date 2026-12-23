@@ -177,7 +177,7 @@ function NextStepCard({ workbenchRows, conversationId }: { workbenchRows?: any[]
   };
 
   return (
-    <div className="rounded-xl border border-emerald-500/15 bg-gradient-to-r from-emerald-500/[0.04] to-transparent p-4">
+    <div className="rounded-xl border border-white/10 bg-gradient-to-r from-white/[0.04] to-transparent p-4">
       <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-3)] mb-2">Recommended next step</div>
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">

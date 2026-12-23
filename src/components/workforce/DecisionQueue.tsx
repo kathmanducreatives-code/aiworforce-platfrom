@@ -58,7 +58,7 @@ export default function DecisionQueue({ items }: { items: DecisionItem[] }) {
               <div className="flex items-center gap-1.5 mt-2.5">
                 <button
                   onClick={() => navigate('/awaiting-you')}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium text-[var(--ag-fg)] bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 transition-colors"
                 >
                   <Check className="h-3 w-3" />
                   Approve

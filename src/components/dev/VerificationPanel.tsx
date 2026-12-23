@@ -108,7 +108,7 @@ export default function VerificationPanel() {
           </span>
           <span className={cn(
             'px-1.5 py-0.5 rounded text-[9px] font-bold',
-            failures === 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400',
+            failures === 0 ? 'bg-white/[0.04] text-emerald-400' : 'bg-rose-500/15 text-rose-400',
           )}>
             {failures === 0 ? 'OK' : `${failures} FAIL`}
           </span>

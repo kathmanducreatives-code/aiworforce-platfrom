@@ -57,11 +57,13 @@ Deno.test("UI · a feed of fixtures only says 'Test fixture — no verified real
 
 Deno.test("UI · qualification gaps are stated (size unknown) and kept separate from relevance and confidence", () => {
   assertEquals(qualificationGaps(row("q")), ["employee count unknown", "industry not confirmed", "company website not confirmed"]);
-  const card = Deno.readTextFileSync(new URL("../../src/components/signals/workspace/CanonicalSignalCard.tsx", import.meta.url));
+  const card = Deno.readTextFileSync(new URL("../../src/components/signals/radar/SignalIntelPanel.tsx", import.meta.url));
   assertStringIncludes(card, "Confidence the event is real");
   // V2.2: the event's relevance is labelled MARKET relevance; prospect fit is a separate chip.
   assertStringIncludes(card, "Market relevance");
-  assertStringIncludes(card, "market relevance is not the same as a qualified account");
+  assertStringIncludes(card, "Market relevance is not the same as a qualified account");
+  const feedRow = Deno.readTextFileSync(new URL("../../src/components/signals/radar/SignalRow.tsx", import.meta.url));
+  assertStringIncludes(feedRow, "market relevance");
   assertStringIncludes(card, "prospect-chip");
   assertStringIncludes(card, 'data-testid="signal-sources"');
   assertStringIncludes(card, 'data-testid="verification-why"');
@@ -75,12 +77,13 @@ Deno.test("UI · plan schedule: off-flag truth, next run, failures, degraded, ca
   assertStringIncludes(planScheduleLine({ ...base, status: "degraded", consecutive_failures: 3, last_error: "http_502" }, true)!, "Stopped after 3 failed runs");
   assertEquals(planScheduleLine({ ...base, status: "cancelled" }, true), "Cancelled — this plan will not run again.");
   assertEquals(planScheduleLine({ ...base, frequency: "once", status: "approved" }, true), null);
-  const panel = Deno.readTextFileSync(new URL("../../src/components/signals/workspace/MonitoringPlansPanel.tsx", import.meta.url));
-  assertStringIncludes(panel, "act(p, 'resume')");
-  assertStringIncludes(panel, "act(p, 'cancel')");
+  const read = (f: string) => Deno.readTextFileSync(new URL(`../../src/components/signals/radar/${f}`, import.meta.url));
+  const panel = read("PlanDetailPanel.tsx");
+  assertStringIncludes(panel, "onDecide(p, 'resume')");
+  assertStringIncludes(panel, "onDecide(p, 'cancel')");
   assertStringIncludes(panel, "Cancel plan");
-  assertStringIncludes(panel, 'data-testid="provider-status"');
-  assertStringIncludes(panel, 'data-testid="scan-cost"');
+  assertStringIncludes(read("MonitoringView.tsx"), 'data-testid="provider-status"');
+  assertStringIncludes(read("ScanHistoryView.tsx"), 'data-testid="scan-cost"');
   // The plan list must keep working on a project WITHOUT the lifecycle migration.
   const hook = Deno.readTextFileSync(new URL("../../src/hooks/useMonitoringPlans.ts", import.meta.url));
   assertStringIncludes(hook, ".select('*')");

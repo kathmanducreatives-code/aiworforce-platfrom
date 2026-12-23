@@ -18,7 +18,7 @@ function ActionRow({ items }: { items: { label: string; icon: any; onClick: () =
           <button
             key={a.label}
             onClick={a.onClick}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-emerald-500/[0.06] hover:border-emerald-500/30 hover:text-[var(--ag-fg)] transition-colors"
+            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-body)] hover:bg-white/[0.07] hover:border-white/20 hover:text-[var(--ag-fg)] transition-colors"
           >
             <Icon className="h-3 w-3" /> {a.label}
           </button>
@@ -128,12 +128,12 @@ export default function ScoutResultsView({ output }: { output: any }) {
   return (
     <div className="space-y-3">
       {(actorLabel || actorKey || actorId) && (
-        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-[var(--ag-fg-body)]">
+        <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] text-[var(--ag-fg-body)]">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-emerald-300 font-medium">Actor:</span>
             <span>{actorLabel ?? actorKey ?? actorId}</span>
             {actorId && <span className="font-mono text-[var(--ag-fg-3)]">({actorId})</span>}
-            <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded border ${actorDisabled ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'}`}>
+            <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded border ${actorDisabled ? 'border-amber-500/30 bg-amber-500/10 text-amber-300' : 'border-white/10 bg-white/[0.04] text-[var(--ag-fg)]'}`}>
               {actorDisabled ? 'disabled' : 'enabled'}
             </span>
           </div>
@@ -144,7 +144,7 @@ export default function ScoutResultsView({ output }: { output: any }) {
         </div>
       )}
       <div className="flex items-center gap-2 text-[11px] text-[var(--ag-fg-3)] flex-wrap">
-        <span className="px-2 py-0.5 rounded-md border border-emerald-500/20 bg-emerald-500/10 text-emerald-300">
+        <span className="px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">
           {total} result{total === 1 ? '' : 's'}
         </span>
         {actorKey && <span>key: <span className="text-[var(--ag-fg-body)] font-mono">{actorKey}</span></span>}

@@ -37,7 +37,7 @@ export default function AgentPresenceBar({ activeSlug, working, className }: Pro
                 aria-label={`${profile.name}, ${profile.role}${status ? `, ${status}` : ''}`}
                 className={cn(
                   'relative inline-flex rounded-full transition-opacity outline-none focus-visible:ring-1 focus-visible:ring-white/40',
-                  isActive ? 'opacity-100 ring-1 ring-emerald-400/70 ring-offset-1 ring-offset-background' : 'opacity-50 hover:opacity-90',
+                  isActive ? 'opacity-100 ring-1 ring-white/10 ring-offset-1 ring-offset-background' : 'opacity-50 hover:opacity-90',
                 )}
               >
                 <AgentAvatar

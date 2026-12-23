@@ -40,12 +40,12 @@ const SIGNAL_COLORS: Record<string, string> = {
     'Decision Maker': 'bg-violet-500/20 text-violet-300 border-violet-500/30',
     'Frustrated': 'bg-rose-500/20 text-rose-300 border-rose-500/30',
     'Agency Mention': 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    'Budget Mentioned': 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+    'Budget Mentioned': 'bg-white/[0.06] text-emerald-300 border-white/10',
     'Actively Hiring': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
 };
 
 const scoreColor = (score: number) => {
-    if (score >= 4) return 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30';
+    if (score >= 4) return 'text-emerald-400 bg-white/[0.04] border-white/10';
     if (score >= 3) return 'text-amber-400 bg-amber-400/10 border-amber-400/30';
     return 'text-muted-foreground bg-muted border-border';
 };
@@ -194,7 +194,7 @@ const LeadRow = ({ lead, onMarkSent }: LeadRowProps) => {
                         className={cn(
                             'flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all flex-1 lg:flex-none',
                             sent
-                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 cursor-not-allowed'
+                                ? 'bg-white/[0.04] text-emerald-400 border-white/10 cursor-not-allowed'
                                 : marking
                                     ? 'border-border text-muted-foreground cursor-wait'
                                     : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 active:scale-95'
