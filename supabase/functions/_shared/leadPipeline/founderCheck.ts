@@ -22,6 +22,7 @@
 // a missing check leaves an eligible company eligible.
 
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
+import { failureDetail } from "./runErrors.ts";
 import { classifyDecisionMakerRole } from "../decisionMaker/roleFamily.ts";
 import { companyLinkedInSlug } from "../decisionMaker/companyIdentity.ts";
 import { normalizePersonName } from "../decisionMaker/personProfile.ts";
@@ -78,7 +79,7 @@ export async function checkFounders(
     const spent = run.chargedUsd ?? (COMPANY_EMPLOYEES_ACTOR.perStartUsd + COMPANY_EMPLOYEES_ACTOR.perItemUsd * run.items.length);
     return { checks, spentUsd: Math.round(spent * 1e6) / 1e6, stopped: null };
   } catch (e) {
-    targets.forEach((t) => una(t, `founder check failed (${(e as Error)?.name ?? "error"}); not retried`));
+    targets.forEach((t) => una(t, `founder check failed (${failureDetail(e)}); not retried`));
     return { checks, spentUsd: worst, stopped: "charge_uncertain" };
   }
 }

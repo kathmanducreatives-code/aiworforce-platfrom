@@ -121,7 +121,7 @@ export function ledgeredInvoker(invoke: ActorInvoker, ledger: import("../discove
     const units = usdToUnits(worstCaseUsd({ key: actorKey, ...a }, opts.maxItems));
     const cap = usdToUnits(scope.maxUsd);
     const r = await ledger.reserve({ workspaceId: scope.workspaceId, missionId: scope.missionId, provider: "apify", key: opts.idempotencyKey, credits: units, providerCap: cap, missionCap: Infinity });
-    if (!r.ok) throw new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`);
+    if (!r.ok) throw Object.assign(new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`), { earlierChargeUncertain: r.reason === "charge_uncertain" });
     if (r.replay) return { ...(r.result as ActorRun), chargedUsd: 0 };
     try {
       const run = await invoke(actorKey, input, opts);

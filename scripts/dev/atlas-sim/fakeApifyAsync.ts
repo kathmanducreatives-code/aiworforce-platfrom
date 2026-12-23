@@ -33,6 +33,8 @@ export interface FakeApifyOptions {
   dropStartResponse?: (actorId: string, n: number) => boolean;
   /** Answer the start with this status, creating nothing (4xx) or something unknown (5xx). */
   startStatus?: (actorId: string, n: number) => number | null;
+  /** A refused start with Apify's error body (`{error:{type,message}}`), creating nothing. */
+  startError?: (actorId: string, n: number) => { status: number; type: string; message: string } | null;
   /** Builds the fake knows per actor; a start naming another build is 404 (nothing created). */
   builds?: Record<string, string>;
   /** A status read that fails (500) with this probability (deterministic `rand`). */
@@ -88,6 +90,8 @@ export function fakeApify(o: FakeApifyOptions = {}) {
       const input = JSON.parse(init.body ?? "{}");
       const forced = o.startStatus?.(actorId, n) ?? null;
       const knownBuild = o.builds?.[actorId];
+      const refused = o.startError?.(actorId, n) ?? null;
+      if (refused) { starts.push({ actorId, input, query: q, created: false, authHeader: auth }); return Promise.resolve(json(refused.status, { error: { type: refused.type, message: refused.message } })); }
       if (forced && forced < 500) { starts.push({ actorId, input, query: q, created: false, authHeader: auth }); return Promise.resolve(json(forced, { error: { type: "invalid-input" } })); }
       if (knownBuild && q.build !== knownBuild) { starts.push({ actorId, input, query: q, created: false, authHeader: auth }); return Promise.resolve(json(404, { error: { type: "record-not-found", message: `build ${q.build} not found` } })); }
       const plan = { durationS: 20, terminal: "SUCCEEDED" as const, ...(o.plan?.(actorId, input, n) ?? {}) };

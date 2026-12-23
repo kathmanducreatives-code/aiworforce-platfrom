@@ -37,6 +37,7 @@
 // `leadOceanPhoneAuthProbe` runs before any paid lookup and stops on 401.
 
 import type { AdapterDeps } from "../discoveryProviders/adapter.ts";
+import { failureDetail } from "./runErrors.ts";
 import { pickStr } from "../discoveryProviders/adapter.ts";
 import { callProvider } from "../discoveryProviders/http.ts";
 import type { EnrichmentAuthorization, UsageLedger } from "../discoveryProviders/budget.ts";
@@ -147,7 +148,7 @@ export async function leadOceanPhoneAuthProbe(deps: AdapterDeps): Promise<{ ok: 
     if (res.status === 403) return { ok: false, status: 403, reason: `key lacks the scope for ${LEADOCEAN_PHONE_PATH}: ${message || "forbidden"}` };
     return { ok: false, status: res.status, reason: `unexpected ${res.status} from the probe; no lookup attempted` };
   } catch (e) {
-    return { ok: false, status: null, reason: `probe failed (${(e as Error)?.name ?? "error"})` };
+    return { ok: false, status: null, reason: `probe failed (${failureDetail(e)})` };
   }
 }
 

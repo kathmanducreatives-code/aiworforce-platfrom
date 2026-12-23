@@ -26,6 +26,56 @@ export function rethrowPending(e: unknown): void {
   if (e instanceof RunPending) throw e;
 }
 
-/** What a failed step cost: the run's own receipt when it was read, else its worst case. */
+/**
+ * A provider REFUSED the call before anything ran (apifyInvoker/apifyRuns `ApifyRefusal`: not on
+ * the allowlist, no reviewed build, bad input, the ledger said no, or the provider answered the
+ * start with a definite 4xx). Its reservation is released, so it bought nothing. Matched by name:
+ * this module stays dependency-free.
+ */
+export const isProviderRefusal = (e: unknown): boolean =>
+  (e as Error)?.name === "ApifyRefusal" && (e as { earlierChargeUncertain?: boolean }).earlierChargeUncertain !== true;
+/** The ledger refused because an EARLIER start of this step may have bought: its worst case stands. */
+const earlierUncertain = (e: unknown): boolean => (e as { earlierChargeUncertain?: boolean })?.earlierChargeUncertain === true;
+
+/**
+ * What a failed step cost: $0 for a refusal (nothing started, reservation released), the run's
+ * own receipt when it was read, else its worst case (a start that may have bought).
+ */
 export const failedChargeUsd = (e: unknown, worstUsd: number): number =>
-  e instanceof RunFailed && e.chargedUsd !== null && e.charge !== "unknown" ? e.chargedUsd : worstUsd;
+  isProviderRefusal(e) ? 0
+    : e instanceof RunFailed && e.chargedUsd !== null && e.charge !== "unknown" ? e.chargedUsd : worstUsd;
+
+// ── SAFE FAILURE REASONS (D1 2026-12-23) ─────────────────────────────────────────────────────
+// The AmericanMaid run reported only "company lookup failed (ApifyRefusal)": the provider's own
+// answer (why it refused) was thrown away, so the cause could not be diagnosed. The reason is now
+// carried, after removing anything that could be a credential or personal data.
+const REASON_MAX = 240;
+const REDACTIONS: [RegExp, string][] = [
+  [/apify_api_[A-Za-z0-9]+/g, "[token]"],
+  [/\b(?:sb_secret_|sb_publishable_|sk-|sk_live_|sk_test_|pk_live_|rk_live_)[A-Za-z0-9_-]+/g, "[key]"],
+  [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [redacted]"],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g, "[jwt]"],
+  [/((?:token|apikey|api_key|key|secret|password|auth)[\w-]*["']?\s*[:=]\s*["']?)[^\s"'&,;}]+/gi, "$1[redacted]"],
+  [/(https?:\/\/[^\s?#"']+)\?[^\s#"']*/gi, "$1?[query]"],
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]"],
+  // Long opaque ids/secrets mix letters AND digits; hyphenated words ("not-enough-usage-to-run-paid-actor") are kept.
+  [/\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b/g, "[id]"],
+];
+/** A provider message made safe to show and store: no credentials, emails, query strings or long ids. */
+export function safeProviderMessage(raw: unknown): string {
+  let t = String(raw ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  for (const [re, to] of REDACTIONS) t = t.replace(re, to);
+  return t.length > REASON_MAX ? `${t.slice(0, REASON_MAX - 1)}…` : t;
+}
+/** "ApifyRefusal: apify refused the start (403): actor-is-not-rented — …" — the error class and its safe reason. */
+export function failureDetail(e: unknown): string {
+  const name = (e as Error)?.name || "error";
+  const msg = safeProviderMessage((e as Error)?.message ?? "");
+  return msg && msg !== name ? `${name}: ${msg}` : name;
+}
+/** How a failed step's spend was counted, in words that match `failedChargeUsd`. */
+export const chargeNote = (e: unknown): string =>
+  isProviderRefusal(e) ? "refused before it ran; nothing was charged"
+    : earlierUncertain(e) ? "an earlier start's charge is still unknown, so its worst case is counted"
+    : e instanceof RunFailed && e.chargedUsd !== null && e.charge !== "unknown" ? "counted at its receipt"
+    : "counted at its worst case";

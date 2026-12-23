@@ -32,7 +32,7 @@ import type { DiscoverySpec } from "./strategy.ts";
 import { normalizeLinkedInCompanyCandidate } from "../hiringActorNormalizers.ts";
 import { compileHarvestCompanySearchInput, type HarvestCompanySearchInput } from "../hiringActorInputs.ts";
 import { COMPANY_SEARCH_ACTOR } from "./apifyInvoker.ts";
-import { failedChargeUsd, rethrowPending } from "./runErrors.ts";
+import { failedChargeUsd, rethrowPending, failureDetail, chargeNote } from "./runErrors.ts";
 
 export const JOB_DISCOVERY_ROUTE = "lead_pipeline_job_discovery" as const;
 
@@ -105,7 +105,7 @@ export async function discoverHiringCompanies(
   } catch (e) {
     rethrowPending(e);
     out.spentUsd = failedChargeUsd(e, worst);
-    out.stopped = `job search failed (${(e as Error)?.name ?? "error"}); counted at its worst case, not retried`;
+    out.stopped = `job search failed (${failureDetail(e)}); ${chargeNote(e)}, not retried`;
     return out;
   }
 
@@ -186,7 +186,7 @@ export async function discoverFirmographicCompanies(
   } catch (e) {
     rethrowPending(e);
     out.spentUsd = failedChargeUsd(e, worst);
-    out.stopped = `company search failed (${(e as Error)?.name ?? "error"}); counted at its worst case, not retried`;
+    out.stopped = `company search failed (${failureDetail(e)}); ${chargeNote(e)}, not retried`;
     return out;
   }
 
@@ -284,7 +284,7 @@ export async function discoverPostingCompanies(
     return out;
   } catch (e) {
     rethrowPending(e);
-    return { ...empty(`post search failed (${(e as Error)?.name ?? "error"}); counted at its worst case, not retried`), spentUsd: failedChargeUsd(e, worst) };
+    return { ...empty(`post search failed (${failureDetail(e)}); ${chargeNote(e)}, not retried`), spentUsd: failedChargeUsd(e, worst) };
   }
 }
 
