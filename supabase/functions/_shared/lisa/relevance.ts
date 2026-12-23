@@ -36,6 +36,15 @@ export function geographyMatch(place: string | null, geographies: string[]): str
   return null;
 }
 
+const COUNTRIES = ["germany", "france", "spain", "italy", "netherlands", "poland", "ireland", "united kingdom", "england", "scotland", "canada", "mexico", "brazil", "china", "india", "japan", "south korea", "vietnam", "australia", "new zealand", "norway", "sweden", "denmark", "finland", "czech republic", "turkey", "south africa", "singapore", "nepal"];
+/** A named country in the place that none of the Brain's geographies covers (null when none is named). */
+export function foreignCountry(place: string, geographies: string[]): string | null {
+  const p = lc(place);
+  const c = COUNTRIES.find((x) => new RegExp(`\\b${x}\\b`).test(p));
+  if (!c) return null;
+  return geographyMatch(c, geographies) ? null : c.replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
 function industryMatch(text: string, industries: string[]): string | null {
   const t = lc(text);
   for (const i of industries) {
@@ -53,12 +62,14 @@ const WEIGHT: Record<"competitor" | "company", Record<LisaCategory, number>> = {
 function whyNow(s: LisaSignal, now: Date): string {
   const d = s.event_date;
   const age = d ? Math.round((now.getTime() - Date.parse(d)) / 86_400_000) : null;
-  const when = age === null ? "recently (the source gives no date)" : age <= 1 ? "in the last day" : age <= 14 ? `${age} days ago` : `on ${d}`;
+  // Never claim urgency the source does not support: an undated event is "date unknown", never
+  // "recently"; and an event is a reason to look, not proof that decisions are being made today.
+  const when = age === null ? "on a date the source does not give (how recent it is is unknown)" : age < 0 ? `for ${d}` : age <= 1 ? "in the last day" : age <= 14 ? `${age} days ago` : `on ${d}`;
   const what: Record<LisaCategory, string> = {
-    funding: "new capital usually means new hiring, spend and go-to-market pushes in the next quarters",
-    expansion: "a new site means new suppliers, equipment and hiring decisions are being made now",
+    funding: "new capital often leads to new hiring, spend and go-to-market pushes in the following quarters",
+    expansion: "a new site often brings new supplier, equipment and hiring decisions",
     product_launch: "a new offering changes how they compete and what buyers compare",
-    hiring: "a hiring push shows where they are investing right now",
+    hiring: "a hiring push shows where they are investing",
     leadership_change: "a new executive usually reviews suppliers, tools and priorities in their first months",
     technology: "a new system changes processes and adjacent purchases around it",
   };
@@ -119,6 +130,11 @@ export function evaluateRelevance(
     if (ind) { score += 20; reasons.push(`Matches your target industry: ${ind} (+20)`); matters.push(`it is in ${ind}, an industry you sell to`); }
     const geo = geographyMatch(location, brain.canonical.target_customer.geography);
     if (geo) { score += 15; reasons.push(`In your target geography: ${geo} (+15)`); matters.push(`it is in ${geo}, where you sell`); }
+    else if (brain.canonical.target_customer.geography.length) {
+      // Outside is claimed only for a named foreign country; an unrecognised place is unknown, not a negative.
+      const country = foreignCountry(location ?? text, brain.canonical.target_customer.geography);
+      if (country) { score -= 15; reasons.push(`Outside your target geography: ${country} is not in ${brain.canonical.target_customer.geography.join(", ")} (−15)`); }
+    }
     const goal = brain.goals.find((g) => g.text.split(/[^a-z0-9]+/i).some((w) => w.length >= 5 && lc(text).includes(lc(w))));
     if (goal) { score += 10; reasons.push(`Relates to your goal: ${goal.text.slice(0, 60)} (+10)`); matters.push(`it relates to your goal "${goal.text.slice(0, 60)}"`); }
   } else {
