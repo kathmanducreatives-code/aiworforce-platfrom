@@ -4,8 +4,9 @@
 // every point explained. It ranks; it never decides. Rules that keep it honest:
 //
 //   * not actionable (proven ineligible, excluded, or rejected by the user) → NO score, never ranked;
-//   * eligibility not proven (pending) → the score is capped below the "pursue" band, however strong
-//     the other parts are: an unproven company is never a top opportunity;
+//   * eligibility not proven (pending) → partial credit for the mandatory rules already PROVEN, and the
+//     score is capped below the "pursue" band (49); a provider-reported failure (e.g. a label that
+//     matches an exclusion) earns no eligibility credit and is capped at 19
 //   * a buying trigger counts by its own verification level and its age; an unverified (single
 //     source) trigger earns half, and a trigger with no stated date earns the undated share only;
 //   * unknown preferred criteria earn nothing (they are not a negative, and not a positive);
@@ -22,6 +23,8 @@ export const OPPORTUNITY_SCORE_VERSION = "opportunity-score-d2-1" as const;
 export const WEIGHTS = { eligibility: 35, trigger: 25, alignment: 20, buyer: 12, product: 8 } as const;
 /** The highest score a company whose eligibility is not proven can reach. */
 export const PENDING_CAP = 49;
+/** The highest score when a provider reports the company FAILS a rule (e.g. its label matches an exclusion). */
+export const PROVIDER_FLAG_CAP = 19;
 /** A trigger older than this earns nothing; between, it decays linearly. */
 export const TRIGGER_FULL_DAYS = 90, TRIGGER_ZERO_DAYS = 365;
 
@@ -55,7 +58,14 @@ export function opportunityScore(a: CompanyAssessmentD2, opts: { now: Date; synt
   const el = a.eligibility;
   C.push(el.status === "eligible"
     ? { component: "eligibility", points: WEIGHTS.eligibility, max: WEIGHTS.eligibility, why: "meets every mandatory rule on stored evidence" }
-    : { component: "eligibility", points: 0, max: WEIGHTS.eligibility, why: `not proven: ${el.pending_on.map((p) => p.label).join(", ") || "pending"}` });
+    : el.basis === "provider_reported"
+    ? { component: "eligibility", points: 0, max: WEIGHTS.eligibility, why: `a provider reports it fails a rule: ${el.pending_on.filter((p) => /provider/.test(p.reason)).map((p) => p.label).join(", ")}` }
+    : (() => {
+      // Partial credit for mandatory rules already PROVEN; the pending cap still applies.
+      const n = el.passed.length + el.pending_on.length;
+      return { component: "eligibility" as const, points: n ? r1(WEIGHTS.eligibility * el.passed.length / n) : 0, max: WEIGHTS.eligibility,
+        why: `${el.passed.length} of ${n} mandatory rules proven; not proven: ${el.pending_on.map((p) => p.label).join(", ") || "pending"}` };
+    })());
 
   // 2. Buying trigger: the best signal, by verification and age.
   let best = 0, bestWhy = "no buying trigger found";
@@ -88,8 +98,10 @@ export function opportunityScore(a: CompanyAssessmentD2, opts: { now: Date; synt
 
   const raw = r1(C.reduce((s, c) => s + c.points, 0));
   const pending = el.status !== "eligible";
-  const score = pending ? Math.min(raw, PENDING_CAP) : raw;
-  const capped = pending && raw > PENDING_CAP ? { at: PENDING_CAP, reason: "eligibility is not proven" } : null;
+  const flagged = pending && el.basis === "provider_reported";
+  const cap = flagged ? PROVIDER_FLAG_CAP : PENDING_CAP;
+  const score = pending ? Math.min(raw, cap) : raw;
+  const capped = pending && raw > cap ? { at: cap, reason: flagged ? "a provider reports it fails a rule (not proven)" : "eligibility is not proven" } : null;
   const tier: OpportunityTier = pending ? "needs_verification" : score >= 70 ? "pursue" : score >= 50 ? "consider" : "low";
   const label = { pursue: "Pursue", consider: "Consider", needs_verification: "Needs verification", low: "Low priority", not_an_opportunity: "Not an opportunity" }[tier];
   return {
