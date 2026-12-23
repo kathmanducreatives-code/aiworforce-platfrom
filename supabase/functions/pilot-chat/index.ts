@@ -70,6 +70,7 @@ import { resolveLeadReference } from "../_shared/workforce/leadReferences.ts";
 import { ROUTING_TRACE_VERSION, surfaceFor, traceDecision, traceFlags, traceRequest, type RoutingTrace } from "../_shared/workforce/routingTrace.ts";
 import { applyExecution, readDirectives } from "../_shared/workforce/directives.ts";
 import { normalizeParts } from "../_shared/workforce/normalizeParts.ts";
+import { checkMissionCompleteness } from "../_shared/workforce/missionCompleteness.ts";
 import { createMission, deriveMission, missionLead, renderMission, WORKFORCE_MISSION_VERSION, type WorkforceMission } from "../_shared/workforce/mission.ts";
 import { loadMissionFacts } from "../_shared/workforce/missionFacts.ts";
 import { assessRequestFeasibility } from "../_shared/requestFeasibility.ts";
@@ -2741,6 +2742,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         const mission = createMission({ mission_id: crypto.randomUUID(), workspace_id: workspaceId, conversation_id: conversationId,
           created_at: new Date().toISOString(), request: understood.request, tasks: workforce.tasks, addressed, directives,
           brain_fingerprint: (chatBrain.row as { updated_at?: string } | null)?.updated_at ?? null });
+        // R3: the mission checked against the request's own ask inventory — missing objectives, steps nobody
+        // asked for, requested output counts and dependencies. Recorded on the mission and in the trace.
+        mission.check = checkMissionCompleteness(understood.request, understood.completeness?.asks ?? null, workforce.tasks,
+          { no_verify: directives.no_verify, only_agent: directives.only_agent ?? null });
+        if (routingTrace) routingTrace.mission_check = mission.check;
+        if (!mission.check.ok) console.warn("[pilot-chat][mission-check]", JSON.stringify(mission.check));
         const first = workforce.first;
         const firstParts = understood.request.parts.filter((p) => first.part_ids.includes(p.id));
         if (first.capability === "market_event_discovery") {
@@ -3534,7 +3541,11 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         const rankingContract = !!leadTable && leadTable.rows.length >= 2 && leadTable.rows.length <= 40 && rankAsks.length > 0;
         const rankAll = understood.request.parts.some((p) => (p.subject.references ?? []).some((r) => r.kind !== "named" && r.cardinality === "all") || p.output.completeness === "all");
         const leadTotal = evidenceDigest?.workspace?.totals.leads.status === "ok" ? evidenceDigest.workspace.totals.leads.value : null;
-        if (rankingContract) facts.push(rankedListFact(leadTable!, { all: rankAll, total: leadTotal }));
+        // D1: "the three best" is a maximum carried from the reading (the part a ranking ask points at).
+        const rankParts = new Set(rankAsks.map((a) => a.part_id));
+        const rankCounts = understood.request.parts.filter((p) => rankParts.has(p.id) && typeof p.output.count === "number" && p.output.count > 0).map((p) => p.output.count as number);
+        const rankCount = rankAll || !rankCounts.length ? null : Math.min(...rankCounts);
+        if (rankingContract) facts.push(rankedListFact(leadTable!, { all: rankAll, total: leadTotal, count: rankCount }));
         const parts = evidenceDigest ? subQuestions(message) : [];
         const sharedIntel = await orionSharedIntel(converseTask);
         const converseCall = (extraRule?: string) => generateText({
@@ -3568,9 +3579,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         let replyText = ai.ok && ai.content?.trim() ? ai.content.trim() : CONVERSE_UNAVAILABLE;
         let rankedList: Record<string, unknown> | null = null;
         if (rankingContract && ai.ok) {
-          const opts = { all: rankAll, sampleSize: evidenceDigest!.items.length };
+          const opts = { all: rankAll, sampleSize: evidenceDigest!.items.length, count: rankCount };
           const first = checkRankedList(replyText, leadTable!, opts);
-          rankedList = { version: ORION_RANKED_LIST_VERSION, rows: leadTable!.rows.length, all: rankAll, checked: first.checked, violations: first.violations, regenerated: false, fallback: false };
+          rankedList = { version: ORION_RANKED_LIST_VERSION, rows: leadTable!.rows.length, all: rankAll, count: rankCount,
+            verified_rows: leadTable!.rows.filter((r) => r.tier === 0).length, rejected_rows: leadTable!.rows.filter((r) => r.tier === 2).length, checked: first.checked, violations: first.violations, regenerated: false, fallback: false };
           if (first.violations.length) {
             // ONE regeneration, told exactly what was wrong. Never a loop.
             const again = await converseCall(`YOUR PREVIOUS ANSWER BROKE THE RANKED LIST CONTRACT: ${first.violations.join("; ")}. Answer again following the contract exactly.`);
@@ -3582,7 +3594,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             else {
               // Still broken: the stored order is shown as it is, and nothing ORION wrote about the order.
               rankedList.fallback = true;
-              replyText = renderLeadTable(leadTable!, { all: rankAll, total: leadTotal });
+              replyText = renderLeadTable(leadTable!, { all: rankAll, total: leadTotal, count: rankCount });
             }
           }
         }

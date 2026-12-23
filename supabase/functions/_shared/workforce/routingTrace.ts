@@ -35,7 +35,9 @@ export interface RoutingTrace {
   /** Parts normalizeParts folded or merged (ids and why). */
   part_merges?: Array<{ into: string; from: string; why: string }>;
   /** Parts whose objective was corrected from the ask inventory (held-records analysis → read). */
-  part_rewrites?: Array<{ part: string; from: string; to: string; why: string }>;
+  part_rewrites?: Array<{ part: string; from: string; to: string; why: string; dropped_roles?: string[] }>;
+  /** R3: the mission checked against the ask inventory (missionCompleteness.ts), when a mission was built. */
+  mission_check?: { checked: boolean; ok: boolean; missing: string[]; unsupported: string[]; constraints: string[]; dependencies: string[] };
   addressed: string | null;
   panel_mode: string | null;
   directives: Directives | null;

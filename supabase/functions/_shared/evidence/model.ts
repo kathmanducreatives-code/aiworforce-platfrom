@@ -56,6 +56,12 @@ export interface EvidenceItem {
   synthetic?: boolean;
   /** A lead's stored fit score, as ATLAS saved it (lead items only). Read, never computed here. */
   score?: number | null;
+  /**
+   * D1 (lead items only): what ATLAS's company verification stored for this lead, read as it is —
+   * never inferred from the lead's status, which a discovery update or a person can set. Null fields
+   * mean the lead was never verified. `signal_id` links a hand-off lead to the LISA event behind it.
+   */
+  atlas?: { verdict: "qualified" | "pending" | "rejected" | null; verified_at: string | null; stale: boolean; signal_id: string | null };
 }
 
 const DAY = 86_400_000;

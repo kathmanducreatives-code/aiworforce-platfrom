@@ -51,6 +51,25 @@ type Row = Record<string, unknown>;
 const o = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? v as Row : {});
 const s = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 const domainOf = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, "") : null; } catch { return null; } };
+const squash = (v: string | null) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+/**
+ * D1 · A SOURCE'S HOST IS NOT THE COMPANY'S DOMAIN. A signal read from prnewswire.com or a local
+ * paper used to take that host as the company's domain, so two companies from one wire shared a
+ * domain, and a follow-up ("research the second one") pointed ATLAS at the publisher. The host is
+ * used only when it is the company's own site: its first label is the company's name, or the start
+ * of it (≥ 4 letters: acme.com for "Acme Fabrication"). A word in common is not enough
+ * (industryweek.com is not "Industry Corp").
+ */
+export function ownSiteDomain(url: string | null, companyName: string | null): string | null {
+  const host = domainOf(url);
+  const label = squash(host?.split(".")[0] ?? "");
+  const name = squash(companyName);
+  if (!host || !label || !name) return null;
+  return label === name || (label.length >= 4 && name.startsWith(label)) ? host : null;
+}
+const VERDICTS = new Set(["qualified", "pending", "rejected"]);
+/** Days a stored ATLAS verification stays current (its record's size-band window). */
+const VERIFICATION_FRESH_DAYS = 90;
 
 function brainItems(ctx: SharedBrainContext, now: Date): EvidenceItem[] {
   // Approved facts and decisions only — proposals never reach `facts`.
@@ -89,6 +108,14 @@ function leadItem(r: Row, ws: string, now: Date): EvidenceItem {
     permissions: { scope: "workspace", workspace_id: ws },
     provenance: { table: "lead_candidates", record_id: String(r.id) },
     score: typeof r.fit_score === "number" ? r.fit_score : null,
+    atlas: (() => {
+      const verdict = s(r.atlas_verdict);
+      const at = s(r.atlas_verified_at);
+      const t = at ? Date.parse(at) : NaN;
+      const stale = !!verdict && (String(r.atlas_verification_stale ?? "") === "true" ||
+        !Number.isFinite(t) || now.getTime() - t > VERIFICATION_FRESH_DAYS * 86_400_000);
+      return { verdict: verdict && VERDICTS.has(verdict) ? verdict as "qualified" | "pending" | "rejected" : null, verified_at: at, stale, signal_id: s(r.signal_id) };
+    })(),
   };
 }
 
@@ -98,7 +125,11 @@ function signalItem(r: Row, ws: string, now: Date): EvidenceItem {
   const company = o(lisa.company);
   const ver = o(lisa.verification);
   const url = s(r.source_url) ?? s(lisa.source_url);
-  const published = s(lisa.event_date) ?? s(r.occurred_at);
+  // D1 · ONLY A REPORTED DATE IS AN EVENT DATE. `occurred_at` is the event date only when its basis
+  // says the source reported it; a row whose basis is anything else (unknown, observed, ingested)
+  // has no event date, and must never read as an event that happened when it was observed.
+  const basis = s(r.occurred_at_basis);
+  const published = s(lisa.event_date) ?? (basis && basis !== "source_reported" ? null : s(r.occurred_at));
   const retrieved = s(r.observed_at) ?? now.toISOString();
   const cls = classFromLisa(s(ver.level), s(r.lifecycle_status), s(r.verification_status));
   const title = s(lisa.title) ?? s(nv.title) ?? s(r.signal_type) ?? "signal";
@@ -109,7 +140,7 @@ function signalItem(r: Row, ws: string, now: Date): EvidenceItem {
   return {
     id: `lisa_signal:${r.id}`, workspace_id: ws, source_type: "lisa_signal",
     source_url: url, published_at: published, retrieved_at: retrieved,
-    subject: { name: s(company.name) ?? s(nv.company_name) ?? s(r.subject_key), domain: s(company.domain) ?? domainOf(url) },
+    subject: { name: s(company.name) ?? s(nv.company_name) ?? s(r.subject_key), domain: s(company.domain) ?? ownSiteDomain(url, s(company.name) ?? s(nv.company_name)) },
     content: `${synthetic ? "TEST FIXTURE (synthetic, not market evidence): " : ""}${desc ? `${title} — ${desc}` : title}`,
     ...(synthetic ? { synthetic: true } : {}),
     verification: applyFreshness(cls, "lisa_signal", { published_at: published, retrieved_at: retrieved }, now),
@@ -164,18 +195,34 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
 
   try {
     const { data, error } = await db.from("lead_candidates")
-      .select("id, status, fit_score, reason, created_at, accounts(name, domain, linkedin_url)")
+      // D1: the verification verdict and the LISA event behind a hand-off lead (never the whole raw).
+      .select("id, status, fit_score, reason, created_at, signal_id, plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, accounts(name, domain, linkedin_url)")
       .eq("workspace_id", i.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (!error) {
       const rows = (data ?? []) as Row[];
-      items.push(...rows.map((r) => leadItem(r, i.workspaceId, now)));
+      // D1 · THE LISA EVENT BEHIND A HAND-OFF LEAD. The ATLAS hand-off records the event on its
+      // discovery plan (`task_plans.plan.lead_pipeline.source_signal.id`), not on the lead, so a
+      // lead without `signal_id` is linked through its `plan_id` — the same resolution lead-pipeline
+      // uses (lisaHeldForLeads). Read-only, this workspace only; a failed read links nothing.
+      const planIds = [...new Set(rows.filter((r) => !s(r.signal_id) && s(r.plan_id)).map((r) => s(r.plan_id)!))];
+      const planSignal = new Map<string, string>();
+      if (planIds.length) {
+        try {
+          const { data: plans, error: pe } = await db.from("task_plans").select("id, workspace_id, plan").eq("workspace_id", i.workspaceId).in("id", planIds.slice(0, 100));
+          if (!pe) for (const p of (plans ?? []) as Row[]) {
+            const sid = s(o(o(o(p.plan).lead_pipeline).source_signal).id);
+            if (sid && (p.workspace_id === undefined || p.workspace_id === i.workspaceId)) planSignal.set(String(p.id), sid);
+          }
+        } catch { /* no link */ }
+      }
+      items.push(...rows.map((r) => leadItem(s(r.signal_id) || !s(r.plan_id) ? r : { ...r, signal_id: planSignal.get(s(r.plan_id)!) ?? null }, i.workspaceId, now)));
       sources.lead = rows.length ? "ok" : "empty";
     }
   } catch { /* stays unavailable */ }
 
   try {
     const { data, error } = await db.from("signal_events")
-      .select("id, signal_type, lifecycle_status, verification_status, confidence, occurred_at, observed_at, source_url, subject_key, provider, normalized_value")
+      .select("id, signal_type, lifecycle_status, verification_status, confidence, occurred_at, occurred_at_basis, observed_at, source_url, subject_key, provider, normalized_value")
       .eq("workspace_id", i.workspaceId).order("observed_at", { ascending: false }).limit(100);
     if (!error) {
       const rows = (data ?? []) as Row[];

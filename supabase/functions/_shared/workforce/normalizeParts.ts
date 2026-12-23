@@ -25,7 +25,16 @@ export interface AskLike { kind: string; part_id: string | null }
  * "research" on records the workspace ALREADY holds, asked for only to analyse them (rank, compare,
  * judge fit, report missing evidence), is a read. Analysis never authorises acquiring new evidence.
  */
-export interface PartRewrite { part: string; from: "research"; to: "read"; why: "analysis_of_held_records" }
+export type PartRewrite =
+  | { part: string; from: "research"; to: "read"; why: "analysis_of_held_records" }
+  /**
+   * R3 (2026-12-19): the part's SUBJECT corrected from the asks that point at it. Hosted L6 ("…check which
+   * of those companies fit our ICP, and recommend the three best to approach") had qualify:p2 on a part
+   * shaped as people work, so route.ts planned decision-maker discovery instead of company verification.
+   * Company work (qualify, assess_fit) is on companies; people work (find_people, verify_contacts) is on
+   * people. Only when EVERY work ask on the part agrees; role words removed from a company part are kept here.
+   */
+  | { part: string; from: "person_work" | "company_work"; to: "company_work" | "person_work"; why: "company_ask" | "people_ask"; dropped_roles?: string[] };
 export interface PartMerge { into: string; from: string; why: "scope_fragment" | "fact_extraction" | "equivalent_event_discovery" | "duplicate_company_discovery" }
 
 const DISCOVERY = new Set(["source", "monitor"]);
@@ -109,6 +118,27 @@ export function normalizeParts(request: RequestV1, asks: readonly AskLike[] | nu
     const ids = new Set(rewrites.map((r) => r.part));
     parts = parts.map((p) => ids.has(p.id) ? { ...p, objective: "read" as const } : p);
   }
+  // 0b. WORK FOLLOWS THE ASK (R3). The kind of work the user asked for decides whether a part is about
+  // companies or about people — not a role word or a person entity the reading attached to it.
+  const COMPANY_ASKS: ReadonlySet<string> = new Set(["qualify", "assess_fit"]);
+  const PEOPLE_ASKS: ReadonlySet<string> = new Set(["find_people", "verify_contacts"]);
+  const isRole = (f: { field: string }) => String(f.field) === "role";
+  parts = parts.map((p) => {
+    if (p.objective !== "research" && p.objective !== "read") return p;
+    const pointing = (asks ?? []).filter((a) => a.part_id === p.id && a.kind !== "instruction" && a.kind !== "opinion");
+    if (!pointing.length) return p;
+    const filters = p.subject.filters ?? [];
+    if (pointing.every((a) => COMPANY_ASKS.has(a.kind)) && (p.subject.entity === "person" || filters.some((f) => isRole(f) && f.op !== "not"))) {
+      const dropped = filters.filter(isRole).flatMap((f) => Array.isArray(f.value) ? f.value : [f.value]).map((x) => String(x ?? "")).filter(Boolean);
+      rewrites.push({ part: p.id, from: "person_work", to: "company_work", why: "company_ask", ...(dropped.length ? { dropped_roles: dropped } : {}) });
+      return { ...p, subject: { ...p.subject, entity: "company" as const, filters: filters.filter((f) => !isRole(f)) } };
+    }
+    if (p.objective === "research" && pointing.every((a) => PEOPLE_ASKS.has(a.kind)) && p.subject.entity === "company") {
+      rewrites.push({ part: p.id, from: "company_work", to: "person_work", why: "people_ask" });
+      return { ...p, subject: { ...p.subject, entity: "person" as const } };
+    }
+    return p;
+  });
   const apply = (into: string, from: string, why: PartMerge["why"]) => {
     const a = parts.find((p) => p.id === into)!, b = parts.find((p) => p.id === from)!;
     parts = parts.filter((p) => p.id !== from).map((p) => p.id === into ? fold(a, b)
@@ -163,6 +193,6 @@ export function normalizeParts(request: RequestV1, asks: readonly AskLike[] | nu
   }
   const changed = merges.length || rewrites.length;
   // The dominant objective follows: a request with no research left is not a research request.
-  const objective = request.objective === "research" && rewrites.length && !parts.some((p) => p.objective === "research") ? "read" as const : request.objective;
+  const objective = request.objective === "research" && rewrites.some((r) => r.to === "read") && !parts.some((p) => p.objective === "research") ? "read" as const : request.objective;
   return { request: changed ? { ...request, objective, parts } : request, merges, rewrites };
 }

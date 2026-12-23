@@ -22,7 +22,7 @@ import { windowFromRequest } from "./lisa/window.ts";
 import { planQueries } from "./lisa/collectors.ts";
 import type { WatchSubject } from "./lisa/types.ts";
 import { mergeConstraints } from "./workforce/normalizeParts.ts";
-import { categoriesFrom, decideCategories, exclusionKind, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
+import { categoriesFrom, decideCategories, exclusionKind, facilityClassFor, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
 export { categoriesFrom, SIGNAL_CATEGORIES, type SignalCategory };
 
@@ -74,7 +74,7 @@ export interface MonitoringPlanDraft {
   version: typeof MONITORING_PLAN_VERSION;
   kind: "company" | "icp";
   title: string;
-  target: { label: string; identifier: string } | (Partial<RadarTargeting> & { label: string });
+  target: { label: string; identifier: string } | (Partial<RadarTargeting> & { label: string; industry_basis?: "request" | "request_text" | "company_brain" | "none" });
   signal_categories: SignalCategory[];
   sources: PlanSource[];
   frequency: "once" | "daily" | "weekly";
@@ -156,7 +156,32 @@ export type PlanRefusal = "not_a_monitor_request" | "no_target" | "target_exclud
 //   • a plan whose target overlaps its own exclusions is refused (and the database refuses to
 //     approve or activate one: migration 20261129120000).
 /** Positive and negative targeting stated in the request itself (filters and references). */
-function requestTargeting(part: RequestPart, targeting: RadarTargeting | null) {
+/** Word stems, so "manufacturers" names "Manufacturing" and "contractors" names "Contracting". */
+const stem = (w: string) => w.toLowerCase().replace(/(?:ing|ers|er|ors|or|ions|ion|es|s)$/, "");
+const stems = (t: string) => String(t ?? "").toLowerCase().normalize("NFKD").split(/[^a-z0-9]+/).filter((w) => w.length >= 3).map(stem);
+/**
+ * Words that describe a kind of SITE, not an industry: "distribution-only", "warehouse sites",
+ * "distribution centers". They qualify the facility scope (applied separately), so they never select an
+ * industry — whether or not the sentence around them was read as an exclusion.
+ */
+const SITE_QUALIFIER = /\b([a-z&]+)(?:[\s-]+only\b|\s+(?:sites?|centers?|centres?|hubs?|depots?|facilit(?:y|ies)|locations?|buildings?))/gi;
+const withoutSiteQualifiers = (t: string) => t.replace(SITE_QUALIFIER, (m, w: string) => facilityClassFor(w) ? " " : m);
+/** Does `text` name every word of the industry `term` (by stem)? */
+function namesTerm(text: string, term: string): boolean {
+  const have = new Set(stems(text)), need = stems(term);
+  return need.length > 0 && need.every((w) => w.length >= 4 && have.has(w));
+}
+/**
+ * EXPLICIT SCOPE BEATS BRAIN DEFAULTS (R3, 2026-12-19). Hosted L1 ("Find US manufacturing expansion
+ * announcements …") was read with "manufacturing" inside the event phrase and no industry filter, so the
+ * plan took ALL of the Company Brain's industries (Manufacturing, Distribution, Field Services,
+ * Contracting) — the Brain broadened what the user had narrowed. The request's industries are now, in
+ * order: its industry filters; else the Brain industries the request itself NAMES in what it asked for
+ * (requirement phrases and the message without its exclusion clauses — an excluded "distribution-only"
+ * never selects Distribution). Only when the request names no industry does the Brain fill the field.
+ * Exclusions (Brain and request) are applied unchanged afterwards.
+ */
+function requestTargeting(part: RequestPart, targeting: RadarTargeting | null, askedTexts: readonly string[] = []) {
   const vals = (v: unknown) => (Array.isArray(v) ? v : [v]).map((x) => String(x ?? "").trim()).filter(Boolean);
   const industries: string[] = [], excluded: string[] = [], locations: string[] = [];
   let size: { min: number | null; max: number | null } | null = null;
@@ -186,7 +211,14 @@ function requestTargeting(part: RequestPart, targeting: RadarTargeting | null) {
     if (knownExcluded.some((e) => termsOverlap(v, e))) { industryRefs.push(v); excluded.push(v); }
     else if (known.some((k) => termsOverlap(v, k))) { industryRefs.push(v); industries.push(v); }
   }
-  return { industries, excluded, locations, size, industryRefs };
+  let industryBasis: "request" | "request_text" | "company_brain" | "none" = industries.length ? "request" : "none";
+  if (!industries.length) {
+    const asked = askedTexts.map((t) => withoutSiteQualifiers(String(t ?? ""))).filter((t) => t.trim());
+    const named = known.filter((k) => asked.some((t) => termsOverlap(t, k) || namesTerm(t, k)) && !knownExcluded.some((e) => termsOverlap(k, e)));
+    if (named.length) { industries.push(...named); industryBasis = "request_text"; }
+    else if (known.length) industryBasis = "company_brain";
+  }
+  return { industries, excluded, locations, size, industryRefs, industryBasis };
 }
 
 /**
@@ -268,7 +300,7 @@ export function buildMonitoringPlan(input: {
       : `Nothing runs until an owner, admin or editor approves this plan. Run once tries it; Activate starts ${frequency} monitoring, and is the only step that does.`,
   };
 
-  const said = requestTargeting(part, targeting);
+  const said = requestTargeting(part, targeting, [instructions.asked_text, ...(part.requirements ?? []).map((r) => r.phrase ?? "")]);
   // V2.2: the requested window ("within the last 90 days") and facility scope, enforced after extraction.
   // Facility scope from what was ASKED (an excluded "warehouse-only" never adds warehouses), minus exclusions.
   const asked_facilities = (facilityTypesFrom([...(part.requirements ?? []).map((r) => r.phrase ?? ""), instructions.asked_text].join(" ")) ?? [])
@@ -329,6 +361,9 @@ export function buildMonitoringPlan(input: {
   return { ok: true, plan: {
     version: MONITORING_PLAN_VERSION, kind: "icp", title: `Monitor ${label}`,
     target: { label, industries: tIndustries, locations: tLocations, company_size: size,
+      // Where the positive industries came from: the request's filters, industries the request names, or
+      // the Company Brain filling a field the request left open (rendered, and checked by acceptance).
+      industry_basis: said.industryBasis,
       // The roles the user asked for ARE the watched job titles; the Brain's only when none were asked.
       business_models: targeting?.business_models ?? [], buyer_personas: targeting?.buyer_personas ?? [], job_titles: roles.length ? roles : targeting?.job_titles ?? [],
       qualification: targeting?.qualification ?? { required_evidence: [], reject_if: [], manual_review_if: [] },
@@ -381,7 +416,7 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
       : `- Estimated usage: up to ${p.estimated_usage.max_searches_per_scan} searches${p.estimated_usage.max_source_reads_per_scan ? ` and ${p.estimated_usage.max_source_reads_per_scan} source reads` : ""} (${p.estimated_usage.max_credits_per_scan} credits) per scan${p.frequency === "once" ? "" : `, ${p.estimated_usage.max_credits_per_week} credits per week at most`}`,
     ...(p.scope?.roles?.length ? [`- Roles: ${p.scope.roles.join(", ")}`] : []),
     ...(p.scope?.window_days ? [`- Time window: announcements from the last ${p.scope.window_days} days (older ones are shown separately)`] : []),
-    ...(p.kind === "icp" ? [`- Target: ${p.target.label}`] : [`- Company: ${p.target.label}`]),
+    ...(p.kind === "icp" ? [`- Target: ${p.target.label}${"industry_basis" in p.target && p.target.industry_basis === "company_brain" ? " (industries from your Company Brain: the request named none)" : ""}`] : [`- Company: ${p.target.label}`]),
     ...(p.constraints.request_exclusions?.length ? [`- Excluded by your request: ${p.constraints.request_exclusions.join("; ")}`] : []),
     ...(notWatched(p).length ? [`- Not watched: ${notWatched(p).map((x) => `${categoryLabel(x.category)} (${LEFT_OUT_REASON[x.reason]})`).join(", ")}`] : []),
     ...(p.scope?.facility_types?.length ? [`- Facilities: ${p.scope.facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}${p.scope.excluded_facility_types?.length ? `; not ${p.scope.excluded_facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}` : ""}`] : []),

@@ -5,7 +5,7 @@
 // "Resume" sends the resume control, which re-derives the state (completed steps are not repeated).
 import AgentBadge from './AgentBadge';
 import PlanStatusPill from './PlanStatusPill';
-import { estimateLine, money } from './missionEstimate';
+import { actualText, estimateLine, spendText } from './missionEstimate';
 
 interface Task {
   id: string; agent: string; capability: string; title: string; depends_on: string[]; soft_depends_on: string[];
@@ -31,7 +31,6 @@ export function isWorkforceMission(v: unknown): v is WorkforceMissionView {
 
 export default function WorkforceMissionCard({ mission, onResume }: { mission: WorkforceMissionView; onResume?: () => void }) {
   const est = mission.tasks.reduce((s, t) => s + (t.spend.estimated_usd ?? 0), 0);
-  const act = mission.tasks.reduce((s, t) => s + (t.spend.actual_usd ?? 0), 0);
   const step = (id: string) => mission.tasks.findIndex((t) => t.id === id) + 1;
   return (
     <div className="mt-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3 text-xs" data-testid="workforce-mission">
@@ -67,13 +66,13 @@ export default function WorkforceMissionCard({ mission, onResume }: { mission: W
               </p>
             )}
             {(t.spend.estimated_usd !== null || t.spend.actual_usd !== null) && (
-              <p className="text-muted-foreground">Spend: estimated {money(t.spend.estimated_usd)} · actual {money(t.spend.actual_usd)}{t.spend.note ? ` · ${t.spend.note}` : ''}</p>
+              <p className="text-muted-foreground">{spendText(t.spend)}</p>
             )}
           </li>
         ))}
       </ol>
       {mission.unknowns.length > 0 && <p className="mt-2 text-muted-foreground">Unknown so far: {mission.unknowns.join(' ')}</p>}
-      <p className="mt-2 text-muted-foreground" data-testid="mission-estimate">{estimateLine(mission, est)} · actual {money(act)}. Each paid step waits for its own approval; nothing is published.</p>
+      <p className="mt-2 text-muted-foreground" data-testid="mission-estimate">{estimateLine(mission, est)} · {actualText(mission.tasks)}. Each paid step waits for its own approval; nothing is published.</p>
       {mission.result && <p className="mt-1">{mission.result}</p>}
       {onResume && mission.status !== 'completed' && mission.status !== 'cancelled' && (
         <button className="mt-2 underline" onClick={onResume} data-testid="mission-resume">Resume the mission</button>

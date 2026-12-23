@@ -248,12 +248,28 @@ function dateLabel(e: EvidenceItem, now: Date): string {
   if (e.source_type === "lisa_signal") {
     if (e.published_at) return `event date ${ageLabel(e.published_at, now)}; observed ${e.retrieved_at.slice(0, 10)}`;
     const n = ageInDays(e.retrieved_at, now);
-    return `observed ${ageLabel(e.retrieved_at, now)}; event date not recorded — the event is at least ${n ?? "?"} day${n === 1 ? "" : "s"} old`;
+    // D1: an undated event observed today is not a current event. Its freshness is unproven.
+    return `observed ${ageLabel(e.retrieved_at, now)}; event date not recorded — the event is at least ${n ?? "?"} day${n === 1 ? "" : "s"} old. ` +
+      "FRESHNESS UNPROVEN: not evidence of a current buying trigger until its date is known";
   }
   if (e.source_type === "lead") {
-    return `ATLAS saved this lead on ${ageLabel(e.retrieved_at, now)}` + (isHiring(e) ? "; when the hiring was observed is not recorded" : "");
+    return `ATLAS saved this lead on ${ageLabel(e.retrieved_at, now)}` + (isHiring(e) ? "; when the hiring was observed is not recorded" : "") + atlasLabel(e);
   }
   return ageLabel(e.published_at ?? e.retrieved_at, now);
+}
+
+/**
+ * D1 · WHAT ATLAS'S COMPANY VERIFICATION STORED for a lead, as stored — never inferred from its
+ * status. A lead's fit reason stays an agent inference; the verification is a separate record.
+ */
+function atlasLabel(e: EvidenceItem): string {
+  const a = e.atlas;
+  if (!a || !a.verdict) return "; ATLAS has not verified this company";
+  const on = a.verified_at ? ` on ${a.verified_at.slice(0, 10)}` : "";
+  if (a.stale) return `; ATLAS verification ${a.verdict}${on} is STALE (past its freshness window): re-verify before relying on it`;
+  return a.verdict === "qualified" ? `; ATLAS verified it eligible${on}`
+    : a.verdict === "rejected" ? `; REJECTED by ATLAS verification${on}: do not recommend pursuing it`
+    : `; ATLAS verification pending${on}: not every criterion is confirmed`;
 }
 
 export function buildOrionEvidenceDigest(i: {

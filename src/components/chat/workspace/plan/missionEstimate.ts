@@ -20,3 +20,21 @@ export function estimateLine(mission: EstimateView, fallbackSum: number): string
   const steps = `step${e.unpriced_task_ids.length === 1 ? '' : 's'} ${e.unpriced_task_ids.map(stepNo).join(', ')}`;
   return e.known_usd > 0 ? `Estimated ${money(e.known_usd)} + ${steps} not priced yet` : `Estimated: not priced yet (${steps})`;
 }
+
+// SPENT vs NOT PRICED (R3). "$0" is a fact (nothing was charged); "not priced" and "nothing spent yet"
+// say that a number is unknown or that nothing has run. Summing nulls as 0 turned "unknown" into "$0".
+export interface SpendView { estimated_usd: number | null; actual_usd: number | null; note: string | null }
+
+/** One task's spend line. */
+export function spendText(s: SpendView): string {
+  const est = s.estimated_usd === null ? 'not priced' : money(s.estimated_usd);
+  const act = s.actual_usd === null ? 'nothing spent yet' : `spent ${money(s.actual_usd)}`;
+  return `Spend: estimated ${est} · ${act}${s.note ? ` · ${s.note}` : ''}`;
+}
+
+/** The mission's actual spend: a sum only over steps that recorded one. */
+export function actualText(tasks: Array<{ spend: SpendView }>): string {
+  const recorded = tasks.filter((t) => t.spend.actual_usd !== null);
+  if (!recorded.length) return 'nothing spent yet';
+  return `spent ${money(recorded.reduce((n, t) => n + (t.spend.actual_usd ?? 0), 0))}`;
+}

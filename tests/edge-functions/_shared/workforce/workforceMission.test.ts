@@ -81,7 +81,7 @@ Deno.test("resume after ORION's evaluation: ORION done (labelled unverified), AT
   const m = deriveMission(mission(), { ...scanned, orion: { evaluated_at: "2026-12-07T11:00:00Z", recommendations: 3 } });
   assertEquals(m.tasks.map((t) => t.status), ["completed", "blocked", "blocked", "completed"]);
   assertStringIncludes(m.tasks[3].next, "unverified evidence");
-  assertStringIncludes(m.tasks[3].next, "3 next steps");
+  assertStringIncludes(m.tasks[3].next, "3 recommendations");
   assertEquals(m.status, "blocked", "resumable: the blocked steps remain");
 });
 

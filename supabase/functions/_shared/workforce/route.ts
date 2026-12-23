@@ -58,7 +58,11 @@ export interface TaskSpec {
   soft_depends_on: string[];
   optional: boolean;
   /** What the task works with, when the request or the Company Brain supplied it. Editable before approval. */
-  inputs?: { roles?: RoleInput };
+  inputs?: {
+    roles?: RoleInput;
+    /** The output count the request asked of this step's part ("recommend the three best" → 3). R3. */
+    count?: number;
+  };
 }
 
 /** Roles for decision-maker work: the user's own words first, else the Company Brain's buyer personas. */
@@ -375,8 +379,16 @@ function missionDecision(served: Array<{ part: RequestPart; w: PartWork }>, ctx:
   const get = (id: string) => tasks.find((t) => t.id === id)!;
   const add = (key: string | null, agent: WorkforceAgent, capability: WorkforceCapability, part: RequestPart, pop: string,
     hard: string[], soft: string[] = [], optional = false, inputs?: TaskSpec["inputs"]): TaskSpec => {
+    // REQUESTED OUTPUT COUNT (R3): "recommend the three best" is a constraint on the step that serves that
+    // part, carried as data (the card, ORION's resume and the mission validator read it).
+    const count = typeof part.output?.count === "number" && part.output.count > 0 ? part.output.count : null;
+    if (count) inputs = { ...(inputs ?? {}), count };
     const found = key ? byKey.get(key) : undefined;
-    if (found) { if (!found.part_ids.includes(part.id)) found.part_ids.push(part.id); return found; }
+    if (found) {
+      if (!found.part_ids.includes(part.id)) found.part_ids.push(part.id);
+      if (count && found.inputs?.count == null) found.inputs = { ...(found.inputs ?? {}), count };
+      return found;
+    }
     const h = [...new Set(hard)];
     const t: TaskSpec = { id: `t${++n}`, agent, capability, title: TITLES[capability], part_ids: [part.id],
       depends_on: h, soft_depends_on: [...new Set(soft)].filter((x) => !h.includes(x)), optional, ...(inputs ? { inputs } : {}) };

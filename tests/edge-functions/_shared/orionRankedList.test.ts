@@ -27,7 +27,7 @@ Deno.test("the table: one row per company, stored-fit order, explicit ties, unsc
   assertEquals(T.rows[0].lead_ids, ["1", "7"]);
   assertEquals(T.rows[0].fits, [34, 30]);
   const fact = rankedListFact(T, { all: true, total: 7 }).text;
-  assertStringIncludes(fact, "1=. Acme Fabrication — fit 34 (records: 34, 30)");
+  assertStringIncludes(fact, "1. Acme Fabrication — not verified by ATLAS; fit 34 (records: 34, 30) (tied with Borealis Plastics)");
   assertStringIncludes(fact, "list all 6");
   assertStringIncludes(fact, "2 lead records of ONE company — list it once");
   assertStringIncludes(fact, "not a new assessment");
@@ -96,8 +96,9 @@ Deno.test("prose without a ranked list, or a list of one, is not checked", () =>
 
 Deno.test("the fallback is the stored order itself, labelled, with every company once and what is missing", () => {
   const out = renderLeadTable(T, { all: true, total: 7 });
-  assertStringIncludes(out, "1=. **Acme Fabrication** — fit 34 (records: 34, 30)");
-  assertStringIncludes(out, "6. **Foundry Six** — no fit score stored");
+  assertStringIncludes(out, "1. **Acme Fabrication** — not verified by ATLAS; fit 34 (records: 34, 30) (tied with Borealis Plastics)");
+  assert(!/^\d+=\./m.test(out), "no \"N=.\" markers: Markdown does not render them as a list");
+  assertStringIncludes(out, "6. **Foundry Six** — not verified by ATLAS; no fit score stored");
   assertStringIncludes(out, "not a new assessment");
   assertStringIncludes(out, "1 duplicate lead record");
   assertEquals(checkRankedList(out, T, opts).violations, [], "the fallback satisfies its own contract");
@@ -159,7 +160,7 @@ Deno.test("e2e: a regeneration that is still broken is replaced by the stored or
   const { out, meta } = await turn(HOSTED_FAILURE, HOSTED_FAILURE);
   const rl = meta?.orion_ranked_list as Record<string, unknown>;
   assertEquals([rl.regenerated, rl.fallback], [true, true]);
-  assertStringIncludes(out.content, "in stored-fit order");
+  assertStringIncludes(out.content, "Your held leads, in stored order:");
   // Checked against this unit's table (the turn's own sample holds every lead record, so its refs go to E7).
   assertEquals(checkRankedList(out.content, T, { all: true, sampleSize: ALL.length }).violations.filter((v) => !v.includes("[E")), []);
 });
