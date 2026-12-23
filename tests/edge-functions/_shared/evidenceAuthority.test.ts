@@ -37,7 +37,7 @@ const NOW = new Date("2026-09-24T12:00:00.000Z");
 const ctx = (actor: string, observed_at = NOW.toISOString()): ObservationContext => ({
   capability: actor === "apify_linkedin_company_details" ? "company_enrichment" : "general_company_discovery",
   actor_key: actor, provider: "apify", route_id: null, plan_version: null,
-  provider_call_id: "pc_test", mission_id: "t", observed_at,
+  provider_call_id: "pc_test", mission_id: "t", observed_at, now: NOW,
 });
 const DETAILS = "apify_linkedin_company_details";
 const SEARCH = "apify_linkedin_company_search";

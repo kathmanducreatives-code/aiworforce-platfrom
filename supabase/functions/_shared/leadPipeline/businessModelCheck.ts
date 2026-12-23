@@ -28,7 +28,7 @@ import type { EvidenceItem } from "../candidateObservation.ts";
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import { canonicalDomain } from "./identity.ts";
 import { WEBSITE_COMPANIES_PER_RUN, WEBSITE_PAGES_PER_COMPANY, WEBSITE_PAGES_PER_RUN, WEBSITE_PAGES_WORST_USD } from "./apifyInvoker.ts";
-import { rethrowPending } from "./runErrors.ts";
+import { rethrowPending, failureDetail } from "./runErrors.ts";
 
 export const WEBSITE_PAGES_ACTOR_KEY = "apify_website_content" as const;
 export const BUSINESS_MODEL_PAGES_PER_COMPANY = WEBSITE_PAGES_PER_COMPANY;
@@ -110,7 +110,7 @@ export async function checkBusinessModels(
     // A failed page run cites nothing: every company stays unknown (pending), nothing is retried.
     return { findings: targets.map((t) => ({ companyKey: t.companyKey, status: "unknown", quote: null, url: null, fetchedAt: null, reason: "the website could not be read", item: null })),
       // A failed run may have billed (the invoker marks it uncertain): report its worst case, never $0.
-      spentUsd: WEBSITE_PAGES_WORST_USD, stopped: `website pages failed (${(e as Error)?.name ?? "error"}); not retried`, runId: null };
+      spentUsd: WEBSITE_PAGES_WORST_USD, stopped: `website pages failed (${failureDetail(e)}); not retried`, runId: null };
   }
   const at = opts.now().toISOString();
   const findings: BusinessModelFinding[] = [];
@@ -189,7 +189,7 @@ export function apifyPageFetcher(invoke: ActorInvoker | null, now: () => Date): 
         if (b === 0) throw e;
         // A later batch: what was read stays; this batch may have billed (worst case); never retried.
         spentUsd += WEBSITE_PAGES_WORST_USD;
-        stopped = `website batch ${b + 1} of ${batches.length} failed (${(e as Error)?.name ?? "error"}); not retried, its companies stay pending`;
+        stopped = `website batch ${b + 1} of ${batches.length} failed (${failureDetail(e)}); not retried, its companies stay pending`;
         unread.push(...batch.map((c) => ({ companyKey: c.t.companyKey, reason: stopped! })));
         continue;
       }

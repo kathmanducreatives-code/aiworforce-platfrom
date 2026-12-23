@@ -38,7 +38,7 @@ import { APIFY_MAX_WAIT_S, APIFY_SETTLE_MS, apifyRunSettled } from "../smokeAdmi
 import { reviewedBuild, unknownInputKeys } from "./actorBuilds.ts";
 import { ApifyRefusal, PIPELINE_ACTORS, usdToUnits } from "./apifyInvoker.ts";
 import { worstCaseUsd } from "./signals.ts";
-import { RunFailed, RunPending } from "./runErrors.ts";
+import { RunFailed, RunPending, failureDetail, safeProviderMessage } from "./runErrors.ts";
 
 export { failedChargeUsd, rethrowPending, RunFailed, RunPending } from "./runErrors.ts";
 
@@ -108,6 +108,20 @@ export interface ApifyTransport {
   abort(runId: string): Promise<boolean>;
 }
 
+/**
+ * Apify's own answer to a refused call — `{"error":{"type":"…","message":"…"}}` — as
+ * "type — message", made safe (runErrors `safeProviderMessage`). A non-JSON body is kept, made safe.
+ */
+export function apifyErrorMessage(body: string): string {
+  let type = "", message = "";
+  try {
+    const e = (JSON.parse(body) as { error?: { type?: unknown; message?: unknown } })?.error;
+    type = typeof e?.type === "string" ? e.type : "";
+    message = typeof e?.message === "string" ? e.message : "";
+  } catch { /* not JSON */ }
+  return safeProviderMessage(type || message ? [type, message].filter(Boolean).join(" — ") : body);
+}
+
 export function apifyHttpTransport(deps: { token: string; fetch: FetchLike; baseUrl?: string; requestSlackMs?: number }): ApifyTransport {
   const base = deps.baseUrl ?? "https://api.apify.com";
   const auth = { Authorization: `Bearer ${deps.token}` };
@@ -125,11 +139,10 @@ export function apifyHttpTransport(deps: { token: string; fetch: FetchLike; base
       try {
         res = await call(`${base}/v2/acts/${actorId.replace("/", "~")}/runs?${q}`, { method: "POST", headers: { "Content-Type": "application/json", ...auth }, body: JSON.stringify(input) }, slack + 20_000);
       } catch (e) {
-        return { ok: false, definite: false, status: null, message: `start not answered (${(e as Error)?.name ?? "error"})` };
+        return { ok: false, definite: false, status: null, message: `start not answered (${failureDetail(e)})` };
       }
       if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
-        const body = await res.text().catch(() => "");
-        return { ok: false, definite: true, status: res.status, message: body.slice(0, 300) };
+        return { ok: false, definite: true, status: res.status, message: apifyErrorMessage(await res.text().catch(() => "")) };
       }
       if (!res.ok) { await res.body?.cancel(); return { ok: false, definite: false, status: res.status, message: `apify ${res.status}` }; }
       const d = ((await res.json().catch(() => null)) as { data?: Record<string, unknown> } | null)?.data;
@@ -274,14 +287,16 @@ export function asyncLedgeredInvoker(transport: ApifyTransport, ledger: RunLedge
       // ADOPT: the run another request started (or started and lost). Never a second start.
       const rec = await ledger.recordedRun(key);
       if (!rec) throw new RunPending(actorKey, null, "STARTING", worstUsd);
-      if (rec.inputHash !== await inputHash(input) || rec.build !== build.build) throw new ApifyRefusal(`the run in flight for ${key} was started with a different input or build`, false);
+      if (rec.inputHash !== await inputHash(input) || rec.build !== build.build) throw new ApifyRefusal(`the run in flight for ${key} was started with a different input or build`);
       return follow(actorKey, key, rec, opts.maxItems, worstUsd, units, t0);
     }
     if (!r.ok && r.reason === "charge_uncertain") {
       // An earlier start whose answer was lost: still unknown, its worst case already counted.
       charges.push({ actorKey, key, runId: null, state: "unknown", usd: 0, reservedUsd: 0, build: build.build, status: "UNKNOWN-EARLIER-START" });
     }
-    if (!r.ok) throw new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`, r.reason !== "charge_uncertain" && r.reason !== "in_flight"); // a run of this plan may exist (uncertain or in flight): its worst case stays
+    // charge_uncertain: an EARLIER start of this step may have bought — this attempt buys nothing,
+    // but that earlier worst case is still owed, so it is never reported as "nothing was charged".
+    if (!r.ok) throw Object.assign(new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`), { earlierChargeUncertain: r.reason === "charge_uncertain" });
 
     const started = await transport.start(a.actorId, input, { build: build.build, maxItems: opts.maxItems, maxTotalChargeUsd: worstUsd,
       timeoutS: a.timeoutS ?? o.defaultTimeoutS ?? 300, ...(a.memoryMb ? { memoryMb: a.memoryMb } : {}) });

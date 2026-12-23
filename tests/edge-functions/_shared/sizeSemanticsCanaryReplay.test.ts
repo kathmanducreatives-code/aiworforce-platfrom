@@ -52,7 +52,7 @@ const NOW = new Date("2026-09-24T12:00:00.000Z");
 const ctx = (actor: string): ObservationContext => ({
   capability: actor === "apify_linkedin_company_details" ? "company_enrichment" : "general_company_discovery",
   actor_key: actor, provider: "apify", route_id: null, plan_version: null,
-  provider_call_id: "pc_replay", mission_id: "replay", observed_at: NOW.toISOString(),
+  provider_call_id: "pc_replay", mission_id: "replay", observed_at: NOW.toISOString(), now: NOW,
 });
 
 function replay(c: FixtureCompany) {

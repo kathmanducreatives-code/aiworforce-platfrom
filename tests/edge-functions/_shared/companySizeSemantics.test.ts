@@ -36,7 +36,7 @@ const JOBS = "apify_linkedin_job_search";
 const ctx = (actor: string): ObservationContext => ({
   capability: actor === DETAILS ? "company_enrichment" : actor === JOBS ? "job_discovery" : "general_company_discovery",
   actor_key: actor, provider: "apify", route_id: null, plan_version: null,
-  provider_call_id: "pc_size", mission_id: "m", observed_at: NOW.toISOString(),
+  provider_call_id: "pc_size", mission_id: "m", observed_at: NOW.toISOString(), now: NOW,
 });
 /** A LinkedIn company record in `full` mode. */
 const record = (members: number | null, band: [number, number] | null) => ({

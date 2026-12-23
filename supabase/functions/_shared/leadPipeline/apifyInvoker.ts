@@ -56,15 +56,7 @@ export const PIPELINE_ACTORS: Readonly<Record<string, { actorId: string; perItem
     memoryMb: WEBSITE_PAGES_RUN.memoryMb, timeoutS: WEBSITE_PAGES_RUN.timeoutS },
 });
 
-/**
- * A run this request REFUSED or was refused before anything started: an allowlist, build, input-schema
- * or ledger check, or Apify's own definite refusal of the start (its reservation released). Nothing was
- * bought by this call, so it costs $0 (`startedNothing`). Pass `false` only where a run may exist.
- */
-export class ApifyRefusal extends Error {
-  override name = "ApifyRefusal";
-  constructor(message: string, readonly startedNothing = true) { super(message); }
-}
+export class ApifyRefusal extends Error { override name = "ApifyRefusal"; }
 
 export function pipelineApifyInvoker(deps: { token: string; fetch: FetchLike; timeoutMs?: number; baseUrl?: string }): ActorInvoker & { runs: { actorKey: string; status: number | null; items: number; capUsd: number }[] } {
   const done = new Set<string>();
@@ -129,7 +121,7 @@ export function ledgeredInvoker(invoke: ActorInvoker, ledger: import("../discove
     const units = usdToUnits(worstCaseUsd({ key: actorKey, ...a }, opts.maxItems));
     const cap = usdToUnits(scope.maxUsd);
     const r = await ledger.reserve({ workspaceId: scope.workspaceId, missionId: scope.missionId, provider: "apify", key: opts.idempotencyKey, credits: units, providerCap: cap, missionCap: Infinity });
-    if (!r.ok) throw new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`, r.reason !== "charge_uncertain" && r.reason !== "in_flight"); // a run of this plan may exist (uncertain or in flight): its worst case stays
+    if (!r.ok) throw Object.assign(new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`), { earlierChargeUncertain: r.reason === "charge_uncertain" });
     if (r.replay) return { ...(r.result as ActorRun), chargedUsd: 0 };
     try {
       const run = await invoke(actorKey, input, opts);
