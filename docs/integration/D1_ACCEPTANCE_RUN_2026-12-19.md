@@ -314,3 +314,24 @@ verification never touch the ceiling; each has its own hard cap (below).
 - **Deployed 2026-12-23 12:25:23 UTC (owner approved):** lead-pipeline v25 at `6c93d839`. deploy-status
   CURRENT (same bundle). The no-auth and publishable-key calls return the function's own 401.
   Rollback: `brain-test deploy-fn --ref abc5ca6d --confirm jekgwafobrzamoupehnn lead-pipeline`.
+
+### Stage 2c: AmericanMaid plan READY (2026-12-23 ~12:29 UTC, planning only)
+
+- **Request:** `strategy_plan` with signal `fbe1521b`, query "Qualify AmericanMaid Plastics Inc. as a customer",
+  `max_apify_usd` 0.25, `max_leadocean_records` 5. Response: HTTP 200, status **ready**, approval token issued.
+  Plan hash: `cc8ee973a3c85ce44d3cd6cd4590cc22a23801cfd40b444d9d8423a1fa85768c`.
+- **Steps (Apify only; Auto chose it, LeadOcean gets 0):**
+  1. `apify.company_lookup`: search by name, ≤5 candidate records, est. $0.02005. Only an exact same-name
+     record counts; two same-name companies are ambiguous and neither is chosen.
+  2. `apify.linkedin_company_record`: ≤1 record, est. $0.00405. Gives identity, HQ location and the
+     declared size band.
+
+  Worst case: Apify **$0.0241** of the $0.25 cap; LeadOcean 0 records.
+- **Required checks:** the company's identity (proven by name), and company size 10–200 (workspace rule).
+- **Preferences** (they rank results and never reject): United States, the Manufacturing/Distribution/Field
+  Services/Contracting industries, B2B. **Exclusions:** consumer retail, crypto.
+- **Hand-off:** grounded_single_source, `verified:false`, mode proposal (not a fixture).
+- **Spend for planning:** 2 × `lead_pipeline_strategy_advice`, $0.0003 measured. No interpretation model
+  call (the deterministic hand-off path). Meter 30 d $0.2534, headroom $0.2466. Credits 19. LeadOcean 953.
+  Since the deploy: 0 provider calls, 0 ledger rows, 0 leads, 0 signals.
+- **Next:** paid execution waits for the owner's approval of this plan hash.
