@@ -323,6 +323,48 @@ export function checkRecommendationAnswer(reply: string, cards: readonly Recomme
 }
 
 /** The deterministic text: the cards themselves, in order. */
+// ── the display view (chat message metadata → the Recommendations panel) ──────────────────────
+// A compact, display-only projection of the SAME cards ORION was given: no new judgment, no
+// buttons that act. Every field is a stored fact or the card's own derivation; nothing here
+// approves, contacts or spends. The panel shows eligibility, product fit, opportunity and the
+// next step APART, and marks synthetic test data.
+export const ORION_CARD_VIEW_VERSION = "orion-card-view-1";
+export interface RecommendationCardView {
+  position: number; name: string; domain: string | null; synthetic: boolean;
+  recommendable: boolean; not_recommended_because: string | null;
+  identity: { status: string; text: string } | null;
+  eligibility: { status: string | null; text: string };
+  product_fit: { status: string; text: string } | null;
+  /** Only when the D2 score is valid (eligibility not ineligible, synthetic flagged in the text). */
+  opportunity: { score: number; tier: string; capped: boolean; text: string } | null;
+  buyer: { status: string; text: string } | null;
+  why_it_matters: string;
+  why_now: { status: string; date: string | null; date_basis: string | null; age_days: number | null; verification: string | null; text: string };
+  refs: number[];
+  next_step: { department: string | null; action: string; requires_approval: boolean; paid: boolean; estimated_usd: number | null; cost_note: string | null };
+}
+export function recommendationView(cards: readonly RecommendationCard[], opts: { count?: number | null } = {}): RecommendationCardView[] {
+  const offered = cards.filter((c) => c.recommendable);
+  const shown = [...(opts.count ? offered.slice(0, opts.count) : offered), ...cards.filter((c) => !c.recommendable)].slice(0, 12);
+  return shown.map((c) => {
+    const a = c.assessment;
+    return {
+      position: c.position, name: c.name, domain: c.domain, synthetic: c.synthetic,
+      recommendable: c.recommendable, not_recommended_because: c.not_recommended_because,
+      identity: a ? { status: a.identity.status, text: a.identity.text } : null,
+      eligibility: a && a.eligibility.checks_from !== "none" ? { status: a.eligibility.status, text: a.eligibility.text } : { status: null, text: c.why_it_matters.eligibility },
+      product_fit: a ? { status: a.product_fit.status, text: a.product_fit.text } : null,
+      opportunity: a && a.opportunity.valid && a.opportunity.score != null && a.opportunity.tier
+        ? { score: a.opportunity.score, tier: a.opportunity.tier, capped: !!a.opportunity.capped, text: a.opportunity.explanation } : null,
+      buyer: a ? { status: a.buyer_fit.status, text: a.buyer_fit.text } : null,
+      why_it_matters: whyItMattersText(c),
+      why_now: { status: c.why_now.status, date: c.why_now.date, date_basis: c.why_now.date_basis, age_days: c.why_now.age_days, verification: c.why_now.verification, text: whyNowText(c.why_now) },
+      refs: [...new Set([...c.why_it_matters.refs, ...c.why_now.refs])].sort((x, y) => x - y),
+      next_step: { ...c.next_action },
+    };
+  });
+}
+
 export function renderRecommendations(cards: readonly RecommendationCard[], opts: { count?: number | null } = {}): string {
   const offered = cards.filter((c) => c.recommendable);
   const shown = opts.count ? offered.slice(0, opts.count) : offered;
