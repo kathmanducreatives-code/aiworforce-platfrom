@@ -35,6 +35,8 @@ import type { GenerateJsonFn } from "../intelligence/plannerWrapper.ts";
 import { classifyRoleFamily, roleFamilyAliases } from "../roleFamilies.ts";
 import { criteriaOf, signalAlternativesOf } from "../missionCriteriaReader.ts";
 import { COMPANY_RECORD_ACTOR } from "./canonical.ts";
+import { identityStatusOf } from "../missionContract/namedCompanies.ts";
+import { LOOKUP_RESULTS_PER_NAME, namedLookupInput } from "./namedCompanyLookup.ts";
 import { configureIcp, ICP_A, NON_DECISION_TITLES, type IcpConfig } from "./icp.ts";
 import { SIGNAL_ACTORS, worstCaseUsd } from "./signals.ts";
 import { COMPANY_SEARCH_ACTOR, PIPELINE_ACTORS, WEBSITE_PAGES_PER_COMPANY, websiteRunsFor } from "./apifyInvoker.ts";
@@ -149,6 +151,13 @@ export const DISCOVERY_CAPABILITIES: Readonly<Record<string, DiscoveryCapability
     actorKey: COMPANY_SEARCH_ACTOR.key,
     note: "harvestapi/linkedin-company-search, short mode ($0.002/company + $0.001/run): CANDIDATES by LinkedIn industry, declared size band and location filters — input compiled by V2's compileHarvestCompanySearchInput (never a concept in the name index); industry and size are claims the company record and website re-check. Used only with LEAD_PIPELINE_COMPANY_SEARCH",
   },
+  "apify.company_lookup": {
+    id: "apify.company_lookup", provider: "apify", role: "discover_companies", status: "available",
+    filters: [], discoversBySignal: null, claims: [], proves: ["identity"],
+    cost: { unit: "usd", perItem: COMPANY_RECORD_ACTOR.perItemUsd, perStart: COMPANY_RECORD_ACTOR.perStartUsd },
+    actorKey: COMPANY_RECORD_ACTOR.key,
+    note: `the companies the request NAMES without a domain or LinkedIn page, found by name with the company-record actor's search (up to ${LOOKUP_RESULTS_PER_NAME} candidates each): a candidate is that company only when its record has the same name (legal form ignored); two companies of one name are ambiguous and neither is chosen (namedCompanyLookup.ts)`,
+  },
   "apify.linkedin_company_record": {
     id: "apify.linkedin_company_record", provider: "apify", role: "verify_company", status: "available",
     filters: [], discoversBySignal: null, claims: [], proves: ["identity", "headquarters", "presence", "size_band"],
@@ -218,7 +227,9 @@ export function chainFor(strategy: DiscoveryStrategyId, spec: DiscoverySpec, opt
   // industry / size / location is discovered by company search. Off, it falls through to job
   // search exactly as before — which `judge` refuses ("names no hiring signal").
   const companyFirst = !!opts.companySearch && !spec.wantsPeople && (spec.industry.length > 0 || spec.geography.length > 0 || !!spec.employees);
-  const seed = kinds.has("hiring") ? "apify.linkedin_job_search"
+  // A NAMED COMPANY IS FOUND BY ITS NAME, not discovered by a search for others (D1 2026-12-19).
+  const seed = (spec.namedCompanies?.length ?? 0) > 0 ? "apify.company_lookup"
+    : kinds.has("hiring") ? "apify.linkedin_job_search"
     : kinds.has("social_activity") ? "apify.linkedin_post_search"
     : spec.wantsPeople && strategy === "apify_only" ? "apify.people_search"
     : companyFirst ? "apify.linkedin_company_search"
@@ -282,6 +293,11 @@ export interface DiscoverySpec {
   signalAlternatives?: string[][];
   /** Hard requirements no planner capability models (they stay the shared engine's, and block nothing here). */
   otherHard: string[];
+  /**
+   * Companies the request names by NAME only (no domain or LinkedIn page): their identity must be
+   * found by name and proven (namedCompanyLookup.ts). Empty (or absent on a stored plan) otherwise.
+   */
+  namedCompanies?: string[];
   forbidBroadening: string[];
   /** For the executor and the shared engine: the compiler's requirements, criteria untouched. */
   requirements: DiscoveryRequirements;
@@ -360,6 +376,7 @@ export function specFromMission(mission: MissionLike, opts: { defaultCount?: num
     signals,
     signalAlternatives: signalAlternativesOf(criteria as never).map((g) => g.map(kindOf)),
     otherHard: req.hard.filter((h) => !modelled.has(h.key)).map((h) => `${h.key}: ${h.label}`),
+    ...(() => { const named = values("known_companies").map(String).filter((v) => identityStatusOf(v) === "to_resolve"); return named.length ? { namedCompanies: [...new Set(named)] } : {}; })(),
     forbidBroadening: req.forbidBroadening,
     requirements: req,
   };
@@ -633,6 +650,14 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
 
   // 2 the request's shape
   const discover = chain[0];
+  // A company named without a domain or LinkedIn page can only be found by its name: a chain that
+  // starts anywhere else would buy other companies, or filter LeadOcean by a name it cannot take.
+  if ((spec.namedCompanies?.length ?? 0) > 0 && discover.id !== "apify.company_lookup") {
+    refusals.push(`${spec.namedCompanies!.map((n) => `"${n}"`).join(", ")} ${spec.namedCompanies!.length === 1 ? "is" : "are"} named without a website or LinkedIn page; only the Apify company lookup can find a company by name (${strategy} cannot)`);
+  }
+  if ((spec.namedCompanies?.length ?? 0) > 0 && chain.some((c) => c.id === "leadocean.people_search")) {
+    refusals.push(`a LeadOcean people search would buy companies other than the ${spec.namedCompanies!.length === 1 ? "one" : "ones"} named`);
+  }
   const verifies = chain.filter((c) => c.role === "verify_company");
   const peopleStep = chain.find((c) => c.role === "discover_people" || c.role === "people_at_companies");
   if (spec.wantsPeople && !peopleStep) refusals.push(`the request asks for people (${spec.roles.join(", ") || "decision-makers"}) and ${strategy} has no approved people source`);
@@ -739,6 +764,15 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
         // companies to verify; first in a chain (every other strategy) they are all of them.
         companies = out.some((x) => x.role === "discover_companies") ? companies + max : max;
         out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: max, estimate: price(max), why: "people and employers matching roles, geography, size and industry labels (narrowing only)" });
+      } else if (c.id === "apify.company_lookup") {
+        // One search per named company, up to LOOKUP_RESULTS_PER_NAME candidates each; at most one
+        // company per name survives (namedCompanyLookup.ts), so the later steps are sized for them.
+        const names = spec.namedCompanies ?? [];
+        const max = Math.max(1, names.length * LOOKUP_RESULTS_PER_NAME);
+        companies = names.length;
+        out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: max, estimate: { leadoceanRecords: 0, apifyUsd: usd(c, max) },
+          why: `find ${names.map((n) => `"${n}"`).join(", ")} by name (up to ${LOOKUP_RESULTS_PER_NAME} candidate records each); only a record with the same name counts, and two companies of one name are ambiguous — neither is chosen`,
+          ...(c.actorKey ? { actor: c.actorKey } : {}), input: namedLookupInput(names) as unknown as Record<string, unknown> });
       } else if (c.role === "discover_companies") {
         // A company-search row IS a company; a job-search row is one posting (≈2 per employer).
         const rowsPer = c.id === "apify.linkedin_company_search" ? 1 : JOB_ROWS_PER_COMPANY;
@@ -778,7 +812,8 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
   const { steps, estimate } = plan;
   if (!plan.fits) refusals.push(`not even one company fits the ceilings ($${ctx.budget.maxApifyUsd} Apify, ${ctx.budget.maxLeadoceanRecords} LeadOcean records): worst case $${estimate.apifyUsd}, ${estimate.leadoceanRecords} records`);
   if (steps.some((s) => (s.role === "discover_people" || s.role === "people_at_companies") && s.maxItems < 1)) refusals.push("LeadOcean budget or allowance too small for one record");
-  const discovered = steps[0]?.role === "discover_companies" ? Math.ceil(steps[0].maxItems / JOB_ROWS_PER_COMPANY) : steps[0]?.maxItems ?? 0;
+  const discovered = steps[0]?.capability === "apify.company_lookup" ? (spec.namedCompanies?.length ?? 0)
+    : steps[0]?.role === "discover_companies" ? Math.ceil(steps[0].maxItems / JOB_ROWS_PER_COMPANY) : steps[0]?.maxItems ?? 0;
   if (plan.fits && discovered < wanted && discovered < n) {
     limitations.push({ code: "budget_limited", detail: `the ceilings allow discovering about ${discovered} companies for ${n} requested; fewer leads may result` });
   } else if (plan.fits && size < wanted) {

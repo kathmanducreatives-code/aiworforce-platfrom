@@ -18,6 +18,8 @@
 // vault and usage ledger. Company Brain is neither read nor written.
 
 import { classifyConstraints, REQUIREMENT_VOCABULARY_VERSION } from "../requirementVocabulary.ts";
+import type { ContractInput } from "../missionContract/gptInterpreter.ts";
+import type { StructuredCompany } from "../missionContract/namedCompanies.ts";
 import { buildSignalAtlasHandoff, type CanonicalSignalRow, type SignalAtlasHandoffV1 } from "../signalHandoff.ts";
 import type { PlanReplay, PlanSigner, PlanTokenPayload } from "./planToken.ts";
 import { expandIndustries, flexibleMatches, flexibleOutcome, readIndustryMap, relaxForFlexible, requestedIndustries, type DiscoveryMode, type IndustryMap } from "./flexibleDiscovery.ts";
@@ -343,7 +345,8 @@ export interface StrategyDeps extends PipelineDeps {
    * regex fallback. `brain` reports how the workspace's Company Brain informed it
    * (brainContext.ts): the user's words outrank it; it fills open fields as targets only.
    */
-  interpret(query: string, workspaceId: string, requestedCount: number | null): Promise<Interpreted | InterpretFailure>;
+  /** `input`: structured facts beside the text (a hand-off's company), never re-read from the sentence. */
+  interpret(query: string, workspaceId: string, requestedCount: number | null, input?: ContractInput): Promise<Interpreted | InterpretFailure>;
   /**
    * The SAME interpretation, rebuilt from what the plan signed: the model's proposal and
    * the Company Brain context it was compiled with. Deterministic; no model call.
@@ -431,7 +434,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   }
   const interpreted = token
     ? await d.recompile!(token.query, token.requestedCount, token.replay)
-    : await d.interpret(req.query, req.workspaceId, req.requestedCount);
+    : await d.interpret(req.query, req.workspaceId, req.requestedCount, handoff ? { companies: [structuredCompanyOf(handoff)] } : undefined);
   if ("error" in interpreted) {
     const c = interpreted.clarification;
     return c
@@ -781,6 +784,29 @@ export function syntheticReason(i: { handoff: SignalAtlasHandoffV1 | null; synth
     .flatMap((h) => (Array.isArray(h.values) ? h.values : [])).map(String)].filter((x): x is string => !!x);
   const fictional = domains.find((x) => FICTIONAL_TLD.test(x.trim().replace(/\/.*$/, "")));
   return fictional ? { reason: `${fictional} is not a real company domain`, source: "fictional_company" } : null;
+}
+
+/**
+ * THE HAND-OFF'S COMPANY, AS STRUCTURED INPUT (D1 2026-12-19). The plan is for this company, read
+ * from the server-rebuilt signal, never from the query text. Its domain is an identifier only when
+ * the signal proved it (`domain_verified`: the source is the company's own site, or a stored
+ * account); otherwise the company is named only, and its identity is researched by name.
+ */
+export function structuredCompanyOf(h: SignalAtlasHandoffV1): StructuredCompany {
+  // Account 2's server-built target (signalHandoff.ts `qualification_target`) is the source when
+  // present: its domain is an identifier only when its basis proves it (a linked account, or the
+  // source is the company's own site); an `unverified` domain is a mention, never identity.
+  const t = h.qualification_target;
+  if (t) {
+    const domain = t.company_domain?.trim() || null;
+    const proven = !!domain && (t.company_domain_basis === "linked_account" || t.company_domain_basis === "company_site");
+    return { name: t.company_name, domain: proven ? domain : null, linkedinUrl: null,
+      ...(domain && !proven ? { aliases: [domain] } : {}), source: "signal_handoff", ref: t.source_signal_id };
+  }
+  const domain = h.company.domain?.trim() || null;
+  return { name: h.company.name, domain: h.company.domain_verified ? domain : null, linkedinUrl: null,
+    // An unproven domain is how the hand-off's query may mention the company, never its identifier.
+    ...(domain && !h.company.domain_verified ? { aliases: [domain] } : {}), source: "signal_handoff", ref: h.signal.id };
 }
 
 /** What the plan and run report about the handoff: ids bound, evidence and relevance carried, mode stated. */

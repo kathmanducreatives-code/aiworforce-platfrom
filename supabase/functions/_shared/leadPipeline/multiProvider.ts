@@ -24,6 +24,7 @@
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import type { DiscoveryAdapter } from "../discoveryProviders/adapter.ts";
 import type { DiscoveryApproval, UsageLedger } from "../discoveryProviders/budget.ts";
+import { lookupNamedCompanies, type NameResolution, resolutionSummary } from "./namedCompanyLookup.ts";
 import { mergeRecords } from "../discoveryProviders/normalize.ts";
 import { runDiscovery } from "../discoveryProviders/orchestrator.ts";
 import { planDiscovery, type ProviderConnectionState } from "../discoveryProviders/routing.ts";
@@ -295,6 +296,9 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
       // Company-first: the SAME input the signed plan priced (strategy.companySearchInput).
       : jobStep.capability === "apify.linkedin_company_search"
       ? await discoverFirmographicCompanies((jobStep.input as never) ?? companySearchInput(spec, jobStep.maxItems).input, apify, { maxUsd: seedUsd, now: now(), idPrefix: mission, missionId: mission })
+      // A NAMED company is found by its name (namedCompanyLookup.ts): resolved, ambiguous or not found.
+      : jobStep.capability === "apify.company_lookup"
+      ? await lookupNamedCompanies(spec.namedCompanies ?? [], apify, { maxUsd: seedUsd, now: now(), idPrefix: mission, missionId: mission })
       : { companies: [], evidence: new Map(), jobs: new Map(), rows: 0, dropped: {}, spentUsd: 0, stopped: `no executor for ${jobStep.capability}`, runId: null };
   // CONCURRENT (apify_leadocean_concurrent): LeadOcean searches the SAME mission at the same
   // time, by the filters it can express (never the hiring signal, which only Apify proves).
@@ -308,8 +312,9 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   if (apifySettled.status === "rejected") rethrowPending(apifySettled.reason);
   const found: Awaited<ReturnType<typeof apifyDiscovery>> = apifySettled.status === "fulfilled" ? apifySettled.value
     : { companies: [], evidence: new Map(), jobs: new Map(), rows: 0, dropped: {}, spentUsd: 0, stopped: `${(apifySettled.reason as Error)?.message ?? "failed"}; not retried`, runId: null };
+  const lookedUp = (found as { resolutions?: NameResolution[] }).resolutions ?? null;
   steps.push({ capability: jobStep.capability, provider: "apify", status: found.stopped ? "failed" : "completed",
-    reason: found.stopped ?? (Object.keys(found.dropped).length ? `dropped postings: ${Object.entries(found.dropped).map(([k, v]) => `${k} ${v}`).join(", ")}` : null),
+    reason: found.stopped ?? (lookedUp ? resolutionSummary(lookedUp) : null) ?? (Object.keys(found.dropped).length ? `dropped postings: ${Object.entries(found.dropped).map(([k, v]) => `${k} ${v}`).join(", ")}` : null),
     spend: { leadoceanRecords: 0, apifyUsd: r6(found.spentUsd) } });
   const concurrentLO = loStep ? (loSettled.status === "fulfilled" && loSettled.value ? loSettled.value
     : { companies: [] as ProviderCompany[], people: [] as ProviderPerson[], records: 0, status: "failed" as const,
