@@ -42,7 +42,8 @@ export default function ProfileMenu({ collapsed }: Props) {
     ? new Date(state.current_period_end).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
     : null;
 
-  const initial = profile?.full_name?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || 'A';
+  const workspaceName = active?.name || 'Workspace';
+  const initial = active?.name?.[0]?.toUpperCase() || profile?.full_name?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || 'A';
 
   return (
     <>
@@ -54,11 +55,12 @@ export default function ProfileMenu({ collapsed }: Props) {
             type="button"
             data-tour="profile-menu"
             className="sb__account-trigger"
-            title={collapsed ? (profile?.full_name || 'Account') : undefined}
+            title={workspaceName}
+            aria-label={`${workspaceName}, ${plan.name}. Workspace and account menu`}
           >
             <span className="sb__avatar" aria-hidden>{initial}</span>
             <span className="sb__account-meta">
-              <span className="sb__account-name">{profile?.full_name || 'Agentory'}</span>
+              <span className="sb__account-name">{workspaceName}</span>
               <span className="sb__account-plan">{plan.name}</span>
             </span>
             <IconChevronDown className="sb__account-chevron" size={14} />
@@ -69,7 +71,7 @@ export default function ProfileMenu({ collapsed }: Props) {
           side="right"
           align="end"
           sideOffset={8}
-          className="w-[280px] bg-[#0a0a0b]/98 border-white/[0.08] text-foreground backdrop-blur-xl p-0"
+          className="w-[280px] max-w-[calc(100vw-1rem)] border-[var(--ag-hairline-strong)] bg-[var(--ag-elevated)] text-foreground p-0"
         >
           {/* Identity */}
           <div className="px-3 py-3 border-b border-white/[0.05]">
@@ -82,7 +84,7 @@ export default function ProfileMenu({ collapsed }: Props) {
           {/* Workspace: which one is active, and a switcher when the account has several. */}
           <div className="px-3 py-2.5 border-b border-white/[0.05]" data-testid="workspace-section">
             <p className="text-[11px] uppercase tracking-[0.12em] font-mono text-[var(--ag-fg-3)]">Workspace</p>
-            <p className="text-[12.5px] text-foreground truncate" data-testid="active-workspace">
+            <p className="text-sm text-foreground break-words" data-testid="active-workspace">
               {active?.name ?? 'Workspace'}{active?.onboarding_completed === false ? ' · setup not finished' : ''}
             </p>
             {showIds && workspaceId && <p className="text-[10.5px] font-mono text-[var(--ag-fg-3)] break-all" data-testid="active-workspace-id">{workspaceId}</p>}
@@ -92,8 +94,8 @@ export default function ProfileMenu({ collapsed }: Props) {
                   <DropdownMenuItem key={w.workspace_id} onSelect={() => selectWorkspace(w.workspace_id)}
                     className="text-[12px] cursor-pointer focus:bg-white/[0.05] flex items-center gap-1.5">
                     <Check className={`h-3.5 w-3.5 ${w.workspace_id === workspaceId ? 'text-emerald-300' : 'opacity-0'}`} />
-                    <span className="truncate">{w.name ?? 'Workspace'}</span>
-                    <span className="ml-auto text-[10.5px] text-[var(--ag-fg-3)]">
+                    <span className="min-w-0 break-words">{w.name ?? 'Workspace'}</span>
+                    <span className="ml-auto shrink-0 text-xs text-[var(--ag-fg-3)]">
                       {w.onboarding_completed ? 'set up' : 'not set up'}{showIds ? ` · ${w.workspace_id.slice(0, 8)}` : ''}
                     </span>
                   </DropdownMenuItem>

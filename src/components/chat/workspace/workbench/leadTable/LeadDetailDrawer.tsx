@@ -71,7 +71,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
       <aside className="relative w-[640px] max-w-full h-full bg-[var(--ag-graphite)] border-l border-white/[0.08] shadow-2xl overflow-y-auto pointer-events-auto">
         <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/[0.06] bg-[#0a0d12]/95 backdrop-blur">
           <div className="min-w-0">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--ag-fg-3)]">Lead detail</div>
+            <div className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-[var(--ag-fg-3)]">Lead detail</div>
             <div className="text-[16px] font-medium text-[var(--ag-fg)] truncate">{row.company_name ?? 'Lead'}</div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded hover:bg-white/[0.06] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg)]">
@@ -146,7 +146,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
               </div>
             </div>
             <Field k="Profile" v={<Link href={row.poster_profile_url} label="LinkedIn" />} />
-            <div className="text-[10px] text-[var(--ag-fg-3)] italic mt-1">Hint from the job post — not a verified decision-maker.</div>
+            <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] italic mt-1">Hint from the job post — not a verified decision-maker.</div>
           </Section>
         )}
 
@@ -171,13 +171,13 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
               <div key={i} className="rounded border border-white/[0.06] bg-white/[0.02] p-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] text-[var(--ag-fg)] truncate">{d.name}{d.title ? <span className="text-[var(--ag-fg-3)]"> · {d.title}</span> : null}</span>
-                  <span className="text-[9px] uppercase tracking-wide text-[var(--ag-fg-3)] shrink-0">{d.confidence}</span>
+                  <span className="text-[length:var(--ag-type-meta)] uppercase tracking-wide text-[var(--ag-fg-3)] shrink-0">{d.confidence}</span>
                 </div>
-                <div className="text-[10px] text-[var(--ag-fg-3)] mt-0.5">
+                <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] mt-0.5">
                   {d.source}{d.source === 'job_poster' ? <span className="text-amber-300/80"> — poster hint, not a verified buyer</span> : null} · {d.contact_status}
                 </div>
                 {d.why_this_person && <div className="text-[10.5px] text-[var(--ag-fg-2)] mt-0.5">{d.why_this_person}</div>}
-                {d.linkedinUrl && <a href={d.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-sky-300 hover:text-sky-200 inline-flex items-center gap-0.5 mt-0.5">LinkedIn<ExternalLink className="h-2.5 w-2.5" /></a>}
+                {d.linkedinUrl && <a href={d.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-[length:var(--ag-type-meta)] text-sky-300 hover:text-sky-200 inline-flex items-center gap-0.5 mt-0.5">LinkedIn<ExternalLink className="h-2.5 w-2.5" /></a>}
               </div>
             ))}
             {meta.decision_maker_status === 'needs_manual_review' && (
@@ -195,7 +195,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
                 <div className="text-[10.5px] text-[var(--ag-fg-3)] mt-0.5">Used for this personalized opener</div>
               </>
             ) : (
-              <div className="text-[11px] text-amber-200/80 italic">{RECIPIENT_UNKNOWN_COPY}</div>
+              <div className="text-[length:var(--ag-type-meta)] text-amber-200/80 italic">{RECIPIENT_UNKNOWN_COPY}</div>
             )}
           </Section>
         )}
@@ -205,7 +205,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
           <Field k="Reason" v={row.recommended_persona_reason} />
           <Field k="Status" v={<ContactStatusChip status={row.contact_status} />} />
           {contactLocked ? (
-            <div className="text-[11px] text-amber-200/80 italic mt-1">Locked — run "Find decision-makers" to unlock contact details.</div>
+            <div className="text-[length:var(--ag-type-meta)] text-amber-200/80 italic mt-1">Locked — run "Find decision-makers" to unlock contact details.</div>
           ) : (
             <>
               <Field k="Name" v={row.contact_name} />
@@ -218,7 +218,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
 
         <Section icon={FileText} title="Enrichment">
           {enrichLocked ? (
-            <div className="text-[11px] text-amber-200/80 italic">{RESEARCH_STATE_COPY[detail.research]} — run "Research company context" to enrich.</div>
+            <div className="text-[length:var(--ag-type-meta)] text-amber-200/80 italic">{RESEARCH_STATE_COPY[detail.research]} — run "Research company context" to enrich.</div>
           ) : (
             <>
               <Field k="Status" v={RESEARCH_STATE_COPY[detail.research]} />
@@ -230,7 +230,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
 
         <Section icon={Mail} title="Personalized message">
           {draftLocked ? (
-            <div className="text-[11px] text-amber-200/80 italic">
+            <div className="text-[length:var(--ag-type-meta)] text-amber-200/80 italic">
               {row.contact_status === 'needs_contact'
                 ? 'Blocked — find a decision-maker before drafting outreach.'
                 : 'Locked — run "Generate approval-ready outreach" to draft.'}
@@ -240,9 +240,9 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
               <Field k="Status" v={OUTREACH_STATE_COPY[detail.outreach]} />
               <pre className="whitespace-pre-wrap text-[12px] text-[var(--ag-fg-body)] bg-white/[0.02] rounded p-2 border border-white/[0.06]">{detail.opener?.opener ?? row.personalized_message}</pre>
               {detail.opener?.generated_at && (
-                <div className="text-[10px] text-[var(--ag-fg-3)] mt-1">Generated {new Date(detail.opener.generated_at).toLocaleString()}</div>
+                <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] mt-1">Generated {new Date(detail.opener.generated_at).toLocaleString()}</div>
               )}
-              <div className="text-[10px] text-[var(--ag-fg-3)] mt-0.5">Approval required · Nothing sent</div>
+              <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] mt-0.5">Approval required · Nothing sent</div>
             </>
           )}
         </Section>

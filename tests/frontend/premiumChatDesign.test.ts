@@ -66,10 +66,15 @@ Deno.test("conversation: every workflow card still renders; one execution path; 
 Deno.test("tokens and identities: proposed palette, restrained specialist accents, reduced motion, Geist", () => {
   const css = read("src/styles/agentory-chat.css");
   for (const t of ["--ag-bg: #090a0c", "--ag-sidebar: #101114", "--ag-surface: #15171b", "--ag-composer: #191b20", "--ag-user: #23262c",
-    "--ag-border: #2b2e35", "--ag-text: #ecedef", "--ag-text-2: #9298a3", "--ag-accent: #3ac6a0", "prefers-reduced-motion", "'Geist'", "'Geist Mono'"]) {
+    "--ag-border: #2b2e35", "--ag-text: #ecedef", "--ag-text-2: #9298a3", "--ag-accent: #3ac6a0", "prefers-reduced-motion"]) {
     assertStringIncludes(css, t);
   }
-  assertStringIncludes(css, ".ag-prose { font-size: 15px; line-height: 1.65;");
+  const type = read("src/styles/typography.css");
+  assertStringIncludes(type, "--ag-font: 'Geist'");
+  assertStringIncludes(type, "--ag-mono: 'Geist Mono'");
+  assertStringIncludes(type, "--ag-type-reading: 1rem;");
+  assertStringIncludes(type, "--ag-leading-reading: 1.6;");
+  assertStringIncludes(css, ".ag-prose { font-size: var(--ag-type-reading); line-height: var(--ag-leading-reading);");
   const reg = read("src/config/agentRegistry.ts");
   const accent = (id: string) => reg.slice(reg.indexOf(`id: '${id}'`)).match(/accentHex: '(#[0-9A-F]{6})'/)![1];
   assertEquals([accent("orion"), accent("atlas"), accent("lisa"), accent("lyra")], ["#A48BE0", "#4FB8A5", "#6B9BEA", "#D98AA3"]);

@@ -351,11 +351,11 @@ const ICPResultsPage = () => {
                     <div className="flex items-center gap-3">
                         <div className="hidden md:flex items-center gap-3 px-4 py-1.5 bg-card rounded-full border border-border/30 mr-4">
                             <div className="flex flex-col items-center px-4 border-r border-border/30">
-                                <span className="text-[10px] text-muted-foreground uppercase tracking-widest">Total</span>
+                                <span className="text-[length:var(--ag-type-meta)] text-muted-foreground uppercase tracking-widest">Total</span>
                                 <span className="text-sm font-bold">{filteredResults.length} found</span>
                             </div>
                             <div className="flex flex-col items-center px-4">
-                                <span className="text-[10px] text-muted-foreground uppercase tracking-widest">Avg Match</span>
+                                <span className="text-[length:var(--ag-type-meta)] text-muted-foreground uppercase tracking-widest">Avg Match</span>
                                 <span className="text-sm font-bold text-primary">{stats.avgScore}%</span>
                             </div>
                         </div>
@@ -538,7 +538,7 @@ const ICPResultsPage = () => {
                                         {showFindEmailsDropdown && (
                                             <div className="absolute right-0 top-full mt-2 w-56 p-3 rounded-xl bg-card border border-border/60 shadow-2xl z-[100] space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">
+                                                    <label className="text-[length:var(--ag-type-meta)] uppercase tracking-widest text-muted-foreground font-semibold">
                                                         Number of emails
                                                     </label>
                                                     <Select value={findEmailCount} onValueChange={setFindEmailCount}>
@@ -555,7 +555,7 @@ const ICPResultsPage = () => {
                                                     </Select>
                                                 </div>
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">
+                                                    <label className="text-[length:var(--ag-type-meta)] uppercase tracking-widest text-muted-foreground font-semibold">
                                                         Filter by badge
                                                     </label>
                                                     <Select value={badgeFilter} onValueChange={setBadgeFilter}>
@@ -663,7 +663,7 @@ const ICPResultsPage = () => {
                                         {showFindEmailsDropdown && (
                                             <div className="absolute right-0 top-full mt-2 w-56 p-3 rounded-xl bg-card border border-border/60 shadow-2xl z-[100] space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">Number of emails</label>
+                                                    <label className="text-[length:var(--ag-type-meta)] uppercase tracking-widest text-muted-foreground font-semibold">Number of emails</label>
                                                     <Select value={findEmailCount} onValueChange={setFindEmailCount}>
                                                         <SelectTrigger className="h-8 bg-background border-border/60 text-sm">
                                                             <SelectValue />
@@ -676,7 +676,7 @@ const ICPResultsPage = () => {
                                                     </Select>
                                                 </div>
                                                 <div className="space-y-1.5">
-                                                    <label className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold">Filter by badge</label>
+                                                    <label className="text-[length:var(--ag-type-meta)] uppercase tracking-widest text-muted-foreground font-semibold">Filter by badge</label>
                                                     <Select value={badgeFilter} onValueChange={setBadgeFilter}>
                                                         <SelectTrigger className="h-8 bg-background border-border/60 text-sm">
                                                             <SelectValue />

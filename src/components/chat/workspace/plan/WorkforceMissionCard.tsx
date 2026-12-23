@@ -87,7 +87,7 @@ export default function WorkforceMissionCard({ mission, onResume }: { mission: W
         <Status tone={state.tone}>{state.label}</Status>
       </div>
       <MissionView estimateLabel={mission.estimate ? estimateLine(mission, 0) : undefined} title="Steps" tasks={toMissionTasks(mission)} unknowns={mission.unknowns} />
-      <p className="mt-3 text-[12.5px] text-[var(--ag-fg-3)]">Each paid step waits for its own approval; nothing is published.</p>
+      <p className="mt-3 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Each paid step waits for its own approval; nothing is published.</p>
       {mission.result && <p className="mt-2 text-[14px] leading-[1.6] text-[var(--ag-fg)]">{mission.result}</p>}
       {onResume && mission.status !== 'completed' && mission.status !== 'cancelled' && (
         <button type="button" className="ix-btn ix-btn--quiet mt-3" onClick={onResume} data-testid="mission-resume">Resume the mission</button>

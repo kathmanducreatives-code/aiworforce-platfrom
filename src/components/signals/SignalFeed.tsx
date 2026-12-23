@@ -505,7 +505,7 @@ export default function SignalFeed() {
           </div>
           <ul className="mt-0.5 space-y-0.5">
             {lastRun.warnings.slice(0, 3).map((w, i) => (
-              <li key={i} className="text-[11px] text-amber-200/80">{w}</li>
+              <li key={i} className="text-[length:var(--ag-type-meta)] text-amber-200/80">{w}</li>
             ))}
           </ul>
         </div>
@@ -515,7 +515,7 @@ export default function SignalFeed() {
 
       {/* Existing toolbar */}
       <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-white/[0.04]">
-        <span className="text-[11px] text-[var(--ag-fg-3)]">{signals.length} saved signals</span>
+        <span className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">{signals.length} saved signals</span>
         <div className="ml-auto flex items-center gap-2">
           <button onClick={() => { setSelectMode((v) => !v); clearSelection(); }}
             className={`inline-flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-md border ${selectMode ? "border-white/10 bg-white/[0.04] text-[var(--ag-fg)]" : "border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.04]"}`}>
@@ -554,7 +554,7 @@ export default function SignalFeed() {
             <button key={t.key} onClick={() => { setTab(t.key); clearFilters(); setReviewFilter(t.key === "reviewed" ? "reviewed" : "all"); }}
               className={`text-[14px] font-medium px-3 py-1.5 rounded-md transition-colors ${active ? "bg-white/[0.04] border border-white/10 text-[var(--ag-fg)]" : "text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.03] border border-transparent"}`}>
               {t.label}
-              {c > 0 && <span className={`ml-1.5 text-[11px] ${active ? "text-emerald-300/70" : "text-[var(--ag-fg-3)]"}`}>{c}</span>}
+              {c > 0 && <span className={`ml-1.5 text-[length:var(--ag-type-meta)] ${active ? "text-emerald-300/70" : "text-[var(--ag-fg-3)]"}`}>{c}</span>}
             </button>
           );
         })}
@@ -568,7 +568,7 @@ export default function SignalFeed() {
           <div className="inline-flex items-center gap-0.5 rounded-md border border-white/[0.08] bg-white/[0.02] p-0.5">
             {REVIEW_FILTERS.map((f) => (
               <button key={f.key} onClick={() => setReviewFilter(f.key)}
-                className={`text-[11px] px-2 py-1 rounded transition-colors ${reviewFilter === f.key ? "bg-white/[0.04] text-[var(--ag-fg)]" : "text-neutral-400 hover:text-neutral-200"}`}>
+                className={`text-[length:var(--ag-type-meta)] px-2 py-1 rounded transition-colors ${reviewFilter === f.key ? "bg-white/[0.04] text-[var(--ag-fg)]" : "text-neutral-400 hover:text-neutral-200"}`}>
                 {f.label}
               </button>
             ))}
@@ -611,8 +611,8 @@ export default function SignalFeed() {
       {selectMode && tab !== "drafts" && tab !== "saved" && (
         <div className="sticky top-0 z-10 flex items-center gap-1.5 flex-wrap rounded-md border border-white/10 bg-[#0d1117]/95 backdrop-blur px-2.5 py-2">
           <span className="text-[12px] text-emerald-300 font-medium">{selected.size} selected</span>
-          <button onClick={selectAllVisible} className="text-[11px] px-2 py-1 rounded text-neutral-300 hover:text-neutral-100">Select all visible</button>
-          <button onClick={clearSelection} className="text-[11px] px-2 py-1 rounded text-neutral-400 hover:text-neutral-200 inline-flex items-center gap-1"><X className="h-3 w-3" /> Clear</button>
+          <button onClick={selectAllVisible} className="text-[length:var(--ag-type-meta)] px-2 py-1 rounded text-neutral-300 hover:text-neutral-100">Select all visible</button>
+          <button onClick={clearSelection} className="text-[length:var(--ag-type-meta)] px-2 py-1 rounded text-neutral-400 hover:text-neutral-200 inline-flex items-center gap-1"><X className="h-3 w-3" /> Clear</button>
           <div className="h-4 w-px bg-white/10 mx-1" />
           <BulkBtn disabled={!selected.size} onClick={() => bulkDraft("rank")} icon={ListOrdered} label="Rank selected" />
           <BulkBtn disabled={!selected.size} onClick={() => bulkDraft("draft_comment")} icon={MessageSquare} label="Draft comments" />
@@ -657,7 +657,7 @@ export default function SignalFeed() {
           ? <Empty text="No outreach drafts yet. Ask Penn to draft outreach for your leads — nothing is ever sent without your approval." />
           : <ul className="space-y-2">{drafts.map((d) => (
               <li key={d.id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-                <div className="flex items-center gap-1.5"><span className="text-[10px] px-1.5 py-0.5 rounded border border-white/15 bg-white/5">{d.channel ?? "draft"}</span><span className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">{d.status ?? "draft"}</span></div>
+                <div className="flex items-center gap-1.5"><span className="text-[length:var(--ag-type-meta)] px-1.5 py-0.5 rounded border border-white/15 bg-white/5">{d.channel ?? "draft"}</span><span className="text-[length:var(--ag-type-meta)] px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">{d.status ?? "draft"}</span></div>
                 {d.subject && <div className="text-[12px] text-[#F0F6FC] mt-1">{d.subject}</div>}
                 <div className="text-[12px] text-[#C9D1D9] mt-1 line-clamp-3 whitespace-pre-wrap">{(d.body ?? "").slice(0, 280)}</div>
               </li>))}</ul>
@@ -671,7 +671,7 @@ export default function SignalFeed() {
               <div className="inline-flex items-center gap-0.5 rounded-md border border-white/[0.08] bg-white/[0.02] p-0.5 mb-2">
                 {([["all", "All"], ["posts", "Content drafts"], ["comments", "Comment drafts"]] as [SavedFilter, string][]).map(([k, label]) => (
                   <button key={k} onClick={() => setSavedFilter(k)}
-                    className={`text-[11px] px-2 py-1 rounded transition-colors ${savedFilter === k ? "bg-violet-500/10 text-violet-300" : "text-neutral-400 hover:text-neutral-200"}`}>
+                    className={`text-[length:var(--ag-type-meta)] px-2 py-1 rounded transition-colors ${savedFilter === k ? "bg-violet-500/10 text-violet-300" : "text-neutral-400 hover:text-neutral-200"}`}>
                     {label}
                   </button>
                 ))}
@@ -753,19 +753,19 @@ function SavedOutputCard({ output }: { output: SavedOutputRow }) {
   return (
     <li className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
       <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-[10px] px-1.5 py-0.5 rounded border border-violet-500/30 bg-violet-500/10 text-violet-300">{label}</span>
+        <span className="text-[length:var(--ag-type-meta)] px-1.5 py-0.5 rounded border border-violet-500/30 bg-violet-500/10 text-violet-300">{label}</span>
         {meta.isContentLoop && (
-          <span className="text-[10px] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">content loop</span>
+          <span className="text-[length:var(--ag-type-meta)] px-1.5 py-0.5 rounded border border-white/10 bg-white/[0.04] text-[var(--ag-fg)]">content loop</span>
         )}
         {meta.competitor_related && (
-          <span className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">competitor</span>
+          <span className="text-[length:var(--ag-type-meta)] px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">competitor</span>
         )}
-        {output.created_at && <span className="ml-auto text-[10px] text-[var(--ag-fg-3)]">{new Date(output.created_at).toLocaleDateString()}</span>}
+        {output.created_at && <span className="ml-auto text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">{new Date(output.created_at).toLocaleDateString()}</span>}
       </div>
       {output.title && <div className="text-[12px] text-[#F0F6FC] mt-1 font-medium">{output.title}</div>}
 
       {(meta.topic || meta.audience || meta.angle) && (
-        <div className="text-[10px] text-[var(--ag-fg-3)] mt-1 space-y-0.5">
+        <div className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] mt-1 space-y-0.5">
           {meta.topic && <div>topic: <span className="text-neutral-400">{meta.topic}</span></div>}
           {meta.audience && <div>audience: <span className="text-neutral-400">{meta.audience}</span></div>}
           {meta.angle && <div>angle: <span className="text-neutral-400">{meta.angle}</span></div>}
@@ -778,11 +778,11 @@ function SavedOutputCard({ output }: { output: SavedOutputRow }) {
       {isContentDraft && meta.subtype !== "comment_draft" && (
         <div className="mt-2 flex items-center gap-1.5 flex-wrap">
           <button onClick={() => { void sendAgentCommand(buildContentDraftCommand("find_engagement", output), { success: "Asked Pilot to find engagement opportunities", action_source: "signal_feed_action" }); }}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors">
+            className="inline-flex items-center gap-1 text-[length:var(--ag-type-meta)] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors">
             <Radar className="h-3 w-3" /> Find engagement opportunities
           </button>
           <button onClick={() => { void sendAgentCommand(buildContentDraftCommand("draft_comments", output), { success: "Asked Pilot to draft comments (draft-only)", action_source: "signal_feed_action" }); }}
-            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors">
+            className="inline-flex items-center gap-1 text-[length:var(--ag-type-meta)] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors">
             <MessageSquare className="h-3 w-3" /> Draft comments from this
           </button>
         </div>
@@ -794,7 +794,7 @@ function SavedOutputCard({ output }: { output: SavedOutputRow }) {
 function BulkBtn({ onClick, icon: Icon, label, disabled }: { onClick: () => void; icon: any; label: string; disabled?: boolean }) {
   return (
     <button onClick={onClick} disabled={disabled}
-      className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+      className="inline-flex items-center gap-1 text-[length:var(--ag-type-meta)] px-2 py-1 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] hover:bg-white/[0.07] hover:border-white/20 hover:text-[#F0F6FC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
       <Icon className="h-3 w-3" /> {label}
     </button>
   );
@@ -830,7 +830,7 @@ function EmptyWithPrompts({ onRunRadar, scanning }: { onRunRadar?: () => void; s
       <div className="flex flex-wrap items-center justify-center gap-1.5 mt-2">
         {EMPTY_PROMPTS.map((p) => (
           <button key={p} onClick={() => sendPrompt(p)}
-            className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200 transition-colors">
+            className="inline-flex items-center gap-1 text-[length:var(--ag-type-meta)] px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200 transition-colors">
             <Sparkles className="h-3 w-3" /> {p}
           </button>
         ))}

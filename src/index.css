@@ -1,3 +1,4 @@
+@import "./styles/typography.css";
 @import "./styles/agentory-chat.css";
 @import "./styles/agentory-glass.css";
 @import "./styles/agentory-foundation.css";
@@ -151,21 +152,21 @@ html, body {
 
 /* Display type scale */
 .text-display-lg {
-  font-family: 'Geist', system-ui, sans-serif;
+  font-family: var(--ag-font);
   font-size: clamp(48px, 5vw, 56px);
   font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
 .text-display-md {
-  font-family: 'Geist', system-ui, sans-serif;
+  font-family: var(--ag-font);
   font-size: clamp(32px, 3vw, 36px);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.015em;
 }
 .text-display-sm {
-  font-family: 'Geist', system-ui, sans-serif;
+  font-family: var(--ag-font);
   font-size: clamp(22px, 2vw, 24px);
   font-weight: 600;
   line-height: 1.2;
@@ -186,7 +187,7 @@ html, body {
 
 /* Mono labels (timestamps, IDs, system data) */
 .text-mono-label {
-  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-family: var(--ag-mono);
   font-size: 11px;
   font-weight: 500;
   text-transform: uppercase;
@@ -240,12 +241,12 @@ html, body {
 
 /* Premium dark mode font system */
 .font-display {
-  font-family: 'Geist', system-ui, sans-serif;
+  font-family: var(--ag-font);
   letter-spacing: -0.02em;
 }
 
 .font-jetbrains {
-  font-family: 'Geist Mono', monospace;
+  font-family: var(--ag-mono);
 }
 
 /* Smooth scroll */
@@ -603,9 +604,7 @@ All colors MUST be HSL.
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 0 0% 83%;
     --sidebar-ring: 161 93% 30%;
-    --font-sans: 'Work Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
     --font-serif: 'Lora', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
-    --font-mono: 'Inconsolata', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
     --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
     --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
     --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
@@ -652,8 +651,6 @@ All colors MUST be HSL.
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 0 0% 83%;
     --sidebar-ring: 161 93% 30%;
-    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'Geist Mono', ui-monospace, monospace;
   }
 
   /* ====== DARK — Deep Space AI OS ======
@@ -806,7 +803,7 @@ All colors MUST be HSL.
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    font-family: var(--ag-font);
     font-weight: 400;
   }
 }
@@ -2141,7 +2138,7 @@ body {
 
 /* Large neon percentage counter */
 .scroll-percentage-counter {
-  font-family: 'Geist Mono', monospace;
+  font-family: var(--ag-mono);
   font-size: 10rem;
   font-weight: 200;
   color: transparent;
