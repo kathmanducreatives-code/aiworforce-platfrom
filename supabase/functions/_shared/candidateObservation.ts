@@ -135,6 +135,11 @@ export interface ObservationContext {
   mission_id: string | null;
   observed_at: string;
   origin?: EvidenceOrigin;
+  /**
+   * The clock authority is judged against (validity windows). Omitted in live code: the real
+   * clock, as before. Tests and replays pass their own, so a fixture never ages into "stale".
+   */
+  now?: Date;
 }
 
 export interface CandidateObservation {
@@ -253,7 +258,7 @@ export function observationFromCompany(
   // these — no rule names it — and the company record read after identity
   // resolution proves exactly what its rules allow.
   const weigh = (claim: AuthorityClaim, field: AuthorityField, quality: AuthorityQuality = {}) =>
-    authorityForEvidence({ claim, source: ctx.actor_key, field, observed_at: ctx.observed_at, quality });
+    authorityForEvidence({ claim, source: ctx.actor_key, field, observed_at: ctx.observed_at, quality, ...(ctx.now ? { now: ctx.now } : {}) });
   if (c.geography) {
     const entries = c.location_entries ?? [];
     // A COMPANY IS WHERE IT IS HEADQUARTERED. When the provider flags exactly one
