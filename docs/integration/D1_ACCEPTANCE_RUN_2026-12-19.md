@@ -287,3 +287,27 @@ verification never touch the ceiling; each has its own hard cap (below).
      `known_companies` requirement from the server-rebuilt signal, so no query text needs interpreting.
   3. Supply a verified domain or LinkedIn URL for AmericanMaid, which needs a source that states it;
      no guessing.
+
+### Combined candidate verified (2026-12-23): `6c93d839` (origin/claude/named-company-qualification)
+
+- **Includes the structured hand-off.** `51565526` is an ancestor, and `signalHandoff.ts` is unchanged.
+  `structuredCompanyOf` reads `qualification_target`:
+  - a domain counts as an identifier only for basis `linked_account` or `company_site`;
+  - an unverified domain is an alias only;
+  - `known.*` is not used.
+- **Earlier D1 fixes are untouched:** redirect, fact-model schema, small-target queries, grounded
+  single source, telemetry, card wording.
+- **Tests:**
+  - 43/43 D1 and named-company tests pass, including Account 1's D1–D5.
+  - lead-pipeline and lisa-monitor type-check cleanly.
+  - Full edge suite: 10977 passed, 6 failed, all in size-band authority tests. The fixture's
+    NOW 2026-09-24 plus the 90-day validity ran out at 2026-12-23 12:00 UTC, and the failing path reads
+    the real clock. They fail identically on `51565526`, so they're test-date problems, not regressions.
+  - Frontend: 938 passed, 5 failed. These are node-only `.cjs` tests, identical on both commits.
+- **Hosted inputs, checked offline:**
+  - Real AmericanMaid row: grounded_single_source, `name_only`, all five fields to research.
+  - The card's query takes the deterministic path with no model call.
+  - Northwind Brain gives a REQUIRED size 10–200, Manufacturing/…, United States, so the plan is not
+    identity-only.
+- **Deploy:** lead-pipeline only (lisa-monitor uses none of the changed files; pilot-chat is Account 1's
+  and stays). Deploy at `6c93d839`; roll back to `abc5ca6d`. Not deployed yet.
