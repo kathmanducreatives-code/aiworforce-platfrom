@@ -72,10 +72,10 @@ export function LeadDetailDrawer({
     <Sheet open={!!lead} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
         side="right"
-        className="w-[38vw] min-w-[560px] max-w-full p-0 overflow-y-auto border-l border-white/[0.08] bg-gradient-to-br from-[#0a0d12]/70 via-[#0f1419]/60 to-[#0a1210]/70 backdrop-blur-3xl shadow-[-30px_0_80px_-20px_rgba(0,0,0,0.75)] [&>button]:hidden"
+        className="w-[38vw] min-w-[560px] max-w-full p-0 overflow-y-auto border-l border-white/[0.08] bg-gradient-to-br from-[#0f1012]/70 via-[#0f1419]/60 to-[#0a1210]/70 backdrop-blur-3xl shadow-[-30px_0_80px_-20px_rgba(0,0,0,0.75)] [&>button]:hidden"
       >
         {/* Sticky header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between px-7 py-5 border-b border-white/[0.08] bg-gradient-to-r from-[#0a0d12]/70 via-[#0f1419]/55 to-[#0a1210]/70 backdrop-blur-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-7 py-5 border-b border-white/[0.08] bg-gradient-to-r from-[#0f1012]/70 via-[#0f1419]/55 to-[#0a1210]/70 backdrop-blur-2xl">
           <div className="min-w-0">
             <div className="text-[13px] uppercase tracking-wider text-muted-foreground">Lead detail</div>
             <DialogPrimitive.Title className="text-[21px] font-semibold text-foreground truncate mt-0.5">{lead.name}</DialogPrimitive.Title>

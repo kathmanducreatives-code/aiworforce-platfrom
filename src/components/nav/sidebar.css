@@ -25,10 +25,10 @@
   --sb-icon-hover: #c9cdd3;
 
   /* accent */
-  --sb-accent: var(--ag-primary, #3ac6a0);
+  --sb-accent: var(--ag-primary, #39c4a9);
   --sb-surface-active: #24292c;
   --sb-surface-hover: rgba(255, 255, 255, 0.035);
-  --sb-focus: 0 0 0 1px rgb(58 198 160 / 0.7), 0 0 0 4px rgb(58 198 160 / 0.14);
+  --sb-focus: 0 0 0 1px rgb(57 196 169 / 0.7), 0 0 0 4px rgb(57 196 169 / 0.14);
 
   /* motion */
   --sb-t-color: 160ms;

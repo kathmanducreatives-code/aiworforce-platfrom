@@ -3,6 +3,7 @@
 @import "./styles/agentory-glass.css";
 @import "./styles/agentory-foundation.css";
 @import "./styles/agentory-ambient.css";
+@import "./styles/refined-titanium.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -74,7 +75,7 @@ html, body {
   box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.08);
 }
 .shadow-glow-emerald {
-  box-shadow: 0 0 20px rgba(58, 198, 160,0.15);
+  box-shadow: 0 0 20px rgba(57, 196, 169,0.15);
 }
 
 /* === Premium card surface (v4 polish) === */
@@ -89,17 +90,17 @@ html, body {
   backdrop-filter: blur(20px) saturate(140%);
 }
 .card-premium-recommended {
-  border-color: rgba(58, 198, 160,0.32);
+  border-color: rgba(57, 196, 169,0.32);
   box-shadow:
     inset 0 1px 0 0 rgba(255,255,255,0.05),
-    0 0 0 1px rgba(58, 198, 160,0.10),
-    0 0 32px -8px rgba(58, 198, 160,0.22);
+    0 0 0 1px rgba(57, 196, 169,0.10),
+    0 0 32px -8px rgba(57, 196, 169,0.22);
 }
 
 /* Subtle emerald sparkle for recommended workflows */
 @keyframes rec-glow {
-  0%, 100% { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.05), 0 0 0 1px rgba(58, 198, 160,0.10), 0 0 24px -8px rgba(58, 198, 160,0.18); }
-  50%      { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 0 0 1px rgba(58, 198, 160,0.18), 0 0 36px -6px rgba(58, 198, 160,0.32); }
+  0%, 100% { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.05), 0 0 0 1px rgba(57, 196, 169,0.10), 0 0 24px -8px rgba(57, 196, 169,0.18); }
+  50%      { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.06), 0 0 0 1px rgba(57, 196, 169,0.18), 0 0 36px -6px rgba(57, 196, 169,0.32); }
 }
 .card-premium-recommended { animation: rec-glow 6s ease-in-out infinite; }
 
@@ -146,8 +147,8 @@ html, body {
 .glass-focus-ring:focus-within {
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.06),
-    0 0 0 1px var(--edge-emerald, rgba(58, 198, 160, 0.30)),
-    0 0 32px var(--emerald-focus, rgba(58, 198, 160, 0.25));
+    0 0 0 1px var(--edge-emerald, rgba(57, 196, 169, 0.30)),
+    0 0 32px var(--emerald-focus, rgba(57, 196, 169, 0.25));
 }
 
 /* Display type scale */
@@ -204,15 +205,15 @@ html, body {
 }
 .breathe-slow { animation: breathe-slow 4s ease-in-out infinite; }
 @keyframes breathe-emerald {
-  0%, 100% { box-shadow: 0 0 24px rgba(58, 198, 160, 0.08); }
-  50%      { box-shadow: 0 0 32px rgba(58, 198, 160, 0.20); }
+  0%, 100% { box-shadow: 0 0 24px rgba(57, 196, 169, 0.08); }
+  50%      { box-shadow: 0 0 32px rgba(57, 196, 169, 0.20); }
 }
 .breathe-emerald { animation: breathe-emerald 6s ease-in-out infinite; }
 
 .focus-ring-emerald:focus-visible {
-  outline: 1px solid var(--emerald-core, #3ac6a0);
+  outline: 1px solid var(--emerald-core, #39c4a9);
   outline-offset: 2px;
-  box-shadow: 0 0 32px var(--emerald-focus, rgba(58, 198, 160, 0.25));
+  box-shadow: 0 0 32px var(--emerald-focus, rgba(57, 196, 169, 0.25));
 }
 
 
@@ -234,7 +235,7 @@ html, body {
 /* Premium drawer top edge glow */
 .drawer-edge-glow {
   box-shadow:
-    inset 0 1px 0 rgba(58, 198, 160,0.18),
+    inset 0 1px 0 rgba(57, 196, 169,0.18),
     0 -30px 80px -20px rgba(0,0,0,0.65);
 }
 
@@ -318,7 +319,7 @@ html {
   position: absolute;
   inset: -2px;
   border-radius: inherit;
-  background: conic-gradient(from var(--conic-angle), #2f9c7d, #3ac6a0, #5fd3b0, #2f9c7d);
+  background: conic-gradient(from var(--conic-angle), #2f9c7d, #39c4a9, #5fd3b0, #2f9c7d);
   z-index: -1;
   animation: conic-spin 3s linear infinite;
 }
@@ -657,19 +658,19 @@ All colors MUST be HSL.
      Pitch-black foundations, restrained emerald, matte vs glass contrast.
      Surfaces step up in single-digit luminance increments. */
   [data-theme="dark"] {
-    /* OBSIDIAN PLATINUM (2026-12-13). Neutral obsidian, graphite and platinum carry the app;
-       emerald (#3AC6A0) is reserved for focus, active state, verified data and the ambient light. */
+    /* REFINED TITANIUM (2026-12-23), refining Obsidian Platinum. Neutral obsidian and titanium carry the
+       app; emerald (#39C4A9) is an accent for focus, active state and verified data only. */
     /* — Obsidian layers — */
-    --space-0: #08090a;
-    --space-1: #090a0c;
-    --space-2: #111317;
-    --space-3: #181b1f;
-    --space-4: #20242a;
-    --space-5: #26292d;
+    --space-0: #050506;
+    --space-1: #0c0d0f;
+    --space-2: #0f1012;
+    --space-3: #161719;
+    --space-4: #202226;
+    --space-5: #26282c;
 
     /* — Ink hierarchy (never pure white) — */
     --ink-primary: #f1f2f4;
-    --ink-secondary: #b0b5be;
+    --ink-secondary: #a5aab3;
     --ink-muted: #858b96;
     --ink-faint: #3f4247;
 
@@ -679,11 +680,11 @@ All colors MUST be HSL.
     --edge-emerald: rgba(255, 255, 255, 0.14);   /* legacy name: now a neutral lit edge */
 
     /* — Selective emerald — */
-    --emerald-deep: #2f9c7d;
-    --emerald-core: #3ac6a0;
-    --emerald-glow: #5fd3b0;
-    --emerald-ambient: rgba(58, 198, 160, 0.06);
-    --emerald-focus: rgba(58, 198, 160, 0.22);
+    --emerald-deep: #2e9c87;
+    --emerald-core: #39c4a9;
+    --emerald-glow: #5fd0b8;
+    --emerald-ambient: rgba(57, 196, 169, 0.05);
+    --emerald-focus: rgba(57, 196, 169, 0.22);
 
     /* — Glass (driven by surface utilities) — */
     --glass-bg: rgba(255, 255, 255, 0.04);
@@ -695,49 +696,49 @@ All colors MUST be HSL.
     --skeleton-shine: rgba(255, 255, 255, 0.06);
 
     /* — Shadcn semantic tokens (HSL) — */
-    --background: 220 14% 4%;        /* #090A0C canvas */
+    --background: 220 11% 5%;        /* #0C0D0F obsidian canvas */
     --foreground: 220 10% 95%;        /* #F1F2F4 */
 
-    --card: 214 13% 11%;              /* #181B1F */
+    --card: 220 5% 9%;                /* #161719 smoked titanium */
     --card-foreground: 220 10% 95%;
 
-    --popover: 214 13% 11%;
+    --popover: 222 9% 14%;            /* #202226 elevated titanium */
     --popover-foreground: 220 10% 95%;
 
-    --primary: 220 16% 93%;           /* #E9EBEF platinum: primary actions */
-    --primary-foreground: 220 14% 4%;
+    --primary: 214 13% 91%;           /* #E4E7EB platinum: primary actions */
+    --primary-foreground: 220 11% 5%;
     --primary-light: 0 0% 100%;
     --primary-dark: 210 6% 80%;
 
-    --secondary: 218 12% 13%;        /* #1B1E22 graphite */
+    --secondary: 225 7% 11%;         /* #1A1B1E titanium control */
     --secondary-foreground: 220 10% 95%;
-    --muted: 220 7% 13%;
-    --muted-foreground: 218 8% 72%;  /* #B0B5BE */
+    --muted: 220 5% 12%;
+    --muted-foreground: 219 8% 68%;  /* #A5AAB3 */
 
-    --border: 216 10% 18%;           /* #2A2E34 */
-    --input: 220 6% 18%;
-    --ring: 164 55% 50%;             /* emerald focus */
+    --border: 225 5% 17%;            /* #2A2B2F */
+    --input: 225 5% 17%;
+    --ring: 168 54% 50%;             /* emerald focus */
 
-    --accent: 216 14% 15%;            /* hover fill in menus: graphite */
+    --accent: 222 6% 15%;             /* hover fill in menus: titanium */
     --accent-foreground: 220 10% 95%;
 
     --destructive: 5 58% 64%;        /* muted red */
     --destructive-foreground: 0 0% 100%;
 
     --chart-1: 220 6% 72%;           /* silver: ordinary data */
-    --chart-2: 164 55% 50%;          /* emerald: verified / positive */
+    --chart-2: 168 54% 50%;          /* emerald: verified / positive */
     --chart-3: 220 5% 50%;
     --chart-4: 38 62% 60%;           /* amber: warnings */
     --chart-5: 5 58% 64%;            /* muted red: failures */
 
-    --sidebar: 220 15% 8%;            /* #111317 */
+    --sidebar: 225 9% 7%;             /* #0F1012 matte titanium */
     --sidebar-foreground: 220 5% 78%;
     --sidebar-primary: 220 10% 95%;
     --sidebar-primary-foreground: 220 14% 4%;
-    --sidebar-accent: 220 7% 13%;
+    --sidebar-accent: 222 6% 13%;
     --sidebar-accent-foreground: 220 10% 95%;
     --sidebar-border: 220 6% 13%;
-    --sidebar-ring: 164 55% 50%;
+    --sidebar-ring: 168 54% 50%;
   }
 
   /* ====== LIGHT PREMIUM — Snow & Ice #FFFFFF ====== */
@@ -1018,7 +1019,7 @@ body {
     }
 
     50% {
-      box-shadow: 0 0 20px rgba(58, 198, 160, 0.25);
+      box-shadow: 0 0 20px rgba(57, 196, 169, 0.25);
     }
   }
 
@@ -2297,11 +2298,11 @@ section[id] {
 
 :root,
 [data-theme="dark"] {
-  --ag-emerald: 58 198 160;                  /* the selective accent (#3AC6A0) */
+  --ag-emerald: 57 196 169;                  /* the selective accent (#39C4A9) */
   --ag-emerald-ink: 47 156 125;
-  --ag-surface: rgb(17 19 23 / 0.80);        /* level 1: graphite panel (#111317) */
-  --ag-surface-raised: rgb(24 27 31 / 0.92); /* a surface above a surface (#181B1F) */
-  --ag-surface-float: rgb(24 27 31 / 0.97);  /* level 2 overlays: modals, menus, popovers */
+  --ag-surface: rgb(19 20 22 / 0.86);        /* level 1: matte titanium panel */
+  --ag-surface-raised: rgb(22 23 25 / 0.94); /* level 2 base: smoked titanium (#161719) */
+  --ag-surface-float: rgb(32 34 38 / 0.97);  /* level 3: elevated titanium — dialogs, menus, popovers (#202226) */
   --ag-line: rgb(255 255 255 / 0.07);        /* hairline */
   --ag-line-strong: rgb(255 255 255 / 0.12);
   --ag-sheen: rgb(255 255 255 / 0.04);       /* inner top highlight */
@@ -2315,7 +2316,7 @@ section[id] {
   --ag-shadow: 0 1px 1px rgb(0 0 0 / 0.25), 0 16px 40px -28px rgb(0 0 0 / 0.85);
   --ag-shadow-float: 0 28px 80px -24px rgb(0 0 0 / 0.85), 0 12px 32px -16px rgb(0 0 0 / 0.65);
   --ag-text: 241 242 244;
-  --ag-text-muted: 176 181 190;
+  --ag-text-muted: 165 170 179;
 }
 
 [data-theme="light"] {
@@ -2407,7 +2408,7 @@ section[id] {
   }
   .ag-btn:active:not(:disabled) { translate: 0 0.5px; }
   .ag-btn:focus-visible {
-    outline: 2px solid rgb(58 198 160 / 0.7);
+    outline: 2px solid rgb(57 196 169 / 0.7);
     outline-offset: 2px;
   }
   .ag-btn:disabled,

@@ -30,7 +30,7 @@ export interface AgentAccent {
 }
 
 export const AGENT_ACCENT: Record<AgentId, AgentAccent> = {
-  pilot: { text: 'text-emerald-300', border: 'border-white/10', glow: 'rgba(58, 198, 160,0.28)', hex: '#3ac6a0' },
+  pilot: { text: 'text-emerald-300', border: 'border-white/10', glow: 'rgba(57, 196, 169,0.28)', hex: '#39c4a9' },
   scout: { text: 'text-sky-300', border: 'border-sky-500/25', glow: 'rgba(56,189,248,0.28)', hex: '#38bdf8' },
   aria: { text: 'text-violet-300', border: 'border-violet-500/25', glow: 'rgba(167,139,250,0.28)', hex: '#a78bfa' },
   hawk: { text: 'text-amber-300', border: 'border-amber-500/25', glow: 'rgba(251,191,36,0.28)', hex: '#fbbf24' },

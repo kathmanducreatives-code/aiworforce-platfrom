@@ -64,7 +64,7 @@ export default function RecentActivityPanel({ workspaceId, pulse }: { workspaceI
 
 function ActivityLine({ item, now, fresh, onOpen }: { item: ActivityItem; now: number; fresh: boolean; onOpen?: () => void }) {
   const name = agentName(item.agent);
-  const accent = lookupPublicAgent(item.agent)?.accentHex ?? '#3ac6a0';
+  const accent = lookupPublicAgent(item.agent)?.accentHex ?? '#39c4a9';
   const rest = item.action.startsWith(name) ? item.action.slice(name.length) : ` ${item.action}`;
   const lead = item.action.startsWith(name) ? name : '';
   const ago = formatAgo(item.at, now);

@@ -179,7 +179,7 @@ export default function WorkbenchPanel() {
           labelled "Qualified 10" cannot be rendered by a component that does
           not know what qualified. */}
       {!leadsPanel && (
-      <div className="flex items-center gap-0.5 px-3 border-b border-white/[0.06] bg-[#0a0d12]/95 backdrop-blur sticky top-0 z-[5] shrink-0">
+      <div className="flex items-center gap-0.5 px-3 border-b border-white/[0.06] bg-[#0f1012]/95 backdrop-blur sticky top-0 z-[5] shrink-0">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;

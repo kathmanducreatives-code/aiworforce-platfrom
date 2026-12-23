@@ -11,47 +11,52 @@
  * docs/design/agentory-design-system.md.
  */
 :root {
-  /* ── colour: Obsidian Platinum v2 (2026-12-18) ──────────────────────── */
-  --ag-obsidian: #090a0c;        /* canvas */
-  --ag-graphite: #111317;        /* sidebar, docked panels */
-  --ag-elevated: #181b1f;        /* cards, menus, popovers */
-  --ag-elevated-2: #20242a;      /* a surface on a surface, selected rows */
-  --ag-platinum: #e9ebef;        /* primary action fill */
-  --ag-platinum-hover: #ffffff;
-  --ag-platinum-press: #d9dcdf;
-  --ag-platinum-ink: #111317;    /* text on platinum */
-  --ag-control: #1b1e22;         /* secondary button fill */
-  --ag-control-hover: #24282e;
-  --ag-primary: #3ac6a0;         /* the selective emerald: focus, active, verified */
-  --ag-mint: #5fd3b0;            /* emerald highlight (dots, verified marks) */
-  --ag-primary-ink: #090a0c;     /* text on emerald */
+  /* ── colour: REFINED TITANIUM (2026-12-23) — the final palette; refines Obsidian Platinum v2.
+     Jet black #050506 · obsidian #0C0D0F · smoked titanium #161719 · elevated titanium #202226 ·
+     metallic silver #666B73 · platinum #E4E7EB · text #F1F2F4 / #A5AAB3 / #858B96 · emerald #39C4A9 (accent only).
+     Material levels and their use: src/styles/refined-titanium.css. ─────── */
+  --ag-jet: #050506;             /* the deepest black: canvas falloff */
+  --ag-silver: #666b73;          /* metallic silver: rules, idle icons, disabled marks */
+  --ag-obsidian: #0c0d0f;        /* canvas */
+  --ag-graphite: #0f1012;        /* matte titanium: sidebar, docked panels */
+  --ag-elevated: #161719;        /* smoked titanium: cards */
+  --ag-elevated-2: #202226;      /* elevated titanium: menus, popovers, a surface on a surface */
+  --ag-platinum: #e4e7eb;        /* primary action fill */
+  --ag-platinum-hover: #f1f2f4;
+  --ag-platinum-press: #d3d7dc;
+  --ag-platinum-ink: #0c0d0f;    /* text on platinum */
+  --ag-control: #1a1b1e;         /* secondary button fill */
+  --ag-control-hover: #232529;
+  --ag-primary: #39c4a9;         /* signature emerald: focus, active, verified — an accent, never the atmosphere */
+  --ag-mint: #5fd0b8;            /* emerald highlight (dots, verified marks) */
+  --ag-primary-ink: #0c0d0f;     /* text on emerald */
   --ag-forest: #142d25;          /* deep forest: the ambient light only */
   --ag-hairline: rgb(255 255 255 / 0.075);
   --ag-hairline-strong: rgb(255 255 255 / 0.12);
   --ag-fg: #f1f2f4;              /* 17.5:1 on obsidian */
-  --ag-fg-2: #b0b5be;            /* 7.9:1 */
+  --ag-fg-2: #a5aab3;            /* 7.9:1 on obsidian */
   --ag-fg-3: #858b96;            /* 5.4:1 — metadata (4.8:1 on elevated) */
   --ag-fg-body: #d4d6da;         /* reading text in chat and long-form content */
   --ag-fg-4: #5f636a;            /* placeholders, disabled — never body text */
   --ag-data: #b9bdc4;            /* silver: ordinary data in charts */
-  --ag-positive: #3ac6a0;
+  --ag-positive: #39c4a9;
   --ag-attention: #d9a95b;
   --ag-negative: #d9786e;
   --ag-info: #7c9fd9;
   /* ── glass (use sparingly: hero surfaces and the composer, never dense data) ── */
   --ag-glass-fill-neutral: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.03));
   --ag-glass-base: rgb(14 15 17 / 0.62);
-  --ag-focus-ring: 0 0 0 3px rgb(58 198 160 / 0.18);
+  --ag-focus-ring: 0 0 0 3px rgb(57 196 169 / 0.18);
   /* ── titanium glass (Spatial Emerald × Titanium Glass, 2026-12-18) ──────────────
      The one glass material, for the agent cards, the composer and overlays only. A neutral pane
      that lets a little of the room's colour through, a machined edge lit from the upper left with a
      faint emerald return low on the right, and a soft inner reflection. Never on dense data. */
-  --ag-ti-fill: linear-gradient(172deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.016) 36%, rgb(255 255 255 / 0.024)), rgb(14 17 19 / 0.46);
-  --ag-ti-fill-solid: linear-gradient(176deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.012) 55%), rgb(15 17 20 / 0.62);
+  --ag-ti-fill: linear-gradient(172deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.014) 38%, rgb(255 255 255 / 0.022)), rgb(18 19 21 / 0.52);
+  --ag-ti-fill-solid: linear-gradient(176deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.01) 55%), rgb(18 19 21 / 0.72);
   --ag-ti-filter: blur(20px) saturate(118%);
-  --ag-ti-inset: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.28), inset 0 30px 60px -44px rgb(200 240 230 / 0.07);
-  --ag-ti-edge: linear-gradient(162deg, rgb(234 240 244 / 0.30), rgb(190 200 208 / 0.08) 20%, rgb(120 130 138 / 0.04) 52%, rgb(160 215 200 / 0.12) 84%, rgb(120 130 138 / 0.05));
-  --ag-ti-edge-hover: linear-gradient(162deg, rgb(234 240 244 / 0.40), rgb(190 200 208 / 0.12) 20%, rgb(120 130 138 / 0.06) 52%, rgb(160 215 200 / 0.18) 84%, rgb(120 130 138 / 0.07));
+  --ag-ti-inset: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 -1px 0 rgb(0 0 0 / 0.3), inset 0 30px 60px -44px rgb(228 231 235 / 0.05);
+  --ag-ti-edge: linear-gradient(170deg, rgb(228 231 235 / 0.2), rgb(228 231 235 / 0.07) 22%, rgb(160 166 174 / 0.04) 55%, rgb(160 166 174 / 0.07));
+  --ag-ti-edge-hover: linear-gradient(170deg, rgb(228 231 235 / 0.28), rgb(228 231 235 / 0.1) 22%, rgb(160 166 174 / 0.055) 55%, rgb(160 166 174 / 0.09));
   --ag-ti-shadow: 0 1px 1px rgb(0 0 0 / 0.45), 0 26px 52px -28px rgb(0 0 0 / 0.8);
   --ag-ti-shadow-hover: 0 2px 3px rgb(0 0 0 / 0.45), 0 32px 58px -28px rgb(0 0 0 / 0.9);
   /* ── scale ──────────────────────────────────────────────────────────── */
@@ -87,7 +92,7 @@
   --card: 214 13% 11%;         /* = elevated */
   --popover: 214 13% 11%;
   --border: 0 0% 100% / 0.09;
-  --ring: 164 55% 50%;        /* emerald focus */
+  --ring: 168 54% 50%;        /* emerald focus */
   --primary: 220 16% 93%;      /* platinum */
 }
 
@@ -109,7 +114,7 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.ag-composer:focus-within { box-shadow: var(--ag-ti-inset), 0 0 0 1px rgb(58 198 160 / 0.5), 0 0 0 4px rgb(58 198 160 / 0.10), 0 12px 32px -18px rgb(0 0 0 / 0.7); }
+.ag-composer:focus-within { box-shadow: var(--ag-ti-inset), 0 0 0 1px rgb(57 196 169 / 0.5), 0 0 0 4px rgb(57 196 169 / 0.10), 0 12px 32px -18px rgb(0 0 0 / 0.7); }
 /* embedded in a glass surface that is itself the composer (the dashboard): no second box */
 .ag-composer--embedded, .ag-composer--embedded:focus-within { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .ag-composer--embedded::after { display: none; }
@@ -122,7 +127,7 @@
 .ag-composer .ag-agent-selector { border-color: var(--ag-hairline-strong); background: rgb(255 255 255 / 0.03); }
 .ag-composer .ag-agent-selector:hover { border-color: rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.05); }
 
-/* ── WORKFORCE CHAT shell: obsidian with a faint, static emerald light at the top ── */
+/* ── WORKFORCE CHAT shell: obsidian with the same faint, static neutral light at the top ── */
 .ag-chat-shell {
   /* The chat is a full-screen overlay, so the app's AmbientBackdrop sits UNDER it and cannot show
      through. The shell paints the same room light — the same key, fill and reflection at the 'app'
@@ -130,12 +135,12 @@
      layer, never a separate chat background. (Intelligence Chat UI-2.) */
   background:
     radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(2 3 4 / 0.62)),
-    radial-gradient(750px 475px at 36% 5px, rgb(26 138 108 / 0.165), rgb(20 112 88 / 0.105) 26%, rgb(14 80 66 / 0.044) 52%, rgb(10 56 46 / 0.014) 76%, transparent),
-    radial-gradient(550px 380px at calc(100% - 210px) calc(100% + 100px), rgb(30 116 126 / 0.09), rgb(20 80 88 / 0.032) 50%, transparent),
-    radial-gradient(600px 380px at calc(100% - 340px) -40px, rgb(190 205 220 / 0.06), rgb(150 165 180 / 0.02) 50%, transparent),
+    radial-gradient(750px 475px at 40% 5px, rgb(150 162 166 / 0.07), rgb(120 132 136 / 0.045) 26%, rgb(90 100 104 / 0.02) 52%, transparent 76%),
+    radial-gradient(550px 380px at calc(100% - 210px) calc(100% + 100px), rgb(110 120 132 / 0.05), rgb(80 88 98 / 0.018) 50%, transparent),
+    radial-gradient(600px 380px at calc(100% - 340px) -40px, rgb(200 208 218 / 0.045), rgb(150 160 172 / 0.015) 50%, transparent),
     url("../assets/ambient/stars-near.svg") 0 0 / 1471px 1031px,
     url("../assets/ambient/stars-far.svg") 311px 197px / 887px 613px,
-    radial-gradient(140% 100% at 42% -10%, #0e1113 0%, #090b0d 38%, #050607 78%);
+    radial-gradient(140% 100% at 42% -10%, #111214 0%, #0c0d0f 38%, #050506 78%);
   will-change: transform, opacity;
 }
 /* Reading veil: the light stays, but quieter behind the conversation column. */
@@ -194,7 +199,7 @@
   transition: background-color var(--ag-dur-fast) ease;
 }
 .ag-idea:hover { background: rgb(255 255 255 / 0.03); }
-.ag-idea:focus-visible { outline: 2px solid rgb(58 198 160 / 0.6); outline-offset: 2px; }
+.ag-idea:focus-visible { outline: 2px solid rgb(57 196 169 / 0.6); outline-offset: 2px; }
 .ag-idea__arrow { color: var(--ag-fg-3); transition: color var(--ag-dur-fast) ease, transform var(--ag-dur-fast) var(--ag-ease); }
 .ag-idea:hover .ag-idea__arrow { color: var(--ag-fg); transform: translate(2px, -2px); }
 @media (prefers-reduced-motion: reduce) { .ag-idea, .ag-idea__arrow { transition: none; } .ag-idea:hover .ag-idea__arrow { transform: none; } }

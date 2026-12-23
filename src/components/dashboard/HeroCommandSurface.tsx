@@ -28,7 +28,7 @@ const CHIPS = [
 const AGENT_HEX: Record<string, string> = {
   scout: '#3B82F6',
   aria: '#8B5CF6',
-  penn: '#3ac6a0',
+  penn: '#39c4a9',
   hawk: '#14B8A6',
   scribe: '#A855F7',
 };
@@ -166,8 +166,8 @@ export default function HeroCommandSurface() {
       {/* Local keyframes for status ring breathe */}
       <style>{`
         @keyframes heroPulse {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(58, 198, 160,0); }
-          50% { box-shadow: 0 0 0 3px rgba(58, 198, 160,0.15); }
+          0%, 100% { box-shadow: 0 0 0 0 rgba(57, 196, 169,0); }
+          50% { box-shadow: 0 0 0 3px rgba(57, 196, 169,0.15); }
         }
       `}</style>
 

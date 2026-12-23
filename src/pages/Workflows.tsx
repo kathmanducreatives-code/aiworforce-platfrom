@@ -258,7 +258,7 @@ export default function Workflows() {
               className="h-12 px-4 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[14px] text-foreground focus:outline-none focus:border-emerald-500/35"
             >
               {AGENT_FILTERS.map((a) => (
-                <option key={a.id} value={a.id} className="bg-[#0a0a0a]">{a.label}</option>
+                <option key={a.id} value={a.id} className="bg-[#161719]">{a.label}</option>
               ))}
             </select>
             <select
@@ -268,7 +268,7 @@ export default function Workflows() {
               className="h-12 px-4 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[14px] text-foreground focus:outline-none focus:border-emerald-500/35"
             >
               {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
-                <option key={k} value={k} className="bg-[#0a0a0a]">Sort · {SORT_LABEL[k]}</option>
+                <option key={k} value={k} className="bg-[#161719]">Sort · {SORT_LABEL[k]}</option>
               ))}
             </select>
           </div>

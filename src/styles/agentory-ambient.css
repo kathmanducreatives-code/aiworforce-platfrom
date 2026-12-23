@@ -1,9 +1,10 @@
 /* AGENTORY AMBIENT LIGHT — the app's one background (components/layout/AmbientBackdrop.tsx).
- * Midnight Emerald (2026-12-19), refining Spatial Emerald × Titanium Glass (2026-12-18).
+ * Refined Titanium, level 0 "Obsidian canvas" (2026-12-23), refining Midnight Emerald (2026-12-19).
  *
- * A jet-black room with a graphite undertone, most of it dark, lit by three soft sources:
- *   key        a localized, diffused emerald light, high and left of centre
- *   fill       a restrained teal, low on the far right
+ * A jet-black room, almost all of it dark, lit by three extremely faint NEUTRAL sources — no green atmosphere:
+ *   key        a soft titanium light, high and left of centre (behind the agent cards on the dashboard),
+ *              with the faintest trace of emerald at its core
+ *   fill       a cool graphite light, low on the far right
  *   reflection a cool silver light from the upper right (::before)
  *   falloff    a vignette, so the light fades into black instead of ending (::after)
  * plus two static, deterministic star layers (assets/ambient/stars-*.svg: tiny, sparse, mostly
@@ -14,8 +15,8 @@
  */
 .ag-ambient {
   position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none;
-  /* jet black #050607 → obsidian #090b0d, a graphite (#111317) lift only near the top */
-  background: radial-gradient(140% 100% at 42% -10%, #0e1113 0%, #090b0d 38%, #050607 78%);
+  /* jet black #050506 → obsidian #0c0d0f, a smoked-titanium lift only near the top */
+  background: radial-gradient(140% 100% at 42% -10%, #111214 0%, #0c0d0f 38%, #050506 78%);
   /* page intensity: one room, brighter or calmer — never a different theme */
   --ag-amb-a: 0.55;
   --ag-amb-b: 0.45;
@@ -51,22 +52,24 @@
   will-change: transform; transform: translate3d(0, 0, 0);
   transition: opacity 600ms ease; /* moving between pages eases the room brighter or calmer */
 }
-/* key: broad emerald, flat at its centre (no hotspot), high and left of centre */
+/* key: broad neutral titanium, flat at its centre (no hotspot), high and left of centre */
 .ag-ambient__pool--a {
-  width: 1500px; height: 950px; top: -470px; left: 36%; margin-left: -750px;
-  background: radial-gradient(closest-side, rgb(26 138 108 / 0.30), rgb(20 112 88 / 0.19) 26%, rgb(14 80 66 / 0.08) 52%, rgb(10 56 46 / 0.025) 76%, transparent);
+  width: 1500px; height: 950px; top: -470px; left: 40%; margin-left: -750px;
+  background:
+    radial-gradient(38% 34% at 50% 50%, rgb(57 196 169 / 0.035), transparent),
+    radial-gradient(closest-side, rgb(150 162 166 / 0.13), rgb(120 132 136 / 0.085) 26%, rgb(90 100 104 / 0.04) 52%, rgb(60 66 70 / 0.012) 76%, transparent);
   opacity: var(--ag-amb-a);
 }
-/* fill: teal, low on the far right */
+/* fill: cool graphite, low on the far right */
 .ag-ambient__pool--b {
   width: 1100px; height: 760px; bottom: -480px; right: -340px;
-  background: radial-gradient(closest-side, rgb(30 116 126 / 0.20), rgb(20 80 88 / 0.07) 50%, transparent);
+  background: radial-gradient(closest-side, rgb(110 120 132 / 0.09), rgb(80 88 98 / 0.03) 50%, transparent);
   opacity: var(--ag-amb-b);
 }
 /* reflection: cool silver from the upper right */
 .ag-ambient::before {
   content: ''; position: absolute; width: 1200px; height: 760px; top: -420px; right: -260px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(190 205 220 / 0.085), rgb(150 165 180 / 0.03) 50%, transparent);
+  background: radial-gradient(closest-side, rgb(200 208 218 / 0.06), rgb(150 160 172 / 0.022) 50%, transparent);
   opacity: var(--ag-amb-r);
   will-change: transform; transition: opacity 600ms ease;
 }

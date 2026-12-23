@@ -88,7 +88,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
-        className="bg-[#070707]/95 backdrop-blur-2xl border border-white/[0.06] text-foreground max-w-xl p-0 overflow-hidden"
+        className="bg-[#0f1012]/95 backdrop-blur-2xl border border-white/[0.06] text-foreground max-w-xl p-0 overflow-hidden"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.05]">
           <div className="min-w-0">
@@ -142,7 +142,7 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
                     >
                       {!f.required && <option value="">—</option>}
                       {f.options.map((o) => (
-                        <option key={o.value} value={o.value} className="bg-[#0a0a0a]">{o.label}</option>
+                        <option key={o.value} value={o.value} className="bg-[#161719]">{o.label}</option>
                       ))}
                     </select>
                   ) : f.type === 'textarea' ? (

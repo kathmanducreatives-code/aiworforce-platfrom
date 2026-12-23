@@ -21,7 +21,7 @@
   --pd-text-3: #858b96;
   --pd-line: rgb(255 255 255 / 0.07);     /* default hairline (6–9%) */
   --pd-line-strong: rgb(255 255 255 / 0.12); /* elevated edge (10–14%) */
-  --pd-emerald: #3ac6a0;
+  --pd-emerald: #39c4a9;
   --pd-t: 180ms;
   --ag-glass-text: var(--pd-text);
   --ag-glass-text-2: var(--pd-text-2);
@@ -465,7 +465,7 @@ button.pd-status__item[data-tone='attention']:hover { color: #f8d48f; }
 .pd-gi__key { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
 .pd-gi__key--verified { background: var(--ag-glass-emerald); }
 .pd-gi__chart { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 84px; align-items: end; border-bottom: 1px solid rgb(255 255 255 / 0.08); border-radius: 2px; outline: none; }
-.pd-gi__chart:focus-visible { box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(58 198 160 / 0.55); }
+.pd-gi__chart:focus-visible { box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(57 196 169 / 0.55); }
 .pd-gi__day { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .pd-gi__day::before { content: ''; position: absolute; inset: 0 -3px; border-radius: 4px; background: transparent; transition: background-color 120ms ease; }
 .pd-gi__day[data-active='true']::before { background: rgb(255 255 255 / 0.04); }
@@ -519,7 +519,7 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
 .pd-gi__event-state[data-tone='danger'] i { background: var(--ag-negative); }
 
 .pd-gi__outcome:focus-visible, .pd-gi__row:focus-visible, .pd-status__item:focus-visible, .pd-ask__btn:focus-visible {
-  outline: none; box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(58 198 160 / 0.55);
+  outline: none; box-shadow: 0 0 0 2px var(--ag-glass-deep), 0 0 0 4px rgb(57 196 169 / 0.55);
 }
 
 /* Ask Orion — one quiet action under the surface */
@@ -750,9 +750,9 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
 /* ── the titanium glass material: a neutral pane that lets a little of the room's colour through ── */
 .pd {
   --tg-text: #f1f2f4; --tg-text-2: #b0b5be; --tg-text-3: #858b96;
-  --tg-accent-text: #3ac6a0; --tg-positive: #3ac6a0; --tg-focus: #3ac6a0;
-  --tg-focus-line: rgb(58 198 160 / 0.5); --tg-focus-halo: rgb(58 198 160 / 0.10);
-  --tg-data: #3ac6a0;
+  --tg-accent-text: #39c4a9; --tg-positive: #39c4a9; --tg-focus: #39c4a9;
+  --tg-focus-line: rgb(57 196 169 / 0.5); --tg-focus-halo: rgb(57 196 169 / 0.10);
+  --tg-data: #39c4a9;
   --tg-card-r: 18px; --tg-figure-w: 85%;
   --tg-glass-fill: var(--ag-ti-fill);
   --tg-cmd-fill: var(--ag-ti-fill-solid);
