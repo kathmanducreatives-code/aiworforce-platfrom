@@ -38,7 +38,7 @@ import { APIFY_MAX_WAIT_S, APIFY_SETTLE_MS, apifyRunSettled } from "../smokeAdmi
 import { reviewedBuild, unknownInputKeys } from "./actorBuilds.ts";
 import { ApifyRefusal, PIPELINE_ACTORS, usdToUnits } from "./apifyInvoker.ts";
 import { worstCaseUsd } from "./signals.ts";
-import { RunFailed, RunPending } from "./runErrors.ts";
+import { RunFailed, RunPending, safeProviderMessage } from "./runErrors.ts";
 
 export { failedChargeUsd, rethrowPending, RunFailed, RunPending } from "./runErrors.ts";
 
@@ -108,6 +108,17 @@ export interface ApifyTransport {
   abort(runId: string): Promise<boolean>;
 }
 
+/** Apify's error envelope `{error:{type,message}}` as "type — message", made safe; any other body made safe. */
+export function apifyErrorMessage(body: string): string {
+  let type = "", message = "";
+  try {
+    const e = (JSON.parse(body) as { error?: { type?: unknown; message?: unknown } })?.error;
+    type = typeof e?.type === "string" ? e.type : "";
+    message = typeof e?.message === "string" ? e.message : "";
+  } catch { /* not JSON */ }
+  return safeProviderMessage(type || message ? [type, message].filter(Boolean).join(" — ") : body);
+}
+
 export function apifyHttpTransport(deps: { token: string; fetch: FetchLike; baseUrl?: string; requestSlackMs?: number }): ApifyTransport {
   const base = deps.baseUrl ?? "https://api.apify.com";
   const auth = { Authorization: `Bearer ${deps.token}` };
@@ -129,7 +140,7 @@ export function apifyHttpTransport(deps: { token: string; fetch: FetchLike; base
       }
       if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
         const body = await res.text().catch(() => "");
-        return { ok: false, definite: true, status: res.status, message: body.slice(0, 300) };
+        return { ok: false, definite: true, status: res.status, message: apifyErrorMessage(body) };
       }
       if (!res.ok) { await res.body?.cancel(); return { ok: false, definite: false, status: res.status, message: `apify ${res.status}` }; }
       const d = ((await res.json().catch(() => null)) as { data?: Record<string, unknown> } | null)?.data;

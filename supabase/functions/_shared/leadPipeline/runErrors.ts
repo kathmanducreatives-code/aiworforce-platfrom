@@ -42,13 +42,28 @@ export const failedChargeUsd = (e: unknown, worstUsd: number): number =>
  * D1 AmericanMaid run kept only "ApifyRefusal", so the cause was lost). Bounded, one line, and with
  * anything token-shaped removed: provider messages never carry the key, but this is the last gate.
  */
+const REASON_MAX = 240;
+const REDACTIONS: [RegExp, string][] = [
+  [/apify_api_[A-Za-z0-9]+/g, "[token]"],
+  [/\b(?:sb_secret_|sb_publishable_|sk-|sk_live_|sk_test_|pk_live_|rk_live_)[A-Za-z0-9_-]+/g, "[key]"],
+  [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [redacted]"],
+  [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+/g, "[jwt]"],
+  [/((?:token|apikey|api_key|key|secret|password|auth)[\w-]*["']?\s*[:=]\s*["']?)[^\s"'&,;}]+/gi, "$1[redacted]"],
+  [/(https?:\/\/[^\s?#"']+)\?[^\s#"']*/gi, "$1?[query]"],
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]"],
+  // Long opaque ids/secrets mix letters AND digits. Hyphenated words are KEPT: Apify's error type
+  // "not-enough-usage-to-run-paid-actor" (34 chars) is the cause the owner needs to see (2026-12-23).
+  [/\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b/g, "[id]"],
+];
+/** A provider message made safe to show and store: no credentials, emails, query strings or long ids. */
+export function safeProviderMessage(raw: unknown): string {
+  let t = Array.from(String(raw ?? ""), (ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch)).join("").replace(/\s+/g, " ").trim();
+  for (const [re, to] of REDACTIONS) t = t.replace(re, to);
+  return t.length > REASON_MAX ? `${t.slice(0, REASON_MAX - 1)}…` : t;
+}
 export function failureReason(e: unknown): string {
   const name = String((e as { name?: unknown })?.name ?? "error").slice(0, 40);
-  const raw = String((e as { message?: unknown })?.message ?? "");
-  const msg = raw.replace(/\s+/g, " ")
-    .replace(/\b(Bearer\s*|token=|apify_api_)[^\s&,;)]*/gi, "$1[redacted]")
-    .replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]")
-    .trim().slice(0, 240);
+  const msg = safeProviderMessage((e as { message?: unknown })?.message ?? "");
   return msg ? `${name}: ${msg}` : name;
 }
 
