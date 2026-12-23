@@ -178,8 +178,17 @@ function signalsFor(rows: Row[] | null, a: { domain: string | null; name: string
   const by = new Set<string>();
   const hits = rows.filter((g) => {
     if (a.signalId && String(g.id) === a.signalId) { by.add("the lead's signal_id"); return true; }
-    if (a.domain && String(g.subject_key ?? "").toLowerCase().includes(a.domain)) { by.add("domain"); return true; }
-    const company = s((((json(g.normalized_value) as Row | null)?.lisa as Row | undefined)?.company as Row | undefined)?.name);
+    const nv = json(g.normalized_value) as Row | null;
+    const lisaCo = ((nv?.lisa as Row | undefined)?.company as Row | undefined) ?? {};
+    if (a.domain) {
+      // LISA keys a subject by a slug of its domain ("acme-example" for acme.example); the stored
+      // company domain is compared exactly; the raw key is kept for older rows.
+      const key = String(g.subject_key ?? "").toLowerCase();
+      const slug = a.domain.replace(/[^a-z0-9]+/g, "-");
+      const stored = [s(lisaCo.domain), s(nv?.company_domain)].filter(Boolean).map((d) => d!.toLowerCase().replace(/^www\./, ""));
+      if (stored.includes(a.domain) || key.includes(a.domain) || key === slug || key.endsWith(`|${slug}`) || key.includes(`|${slug}|`)) { by.add("domain"); return true; }
+    }
+    const company = s(lisaCo.name);
     if (key && company && companyNameKey(company) === key) { by.add("company name"); return true; }
     return false;
   });
