@@ -33,7 +33,6 @@ export default function CreditPill({ collapsed }: Props) {
         <span className="sb__label sb__credits-value">
           {text}
         </span>
-        {state?.billing_status === 'trial' && <span className="sb__credits-tag">Trial</span>}
       </button>
       <CreditDrawer open={open} onClose={() => { setOpen(false); refresh(); }} />
     </>
