@@ -335,3 +335,25 @@ verification never touch the ceiling; each has its own hard cap (below).
   call (the deterministic hand-off path). Meter 30 d $0.2534, headroom $0.2466. Credits 19. LeadOcean 953.
   Since the deploy: 0 provider calls, 0 ledger rows, 0 leads, 0 signals.
 - **Next:** paid execution waits for the owner's approval of this plan hash.
+
+### Stage 2d: AmericanMaid paid run, owner approved (2026-12-23 12:41 UTC): Apify refused the start
+
+- **Request:** `strategy_run` with plan hash `cc8ee973…768c`, approval apify_usd 0.0241, leadocean_records 0,
+  signal `fbe1521b`. Response: HTTP 409 `execution_failed` at step 1 `apify.company_lookup`:
+  "company lookup failed (ApifyRefusal); counted at its worst case, not retried". Step 2 never ran.
+- **Spend:**
+  - Apify, **actual $0**. The ledger reserved 2005 units ($0.02005), then marked it `released` with
+    credits_actual null. `charges` is empty: no Apify run was created.
+  - The run report shows $0.02005 "estimate": `failedChargeUsd` reports every non-`RunFailed` error at its
+    worst case, which is conservative. The ledger is authoritative.
+  - LeadOcean 0 (953 left). Credits 19 (no transactions). Model meter $0.2534 (headroom $0.2466).
+  - No leads, signals or accounts written; no other workspace touched; no contacts or outreach.
+- **Cause, narrowed but not known:** the reservation was made and then released, which in
+  `apifyRuns.ts` means Apify answered the start **definitively with an error**
+  (`apify refused the start (<status>): <message>`). Allowlist, reviewed build and input keys passed
+  first. `namedCompanyLookup.ts` keeps only `e.name`, so the status and message were lost; function logs
+  hold only "booted". Likely causes, none confirmed:
+  - an account limit or plan on the owner's Apify account;
+  - the token's permissions;
+  - build `0.0.46` of `harvestapi/linkedin-company` no longer being startable.
+- **Not retried.**
