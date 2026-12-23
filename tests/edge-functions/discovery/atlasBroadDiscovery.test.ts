@@ -119,7 +119,7 @@ Deno.test("D1 · 100 rows → 90 distinct companies; overlapping pages and legal
   assertEquals(k.same_name?.pending, 4, "a different company with the same name is its own lead");
   const keys = leadsOf(body).map((l) => slug(l.company.linkedinUrl));
   assertEquals(keys.length, new Set(keys).size, "no company appears twice");
-  assertEquals(w.api.starts.filter((s) => s.actorId === RECORD_ACTOR)[0].input.companies.length, 90, "one record bought per distinct page");
+  assertEquals((w.api.starts.filter((s) => s.actorId === RECORD_ACTOR)[0].input.companies as unknown[]).length, 90, "one record bought per distinct page");
 });
 
 Deno.test("D2 · mixed eligibility, against ground truth: wrong country, too large and conflicting evidence are REJECTED on the record; nothing off-ICP is ever eligible", async () => {
