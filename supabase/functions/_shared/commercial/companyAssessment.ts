@@ -62,6 +62,8 @@ export interface CompanyAssessmentD2 {
     status: "eligible" | "pending" | "ineligible";
     basis: CheckBasis;
     failed: { criterion_id: string; label: string; reason: string; evidence_ids: string[] }[];
+    /** Mandatory criteria passed on PROVEN evidence (added 2026-12-23 for partial credit in ranking). */
+    passed: { criterion_id: string; label: string; evidence_ids: string[] }[];
     pending_on: { criterion_id: string; label: string; reason: string }[];
     excluded_by: { criterion_id: string; label: string; evidence_ids: string[] } | null;
     warnings: string[];
@@ -89,9 +91,13 @@ function titleTokens(t: string): Set<string> {
   }
   return out;
 }
+const PAST_ROLE_RE = /\b(?:former|formerly|previously|retired|past|emeritus|ex)\b[\s-]|\bex-|\(\s*\d{4}\s*[–-]\s*\d{4}\s*\)/i;
 /** A title matches a persona when it contains every word of the persona (order and "of" ignored). */
 export function personaFor(title: string | null, personas: readonly string[]): string | null {
   if (!title || !title.trim()) return null;
+  // A PAST ROLE IS NOT A BUYER (2026-12-23): "Former COO", "Ex-Head of Operations", "COO (2015–2019)",
+  // "Retired CEO" describe someone who no longer holds the role — stale employment never matches.
+  if (PAST_ROLE_RE.test(title)) return null;
   const t = titleTokens(title);
   for (const p of personas) {
     const want = titleTokens(p);
@@ -110,6 +116,7 @@ export function assessCompany(i: CompanyAssessmentInput): CompanyAssessmentD2 {
   const checkFor = new Map(i.checks.map((c) => [c.criterion_id, c]));
 
   const failed: CompanyAssessmentD2["eligibility"]["failed"] = [];
+  const passed: CompanyAssessmentD2["eligibility"]["passed"] = [];
   const pending: CompanyAssessmentD2["eligibility"]["pending_on"] = [];
   const warnings = i.criteria.flatMap((c) => c.warnings);
   let excluded: CompanyAssessmentD2["eligibility"]["excluded_by"] = null;
@@ -131,6 +138,8 @@ export function assessCompany(i: CompanyAssessmentInput): CompanyAssessmentD2 {
       if (result === "fail" && ch!.basis === "proven") failed.push({ criterion_id: c.id, label: c.label, reason: ch!.reason, evidence_ids: ev });
       else if (result === "fail") { providerOnlyFailure = true; pending.push({ criterion_id: c.id, label: c.label, reason: `reported by a provider, not proven: ${ch!.reason}` }); }
       else if (result === "unknown") pending.push({ criterion_id: c.id, label: c.label, reason: ch?.reason || "not established yet" });
+      else if (result === "pass" && ch!.basis === "proven") passed.push({ criterion_id: c.id, label: c.label, evidence_ids: ev });
+      else if (result === "pass") pending.push({ criterion_id: c.id, label: c.label, reason: `reported by a provider, not proven: ${ch!.reason}` });
       continue;
     }
     alignment.push({ criterion_id: c.id, label: c.label, reason: ch?.reason || "not established yet", evidence_ids: ev,
@@ -161,7 +170,7 @@ export function assessCompany(i: CompanyAssessmentInput): CompanyAssessmentD2 {
 
   return {
     version: COMPANY_ASSESSMENT_VERSION, workspace_id: i.workspace_id, account_id: i.account_id, company: i.company,
-    eligibility: { status, basis, failed, pending_on: pending, excluded_by: excluded, warnings },
+    eligibility: { status, basis, failed, passed, pending_on: pending, excluded_by: excluded, warnings },
     alignment: { items: alignment, summary: { aligned: alignment.filter((a) => a.status === "aligned").length,
       deviation: alignment.filter((a) => a.status === "deviation").length, unknown: alignment.filter((a) => a.status === "unknown").length } },
     buying_trigger: { status: verifiedTrigger ? "present" : triggers.length ? "unverified" : "none", signals: triggers },
