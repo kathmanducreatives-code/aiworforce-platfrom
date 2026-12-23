@@ -287,3 +287,73 @@ verification never touch the ceiling; each has its own hard cap (below).
      `known_companies` requirement from the server-rebuilt signal, so no query text needs interpreting.
   3. Supply a verified domain or LinkedIn URL for AmericanMaid, which needs a source that states it;
      no guessing.
+
+### Combined candidate verified (2026-12-23): `6c93d839` (origin/claude/named-company-qualification)
+
+- **Includes the structured hand-off.** `51565526` is an ancestor, and `signalHandoff.ts` is unchanged.
+  `structuredCompanyOf` reads `qualification_target`:
+  - a domain counts as an identifier only for basis `linked_account` or `company_site`;
+  - an unverified domain is an alias only;
+  - `known.*` is not used.
+- **Earlier D1 fixes are untouched:** redirect, fact-model schema, small-target queries, grounded
+  single source, telemetry, card wording.
+- **Tests:**
+  - 43/43 D1 and named-company tests pass, including Account 1's D1–D5.
+  - lead-pipeline and lisa-monitor type-check cleanly.
+  - Full edge suite: 10977 passed, 6 failed, all in size-band authority tests. The fixture's
+    NOW 2026-09-24 plus the 90-day validity ran out at 2026-12-23 12:00 UTC, and the failing path reads
+    the real clock. They fail identically on `51565526`, so they're test-date problems, not regressions.
+  - Frontend: 938 passed, 5 failed. These are node-only `.cjs` tests, identical on both commits.
+- **Hosted inputs, checked offline:**
+  - Real AmericanMaid row: grounded_single_source, `name_only`, all five fields to research.
+  - The card's query takes the deterministic path with no model call.
+  - Northwind Brain gives a REQUIRED size 10–200, Manufacturing/…, United States, so the plan is not
+    identity-only.
+- **Deploy:** lead-pipeline only (lisa-monitor uses none of the changed files; pilot-chat is Account 1's
+  and stays). Deploy at `6c93d839`; roll back to `abc5ca6d`. Not deployed yet.
+- **Deployed 2026-12-23 12:25:23 UTC (owner approved):** lead-pipeline v25 at `6c93d839`. deploy-status
+  CURRENT (same bundle). The no-auth and publishable-key calls return the function's own 401.
+  Rollback: `brain-test deploy-fn --ref abc5ca6d --confirm jekgwafobrzamoupehnn lead-pipeline`.
+
+### Stage 2c: AmericanMaid plan READY (2026-12-23 ~12:29 UTC, planning only)
+
+- **Request:** `strategy_plan` with signal `fbe1521b`, query "Qualify AmericanMaid Plastics Inc. as a customer",
+  `max_apify_usd` 0.25, `max_leadocean_records` 5. Response: HTTP 200, status **ready**, approval token issued.
+  Plan hash: `cc8ee973a3c85ce44d3cd6cd4590cc22a23801cfd40b444d9d8423a1fa85768c`.
+- **Steps (Apify only; Auto chose it, LeadOcean gets 0):**
+  1. `apify.company_lookup`: search by name, ≤5 candidate records, est. $0.02005. Only an exact same-name
+     record counts; two same-name companies are ambiguous and neither is chosen.
+  2. `apify.linkedin_company_record`: ≤1 record, est. $0.00405. Gives identity, HQ location and the
+     declared size band.
+
+  Worst case: Apify **$0.0241** of the $0.25 cap; LeadOcean 0 records.
+- **Required checks:** the company's identity (proven by name), and company size 10–200 (workspace rule).
+- **Preferences** (they rank results and never reject): United States, the Manufacturing/Distribution/Field
+  Services/Contracting industries, B2B. **Exclusions:** consumer retail, crypto.
+- **Hand-off:** grounded_single_source, `verified:false`, mode proposal (not a fixture).
+- **Spend for planning:** 2 × `lead_pipeline_strategy_advice`, $0.0003 measured. No interpretation model
+  call (the deterministic hand-off path). Meter 30 d $0.2534, headroom $0.2466. Credits 19. LeadOcean 953.
+  Since the deploy: 0 provider calls, 0 ledger rows, 0 leads, 0 signals.
+- **Next:** paid execution waits for the owner's approval of this plan hash.
+
+### Stage 2d: AmericanMaid paid run, owner approved (2026-12-23 12:41 UTC): Apify refused the start
+
+- **Request:** `strategy_run` with plan hash `cc8ee973…768c`, approval apify_usd 0.0241, leadocean_records 0,
+  signal `fbe1521b`. Response: HTTP 409 `execution_failed` at step 1 `apify.company_lookup`:
+  "company lookup failed (ApifyRefusal); counted at its worst case, not retried". Step 2 never ran.
+- **Spend:**
+  - Apify, **actual $0**. The ledger reserved 2005 units ($0.02005), then marked it `released` with
+    credits_actual null. `charges` is empty: no Apify run was created.
+  - The run report shows $0.02005 "estimate": `failedChargeUsd` reports every non-`RunFailed` error at its
+    worst case, which is conservative. The ledger is authoritative.
+  - LeadOcean 0 (953 left). Credits 19 (no transactions). Model meter $0.2534 (headroom $0.2466).
+  - No leads, signals or accounts written; no other workspace touched; no contacts or outreach.
+- **Cause, narrowed but not known:** the reservation was made and then released, which in
+  `apifyRuns.ts` means Apify answered the start **definitively with an error**
+  (`apify refused the start (<status>): <message>`). Allowlist, reviewed build and input keys passed
+  first. `namedCompanyLookup.ts` keeps only `e.name`, so the status and message were lost; function logs
+  hold only "booted". Likely causes, none confirmed:
+  - an account limit or plan on the owner's Apify account;
+  - the token's permissions;
+  - build `0.0.46` of `harvestapi/linkedin-company` no longer being startable.
+- **Not retried.**
