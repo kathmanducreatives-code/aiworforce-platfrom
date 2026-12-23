@@ -311,3 +311,6 @@ verification never touch the ceiling; each has its own hard cap (below).
     identity-only.
 - **Deploy:** lead-pipeline only (lisa-monitor uses none of the changed files; pilot-chat is Account 1's
   and stays). Deploy at `6c93d839`; roll back to `abc5ca6d`. Not deployed yet.
+- **Deployed 2026-12-23 12:25:23 UTC (owner approved):** lead-pipeline v25 at `6c93d839`. deploy-status
+  CURRENT (same bundle). The no-auth and publishable-key calls return the function's own 401.
+  Rollback: `brain-test deploy-fn --ref abc5ca6d --confirm jekgwafobrzamoupehnn lead-pipeline`.
