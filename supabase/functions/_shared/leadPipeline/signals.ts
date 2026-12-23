@@ -23,7 +23,7 @@ import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import type { FundingClaim } from "../discoveryProviders/types.ts";
 import { sha256Hex } from "../providerInputFingerprint.ts";
 import { normalizeLinkedInJob } from "../hiringActorNormalizers.ts";
-import { failedChargeUsd, rethrowPending } from "./runErrors.ts";
+import { failedChargeUsd, failureNote, rethrowPending } from "./runErrors.ts";
 
 export type SignalType = "linkedin_post" | "hiring" | "funding" | "expansion" | "leadership_change";
 export type Recency = "recent" | "stale" | "undated";
@@ -263,8 +263,9 @@ export async function collectSignals(subjects: readonly SignalSubject[], plan: S
     } catch (e) {
       rethrowPending(e);
       // The run may have been billed: count its receipt (or worst case), stop further signal spend, never retry.
-      spent += failedChargeUsd(e, worst);
-      stopped = `${t.actor.key} failed (${(e as Error)?.name ?? "error"}); its worst case is counted`;
+      const charged = failedChargeUsd(e, worst);
+      spent += charged;
+      stopped = failureNote(t.actor.key, e, charged);
       statuses.push({ subject: subjectKey, type: t.type, state: "unavailable", reason: stopped });
     }
   }

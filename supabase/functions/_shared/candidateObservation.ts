@@ -252,8 +252,12 @@ export function observationFromCompany(
   // A discovery row (company search, job search, a YC record) proves none of
   // these — no rule names it — and the company record read after identity
   // resolution proves exactly what its rules allow.
+  // Judged AS OF the observation (its own clock, never the reader's): what a record proved when it
+  // was read does not depend on when the code runs. Whether it is still fresh NOW is the evidence
+  // graph's call (`isStale` against `valid_until`), so an old observation never speaks for today.
+  const observedAt = Number.isFinite(Date.parse(ctx.observed_at)) ? new Date(ctx.observed_at) : undefined;
   const weigh = (claim: AuthorityClaim, field: AuthorityField, quality: AuthorityQuality = {}) =>
-    authorityForEvidence({ claim, source: ctx.actor_key, field, observed_at: ctx.observed_at, quality });
+    authorityForEvidence({ claim, source: ctx.actor_key, field, observed_at: ctx.observed_at, quality, ...(observedAt ? { now: observedAt } : {}) });
   if (c.geography) {
     const entries = c.location_entries ?? [];
     // A COMPANY IS WHERE IT IS HEADQUARTERED. When the provider flags exactly one

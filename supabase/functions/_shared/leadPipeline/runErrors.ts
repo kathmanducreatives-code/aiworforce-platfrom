@@ -26,6 +26,32 @@ export function rethrowPending(e: unknown): void {
   if (e instanceof RunPending) throw e;
 }
 
-/** What a failed step cost: the run's own receipt when it was read, else its worst case. */
+/** A refusal before anything started (apifyInvoker.ts `ApifyRefusal`, read by name: no import cycle). */
+export const refusedBeforeStart = (e: unknown): boolean =>
+  (e as { name?: unknown })?.name === "ApifyRefusal" && (e as { startedNothing?: unknown }).startedNothing === true;
+
+/**
+ * What a failed step cost: $0 for a refusal before any start (the ledger holds nothing for it), the
+ * run's own receipt when it was read, else its worst case.
+ */
 export const failedChargeUsd = (e: unknown, worstUsd: number): number =>
-  e instanceof RunFailed && e.chargedUsd !== null && e.charge !== "unknown" ? e.chargedUsd : worstUsd;
+  refusedBeforeStart(e) ? 0 : e instanceof RunFailed && e.chargedUsd !== null && e.charge !== "unknown" ? e.chargedUsd : worstUsd;
+
+/**
+ * Why a step failed, for its run report: the error's kind AND its message (the run sheet of the
+ * D1 AmericanMaid run kept only "ApifyRefusal", so the cause was lost). Bounded, one line, and with
+ * anything token-shaped removed: provider messages never carry the key, but this is the last gate.
+ */
+export function failureReason(e: unknown): string {
+  const name = String((e as { name?: unknown })?.name ?? "error").slice(0, 40);
+  const raw = String((e as { message?: unknown })?.message ?? "");
+  const msg = raw.replace(/\s+/g, " ")
+    .replace(/\b(Bearer\s*|token=|apify_api_)[^\s&,;)]*/gi, "$1[redacted]")
+    .replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]")
+    .trim().slice(0, 240);
+  return msg ? `${name}: ${msg}` : name;
+}
+
+/** The "stopped" note of a failed paid step: why, and what it cost. */
+export const failureNote = (what: string, e: unknown, chargedUsd: number): string =>
+  `${what} failed (${failureReason(e)}); ${refusedBeforeStart(e) ? "refused before any run started, $0 charged" : `counted at $${chargedUsd.toFixed(4)}`}, not retried`;

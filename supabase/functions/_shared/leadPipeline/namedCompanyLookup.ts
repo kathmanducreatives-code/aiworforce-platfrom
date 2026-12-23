@@ -22,7 +22,7 @@ import { observationFromCompany } from "../candidateObservation.ts";
 import { normalizeLinkedInCompanyEnriched } from "../hiringActorNormalizers.ts";
 import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import { COMPANY_RECORD_ACTOR } from "./canonical.ts";
-import { failedChargeUsd, rethrowPending } from "./runErrors.ts";
+import { failedChargeUsd, failureNote, rethrowPending } from "./runErrors.ts";
 
 /** Candidates bought per name: enough to see a second company of the same name. */
 export const LOOKUP_RESULTS_PER_NAME = 5;
@@ -75,7 +75,7 @@ export async function lookupNamedCompanies(
   } catch (e) {
     rethrowPending(e);
     out.spentUsd = failedChargeUsd(e, worst);
-    out.stopped = `company lookup failed (${(e as Error)?.name ?? "error"}); counted at its worst case, not retried`;
+    out.stopped = failureNote("company lookup", e, out.spentUsd);
     return out;
   }
   // Every returned record, by its own page; one page counted once.

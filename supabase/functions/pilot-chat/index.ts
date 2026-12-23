@@ -154,6 +154,7 @@ import { orionDraftSystemPrompt, draftMaxTokens, withDraftNotice, ORION_DRAFT_VE
 import { retrieveEvidence, type EvidenceDb as StoredEvidenceDb } from "../_shared/evidence/retrieve.ts";
 import { orionEvidenceForTurn, orionEvidenceEnabledFor, orionAnswerShapeFor, digestFacts, presentedSubjectsFor, ORION_EVIDENCE_CONTEXT_VERSION } from "../_shared/orionEvidenceContext.ts";
 import { checkRankedList, rankedListFact, renderLeadTable, ORION_RANKED_LIST_VERSION } from "../_shared/orionRankedList.ts";
+import { checkRecommendationAnswer, ORION_RECOMMENDATIONS_VERSION, recommendationCardsEnabled, recommendationFact, renderRecommendations } from "../_shared/orionRecommendations.ts";
 import { composeStructuredAnswer, evidenceQuestionKind, evidenceSubjectFromMessage, renderStructuredAnswer } from "../_shared/evidence/answer.ts";
 import type { PresentedReferentSet } from "../_shared/referentPersistence.ts";
 import { buildIntegrationStatus } from "../_shared/integrationReadiness.ts";
@@ -3546,6 +3547,13 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         const rankCounts = understood.request.parts.filter((p) => rankParts.has(p.id) && typeof p.output.count === "number" && p.output.count > 0).map((p) => p.output.count as number);
         const rankCount = rankAll || !rankCounts.length ? null : Math.min(...rankCounts);
         if (rankingContract) facts.push(rankedListFact(leadTable!, { all: rankAll, total: leadTotal, count: rankCount }));
+        // RECOMMENDATION CARDS (orionRecommendations.ts): a recommendation or fit question also gets,
+        // per company, why it matters (ATLAS eligibility + Brain goals), why now (its dated LISA
+        // trigger) and the next step (department, approval, spend), built from the same records.
+        const recCards = evidenceDigest?.recommendations ?? null;
+        const recommending = rankingContract && !!recCards && recommendationCardsEnabled() &&
+          rankAsks.some((a) => a.kind === "evaluate_recommend");
+        if (recommending) facts.push(recommendationFact(recCards!, { count: rankCount }));
         const parts = evidenceDigest ? subQuestions(message) : [];
         const sharedIntel = await orionSharedIntel(converseTask);
         const converseCall = (extraRule?: string) => generateText({
@@ -3581,20 +3589,35 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         if (rankingContract && ai.ok) {
           const opts = { all: rankAll, sampleSize: evidenceDigest!.items.length, count: rankCount };
           const first = checkRankedList(replyText, leadTable!, opts);
+          const firstRec = recommending ? checkRecommendationAnswer(replyText, recCards!) : null;
           rankedList = { version: ORION_RANKED_LIST_VERSION, rows: leadTable!.rows.length, all: rankAll, count: rankCount,
-            verified_rows: leadTable!.rows.filter((r) => r.tier === 0).length, rejected_rows: leadTable!.rows.filter((r) => r.tier === 2).length, checked: first.checked, violations: first.violations, regenerated: false, fallback: false };
-          if (first.violations.length) {
-            // ONE regeneration, told exactly what was wrong. Never a loop.
-            const again = await converseCall(`YOUR PREVIOUS ANSWER BROKE THE RANKED LIST CONTRACT: ${first.violations.join("; ")}. Answer again following the contract exactly.`);
+            verified_rows: leadTable!.rows.filter((r) => r.tier === 0).length, rejected_rows: leadTable!.rows.filter((r) => r.tier === 2).length, checked: first.checked, violations: first.violations, regenerated: false, fallback: false,
+            ...(firstRec ? { recommendations: { version: ORION_RECOMMENDATIONS_VERSION, cards: recCards!.filter((c) => c.recommendable).length, checked: firstRec.checked, violations: firstRec.violations, appended: false } } : {}) };
+          if (first.violations.length || firstRec?.violations.length) {
+            // ONE regeneration, told exactly what was wrong (both contracts). Never a loop.
+            const again = await converseCall([
+              ...(first.violations.length ? [`YOUR PREVIOUS ANSWER BROKE THE RANKED LIST CONTRACT: ${first.violations.join("; ")}.`] : []),
+              ...(firstRec?.violations.length ? [`YOUR PREVIOUS ANSWER BROKE THE RECOMMENDATION CARDS RULES: ${firstRec.violations.join("; ")}.`] : []),
+              "Answer again following the contract exactly.",
+            ].join(" "));
             const text2 = again.ok && again.content?.trim() ? again.content.trim() : "";
             const second = text2 ? checkRankedList(text2, leadTable!, opts) : null;
+            const secondRec = text2 && recommending ? checkRecommendationAnswer(text2, recCards!) : null;
             rankedList.regenerated = true;
             rankedList.violations_after = second ? second.violations : ["regeneration_failed"];
-            if (second && !second.violations.length) { ai = again; replyText = text2; }
-            else {
+            if (second && !second.violations.length) {
+              ai = again; replyText = text2;
+              if (recommending && secondRec?.violations.length) {
+                // The order is right but a part is missing or overreaches: the cards are shown as stored.
+                (rankedList.recommendations as Record<string, unknown>).appended = true;
+                (rankedList.recommendations as Record<string, unknown>).violations_after = secondRec.violations;
+                replyText = `${text2}\n\n${renderRecommendations(recCards!, { count: rankCount })}`;
+              }
+            } else {
               // Still broken: the stored order is shown as it is, and nothing ORION wrote about the order.
               rankedList.fallback = true;
-              replyText = renderLeadTable(leadTable!, { all: rankAll, total: leadTotal, count: rankCount });
+              replyText = renderLeadTable(leadTable!, { all: rankAll, total: leadTotal, count: rankCount }) +
+                (recommending ? `\n\n${renderRecommendations(recCards!, { count: rankCount })}` : "");
             }
           }
         }

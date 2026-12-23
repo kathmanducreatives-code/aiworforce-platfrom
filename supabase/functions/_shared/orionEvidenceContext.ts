@@ -26,6 +26,7 @@ import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, t
 import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
 import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
+import { buildRecommendations, type RecommendationCard } from "./orionRecommendations.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
 export const ORION_EVIDENCE_MAX_ITEMS = 8;
@@ -156,6 +157,8 @@ export interface OrionEvidenceDigest {
   workspace?: WorkspaceFacts | null;
   /** Every retrieved lead, one row per account, in stored-fit order (orionRankedList.ts). */
   lead_table?: LeadTable;
+  /** Why it matters / why now / next step for each row of `lead_table` (orionRecommendations.ts). */
+  recommendations?: RecommendationCard[];
 }
 
 /**
@@ -397,7 +400,14 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
       brain: got.brain, sources: got.sources, now,
       retrieved: got.items.length,
     });
-    return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table: buildLeadTable(got.items, selected) };
+    const lead_table = buildLeadTable(got.items, selected);
+    // The cards read the SAME membership-checked retrieval: the Brain's goals and exclusions of
+    // this workspace, its leads and signals. Nothing else is read.
+    const recommendations = buildRecommendations({
+      table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now,
+      excluded: got.brain ? (c) => { const hit = matchExclusion(got.brain!.exclusions, c); return hit ? { label: hit } : null; } : undefined,
+    });
+    return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table, recommendations };
   } catch (e) {
     console.warn("[orion-evidence] unavailable", e instanceof Error ? e.message : String(e));
     return null;

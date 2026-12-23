@@ -389,10 +389,74 @@ Deno.test("e2e: the count reaches ORION's contract, and a pre-D1 answer twice en
   assertEquals(net.functionCalls.length, 0, "no function (and so no provider) was called");
 });
 
-Deno.test("e2e: a correct verification-first answer costs no regeneration", async () => {
-  const good = ["1. **Prairie Metalworks** — ATLAS verified it eligible; its plant opening has an event date (2026-12-10).", "",
+Deno.test("e2e: a correct verification-first answer with why it matters, why now and the next step costs no regeneration", async () => {
+  const good = ["1. **Prairie Metalworks** — ATLAS verified it eligible.",
+    "   - Why it matters: it meets every required Company Brain rule on the stored verification [E1].",
+    "   - Why now: its plant opening has an event date (2026-12-10), the event this lead came from.",
+    "   - Next step: ATLAS finds the VP Operations there — needs your approval; LYRA then drafts an approach for your review.", "",
     "Old Fab Co, Provider Qualified Inc and Riverbend Plastics (pending) need verification before anyone approaches them. Product fit is not assessed."].join("\n");
   const { meta } = await e2e(good, "unused");
   const rl = meta?.orion_ranked_list as Record<string, unknown>;
   assertEquals([rl.checked, rl.violations, rl.regenerated, rl.fallback], [true, [], false, false]);
+  const rec = rl.recommendations as Record<string, unknown>;
+  assertEquals([rec.version, rec.cards, rec.checked, rec.violations, rec.appended], ["orion-recommendations-v1", 1, true, [], false]);
+});
+
+Deno.test("e2e: an answer without why now / next step, twice, keeps ORION's correct order and appends the stored cards", async () => {
+  const bare = ["1. **Prairie Metalworks** — ATLAS verified it eligible.", "",
+    "Old Fab Co, Provider Qualified Inc and Riverbend Plastics (pending) need verification before anyone approaches them."].join("\n");
+  const { out, meta, prompts, net } = await e2e(bare, bare);
+  const rl = meta?.orion_ranked_list as Record<string, unknown>;
+  const rec = rl.recommendations as Record<string, unknown>;
+  assertEquals([rl.regenerated, rl.fallback, rec.appended], [true, false, true]);
+  assert((rec.violations as string[]).some((v) => v.includes("Why now")), JSON.stringify(rec.violations));
+  assert(prompts.some((p) => p.includes("RECOMMENDATION CARDS (1 of 1 recommendable")), "the cards reached ORION's prompt");
+  assertStringIncludes(out.content, "1. **Prairie Metalworks** — ATLAS verified it eligible.");
+  assertStringIncludes(out.content, "Recommendations from stored records (1), in ranked order:");
+  assertStringIncludes(out.content, "Why it matters: ATLAS verified it meets every required Company Brain rule on 2026-12-20");
+  assertStringIncludes(out.content, "Why now: ");
+  assertStringIncludes(out.content, "2026-12-10");
+  assertStringIncludes(out.content, "the event this lead came from");
+  assertStringIncludes(out.content, "Next step: ATLAS: find the decision-maker at prairiemetal.com");
+  assertStringIncludes(out.content, "needs your approval; spends provider credit");
+  assertFalse(/Megacorp/.test(out.content.split("Recommendations from stored records")[1]), "a rejected company never gets a card");
+  assertEquals(net.functionCalls.length, 0, "no function (and so no provider) was called");
+});
+
+// ── Isolation: the cards read only this workspace, and only for a member ─────────────────────────
+const OTHER_WS = "99999999-9999-4999-8999-999999999999";
+async function e2eWith(mutate: (t: Record<string, Row[]>) => void, answer: string) {
+  Deno.env.set("AGENTORY_ORION_EVIDENCE_CONTEXT", "true");
+  Deno.env.set("LEAD_CREDIT_ENFORCEMENT", "observe");
+  Deno.env.set("MODEL_SPEND_ENFORCEMENT", "observe");
+  const t = e2eTables();
+  mutate(t);
+  const prompts: string[] = [];
+  const net = installFakeNetwork({ supabaseUrl: SUPABASE_URL, tables: t, modelReplies: [
+    { when: (_u, s) => s.includes("REFERENCES — what the message points at"), content: E2E_READING },
+    { when: (_u, s) => { prompts.push(s); return true; }, content: answer }] });
+  try {
+    const out = await sendTurn(E2E_MSG, t, undefined, {});
+    const meta = t.messages.find((m) => m.role === "assistant")?.metadata as Record<string, unknown> | undefined;
+    return { out, meta, prompts };
+  } finally { net.restore(); Deno.env.delete("AGENTORY_ORION_EVIDENCE_CONTEXT"); }
+}
+
+Deno.test("isolation e2e: another workspace's verified lead, signal and Brain goal never reach this workspace's cards", async () => {
+  const { meta, prompts } = await e2eWith((t) => {
+    t.lead_candidates.push({ ...lead("FX", "Foreign Verified Co", "foreign.com", 99, "qualified", "2026-12-20T09:00:00Z", { verdict: "qualified", at: "2026-12-20T10:00:00Z", signal: "SX", direct: true }), workspace_id: OTHER_WS, account_id: "fx" } as Row);
+    t.signal_events.push({ ...signal("SX", "Foreign Verified Co", "https://foreign.com/news", { occurred: "2026-12-21T00:00:00Z", basis: "source_reported" }), workspace_id: OTHER_WS } as Row);
+    t.company_brain_memory.push({ id: "gx", workspace_id: OTHER_WS, category: "goals", kind: "fact", fact_key: "goal", value: { text: "Win foreign plants" }, status: "approved", created_at: "2026-12-01T00:00:00Z" } as Row);
+  }, "1. **Prairie Metalworks** — ATLAS verified it eligible.");
+  const cardsPrompt = prompts.find((p) => p.includes("RECOMMENDATION CARDS")) ?? "";
+  assert(cardsPrompt, "the cards were built");
+  assertFalse(cardsPrompt.includes("Foreign Verified Co"));
+  assertFalse(cardsPrompt.includes("Win foreign plants"));
+  assertEquals((meta?.orion_ranked_list as Record<string, unknown>).verified_rows, 1);
+});
+
+Deno.test("isolation e2e: a user who is not a member gets no evidence, no ranked list and no cards", async () => {
+  const { meta, prompts } = await e2eWith((t) => { t.workspace_members = [{ id: "wm", workspace_id: WORKSPACE, user_id: "someone-else", role: "owner" }]; }, "ok");
+  assertFalse(prompts.some((p) => p.includes("RECOMMENDATION CARDS") || p.includes("Prairie Metalworks")));
+  assertFalse(!!meta?.orion_ranked_list);
 });

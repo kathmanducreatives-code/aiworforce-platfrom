@@ -274,14 +274,14 @@ export function asyncLedgeredInvoker(transport: ApifyTransport, ledger: RunLedge
       // ADOPT: the run another request started (or started and lost). Never a second start.
       const rec = await ledger.recordedRun(key);
       if (!rec) throw new RunPending(actorKey, null, "STARTING", worstUsd);
-      if (rec.inputHash !== await inputHash(input) || rec.build !== build.build) throw new ApifyRefusal(`the run in flight for ${key} was started with a different input or build`);
+      if (rec.inputHash !== await inputHash(input) || rec.build !== build.build) throw new ApifyRefusal(`the run in flight for ${key} was started with a different input or build`, false);
       return follow(actorKey, key, rec, opts.maxItems, worstUsd, units, t0);
     }
     if (!r.ok && r.reason === "charge_uncertain") {
       // An earlier start whose answer was lost: still unknown, its worst case already counted.
       charges.push({ actorKey, key, runId: null, state: "unknown", usd: 0, reservedUsd: 0, build: build.build, status: "UNKNOWN-EARLIER-START" });
     }
-    if (!r.ok) throw new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`);
+    if (!r.ok) throw new ApifyRefusal(`ledger refused ${actorKey}: ${r.reason}`, r.reason !== "charge_uncertain" && r.reason !== "in_flight"); // a run of this plan may exist (uncertain or in flight): its worst case stays
 
     const started = await transport.start(a.actorId, input, { build: build.build, maxItems: opts.maxItems, maxTotalChargeUsd: worstUsd,
       timeoutS: a.timeoutS ?? o.defaultTimeoutS ?? 300, ...(a.memoryMb ? { memoryMb: a.memoryMb } : {}) });

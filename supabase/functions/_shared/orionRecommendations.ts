@@ -1,0 +1,286 @@
+// ORION RECOMMENDATION CARDS: why a company matters, why now, and what to do next. PURE.
+//
+// ORION's business answer shape (orionEvidenceContext.ts) already ASKED the model for "why it
+// matters" and a "recommended action", but nothing produced them from stored records and nothing
+// checked them, so a recommendation could say "strong fit, reach out now" with no goal, no trigger
+// and no approval behind it. This module builds them deterministically, one card per company in the
+// ranked-list table (orionRankedList.ts), keeping that table's order and its rules:
+//
+//   why it matters  ATLAS's stored eligibility verdict (never a new score), plus the Company Brain
+//                   GOALS (profile goals + approved goal / sales-priority memory) that share words
+//                   with what is stored about the company. A shared word is shown as exactly that
+//                   ("shares: manufacturing"), never as proof the company serves the goal. A Company
+//                   Brain exclusion that matches makes the company not recommendable.
+//   why now         the LISA buying trigger behind the lead (hand-off signal id first, then a signal
+//                   about the same company), with its date, date basis and age: recent ≤ 30 days,
+//                   this quarter ≤ 90, older is NOT a current trigger. A signal with no event date
+//                   is "at least N days old" (its observation date), never younger.
+//   next action     decided from those facts, with the department, whether it needs the user's
+//                   approval and whether it spends money. Nothing here runs it. Contact and outreach
+//                   stay off: the furthest step is a draft for review.
+//
+// `checkRecommendationAnswer` checks a reply against the cards; `renderRecommendations` is the
+// deterministic text used when a reply still fails. No I/O, no model, no spend.
+
+import type { EvidenceItem } from "./evidence/model.ts";
+import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
+import { recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+
+export const ORION_RECOMMENDATIONS_VERSION = "orion-recommendations-v1" as const;
+
+const DAY = 86_400_000;
+export const TRIGGER_RECENT_DAYS = 30;
+export const TRIGGER_CURRENT_DAYS = 90;
+
+export interface BrainGoal { text: string; source: string }
+export interface GoalLink { goal: string; source: string; shared: string[] }
+
+/** `undated`: the event has no recorded date, so it is not proof of a current trigger (its age is unknown). */
+export type TriggerStatus = "recent" | "this_quarter" | "old" | "undated" | "none";
+export interface WhyNow {
+  status: TriggerStatus;
+  /** The signal's own event date, or its observation date when it has none (then `at_least`). */
+  date: string | null;
+  date_basis: "event" | "observed" | null;
+  /** True when only the observation date is known: the event is at least `age_days` old. */
+  at_least: boolean;
+  age_days: number | null;
+  verification: string | null;
+  summary: string | null;
+  /** [E#] of the signal in the evidence sample; empty when it was retrieved but not sampled. */
+  refs: number[];
+  /** "handoff" = the LISA event this lead came from; "same_company" = another signal about it. */
+  link: "handoff" | "same_company" | null;
+}
+
+export type Department = "ATLAS" | "LISA" | "LYRA";
+export interface NextAction { department: Department | null; action: string; requires_approval: boolean; paid: boolean }
+
+export interface RecommendationCard {
+  position: number;
+  name: string;
+  domain: string | null;
+  /** Offered as a recommendation (ranked-list rules, minus Company Brain exclusions). */
+  recommendable: boolean;
+  not_recommended_because: string | null;
+  why_it_matters: { eligibility: string; goals: GoalLink[]; refs: number[] };
+  why_now: WhyNow;
+  next_action: NextAction;
+}
+
+export interface RecommendationInput {
+  table: LeadTable;
+  /** The [E#] sample, in order (refs number into it). */
+  sample: readonly EvidenceItem[];
+  /** Every retrieved item (signals outside the sample still count as triggers). */
+  all: readonly EvidenceItem[];
+  goals: readonly BrainGoal[];
+  /** Company Brain exclusion matcher (brainMemoryModel `matchExclusion` bound to the workspace). */
+  excluded?: (c: { name: string; domain: string | null; industry: string }) => { label: string } | null;
+  now: Date;
+}
+
+// ── words ───────────────────────────────────────────────────────────────────────────────────────
+// A goal "links" to a company only through a CONTENT word both mention (an industry, a place, an
+// event). Generic business words would link every goal to every company, so they never count.
+const GENERIC = new Set([
+  "about", "above", "after", "again", "against", "being", "below", "between", "both", "business", "businesses", "client", "clients",
+  "companies", "company", "customer", "customers", "deal", "deals", "every", "first", "focus", "from", "goal", "goals", "grow",
+  "growth", "have", "into", "lead", "leads", "level", "market", "markets", "month", "months", "more", "most", "need", "next",
+  "only", "other", "over", "pipeline", "priority", "prospect", "prospects", "quarter", "revenue", "sales", "sell", "should",
+  "some", "than", "that", "their", "them", "then", "there", "these", "they", "this", "those", "through", "under", "until",
+  "very", "want", "week", "weeks", "what", "when", "where", "which", "while", "with", "within", "would", "year", "years",
+  "your", "ours", "increase", "improve", "build", "close", "closed", "land", "find", "target", "targets", "team", "teams",
+  "help", "helps", "work", "works", "make", "made", "also", "just", "like", "such", "each", "many", "much", "well", "best",
+  "good", "great", "high", "large", "small", "mid", "size", "sized", "new", "existing", "current", "recorded", "stored",
+  "signal", "signals", "verified", "verification", "status", "score", "fit", "record", "records", "agentory",
+  "plan", "plans", "time", "last", "list", "take", "sure", "full", "keep", "show", "give", "get", "back", "down", "even", "same", "want", "wins", "three", "four", "five",
+]);
+const stem = (w: string) => w.slice(0, 6);
+function contentWords(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const w of String(text ?? "").normalize("NFC").toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (w.length < 4 || GENERIC.has(w) || /^\d+$/.test(w)) continue;
+    const s = stem(w);
+    if (!out.has(s)) out.set(s, w);
+  }
+  return out;
+}
+export function goalLinks(goals: readonly BrainGoal[], companyText: string): GoalLink[] {
+  const company = contentWords(companyText);
+  const links: GoalLink[] = [];
+  for (const g of goals) {
+    const shared = [...contentWords(g.text).entries()].filter(([s]) => company.has(s)).map(([, w]) => w);
+    if (shared.length) links.push({ goal: g.text, source: g.source, shared: [...new Set(shared)] });
+  }
+  return links;
+}
+
+// ── triggers ────────────────────────────────────────────────────────────────────────────────────
+const norm = (s: string | null | undefined) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const host = (d: string | null | undefined) => String(d ?? "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+const sameCompany = (e: EvidenceItem, r: LeadRow) =>
+  (!!r.domain && !!e.subject.domain && host(e.subject.domain) === host(r.domain)) || (!!e.subject.name && norm(e.subject.name) === norm(r.name));
+const ms = (iso: string | null | undefined) => { const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : null; };
+
+function triggerFor(r: LeadRow, i: RecommendationInput): WhyNow {
+  const leadSignalIds = new Set(i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id))
+    .map((e) => e.atlas?.signal_id).filter((x): x is string => !!x));
+  const signals = i.all.filter((e) => e.source_type === "lisa_signal" && !e.synthetic && e.verification !== "contradicted");
+  const linked = signals.filter((s) => leadSignalIds.has(s.provenance.record_id)).map((s) => ({ s, link: "handoff" as const }));
+  const about = signals.filter((s) => !leadSignalIds.has(s.provenance.record_id) && sameCompany(s, r)).map((s) => ({ s, link: "same_company" as const }));
+  const dated = (s: EvidenceItem) => ms(s.published_at) ?? ms(s.retrieved_at) ?? 0;
+  // The hand-off event first (it is why the lead exists), then the most recent other signal.
+  const pick = linked.sort((a, b) => dated(b.s) - dated(a.s))[0] ?? about.sort((a, b) => dated(b.s) - dated(a.s))[0];
+  if (!pick) return { status: "none", date: null, date_basis: null, at_least: false, age_days: null, verification: null, summary: null, refs: [], link: null };
+  const s = pick.s;
+  const event = ms(s.published_at);
+  const at = event ?? ms(s.retrieved_at);
+  const age = at == null ? null : Math.max(0, Math.floor((i.now.getTime() - at) / DAY));
+  const atLeast = event == null;
+  // An undated event is at least as old as its observation and could be far older: never current.
+  const status: TriggerStatus = atLeast ? "undated" : age == null ? "undated" : age <= TRIGGER_RECENT_DAYS ? "recent" : age <= TRIGGER_CURRENT_DAYS ? "this_quarter" : "old";
+  const refs = i.sample.map((x, n) => ({ x, n: n + 1 })).filter(({ x }) => x.id === s.id).map(({ n }) => n);
+  return {
+    status,
+    date: (s.published_at ?? s.retrieved_at)?.slice(0, 10) ?? null, date_basis: atLeast ? "observed" : "event", at_least: atLeast,
+    age_days: age, verification: s.verification, summary: s.content.slice(0, 160), refs, link: pick.link,
+  };
+}
+
+// ── next action ─────────────────────────────────────────────────────────────────────────────────
+function nextAction(r: LeadRow, recommendable: boolean, why: WhyNow): NextAction {
+  if (!recommendable) return { department: null, action: "none: not a recommendation", requires_approval: false, paid: false };
+  if (r.verification_stale) return { department: "ATLAS", action: `re-verify ${r.name}: its ATLAS verification is past its freshness window`, requires_approval: true, paid: true };
+  if (r.verdict !== "qualified") {
+    return { department: "ATLAS", action: `verify ${r.name} against your Company Brain's required rules before anyone approaches it`, requires_approval: true, paid: true };
+  }
+  if (why.status === "none") return { department: "LISA", action: `watch ${r.name} for a buying trigger (an event that makes now the right time)`, requires_approval: true, paid: false };
+  if (why.status === "old" || why.status === "undated") {
+    return { department: "LISA", action: `check ${r.name} for a newer, dated trigger: the stored one ${why.status === "old" ? "is not current" : "has no event date"}`, requires_approval: true, paid: false };
+  }
+  return { department: "ATLAS", action: `find the decision-maker at ${r.domain ?? r.name} whose role matches your buyer persona (then LYRA drafts an approach for your review; nothing is sent)`, requires_approval: true, paid: true };
+}
+
+const ELIGIBILITY = (r: LeadRow) => {
+  const on = r.verified_at ? ` on ${r.verified_at.slice(0, 10)}` : "";
+  if (r.verdict === "qualified" && !r.verification_stale) return `ATLAS verified it meets every required Company Brain rule${on}`;
+  if (r.verification_stale) return `ATLAS's verification${on} is stale: eligibility is not current`;
+  if (r.verdict === "pending") return `ATLAS verification pending${on}: not every required rule is confirmed`;
+  if (r.verdict === "rejected") return `rejected by ATLAS verification${on}`;
+  return "not verified by ATLAS yet: eligibility is unknown";
+};
+
+/** One card per company in the ranked-list table, in its order. */
+export function buildRecommendations(i: RecommendationInput): RecommendationCard[] {
+  const offered = new Set(recommendableRows(i.table));
+  return i.table.rows.map((r) => {
+    const leadText = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).map((e) => e.content).join(" ");
+    const why = triggerFor(r, i);
+    const ex = i.excluded?.({ name: r.name, domain: r.domain, industry: `${leadText} ${why.summary ?? ""}` }) ?? null;
+    const recommendable = offered.has(r) && !ex;
+    const because = recommendable ? null
+      : ex ? `excluded by your Company Brain rule "${ex.label}"`
+      : r.tier === 2 ? "rejected by ATLAS verification"
+      : "another company is verified eligible; this one is not (yet)";
+    return {
+      position: r.position, name: r.name, domain: r.domain, recommendable, not_recommended_because: because,
+      why_it_matters: { eligibility: ELIGIBILITY(r), goals: goalLinks(i.goals, `${r.name} ${leadText} ${why.summary ?? ""}`), refs: r.refs },
+      why_now: why,
+      next_action: nextAction(r, recommendable, why),
+    };
+  });
+}
+
+// ── text ────────────────────────────────────────────────────────────────────────────────────────
+const refText = (refs: readonly number[]) => (refs.length ? ` ${refs.map((n) => `[E${n}]`).join("")}` : "");
+export function whyNowText(w: WhyNow): string {
+  if (w.status === "none") return "no buying trigger is stored for it";
+  const when = w.age_days == null ? "date unknown"
+    : w.at_least ? `no event date recorded; observed ${w.date}, so at least ${w.age_days} days old`
+    : `${w.date} (${w.age_days} days ago)`;
+  const label = w.status === "recent" ? "recent trigger" : w.status === "this_quarter" ? "trigger this quarter"
+    : w.status === "undated" ? "undated trigger, not proof of a current one" : "older trigger, not current";
+  return `${label}: ${w.summary ?? "LISA signal"} — ${when}; ${w.verification ?? "unverified"}${w.link === "handoff" ? "; the event this lead came from" : ""}${refText(w.refs)}`;
+}
+export function whyItMattersText(c: RecommendationCard): string {
+  const goals = c.why_it_matters.goals.length
+    ? c.why_it_matters.goals.map((g) => `your goal "${g.goal.slice(0, 120)}" (shares: ${g.shared.join(", ")})`).join("; ")
+    : "no stored Company Brain goal mentions what is stored about it";
+  return `${c.why_it_matters.eligibility}${refText(c.why_it_matters.refs)}; ${goals}`;
+}
+export function nextActionText(a: NextAction): string {
+  if (!a.department) return a.action;
+  return `${a.department}: ${a.action} — ${a.requires_approval ? "needs your approval" : "no approval needed"}${a.paid ? "; spends provider credit" : "; no provider spend"}`;
+}
+
+/** What ORION is given: the three parts for every company it may recommend, and the rules. */
+export function recommendationFact(cards: readonly RecommendationCard[], opts: { count?: number | null } = {}): GroundedFact {
+  const offered = cards.filter((c) => c.recommendable);
+  const shown = opts.count ? offered.slice(0, opts.count) : offered;
+  const lines = shown.map((c) => [
+    `${c.position}. ${c.name}`,
+    `   Why it matters: ${whyItMattersText(c)}`,
+    `   Why now: ${whyNowText(c.why_now)}`,
+    `   Next step: ${nextActionText(c.next_action)}`,
+  ].join("\n"));
+  const withheld = cards.filter((c) => !c.recommendable && c.not_recommended_because?.startsWith("excluded"));
+  return workspaceFact([
+    `RECOMMENDATION CARDS (${shown.length} of ${offered.length} recommendable companies, in ranked-list order; built from stored records, nothing assessed anew).`,
+    ...lines,
+    ...withheld.map((c) => `NOT RECOMMENDABLE: ${c.name} — ${c.not_recommended_because}.`),
+    "RULES for each company you recommend:",
+    "- Give three labelled parts: \"Why it matters\", \"Why now\", \"Next step\", using the facts on its card. Do not add a reason the card does not hold.",
+    "- A goal link is a shared word, not proof: say \"relates to your goal …\", never that the company will meet it.",
+    "- Why now: give the trigger's date and its basis. An older trigger is not current; with no trigger, say there is none — never invent urgency.",
+    "- Next step: name the department and say when it needs the user's approval or spends credit. Nothing is contacted or sent: the furthest step is a draft for review.",
+  ].join("\n"), "orion_recommendations.cards");
+}
+
+export interface RecommendationCheck { checked: boolean; violations: string[] }
+const LABELS = { matters: /why (?:it|this|they) matters?/i, now: /why now/i, next: /next (?:step|action)|recommended action/i };
+const URGENT = /\b(?:act now|reach out (?:now|today|immediately)|time[- ]sensitive|urgent(?:ly)?|immediately)\b/i;
+const SENDS = /\b(?:send|sent|email(?:ed)?|contact(?:ed)?|call(?:ed)?|message(?:d)?|reach(?:ed)? out to)\b[^.\n]{0,60}\b(?:them|him|her|the (?:ceo|founder|buyer|decision[- ]maker)|their)\b/i;
+const DRAFT = /\b(?:draft|review|approval|approve)\b/i;
+
+/**
+ * The reply against the cards: every recommendable company it presents gets all three parts, no
+ * urgency without a current trigger, and no step that contacts anyone (only drafts for review).
+ */
+export function checkRecommendationAnswer(reply: string, cards: readonly RecommendationCard[]): RecommendationCheck {
+  const text = String(reply ?? "");
+  const named = cards.filter((c) => c.recommendable && new RegExp(`\\b${norm(c.name).replace(/ /g, "[^a-z0-9]+")}\\b`, "i").test(text.toLowerCase().replace(/[^a-z0-9]+/g, " ")));
+  if (!named.length) return { checked: false, violations: [] };
+  const v: string[] = [];
+  for (const [k, re] of Object.entries(LABELS)) {
+    const n = (text.match(new RegExp(re.source, "gi")) ?? []).length;
+    if (n < named.length) v.push(`${named.length} recommended ${named.length === 1 ? "company needs" : "companies need"} a "${k === "matters" ? "Why it matters" : k === "now" ? "Why now" : "Next step"}" part each (found ${n})`);
+  }
+  if (URGENT.test(text) && !named.some((c) => c.why_now.status === "recent")) v.push("urgency is claimed but no recommended company has a recent trigger");
+  for (const line of text.split(/\n/)) if (SENDS.test(line) && !DRAFT.test(line)) { v.push(`a step contacts someone ("${line.trim().slice(0, 80)}"): only a draft for review is allowed`); break; }
+  return { checked: true, violations: v };
+}
+
+/** The deterministic text: the cards themselves, in order. */
+export function renderRecommendations(cards: readonly RecommendationCard[], opts: { count?: number | null } = {}): string {
+  const offered = cards.filter((c) => c.recommendable);
+  const shown = opts.count ? offered.slice(0, opts.count) : offered;
+  if (!shown.length) return "No company can be recommended yet from what is stored: none is eligible on the stored verification.";
+  return [
+    `Recommendations from stored records (${shown.length}${opts.count && offered.length > shown.length ? ` of ${offered.length}` : ""}), in ranked order:`,
+    ...shown.map((c, n) => [
+      `${n + 1}. ${c.name}${c.domain ? ` (${c.domain})` : ""}`,
+      `   - Why it matters: ${whyItMattersText(c)}`,
+      `   - Why now: ${whyNowText(c.why_now)}`,
+      `   - Next step: ${nextActionText(c.next_action)}`,
+    ].join("\n")),
+  ].join("\n");
+}
+
+export const ORION_RECOMMENDATION_CARDS_FLAG = "AGENTORY_ORION_RECOMMENDATION_CARDS";
+/** On wherever the ORION evidence context is on; `off` is the kill switch. */
+export function recommendationCardsEnabled(read: (k: string) => string | undefined = (k) => {
+  try { return (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(k); } catch { return undefined; }
+}): boolean {
+  return String(read(ORION_RECOMMENDATION_CARDS_FLAG) ?? "").trim().toLowerCase() !== "off";
+}
