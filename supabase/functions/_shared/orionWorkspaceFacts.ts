@@ -32,6 +32,7 @@
 import { canonicalRows } from "./lisa/canonical.ts";
 import { isFixtureRow } from "./signalHandoff.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
+import { companyNameKey } from "./missionContract/namedCompanies.ts";
 
 export const ORION_WORKSPACE_FACTS_VERSION = "orion-workspace-facts-v1" as const;
 
@@ -73,10 +74,22 @@ export interface NamedAccount {
   indexed_on: string | null;
   is_lead: boolean;
   lead_status: string | null;
+  /**
+   * The run's eligibility word (`statuses.qualification`): eligible / pending / ineligible. A lead
+   * `status` of "qualified" is ATLAS's COMPANY verdict on the mandatory rules, not a sales
+   * qualification (gap 1); this keeps the two apart.
+   */
+  eligibility: string | null;
   fit_score: number | null;
+  /** What the stored fit means (gap 2): 0 with no ranking factor is "not ranked", not a 0/100 fit. */
+  fit_note: string | null;
   next_action: string | null;
   contacts: number | null;
   signals: number | null;
+  /** How the signals were matched (gap 3/6): the lead's own signal_id, the domain, or the company name. */
+  signals_matched_by: string[];
+  /** Where a size came from when accounts.employee_count is empty (gap 4). */
+  employee_count_basis: string | null;
 }
 
 export interface WorkspaceFacts {
@@ -151,6 +164,47 @@ export function calendarDaysBetween(iso: string | null | undefined, now: Date): 
   return Math.max(0, Math.round((b - a) / DAY));
 }
 const s = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+const json = (v: unknown): unknown => { if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return v; } };
+
+/**
+ * Signals about one account (gaps 3 and 6). A hand-off lead's own `signal_id` is the strongest link;
+ * then the domain inside the subject key; then the company named by the event, compared by its
+ * canonical name (legal suffixes and casing ignored) — so an account with no domain still finds the
+ * events about it. Never a substring of a different name.
+ */
+function signalsFor(rows: Row[] | null, a: { domain: string | null; name: string | null; signalId: string | null }): { signals: number | null; signals_matched_by: string[] } {
+  if (!rows) return { signals: null, signals_matched_by: [] };
+  const key = a.name ? companyNameKey(a.name) : null;
+  const by = new Set<string>();
+  const hits = rows.filter((g) => {
+    if (a.signalId && String(g.id) === a.signalId) { by.add("the lead's signal_id"); return true; }
+    if (a.domain && String(g.subject_key ?? "").toLowerCase().includes(a.domain)) { by.add("domain"); return true; }
+    const company = s((((json(g.normalized_value) as Row | null)?.lisa as Row | undefined)?.company as Row | undefined)?.name);
+    if (key && company && companyNameKey(company) === key) { by.add("company name"); return true; }
+    return false;
+  });
+  return { signals: hits.length, signals_matched_by: [...by] };
+}
+/** Gap 2: the discovery rank is not a fit assessment; 0 with no factor means nothing was ranked. */
+function fitNote(lead: Row): string | null {
+  if (typeof lead.fit_score !== "number") return null;
+  const factors = json(lead.rank_factors);
+  // Each factor is listed even when it gave nothing ("unknown: …, not a negative").
+  const none = Array.isArray(factors) ? factors.every((f) => !(Number((f as Row)?.points) > 0)) : factors == null;
+  return lead.fit_score === 0 && none ? "discovery rank 0: no ranking factor fired (its inputs were unknown, which is not a negative; not a fit assessment)" : `discovery rank ${lead.fit_score}`;
+}
+/** Gap 4: the account's size, else ATLAS's verified company-size fact, else the run's size check. */
+function sizeFor(a: Row, lead: Row | null): { employee_count: string | null; employee_count_basis: string | null } {
+  if (a.employee_count != null && String(a.employee_count).trim()) return { employee_count: String(a.employee_count), employee_count_basis: null };
+  const f = json(lead?.verified_size) as Row | null;
+  if (f && f.value != null && (f.status === "verified" || f.status === "provider_reported")) {
+    return { employee_count: typeof f.value === "object" ? JSON.stringify(f.value) : String(f.value), employee_count_basis: f.status === "verified" ? "verified on the company record by ATLAS" : "provider-reported" };
+  }
+  const checks = json(lead?.qualification_checks);
+  const c = Array.isArray(checks) ? (checks as Row[]).find((x) => x?.dimension === "company_size" && x.result === "pass") : null;
+  if (c && s(c.reason)) return { employee_count: s(c.reason), employee_count_basis: `from the run's size check${c.actor === "apify_linkedin_company_details" ? " on the company record" : " (provider-reported)"}` };
+  return { employee_count: null, employee_count_basis: null };
+}
 export const HIRING_RE = /\bhir(?:e|es|ing)\b|_hiring\b|\bjob (?:post|opening)|\bopen roles?\b|\brecruit/i;
 const norm = (x: string | null | undefined) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -295,11 +349,12 @@ export function renderWorkspaceFacts(totals: WorkspaceTotals, named: readonly Na
       const bits = [
         `indexed in accounts${a.indexed_on ? ` on ${a.indexed_on.slice(0, 10)}` : ""}`,
         a.stage ? `stage ${a.stage}` : null, a.industry ? `industry ${a.industry}` : null,
-        a.location ? `location ${a.location}` : null, a.employee_count ? `employees ${a.employee_count}` : null,
-        a.is_lead ? `lead candidate (status ${a.lead_status ?? "unknown"}${a.fit_score == null ? ", no fit score" : `, fit ${a.fit_score}`}${a.next_action ? `, next action: ${a.next_action}` : ""})`
+        a.location ? `location ${a.location}` : null, a.employee_count ? `employees ${a.employee_count}${a.employee_count_basis ? ` (${a.employee_count_basis})` : ""}` : null,
+        a.is_lead ? `lead candidate (status ${a.lead_status ?? "unknown"}${a.lead_status === "qualified" ? " = ATLAS's company verdict on the mandatory rules (eligibility), NOT a sales qualification" : ""}` +
+            `${a.eligibility ? `; eligibility ${a.eligibility}` : ""}${a.fit_score == null ? ", no fit score" : `, ${a.fit_note ?? `fit ${a.fit_score}`}`}${a.next_action ? `, next action: ${a.next_action}` : ""})`
           : "NOT a lead candidate",
         a.contacts == null ? "saved contacts: could not be read" : `saved contacts: ${a.contacts}`,
-        a.signals == null ? "stored signals about it: could not be read" : `stored signals about it: ${a.signals}`,
+        a.signals == null ? "stored signals about it: could not be read" : `stored signals about it: ${a.signals}${a.signals && a.signals_matched_by.length ? ` (matched by ${a.signals_matched_by.join(", ")})` : ""}`,
       ].filter(Boolean);
       return `  - ${a.name}${a.domain ? ` (${a.domain})` : ""}: ${bits.join("; ")}.`;
     });
@@ -329,7 +384,10 @@ export async function loadWorkspaceFacts(db: FactsDb, i: { workspaceId: string; 
   const ws = i.workspaceId;
   const [accounts, leads, contacts, rawSignals, monitoring] = await Promise.all([
     readAll(db, "accounts", "id, workspace_id, name, domain, stage, industry, location, employee_count, created_at", ws),
-    readAll(db, "lead_candidates", "id, workspace_id, account_id, contact_id, status, fit_score, next_action", ws),
+    readAll(db, "lead_candidates", "id, workspace_id, account_id, contact_id, status, fit_score, next_action, signal_id, " +
+      // Named JSON paths only (never the whole raw): eligibility word, rank factors, stored size evidence.
+      "eligibility:raw->agentory_pipeline->statuses->>qualification, rank_factors:raw->agentory_pipeline->rank->factors, " +
+      "verified_size:raw->agentory_pipeline->company_verification->facts->company_size, qualification_checks:raw->agentory_pipeline->qualification->checks", ws),
     readAll(db, "contacts", "id, workspace_id, account_id", ws),
     readAll(db, "signal_events", "id, workspace_id, signal_type, subject_type, dedupe_key, observed_at, occurred_at, subject_key, source_url, provider, verification_status, lifecycle_status, normalized_value", ws),
     readAll(db, "monitoring_subjects", "id, workspace_id, enabled", ws),
@@ -347,15 +405,15 @@ export async function loadWorkspaceFacts(db: FactsDb, i: { workspaceId: string; 
       named.push({
         name: s(a.name) ?? domain ?? "unnamed account", domain,
         stage: s(a.stage), industry: s(a.industry), location: s(a.location),
-        employee_count: a.employee_count == null ? null : String(a.employee_count),
         indexed_on: s(a.created_at),
         is_lead: !!lead, lead_status: lead ? s(lead.status) : null,
+        eligibility: lead ? s(lead.eligibility) : null,
         fit_score: lead && typeof lead.fit_score === "number" ? lead.fit_score : null,
+        fit_note: lead ? fitNote(lead) : null,
         next_action: lead ? s(lead.next_action) : null,
         contacts: contacts.ok ? contacts.rows.filter((c) => c.account_id === a.id).length : null,
-        signals: signals.ok
-          ? (domain ? signals.rows.filter((g) => String(g.subject_key ?? "").toLowerCase().includes(domain)).length : 0)
-          : null,
+        ...signalsFor(signals.ok ? signals.rows : null, { domain, name: s(a.name), signalId: lead ? s(lead.signal_id) : null }),
+        ...sizeFor(a, lead),
       });
     }
   }

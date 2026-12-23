@@ -27,6 +27,7 @@ import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveCo
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
 import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
 import { buildRecommendations, type RecommendationCard } from "./orionRecommendations.ts";
+import { orionAssessmentFor, type OrionAssessmentView } from "./orionAssessmentReadModel.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
 export const ORION_EVIDENCE_MAX_ITEMS = 8;
@@ -403,8 +404,18 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
     const lead_table = buildLeadTable(got.items, selected);
     // The cards read the SAME membership-checked retrieval: the Brain's goals and exclusions of
     // this workspace, its leads and signals. Nothing else is read.
+    // D2 per lead, from what each lead stores (Account 2's bridge + assessment + score; no model, $0).
+    const profile = (got.brain?.effective_profile ?? got.brain?.profile ?? null) as Record<string, unknown> | null;
+    const personas = Array.isArray(profile?.buyer_personas) ? (profile!.buyer_personas as unknown[]).map(String).filter(Boolean) : [];
+    const assessments = new Map<string, OrionAssessmentView>();
+    for (const e of got.items) {
+      if (e.source_type !== "lead" || !e.d2) continue;
+      const sig = e.atlas?.signal_id ? got.items.find((x) => x.source_type === "lisa_signal" && x.provenance.record_id === e.atlas!.signal_id) ?? null : null;
+      try { assessments.set(e.provenance.record_id, orionAssessmentFor({ lead: e, d2: e.d2, signal: sig, profile, buyerPersonas: personas, now })); }
+      catch { /* a malformed stored row is shown without an assessment, never guessed */ }
+    }
     const recommendations = buildRecommendations({
-      table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now,
+      table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, assessments,
       excluded: got.brain ? (c) => { const hit = matchExclusion(got.brain!.exclusions, c); return hit ? { label: hit } : null; } : undefined,
     });
     return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table, recommendations };

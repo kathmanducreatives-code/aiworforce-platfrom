@@ -51,7 +51,7 @@ Deno.test("cards: ranked-list order, a rejected company is never recommendable, 
   assertEquals(cards.map((c) => [c.name, c.recommendable]), [
     ["Riverbend Plastics", true], ["Cobalt Machining", true], ["Prairie Metalworks", true], ["Old Fab Co", false], ["Megacorp Industries", false]]);
   assertEquals(cards.find((c) => c.name === "Megacorp Industries")!.not_recommended_because, "rejected by ATLAS verification");
-  assertEquals(cards.find((c) => c.name === "Megacorp Industries")!.next_action, { department: null, action: "none: not a recommendation", requires_approval: false, paid: false });
+  assertEquals(cards.find((c) => c.name === "Megacorp Industries")!.next_action, { department: null, action: "none: not a recommendation", requires_approval: false, paid: false, estimated_usd: null, cost_note: null });
   assertStringIncludes(cards.find((c) => c.name === "Old Fab Co")!.not_recommended_because!, "not (yet)");
 });
 
@@ -86,8 +86,12 @@ Deno.test("next step: department, approval and spend follow the facts; nothing c
   const by = (n: string) => cards.find((c) => c.name === n)!.next_action;
   assertEquals([by("Prairie Metalworks").department, by("Prairie Metalworks").requires_approval, by("Prairie Metalworks").paid], ["ATLAS", true, true]);
   assertStringIncludes(by("Prairie Metalworks").action, "LYRA drafts an approach for your review; nothing is sent");
-  assertEquals([by("Riverbend Plastics").department, by("Riverbend Plastics").paid], ["LISA", false]);
-  assertEquals([by("Cobalt Machining").department, by("Cobalt Machining").paid], ["LISA", false]);
+  // A LISA scan spends Firecrawl credit and model budget: paid, approval-gated, priced at approval.
+  assertEquals([by("Riverbend Plastics").department, by("Riverbend Plastics").paid, by("Riverbend Plastics").estimated_usd], ["LISA", true, null]);
+  assertEquals([by("Cobalt Machining").department, by("Cobalt Machining").paid], ["LISA", true]);
+  assertStringIncludes(by("Cobalt Machining").cost_note!, "Firecrawl");
+  assertEquals(by("Prairie Metalworks").estimated_usd, 0.1);
+  assertStringIncludes(by("Prairie Metalworks").cost_note!, "hard cap");
   for (const c of cards) assertFalse(/\b(send|email|call)\b/i.test(c.next_action.action.replace("nothing is sent", "")), c.next_action.action);
 });
 

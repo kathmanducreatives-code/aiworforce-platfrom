@@ -1,0 +1,188 @@
+// ORION ASSESSMENT READ MODEL: D2 for a stored lead, read-only, $0, no model.
+//
+// D2 (commercial/*, Account 2) answers eligibility, preferred alignment, buying trigger, buyer fit
+// and product fit separately, and opportunityScore ranks them. Until now ORION never read it: its
+// cards and named-company facts showed the lead's `status` ("qualified"), the discovery rank
+// (`fit_score`, 0 for a hand-off) and "product fit: not assessed". This module runs Account 2's OWN
+// chain on what a lead already stores — no second scoring, no new verdict:
+//
+//   stored checks   ATLAS's verification record (`company_verification.checks`) when it is current,
+//                   else the discovery run's (`qualification.checks`). Both are the run's HARD checks;
+//                   their strength is resolved by criteriaStrength against the Company Brain, with the
+//                   origin read from the criterion id (`brain:` = a Brain rule, else the request).
+//   preferred       Brain target industries → alignment, through the existing taxonomy
+//                   (companyIcpFilter `industryFamilies`): same family = aligned, a different family
+//                   = deviation, no family = unknown. Provider-reported basis: it never rejects.
+//   trigger         the LISA signal the lead names (hand-off), as retrieved for this workspace.
+//   buyer fit       only stored people; ORION's retrieval holds none, so "none found" (never invented).
+//   product fit     only a current shared commercial assessment (M-1, model-made, approval-gated). None
+//                   exists here, so "not assessed" WITH the reason, never a guess.
+//
+// Synthetic rows (reserved domains, fixture signals) carry `synthetic: true` into every line.
+
+import type { EvidenceItem } from "./evidence/model.ts";
+import { assessCompany, type CompanyAssessmentD2, type CriterionCheckIn, type EvidenceRef } from "./commercial/companyAssessment.ts";
+import { resolveStrengths, type CriterionInput, type StrengthCriterion } from "./commercial/criteriaStrength.ts";
+import { assessmentInputFromDiscovery, type HandoffSignal, type SavedDiscoveryRow } from "./commercial/discoveryBridge.ts";
+import { opportunityScore, type OpportunityScore } from "./commercial/opportunityScore.ts";
+import { industryFamilies } from "./companyIcpFilter.ts";
+
+export const ORION_ASSESSMENT_READ_MODEL_VERSION = "orion-assessment-read-1" as const;
+
+/** What ORION's lead retrieval carries for D2 (evidence/retrieve.ts `d2`), read as stored. */
+export interface StoredLeadD2 {
+  account_id: string | null;
+  linkedin_url: string | null;
+  industry: string | null;
+  employee_count: string | null;
+  /** `raw.agentory_pipeline.statuses.qualification`: the run's eligibility word (eligible / pending / ineligible). */
+  eligibility: string | null;
+  qualification_checks: unknown;
+  verification_checks: unknown;
+  verification_facts: unknown;
+}
+
+export type IdentityStatus = "record_verified" | "domain_unverified" | "name_only";
+export interface OrionAssessmentView {
+  version: typeof ORION_ASSESSMENT_READ_MODEL_VERSION;
+  synthetic: boolean;
+  identity: { status: IdentityStatus; text: string };
+  eligibility: { status: CompanyAssessmentD2["eligibility"]["status"]; basis: CompanyAssessmentD2["eligibility"]["basis"]; text: string; checks_from: "atlas_verification" | "discovery_run" | "none" };
+  alignment: CompanyAssessmentD2["alignment"]["summary"];
+  opportunity: Pick<OpportunityScore, "score" | "tier" | "explanation" | "capped"> & { valid: boolean };
+  product_fit: { status: "assessed" | "not_assessed"; text: string };
+  buyer_fit: { status: CompanyAssessmentD2["buyer_fit"]["status"]; text: string };
+  size: { value: string | null; status: "verified" | "provider_reported" | "unknown"; text: string };
+  actionable: boolean;
+  warnings: string[];
+}
+
+type Raw = Record<string, unknown>;
+const obj = (v: unknown): Raw => (v && typeof v === "object" && !Array.isArray(v) ? v as Raw : {});
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : typeof v === "string" ? (() => { try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; } })() : []);
+const parsed = (v: unknown): Raw => (typeof v === "string" ? (() => { try { return obj(JSON.parse(v)); } catch { return {}; } })() : obj(v));
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+const DIMENSION_LABEL: Record<string, string> = {
+  known_companies: "company identity", company_size: "company size", geography: "geography", headquarters: "headquarters",
+  presence: "presence", industry: "industry", business_model: "business model", excluded_company_types: "excluded company type",
+};
+/** A stored HARD check as a D2 criterion: origin from its id, never guessed from its wording. */
+function criterionOf(c: Raw): CriterionInput {
+  const id = String(c.criterion_id ?? "");
+  const dim = String(c.dimension ?? "unknown");
+  return {
+    id, kind: "hard", dimension: dim === "excluded_company_types" ? "exclusion" : dim,
+    label: `${DIMENSION_LABEL[dim] ?? dim.replace(/_/g, " ")}${str(c.reason) ? ` (${String(c.reason).slice(0, 80)})` : ""}`,
+    source: id.startsWith("brain:") ? "company_brain_policy" : "user_explicit",
+  };
+}
+
+/** Brain target industries, as preferred criteria (they never reject). */
+function brainIndustries(profile: Raw | null): string[] {
+  const tc = obj(profile?.target_customer);
+  return arr(tc.industries).map((x) => String(x ?? "").trim()).filter(Boolean);
+}
+/** The taxonomy relation between a company's industry and a Brain target industry. */
+export function industryRelation(company: string | null, target: string): { result: "pass" | "fail" | "unknown"; reason: string } {
+  if (!company) return { result: "unknown", reason: "no industry on file" };
+  const c = industryFamilies(company), t = industryFamilies(target);
+  if (company.toLowerCase().includes(target.toLowerCase()) || target.toLowerCase().includes(company.toLowerCase())) {
+    return { result: "pass", reason: `"${company}" is "${target}"` };
+  }
+  if (!c.length || !t.length) return { result: "unknown", reason: `"${company}" vs "${target}": the taxonomy names no family for ${!c.length ? "the company's label" : "the target"}` };
+  const shared = c.filter((f) => t.includes(f));
+  return shared.length
+    ? { result: "pass", reason: `"${company}" is in the ${shared[0]} family, like "${target}"` }
+    : { result: "fail", reason: `"${company}" (${c.join(", ")}) is outside "${target}" (${t.join(", ")})` };
+}
+
+function signalOf(e: EvidenceItem): HandoffSignal {
+  // Only a source-stated date is an event date (retrieval sets published_at only then).
+  // The retrieved class is all ORION holds: verified stays verified, one source stays single_source, else unverified.
+  const level = e.verification === "verified" ? "verified" : e.verification === "single_source" ? "single_source" : "unverified";
+  return {
+    id: e.provenance.record_id, workspace_id: e.workspace_id, signal_type: "signal", source_url: e.source_url,
+    occurred_at: e.published_at, occurred_at_basis: e.published_at ? "source_reported" : "unknown", is_fixture: e.synthetic === true,
+    normalized_value: { lisa: { verification: { level }, title: e.content.slice(0, 160) } },
+  };
+}
+
+function sizeOf(d: StoredLeadD2, checks: Raw[]): OrionAssessmentView["size"] {
+  const f = obj(parsed(d.verification_facts).company_size);
+  const v = f.value;
+  const fs = str(f.status);
+  if (v != null && v !== "" && (fs === "verified" || fs === "provider_reported")) {
+    const value = typeof v === "object" ? JSON.stringify(v) : String(v);
+    return { value, status: fs, text: `${value} employees (${fs === "verified" ? "verified on the company record" : "provider-reported"})` };
+  }
+  if (d.employee_count) return { value: d.employee_count, status: "provider_reported", text: `${d.employee_count} employees (account record, provider-reported)` };
+  const sc = checks.find((c) => c.dimension === "company_size" && c.result !== "unknown");
+  if (sc) {
+    const proven = sc.actor === "apify_linkedin_company_details";
+    return { value: str(sc.reason), status: proven ? "verified" : "provider_reported", text: `size check ${sc.result}: ${str(sc.reason) ?? "no detail"} (${proven ? "company record" : "provider-reported"})` };
+  }
+  return { value: null, status: "unknown", text: "company size unknown" };
+}
+
+/** D2 for one stored lead, through Account 2's own bridge, assessment and score. */
+export function orionAssessmentFor(i: {
+  lead: EvidenceItem; d2: StoredLeadD2; signal: EvidenceItem | null; profile: Raw | null; buyerPersonas: readonly string[]; now: Date;
+}): OrionAssessmentView {
+  const vChecks = arr(i.d2.verification_checks).map(obj).filter((c) => c.criterion_id);
+  const qChecks = arr(i.d2.qualification_checks).map(obj).filter((c) => c.criterion_id);
+  const useVerification = vChecks.length > 0 && i.lead.atlas?.verdict != null && !i.lead.atlas.stale;
+  const checks = useVerification ? vChecks : qChecks;
+  const checks_from = useVerification ? "atlas_verification" as const : qChecks.length ? "discovery_run" as const : "none" as const;
+
+  const row: SavedDiscoveryRow = {
+    account: { workspace_id: i.lead.workspace_id, name: i.lead.subject.name ?? i.lead.subject.domain ?? "unnamed", domain: i.lead.subject.domain, linkedin_url: i.d2.linkedin_url, raw: {} },
+    lead_candidate: { workspace_id: i.lead.workspace_id, signal_id: i.lead.atlas?.signal_id ?? null, status: /^Lead (\S+)/.exec(i.lead.content)?.[1] ?? "unknown",
+      raw: { agentory_pipeline: { qualification: { checks } } } },
+  };
+  const hard = checks.map(criterionOf);
+  // The Brain's target industries are ALTERNATIVES: one preference, aligned when any of them matches.
+  const industries = brainIndustries(i.profile);
+  const preferred: CriterionInput[] = industries.length
+    ? [{ id: "brain_pref:industry", kind: "target", dimension: "industry", label: `Industry preference: ${industries.join(" / ")}`, source: "company_brain_preference" }] : [];
+  const criteria: StrengthCriterion[] = resolveStrengths([...hard, ...preferred], i.profile);
+  const signal = i.signal && i.signal.workspace_id === i.lead.workspace_id ? signalOf(i.signal) : null;
+  // The bridge refuses a signal that is not the one the lead names; a same-company signal is not the hand-off.
+  const handoff = signal && (!row.lead_candidate.signal_id || row.lead_candidate.signal_id === signal.id) ? signal : null;
+  const b = assessmentInputFromDiscovery({ row, signal: handoff, account_id: i.d2.account_id ?? i.lead.provenance.record_id, criteria, buyer_personas: i.buyerPersonas });
+
+  // Preferred industry alignment: one provider-reported check each, citing the account record.
+  const industryEvidence: EvidenceRef = { id: `account:${i.d2.account_id ?? i.lead.provenance.record_id}:industry`, kind: "provider_record", url: null, observed_at: i.lead.retrieved_at, excerpt: i.d2.industry };
+  const prefChecks: CriterionCheckIn[] = i.d2.industry && preferred.length ? [(() => {
+    const rs = industries.map((t) => industryRelation(i.d2.industry, t));
+    const hit = rs.find((r) => r.result === "pass");
+    const result = hit ? "pass" as const : rs.every((r) => r.result === "fail") ? "fail" as const : "unknown" as const;
+    return { criterion_id: preferred[0].id, result, basis: "provider_reported" as const, reason: hit?.reason ?? rs.map((r) => r.reason).join("; "), evidence_ids: [industryEvidence.id] };
+  })()] : [];
+  const input = { ...b.input, checks: [...b.input.checks, ...prefChecks], evidence: i.d2.industry ? [...b.input.evidence, industryEvidence] : b.input.evidence };
+  const a = assessCompany(input);
+  const synthetic = b.synthetic || i.lead.synthetic === true || (i.signal?.synthetic === true);
+  const op = opportunityScore(a, { now: i.now, synthetic });
+
+  const proven = checks.some((c) => c.dimension === "known_companies" && c.result === "pass" && c.actor === "apify_linkedin_company_details");
+  const identity: OrionAssessmentView["identity"] = proven
+    ? { status: "record_verified", text: `identity verified on the company record${i.lead.subject.domain ? ` (${i.lead.subject.domain})` : ""}` }
+    : i.lead.subject.domain ? { status: "domain_unverified", text: `domain ${i.lead.subject.domain} on file; identity not verified on a company record` }
+    : { status: "name_only", text: "name only: no domain or verified record, so signals are matched by name" };
+  const el = a.eligibility;
+  const elText = checks_from === "none" ? "no stored checks: eligibility unknown"
+    : el.status === "eligible" ? `eligible: meets every mandatory rule on ${el.basis === "proven" ? "proven" : "provider-reported"} evidence (${checks_from === "atlas_verification" ? "ATLAS verification" : "discovery run"}) — eligibility, not a sales qualification`
+    : el.status === "pending" ? `pending: ${el.pending_on.map((p) => p.label).join("; ")}`
+    : `ineligible: ${el.excluded_by ? `excluded by ${el.excluded_by.label}` : el.failed.map((f) => `${f.label} — ${f.reason}`).join("; ")}`;
+  return {
+    version: ORION_ASSESSMENT_READ_MODEL_VERSION, synthetic, identity,
+    eligibility: { status: checks_from === "none" ? "pending" : el.status, basis: el.basis, text: elText, checks_from },
+    alignment: a.alignment.summary,
+    opportunity: { score: op.score, tier: op.tier, explanation: op.explanation, capped: op.capped, valid: op.score !== null && checks_from !== "none" },
+    product_fit: { status: a.product_fit.status, text: a.product_fit.status === "assessed" ? `assessed: ${a.product_fit.summary}` : `not assessed — ${a.product_fit.reason}` },
+    buyer_fit: { status: a.buyer_fit.status, text: a.buyer_fit.status === "none_found" ? `no decision-maker on file${i.buyerPersonas.length ? ` (personas: ${i.buyerPersonas.join(", ")})` : " and no buyer persona in the Company Brain"}` : `${a.buyer_fit.people.length} matching ${a.buyer_fit.status === "verified" ? "verified" : "provider-reported"} decision-maker(s)` },
+    size: sizeOf(i.d2, checks),
+    actionable: a.actionable,
+    warnings: [...el.warnings, ...b.notes],
+  };
+}

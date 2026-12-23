@@ -192,18 +192,23 @@ Deno.test("H2 · ORION's workspace facts read the saved D1 rows: the account and
   assertEquals([n.domain, n.is_lead, n.industry], ["americanmaid-plastics.example", true, "Plastics Manufacturing"]);
 });
 
-Deno.test("H3 · KNOWN GAPS ORION would show for the hand-off lead today (pinned so a fix flips them): status 'qualified', fit_score 0, signals 0, employee_count empty", async () => {
+Deno.test("H3 · the four gaps pinned here before are FIXED in ORION's read model (Account 1, 2026-12-23): eligibility wording, discovery rank, signals by name, size from the stored check", async () => {
   const { row } = await discover([AMERICANMAID.exact]);
   const f = await loadWorkspaceFacts(factsDb(row!) as never, { workspaceId: WS, message: "What do we know about AmericanMaid Plastics?", now: NOW() });
   const n = f.named.find((x) => x.name === "AmericanMaid Plastics")!;
-  // 1. The lead row says "qualified" although D1/D2 call the company "eligible" (Account 1: wording fix after D1).
+  const text = f.facts.map((x) => x.text).join("\n");
+  // 1. The stored status is still "qualified" (lead-pipeline writes it), but ORION says what it means.
   assertEquals(n.lead_status, "qualified");
-  // 2. fit_score 0 for an eligible company: the pipeline rank has no factor that fires for a hand-off.
+  assertStringIncludes(text, "NOT a sales qualification");
+  // 2. fit_score 0 with no ranking factor is "not ranked", never a 0/100 fit.
   assertEquals(n.fit_score, 0);
-  // 3. ORION counts signals by subject_key ⊇ domain; the LISA signal's key is a name slug, so 0 — the lead's signal_id is not read.
-  assertEquals(n.signals, 0);
-  // 4. The proven 51–200 band is not written to accounts.employee_count.
-  assertEquals(n.employee_count, null);
+  assertStringIncludes(n.fit_note ?? "", "no ranking factor fired");
+  // 3. The LISA signal is found through the lead's own signal_id (its key is a name slug, so the domain never matched).
+  assertEquals(n.signals, 1);
+  assertEquals(n.signals_matched_by, ["the lead's signal_id"]);
+  // 4. accounts.employee_count is still empty (the write side is lead-pipeline's), but the stored size check is shown.
+  assert(n.employee_count, "size from the stored check");
+  assertStringIncludes(n.employee_count_basis ?? "", "size check");
 });
 
 Deno.test("H4 · the Company Brain is the source of the rules (size, industries, US) and of the user's decisions — not a store of prospect facts", async () => {
@@ -247,7 +252,12 @@ function factsDb(row: SavedDiscoveryRow) {
     accounts: [{ id: "acct-syn-1", workspace_id: WS, name: row.account.name, domain: row.account.domain, stage: null,
       industry: (row.account as unknown as { industry?: string }).industry ?? null, location: null, employee_count: (row.account as unknown as { employee_count?: string | null }).employee_count ?? null, created_at: "2026-12-23T12:00:00Z" }],
     lead_candidates: [{ id: "lead-syn-1", workspace_id: WS, account_id: "acct-syn-1", contact_id: null, status: row.lead_candidate.status,
-      fit_score: (row.lead_candidate as unknown as { fit_score?: number }).fit_score ?? null, next_action: null }],
+      fit_score: (row.lead_candidate as unknown as { fit_score?: number }).fit_score ?? null, next_action: null,
+      // The named JSON paths ORION's select reads (orionWorkspaceFacts), from the saved row.
+      signal_id: row.lead_candidate.signal_id ?? null,
+      eligibility: ((row.lead_candidate.raw?.agentory_pipeline as Record<string, unknown> | undefined)?.statuses as Record<string, unknown> | undefined)?.qualification ?? null,
+      rank_factors: ((row.lead_candidate.raw?.agentory_pipeline as Record<string, unknown> | undefined)?.rank as Record<string, unknown> | undefined)?.factors ?? null,
+      qualification_checks: ((row.lead_candidate.raw?.agentory_pipeline as Record<string, unknown> | undefined)?.qualification as Record<string, unknown> | undefined)?.checks ?? null }],
     contacts: [], monitoring_subjects: [],
     signal_events: [{ ...americanMaidRow() }],
   };

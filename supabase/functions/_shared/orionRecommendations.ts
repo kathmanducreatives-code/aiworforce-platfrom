@@ -25,8 +25,11 @@
 import type { EvidenceItem } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
 import { recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+import type { OrionAssessmentView } from "./orionAssessmentReadModel.ts";
+import { COMPANY_RECORD_ACTOR } from "./leadPipeline/canonical.ts";
+import { DM_HARD_CAPS } from "./commercial/accountDecisionMakers.ts";
 
-export const ORION_RECOMMENDATIONS_VERSION = "orion-recommendations-v1" as const;
+export const ORION_RECOMMENDATIONS_VERSION = "orion-recommendations-v2" as const;
 
 const DAY = 86_400_000;
 export const TRIGGER_RECENT_DAYS = 30;
@@ -54,7 +57,14 @@ export interface WhyNow {
 }
 
 export type Department = "ATLAS" | "LISA" | "LYRA";
-export interface NextAction { department: Department | null; action: string; requires_approval: boolean; paid: boolean }
+export interface NextAction {
+  department: Department | null; action: string; requires_approval: boolean; paid: boolean;
+  /** Worst-case USD for the step where it is fixed by a stored price; null when it is priced at approval. */
+  estimated_usd: number | null;
+  cost_note: string | null;
+}
+/** Company record (ATLAS verification): one record at its worst case. Website reading, if needed, is priced at approval. */
+export const VERIFY_RECORD_USD = Math.round((COMPANY_RECORD_ACTOR.perStartUsd + COMPANY_RECORD_ACTOR.perItemUsd) * 1e6) / 1e6;
 
 export interface RecommendationCard {
   position: number;
@@ -66,6 +76,10 @@ export interface RecommendationCard {
   why_it_matters: { eligibility: string; goals: GoalLink[]; refs: number[] };
   why_now: WhyNow;
   next_action: NextAction;
+  /** D2 for this company, read from its stored lead (orionAssessmentReadModel.ts); null when none was built. */
+  assessment: OrionAssessmentView | null;
+  /** Synthetic test data anywhere in the card: never real market intelligence. */
+  synthetic: boolean;
 }
 
 export interface RecommendationInput {
@@ -77,6 +91,8 @@ export interface RecommendationInput {
   goals: readonly BrainGoal[];
   /** Company Brain exclusion matcher (brainMemoryModel `matchExclusion` bound to the workspace). */
   excluded?: (c: { name: string; domain: string | null; industry: string }) => { label: string } | null;
+  /** D2 read model per lead record id (orionAssessmentReadModel.ts). */
+  assessments?: ReadonlyMap<string, OrionAssessmentView>;
   now: Date;
 }
 
@@ -149,17 +165,25 @@ function triggerFor(r: LeadRow, i: RecommendationInput): WhyNow {
 }
 
 // ── next action ─────────────────────────────────────────────────────────────────────────────────
-function nextAction(r: LeadRow, recommendable: boolean, why: WhyNow): NextAction {
-  if (!recommendable) return { department: null, action: "none: not a recommendation", requires_approval: false, paid: false };
-  if (r.verification_stale) return { department: "ATLAS", action: `re-verify ${r.name}: its ATLAS verification is past its freshness window`, requires_approval: true, paid: true };
-  if (r.verdict !== "qualified") {
-    return { department: "ATLAS", action: `verify ${r.name} against your Company Brain's required rules before anyone approaches it`, requires_approval: true, paid: true };
+const VERIFY_COST = { estimated_usd: VERIFY_RECORD_USD, cost_note: `company record ≤ $${VERIFY_RECORD_USD.toFixed(5)} (worst case); website reading, if needed, is priced before approval` };
+const LISA_COST = { estimated_usd: null, cost_note: "a LISA scan spends Firecrawl credit and model budget; its caps are shown before approval" };
+function nextAction(r: LeadRow, recommendable: boolean, why: WhyNow, a: OrionAssessmentView | null): NextAction {
+  if (!recommendable) return { department: null, action: "none: not a recommendation", requires_approval: false, paid: false, estimated_usd: null, cost_note: null };
+  if (r.verification_stale) return { department: "ATLAS", action: `re-verify ${r.name}: its ATLAS verification is past its freshness window`, requires_approval: true, paid: true, ...VERIFY_COST };
+  // D2 speaks only where checks are stored; with none, ATLAS's stored verdict stands alone.
+  const d2Open = !!a && a.eligibility.checks_from !== "none" && a.eligibility.status !== "eligible";
+  // Eligibility already proven on stored evidence (ATLAS's own checks on the company record): no re-verify.
+  const d2Proven = !!a && a.eligibility.checks_from !== "none" && a.eligibility.status === "eligible" && a.eligibility.basis === "proven";
+  if ((r.verdict !== "qualified" && !d2Proven) || d2Open) {
+    const on = d2Open && a!.eligibility.status === "pending" ? ` (${a.eligibility.text.replace(/^pending: /, "open: ")})` : "";
+    return { department: "ATLAS", action: `verify ${r.name} against your Company Brain's required rules before anyone approaches it${on}`, requires_approval: true, paid: true, ...VERIFY_COST };
   }
-  if (why.status === "none") return { department: "LISA", action: `watch ${r.name} for a buying trigger (an event that makes now the right time)`, requires_approval: true, paid: false };
+  if (why.status === "none") return { department: "LISA", action: `research ${r.name} for a buying trigger (an event that makes now the right time)`, requires_approval: true, paid: true, ...LISA_COST };
   if (why.status === "old" || why.status === "undated") {
-    return { department: "LISA", action: `check ${r.name} for a newer, dated trigger: the stored one ${why.status === "old" ? "is not current" : "has no event date"}`, requires_approval: true, paid: false };
+    return { department: "LISA", action: `check ${r.name} for a newer, dated trigger: the stored one ${why.status === "old" ? "is not current" : "has no event date"}`, requires_approval: true, paid: true, ...LISA_COST };
   }
-  return { department: "ATLAS", action: `find the decision-maker at ${r.domain ?? r.name} whose role matches your buyer persona (then LYRA drafts an approach for your review; nothing is sent)`, requires_approval: true, paid: true };
+  return { department: "ATLAS", action: `find the decision-maker at ${r.domain ?? r.name} whose role matches your buyer persona (then LYRA drafts an approach for your review; nothing is sent)`,
+    requires_approval: true, paid: true, estimated_usd: DM_HARD_CAPS.maxUsd, cost_note: `≤ $${DM_HARD_CAPS.maxUsd.toFixed(2)} per company (hard cap), ≤ ${DM_HARD_CAPS.maxPeople} people; owner or admin approval` };
 }
 
 const ELIGIBILITY = (r: LeadRow) => {
@@ -171,23 +195,40 @@ const ELIGIBILITY = (r: LeadRow) => {
   return "not verified by ATLAS yet: eligibility is unknown";
 };
 
+/** The eligibility line: ATLAS's stored verdict; where there is none, what D2 proved from the run's own checks. */
+function eligibilityLine(r: LeadRow, a: OrionAssessmentView | null): string {
+  if (r.verdict === "not_verified" && a && a.eligibility.checks_from === "discovery_run") {
+    return a.eligibility.status === "eligible"
+      ? `ATLAS's discovery run found it meets every mandatory Company Brain rule on ${a.eligibility.basis === "proven" ? "the company record" : "provider-reported evidence"} (no separate verification record)`
+      : `ATLAS's discovery run: ${a.eligibility.text}`;
+  }
+  return ELIGIBILITY(r);
+}
+
 /** One card per company in the ranked-list table, in its order. */
 export function buildRecommendations(i: RecommendationInput): RecommendationCard[] {
   const offered = new Set(recommendableRows(i.table));
   return i.table.rows.map((r) => {
     const leadText = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).map((e) => e.content).join(" ");
     const why = triggerFor(r, i);
+    const a = r.lead_ids.map((id) => i.assessments?.get(id)).find((x): x is OrionAssessmentView => !!x) ?? null;
     const ex = i.excluded?.({ name: r.name, domain: r.domain, industry: `${leadText} ${why.summary ?? ""}` }) ?? null;
-    const recommendable = offered.has(r) && !ex;
+    // D2 never re-ranks (the table's order stands), but a company D2 proves NOT actionable is never offered.
+    const d2Blocked = !!a && a.eligibility.checks_from !== "none" && !a.actionable;
+    const recommendable = offered.has(r) && !ex && !d2Blocked;
     const because = recommendable ? null
       : ex ? `excluded by your Company Brain rule "${ex.label}"`
       : r.tier === 2 ? "rejected by ATLAS verification"
+      : d2Blocked ? `not actionable on its stored checks (${a!.eligibility.text})`
       : "another company is verified eligible; this one is not (yet)";
+    // triggerFor never uses a synthetic signal; a synthetic lead or assessment marks the card.
+    const synthetic = !!a?.synthetic || i.all.some((e) => e.synthetic && e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));
     return {
       position: r.position, name: r.name, domain: r.domain, recommendable, not_recommended_because: because,
-      why_it_matters: { eligibility: ELIGIBILITY(r), goals: goalLinks(i.goals, `${r.name} ${leadText} ${why.summary ?? ""}`), refs: r.refs },
+      why_it_matters: { eligibility: eligibilityLine(r, a), goals: goalLinks(i.goals, `${r.name} ${leadText} ${why.summary ?? ""}`), refs: r.refs },
       why_now: why,
-      next_action: nextAction(r, recommendable, why),
+      next_action: nextAction(r, recommendable, why, a),
+      assessment: a, synthetic,
     };
   });
 }
@@ -211,7 +252,19 @@ export function whyItMattersText(c: RecommendationCard): string {
 }
 export function nextActionText(a: NextAction): string {
   if (!a.department) return a.action;
-  return `${a.department}: ${a.action} — ${a.requires_approval ? "needs your approval" : "no approval needed"}${a.paid ? "; spends provider credit" : "; no provider spend"}`;
+  return `${a.department}: ${a.action} — ${a.requires_approval ? "needs your approval" : "no approval needed"}${a.paid ? `; spends provider credit${a.cost_note ? ` (${a.cost_note})` : ""}` : "; no provider spend"}`;
+}
+/** The D2 lines: eligibility, opportunity, product fit, buyer, size, identity — kept apart. */
+export function assessmentText(a: OrionAssessmentView | null): string {
+  if (!a) return "Assessment: no stored checks to assess (product fit not assessed)";
+  return [
+    `${a.synthetic ? "[SYNTHETIC TEST DATA] " : ""}Eligibility (D2): ${a.eligibility.text}`,
+    `Opportunity: ${a.opportunity.valid && a.opportunity.score != null ? `${a.opportunity.score}/100, ${a.opportunity.tier.replace(/_/g, " ")}${a.opportunity.capped ? ` (capped at ${a.opportunity.capped.at}: ${a.opportunity.capped.reason})` : ""}` : "no valid score"}`,
+    `Product fit: ${a.product_fit.text}`,
+    `Buyer: ${a.buyer_fit.text}`,
+    `Size: ${a.size.text}`,
+    `Identity: ${a.identity.text}`,
+  ].join("; ");
 }
 
 /** What ORION is given: the three parts for every company it may recommend, and the rules. */
@@ -222,6 +275,7 @@ export function recommendationFact(cards: readonly RecommendationCard[], opts: {
     `${c.position}. ${c.name}`,
     `   Why it matters: ${whyItMattersText(c)}`,
     `   Why now: ${whyNowText(c.why_now)}`,
+    `   ${assessmentText(c.assessment)}`,
     `   Next step: ${nextActionText(c.next_action)}`,
   ].join("\n"));
   const withheld = cards.filter((c) => !c.recommendable && c.not_recommended_because?.startsWith("excluded"));
@@ -234,6 +288,8 @@ export function recommendationFact(cards: readonly RecommendationCard[], opts: {
     "- A goal link is a shared word, not proof: say \"relates to your goal …\", never that the company will meet it.",
     "- Why now: give the trigger's date and its basis. An older trigger is not current; with no trigger, say there is none — never invent urgency.",
     "- Next step: name the department and say when it needs the user's approval or spends credit. Nothing is contacted or sent: the furthest step is a draft for review.",
+    "- Keep eligibility, product fit, the opportunity score and decision-maker readiness apart. Eligibility is not a sales qualification; never call a company \"qualified\" or a strong fit. Product fit is only what its line says.",
+    "- A [SYNTHETIC TEST DATA] card is never real market intelligence: say so if you mention it.",
   ].join("\n"), "orion_recommendations.cards");
 }
 
@@ -242,6 +298,7 @@ const LABELS = { matters: /why (?:it|this|they) matters?/i, now: /why now/i, nex
 const URGENT = /\b(?:act now|reach out (?:now|today|immediately)|time[- ]sensitive|urgent(?:ly)?|immediately)\b/i;
 const SENDS = /\b(?:send|sent|email(?:ed)?|contact(?:ed)?|call(?:ed)?|message(?:d)?|reach(?:ed)? out to)\b[^.\n]{0,60}\b(?:them|him|her|the (?:ceo|founder|buyer|decision[- ]maker)|their)\b/i;
 const DRAFT = /\b(?:draft|review|approval|approve)\b/i;
+const NEGATED_QUALIFIED = /\b(?:not|never|isn't|aren't|no)\s+(?:yet\s+)?(?:a\s+)?(?:qualified|strong (?:commercial |product )?fit)\b/gi;
 
 /**
  * The reply against the cards: every recommendable company it presents gets all three parts, no
@@ -257,6 +314,10 @@ export function checkRecommendationAnswer(reply: string, cards: readonly Recomme
     if (n < named.length) v.push(`${named.length} recommended ${named.length === 1 ? "company needs" : "companies need"} a "${k === "matters" ? "Why it matters" : k === "now" ? "Why now" : "Next step"}" part each (found ${n})`);
   }
   if (URGENT.test(text) && !named.some((c) => c.why_now.status === "recent")) v.push("urgency is claimed but no recommended company has a recent trigger");
+  const positive = text.replace(NEGATED_QUALIFIED, " ");
+  if (/\b(?:is|are|as)\s+(?:a\s+)?(?:qualified|strong (?:commercial |product )?fit)\b/i.test(positive) || /\bqualified (?:lead|prospect|opportunit)/i.test(positive)) {
+    v.push("a company is called qualified or a strong fit: eligibility is not a sales qualification and product fit is only what the assessment says");
+  }
   for (const line of text.split(/\n/)) if (SENDS.test(line) && !DRAFT.test(line)) { v.push(`a step contacts someone ("${line.trim().slice(0, 80)}"): only a draft for review is allowed`); break; }
   return { checked: true, violations: v };
 }
@@ -272,6 +333,7 @@ export function renderRecommendations(cards: readonly RecommendationCard[], opts
       `${n + 1}. ${c.name}${c.domain ? ` (${c.domain})` : ""}`,
       `   - Why it matters: ${whyItMattersText(c)}`,
       `   - Why now: ${whyNowText(c.why_now)}`,
+      `   - ${assessmentText(c.assessment)}`,
       `   - Next step: ${nextActionText(c.next_action)}`,
     ].join("\n")),
   ].join("\n");

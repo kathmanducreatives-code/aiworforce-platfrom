@@ -399,7 +399,7 @@ Deno.test("e2e: a correct verification-first answer with why it matters, why now
   const rl = meta?.orion_ranked_list as Record<string, unknown>;
   assertEquals([rl.checked, rl.violations, rl.regenerated, rl.fallback], [true, [], false, false]);
   const rec = rl.recommendations as Record<string, unknown>;
-  assertEquals([rec.version, rec.cards, rec.checked, rec.violations, rec.appended], ["orion-recommendations-v1", 1, true, [], false]);
+  assertEquals([rec.version, rec.cards, rec.checked, rec.violations, rec.appended], ["orion-recommendations-v2", 1, true, [], false]);
 });
 
 Deno.test("e2e: an answer without why now / next step, twice, keeps ORION's correct order and appends the stored cards", async () => {

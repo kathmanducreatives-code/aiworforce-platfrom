@@ -107,6 +107,11 @@ function leadItem(r: Row, ws: string, now: Date): EvidenceItem {
     confidence: "medium",
     permissions: { scope: "workspace", workspace_id: ws },
     provenance: { table: "lead_candidates", record_id: String(r.id) },
+    d2: {
+      account_id: s(r.account_id), linkedin_url: s(acct.linkedin_url), industry: s(acct.industry),
+      employee_count: acct.employee_count == null ? null : String(acct.employee_count), eligibility: s(r.d2_eligibility),
+      qualification_checks: r.d2_qualification_checks ?? null, verification_checks: r.d2_verification_checks ?? null, verification_facts: r.d2_verification_facts ?? null,
+    },
     score: typeof r.fit_score === "number" ? r.fit_score : null,
     atlas: (() => {
       const verdict = s(r.atlas_verdict);
@@ -196,7 +201,11 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
   try {
     const { data, error } = await db.from("lead_candidates")
       // D1: the verification verdict and the LISA event behind a hand-off lead (never the whole raw).
-      .select("id, status, fit_score, reason, created_at, signal_id, plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, accounts(name, domain, linkedin_url)")
+      .select("id, account_id, status, fit_score, reason, created_at, signal_id, plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, " +
+        // D2 read model: the stored checks and facts, by named path (never the whole raw).
+        "d2_eligibility:raw->agentory_pipeline->statuses->>qualification, d2_qualification_checks:raw->agentory_pipeline->qualification->checks, " +
+        "d2_verification_checks:raw->agentory_pipeline->company_verification->checks, d2_verification_facts:raw->agentory_pipeline->company_verification->facts, " +
+        "accounts(name, domain, linkedin_url, industry, employee_count)")
       .eq("workspace_id", i.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (!error) {
       const rows = (data ?? []) as Row[];
