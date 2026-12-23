@@ -63,7 +63,7 @@ const REDACTIONS: [RegExp, string][] = [
 ];
 /** A provider message made safe to show and store: no credentials, emails, query strings or long ids. */
 export function safeProviderMessage(raw: unknown): string {
-  let t = String(raw ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  let t = Array.from(String(raw ?? ""), (ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch)).join("").replace(/\s+/g, " ").trim();
   for (const [re, to] of REDACTIONS) t = t.replace(re, to);
   return t.length > REASON_MAX ? `${t.slice(0, REASON_MAX - 1)}…` : t;
 }
