@@ -22,7 +22,9 @@ import { windowFromRequest } from "./lisa/window.ts";
 import { planQueries } from "./lisa/collectors.ts";
 import type { WatchSubject } from "./lisa/types.ts";
 import type { CompanyBrainContext } from "./companyBrainCompiler.ts";
-import { deterministicResearchPlan, researchContextFromBrain, triggerCategory, type ResearchPlanV1 } from "./lisa/researchPlan.ts";
+import { deterministicResearchPlan, goalScopeFor, researchContextFromBrain, triggerCategory, type ResearchPlanV1 } from "./lisa/researchPlan.ts";
+import type { GoalInput } from "./brainStrategy/goalModel.ts";
+import { placesIn } from "./brainStrategy/concepts.ts";
 import { mergeConstraints } from "./workforce/normalizeParts.ts";
 import { categoriesFrom, decideCategories, exclusionKind, facilityClassFor, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
@@ -242,6 +244,13 @@ export function buildMonitoringPlan(input: {
    * searches are planned from it (researchPlan.ts) and stored with the plan. Absent = legacy templates.
    */
   brain?: CompanyBrainContext | null;
+  /**
+   * The Brain's goals, as a research objective source (lisa-research-1 goal source). Passed only
+   * when AGENTORY_LISA_GOAL_RESEARCH is on; absent = the plan is drafted exactly as before.
+   */
+  goals?: readonly GoalInput[] | null;
+  /** The draft time (goal deadlines are read against it). */
+  now?: Date;
 }): { ok: true; plan: MonitoringPlanDraft } | { ok: false; refusal: PlanRefusal } {
   const part: RequestPart | undefined = input.request.parts.find((p) => p.objective === "monitor");
   if (!part) return { ok: false, refusal: "not_a_monitor_request" };
@@ -270,11 +279,21 @@ export function buildMonitoringPlan(input: {
   // ESTIMATED FROM WHAT CAN RUN (2026-12-16). The searches are counted with LISA's own query planner
   // (the one lisa-monitor runs), for this plan's target, categories, roles and cap — not a per-category
   // allowance. Source reads only when reading is configured and something is searched.
+  // GOAL SOURCE (market plans only): the plan's own words win per dimension; a goal narrows only
+  // inside the Brain's industries and geography and never names an excluded term.
+  const goalFor = (subject: WatchSubject) => input.brain && input.goals?.length && subject.kind === "market" ? goalScopeFor(input.goals, {
+    categories: subject.categories as never, declared: input.brain.buying_triggers.declared ?? [],
+    excluded_terms: [...(input.brain.disqualifiers.industries ?? []), ...(input.brain.disqualifiers.keywords ?? []), ...excludedAll],
+    brain: { industries: input.brain.icp.industries ?? [], geographies: input.brain.icp.locations ?? [] },
+    // A place named anywhere in the request counts as stated, even one the request reader did not map
+    // to a location ("US manufacturers in Texas"): the user's words are never replaced by a goal.
+    stated: { industries: said.industries.length > 0, geographies: said.locations.length > 0 || placesIn(input.message).length > 0 }, now: input.now ?? new Date(),
+  }) : null;
   const researchFor = (subject: WatchSubject): ResearchPlanV1 | null => input.brain ? deterministicResearchPlan(researchContextFromBrain(input.brain, {
     kind: subject.kind === "market" ? "market" : "company", categories: subject.categories,
     subject: subject.kind === "market" ? null : { name: subject.name, domain: subject.domain },
     industries: subject.scope?.industries, geographies: subject.scope?.geographies, company_size: subject.scope?.company_size ?? null,
-    roles: subject.roles, facility_types: subject.scope?.facility_types ?? null,
+    roles: subject.roles, facility_types: subject.scope?.facility_types ?? null, goal: goalFor(subject),
   }), searchCap) : null;
   const usageFor = (subject: WatchSubject) => {
     const searches = input.readiness.lisa ? Math.min(searchCap, planQueries(subject, {

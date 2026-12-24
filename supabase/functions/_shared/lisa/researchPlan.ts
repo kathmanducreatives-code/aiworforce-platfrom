@@ -27,6 +27,16 @@
 // time. A plan drafted before this version has no research block and runs the legacy templates,
 // unchanged — an approved plan never silently changes what it searches for.
 //
+// ── GOALS (unified with W5, 2026-12-25) ─────────────────────────────────────────────────────
+// The Company Brain's GOALS are one more objective source, read at DRAFT time only (behind
+// AGENTORY_LISA_GOAL_RESEARCH, off): the soonest goal that names a place or segment INSIDE the
+// Brain's own scope narrows the queries of the categories it links to (its own trigger words, else
+// the Brain's declared triggers, else every watched category) — "logistics company opening a new
+// warehouse Midwest". Precedence per dimension: the plan's own words > the goal (inside the Brain,
+// never wider, never an excluded term) > the Brain's ICP. It changes WORDS of the same objectives:
+// the drafted count is unchanged. A goal outside the Brain's scope is recorded (goal_scope.left_out),
+// never searched. W5's scan-time rewriting is retired: the run executes the stored queries exactly.
+//
 // PURE except `gptResearchGenerate` (the injected production generator).
 
 import type { CompanyBrainContext } from "../companyBrainCompiler.ts";
@@ -35,6 +45,9 @@ import { routeModel } from "../gptModelRouter.ts";
 import { categoriesFrom } from "../monitoringInstructions.ts";
 import { collectorFor, industryNoun, maxFor, MAX_QUERIES_PER_PLAN } from "./collectors.ts";
 import { LISA_CATEGORIES, type LisaCategory } from "./types.ts";
+import { daysLeft, parseGoals, type GoalInput } from "../brainStrategy/goalModel.ts";
+import { geoRelation, industryRelation } from "../brainStrategy/concepts.ts";
+import { placePhrase } from "../brainStrategy/placePhrases.ts";
 
 export const RESEARCH_PLAN_VERSION = "lisa-research-1";
 export const MAX_QUERY_CHARS = 160;
@@ -60,6 +73,25 @@ export interface ResearchContext {
   roles: string[];
   categories: LisaCategory[];
   facility_types: string[] | null;
+  /** The goal that narrows some objectives (draft time, flag-gated). Null = no goal source. */
+  goal: GoalScope | null;
+}
+
+/** What one Brain goal does to a plan: where it narrows the search, and what it could not. */
+export interface GoalScope {
+  goal_id: string;
+  text: string;
+  source: string;
+  /** True when the goal narrows at least one query; false = recorded only (everything left out). */
+  applied: boolean;
+  /** One of the Brain's OWN industries the goal names (its label), or null (keep the ICP subject). */
+  segment: string | null;
+  /** The goal's place as a search phrase ("Midwest", "Ohio"), or null (keep the ICP geography). */
+  place: string | null;
+  /** The watched categories whose queries it narrows. */
+  categories: LisaCategory[];
+  link: "goal_trigger" | "declared_trigger" | "all_watched";
+  left_out: Array<{ what: "place" | "industry"; value: string; reason: "plan_states_it" | "outside_brain_scope" | "excluded" }>;
 }
 
 export interface BasisRef { field: string; value: string }
@@ -71,6 +103,8 @@ export interface ResearchObjective {
   /** One sentence: what this finds and why it matters to THIS customer. */
   intent: string;
   basis: BasisRef[];
+  /** Set when a goal narrowed this objective: the words its queries must keep. */
+  scope?: { goal_id: string; segment: string | null; place: string | null };
 }
 export interface ResearchQuery { objective_id: string; category: LisaCategory; query: string; source: "brain_template" | "model" }
 export interface ResearchPlanV1 {
@@ -82,6 +116,8 @@ export interface ResearchPlanV1 {
   site_terms: string[];
   /** Model proposals refused, with the reason (shown, never silent). */
   rejected: Array<{ objective_id: string | null; query: string; reason: string }>;
+  /** The goal source, when one was read (applied or not) — shown in the plan and the inspector. */
+  goal_scope?: GoalScope;
 }
 
 // ── CONTEXT ────────────────────────────────────────────────────────────────────────────────
@@ -94,6 +130,7 @@ export function researchContextFromBrain(brain: CompanyBrainContext | null, o: {
   subject?: { name: string; domain: string | null } | null;
   industries?: string[]; geographies?: string[]; company_size?: { min: number | null; max: number | null } | null;
   roles?: string[]; goals?: string[]; facility_types?: string[] | null;
+  goal?: GoalScope | null;
 }): ResearchContext {
   const b = brain;
   const cats = LISA_CATEGORIES.filter((c) => o.categories.includes(c));
@@ -122,7 +159,81 @@ export function researchContextFromBrain(brain: CompanyBrainContext | null, o: {
     roles: list(o.roles),
     categories: cats,
     facility_types: o.facility_types?.length ? [...o.facility_types] : null,
+    goal: o.kind === "market" ? o.goal ?? null : null,
   };
+}
+
+// ── GOAL SOURCE (draft time) ───────────────────────────────────────────────────────────────
+
+export const GOAL_RESEARCH_FLAG = "AGENTORY_LISA_GOAL_RESEARCH";
+/** Off unless explicitly on. Off = no goal source: plans are drafted exactly as before. */
+export function goalResearchEnabled(read: (k: string) => string | undefined): boolean {
+  return /^(true|1|on)$/i.test(String(read(GOAL_RESEARCH_FLAG) ?? "").trim());
+}
+
+/** The goals a profile states (the same fields the shared loader reads; memory goals need the loader). */
+export function goalInputsFromProfile(profile: Record<string, unknown> | null | undefined): GoalInput[] {
+  const out: GoalInput[] = [];
+  const g = profile?.goals;
+  if (g && typeof g === "object" && !Array.isArray(g)) {
+    for (const [k, v] of Object.entries(g as Record<string, unknown>)) if (typeof v === "string" && v.trim()) out.push({ text: v.trim(), source: `profile goals.${k}` });
+  }
+  const f = (profile?.founder as Record<string, unknown> | undefined)?.first_help_goal;
+  if (typeof f === "string" && f.trim()) out.push({ text: f.trim(), source: "profile founder.first_help_goal" });
+  return out;
+}
+
+/** Every LISA category a text names (the one LISA vocabulary; `triggerCategory` is its first). */
+export function triggerCategories(t: string): LisaCategory[] {
+  const out = new Set<LisaCategory>();
+  for (const [cat, re] of EVENT_CLASSES) if (re.test(t)) out.add(cat);
+  return [...out];
+}
+
+const NOT_RESEARCH = new Set(["build_pipeline_content", "hire", "monitor_competitors"]);
+const overlaps = (a: string, b: string) => { const x = stems(a), y = stems(b); return [...x].some((w) => w.length > 2 && y.has(w)); };
+
+/**
+ * The goal source for one market plan. `stated`: which dimensions the plan's own words fixed (they
+ * win). `brain`: the Brain's industries and geographies (a goal only narrows inside them). Picks the
+ * soonest goal (by deadline; undated next; past last) that narrows anything; otherwise the first goal
+ * that names a target, recorded with what was left out. Null when no goal names a place or industry.
+ */
+export function goalScopeFor(goals: readonly GoalInput[], o: {
+  categories: readonly LisaCategory[]; declared: readonly string[]; excluded_terms: readonly string[];
+  brain: { industries: readonly string[]; geographies: readonly string[] };
+  stated: { industries: boolean; geographies: boolean }; now: Date;
+}): GoalScope | null {
+  const parsed = parseGoals(goals, o.now).filter((g) => !NOT_RESEARCH.has(g.objective) && (g.targets.places.length || g.targets.industries.length));
+  const rank = (d: number | null) => d == null ? 1e8 : d < 0 ? 1e9 - d : d;
+  parsed.sort((a, b) => rank(daysLeft(a, o.now)) - rank(daysLeft(b, o.now)));
+  let first: GoalScope | null = null;
+  for (const g of parsed) {
+    const left_out: GoalScope["left_out"] = [];
+    let segment: string | null = null, place: string | null = null;
+    for (const ind of g.targets.industries) {
+      if (o.stated.industries) { left_out.push({ what: "industry", value: ind.label, reason: "plan_states_it" }); continue; }
+      if (o.excluded_terms.some((e) => overlaps(ind.label, e))) { left_out.push({ what: "industry", value: ind.label, reason: "excluded" }); continue; }
+      const inside = o.brain.industries.find((b) => industryRelation(ind.label, b) === "within");
+      if (inside) { segment ??= inside; continue; }
+      left_out.push({ what: "industry", value: ind.label, reason: "outside_brain_scope" });
+    }
+    for (const p of g.targets.places) {
+      if (o.stated.geographies) { left_out.push({ what: "place", value: placePhrase(p), reason: "plan_states_it" }); continue; }
+      const inside = !o.brain.geographies.length || o.brain.geographies.some((b) => geoRelation(p, b) === "within");
+      if (inside) { place ??= placePhrase(p); continue; }
+      left_out.push({ what: "place", value: placePhrase(p), reason: "outside_brain_scope" });
+    }
+    // Which watched categories it narrows: its own trigger words, else the Brain's declared triggers, else all.
+    const own = triggerCategories(g.text).filter((c) => o.categories.includes(c));
+    const declared = [...new Set(o.declared.map(triggerCategory).filter((c): c is LisaCategory => !!c && o.categories.includes(c)))];
+    const [categories, link] = own.length ? [own, "goal_trigger" as const] : declared.length ? [declared, "declared_trigger" as const] : [[...o.categories], "all_watched" as const];
+    const scope: GoalScope = { goal_id: g.id, text: g.text, source: g.source, applied: !!(segment || place), segment, place,
+      categories: LISA_CATEGORIES.filter((c) => categories.includes(c)), link, left_out };
+    if (scope.applied) return scope;
+    first ??= scope;
+  }
+  return first;
 }
 
 // ── VOCABULARY (industry-agnostic) ─────────────────────────────────────────────────────────
@@ -181,18 +292,24 @@ export function subjectPhrase(industry: string): string {
   if (!i) return "";
   if (/manufacturing$/i.test(i)) return industryNoun(i);
   const last = i.split(" ").pop() ?? "";
-  return /[a-z]{3,}s$/i.test(last) && !/(ss|us|is)$/i.test(last) ? i.toLowerCase() : `${i.toLowerCase()} company`;
+  // A plural noun names the companies ("Credit unions"); a mass noun in -ics does not ("Logistics").
+  return /[a-z]{3,}s$/i.test(last) && !/(ss|us|is|ics)$/i.test(last) ? i.toLowerCase() : `${i.toLowerCase()} company`;
 }
 const subjectNoun = (c: ResearchContext) => c.industries[0] ? subjectPhrase(c.industries[0]) : (c.segments[0]?.toLowerCase() ?? "");
 const geo = (c: ResearchContext) => c.geographies[0] ?? "";
+/** The goal's narrowing for one category, when it applies. */
+const goalFor = (c: ResearchContext, cat: LisaCategory) => c.goal?.applied && c.kind === "market" && c.goal.categories.includes(cat) ? c.goal : null;
+const nounFor = (c: ResearchContext, cat: LisaCategory) => { const g = goalFor(c, cat); return g?.segment ? subjectPhrase(g.segment) : subjectNoun(c); };
+const geoFor = (c: ResearchContext, cat: LisaCategory) => goalFor(c, cat)?.place ?? geo(c);
 const forCategory = (c: ResearchContext, cat: LisaCategory) => c.triggers.declared.filter((t) => triggerCategory(t) === cat);
 
 function whyFor(c: ResearchContext, cat: LisaCategory, event: string, basis: BasisRef[]): string {
   const offer = c.offer.value_prop ?? c.offer.category ?? c.offer.product;
   const declared = basis.some((x) => x.field === "buying_triggers.declared");
   const pain = c.pains[0];
-  const goal = c.goals[0];
-  const parts = [declared ? `you declared "${event}" as a buying trigger` : `a ${cat.replace("_", " ")} event is a moment ${subjectNoun(c) || "a target company"} re-evaluates suppliers`];
+  const g = goalFor(c, cat);
+  const goal = g ? g.text : c.goals[0];
+  const parts = [declared ? `you declared "${event}" as a buying trigger` : `a ${cat.replace("_", " ")} event is a moment ${nounFor(c, cat) || "a target company"} re-evaluates suppliers`];
   if (offer) parts.push(`and your offer (${offer.slice(0, 90)}) addresses what that change creates${pain ? ` — e.g. ${pain.slice(0, 60)}` : ""}`);
   if (goal) parts.push(`(goal: ${goal.slice(0, 70)})`);
   return parts.join(" ");
@@ -205,9 +322,12 @@ export function researchObjectives(c: ResearchContext): ResearchObjective[] {
   const add = (cat: LisaCategory, event: string, basis: BasisRef[]) => {
     const e = clean(event);
     if (!e || out.some((o) => o.category === cat && sameEvent(o.event, e))) return;
-    const scope = c.kind === "company" && c.subject ? c.subject.name : `${subjectNoun(c) || "target companies"}${geo(c) ? ` in ${geo(c)}` : ""}`;
+    const scope = c.kind === "company" && c.subject ? c.subject.name : `${nounFor(c, cat) || "target companies"}${geoFor(c, cat) ? ` in ${geoFor(c, cat)}` : ""}`;
+    const g = goalFor(c, cat);
     out.push({ id: `${cat}:${out.filter((o) => o.category === cat).length + 1}`, category: cat, event: e,
-      intent: `Find ${scope} where ${e}: ${whyFor(c, cat, e, basis)}.`, basis });
+      intent: `Find ${scope} where ${e}: ${whyFor(c, cat, e, basis)}.`,
+      basis: g ? [...basis, { field: `goals (${g.source})`, value: g.text }] : basis,
+      ...(g ? { scope: { goal_id: g.goal_id, segment: g.segment, place: g.place } } : {}) });
   };
   const brainSites = siteTermsFrom(c.triggers.declared);
   for (const cat of c.categories) {
@@ -253,7 +373,7 @@ function templateQuery(c: ResearchContext, o: ResearchObjective): string {
     const named = c.subject.domain ? `"${c.subject.name}" OR ${c.subject.domain}` : `"${c.subject.name}"`;
     return squash(`${named} ${o.event}`);
   }
-  return squash(`${subjectNoun(c)} ${o.event} ${geo(c)}`);
+  return squash(`${nounFor(c, o.category)} ${o.event} ${geoFor(c, o.category)}`);
 }
 
 /** The plan with no model: Brain objectives, one query each, within the category and plan caps. */
@@ -266,7 +386,8 @@ export function deterministicResearchPlan(c: ResearchContext, cap = MAX_QUERIES_
     if (q && !queries.some((x) => x.query === q)) queries.push({ objective_id: o.id, category: o.category, query: q, source: "brain_template" });
   }
   return { version: RESEARCH_PLAN_VERSION, basis: "brain_template", model: null, objectives, queries,
-    site_terms: siteTermsFrom([...objectives.filter((o) => o.category === "expansion").map((o) => o.event), ...c.triggers.declared]), rejected: [] };
+    site_terms: siteTermsFrom([...objectives.filter((o) => o.category === "expansion").map((o) => o.event), ...c.triggers.declared]), rejected: [],
+    ...(c.goal ? { goal_scope: c.goal } : {}) };
 }
 
 // ── MODEL REFINEMENT (optional; injected generator) ────────────────────────────────────────
@@ -275,7 +396,7 @@ export interface ResearchModelInput {
   offer: ResearchContext["offer"]; industries: string[]; segments: string[]; geographies: string[];
   company_size: ResearchContext["company_size"]; goals: string[]; pains: string[]; excluded_terms: string[];
   subject: ResearchContext["subject"];
-  objectives: Array<{ id: string; category: string; event: string; intent: string; max_queries: number }>;
+  objectives: Array<{ id: string; category: string; event: string; intent: string; max_queries: number; must_include?: string[] }>;
 }
 export type ResearchGenerate = (input: ResearchModelInput) => Promise<{ ok: true; value: unknown; model: string } | { ok: false; code: string }>;
 
@@ -284,6 +405,7 @@ export const RESEARCH_SYSTEM_PROMPT = [
   "For each objective, write at most max_queries short search queries (under 120 characters) in the target customers' own domain language.",
   "Each query must be about the objective's event, for companies in the stated industries or segments (or the named subject), and may include the geography.",
   "Never name a specific company unless a subject is given. Never use search operators other than OR, quotes or minus signs. Never include an excluded term.",
+  "When an objective lists must_include, every query for it must contain those words (the segment and the place a goal chose).",
   "Return only queries; do not explain.",
 ].join("\n");
 
@@ -312,7 +434,8 @@ export function modelInputFor(c: ResearchContext, plan: ResearchPlanV1): Researc
   return { offer: c.offer, industries: c.industries, segments: c.segments, geographies: c.geographies, company_size: c.company_size,
     goals: c.goals.slice(0, 3), pains: c.pains.slice(0, 3), excluded_terms: c.excluded_terms, subject: c.subject ?? null,
     objectives: plan.objectives.filter((o) => perObjective(o.id) > 0)
-      .map((o) => ({ id: o.id, category: o.category, event: o.event, intent: o.intent, max_queries: perObjective(o.id) })) };
+      .map((o) => ({ id: o.id, category: o.category, event: o.event, intent: o.intent, max_queries: perObjective(o.id),
+        ...(o.scope ? { must_include: [o.scope.segment, o.scope.place].filter((x): x is string => !!x) } : {}) })) };
 }
 
 /** Why a proposed query is refused, or null when it may be used. */
@@ -327,6 +450,11 @@ export function queryProblem(raw: string, c: ResearchContext, o: ResearchObjecti
   if (c.kind === "company" && c.subject) {
     const named = q.toLowerCase().includes(c.subject.name.toLowerCase()) || (!!c.subject.domain && q.toLowerCase().includes(c.subject.domain.toLowerCase()));
     return named ? null : "subject_missing";
+  }
+  // A goal's narrowing is part of the approved plan: a rephrasing may not drop its segment or place.
+  if (o.scope) {
+    if (o.scope.place && !q.toLowerCase().includes(o.scope.place.toLowerCase())) return "goal_scope_dropped:place";
+    if (o.scope.segment && !tokens(o.scope.segment).some((w) => qs.has(stem(w)))) return "goal_scope_dropped:segment";
   }
   // ANCHORED: about the ICP (industry / segment words) or the objective's own event words.
   const icp = hits([...c.industries, ...c.segments]);

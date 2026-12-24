@@ -166,7 +166,7 @@ import { inferFamilyKey, getJobFamily } from "../_shared/jobFamilyRegistry.ts";
 import { compileCompanyBrainContext } from "../_shared/companyBrainCompiler.ts";
 import { radarTargeting } from "../_shared/radarScanPlanner.ts";
 import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan, storedSource } from "../_shared/monitoringPlan.ts";
-import { gptResearchGenerate, refineResearchPlan, researchContextFromBrain } from "../_shared/lisa/researchPlan.ts";
+import { goalInputsFromProfile, goalResearchEnabled, gptResearchGenerate, refineResearchPlan, researchContextFromBrain } from "../_shared/lisa/researchPlan.ts";
 import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
 import { lisaPlanReadiness } from "../_shared/lisa/fixtureMode.ts";
 import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb, type WorkforceIntelligence } from "../_shared/workforceIntelligence.ts";
@@ -3344,6 +3344,10 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           },
           // lisa-research-1: LISA's searches are planned from this workspace's Company Brain.
           brain: compiledBrain,
+          // Goal source (off unless AGENTORY_LISA_GOAL_RESEARCH): the Brain's goals narrow the drafted
+          // queries inside its own scope. Read once here; the run executes the stored queries exactly.
+          goals: goalResearchEnabled(readEnv) ? goalInputsFromProfile(brainProfile) : null,
+          now: new Date(),
         });
         if (!draft.ok) {
           const why = draft.refusal === "target_excluded"
@@ -3365,6 +3369,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             subject: p.kind === "company" ? { name: String(p.target.label ?? ""), domain: String((p.target as { identifier?: unknown }).identifier ?? "") || null } : null,
             industries: (p.target as { industries?: string[] }).industries, geographies: (p.target as { locations?: string[] }).locations,
             roles: p.scope.roles, facility_types: p.scope.facility_types,
+            // The drafted goal scope: the model must keep its segment and place (queryProblem).
+            goal: p.scope.research.goal_scope ?? null,
           });
           p.scope.research = await refineResearchPlan(rctx, p.scope.research, gptResearchGenerate());
         }

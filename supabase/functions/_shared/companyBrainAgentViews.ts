@@ -335,6 +335,13 @@ export interface StrategicInspection {
   goals: Array<{ text: string; source: string; objective: string; confidence: string; deadline: string | null; deadline_anchor: string | null }>;
   learned: number;
   research_intents: ResearchIntent[];
+  /**
+   * R6 (honesty): what research_intents are. They explain the strategy; LISA does NOT search them.
+   * What a plan searches is its stored research block (`target.scope.research`: objectives, queries and,
+   * when the goal source is on, goal_scope), drafted once and approved.
+   */
+  research_intents_use: "explanation_only";
+  research_intents_note: string;
   blocks: Record<"orion" | "atlas" | "lyra" | "lisa", string>;
 }
 export function strategicInspection(ctx: SharedBrainContext, now: Date = new Date()): StrategicInspection {
@@ -346,6 +353,8 @@ export function strategicInspection(ctx: SharedBrainContext, now: Date = new Dat
       deadline: g.horizon?.deadline ?? null, deadline_anchor: g.horizon?.anchor ?? null })),
     learned: s.learned.length,
     research_intents: lisaResearchIntents(s.goals, s.understanding, now),
+    research_intents_use: "explanation_only",
+    research_intents_note: "Not used for searching. A monitoring plan searches the queries stored on it when it was drafted (its research objectives); goals shape those only when the goal research source is on.",
     blocks: {
       orion: strategicContextBlock(ctx, "orion.brief", now),
       atlas: strategicContextBlock(ctx, "atlas.sourcing", now),
