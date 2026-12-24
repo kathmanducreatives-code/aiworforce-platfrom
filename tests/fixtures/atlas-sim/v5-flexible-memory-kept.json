@@ -126,9 +126,7 @@
   ],
   "outcome": "needs_verification",
   "qualified": [],
-  "rejected": [
-   "Coinvault"
-  ],
+  "rejected": [],
   "actorCalls": 2,
   "leadoceanCalls": 0,
   "purchases": 2,

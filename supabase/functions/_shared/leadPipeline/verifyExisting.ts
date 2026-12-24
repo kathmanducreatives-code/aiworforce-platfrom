@@ -57,7 +57,12 @@ export const VERIFY_FRESHNESS_DAYS = Object.freeze({ identity: 365, headquarters
 export type VerifySelection =
   | { kind: "lead_ids"; ids: string[] }
   | { kind: "account_ids"; ids: string[] }
-  | { kind: "plan"; planId: string }
+  /**
+   * One discovery's leads. `batch` (1–VERIFY_MAX_LEADS): only its leads still awaiting a verdict
+   * (qualification pending, no fresh verification), oldest first, at most `batch` — so a discovery
+   * larger than one verification is worked through in bounded batches, each planned and approved.
+   */
+  | { kind: "plan"; planId: string; batch?: number }
   | { kind: "pending_batch"; limit: number };
 
 /** One existing lead, as loaded from THIS workspace's rows (service read after the membership check). */
@@ -68,6 +73,8 @@ export interface VerifyLead {
   leadRaw: Record<string, unknown>; accountRaw: Record<string, unknown>;
   /** LISA V2.2: facts LISA already read for the signal this lead came from (lisaHeldEvidence.ts). */
   lisa?: LisaHeldForLead | null;
+  /** When the lead was saved (orders a discovery's verification batches). */
+  createdAt?: string | null;
 }
 
 export type IndustryStatus = "unknown" | "provider_reported" | "source_backed" | "corroborated" | "contested";
@@ -323,11 +330,16 @@ export function industryStatus(l: VerifyLead, criteria: readonly MissionCriterio
   if (!site) return { ...base, status: "source_backed", reason: `the company declares "${value}" on its identity-matched LinkedIn record (one source, not independently corroborated)` };
   const wanted = criteria.filter((c) => c.kind === "hard" && c.dimension === "industry").map((c) => String(c.value));
   const quote = `${String(site.value ?? "")} ${site.source.excerpt ?? ""}`.toLowerCase();
-  const terms = [...wanted, value!];
+  // CORROBORATION IS OF THE RECORD'S OWN VALUE (2026-12-24). A website that matches the REQUESTED
+  // industry while the record declares something else ("Retail") does not corroborate "Retail": the
+  // two sources disagree, and that is a review item, never a confirmation of either.
+  const says = (t: string) => matchBusinessModel(t, site.value) === "pass" || stem(t).some((s) => quote.includes(s));
+  const agreesRecord = says(value!);
+  const agreesWanted = wanted.some(says);
   const contradicted = wanted.length > 0 && wanted.every((w) => matchBusinessModel(w, site.value) === "fail");
-  const agrees = terms.some((t) => matchBusinessModel(t, site.value) === "pass" || stem(t).some((s) => quote.includes(s)));
-  if (contradicted && !agrees) return { ...base, status: "contested", reason: `the LinkedIn record says "${value}" but the company's own website says "${site.value}": review` };
-  if (agrees) return { ...base, status: "corroborated", reason: `the LinkedIn record ("${value}") and the company's own website agree` };
+  if (agreesRecord) return { ...base, status: "corroborated", reason: `the LinkedIn record ("${value}") and the company's own website agree` };
+  if (agreesWanted) return { ...base, status: "contested", reason: `the LinkedIn record says "${value}" but the company's own website describes ${wanted.filter(says).join(" / ")} ("${site.value}"): review` };
+  if (contradicted) return { ...base, status: "contested", reason: `the LinkedIn record says "${value}" but the company's own website says "${site.value}": review` };
   return { ...base, status: "source_backed", reason: `the company declares "${value}" on its LinkedIn record; its website neither confirms nor contradicts it` };
 }
 

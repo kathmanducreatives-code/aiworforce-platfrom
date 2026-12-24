@@ -29,11 +29,12 @@ import type { Grounder } from "./businessModelCheck.ts";
 import type { EvidenceCache } from "./evidenceCache.ts";
 import type { PlanSigner, PlanTokenPayload, VerifyBinding } from "./planToken.ts";
 import { legacyWorkspaceExclusions } from "./workspaceExclusions.ts";
+import { verificationIsFresh } from "./persistRows.ts";
 import { specFromMission } from "./strategy.ts";
 import type { InterpretFailure, Interpreted, PipelineFlags } from "./service.ts";
 import type { PlanReplay } from "./planToken.ts";
 import {
-  availableEvidence, criteriaHash, criteriaNeeds, estimate, planLead, runVerification, verifyPlanHash,
+  availableEvidence, criteriaHash, criteriaNeeds, estimate, planLead, runVerification, storedVerification, verifyPlanHash,
   VERIFY_HARD_CEILINGS, VERIFY_MAX_LEADS, VERIFY_PROPOSED_CAPS, VERIFY_VERSION,
   type LeadOutcome, type LeadPlan, type VerifyLead, type VerifySelection,
 } from "./verifyExisting.ts";
@@ -67,7 +68,16 @@ export function parseVerifyRequest(b: Record<string, unknown>): VerifyRequest | 
     ? [...new Set((v as string[]).map((x) => x.toLowerCase()))] : null;
   if (s.lead_ids !== undefined) { const v = ids(s.lead_ids); if (!v) return null; selection = { kind: "lead_ids", ids: v }; }
   else if (s.account_ids !== undefined) { const v = ids(s.account_ids); if (!v) return null; selection = { kind: "account_ids", ids: v }; }
-  else if (typeof s.plan_id === "string") { if (!UUID.test(s.plan_id)) return null; selection = { kind: "plan", planId: s.plan_id.toLowerCase() }; }
+  else if (typeof s.plan_id === "string") {
+    if (!UUID.test(s.plan_id)) return null;
+    let batch: number | undefined;
+    if (s.batch !== undefined) {
+      const n = Number(s.batch);
+      if (!Number.isInteger(n) || n < 1 || n > VERIFY_MAX_LEADS) return null;
+      batch = n;
+    }
+    selection = { kind: "plan", planId: s.plan_id.toLowerCase(), ...(batch ? { batch } : {}) };
+  }
   else if (s.pending_batch && typeof s.pending_batch === "object") {
     const n = Number((s.pending_batch as { limit?: unknown }).limit ?? 10);
     if (!Number.isInteger(n) || n < 1 || n > VERIFY_MAX_LEADS) return null;
@@ -131,6 +141,22 @@ export function criteriaFromInterpretation(interpreted: Interpreted | InterpretF
   return { ok: true, criteria: specFromMission(mission as never, { defaultCount: 25 }).requirements.criteria };
 }
 
+/**
+ * THE NEXT BATCH OF ONE DISCOVERY (2026-12-24). Of a discovery's leads, those still awaiting a
+ * verdict — qualification pending and no FRESH verification (one that ended pending stays out, so
+ * the batches always advance) — oldest first, at most `limit`. `remaining` counts every such lead,
+ * this batch included. PURE: the hosted reader pre-filters in SQL, then applies exactly this.
+ */
+export function pickVerificationBatch(leads: readonly VerifyLead[], limit: number, now: Date): { picked: VerifyLead[]; remaining: number } {
+  const awaiting = leads.filter((l) => {
+    const ap = (l.leadRaw?.agentory_pipeline ?? {}) as { statuses?: { qualification?: unknown } };
+    const pending = (ap.statuses?.qualification ?? "pending") === "pending";
+    return pending && !verificationIsFresh(storedVerification(l), now);
+  });
+  const ordered = [...awaiting].sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) || a.leadId.localeCompare(b.leadId));
+  return { picked: ordered.slice(0, limit), remaining: ordered.length };
+}
+
 const planIdOf = (l: VerifyLead) => l.planId ?? ((l.leadRaw?.agentory_pipeline as { plan_id?: unknown } | undefined)?.plan_id as string | undefined) ?? null;
 const storedCriterionIds = (leads: readonly VerifyLead[]) => [...new Set(leads.flatMap((l) =>
   (((l.leadRaw?.agentory_pipeline as { qualification?: { checks?: { criterion_id?: string }[] } } | undefined)?.qualification?.checks) ?? [])
@@ -147,22 +173,31 @@ async function gate(req: VerifyRequest, d: VerifyDeps): Promise<Res | null> {
 }
 
 /** The leads and their ONE discovery. Missing ids are refused without saying whose they are. */
-async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps): Promise<{ ok: true; leads: VerifyLead[]; planId: string } | { ok: false; res: Res }> {
-  const leads = (await d.loadLeads(req.workspaceId, selection)).filter((l) => l.leadType === "lead_pipeline");
+async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps, now: Date = new Date()): Promise<{ ok: true; leads: VerifyLead[]; planId: string; batch: { size: number; remaining: number } | null } | { ok: false; res: Res }> {
+  let leads = (await d.loadLeads(req.workspaceId, selection)).filter((l) => l.leadType === "lead_pipeline");
+  let batch: { size: number; remaining: number } | null = null;
+  if (selection.kind === "plan" && selection.batch) {
+    const p = pickVerificationBatch(leads.filter((l) => planIdOf(l) === selection.planId), selection.batch, now);
+    if (!p.picked.length) return { ok: false, res: { status: 200, body: { status: "complete", code: "nothing_left", error: null,
+      verification: { discovery: { plan_id: selection.planId }, batch: { size: 0, remaining: 0 } },
+      message: "every company of this discovery already has a verdict or a current verification; nothing to plan" } } };
+    leads = p.picked;
+    batch = { size: p.picked.length, remaining: p.remaining };
+  }
   if (selection.kind === "lead_ids") {
     const found = new Set(leads.map((l) => l.leadId));
     const missing = selection.ids.filter((id) => !found.has(id));
     if (missing.length) return { ok: false, res: { status: 404, body: { error: `${missing.length} of the selected leads are not ATLAS discovery leads in this workspace; nothing was planned`, code: "leads_not_found" } } };
   }
   if (!leads.length) return { ok: false, res: { status: 404, body: { error: "no ATLAS discovery leads match this selection in this workspace", code: "leads_not_found" } } };
-  if (leads.length > VERIFY_MAX_LEADS) return { ok: false, res: { status: 422, body: { error: `at most ${VERIFY_MAX_LEADS} companies per verification; select fewer`, code: "too_many" } } };
+  if (leads.length > VERIFY_MAX_LEADS) return { ok: false, res: { status: 422, body: { error: `at most ${VERIFY_MAX_LEADS} companies per verification; select fewer, or verify this discovery in batches (selection.batch ≤ ${VERIFY_MAX_LEADS})`, code: "too_many" } } };
   const plans = [...new Set(leads.map(planIdOf).filter((x): x is string => !!x))];
   if (plans.length !== 1 || leads.some((l) => !planIdOf(l))) {
     return { ok: false, res: { status: 409, body: { error: plans.length > 1
       ? `the selected companies come from ${plans.length} different discoveries, each with its own criteria; verify one discovery at a time`
       : "the selected companies have no recorded discovery request to verify against", code: "mixed_discoveries" } } };
   }
-  return { ok: true, leads, planId: plans[0] };
+  return { ok: true, leads, planId: plans[0], batch };
 }
 
 export async function handleVerifyRequest(req: VerifyRequest, d: VerifyDeps): Promise<Res> {
@@ -173,7 +208,7 @@ export async function handleVerifyRequest(req: VerifyRequest, d: VerifyDeps): Pr
 }
 
 async function verifyPlan(req: VerifyRequest, d: VerifyDeps, now: () => Date): Promise<Res> {
-  const sel = await loadSelected(req, req.selection!, d);
+  const sel = await loadSelected(req, req.selection!, d, now());
   if (!sel.ok) return sel.res;
   const discovery = await d.loadDiscovery(req.workspaceId, sel.planId);
   if (!discovery?.instruction) return { status: 409, body: { error: "the discovery these companies came from has no recorded request; nothing was planned", code: "discovery_not_found" } };
@@ -217,6 +252,9 @@ async function verifyPlan(req: VerifyRequest, d: VerifyDeps, now: () => Date): P
       status, version: VERIFY_VERSION, plan_hash: planHash, approval_token, ...(blocked ? { blocked_reason: blocked } : {}),
       verification: {
         discovery: { plan_id: sel.planId, request: discovery.instruction, created_at: discovery.createdAt },
+        // BATCHED: this plan covers `size` of the `remaining` companies still awaiting a verdict.
+        // After this batch runs, plan again with the same selection for the next one.
+        ...(sel.batch ? { batch: { ...sel.batch, after_this: sel.batch.remaining - sel.batch.size } } : {}),
         companies: plans.map((p) => ({ lead_id: p.leadId, account_id: p.accountId, name: p.name, domain: p.domain, record: p.record, website: p.website, reused: p.reused, blockers: p.blockers, gaps: p.gaps })),
         gap_summary: { geography: gapCount("geography"), company_size: gapCount("company_size"), industry: gapCount("industry"), exclusion: gapCount("exclusion"), business_model: gapCount("business_model") },
         criteria: criteria.filter((c) => c.kind === "hard").map((c) => ({ id: c.id, dimension: c.dimension, label: c.label, source: c.source })),
@@ -258,7 +296,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
   const crit = criteriaFromInterpretation(await d.recompile(t.query, t.requestedCount, t.replay), req.workspaceId, now());
   if (!crit.ok) return crit.res;
   if (await criteriaHash(crit.criteria) !== b.criteriaHash) return { status: 409, body: { error: "the criteria changed since this verification was approved; nothing ran — plan again", stage: "approval", code: "criteria_changed" } };
-  const sel = await loadSelected(req, { kind: "lead_ids", ids: b.leadIds }, d);
+  const sel = await loadSelected(req, { kind: "lead_ids", ids: b.leadIds }, d, now());
   if (!sel.ok) return sel.res;
   if (b.discoveryPlanId && sel.planId !== b.discoveryPlanId) return { status: 409, body: { error: "the selected leads no longer belong to the approved discovery; plan again", stage: "approval", code: "approval_rejected" } };
   const buys = b.steps.some((s) => s.record === "buy" || s.website === "buy" || s.website === "if_identity_matches");

@@ -51,8 +51,13 @@ Deno.test("1 · the company's own pages decide it: consumer → excluded (even a
   assertEquals(b2b.evidence_ids[0].startsWith("grd_c1_business_model"), true, "the pass rests on the company's own words, not the label");
 });
 
-Deno.test("1 · a label that NAMES the exclusion still rejects; a generic label never passes a non-consumer screen either", () => {
-  assertEquals(screen([ev("industry", "Consumer Retail")]).result, "fail");
+Deno.test("1 · a provider label that NAMES the exclusion holds the company for review (evidence, not labels); a generic label never passes a non-consumer screen either", () => {
+  // 2026-12-24 (Adaptive Intelligence P2): a provider's label (plausible) is a reason to verify, not
+  // a rejection. The company's OWN declared industry (proven) naming it still rejects.
+  const label = screen([ev("industry", "Consumer Retail")]);
+  assertEquals(label.result, "unknown");
+  assertStringIncludes(label.reason, "not proven");
+  assertEquals(screen([ev("industry", "Consumer Retail", { status: "proven" })]).result, "fail");
   const crypto = { ...CONSUMER_RETAIL, id: "brain:exclusion:industry:crypto", value: { field: "excluded_company_types", value: ["Crypto"] } } as unknown as MissionCriterion;
   const check = (items: EvidenceItem[]) => evaluateEligibility([crypto], buildCompanyEvidenceGraph("c1", items, { now: NOW })).checks[0];
   assertEquals(check([ev("industry", "Distribution")]).result, "unknown");

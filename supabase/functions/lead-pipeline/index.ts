@@ -11,6 +11,7 @@
 // 20261031120000_lead_pipeline_checkpoints.sql. Logic: _shared/leadPipeline/service.ts.
 // Nothing here sends a message or places a call.
 
+import { verifyLeadFromRows, type StoredAccountRow } from "../_shared/leadPipeline/verifyLeadRows.ts";
 import type { LisaHeldForLead } from "../_shared/leadPipeline/lisaHeldEvidence.ts";
 import { evidenceLevel, heldFacts, type CanonicalSignalRow } from "../_shared/signalHandoff.ts";
 import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
@@ -69,9 +70,15 @@ async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySel
   let q = admin.from("lead_candidates").select(cols).eq("workspace_id", ws).eq("lead_type", "lead_pipeline");
   if (sel.kind === "lead_ids") q = q.in("id", sel.ids);
   else if (sel.kind === "account_ids") q = q.in("account_id", sel.ids);
-  else if (sel.kind === "plan") q = q.or(`plan_id.eq.${sel.planId},raw->agentory_pipeline->>plan_id.eq.${sel.planId}`);
+  else if (sel.kind === "plan") {
+    q = q.or(`plan_id.eq.${sel.planId},raw->agentory_pipeline->>plan_id.eq.${sel.planId}`);
+    // A BATCH of one discovery: only leads still awaiting a verdict, oldest first; the service
+    // (pickVerificationBatch) then drops any with a fresh verification and takes the batch.
+    if (sel.batch) q = q.eq("raw->agentory_pipeline->statuses->>qualification", "pending");
+  }
   else q = q.eq("status", "new").eq("raw->agentory_pipeline->statuses->>qualification", "pending");
-  const { data, error } = await q.order("created_at", { ascending: false }).limit(sel.kind === "pending_batch" ? 100 : 26);
+  const batched = sel.kind === "plan" && !!sel.batch;
+  const { data, error } = await q.order("created_at", { ascending: batched }).limit(sel.kind === "pending_batch" ? 100 : batched ? VERIFY_BATCH_SCAN : 26);
   if (error) throw new Error(`leads read: ${error.message}`);
   let rows = (data ?? []) as { id: string; account_id: string | null; contact_id: string | null; status: string; plan_id: string | null; lead_type: string | null; raw: Record<string, unknown> | null; signal_id?: string | null }[];
   if (sel.kind === "pending_batch") {
@@ -87,18 +94,11 @@ async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySel
   if (aerr) throw new Error(`accounts read: ${aerr.message}`);
   const byId = new Map(((accs ?? []) as Record<string, unknown>[]).map((a) => [String(a.id), a]));
   const lisaFor = await lisaHeldForLeads(admin, ws, rows);
-  return rows.filter((r) => r.account_id && byId.has(r.account_id)).map((r) => {
-    const a = byId.get(r.account_id!)!;
-    const emp = Number(String(a.employee_count ?? "").replace(/[^0-9.]/g, ""));
-    return {
-      leadId: r.id, accountId: r.account_id!, contactId: r.contact_id, status: r.status, planId: r.plan_id, leadType: r.lead_type,
-      name: (a.name as string | null) ?? null, domain: (a.domain as string | null) ?? null, linkedinUrl: (a.linkedin_url as string | null) ?? null,
-      providerIndustry: (a.industry as string | null) ?? null, providerEmployees: Number.isFinite(emp) && String(a.employee_count ?? "").trim() ? emp : null,
-      providerLocation: (a.location as string | null) ?? null, leadRaw: r.raw ?? {}, accountRaw: (a.raw as Record<string, unknown> | null) ?? {},
-      lisa: lisaFor.get(r.id) ?? null,
-    };
-  });
+  return rows.map((r) => verifyLeadFromRows(r, r.account_id ? byId.get(r.account_id) as StoredAccountRow | undefined : undefined, lisaFor.get(r.id) ?? null))
+    .filter((x): x is VerifyLead => !!x);
 }
+/** A batch looks at most this many of one discovery's pending leads (Priority 4 adds a cursor). */
+const VERIFY_BATCH_SCAN = 500;
 
 /**
  * LISA V2.2: the grounded facts of the signal each lead came from (the lead's signal_id, else its

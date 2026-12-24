@@ -19,12 +19,51 @@
 import type { CriterionInput } from "./criteriaStrength.ts";
 import type { CommercialIn, CompanyAssessmentInput, CriterionCheckIn, EvidenceRef, PersonIn, SignalIn } from "./companyAssessment.ts";
 import type { StrengthCriterion } from "./criteriaStrength.ts";
+import { authorityForEvidence, type AuthorityClaim, type AuthorityField } from "../evidenceAuthority.ts";
 
 export const DISCOVERY_BRIDGE_VERSION = "discovery-bridge-d2-1" as const;
 
 /** The company record proves these dimensions (strategy.ts `apify.linkedin_company_record`). */
 export const RECORD_ACTOR = "apify_linkedin_company_details";
 const RECORD_PROVES = new Set(["known_companies", "company_size", "geography", "headquarters", "presence"]);
+
+/**
+ * ATLAS VERIFICATION (verify_run, leadPipeline/verifyExisting.ts VERIFY_VERSION). When a lead's
+ * checks ARE a fresh verification's checks, each is weighed by the SAME evidence-authority rules the
+ * verification used (evidenceAuthority.ts) — not by which actor wrote it — so what verification
+ * established from the company's own record and website reaches the assessment:
+ *   * the identity-matched record's declared industry → `li_record_declared_industry` (source-backed;
+ *     not when the record and the website disagree: `contested` stays provider-reported);
+ *   * the company's own website, quoted and accepted by the grounder → `grounded_website_statement`
+ *     (business model, consumer and other exclusions, industry);
+ *   * anything else, a stale verification, or one superseded by a newer discovery → provider-reported.
+ */
+export const VERIFIED_BY = "lead-verify-v1";
+const GROUNDED_SOURCES = new Set(["grounded_evidence_evaluation", "firecrawl"]);
+interface StoredVerificationView {
+  version?: unknown; stale?: unknown;
+  record?: { identity?: unknown } | null;
+  website?: { item?: { status?: unknown } | null; quote?: unknown; url?: unknown } | null;
+  facts?: { industry?: { status?: unknown } } | null;
+}
+function verifiedBasis(c: SavedCheck, v: StoredVerificationView, now: Date): { basis: "proven" | "provider_reported"; rule: string } {
+  if (c.result === "unknown") return { basis: "provider_reported", rule: "undecided" };
+  const actor = c.actor ?? c.evidence?.[0]?.actor ?? null;
+  const observed = c.evidence?.[0]?.observed_at ?? null;
+  const dim = c.dimension;
+  let claim: AuthorityClaim | null = null, field: AuthorityField | null = null;
+  const quality: Record<string, unknown> = {};
+  if (actor === RECORD_ACTOR && (dim === "industry" || dim === "exclusion")) {
+    if (v.facts?.industry?.status === "contested") return { basis: "provider_reported", rule: "industry_contested" };
+    claim = "industry"; field = "industry_taxonomy"; quality.verify_identity_matched = v.record?.identity === "match";
+  } else if (actor && GROUNDED_SOURCES.has(actor) && (dim === "business_model" || dim === "exclusion" || dim === "industry")) {
+    claim = dim === "industry" ? "industry" : "business_model"; field = "grounded_statement";
+    quality.grounding = v.website?.item?.status === "proven" ? "accepted" : "not_accepted";
+  }
+  if (!claim || !field || !actor) return { basis: "provider_reported", rule: "no_authority_rule" };
+  const d = authorityForEvidence({ claim, source: actor, field, observed_at: observed, quality: quality as never, now });
+  return { basis: d.authority === "proven" ? "proven" : "provider_reported", rule: d.rule };
+}
 
 /** The parts of a saved D1 row this bridge reads (projection.ts PipelineRow, structurally). */
 export interface SavedDiscoveryRow {
@@ -100,6 +139,8 @@ export interface BridgeInput {
   people?: readonly PersonIn[];
   commercial?: CommercialIn;
   user_decision?: CompanyAssessmentInput["user_decision"];
+  /** Validity of verified evidence is judged at this time (default: now). */
+  now?: Date;
 }
 export interface BridgeOutput { input: CompanyAssessmentInput; synthetic: boolean; notes: string[] }
 
@@ -107,6 +148,11 @@ export function assessmentInputFromDiscovery(b: BridgeInput): BridgeOutput {
   const notes: string[] = [];
   const pipe = obj(obj(b.row.lead_candidate.raw).agentory_pipeline);
   const checks = (Array.isArray(obj(pipe.qualification).checks) ? obj(pipe.qualification).checks : []) as SavedCheck[];
+  const ver = obj(pipe.company_verification) as StoredVerificationView;
+  const verified = ver.version === VERIFIED_BY && obj(pipe.qualification).decided_by === VERIFIED_BY;
+  const now = b.now ?? new Date();
+  if (ver.version === VERIFIED_BY && ver.stale === true) notes.push("the ATLAS verification is stale: its checks count as provider-reported until the company is verified again");
+  let verifiedProven = 0;
   const evidence = new Map<string, EvidenceRef>();
   const outChecks: CriterionCheckIn[] = [];
   for (const c of checks) {
@@ -114,15 +160,28 @@ export function assessmentInputFromDiscovery(b: BridgeInput): BridgeOutput {
     for (const e of c.evidence ?? []) {
       if (!e?.evidence_id) continue;
       ids.push(e.evidence_id);
-      if (!evidence.has(e.evidence_id)) evidence.set(e.evidence_id, { id: e.evidence_id, kind: "provider_record", url: e.url ?? null, observed_at: e.observed_at ?? null });
+      if (!evidence.has(e.evidence_id)) {
+        // What the evidence IS: after verification, the company's own website (with its quote) or
+        // the verified company record; otherwise a provider record.
+        const site = verified && !!e.actor && GROUNDED_SOURCES.has(e.actor);
+        const kind: EvidenceRef["kind"] = site ? "website" : verified && e.actor === RECORD_ACTOR ? "verification_record" : "provider_record";
+        evidence.set(e.evidence_id, { id: e.evidence_id, kind, url: e.url ?? (site ? str(ver.website?.url) : null), observed_at: e.observed_at ?? null,
+          ...(site && str(ver.website?.quote) ? { excerpt: str(ver.website?.quote) } : {}) });
+      }
     }
     const fromRecord = (c.actor ?? null) === RECORD_ACTOR && RECORD_PROVES.has(c.dimension);
-    outChecks.push({ criterion_id: c.criterion_id, result: c.result, basis: fromRecord ? "proven" : "provider_reported", reason: c.reason, evidence_ids: ids });
+    const byVerification = !fromRecord && verified && ver.stale !== true ? verifiedBasis(c, ver, now) : null;
+    if (byVerification?.basis === "proven") verifiedProven++;
+    outChecks.push({ criterion_id: c.criterion_id, result: c.result, basis: fromRecord || byVerification?.basis === "proven" ? "proven" : "provider_reported", reason: c.reason, evidence_ids: ids });
   }
 
+  if (verifiedProven) notes.push(`${verifiedProven} check(s) rest on ATLAS verification of the company's own record or website (evidence-authority rules)`);
+
   // Provider labels that match an exclusion the engine left unknown → provider-reported possible exclusion.
-  const label = [str(b.row.account.industry), ...(Array.isArray(obj(obj(b.row.account.raw).agentory_pipeline).company_facts) ? [] :
-    ((obj(obj(obj(obj(b.row.account.raw).agentory_pipeline).company_facts).industry).value as unknown[] | undefined) ?? []).map(String))].filter(Boolean).join(" | ");
+  // company_facts.industry.value is a LIST after discovery and a STRING after verification (FactsView).
+  const factValue = obj(obj(obj(obj(b.row.account.raw).agentory_pipeline).company_facts).industry).value;
+  const factLabels = Array.isArray(factValue) ? factValue.map(String) : typeof factValue === "string" ? [factValue] : [];
+  const label = [...new Set([str(b.row.account.industry), ...factLabels].filter((x): x is string => !!x))].join(" | ");
   for (const c of b.criteria) {
     if (c.strength !== "excluded" || !label) continue;
     const key = c.id.replace(/^exclusion:industry:/, "");

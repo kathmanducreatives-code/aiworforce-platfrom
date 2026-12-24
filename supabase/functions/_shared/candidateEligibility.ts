@@ -660,6 +660,14 @@ function checkExcludedTypes(
   if (reads.every((r) => r.result === "fail")) {
     return { ...reads[0], ...base, result: "pass", reason: `${reads[0].reason} — not ${values.join(" or ")}` };
   }
+  // ONE STANDARD OF EVIDENCE FOR EVERY EXCLUSION (2026-12-24). The vocabulary can rarely PROVE a
+  // company is not a type (nothing proves a negative), so a request's own exclusion used to stay
+  // unknown for every company — no broad request with exclusions could ever qualify one. Where the
+  // vocabulary is undecided, the request's exclusion is screened exactly like a Company Brain
+  // exclusion: against the company's OWN proven words (grounded website, declared record industry);
+  // a consumer exclusion by who it sells to; a provider label never decides it either way.
+  const screened = screenWorkspaceExclusion(values, graph, base, "the request");
+  if (screened.result !== "unknown" || screened.evidence_ids.length) return screened;
   return { ...base, result: "unknown", evidence_ids: [], provenance: null,
     reason: `nothing established yet shows the company is not ${values.join(" or ")}` };
 }
@@ -684,16 +692,63 @@ export function isWorkspaceScreen(c: MissionCriterion): boolean {
  *   * no industry evidence at all → unknown (an exclusion is never passed by silence).
  * A user-stated exclusion is unchanged (checkExcludedTypes): this applies to workspace rules only.
  */
+/**
+ * Does the company's own quote MENTION an excluded industry? The whole phrase (exclusionPhrase), or
+ * one of its key words by its stem ("staffing and recruiting" → "staffing agency", "recruitment
+ * firm"; "cryptocurrency" → "crypto exchange"). Used only to hold a company for REVIEW (or, with a
+ * provider label agreeing, to reject): a looser match can never qualify anyone.
+ */
+const MENTION_STOP = new Set(["and", "the", "services", "service", "companies", "company", "businesses", "business", "industry", "industries", "products", "other"]);
+export function quoteMentions(quote: string, value: string): boolean {
+  if (!quote.trim()) return false;
+  if (exclusionMatches(quote, value)) return true;
+  const words = quote.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const keys = value.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 5 && !MENTION_STOP.has(w)).map((w) => w.slice(0, 6));
+  return keys.some((k) => words.some((w) => w.startsWith(k)));
+}
+
+/** Grounded readings of the company's own website (evidenceAuthority `grounded_website_statement`). */
+const GROUNDED_AUDIENCE_SOURCES = new Set(["grounded_evidence_evaluation", "firecrawl"]);
+/** Unstated traits about HOW a product is delivered (never about who buys it). */
+const DELIVERY_ONLY_REASON = /^quote_does_not_state_(service_primary|software_product|saas_delivery|ai)$/;
+
 function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvidenceGraph,
-  base: Pick<CriterionCheck, "criterion_id" | "dimension" | "kind">): CriterionCheck {
+  base: Pick<CriterionCheck, "criterion_id" | "dimension" | "kind">, who = "your Company Brain"): CriterionCheck {
   const items = graph.claims.filter((x) => x.dimension === "industry" || x.dimension === "business_model")
     .flatMap((x) => [x.current, ...x.supporting]).filter((e): e is EvidenceItem => !!e && e.status !== "unknown" && typeof e.value === "string" && !!e.value.trim());
+  // EVIDENCE, NOT LABELS (2026-12-24). Only the company's OWN proven statement (its identity-matched
+  // record's declared industry, or its grounded website) may reject it. A provider's label naming the
+  // excluded industry (a discovery row: plausible) is a reason to verify, never a rejection: the
+  // company stays for review until its own record or website decides.
+  let labelHit: { item: EvidenceItem; value: string } | null = null;
   for (const item of items) {
     const hit = values.find((v) => exclusionMatches(item.value, v));
-    if (hit) return { ...base, result: "fail", evidence_ids: [item.evidence_id], provenance: provenanceOf(item),
-      reason: `${item.dimension.replace(/_/g, " ")} "${item.value}" names ${hit}, which your Company Brain excludes` };
+    if (!hit) continue;
+    if (item.status === "proven") return { ...base, result: "fail", evidence_ids: [item.evidence_id], provenance: provenanceOf(item),
+      reason: `${item.dimension.replace(/_/g, " ")} "${item.value}" names ${hit}, which ${who} excludes` };
+    labelHit ??= { item, value: hit };
   }
   if (!items.length) return { ...base, result: "unknown", evidence_ids: [], provenance: null, reason: `no industry evidence yet to screen ${values.join(" or ")}` };
+  // The company's OWN grounded website quote (not only the grounder's one-line value). Mentioning an
+  // industry is not being it ("we serve crypto firms"), so the quote alone never rejects; a provider
+  // label naming the same industry AND the company's own words naming it are two independent sources
+  // that agree — that rejects, citing both.
+  // A quote is the company's own words when the grounder validated it verbatim — whether or not
+  // its business-model CODE was accepted (that is about the code, not the words).
+  const ownQuote = (x: EvidenceItem) => x.dimension === "business_model" && (x.status === "proven"
+    || (!!x.source?.actor && GROUNDED_AUDIENCE_SOURCES.has(x.source.actor) && ((x as { assessment?: { validated_claims?: number } }).assessment?.validated_claims ?? 0) > 0));
+  // A CONSUMER exclusion has its own evidence rule (who buys, below): "sells to consumers" is the
+  // audience decision itself, not a mention to review. Mentions and labels screen the others.
+  const consumerExclusion = values.some((v) => CONSUMER_EXCLUSION.test(v));
+  const quoted = consumerExclusion ? undefined : items.find((x) => ownQuote(x) && values.some((v) => quoteMentions(String(x.source?.excerpt ?? ""), v)));
+  const quotedValue = quoted ? values.find((v) => quoteMentions(String(quoted.source.excerpt ?? ""), v))! : null;
+  if (labelHit && quoted) return { ...base, result: "fail", evidence_ids: [quoted.evidence_id, labelHit.item.evidence_id], provenance: provenanceOf(quoted),
+    reason: `the company's own website ("${String(quoted.source.excerpt).slice(0, 120)}") and the provider's label "${labelHit.item.value}" both name ${quotedValue}, which ${who} excludes` };
+  const labelReview = labelHit ? { ...base, result: "unknown" as const, evidence_ids: [labelHit.item.evidence_id], provenance: provenanceOf(labelHit.item),
+    reason: `the provider's label "${labelHit.item.value}" names ${labelHit.value}, which ${who} excludes — not proven: the company's own record or website must decide` } : null;
+  if (labelReview && !consumerExclusion) return labelReview;
+  if (quoted) return { ...base, result: "unknown", evidence_ids: [quoted.evidence_id], provenance: provenanceOf(quoted),
+    reason: `the company's own website mentions ${quotedValue} ("${String(quoted.source.excerpt).slice(0, 120)}"): review whether it is a ${quotedValue} business` };
   // ── WHAT A SCREEN MAY PASS ON (ATLAS first real batch, 2026-12-04) ──
   // A generic sector label ("Manufacturing", "Distribution") names no customer: a manufacturer of
   // consumer goods carries the same label as one selling to factories, so it never passes a screen.
@@ -701,7 +756,7 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
   // (grounded business-model evidence): consumer-focused fails (owner policy: excluded even when it
   // makes its own products), mixed stays unknown for review, business customers pass.
   const bm = items.filter((x) => x.dimension === "business_model");
-  if (values.some((v) => CONSUMER_EXCLUSION.test(v))) {
+  if (consumerExclusion) {
     const audienceOf = (e: EvidenceItem) => {
       const facets = new Set(((e as { assessment?: { business_model_facets?: string[] } }).assessment?.business_model_facets) ?? []);
       if (facets.has("business_customer") && facets.has("consumer_customer")) return "mixed";
@@ -710,6 +765,18 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
       const reasons = ((e as { assessment?: { business_model_reasons?: string[] } }).assessment?.business_model_reasons ?? []).map(String);
       if (reasons.some((r) => r.startsWith("self_description_"))) return "mixed";
       const audience = readFacets(e.value).audience ?? (facets.has("consumer_customer") ? "consumer" : facets.has("business_customer") ? "b2b" : null);
+      // WHO BUYS, FROM THE COMPANY'S OWN VALIDATED WORDS (2026-12-24). A consumer exclusion asks who
+      // the company sells to, not how it delivers. The grounder's codes have no "sells physical goods to
+      // businesses" value, so a B2B manufacturer's reading is held for review over an unstated
+      // DELIVERY trait ("service primary") even when its verbatim, validated quote names business
+      // buyers. When the ONLY unstated traits are delivery/AI and the quote states business (and no
+      // consumer) customers, the audience is established by the company's own words.
+      if (e.status !== "proven" && audience === "b2b" && e.source?.actor && GROUNDED_AUDIENCE_SOURCES.has(e.source.actor)) {
+        const a = (e as { assessment?: { validated_claims?: number; business_model_reasons?: string[] } }).assessment;
+        const unmet = (a?.business_model_reasons ?? []).map(String);
+        const deliveryOnly = unmet.length > 0 && unmet.every((r) => DELIVERY_ONLY_REASON.test(r));
+        if ((a?.validated_claims ?? 0) > 0 && facets.has("business_customer") && !facets.has("consumer_customer") && deliveryOnly) return "b2b";
+      }
       // A reading the grounder did not accept decides nothing either way: it is a review item.
       return audience && e.status !== "proven" ? "unconfirmed" : audience;
     };
@@ -725,6 +792,8 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
       reason: `screened: the company's own pages state business customers ("${b2b.value}"), not ${values.join(" or ")}` };
     if (unconfirmed) return { ...base, result: "unknown", evidence_ids: [unconfirmed.evidence_id], provenance: provenanceOf(unconfirmed),
       reason: `the company's own pages suggest "${unconfirmed.value}", but the statement was not strong enough to decide ${values.join(" or ")}: review` };
+    // Nothing yet says who buys: a provider label naming the exclusion is the reason to verify.
+    if (labelReview) return labelReview;
     return { ...base, result: "unknown", evidence_ids: [], provenance: null,
       reason: `nothing yet shows who the company sells to (${items.map((x) => `"${x.value}"`).slice(0, 2).join(", ")} does not say whether it is ${values.join(" or ")})` };
   }

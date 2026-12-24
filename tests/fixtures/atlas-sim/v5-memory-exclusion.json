@@ -1,6 +1,6 @@
 {
  "name": "v5-memory-exclusion",
- "description": "Memory: an APPROVED memory excludes crypto (Coinvault is rejected), a PENDING one (gambling) is refused with a reason, and the oil exclusion does not reject a toilet maker (whole words).",
+ "description": "Memory: an APPROVED memory excludes crypto (Coinvault — labelled Crypto Exchange by providers only, website not read — is held for review, not rejected: evidence, not labels, 2026-12-24), a PENDING one (gambling) is refused with a reason, and the oil exclusion does not reject a toilet maker (whole words).",
  "covers": [
   "approved memory exclusion",
   "requirement provenance"
@@ -134,9 +134,7 @@
   ],
   "outcome": "needs_verification",
   "qualified": [],
-  "rejected": [
-   "Coinvault"
-  ],
+  "rejected": [],
   "actorCalls": 2,
   "leadoceanCalls": 0,
   "purchases": 2,
