@@ -16,6 +16,9 @@ import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { matchExclusion } from "../brainMemoryModel.ts";
 import { normalizeCompany } from "./sourceQuality.ts";
 import type { LisaCategory, LisaSignal, Relevance, WatchSubject } from "./types.ts";
+import { strategyOf } from "../companyBrainAgentViews.ts";
+import { brainShadowEnabled, lisaLexicalGoalWords, shadowGoalRecord, type GoalShadowRecord } from "../brainStrategy/shadow.ts";
+import type { TriggerType } from "../brainStrategy/concepts.ts";
 
 const lc = (s: string) => s.toLowerCase();
 const US_STATES = ["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"];
@@ -159,5 +162,21 @@ export function evaluateRelevance(
     : brain && brain.status !== "missing"
       ? "No direct link to your ICP, goals or competitors was found."
       : "LISA cannot judge relevance without a Company Brain.";
-  return { ...base, score, band, reasons, excluded_by: null, why_it_matters };
+  const goal_shadow = brain && brain.status !== "missing" ? lisaGoalShadow(brain, s, text, location) : null;
+  return { ...base, score, band, reasons, excluded_by: null, why_it_matters, ...(goal_shadow ? { goal_shadow } : {}) };
+}
+
+/**
+ * W4 shadow: LISA's goal rule (any 5+-letter goal word in the event text) beside the concept match.
+ * The event category IS the trigger type. Recorded only; never throws.
+ */
+export function lisaGoalShadow(brain: SharedBrainContext, s: LisaSignal, text: string, location: string | null): GoalShadowRecord | null {
+  if (!brainShadowEnabled()) return null;
+  try {
+    return shadowGoalRecord(strategyOf(brain), {
+      ref: s.dedupe_key ?? s.company_name, industry: text, location: location ?? text, triggers: [s.category as TriggerType],
+    }, (g) => lisaLexicalGoalWords(g.text, text));
+  } catch {
+    return null;
+  }
 }

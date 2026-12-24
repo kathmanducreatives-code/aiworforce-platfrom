@@ -154,7 +154,8 @@ import { orionDraftSystemPrompt, draftMaxTokens, withDraftNotice, ORION_DRAFT_VE
 import { retrieveEvidence, type EvidenceDb as StoredEvidenceDb } from "../_shared/evidence/retrieve.ts";
 import { orionEvidenceForTurn, orionEvidenceEnabledFor, orionAnswerShapeFor, digestFacts, presentedSubjectsFor, ORION_EVIDENCE_CONTEXT_VERSION } from "../_shared/orionEvidenceContext.ts";
 import { checkRankedList, rankedListFact, renderLeadTable, ORION_RANKED_LIST_VERSION } from "../_shared/orionRankedList.ts";
-import { checkRecommendationAnswer, ORION_RECOMMENDATIONS_VERSION, recommendationCardsEnabled, recommendationFact, renderRecommendations, ORION_CARD_VIEW_VERSION, recommendationView } from "../_shared/orionRecommendations.ts";
+import { strategyPromptBlock, strategyPromptEnabled, withStrategy } from "../_shared/brainStrategy/promptBlock.ts";
+import { checkRecommendationAnswer, ORION_RECOMMENDATIONS_VERSION, recommendationCardsEnabled, recommendationFact, renderRecommendations, ORION_CARD_VIEW_VERSION, recommendationView, orionGoalShadowMeta, orionGoalOrderMeta } from "../_shared/orionRecommendations.ts";
 import { composeStructuredAnswer, evidenceQuestionKind, evidenceSubjectFromMessage, renderStructuredAnswer } from "../_shared/evidence/answer.ts";
 import type { PresentedReferentSet } from "../_shared/referentPersistence.ts";
 import { buildIntegrationStatus } from "../_shared/integrationReadiness.ts";
@@ -2154,6 +2155,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       return base && chatBrain.memoryBlock ? `${base}\n\n${chatBrain.memoryBlock}` : base;
     } catch { return null; }
   })();
+  // W9 (behind AGENTORY_BRAIN_STRATEGY_PROMPT, off by default): the strategic block for ORION's
+  // ANSWER prompts only (converse + draft). Routing, understanding, ATLAS and LISA keep
+  // workspaceContextBlock exactly as it is. Switch off = byte-for-byte the previous prompts.
+  const orionStrategy = strategyPromptBlock(chatBrain.shared, "orion.brief", { enabled: strategyPromptEnabled() });
+  const orionAnswerContext = withStrategy(workspaceContextBlock, orionStrategy);
+  const strategyMeta = () => (orionStrategy.stamp && orionAnswerContext !== workspaceContextBlock ? { brain_strategy_prompt: orionStrategy.stamp } : {});
   const readEnvSafe = (k: string): string | undefined => {
     try { return Deno.env.get(k); } catch { return undefined; }
   };
@@ -3042,7 +3049,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           budget: fail.modelCalls,
           taskType: "pilot_chat",
           systemPrompt: orionDraftSystemPrompt({
-            workspaceContext: workspaceContextBlock,
+            workspaceContext: orionAnswerContext,
             facts: [...policyNoteFacts(turnRouting), ...(draftEvidence ? digestFacts(draftEvidence) : [])],
             kinds: orion.draft.kinds,
           }),
@@ -3069,6 +3076,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             } : {}),
             chat_brain: { route: "orion_draft", answered: ai.ok, grounded: !!workspaceContextBlock,
               routing: ORION_INTELLIGENCE_VERSION },
+            ...strategyMeta(),
             ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }),
           },
         );
@@ -3575,7 +3583,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       budget: fail.modelCalls,
           taskType: "pilot_chat",
           systemPrompt: converseSystemPrompt({
-            workspaceContext: workspaceContextBlock, facts,
+            workspaceContext: orionAnswerContext, facts,
             answerShape: evidenceDigest ? orionAnswerShapeFor(parts) + (extraRule ? `\n\n${extraRule}` : "") : null,
             delegationEnabled: delegationEnabled(),
             sharedIntelligence: sharedIntel,
@@ -3659,6 +3667,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             ...(rankedList ? { orion_ranked_list: rankedList } : {}),
             // The cards as data, for the Recommendations panel (display only; nothing in it acts).
             ...(recommending ? { orion_recommendations: { version: ORION_CARD_VIEW_VERSION, cards: recommendationView(recCards!, { count: rankCount }) } } : {}),
+            // W3 shadow (record only, never shown or prompted): word-vs-concept goal matching per card.
+            ...(orionGoalShadowMeta(recCards) ?? {}),
+            // W6: the goal-aware tie order (applied, or what WOULD move when the switch is off).
+            ...(orionGoalOrderMeta(evidenceDigest?.goal_order) ?? {}),
+            // W9: which strategy the answer prompt carried (only when the switch is on).
+            ...strategyMeta(),
             ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }),
           },
         );

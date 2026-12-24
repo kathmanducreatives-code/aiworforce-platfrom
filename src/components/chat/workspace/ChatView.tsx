@@ -18,6 +18,7 @@ import InterpretationPill from './bubbles/InterpretationPill';
 import SafetyChip from './bubbles/SafetyChip';
 import OrionEvidencePanel from './bubbles/OrionEvidencePanel';
 import OrionRecommendationsPanel from './bubbles/OrionRecommendationsPanel';
+import OrionCardFeedback from './bubbles/OrionCardFeedback';
 import OrionDraftChip from './bubbles/OrionDraftChip';
 import MemoryOfferCard from './bubbles/MemoryOfferCard';
 import AgentAvatar from './agents/AgentAvatar';
@@ -262,7 +263,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 )}
                 {meta?.orion_draft && <OrionDraftChip metadata={meta} />}
                 {meta?.memory_offer && <MemoryOfferCard metadata={meta} />}
-                {meta?.orion_recommendations && <OrionRecommendationsPanel metadata={meta} />}
+                {meta?.orion_recommendations && <OrionRecommendationsPanel metadata={meta} feedback={(c) => <OrionCardFeedback c={c} />} />}
                 {meta?.orion_evidence && <OrionEvidencePanel metadata={meta} />}
                 {showPennSafety && (
                   <div className="mt-1.5"><SafetyChip /></div>

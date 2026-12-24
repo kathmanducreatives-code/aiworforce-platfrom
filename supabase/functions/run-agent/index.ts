@@ -45,6 +45,7 @@ import { buildIntegrationStatus } from "../_shared/integrationReadiness.ts";
 import { renderContentBrain, type RecentContent } from "../_shared/contentBrainContext.ts";
 import { loadCompanyBrainContext, type LoaderDb } from "../_shared/companyBrainContextLoader.ts";
 import { renderBrainMemoryBlock } from "../_shared/companyBrainAgentViews.ts";
+import { strategyPromptBlock, strategyPromptEnabled } from "../_shared/brainStrategy/promptBlock.ts";
 import { decideWorkspaceAccess } from "../_shared/workspaceAccessGuard.ts";
 import { isServiceRoleBearer } from "../_shared/serviceRoleAuth.ts";
 import { loadV2OwnedTaskIds, loadV2OwnedTaskIdsStrict } from "../_shared/leadMissionV2Request.ts";
@@ -1814,6 +1815,13 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
       if (loaded.ok && loaded.context.status !== "missing") {
         contentProfile = loaded.context.effective_profile;
         memoryBlock = renderBrainMemoryBlock(loaded.context, "lyra");
+        // W9 (off unless AGENTORY_BRAIN_STRATEGY_PROMPT=true): offer, problems, buyers and goals for the
+        // draft, from the same snapshot. It travels with the memory block, so the same gates apply.
+        const lyraStrategy = strategyPromptBlock(loaded.context, "lyra.draft", { enabled: strategyPromptEnabled() });
+        if (lyraStrategy.text) {
+          memoryBlock = memoryBlock ? `${memoryBlock}\n\n${lyraStrategy.text}` : lyraStrategy.text;
+          console.log("[run-agent][brain-strategy-prompt]", lyraStrategy.stamp);
+        }
         contentGate = brainReadinessV2Enabled((k) => { try { return Deno.env.get(k); } catch { return undefined; } })
           ? companyBrainReadiness(normalizeCompanyBrain(contentProfile ?? {}), loaded.context.onboarding_completed).state !== "draft"
           : loaded.context.onboarding_completed;

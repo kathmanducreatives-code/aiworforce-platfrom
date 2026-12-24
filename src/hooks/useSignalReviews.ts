@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchSignalReviews, upsertSignalReview, bulkUpdateSignalReviews } from "@/lib/signalReviews";
 import { indexReviewsBySignal, type ReviewStatus, type SignalReviewRow } from "@/lib/signalReviewModel";
-import { recordSignalDecision } from "@/lib/companyBrain/memoryApi";
+import { recordDecisionEvent, recordSignalDecision } from "@/lib/companyBrain/memoryApi";
+import { signalReviewDecision } from "@/lib/companyBrain/decisionEvents";
 
 export function useSignalReviews(workspaceId: string | null) {
   const [reviewsBySignal, setReviewsBySignal] = useState<Record<string, SignalReviewRow>>({});
@@ -39,6 +40,10 @@ export function useSignalReviews(workspaceId: string | null) {
       if (status === "ignored" || prev?.status === "ignored") {
         void recordSignalDecision(workspaceId, signalId, status === "ignored");
       }
+      // W7: the verdict also teaches the Brain (as an event; any pattern is only PROPOSED, for a
+      // person to approve). Best-effort and not awaited; the server reads the signal's features.
+      const verdict = signalReviewDecision(prev?.status, status);
+      if (verdict) void recordDecisionEvent(workspaceId, { subjectKind: "signal", subjectRef: signalId, outcome: verdict, surface: "lisa_signal" });
     } catch (e) {
       // rollback
       setReviewsBySignal((m) => {

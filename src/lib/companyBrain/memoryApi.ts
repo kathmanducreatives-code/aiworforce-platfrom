@@ -168,6 +168,124 @@ export async function recordSignalDecision(workspaceId: string, signalId: string
   } catch { /* advisory: the review itself already saved */ }
 }
 
+// ───────────────────────────────────────── W7/W8: learning from decisions ────
+
+export type DecisionSubjectKind = 'lead' | 'account' | 'signal' | 'recommendation';
+export type DecisionSurface = 'orion_card' | 'orion_chat' | 'atlas_review' | 'lisa_signal' | 'company_brain_page';
+export interface DecisionEventInput {
+  subjectKind: DecisionSubjectKind;
+  /** The record's id; for an ORION recommendation, the company's domain. */
+  subjectRef: string;
+  outcome: 'accepted' | 'rejected';
+  surface: DecisionSurface;
+  reasonCode?: string | null;
+  /** F1, optional: reasons from the closed list and a short note (never counted until a reason is confirmed). */
+  reasons?: string[];
+  note?: string | null;
+  idempotencyKey?: string;
+}
+/** What a person's own words suggest: offered back to them, never applied. */
+export interface FeedbackSuggestions { reasons: string[]; brain_corrections: Array<{ add_kind: 'exclude_industry' | 'exclude_geography' | 'company_size'; value: string; label: string }> }
+export type DecisionEventResult =
+  | { recorded: true; id: string; features: Record<string, unknown>; suggestions?: FeedbackSuggestions }
+  | { recorded: false; reason: 'unavailable' | 'not_found' | 'forbidden' | 'error' };
+
+/**
+ * Tell the Company Brain what a person decided about ONE record, so consistent patterns can later be
+ * PROPOSED as ranking preferences (never applied without approval). The server reads the record's
+ * features itself. Best-effort: a viewer, a record the server cannot find, or an environment without
+ * the decision store simply records nothing, and the person's own action is unaffected.
+ */
+export async function recordDecisionEvent(workspaceId: string, d: DecisionEventInput): Promise<DecisionEventResult> {
+  try {
+    const { data, error } = await supabase.functions.invoke('company-brain-memory', { body: {
+      action: 'record_decision', workspace_id: workspaceId, subject_kind: d.subjectKind, subject_ref: d.subjectRef,
+      outcome: d.outcome, source_surface: d.surface, reason_code: d.reasonCode ?? null, idempotency_key: d.idempotencyKey ?? newIdempotencyKey(),
+      ...(d.reasons?.length ? { reasons: d.reasons } : {}), ...(d.note ? { note: d.note } : {}),
+    } });
+    if (error) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const status = (error as any).context?.status as number | undefined;
+      return { recorded: false, reason: status === 503 ? 'unavailable' : status === 404 ? 'not_found' : status === 403 || status === 401 ? 'forbidden' : 'error' };
+    }
+    const out = (data ?? {}) as { outcome?: string; id?: string; features?: Record<string, unknown>; suggestions?: FeedbackSuggestions };
+    return out.outcome === 'ok' ? { recorded: true, id: String(out.id ?? ''), features: out.features ?? {}, ...(out.suggestions ? { suggestions: out.suggestions } : {}) } : { recorded: false, reason: 'error' };
+  } catch {
+    return { recorded: false, reason: 'error' };
+  }
+}
+
+/** F1: why a decision went the way it did, added after the verdict. Returns the reason text when refused. */
+export async function sendDecisionFeedback(workspaceId: string, d: { decisionEventId: string; reasons: string[]; note?: string | null; idempotencyKey?: string }):
+  Promise<{ ok: true; suggestions?: FeedbackSuggestions } | { ok: false; reason: string }> {
+  const { data, error } = await supabase.functions.invoke('company-brain-memory', { body: {
+    action: 'decision_feedback', workspace_id: workspaceId, decision_event_id: d.decisionEventId, reasons: d.reasons,
+    ...(d.note ? { note: d.note } : {}), idempotency_key: d.idempotencyKey ?? newIdempotencyKey(),
+  } });
+  if (error) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ctx = (error as any).context;
+    let reason = 'Could not save this. Your decision still stands.';
+    try { const b = ctx && typeof ctx.json === 'function' ? await ctx.json() : null; if (b?.error && typeof b.error === 'string' && b.error.length < 120) reason = b.error; } catch { /* keep generic */ }
+    return { ok: false, reason: ctx?.status === 503 ? 'Reasons are not enabled on this environment yet.' : reason };
+  }
+  const out = (data ?? {}) as { outcome?: string; reason?: string; suggestions?: FeedbackSuggestions };
+  return out.outcome === 'ok' ? { ok: true, ...(out.suggestions ? { suggestions: out.suggestions } : {}) } : { ok: false, reason: out.reason ?? 'Could not save this.' };
+}
+
+/** F1: the team's answer to "which mattered?". The server finds the question's decisions again itself. */
+export async function answerLearningQuestion(workspaceId: string, questionKey: string, choices: string[]): Promise<{ ok: true; recorded_on: number } | { ok: false; reason: string }> {
+  const { data, error } = await supabase.functions.invoke('company-brain-memory', { body: {
+    action: 'decision_feedback', workspace_id: workspaceId, question_key: questionKey, choices, idempotency_key: newIdempotencyKey(),
+  } });
+  if (error) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const status = (error as any).context?.status as number | undefined;
+    return { ok: false, reason: status === 409 ? 'The decisions changed since this question was asked. Check again.' : status === 403 ? 'Your role cannot teach the Company Brain.' : 'Could not save the answer. Nothing was changed.' };
+  }
+  const out = (data ?? {}) as { outcome?: string; recorded_on?: number };
+  return out.outcome === 'ok' ? { ok: true, recorded_on: Number(out.recorded_on ?? 0) } : { ok: false, reason: 'Could not save the answer. Nothing was changed.' };
+}
+
+export interface LearnedSummary { dedupe_key: string; feature: string; key: string; direction: 'prefer' | 'deprioritize'; label: string; basis: 'stated' | 'inferred'; confidence: string; evidence_shown: number; rationale: string }
+export interface LearningQuestionView { question_key: string; direction: 'prefer' | 'deprioritize'; options: Array<{ feature: string; key: string; label: string }>; decisions: number; question: string }
+export interface LearnedReviewView { memory_id: string; label: string; direction: 'prefer' | 'deprioritize'; status: 'disagrees' | 'due_for_review'; newer_decisions: number; agreeing: number; why: string }
+export interface ScopeQuestionView { feature: string; key: string; label: string; accepted: number; subjects: number; question: string }
+export interface LearningRun {
+  mode: 'preview' | 'submit';
+  decisions_considered: number;
+  ignored_record_reasons: number;
+  /** Suggestions already waiting in “Needs review” (not offered again until reviewed). */
+  already_waiting: number;
+  scope_questions: ScopeQuestionView[];
+  /** F1: features Agentory cannot tell apart, asked rather than guessed. */
+  questions: LearningQuestionView[];
+  reviews: LearnedReviewView[];
+  evidence: { explained: number; unexplained: number; explanations: Record<string, number>; baseline_rejection_rate: number | null; stated_without_value: number; feedback_available: boolean };
+  caps: { per_run: number; used_last_day: number };
+  ready?: LearnedSummary[];
+  would_submit?: string[];
+  submitted?: Array<LearnedSummary & { outcome: string; proposal_id?: string }>;
+  deferred?: LearnedSummary[];
+}
+export class LearningUnavailableError extends Error {
+  constructor() { super('Learning from decisions is not enabled on this environment yet.'); }
+}
+
+/** W8: preview what the team's decisions suggest, or queue the suggestions for review (editors). */
+export async function runLearning(workspaceId: string, mode: 'preview' | 'submit'): Promise<LearningRun> {
+  const { data, error } = await supabase.functions.invoke('company-brain-memory', { body: { action: 'learning_run', workspace_id: workspaceId, mode } });
+  if (error) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ctx = (error as any).context;
+    if (ctx?.status === 503) throw new LearningUnavailableError();
+    let reason = 'error';
+    try { const b = ctx && typeof ctx.json === 'function' ? await ctx.json() : null; reason = String(b?.error ?? b?.reason ?? 'error'); } catch { /* keep generic */ }
+    throw new MemoryWriteError(reason, reason === 'brain_role_forbidden' ? 'Your role can see suggestions but not send them for review.' : 'Learning could not run. Nothing was changed.');
+  }
+  return data as LearningRun;
+}
+
 /**
  * After content is approved: ask the server to turn its angle into a LYRA
  * proposal (pending review). Best-effort; a viewer or an environment without

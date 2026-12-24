@@ -26,8 +26,10 @@ import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, t
 import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
 import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
-import { buildRecommendations, type RecommendationCard } from "./orionRecommendations.ts";
+import { applyGoalOrder, buildRecommendations, goalOrderEnabled, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
 import { orionAssessmentFor, type OrionAssessmentView } from "./orionAssessmentReadModel.ts";
+import { strategyOf } from "./companyBrainAgentViews.ts";
+import { brainShadowEnabled } from "./brainStrategy/shadow.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
 export const ORION_EVIDENCE_MAX_ITEMS = 8;
@@ -160,6 +162,8 @@ export interface OrionEvidenceDigest {
   lead_table?: LeadTable;
   /** Why it matters / why now / next step for each row of `lead_table` (orionRecommendations.ts). */
   recommendations?: RecommendationCard[];
+  /** W6: the goal-aware tie order, applied or shadow only (null without a strategy). */
+  goal_order?: GoalOrderRecord | null;
 }
 
 /**
@@ -414,11 +418,20 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
       try { assessments.set(e.provenance.record_id, orionAssessmentFor({ lead: e, d2: e.d2, signal: sig, profile, buyerPersonas: personas, now })); }
       catch { /* a malformed stored row is shown without an assessment, never guessed */ }
     }
-    const recommendations = buildRecommendations({
-      table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, assessments,
+    // W3 shadow (record only): the Brain strategy and each lead's stored D2 facts, so every card can
+    // carry the word-vs-concept goal comparison. AGENTORY_BRAIN_SHADOW=false switches it off.
+    const leadFacts = new Map<string, { industry: string | null; employee_count: string | null }>();
+    for (const e of got.items) if (e.source_type === "lead" && e.d2) leadFacts.set(e.provenance.record_id, { industry: e.d2.industry, employee_count: e.d2.employee_count });
+    // W6: goal-aware order inside ties. AGENTORY_ORION_GOAL_ORDER=true applies it; otherwise (shadow on)
+    // only what WOULD move is recorded. Either way eligibility, tiers and stored fits are untouched.
+    const shadowOn = brainShadowEnabled(), orderOn = goalOrderEnabled();
+    const strategy = got.brain && (shadowOn || orderOn) ? strategyOf(got.brain) : null;
+    const built = buildRecommendations({
+      table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, assessments, strategy, leadFacts, shadow: shadowOn,
       excluded: got.brain ? (c) => { const hit = matchExclusion(got.brain!.exclusions, c); return hit ? { label: hit } : null; } : undefined,
     });
-    return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table, recommendations };
+    const ordered = applyGoalOrder(lead_table, built, { enabled: orderOn });
+    return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table: ordered.table, recommendations: ordered.cards, goal_order: ordered.record };
   } catch (e) {
     console.warn("[orion-evidence] unavailable", e instanceof Error ? e.message : String(e));
     return null;

@@ -36,6 +36,7 @@ import {
 } from "../_shared/executiveBrief.ts";
 import { renderCompanyBrainBlock } from "../_shared/companyBrainContext.ts";
 import { agentBrainStamp, renderBrainMemoryBlock } from "../_shared/companyBrainAgentViews.ts";
+import { strategyPromptBlock, strategyPromptEnabled, type StrategyPrompt } from "../_shared/brainStrategy/promptBlock.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
 
 /**
@@ -149,6 +150,7 @@ Deno.serve(withBuildStamp(async (req) => {
 
   // Nothing to word when there is nothing to brief on: skip the call entirely.
   const worthWording = deterministic.priorities.length > 0;
+  let briefStrategy: StrategyPrompt = { text: "", stamp: null };
 
   try {
     if (!spend.allowed) throw new SkipPolish();
@@ -157,8 +159,12 @@ Deno.serve(withBuildStamp(async (req) => {
     // no second read, so the wording cannot see a different Brain than the ranking.
     const shared = ctx.shared_brain ?? null;
     const profile = (shared?.effective_profile ?? {}) as Record<string, unknown>;
+    // W9 (off unless AGENTORY_BRAIN_STRATEGY_PROMPT=true): goals, deadlines and offer as FACTS, so the
+    // wording checker holds the model to them like any other fact.
+    briefStrategy = strategyPromptBlock(shared, "orion.brief", { enabled: strategyPromptEnabled() });
     const brainBlock = renderCompanyBrainBlock(profile, !!shared?.onboarding_completed) +
-      (shared ? "\n\n" + renderBrainMemoryBlock(shared, "orion") : "");
+      (shared ? "\n\n" + renderBrainMemoryBlock(shared, "orion") : "") +
+      (briefStrategy.text ? "\n\n" + briefStrategy.text : "");
     const facts = modelFacts(deterministic, brainBlock);
     const ai = await generateText({
       taskType: "helper",
@@ -216,6 +222,8 @@ Deno.serve(withBuildStamp(async (req) => {
     console.warn("[daily-brief][model-ledger] drain failed:", e);
   }
 
+  // W9: which strategy the wording was given (only when the switch is on). The B2.4 stamp below is unchanged.
+  if (briefStrategy.stamp) brief = { ...brief, brain_strategy_prompt: briefStrategy.stamp } as typeof brief;
   const markdown = renderExecutiveBriefMarkdown(brief);
   const briefBrain = agentBrainStamp(ctx.shared_brain ?? null, "orion");
 

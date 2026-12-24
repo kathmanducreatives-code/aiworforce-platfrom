@@ -41,6 +41,7 @@ import {
   activeDecisions, canonicalDomain, deriveExclusions, effectiveStatus, isServable, needsReview,
   provenanceTag, type Exclusions, type MemoryItem,
 } from "./brainMemoryModel.ts";
+import { buildBrainStrategy, emptyStrategy, type BrainStrategy } from "./brainStrategy/strategy.ts";
 
 // ───────────────────────────────────────────────────────────── DB surface ────
 
@@ -106,6 +107,15 @@ export interface SharedBrainContext {
   recent_changes: RecentChange[];
   /** Which memory items changed the effective profile, for "how memory was used". */
   applied: Array<{ memory_id: string; fact_key: string; effect: string }>;
+  /**
+   * Strategic intelligence (W1, 2026-12-24): parsed goals, business understanding and approved
+   * learned-ranking preferences, derived from exactly what this context serves. Ranking and
+   * explanation context only: it never widens policy, and nothing reads it yet (W2+).
+   * Identified by (context_id, strategy.version); context_id itself is unchanged.
+   * Always set by the loader; optional so hand-built contexts (fixtures, fakes) stay valid. Read it
+   * through `strategyOf(ctx)` (companyBrainAgentViews.ts), which serves an empty strategy when absent.
+   */
+  strategy?: BrainStrategy;
   warnings: string[];
 }
 
@@ -319,15 +329,19 @@ export async function loadCompanyBrainContext(
 
   const servable = memory.filter((m) => isServable(m, now));
   const goals: SharedBrainContext["goals"] = [];
+  // When each goal was written, for the strategy only (resolves "by March" / "in 90 days" against
+  // the writing time, not the load time). `goals` itself keeps its shape.
+  const goalWrittenAt: Array<string | null> = [];
+  const isoOf = (t: number) => (t > 0 ? new Date(t).toISOString() : null);
   const g = obj(profile.goals);
   for (const [k, v] of Object.entries(g)) {
-    if (typeof v === "string" && v.trim()) goals.push({ text: v.trim(), source: `profile goals.${k}` });
+    if (typeof v === "string" && v.trim()) { goals.push({ text: v.trim(), source: `profile goals.${k}` }); goalWrittenAt.push(isoOf(sectionChangedAt("goals"))); }
   }
   const firstHelp = str(obj(profile.founder).first_help_goal);
-  if (firstHelp) goals.push({ text: firstHelp, source: "profile founder.first_help_goal" });
+  if (firstHelp) { goals.push({ text: firstHelp, source: "profile founder.first_help_goal" }); goalWrittenAt.push(isoOf(sectionChangedAt("founder"))); }
   for (const m of servable.filter((m) => m.category === "goals" || m.category === "sales_priority")) {
     const t = typeof m.value === "string" ? m.value : strs(m.value).join("; ");
-    if (t) goals.push({ text: t, source: `${m.kind} ${m.fact_key} (${provenanceTag(m)})` });
+    if (t) { goals.push({ text: t, source: `${m.kind} ${m.fact_key} (${provenanceTag(m)})` }); goalWrittenAt.push(isoOf(ms(m.updated_at))); }
   }
 
   const recent_changes: RecentChange[] = [
@@ -353,6 +367,20 @@ export async function loadCompanyBrainContext(
   });
   const fingerprint = `${String(brainRow?.updated_at ?? "none")}|${maxMem || "none"}|${memory.length}`;
 
+  const preferences = servable.filter((m) => m.kind === "preference");
+  const facts = servable.filter((m) => m.kind === "fact");
+  // Every agent loads through here: a strategy failure degrades to an empty strategy, never a failed load.
+  let strategy: BrainStrategy;
+  try {
+    strategy = buildBrainStrategy({
+      context_id, goals: goals.map((x, i) => ({ ...x, written_at: goalWrittenAt[i] ?? null })),
+      canonical, facts, preferences, now,
+    });
+  } catch {
+    strategy = emptyStrategy(context_id);
+    warnings.push("strategy_unavailable");
+  }
+
   return {
     ok: true,
     context: {
@@ -365,8 +393,8 @@ export async function loadCompanyBrainContext(
       effective_profile: fold.effective,
       canonical,
       goals,
-      preferences: servable.filter((m) => m.kind === "preference"),
-      facts: servable.filter((m) => m.kind === "fact"),
+      preferences,
+      facts,
       decisions: activeDecisions(memory, now),
       exclusions: deriveExclusions(memory, now),
       competitors: fold.competitors,
@@ -375,6 +403,7 @@ export async function loadCompanyBrainContext(
       pending_proposals: proposalR.data.length,
       recent_changes,
       applied: fold.applied,
+      strategy,
       warnings,
     },
   };

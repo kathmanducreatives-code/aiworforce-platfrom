@@ -55,6 +55,12 @@ export interface CollectContext {
   facility_types?: string[] | null;
   /** D1: the requested company size (employees). A small target changes how expansion is searched. */
   company_size?: { min: number | null; max: number | null } | null;
+  /**
+   * W5 (behind AGENTORY_LISA_GOAL_RESEARCH): the goal-chosen place and industry that fill the same
+   * templates. Words only: `place` replaces the first geography in query text, `industry` moves one
+   * of `industries` first. The number of queries never changes. Absent = today's queries exactly.
+   */
+  focus?: { place: string | null; industry: string | null; goal_id: string | null; why: string } | null;
 }
 
 /**
@@ -97,8 +103,13 @@ export const MAX_QUERIES_PER_PLAN = 12;
 
 const q = (s: string) => s.replace(/\s+/g, " ").trim();
 const named = (s: WatchSubject) => (s.domain ? `"${s.name}" OR ${s.domain}` : `"${s.name}"`);
-const firstGeo = (c: CollectContext) => c.geographies.find((g) => g.trim()) ?? "";
-const industries = (c: CollectContext) => c.industries.filter((i) => i.trim()).slice(0, 2);
+const firstGeo = (c: CollectContext) => c.focus?.place || (c.geographies.find((g) => g.trim()) ?? "");
+const industries = (c: CollectContext) => {
+  const all = c.industries.filter((i) => i.trim());
+  const f = c.focus?.industry;
+  // W5: a reordering only — the focus is one of these industries, so the list's length is unchanged.
+  return (f && all.includes(f) ? [f, ...all.filter((i) => i !== f)] : all).slice(0, 2);
+};
 const firstIndustry = (c: CollectContext) => industries(c)[0] ?? "";
 
 const COLLECTORS: Record<LisaCategory, Collector> = {
@@ -177,8 +188,8 @@ export function collectorFor(category: string): Collector | null {
 }
 
 /** The full, bounded query plan for one subject. Deterministic; de-duplicated; capped. */
-export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{ category: LisaCategory; query: string; window_days: number }> {
-  const out: Array<{ category: LisaCategory; query: string; window_days: number }> = [];
+export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{ category: LisaCategory; query: string; window_days: number; focus?: { goal_id: string | null; why: string } }> {
+  const out: Array<{ category: LisaCategory; query: string; window_days: number; focus?: { goal_id: string | null; why: string } }> = [];
   const seen = new Set<string>();
   // The user's own search cap ("maximum 3 searches") narrows the plan; it never widens it.
   const cap = Math.min(MAX_QUERIES_PER_PLAN, subject.limits?.max_searches ?? Infinity);
@@ -206,7 +217,9 @@ export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{
       seen.add(query);
       // A requested window replaces the category default (the provider applies its nearest covering
       // preset; the exact window is enforced after extraction — window.ts).
-      out.push({ category: c.category, query, window_days: windowFor(c) });
+      out.push({ category: c.category, query, window_days: windowFor(c),
+        // W5: why these words (only when a goal chose them; market watches only).
+        ...(ctx.focus && subject.kind === "market" ? { focus: { goal_id: ctx.focus.goal_id, why: ctx.focus.why } } : {}) });
     }
   }
   return out;
