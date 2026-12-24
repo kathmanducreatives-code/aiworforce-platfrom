@@ -1,6 +1,6 @@
 # Hosted offline acceptance plan — unified integration (2026-12-24)
 
-Status: **PREPARED, NOT DEPLOYED.** Nothing in this document has been executed on Brain TEST.
+Status: **DEPLOYED 2026-12-24** (lisa-monitor v31, lead-pipeline v26, pilot-chat v40). No-spend acceptance done — results in §10. Checks that need a model call are held.
 Target: Brain TEST `jekgwafobrzamoupehnn` only. No production, no `launch/hardening`.
 
 ## 1. Candidate
@@ -115,3 +115,27 @@ Pass criteria for every scenario: no 5xx, no provider-ledger row with a charge, 
 ## 9. Explicitly out of scope
 
 Apify activation or any paid provider call; secret/flag changes (including the ceiling restore); hosted migrations; agent-collaboration; run-monitoring-scan; production; merges into `launch/hardening`; closing PR #302.
+
+## 10. Results (2026-12-24)
+
+**Deployment** (approved; in order): lisa-monitor v30→**v31**, lead-pipeline v25→**v26**, pilot-chat v39→**v40**. For each: the hosted bundle, downloaded after deploy, is byte-identical to the candidate built at `08d81031`; `verify_jwt = true`; an unauthenticated POST gets 401; a CORS preflight gets 200, so the function boots. The other eight functions are unchanged.
+
+**No-spend acceptance** (TEST owner on Northwind, preview `agentory-integrated-brain-test`):
+
+| Scenario | Result |
+|---|---|
+| A1 Signals → Monitoring | PASS — 26 real plans; the 10 the DB shows without `instructions_version` (2 approved, 8 drafts) are flagged "drafted before explicit instructions"; "Run once" is disabled on them |
+| A2 Dashboard / redesign | PASS — dashboard, agents and executive brief load |
+| B lisa-monitor `status` / `signals` / `weekly` (member reads, no model/provider) | PASS — 200; 8 signals, weekly digest 2 items; mode provider, schedule off, emergency stop off |
+| B1 new urgency / geography wording | EXPECTED, NOT YET VISIBLE — the stored Dec 19 signals keep their scan-time `why_now` (`relevance_recomputed: false`). Relevance is recomputed only when the Brain fingerprint changes; new wording appears on the next scan or after a Brain change |
+| D1 Company Brain | PASS — loads active, owner can edit. Note: "View only" flashes while the role query loads (`useWorkspaceRole` defaults to viewer); pre-existing |
+| E ORION history | PASS — past conversations render; opening one makes no function call |
+| Lead Library | PASS — 10 accounts, verification UI present; no function call on load |
+| Spend | PASS — last 3 h: 0 provider-ledger rows, 0 lead model calls, 0 LISA runs, 0 credit transactions |
+
+**Held (each makes a capped OpenAI call):** C1 `strategy_plan`, C2 `verify_plan` (both interpret the request with a model), E1 ORION recommendation cards.
+**Not run by design:** B2 server-side `run_plan` refusal — a check that wrongly passed would start a real Firecrawl scan (`LISA_FIRECRAWL_API_KEY` is set and mode is `provider`); covered by unit tests.
+
+**Observations, pre-existing and not from this deploy:**
+- `tool-availability` is not deployed on Brain TEST, so the app's call fails CORS.
+- In Workforce Chat's empty state, the rotating example prompts overlap the last suggestion card.
