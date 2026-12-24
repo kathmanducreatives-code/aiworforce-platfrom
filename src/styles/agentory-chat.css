@@ -4,11 +4,11 @@
  * is migrated deliberately. Inside the chat, the shadcn tokens (--background, --card, --border …) are
  * re-pointed at the neutral palette below, so every existing component and workflow card inherits it.
  *
- * Contrast (WCAG, against --ag-bg #090A0C): primary text 16.9:1, secondary text 6.6:1, accent 10.1:1;
+ * Contrast (WCAG, against --ag-bg #050506): primary text 18.2:1, secondary text 8.7:1, accent 9.4:1;
  * secondary text on a card surface (#15171B) 6.0:1 — all above AA for body text.
  */
 :root {
-  --ag-bg: #090a0c;
+  --ag-bg: #050506;
   --ag-sidebar: #101114;
   --ag-surface: #15171b;
   --ag-composer: #191b20;
@@ -32,7 +32,7 @@
   /* Workspace surfaces (Obsidian Platinum, 2026-12-13): the same type, accent and specialist colours as
      the chat, on the neutral obsidian ground. Contrast on --ag-ws-surface #181B1F: text 15.7:1,
      text-2 7.1:1, text-3 4.8:1, accent 8.3:1. */
-  --ag-ws-bg: #090a0c;
+  --ag-ws-bg: #050506;
   --ag-ws-sidebar: #111317;
   --ag-ws-surface: #181b1f;
   --ag-ws-elevated: #20242a;
@@ -44,7 +44,7 @@
 }
 
 .ag-chat {
-  --background: 220 14% 4%;
+  --background: 240 9% 2%;
   --foreground: 220 9% 93%;
   --card: 220 13% 9%;
   --card-foreground: 220 9% 93%;
@@ -185,7 +185,7 @@
   --ag-text: var(--ag-ws-text);
   --ag-text-2: var(--ag-ws-text-2);
   --ag-text-3: var(--ag-ws-text-3);
-  --background: 220 14% 4%;
+  --background: 240 9% 2%;
   --foreground: 220 10% 95%;
   --card: 214 13% 11%;
   --card-foreground: 220 10% 95%;

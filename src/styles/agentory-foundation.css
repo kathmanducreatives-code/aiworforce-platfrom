@@ -88,7 +88,7 @@
   --ag-accent: var(--ag-primary);
   --ag-accent-ink: var(--ag-primary-ink);
   --ag-line: var(--ag-hairline);
-  --background: 220 14% 4%;   /* = obsidian, for components that read the shadcn tokens */
+  --background: 240 9% 2%;   /* = jet #050506, for components that read the shadcn tokens */
   --card: 214 13% 11%;         /* = elevated */
   --popover: 214 13% 11%;
   --border: 0 0% 100% / 0.09;
@@ -134,20 +134,20 @@
      (calm) intensity of agentory-ambient.css, with the same static stars — still, so there is one light and no second animated
      layer, never a separate chat background. (Intelligence Chat UI-2.) */
   background:
-    radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(2 3 4 / 0.62)),
-    radial-gradient(750px 475px at 40% 5px, rgb(150 162 166 / 0.07), rgb(120 132 136 / 0.045) 26%, rgb(90 100 104 / 0.02) 52%, transparent 76%),
-    radial-gradient(550px 380px at calc(100% - 210px) calc(100% + 100px), rgb(110 120 132 / 0.05), rgb(80 88 98 / 0.018) 50%, transparent),
-    radial-gradient(600px 380px at calc(100% - 340px) -40px, rgb(200 208 218 / 0.045), rgb(150 160 172 / 0.015) 50%, transparent),
+    radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(3 3 3 / 0.62)),
+    radial-gradient(750px 475px at 40% 5px, rgb(160 160 160 / 0.033), rgb(130 130 130 / 0.021) 26%, rgb(100 100 100 / 0.01) 52%, transparent 76%),
+    radial-gradient(550px 380px at calc(100% - 210px) calc(100% + 100px), rgb(120 120 120 / 0.02), rgb(88 88 88 / 0.007) 50%, transparent),
+    radial-gradient(600px 380px at calc(100% - 340px) -40px, rgb(205 205 205 / 0.024), rgb(160 160 160 / 0.008) 50%, transparent),
     url("../assets/ambient/stars-near.svg") 0 0 / 1471px 1031px,
     url("../assets/ambient/stars-far.svg") 311px 197px / 887px 613px,
-    radial-gradient(140% 100% at 42% -10%, #111214 0%, #0c0d0f 38%, #050506 78%);
+    radial-gradient(140% 100% at 42% -10%, #0a0a0b 0%, #070708 38%, #050506 72%);
   will-change: transform, opacity;
 }
 /* Reading veil: the light stays, but quieter behind the conversation column. */
 .ag-chat-thread-pane { position: relative; isolation: isolate; }
 .ag-chat-thread-pane::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse 58% 72% at 50% 46%, rgb(9 10 12 / 0.5), rgb(9 10 12 / 0.18) 70%, transparent);
+  background: radial-gradient(ellipse 58% 72% at 50% 46%, rgb(5 5 6 / 0.5), rgb(5 5 6 / 0.18) 70%, transparent);
 }
 [data-theme='light'] .ag-chat-shell { background: var(--ag-obsidian); }
 [data-theme='light'] .ag-chat-thread-pane::before { display: none; }
@@ -168,7 +168,7 @@
 .ag-icon-btn:hover { background: rgb(255 255 255 / 0.05); color: var(--ag-fg); }
 .ag-icon-btn[aria-expanded='true'] { color: var(--ag-fg); }
 /* the composer sits on the page, not on an opaque band */
-.ag-chat-composer-dock { background: linear-gradient(180deg, transparent, rgb(11 12 14 / 0.85) 40%); }
+.ag-chat-composer-dock { background: linear-gradient(180deg, transparent, rgb(5 5 6 / 0.85) 40%); }
 
 /* ── conversations: a graphite column on desktop, a drawer on mobile ───── */
 .ag-chat-sidebar {

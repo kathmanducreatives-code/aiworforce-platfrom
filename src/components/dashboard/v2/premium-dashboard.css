@@ -12,7 +12,7 @@
   color: var(--ag-glass-text);
   /* The chat composer and helpers read the workspace tokens; on this page they are neutral. */
   /* Obsidian Platinum v2 — one palette for the page: obsidian / graphite / platinum, emerald only as accent. */
-  --pd-canvas: #090a0c;
+  --pd-canvas: #050506;
   --pd-surface: #111317;
   --pd-elevated: #181b1f;
   --pd-hover: #20242a;

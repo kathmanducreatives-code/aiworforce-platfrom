@@ -2,10 +2,9 @@
  * Refined Titanium, level 0 "Obsidian canvas" (2026-12-23), refining Midnight Emerald (2026-12-19).
  *
  * A jet-black room, almost all of it dark, lit by three extremely faint NEUTRAL sources — no green atmosphere:
- *   key        a soft titanium light, high and left of centre (behind the agent cards on the dashboard),
- *              with the faintest trace of emerald at its core
- *   fill       a cool graphite light, low on the far right
- *   reflection a cool silver light from the upper right (::before)
+ *   key        a soft neutral light, high and left of centre (behind the agent cards on the dashboard)
+ *   fill       a neutral graphite light, low on the far right
+ *   reflection a neutral silver light from the upper right (::before)
  *   falloff    a vignette, so the light fades into black instead of ending (::after)
  * plus two static, deterministic star layers (assets/ambient/stars-*.svg: tiny, sparse, mostly
  * white and silver, a few muted emerald) and a barely visible grain that stops gradient banding.
@@ -15,8 +14,9 @@
  */
 .ag-ambient {
   position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none;
-  /* jet black #050506 → obsidian #0c0d0f, a smoked-titanium lift only near the top */
-  background: radial-gradient(140% 100% at 42% -10%, #111214 0%, #0c0d0f 38%, #050506 78%);
+  /* deep neutral jet black #050506, with the faintest lift near the top. Every light below is a pure
+     grey (equal R, G and B): the room never carries a green or blue cast. */
+  background: radial-gradient(140% 100% at 42% -10%, #0a0a0b 0%, #070708 38%, #050506 72%);
   /* page intensity: one room, brighter or calmer — never a different theme */
   --ag-amb-a: 0.55;
   --ag-amb-b: 0.45;
@@ -55,28 +55,26 @@
 /* key: broad neutral titanium, flat at its centre (no hotspot), high and left of centre */
 .ag-ambient__pool--a {
   width: 1500px; height: 950px; top: -470px; left: 40%; margin-left: -750px;
-  background:
-    radial-gradient(38% 34% at 50% 50%, rgb(57 196 169 / 0.035), transparent),
-    radial-gradient(closest-side, rgb(150 162 166 / 0.13), rgb(120 132 136 / 0.085) 26%, rgb(90 100 104 / 0.04) 52%, rgb(60 66 70 / 0.012) 76%, transparent);
+  background: radial-gradient(closest-side, rgb(160 160 160 / 0.06), rgb(130 130 130 / 0.038) 26%, rgb(100 100 100 / 0.018) 52%, rgb(64 64 64 / 0.006) 76%, transparent);
   opacity: var(--ag-amb-a);
 }
-/* fill: cool graphite, low on the far right */
+/* fill: neutral graphite, low on the far right */
 .ag-ambient__pool--b {
   width: 1100px; height: 760px; bottom: -480px; right: -340px;
-  background: radial-gradient(closest-side, rgb(110 120 132 / 0.09), rgb(80 88 98 / 0.03) 50%, transparent);
+  background: radial-gradient(closest-side, rgb(120 120 120 / 0.045), rgb(88 88 88 / 0.015) 50%, transparent);
   opacity: var(--ag-amb-b);
 }
-/* reflection: cool silver from the upper right */
+/* reflection: neutral silver from the upper right */
 .ag-ambient::before {
   content: ''; position: absolute; width: 1200px; height: 760px; top: -420px; right: -260px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(200 208 218 / 0.06), rgb(150 160 172 / 0.022) 50%, transparent);
+  background: radial-gradient(closest-side, rgb(205 205 205 / 0.034), rgb(160 160 160 / 0.012) 50%, transparent);
   opacity: var(--ag-amb-r);
   will-change: transform; transition: opacity 600ms ease;
 }
 /* falloff: the edges of the room go darker */
 .ag-ambient::after {
   content: ''; position: absolute; inset: 0;
-  background: radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(2 3 4 / 0.62));
+  background: radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(3 3 3 / 0.62));
 }
 
 /* Very slow and continuous: 68s, 84s and 90s loops that never line up. Mounted once in the shell,
