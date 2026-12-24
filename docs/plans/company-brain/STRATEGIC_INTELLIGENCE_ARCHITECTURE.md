@@ -1,7 +1,7 @@
 # Company Brain · Strategic Intelligence — architecture and implementation plan
 
 **Date:** 2026-12-24 · **Base:** `claude/agentory-intelligence-integration` @ `73f1f2cf` (Product + Discovery + frontend redesign, 11,171 edge tests green)
-**Status:** design + reference modules with tests (P0, `a69b70d1`). **W1 done** (loader attaches `strategy`; see §5a). No consumer reads it yet. Nothing deployed, no migration applied, no secret touched, no provider or model call made.
+**Status:** design + reference modules with tests (P0, `a69b70d1`). **W1 and W2 done** (loader attaches `strategy`; views, blocks, stamps, inspector and shadow comparison; see §5a/§5b). No agent prompt, card or score uses it yet. Nothing deployed, no migration applied, no secret touched, no provider or model call made.
 
 ---
 
@@ -183,7 +183,7 @@ Wiring touches these shared runtime files. Each needs an owner assigned before a
 | Step | File (current line) | Change | Risk |
 |---|---|---|---|
 | W1 ✅ | `companyBrainContextLoader.ts` | **Done (§5a).** `SharedBrainContext.strategy = {version, strategy_id, goals, understanding, learned}`, computed once per load. `context_id` deliberately unchanged. | Every agent loads through it. Additive field; failure degrades to an empty strategy. |
-| W2 | `companyBrainAgentViews.ts:105-182` | `orionView.goals` / `lisaView.priorities` gain parsed goals (keep the `text` fields). Add `strategicContextBlock(ctx, task)`. | View contracts (`atlas-brain-v1`) unchanged; additive only. |
+| W2 ✅ | `companyBrainAgentViews.ts`, `company-brain-memory/index.ts` (one response field) | **Done (§5b).** Views gain parsed goals, watch triggers and research intents; `strategicContextBlock`, `agentStrategyStamp`, `strategicInspection`; `brainStrategy/shadow.ts`. | View contracts (`atlas-brain-v1`), the memory block and the B2.4 stamp unchanged (tested). |
 | W3 | `orionRecommendations.ts:100-130` | `goalLinks` → `commercialRelevance(...).goals_served`. Keep the `GoalLink` shape (`shared` → matched dimensions). | ORION card copy and tests; recommendation dashboard. |
 | W4 | `lisa/relevance.ts:138-139` | Goal word match → goal served by concept; declared-trigger bonus. | LISA scoring tests and urgency wording (c9de49a4). |
 | W5 | `lisa/collectors.ts:54-123`, `lisa/pipeline.ts:142-150` | Plan from `lisaResearchIntents` when non-empty; current templates stay as fallback. | **Paid provider queries.** Query-count and budget tests; Firecrawl and Apify spend stays $0 until approved. |
@@ -208,12 +208,24 @@ Owner: this session (assigned by the user). Files: `companyBrainContextLoader.ts
 - **Verified.** 6 new loader tests. All loader-consuming functions type-check (company-brain-memory, run-agent, run-monitoring-scan, run-radar-scan, pilot-chat, lisa-monitor, daily-brief, lead-pipeline, workforce-dashboard). The 7 loader DB-contract files (79 tests) pass on local PG17. Full edge suite in the commit message.
 - **Not done (W2+).** No view, prompt or score reads `strategy`. Agent behaviour is unchanged.
 
+## 5b. W2 as implemented (2026-12-24, shadow mode)
+
+Owner: this session. Nothing an agent already receives changes. The tests check that the memory block for all four agents is byte-identical with and without `strategy`, and that the B2.4 stamp keeps its exact keys.
+
+- **Views (additive).** `orionView` gains `strategic_goals` and `strategy_id`. `lisaView` gains `strategic_goals`, `watch_triggers` (collectable declared triggers), `research_intents` and `strategy_id`. `goals`, `priorities` and every other field are unchanged. `atlasView` (the `atlas-brain-v1` contract) and `lyraView` are untouched.
+- **Blocks.** `strategicContextBlock(ctx, task)` gives the per-task strategic block. When there is no Brain it returns a fixed "none" line. It is **not appended to any prompt**; that is W9.
+- **Stamps.** `agentStrategyStamp(ctx, task)` → `{strategy_id, strategy_version, strategic_context_id, goals_parsed, understanding_level}`. It is separate from `AgentBrainStamp`, which is a stored, tested contract and is not changed.
+- **Inspector (the visible shadow surface).** The `company-brain-memory` `context` action returns one new field, `strategic`, from `strategicInspection`: the four agents' strategic blocks, the parsed goals with deadlines and anchors, the understanding level and gaps, the learned count and the research intents. This is display only. The frontend type ignores unknown keys, and no UI renders it yet.
+- **Shadow comparison.** `brainStrategy/shadow.ts`: `shadowGoalMatch(goals, strategy, subject, companyText)` runs ORION's current `goalLinks` and the concept match side by side, per goal (`both | lexical_only | concept_only | neither`). `summarizeShadow` aggregates a run. On the test fixtures, Fort Scott, Kan. is `concept_only` for a Midwest goal; a Texas logistics company is `lexical_only`, since it shares the word "logistics" but the place is outside the goal; Columbus, OH is `both`.
+- **Robustness.** `strategyOf(ctx)` serves an empty strategy for any context built without one (old fixtures, fakes), so the views never throw.
+- **Not done, on purpose.** Recording `shadowGoalMatch` on real runs needs a call in ORION's recommendation path (W3, `orionRecommendations.ts` / `executiveBriefContext.ts`) and LISA's relevance path (W4). Appending blocks to prompts is W9. Each needs its owner.
+
 ## 6. Phased roadmap
 
 | Phase | Scope | Gate to start | Deploy |
 |---|---|---|---|
 | **P0 (this change)** | Pure modules + tests + this document. | — | none |
-| P1 | W1 ✅ + W2: compute `strategy` in the loader (done); append the strategic block to ORION and LISA prompts only. Shadow-log `goals_served` beside the existing `goalLinks` (no behaviour change). | Owners assigned for W1/W2 | Codex → Brain TEST |
+| P1 | W1 ✅ + W2 ✅: compute `strategy` in the loader (done); views/blocks/inspector/shadow helpers (done); append the strategic block to ORION and LISA prompts only. Shadow-log `goals_served` beside the existing `goalLinks` (no behaviour change). | Owners assigned for W1/W2 | Codex → Brain TEST |
 | P2 | W3 + W4: ORION and LISA switch to concept goal matching. Compare against the P1 shadow logs on TEST workspaces. | P1 shadow data reviewed | Codex → TEST |
 | P3 | W5: goal-driven LISA research intents behind a flag, templates as fallback. Offline acceptance matrix with replay rows first. | Paid-call approval, query budget | TEST, flag off by default |
 | P4 | W6: D2 alignment from goals; per-workspace weights (eligibility floor-locked). | D2 owner sign-off | TEST |

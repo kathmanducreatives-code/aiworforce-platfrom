@@ -16,6 +16,11 @@ import type { SharedBrainContext } from "./companyBrainContextLoader.ts";
 import { decidedAgainst, provenanceTag, type MemoryItem } from "./brainMemoryModel.ts";
 import type { ExclusionKind, ExclusionRef } from "./atlasExclusionScreen.ts";
 import { normalizePhrase } from "./exclusionPhrase.ts";
+import { emptyStrategy, type BrainStrategy } from "./brainStrategy/strategy.ts";
+import type { StrategicGoal } from "./brainStrategy/goalModel.ts";
+import { triggerPriorities } from "./brainStrategy/businessModel.ts";
+import { compileAgentContext, lisaResearchIntents, type AgentTask, type ResearchIntent } from "./brainStrategy/agentContext.ts";
+import type { TriggerType } from "./brainStrategy/concepts.ts";
 
 export type BrainAgent = "orion" | "atlas" | "lyra" | "lisa";
 
@@ -100,6 +105,9 @@ export interface OrionBrainView {
   cited_preferences: Array<{ memory_id: string; text: string; source: string }>;
   needs_review: number;
   pending_proposals: number;
+  /** W2: the same goals, parsed (objective, targets, triggers, metric, horizon). `goals` is unchanged. */
+  strategic_goals: StrategicGoal[];
+  strategy_id: string;
 }
 
 export function orionView(ctx: SharedBrainContext, now: Date = new Date()): OrionBrainView {
@@ -117,6 +125,8 @@ export function orionView(ctx: SharedBrainContext, now: Date = new Date()): Orio
     })),
     needs_review: ctx.needs_review.length,
     pending_proposals: ctx.pending_proposals,
+    strategic_goals: strategyOf(ctx).goals,
+    strategy_id: strategyOf(ctx).strategy_id,
   };
 }
 
@@ -159,6 +169,13 @@ export interface LisaBrainView {
   priorities: string[];
   exclusions: SharedBrainContext["exclusions"];
   dismissed_signal_refs: string[];
+  /** W2: parsed goals (`priorities` keeps the raw text). */
+  strategic_goals: StrategicGoal[];
+  /** W2: the collectable buying triggers this business declared, most-declared first. */
+  watch_triggers: Array<{ type: TriggerType; because: string[] }>;
+  /** W2: goal-driven research intents (empty when nothing is known; LISA keeps its templates). Not used for collection yet. */
+  research_intents: ResearchIntent[];
+  strategy_id: string;
 }
 
 export function lisaView(ctx: SharedBrainContext, monitored: string[] = [], now: Date = new Date()): LisaBrainView {
@@ -170,6 +187,10 @@ export function lisaView(ctx: SharedBrainContext, monitored: string[] = [], now:
     priorities: ctx.goals.map((g) => g.text),
     exclusions: ctx.exclusions,
     dismissed_signal_refs: [...decidedAgainst([...ctx.decisions], "signal", now)],
+    strategic_goals: strategyOf(ctx).goals,
+    watch_triggers: triggerPriorities(strategyOf(ctx).understanding),
+    research_intents: lisaResearchIntents(strategyOf(ctx).goals, strategyOf(ctx).understanding, now),
+    strategy_id: strategyOf(ctx).strategy_id,
   };
 }
 
@@ -260,6 +281,77 @@ export function agentBrainStamp(ctx: SharedBrainContext | null, agent: BrainAgen
     brain_context_id: ctx?.context_id ?? null,
     brain_fingerprint: ctx?.fingerprint ?? null,
     brain_status: ctx ? ctx.status : "unavailable",
+  };
+}
+
+// ─────────────────────────────────────────── W2: strategic context (shadow) ────
+//
+// What each agent WOULD receive from the strategic layer. Nothing appends these to a prompt yet
+// (that is W9); the Company Brain inspector shows them so people can review them first.
+
+/** The context's strategy; an empty one for a context built without it (old fixtures, fakes). */
+export function strategyOf(ctx: SharedBrainContext): BrainStrategy {
+  return (ctx as Partial<SharedBrainContext>).strategy ?? emptyStrategy(ctx.context_id);
+}
+
+/** The strategic block for one agent task. Ranking and explanation context only. */
+export function strategicContextBlock(ctx: SharedBrainContext, task: AgentTask, now: Date = new Date(), maxChars?: number): string {
+  if (ctx.status === "missing") return `STRATEGIC CONTEXT (${task}): none — this workspace has no Company Brain yet.`;
+  const s = strategyOf(ctx);
+  return compileAgentContext(task, { goals: s.goals, understanding: s.understanding, learned: s.learned, now, maxChars }).text;
+}
+
+/**
+ * What an output would record about the strategy it was given. Separate from AgentBrainStamp on
+ * purpose: that stamp is a stored, tested contract (B2.4) and is not changed.
+ */
+export interface AgentStrategyStamp {
+  task: AgentTask;
+  strategy_id: string | null;
+  strategy_version: string | null;
+  strategic_context_id: string | null;
+  goals_parsed: number;
+  understanding_level: "none" | "partial" | "working" | "unavailable";
+}
+export function agentStrategyStamp(ctx: SharedBrainContext | null, task: AgentTask, now: Date = new Date()): AgentStrategyStamp {
+  if (!ctx) return { task, strategy_id: null, strategy_version: null, strategic_context_id: null, goals_parsed: 0, understanding_level: "unavailable" };
+  const s = strategyOf(ctx);
+  const block = compileAgentContext(task, { goals: s.goals, understanding: s.understanding, learned: s.learned, now });
+  return {
+    task, strategy_id: s.strategy_id, strategy_version: s.version, strategic_context_id: block.context_id,
+    goals_parsed: s.goals.filter((g) => g.confidence !== "low").length, understanding_level: s.understanding.level,
+  };
+}
+
+/**
+ * The Company Brain inspector's view of the strategic layer (W2 shadow mode): what each agent task
+ * WOULD receive, the parsed goals, the business understanding level and its gaps. Display only.
+ */
+export interface StrategicInspection {
+  strategy_id: string;
+  strategy_version: string;
+  understanding_level: "none" | "partial" | "working";
+  gaps: Array<{ section: string; impact: string }>;
+  goals: Array<{ text: string; source: string; objective: string; confidence: string; deadline: string | null; deadline_anchor: string | null }>;
+  learned: number;
+  research_intents: ResearchIntent[];
+  blocks: Record<"orion" | "atlas" | "lyra" | "lisa", string>;
+}
+export function strategicInspection(ctx: SharedBrainContext, now: Date = new Date()): StrategicInspection {
+  const s = strategyOf(ctx);
+  return {
+    strategy_id: s.strategy_id, strategy_version: s.version,
+    understanding_level: s.understanding.level, gaps: s.understanding.gaps,
+    goals: s.goals.map((g) => ({ text: g.text, source: g.source, objective: g.objective, confidence: g.confidence,
+      deadline: g.horizon?.deadline ?? null, deadline_anchor: g.horizon?.anchor ?? null })),
+    learned: s.learned.length,
+    research_intents: lisaResearchIntents(s.goals, s.understanding, now),
+    blocks: {
+      orion: strategicContextBlock(ctx, "orion.brief", now),
+      atlas: strategicContextBlock(ctx, "atlas.sourcing", now),
+      lyra: strategicContextBlock(ctx, "lyra.draft", now),
+      lisa: strategicContextBlock(ctx, "lisa.monitoring", now),
+    },
   };
 }
 

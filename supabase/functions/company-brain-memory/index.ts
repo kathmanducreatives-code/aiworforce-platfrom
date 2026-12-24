@@ -24,7 +24,7 @@ import {
   isMemorySchemaMissing, lyraInsightFromApprovedContent, parseMemoryRequest, permissionForMemoryAction, statusForOutcome,
 } from "../_shared/brainMemoryRequest.ts";
 import { loadCompanyBrainContext, type LoaderDb } from "../_shared/companyBrainContextLoader.ts";
-import { atlasView, renderBrainMemoryBlock } from "../_shared/companyBrainAgentViews.ts";
+import { atlasView, renderBrainMemoryBlock, strategicInspection } from "../_shared/companyBrainAgentViews.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
 import { profileConflictForItem } from "../_shared/orionMemoryOffer.ts";
 
@@ -102,6 +102,8 @@ Deno.serve(withBuildStamp(async (req) => {
             lisa: renderBrainMemoryBlock(c, "lisa"),
           },
           atlas_contract: atlasView(c),
+          // W2 shadow mode: what the strategic layer WOULD give each agent. Display only; no agent reads it yet.
+          strategic: strategicInspection(c),
         });
       }
       case "write": {
