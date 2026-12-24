@@ -1,4 +1,5 @@
-// COMPANY BRAIN · STRATEGIC INTELLIGENCE — agent-specific, task-scoped context (proposal; NOT wired).
+// COMPANY BRAIN · STRATEGIC INTELLIGENCE — agent-specific, task-scoped context. Served to the inspector (W2)
+// and, behind AGENTORY_BRAIN_STRATEGY_PROMPT, to ORION and LYRA answer prompts (W9, promptBlock.ts).
 //
 // Today each agent gets a FIELD SUBSET of the Brain (companyBrainAgentViews: atlasView, orionView,
 // lisaView, lyraView) plus one generic MEMORY block (renderBrainMemoryBlock, ≤1,800 chars, the same
@@ -66,7 +67,10 @@ function linesFor(section: Section, task: AgentTask, i: { goals: StrategicGoal[]
       ? triggerPriorities(u).map((t) => ({ section, text: `Watch for ${t.type.replace(/_/g, " ")}: ${t.because.slice(0, 2).map((b) => `"${cap(b, 60)}"`).join(", ")}`, source: "triggers" }))
       : u.buying_triggers.slice(0, 5).map((t) => ({ section, text: `Buying trigger: ${cap(t.phrase, 80)} (${t.type})`, source: t.source }));
     case "problems": return u.problems.slice(0, 4).map((p) => ({ section, text: `Customer problem: ${cap(p, 110)}`, source: "pain_points" }));
-    case "learned": return learned.map((l) => ({ section, text: `Learned (approved): ${l.direction} ${l.label} — ranking only`, source: `memory ${l.memory_id}` }));
+    // No memory ids in the text (letters-only provenance; ids are not for a model). F1: who said so.
+    case "learned": return learned.map((l) => ({ section,
+      text: `Learned (approved${l.basis === "stated" ? ", the team told us" : l.basis === "inferred" ? ", Agentory noticed" : ""}): rank ${l.label} ${l.direction === "prefer" ? "higher" : "lower"} — ranking only`,
+      source: "learned_ranking" }));
     case "anti": return u.anti_signals.length ? [{ section, text: `Avoid: ${u.anti_signals.slice(0, 8).join(", ")}`, source: "disqualifiers" }] : [];
     case "gaps": return u.gaps.slice(0, 3).map((g) => ({ section, text: `Not known: ${g.section} — ${cap(g.impact, 110)}`, source: "brain completeness" }));
   }

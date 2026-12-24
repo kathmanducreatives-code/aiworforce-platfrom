@@ -192,7 +192,7 @@ Wiring touches these shared runtime files. Each needs an owner assigned before a
 | W7 ✅ | `company-brain-memory/index.ts` + `src/lib/companyBrain/memoryApi.ts` + ORION/LISA decision UIs | **Done (§5e):** `record_decision` action; features read server-side from the stored record. LISA signal verdicts and ORION "Good fit / Not a fit" record events. ATLAS: no human lead accept/reject screen exists yet (the `atlas_review` surface is ready for it). | UI and edge; held migration. |
 | W8 ✅ | `company-brain-memory` `learning_run` + Company Brain page "Learning" tab | **Done (§5e):** preview (read) and submit (edit), capped at 3 per run and 5 per day. Patterns already waiting for review are skipped, and scope questions are shown. Scheduled runs are not added: a person starts each run. | Proposal volume: capped. |
 | F1 ✅ | `brainStrategy/decisionLearning.ts`, `feedbackLexicon.ts`, `decisionEvents.ts`, `decisionActions.ts`, `brainMemoryRequest.ts`, `company-brain-memory`, ORION card feedback, Learning tab | **Done (§5f):** evidence-aware learning: optional reasons and notes; stated vs inferred suggestions; baseline, contrast and isolation tests; "which mattered?" questions; review flags on approved learned rankings. Held migration `20261225120000`. | LISA signal reason chips wait for the LISA UI owner. |
-| W9 | Prompt assembly: `pilot-chat`, `run-agent`, `daily-brief`, `specialistTurns.ts` | Append the strategic context block per task. | Prompt budget; the M-1 tests. |
+| W9 ✅ | `brainStrategy/promptBlock.ts` + `pilot-chat` (ORION converse + draft), `daily-brief`, `run-agent` (LYRA) | **Done (§5g), behind `AGENTORY_BRAIN_STRATEGY_PROMPT` (off by default):** the strategic block plus a fact rule, inside the task budget; stamp on the answer / brief. `specialistTurns.ts` and LISA make no model call; ATLAS keeps its frozen contract. | Quality not yet judged: needs an approved model check on TEST. |
 
 Recently active on these files (git log): the product line (ORION D2 read model `219346f6`, LISA `c9de49a4`, recommendations `10e87a70`) and the discovery line (`faaba1d0` ATLAS hand-off, `88231173`). **Suggested split:** W1–W3 and W6 to whoever owns ORION/D2, W4–W5 to the LISA owner, W7–W8 to the Brain/memory owner. Do W1 first and alone, because every other step reads it.
 
@@ -316,6 +316,21 @@ Design: `STRATEGIC_INTELLIGENCE_W5_W6_W9_AND_FEEDBACK_REASONING.md` §5. Nothing
 - **UI.** ORION card: optional "Why?" chips, a note, "Did you mean…?" suggestions, and "Add to Company Brain" for corrections. Learning tab: "You told us" / "We noticed" badges, an evidence line, "Which mattered?" questions with multi-select answers, and review flags.
 - **Not done, on purpose.** LISA signal reason chips: `useSignalReviews` already records the verdict, but the chip row belongs in the signal card (LISA UI owner). No model-assisted parsing (spend approval needed). No scheduled learning runs.
 - **Tests.** Pure: 9 F1 learning/lexicon tests (cluster → question; stated reason → that feature only; product fit / timing teach nothing; high baseline; isolation; suppression; reason mapping; review flags; lexicon). Parser: 2. Frontend: 3 (chip list mirrors the server's list). Contract (PG17 + PostgREST): 4 new (feedback authorization and scoping; append-only, replay, latest-wins, retention cascade; question end to end; notes never counted), and the 3 W7/W8 learning tests now use stated reasons.
+
+## 5g. W9 strategic context in prompts as built (2026-12-25)
+
+- **Switch.** `AGENTORY_BRAIN_STRATEGY_PROMPT=true` turns it on (`true`, `1` or `on`). With the switch off, every prompt is byte-for-byte what it was, and a test pins this.
+- **Block (`brainStrategy/promptBlock.ts`).** `strategicContextBlock` (W2) for the task, then one fixed rule: use it to explain and order; it never changes who is eligible, excluded or included; quote goals, deadlines and days left exactly; never invent a goal, deadline, target or progress; learned lines say whether the team told us or Agentory noticed.
+  - A Brain with nothing strategic gets one fixed line ("…Do not assume any."). No Brain gets nothing.
+  - Size guard: at most the task budget (ORION 1,800, LYRA 1,500 characters) plus the rule line.
+  - Learned lines no longer carry memory ids, and they show F1's basis.
+  - Only what the loader serves reaches it: approved memory and the profile. Pending proposals, shadow records and decision events never do.
+- **Where.**
+  - `pilot-chat`: the two ORION ANSWER prompts only (`converseSystemPrompt`, `orionDraftSystemPrompt`), as `orionAnswerContext`. Understanding/routing, LISA and ATLAS planning prompts keep `workspaceContextBlock` unchanged, and `contractBrainInput` (the frozen ATLAS contract) is untouched. The stamp goes in message metadata as `brain_strategy_prompt`.
+  - `daily-brief`: added inside `brainBlock`, which `modelFacts` turns into FACTS, so the existing wording checker holds the model to it. The stamp is stored on the brief (`brain_strategy_prompt`); the B2.4 `brain` stamp line is unchanged.
+  - `run-agent` (LYRA): appended to the memory block, so the existing content gate (`contentGate && useBrain`) still decides whether any Brain text is used. The stamp is logged; storing it with the draft needs `memoryWriter.ts` (shared) and is left for its owner.
+- **Not done, on purpose.** No live model check (spend approval needed): turn the switch on only after one approved TEST comparison. ATLAS strategy hints stay data-only work with Account 2 (W9-ATLAS).
+- **Tests.** `tests/edge-functions/_shared/brainStrategyPrompt.test.ts` (8): the switch, block content and fact rule, learned basis without ids, pending proposals never present, size guard on an overfull Brain, empty and missing Brains, and source-level wiring (ORION answers only; understanding, LISA and ATLAS unchanged; the brief uses facts; LYRA rides the content gate; LISA/ATLAS never import the block).
 
 ## 6. Phased roadmap
 
