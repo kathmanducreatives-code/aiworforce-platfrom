@@ -165,6 +165,7 @@ import { inferFamilyKey, getJobFamily } from "../_shared/jobFamilyRegistry.ts";
 import { compileCompanyBrainContext } from "../_shared/companyBrainCompiler.ts";
 import { radarTargeting } from "../_shared/radarScanPlanner.ts";
 import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan, storedSource } from "../_shared/monitoringPlan.ts";
+import { gptResearchGenerate, refineResearchPlan, researchContextFromBrain } from "../_shared/lisa/researchPlan.ts";
 import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
 import { lisaPlanReadiness } from "../_shared/lisa/fixtureMode.ts";
 import { loadWorkforceIntelligence, renderWorkforceIntelligence, type IntelDb, type WorkforceIntelligence } from "../_shared/workforceIntelligence.ts";
@@ -3317,9 +3318,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             { monitoring_plan: { status: "refused", reason: "forbidden_role" } });
         }
         const brainProfile = (chatBrain.row?.profile ?? null) as Record<string, unknown> | null;
-        const targeting = brainProfile
-          ? radarTargeting(compileCompanyBrainContext({ workspace_id: workspaceId, profile: brainProfile }))
-          : null;
+        const compiledBrain = brainProfile ? compileCompanyBrainContext({ workspace_id: workspaceId, profile: brainProfile }) : null;
+        const targeting = compiledBrain ? radarTargeting(compiledBrain) : null;
         const readEnv = (k: string) => { try { return Deno.env.get(k); } catch { return undefined; } };
         // Per WORKSPACE, as lisa-monitor decides at run time (fixtureMode.lisaPlanReadiness).
         const lisaReady = lisaPlanReadiness(readEnv, workspaceId);
@@ -3334,6 +3334,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             fixture_mode: fixtureMode,
             source_reading: lisaReady.source_reading,
           },
+          // lisa-research-1: LISA's searches are planned from this workspace's Company Brain.
+          brain: compiledBrain,
         });
         if (!draft.ok) {
           const why = draft.refusal === "target_excluded"
@@ -3346,6 +3348,18 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           return await replyMonitor(why, { monitoring_plan: { status: "refused", reason: draft.refusal } });
         }
         const p = draft.plan;
+        // OPTIONAL (LISA_RESEARCH_MODEL=true): the planning model rephrases each research objective in the
+        // customer's domain language. Validated in code; it can only REPLACE queries, never add, so the
+        // drafted search count and estimate stand. Off by default: the Brain-template plan is used as drafted.
+        if (p.scope?.research && readEnv("LISA_RESEARCH_MODEL") === "true" && compiledBrain) {
+          const rctx = researchContextFromBrain(compiledBrain, {
+            kind: p.kind === "company" ? "company" : "market", categories: p.signal_categories,
+            subject: p.kind === "company" ? { name: String(p.target.label ?? ""), domain: String((p.target as { identifier?: unknown }).identifier ?? "") || null } : null,
+            industries: (p.target as { industries?: string[] }).industries, geographies: (p.target as { locations?: string[] }).locations,
+            roles: p.scope.roles, facility_types: p.scope.facility_types,
+          });
+          p.scope.research = await refineResearchPlan(rctx, p.scope.research, gptResearchGenerate());
+        }
         const { data: row, error: planErr } = await admin.from("monitoring_plans").insert({
           workspace_id: workspaceId, kind: p.kind, status: "draft", title: p.title,
           // V2.2: the requested window and facility scope ride in the target JSON (no schema change).

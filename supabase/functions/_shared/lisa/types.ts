@@ -90,6 +90,13 @@ export interface WatchSubject {
   limits?: { max_searches?: number | null; max_source_reads?: number | null };
   /** Job roles the user asked LISA to watch hiring for ("operations managers"). Absent = the Brain's titles. */
   roles?: string[];
+  /**
+   * lisa-research-1: the APPROVED research queries stored on the plan (researchPlan.ts). When present,
+   * they are the search plan — no template is consulted. Absent on legacy plans (templates run).
+   */
+  research?: Array<{ category: LisaCategory; query: string }>;
+  /** Place-of-business words from the Brain ("clinic", "branch") the expansion extractor accepts for this plan. */
+  site_terms?: string[];
 }
 
 /**

@@ -21,6 +21,8 @@ import { looksLikeCompanyIdentity, planTargetProblem, termsOverlap, uniqueTerms 
 import { windowFromRequest } from "./lisa/window.ts";
 import { planQueries } from "./lisa/collectors.ts";
 import type { WatchSubject } from "./lisa/types.ts";
+import type { CompanyBrainContext } from "./companyBrainCompiler.ts";
+import { deterministicResearchPlan, researchContextFromBrain, triggerCategory, type ResearchPlanV1 } from "./lisa/researchPlan.ts";
 import { mergeConstraints } from "./workforce/normalizeParts.ts";
 import { categoriesFrom, decideCategories, exclusionKind, facilityClassFor, mergeInstructions, PLAN_INSTRUCTIONS_VERSION, readMonitoringInstructions, SIGNAL_CATEGORIES, type CategoryDecision, type SignalCategory } from "./monitoringInstructions.ts";
 export { looksLikeCompanyIdentity, planTargetProblem, termsOverlap };
@@ -104,6 +106,8 @@ export interface MonitoringPlanDraft {
     max_results?: number | null;
     /** Conditions the user attached, verbatim. */
     conditions?: string[];
+    /** lisa-research-1: the research plan drafted from the Company Brain; the run searches exactly these queries. */
+    research?: ResearchPlanV1;
   };
   constraints: { requires_approval: true; provider_calls_before_approval: 0; respects_exclusions: string[];
     /** The request's own exclusions in the user's words (categories, kinds of site). Industry exclusions stay in respects_exclusions. */
@@ -233,6 +237,11 @@ export function buildMonitoringPlan(input: {
   company?: { label: string; identifier: string } | null;
   targeting: RadarTargeting | null;
   readiness: ProviderReadiness;
+  /**
+   * lisa-research-1: the compiled Company Brain. When given (pilot-chat always has one), LISA's
+   * searches are planned from it (researchPlan.ts) and stored with the plan. Absent = legacy templates.
+   */
+  brain?: CompanyBrainContext | null;
 }): { ok: true; plan: MonitoringPlanDraft } | { ok: false; refusal: PlanRefusal } {
   const part: RequestPart | undefined = input.request.parts.find((p) => p.objective === "monitor");
   if (!part) return { ok: false, refusal: "not_a_monitor_request" };
@@ -244,7 +253,11 @@ export function buildMonitoringPlan(input: {
   const instructions = mergeInstructions(readMonitoringInstructions(input.message), part.constraints, part.requirements ?? []);
   const ready = (c: SignalCategory) => sourcesFor([c], input.readiness)[0].ready;
   const decision = decideCategories({ message: input.message, requirements: part.requirements ?? [],
-    declared: categoriesFrom(input.targeting?.buying_signals ?? []), ready, instructions });
+    // The Brain's declared buying signals, read by their event class too ("Appointing a new CISO" is a
+    // leadership change, "New branch openings" an expansion) — not only by the shared keyword list.
+    declared: [...new Set([...categoriesFrom(input.targeting?.buying_signals ?? []),
+      ...(input.targeting?.buying_signals ?? []).map(triggerCategory).filter((c): c is NonNullable<typeof c> => !!c)])] as SignalCategory[],
+    ready, instructions });
   const signal_categories = decision.categories;
   if (!signal_categories.length) return { ok: false, refusal: "nothing_to_watch" };
 
@@ -257,6 +270,12 @@ export function buildMonitoringPlan(input: {
   // ESTIMATED FROM WHAT CAN RUN (2026-12-16). The searches are counted with LISA's own query planner
   // (the one lisa-monitor runs), for this plan's target, categories, roles and cap — not a per-category
   // allowance. Source reads only when reading is configured and something is searched.
+  const researchFor = (subject: WatchSubject): ResearchPlanV1 | null => input.brain ? deterministicResearchPlan(researchContextFromBrain(input.brain, {
+    kind: subject.kind === "market" ? "market" : "company", categories: subject.categories,
+    subject: subject.kind === "market" ? null : { name: subject.name, domain: subject.domain },
+    industries: subject.scope?.industries, geographies: subject.scope?.geographies, company_size: subject.scope?.company_size ?? null,
+    roles: subject.roles, facility_types: subject.scope?.facility_types ?? null,
+  }), searchCap) : null;
   const usageFor = (subject: WatchSubject) => {
     const searches = input.readiness.lisa ? Math.min(searchCap, planQueries(subject, {
       industries: subject.scope?.industries ?? [], geographies: subject.scope?.geographies ?? [], year: 2000,
@@ -338,8 +357,11 @@ export function buildMonitoringPlan(input: {
     const hit = excludedAll.find((e) => termsOverlap(company.label, e) || termsOverlap(company.identifier, e));
     if (hit) return { ok: false, refusal: "target_excluded" };
     if (!looksLikeCompanyIdentity(company.identifier)) return { ok: false, refusal: "unresolved_company" };
-    const estimated_usage = usageFor({ kind: "tracked_company", domain: company.identifier, name: company.label, origin: "watchlist",
-      categories: signal_categories as WatchSubject["categories"], cadence_minutes: 0, ...(roles.length ? { roles } : {}) });
+    const companySubject: WatchSubject = { kind: "tracked_company", domain: company.identifier, name: company.label, origin: "watchlist",
+      categories: signal_categories as WatchSubject["categories"], cadence_minutes: 0, ...(roles.length ? { roles } : {}) };
+    const research = researchFor(companySubject);
+    if (research) scope.research = research;
+    const estimated_usage = usageFor(research ? { ...companySubject, research: research.queries } : companySubject);
     return { ok: true, plan: {
       version: MONITORING_PLAN_VERSION, kind: "company", title: `Watch ${company.label}`,
       target: { label: company.label, identifier: company.identifier },
@@ -355,9 +377,13 @@ export function buildMonitoringPlan(input: {
   const size = said.size ?? targeting?.company_size ?? { min: null, max: null };
   const sizeText = size.min != null || size.max != null ? ` with ${size.min ?? "?"}–${size.max ?? "?"} employees` : "";
   const label = `${tLocations.join(", ") || "Any region"} ${tIndustries.join(", ") || "companies"}${sizeText}`.trim();
-  const estimated_usage = usageFor({ kind: "market", domain: null, name: label, origin: "icp",
+  const marketSubject: WatchSubject = { kind: "market", domain: null, name: label, origin: "icp",
     categories: signal_categories as WatchSubject["categories"], cadence_minutes: 0, ...(roles.length ? { roles } : {}),
-    scope: { industries: tIndustries, geographies: tLocations, window_days: scope.window_days, facility_types: scope.facility_types } });
+    scope: { industries: tIndustries, geographies: tLocations, window_days: scope.window_days, facility_types: scope.facility_types,
+      company_size: size.min != null || size.max != null ? { min: size.min ?? null, max: size.max ?? null } : null } };
+  const research = researchFor(marketSubject);
+  if (research) scope.research = research;
+  const estimated_usage = usageFor(research ? { ...marketSubject, research: research.queries } : marketSubject);
   return { ok: true, plan: {
     version: MONITORING_PLAN_VERSION, kind: "icp", title: `Monitor ${label}`,
     target: { label, industries: tIndustries, locations: tLocations, company_size: size,

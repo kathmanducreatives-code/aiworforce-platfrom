@@ -77,6 +77,12 @@ const ROLE_FAMILIES: Array<[string, RegExp]> = [
 
 const EXPANSION_VERB = /\b(announc(?:es|ed|ing)? (?:a |an |its )?(?:new|planned)|opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
 const FACILITY = /\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant|facility|office|headquarters|hq|warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
+/** FACILITY plus a plan's own site words (escaped, whole words, optional plural). */
+export function siteRegex(terms: readonly string[] | undefined): RegExp {
+  const t = (terms ?? []).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[a-z][a-z &-]{1,30}$/.test(x))
+    .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return t.length ? new RegExp(`${FACILITY.source}|\\b(?:${t.join("|")})s?\\b`, "i") : FACILITY;
+}
 const PLACE = /\b(?:in|into)\s+(?:the\s+)?((?:[A-Z][a-zA-Z.'-]+)(?:[ ,]+(?:[A-Z][a-zA-Z.'-]+)){0,3})/;
 // Not a confirmed event: a company considering, exploring or rumoured to expand.
 const SPECULATION = /\b(considering|consider(?:s|ed)? (?:opening|building)|exploring|explores|may (?:open|build|expand)|might|could (?:open|build|expand)|rumou?red|reportedly|in talks|weighing|eyeing|seeking (?:tax )?incentives|potential(?:ly)? (?:new|open))\b/i;
@@ -361,7 +367,10 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
 
   if (category === "expansion") {
     // Facility opening / building / capacity, market entry, or an acquisition of a facility.
-    const facilitySent = sents.find((x) => (EXPANSION_VERB.test(x) || ACQUIRES.test(x) || CAPACITY.test(x)) && FACILITY.test(x)) ?? null;
+    // lisa-research-1: the plan's own place-of-business words (from its Company Brain: "clinic",
+    // "branch", "restaurant") count as a site for THIS plan; the base vocabulary is unchanged.
+    const SITE = siteRegex(subject.site_terms);
+    const facilitySent = sents.find((x) => (EXPANSION_VERB.test(x) || ACQUIRES.test(x) || CAPACITY.test(x)) && SITE.test(x)) ?? null;
     const startSent = facilitySent ? null : (sents.find((x) => PRODUCTION_START.test(x) && PLACE.test(x)) ?? null);
     const entrySent = facilitySent || startSent ? null : (sents.find((x) => MARKET_ENTRY.test(x) && PLACE.test(x)) ?? null);
     const s = facilitySent ?? startSent ?? entrySent;
@@ -380,9 +389,9 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const invCcy = inv ? currencyOf(inv[1]) : null;
     const invM = inv ? Number(inv[2]) * (/^b/i.test(inv[3]) ? 1000 : 1) : null;
     out.observations.push({ ...base, title: title || s.slice(0, 140), description: description || s,
-      attributes: { facility, facility_use: entrySent ? "unresolved" : facilityUse(sents, facility), facility_phrase: entrySent ? "market" : (s.match(FACILITY)?.[1] ?? "site").toLowerCase(), expansion_kind: kind,
+      attributes: { facility, facility_use: entrySent ? "unresolved" : facilityUse(sents, facility), facility_phrase: entrySent ? "market" : (s.match(FACILITY)?.[1] ?? s.match(SITE)?.[0] ?? "site").toLowerCase(), expansion_kind: kind,
         // Stage from every sentence about the facility: a headline "opens" + body "opened … this week" is completed.
-        stage: stageOf(sents.filter((x) => FACILITY.test(x) || MARKET_ENTRY.test(x)).join(" ")), location: place,
+        stage: stageOf(sents.filter((x) => SITE.test(x) || MARKET_ENTRY.test(x)).join(" ")), location: place,
         investment_m: invM, investment_currency: invCcy, investment_usd_m: invCcy === "USD" ? invM : null },
       excerpt: s.slice(0, 400) });
     return out;

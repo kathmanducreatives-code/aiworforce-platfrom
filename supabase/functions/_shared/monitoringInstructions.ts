@@ -175,7 +175,10 @@ export function decideCategories(input: {
   const msg = norm(input.message);
   const fromModel: SignalCategory[] = [];
   for (const r of input.requirements) {
-    const cats = categoriesFrom([`${r.event ?? ""} ${r.phrase ?? ""}`]);
+    // An event that IS a category id ("leadership_change") counts as that category; its words alone
+    // can miss it ("leadership_change" has no word boundary before the underscore).
+    const named = (CATEGORY_WORDS.map(([c]) => c) as string[]).includes(String(r.event ?? "")) ? [r.event as SignalCategory] : [];
+    const cats = [...new Set([...named, ...categoriesFrom([`${r.event ?? ""} ${r.phrase ?? ""}`])])];
     const grounded = !!r.phrase && norm(r.phrase).length > 0 && msg.includes(norm(r.phrase));
     for (const c of cats) {
       if (fromModel.includes(c)) continue;

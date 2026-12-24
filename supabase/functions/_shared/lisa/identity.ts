@@ -16,7 +16,9 @@
 import type { CandidateIdentity } from "./types.ts";
 
 /** Government bodies and officials announce projects; they are never the prospect. */
-const GOVERNMENT = /\b(administration|government|governor|governor's office|department|dept\.?|ministry|minister|agency|commission|authority|council|county|city of|state of|white house|congress|senate|legislature|mayor|municipality|economic development|development corporation|chamber of commerce|federal|officials?|lawmakers|regulators?)\b/i;
+// "Federal" names a government body — except in a chartered institution's legal name ("Lakeshore Federal
+// Credit Union", "First Federal Savings"), which is a commercial prospect, not the state.
+const GOVERNMENT = /\b(administration|government|governor|governor's office|department|dept\.?|ministry|minister|agency|commission|authority|council|county|city of|state of|white house|congress|senate|legislature|mayor|municipality|economic development|development corporation|chamber of commerce|federal(?! (?:credit unions?|savings|bank|home loan bank))|officials?|lawmakers|regulators?)\b/i;
 /** Words that describe a kind of business or a corporate division, not one organisation. */
 const CATEGORY_WORDS = new Set([
   "group", "groups", "energy", "technology", "technologies", "tech", "industries", "industry", "holdings", "systems", "solutions",

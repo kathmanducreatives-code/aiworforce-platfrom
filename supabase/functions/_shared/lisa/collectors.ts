@@ -182,6 +182,22 @@ export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{
   const seen = new Set<string>();
   // The user's own search cap ("maximum 3 searches") narrows the plan; it never widens it.
   const cap = Math.min(MAX_QUERIES_PER_PLAN, subject.limits?.max_searches ?? Infinity);
+  const windowFor = (c: Collector) => ctx.window_days && ctx.window_days > 0 ? ctx.window_days : c.window_days;
+  // lisa-research-1: an approved research plan IS the search plan (drafted from the Company Brain and
+  // stored with the plan). Same bounds: watched categories only, per-category cap, plan cap, de-duplicated.
+  if (subject.research?.length) {
+    const perCat = new Map<LisaCategory, number>();
+    for (const r of subject.research) {
+      const c = collectorFor(r.category);
+      const query = q(String(r.query ?? ""));
+      if (!c || !subject.categories.includes(c.category) || !query || seen.has(query) || out.length >= cap) continue;
+      if ((perCat.get(c.category) ?? 0) >= maxFor(c.category)) continue;
+      perCat.set(c.category, (perCat.get(c.category) ?? 0) + 1);
+      seen.add(query);
+      out.push({ category: c.category, query, window_days: windowFor(c) });
+    }
+    return out;
+  }
   for (const cat of subject.categories) {
     const c = collectorFor(cat);
     if (!c) continue;
@@ -190,7 +206,7 @@ export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{
       seen.add(query);
       // A requested window replaces the category default (the provider applies its nearest covering
       // preset; the exact window is enforced after extraction — window.ts).
-      out.push({ category: c.category, query, window_days: ctx.window_days && ctx.window_days > 0 ? ctx.window_days : c.window_days });
+      out.push({ category: c.category, query, window_days: windowFor(c) });
     }
   }
   return out;
