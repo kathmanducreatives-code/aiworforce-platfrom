@@ -96,6 +96,7 @@ async function runProductionPath() {
 }
 
 Deno.test("the GPT plan converts into a validated adaptive strategy with its own packs", () => {
+  enableProviders(); // this file must pass alone, not on settings another test file left behind
   const r = adaptiveStrategyFromGptPlan({ plan: GPT_PLAN, truth: TRUTH });
   assert(r.ok, `conversion rejected: ${r.reason}`);
   assertEquals(r.packs.map((p) => p.pack_id), ["sales_ops_leadership", "revenue_ops_leadership", "gtm_ops"]);
