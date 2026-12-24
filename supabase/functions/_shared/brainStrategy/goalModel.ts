@@ -31,7 +31,12 @@ export interface StrategicGoal {
   };
   triggers: TriggerType[];
   metric: { count: number; unit: string } | null;
-  horizon: { deadline: string; basis: "explicit_date" | "quarter" | "relative" } | null;
+  /**
+   * `anchor` says what a year-less or relative phrase ("by March", "in 90 days", "this quarter") was
+   * resolved against: `written` = when the goal was written (stable), `load_time` = when it was read
+   * (the writing time was unknown, so the deadline is approximate and moves with each load).
+   */
+  horizon: { deadline: string; basis: "explicit_date" | "quarter" | "relative"; anchor: "written" | "load_time" } | null;
   /** high: objective + ≥1 target; medium: objective or a target; low: neither (show the text only). */
   confidence: "high" | "medium" | "low";
 }
@@ -79,7 +84,8 @@ function metricOf(text: string): StrategicGoal["metric"] {
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-function horizonOf(text: string, now: Date): StrategicGoal["horizon"] {
+type Horizon = { deadline: string; basis: "explicit_date" | "quarter" | "relative" } | null;
+function horizonOf(text: string, now: Date): Horizon {
   const t = lc(text);
   const q = t.match(/\b(?:by|in|before|end of)?\s*q([1-4])\s*(?:of\s*)?(\d{4})?\b/);
   if (q) {
@@ -117,7 +123,10 @@ function namedOf(text: string): string[] {
   return [...new Set(out)];
 }
 
-export function parseGoal(g: { text: string; source: string }, now: Date = new Date()): StrategicGoal {
+/** A goal as the loader holds it. `written_at`: when a person wrote it (ISO), when known. */
+export interface GoalInput { text: string; source: string; written_at?: string | null }
+
+export function parseGoal(g: GoalInput, now: Date = new Date()): StrategicGoal {
   const text = g.text.trim();
   const objective = objectiveOf(text);
   const industries = industryTargets(text);
@@ -129,12 +138,20 @@ export function parseGoal(g: { text: string; source: string }, now: Date = new D
   return {
     id: `goal:${fnv(`${g.source}|${lc(text)}`)}`, text, source: g.source, objective,
     targets: { industries, places, company_size, named_companies },
-    triggers: triggerTypesIn(text), metric: metricOf(text), horizon: horizonOf(text, now), confidence,
+    triggers: triggerTypesIn(text), metric: metricOf(text), horizon: anchoredHorizon(text, g.written_at, now), confidence,
   };
 }
 
+/** Resolve the horizon against the writing time when it is known and not in the future. */
+function anchoredHorizon(text: string, writtenAt: string | null | undefined, now: Date): StrategicGoal["horizon"] {
+  const w = writtenAt ? Date.parse(writtenAt) : NaN;
+  const written = Number.isFinite(w) && w <= now.getTime() + 60_000;
+  const h = horizonOf(text, written ? new Date(w) : now);
+  return h ? { ...h, anchor: written ? "written" : "load_time" } : null;
+}
+
 /** All Brain goals, parsed; duplicates (same text) kept once, first source wins. */
-export function parseGoals(goals: ReadonlyArray<{ text: string; source: string }>, now: Date = new Date()): StrategicGoal[] {
+export function parseGoals(goals: ReadonlyArray<GoalInput>, now: Date = new Date()): StrategicGoal[] {
   const seen = new Set<string>();
   const out: StrategicGoal[] = [];
   for (const g of goals) {

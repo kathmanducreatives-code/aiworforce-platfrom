@@ -68,7 +68,7 @@ Deno.test("goal model: free text becomes objective, targets, metric and horizon"
   const g = parseGoal({ text: "Win 10 new logistics customers in the Midwest with 50-500 employees by Q2 2027", source: "profile goals.gtm" }, NOW);
   assertEquals(g.objective, "acquire_customers");
   assertEquals(g.metric, { count: 10, unit: "customer" });
-  assertEquals(g.horizon, { deadline: "2027-06-30", basis: "quarter" });
+  assertEquals(g.horizon, { deadline: "2027-06-30", basis: "quarter", anchor: "load_time" });
   assertEquals(g.targets.places, ["midwest"]);
   assertEquals(g.targets.company_size, { min: 50, max: 500 });
   assert(g.targets.industries.some((i) => i.families.includes("logistics")));

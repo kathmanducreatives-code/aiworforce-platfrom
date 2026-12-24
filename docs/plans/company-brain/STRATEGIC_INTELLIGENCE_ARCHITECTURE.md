@@ -1,7 +1,7 @@
 # Company Brain · Strategic Intelligence — architecture and implementation plan
 
 **Date:** 2026-12-24 · **Base:** `claude/agentory-intelligence-integration` @ `73f1f2cf` (Product + Discovery + frontend redesign, 11,171 edge tests green)
-**Status:** design + **pure, unwired** reference modules with tests. No runtime file was edited. Nothing deployed, no migration applied, no secret touched, no provider or model call made.
+**Status:** design + reference modules with tests (P0, `a69b70d1`). **W1 done** (loader attaches `strategy`; see §5a). No consumer reads it yet. Nothing deployed, no migration applied, no secret touched, no provider or model call made.
 
 ---
 
@@ -66,7 +66,7 @@ The deep audit (`docs/integration/AGENTORY_CURRENT_STATE_DEEP_AUDIT.md`, §5/§7
 - `gaps[]`: each missing section and *the capability it degrades* (e.g. "buying triggers → LISA watches generic categories, not the events that make YOUR customers buy").
 - `level`: `none | partial | working`.
 
-"Dynamic" means: the understanding is **recomputed from the current Brain on every load**, keyed by `context_id`. When a person approves a fact, corrects a trigger or approves a learned preference, every agent's understanding changes on its next run. No cache sits outside the loader's fingerprint.
+"Dynamic" means: the understanding is **recomputed from the current Brain on every load**, identified by (`context_id`, `strategy.version`). When a person approves a fact, corrects a trigger or approves a learned preference, every agent's understanding changes on its next run. No cache sits outside the loader's fingerprint.
 
 The next step (P3 below) is to let LISA and ATLAS *propose* understanding updates: a trigger type that keeps preceding accepted accounts, or a product fact from the website reader. These go through the same proposal path.
 
@@ -182,7 +182,7 @@ Wiring touches these shared runtime files. Each needs an owner assigned before a
 
 | Step | File (current line) | Change | Risk |
 |---|---|---|---|
-| W1 | `companyBrainContextLoader.ts:321-367` | Add `strategy: {goals: StrategicGoal[], understanding}` to `SharedBrainContext`, computed once per load. Fold into `context_id`. | Every agent loads through it. Additive field; tests on the context shape. |
+| W1 ✅ | `companyBrainContextLoader.ts` | **Done (§5a).** `SharedBrainContext.strategy = {version, strategy_id, goals, understanding, learned}`, computed once per load. `context_id` deliberately unchanged. | Every agent loads through it. Additive field; failure degrades to an empty strategy. |
 | W2 | `companyBrainAgentViews.ts:105-182` | `orionView.goals` / `lisaView.priorities` gain parsed goals (keep the `text` fields). Add `strategicContextBlock(ctx, task)`. | View contracts (`atlas-brain-v1`) unchanged; additive only. |
 | W3 | `orionRecommendations.ts:100-130` | `goalLinks` → `commercialRelevance(...).goals_served`. Keep the `GoalLink` shape (`shared` → matched dimensions). | ORION card copy and tests; recommendation dashboard. |
 | W4 | `lisa/relevance.ts:138-139` | Goal word match → goal served by concept; declared-trigger bonus. | LISA scoring tests and urgency wording (c9de49a4). |
@@ -196,12 +196,24 @@ Recently active on these files (git log): the product line (ORION D2 read model 
 
 ---
 
+## 5a. W1 as implemented (2026-12-24)
+
+Owner: this session (assigned by the user). Files: `companyBrainContextLoader.ts` (additive), new `brainStrategy/strategy.ts`, `brainStrategy/goalModel.ts` (horizon anchoring), and tests in `tests/edge-functions/_shared/companyBrainStrategyLoader.test.ts`.
+
+- **Shape.** `strategy: { version: "bstrat1", strategy_id, goals: StrategicGoal[], understanding: BusinessUnderstanding, learned: LearnedRanking[] }`. It is built from exactly what the context serves: the same `goals`, the canonical Brain compiled from the effective profile, servable facts and servable preferences. `ctx.goals`, `ctx.facts` and `ctx.preferences` keep their shapes and values.
+- **Identity (a change from the plan's "fold into context_id").** `context_id` already identifies every input, and the strategy is a pure function of those inputs plus its parser version. Changing `context_id` would make every id already stored beside signals and drafts incomparable. So the strategy is identified by (`context_id`, `strategy.version`), and `strategy_id` is a letters-only hash of both.
+- **Deadlines anchored to writing time.** "By March" or "in 90 days" resolves against when the goal was written: the last revision that changed `goals`/`founder`, or the memory item's `updated_at`. It does not resolve against the load time, so the deadline is stable across loads. `horizon.anchor` says `written` or `load_time` (writing time unknown, so approximate).
+- **Learned preferences.** Only servable (approved) workspace-scoped `learned_ranking` preferences with a valid `{feature, key, direction prefer|deprioritize}` value are included. Anything else is skipped.
+- **Failure.** Any error while building degrades to `emptyStrategy()` plus a `strategy_unavailable` warning. A load never fails because of the strategy.
+- **Verified.** 6 new loader tests. All loader-consuming functions type-check (company-brain-memory, run-agent, run-monitoring-scan, run-radar-scan, pilot-chat, lisa-monitor, daily-brief, lead-pipeline, workforce-dashboard). The 7 loader DB-contract files (79 tests) pass on local PG17. Full edge suite in the commit message.
+- **Not done (W2+).** No view, prompt or score reads `strategy`. Agent behaviour is unchanged.
+
 ## 6. Phased roadmap
 
 | Phase | Scope | Gate to start | Deploy |
 |---|---|---|---|
 | **P0 (this change)** | Pure modules + tests + this document. | — | none |
-| P1 | W1 + W2: compute `strategy` in the loader; append the strategic block to ORION and LISA prompts only. Shadow-log `goals_served` beside the existing `goalLinks` (no behaviour change). | Owners assigned for W1/W2 | Codex → Brain TEST |
+| P1 | W1 ✅ + W2: compute `strategy` in the loader (done); append the strategic block to ORION and LISA prompts only. Shadow-log `goals_served` beside the existing `goalLinks` (no behaviour change). | Owners assigned for W1/W2 | Codex → Brain TEST |
 | P2 | W3 + W4: ORION and LISA switch to concept goal matching. Compare against the P1 shadow logs on TEST workspaces. | P1 shadow data reviewed | Codex → TEST |
 | P3 | W5: goal-driven LISA research intents behind a flag, templates as fallback. Offline acceptance matrix with replay rows first. | Paid-call approval, query budget | TEST, flag off by default |
 | P4 | W6: D2 alignment from goals; per-workspace weights (eligibility floor-locked). | D2 owner sign-off | TEST |
