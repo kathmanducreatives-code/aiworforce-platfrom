@@ -187,3 +187,86 @@ The report is `docs/plans/company-brain/STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` 
    - Request exclusions are screened against the company's own evidence.
    - Anything that learns from rejections (F1, `decisionLearning.ts`) should treat a verification rejection as the company's own evidence, not a label.
 4. **Overlapping files:** `lisa/types.ts` and `pilot-chat/index.ts` change on both branches and merge without conflict.
+
+---
+
+## Priority 4 — Scalable discovery
+
+### What was missing (measured on the synthetic broad chain)
+
+| # | Gap | Effect before |
+|---|---|---|
+| S1 | One company search per discovery, at most 100 companies (`PIPELINE_ACTORS` cap); re-running it returns the same 100 | A discovery could never reach company 101; "find more" bought the same 100 again |
+| S2 | A company already in the workspace was bought again: record, website, people. It was also saved over its stored verification | A second run of the same 40-company search spent the same $0.237 for 0 new companies |
+| S3 | Decision-makers were bought for every company not *disproven*, including companies whose eligibility was still **pending** | Paid people research ran before eligibility was known (benchmark X1: 3 LeadOcean records where 2 were needed) |
+| S4 | No way to stop a discovery | — |
+| S5 | The discovery checkpoint table and the evidence cache are **held** migrations | No durable continuation and no record reuse on any hosted project |
+
+### What changed
+
+**Bounded paging (S1, `leadPipeline/discoveryWalk.ts`):**
+- A broad company search is walked as **slices** of the same search, one approved plan per slice of at most 100 companies:
+  - slice 1 is the whole search, unchanged (the same hash as before);
+  - after that, one of the request's own industry IDs crossed with one of its own size bands.
+- A slice can never widen the search: `sliceInput` refuses any value outside the request.
+- A search that returns fewer rows than its maximum is **exhausted**. One that returns its maximum is **saturated**: the walk reports that more companies may exist there and moves on. It does not split further by location.
+- No page parameter is assumed, because the actor's paging is not verified.
+
+**Persistent continuation:**
+- The walk's state is stored on its run plan, in `task_plans.plan.lead_pipeline.walk`: an existing JSON column, so no migration.
+- It is loaded by `walk_id`, which the frontend already sends, one per chat card and strategy.
+- The **next slice is bound into the plan hash**. An approval for page k is refused (`plan_changed`) once the walk has moved on, so a page is never bought twice.
+- When nothing is left, the plan returns `status: complete` and buys nothing.
+
+**Cross-plan deduplication (S2):**
+- A company the workspace already holds (an account or lead from any earlier plan) gets nothing more bought for it and is not saved again. It is listed in `alreadyInWorkspace`, and verification re-checks it when its evidence is stale.
+- Companies rejected earlier in the *same walk* are remembered in `walk.ruled_out` (LinkedIn slugs, capped at 5,000), so later slices don't buy their records again.
+
+**No paid decision-maker research while eligibility is pending (S3).** People (Apify company employees or LeadOcean by domain) are bought only for companies the shared engine already finds **eligible**. Pending companies wait for verification.
+
+**Cancellation (S4):**
+- `strategy_cancel {workspace_id, walk_id}`, for owners and admins.
+- Nothing more is planned or run under the walk.
+- An approval issued before the cancel is refused.
+- A run in progress re-reads the walk before buying company records and stops there. The search it already bought keeps its charge, and its unverified companies are not saved.
+
+**Gating:**
+- The hosted walk store is behind the code flag `LEAD_PIPELINE_DISCOVERY_WALKS`, **off** by default, because the frontend does not yet read the walk responses. With it off, every plan is the whole search, exactly as before.
+- S2 and S3 are always on: they only ever buy less.
+
+### Acceptance (`tests/edge-functions/discovery/scalableDiscovery.test.ts`, 9 tests; synthetic, $0)
+
+| Companies | Approved plans | Distinct pages reached | Records bought twice | Saved | Total synthetic spend |
+|---|---|---|---|---|---|
+| 10 | 1 (search exhausted) | 10 / 10 | 0 | 8 | $0.061 |
+| 100 | 13 | 95 / 95 | 0 | 80 | $0.793 |
+| 1,000 | 13 | 950 / 950 | 0 | 800 | $6.014 |
+
+Across those runs:
+- each run stayed within its own approval;
+- LeadOcean records stayed at 0;
+- no company was saved twice;
+- planning after the end bought nothing.
+
+The other tests show:
+- pages are narrowings of the approved search, and page 1's hash equals the no-walk hash;
+- a stale approval is refused with nothing bought;
+- a second walk over the same search buys nothing for the saved companies;
+- cancelling works between pages and during a run;
+- a different search under the same `walk_id` is refused, and walk state is bounded;
+- with no walk store, behaviour is unchanged.
+
+**The fake search honours slice filters.** That is an assumption about the live actor: each company is assigned to exactly one industry × size cell. Live LinkedIn filters are noisier, so real slices will overlap more. Deduplication bounds the cost of overlap to the search row.
+
+**Spend shape:** the 100-company case shows the cost of proving a saturated first page is complete. Twelve slices are re-searched to find nothing new: $0.79 against $0.24 for one page.
+
+### Updated expectations
+- `multiProvider.test.ts`: people are searched only at Northwind, the eligible company. Previously the search also covered Harbor and Quartz Labs, which are pending.
+- Benchmark baseline `docs/benchmarks/discovery-baseline/baseline.json`, scenario X1: `leadoceanRecords` goes from 3 to 2. That is the only metric that moved: qualified, precision and recall are unchanged.
+
+### Remaining blockers (P4)
+- **Hosted walk store not tested live.** `supabaseWalkStore` filters by the JSON path `plan->lead_pipeline->>walk_id` and updates `task_plans.plan`. It has not run against a database, and it is flagged off.
+- **The frontend doesn't read walk responses yet:** `walk`, `alreadyInWorkspace`, `complete` and `walk_cancelled`. That is needed before the flag is turned on, and it is not done here because the titanium frontend is preserved.
+- **Rejected companies across walks are still re-bought.** They are saved nowhere, so only the walk remembers them. A workspace-wide memory needs the held evidence cache, or a decision.
+- **Saturated slices are not split by location.** That needs verified live behaviour of the actor's `locations` filter.
+- **Nothing is deployed.** No flag or secret was changed.

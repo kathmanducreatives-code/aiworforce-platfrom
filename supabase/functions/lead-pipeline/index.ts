@@ -33,6 +33,7 @@ import { compileWithBrain, loadBrainPlanningContext } from "../_shared/leadPipel
 import { planSigner } from "../_shared/leadPipeline/planToken.ts";
 import { contractModeDeps } from "../_shared/leadPipeline/contractModeDeps.ts";
 import { supabaseEvidenceCache } from "../_shared/leadPipeline/evidenceCache.ts";
+import { discoveryWalksEnabled, supabaseWalkStore } from "../_shared/leadPipeline/discoveryWalk.ts";
 import { supabaseCheckpointStore } from "../_shared/leadPipeline/checkpoint.ts";
 import { loadExistingRecords } from "../_shared/leadPipeline/history.ts";
 import { pipelineApifyInvoker } from "../_shared/leadPipeline/apifyInvoker.ts";
@@ -270,6 +271,9 @@ Deno.serve(withBuildStamp(async (req) => {
         // SIGNAL HANDOFF: the canonical row, read in THIS workspace only (after the membership check).
         // V2.2: a duplicate of a stored event resolves to the event's representative (one qualification per event).
         loadSignal: async (ws, id) => (await canonicalSignalById(admin as never, ws, id, SIGNAL_ROW_COLUMNS)) as never,
+        // SCALABLE DISCOVERY: walk continuation and cancellation on the run plans' JSON. Off unless
+        // LEAD_PIPELINE_DISCOVERY_WALKS is set (the frontend does not yet read walk responses).
+        walks: discoveryWalksEnabled(env) ? supabaseWalkStore(admin) : null,
         // LISA Fixture Lab and any other synthetic-only workspace: plans yes, provider runs never.
         syntheticOnlyWorkspaces: new Set([...(env("LISA_FIXTURE_WORKSPACES") ?? "").split(","), ...(env("ATLAS_SYNTHETIC_ONLY_WORKSPACES") ?? "").split(",")]
           .map((x) => x.trim().toLowerCase()).filter(Boolean)),

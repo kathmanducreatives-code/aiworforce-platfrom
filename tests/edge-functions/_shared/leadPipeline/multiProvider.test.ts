@@ -254,7 +254,10 @@ Deno.test("strategy: combined — Apify finds hiring companies, LeadOcean finds 
   assertEquals(ap.calls.map((c) => c.actor), ["apify_linkedin_job_search", "apify_linkedin_company_details"]);
   assertEquals(lo.calls.length, 1);
   const searched = lo.calls[0].body as Record<string, unknown>;
-  assertEquals((searched.domain as string[]).sort(), ["harbor.example", "northwind.example", "quartzlabs.example"], "people bought only at companies not disproven (Maple excluded)");
+  // NO PAID DECISION-MAKER RESEARCH WHILE ELIGIBILITY IS PENDING (P4, 2026-12-24): people are bought
+  // only at the company already proven eligible. Harbor and Quartz (pending) and Maple (disproven) are
+  // not in the paid search (the fake provider returns its people whatever is asked; the QUERY is what is bought).
+  assertEquals((searched.domain as string[]).sort(), ["northwind.example"], "people bought only at companies already eligible");
   const by = byDomain(r);
   assertEquals(by["northwind.example"].statuses.qualification, "eligible");
   assertEquals(by["northwind.example"].person?.name, "Nia North");

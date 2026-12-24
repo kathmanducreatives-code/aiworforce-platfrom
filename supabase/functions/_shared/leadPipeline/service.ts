@@ -52,6 +52,7 @@ import type { DiscoveryApproval, UsageLedger } from "../discoveryProviders/budge
 import type { ConnectionStore } from "../discoveryProviders/connections.ts";
 import type { DiscoveryFlags, Env } from "../discoveryProviders/flags.ts";
 import type { ProviderConnectionState } from "../discoveryProviders/routing.ts";
+import { advanceWalk, cancelWalk, nextSlice, type WalkSlice, type WalkState, type WalkStore } from "./discoveryWalk.ts";
 import type { CheckpointStore } from "./checkpoint.ts";
 import { RunPending, spendBasis } from "./apifyRuns.ts";
 import { ExclusionIndex, type ExistingRecord } from "./exclusions.ts";
@@ -61,7 +62,7 @@ import { projectPipelineLead, type PipelineRow } from "./projection.ts";
 import type { GenerateJsonFn } from "../intelligence/plannerWrapper.ts";
 import type { ProviderId } from "../discoveryProviders/types.ts";
 import { runDiscoveryStrategy, type StrategyRun, type StrategyRunInput } from "./multiProvider.ts";
-import { adviseStrategy, DISCOVERY_STRATEGIES, isStrategy, planStrategy, specFromMission, type DiscoveryStrategyId, type StrategyContext, type StrategyPlan } from "./strategy.ts";
+import { adviseStrategy, companySearchInput, DISCOVERY_STRATEGIES, isStrategy, planStrategy, specFromMission, type DiscoveryStrategyId, type StrategyContext, type StrategyPlan } from "./strategy.ts";
 
 const on = (v: string | undefined) => !!v && ["1", "true", "yes", "on"].includes(v.trim().toLowerCase());
 
@@ -248,7 +249,7 @@ export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps):
 
 
 export interface StrategyRequest {
-  action: "strategy_plan" | "strategy_run";
+  action: "strategy_plan" | "strategy_run" | "strategy_cancel";
   workspaceId: string;
   walkId: string;
   query: string;
@@ -275,8 +276,12 @@ export interface StrategyRequest {
 const PROVIDER_NAMES: readonly ProviderId[] = ["leadocean", "apify", "apollo"];
 
 export function parseStrategyRequest(b: Record<string, unknown>): StrategyRequest | null {
-  if (b.action !== "strategy_plan" && b.action !== "strategy_run") return null;
+  if (b.action !== "strategy_plan" && b.action !== "strategy_run" && b.action !== "strategy_cancel") return null;
   if (typeof b.workspace_id !== "string" || typeof b.walk_id !== "string" || !/^[a-z0-9:_-]{1,120}$/i.test(b.walk_id)) return null;
+  // CANCEL names only the walk: no query, no approval, nothing to buy.
+  if (b.action === "strategy_cancel") {
+    return { action: "strategy_cancel", workspaceId: b.workspace_id, walkId: b.walk_id, query: "", requestedCount: null, user: {}, budget: { maxLeadoceanRecords: 0, maxApifyUsd: 0 }, approval: null };
+  }
   if (typeof b.query !== "string" || !b.query.trim() || b.query.length > 2000) return null;
   const count = b.requested_count === undefined ? null : num(b.requested_count, 100);
   if (b.requested_count !== undefined && (count === null || count < 1 || !Number.isInteger(count))) return null;
@@ -337,6 +342,15 @@ export interface Interpreted {
  */
 export type InterpretFailure = { error: string; clarification?: { questions: string[]; message: string } };
 
+/** What a client sees of a discovery walk: progress, never the companies themselves. */
+export function walkView(w: WalkState | null, slice: WalkSlice | null, pos: { position: number; total: number } | null = null) {
+  return {
+    searched: (w?.searched ?? []).map((s) => ({ slice: s.key, rows: s.rows, max: s.max, saturated: s.saturated, planId: s.plan_id, at: s.at })),
+    seen: w?.seen ?? 0, cancelled: w?.cancelled ?? null,
+    ...(slice ? { slice: { key: slice.key, industryIds: slice.industryIds, companySize: slice.companySize, ...(pos ?? {}) } } : {}),
+  };
+}
+
 export interface StrategyDeps extends PipelineDeps {
   /** The shared grounded classifier for business-model verification; absent = that check is unavailable. */
   groundBusinessModel?: import("./businessModelCheck.ts").Grounder | null;
@@ -377,6 +391,11 @@ export interface StrategyDeps extends PipelineDeps {
    * never reach a provider. Read from the deployment (LISA_FIXTURE_WORKSPACES, ATLAS_SYNTHETIC_ONLY_WORKSPACES).
    */
   syntheticOnlyWorkspaces?: ReadonlySet<string>;
+  /**
+   * SCALABLE DISCOVERY (discoveryWalk.ts): where a company-search walk's state lives, by walk_id.
+   * Absent: every plan searches the whole request, as before (no continuation, no cancellation).
+   */
+  walks?: (WalkStore & { save(workspaceId: string, state: WalkState, planId: string | null): Promise<void> }) | null;
 }
 
 /** Words by which a request asks for VERIFIED companies (then likely matches never count). */
@@ -389,6 +408,17 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   if (!d.flags.workspaces.has(req.workspaceId)) return { status: 403, body: { error: "the lead pipeline is not enabled for this workspace" } };
   const role = await d.store.memberRole(d.userId, req.workspaceId);
   if (!role) return { status: 403, body: { error: "not a member of this workspace" } };
+  // CANCEL A DISCOVERY WALK: owner/admin; nothing more is planned or bought under this walk_id.
+  if (req.action === "strategy_cancel") {
+    if (!ADMIN.has(role)) return { status: 403, body: { error: "only a workspace owner or admin can cancel a discovery", stage: "cancel", code: "not_authorized" } };
+    if (!d.walks) return { status: 503, body: { error: "discovery continuation is not available on this deployment", stage: "cancel", code: "walks_unavailable" } };
+    const w = await d.walks.load(req.workspaceId, req.walkId);
+    if (!w) return { status: 404, body: { error: "no discovery has run under this walk_id: nothing to cancel", stage: "cancel", code: "walk_not_found" } };
+    const c = cancelWalk(w, { walkId: req.walkId, by: d.userId, now: now() });
+    await d.walks.cancel(req.workspaceId, req.walkId, c);
+    return { status: 200, body: { status: "cancelled", stage: "cancel", code: "walk_cancelled", walk: walkView(c, null),
+      note: "Nothing more is planned or bought under this walk. Companies already saved stay saved. A run in progress stops before its next purchase; what it already bought (for example the search) keeps its charge." } };
+  }
   if (req.action === "strategy_run" && !ADMIN.has(role)) return { status: 403, body: { error: "only a workspace owner or admin can approve a paid run", stage: "approval", code: "not_authorized" } };
   // SIGNAL HANDOFF: rebuilt here from the canonical row, never taken from the client.
   let handoff: SignalAtlasHandoffV1 | null = null;
@@ -535,7 +565,21 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     binding: { workspaceId: req.workspaceId, contractVersion: mc ? `${MISSION_CONTRACT_VERSION}:${mcHash}` : d.contractVersion ?? activeMissionContract(),
       ...(handoff ? { signal: { id: handoff.signal.id, fixture: handoff.is_fixture } } : {}) },
   };
-  const base = planStrategy(spec, ctx);
+  let base = planStrategy(spec, ctx);
+  // SCALABLE DISCOVERY: a company-search plan buys the walk's NEXT slice (the whole search first).
+  let walk: WalkState | null = null;
+  let walkSlice: WalkSlice | null = null;
+  let walkPos: { position: number; total: number } | null = null;
+  if (d.walks && base.steps[0]?.capability === "apify.linkedin_company_search") {
+    walk = await d.walks.load(req.workspaceId, req.walkId);
+    const ns = nextSlice(walk, companySearchInput(spec, 100).input);
+    if (ns.status === "cancelled") return { status: 409, body: { error: ns.reason, stage: req.action === "strategy_run" ? "approval" : "plan", code: "walk_cancelled", walk: walkView(walk, null) } };
+    if (ns.status === "different_search") return { status: 409, body: { error: ns.reason, stage: "plan", code: "walk_different_search", walk: walkView(walk, null) } };
+    if (ns.status === "complete") return { status: 200, body: { status: "complete", reason: ns.reason, stage: "plan", code: "walk_complete", walk: walkView(walk, null) } };
+    walkSlice = ns.slice; walkPos = { position: ns.position, total: ns.total };
+    ctx.walkSlice = walkSlice;
+    base = planStrategy(spec, ctx);
+  }
   // A run reuses the advisor pick the plan signed; a plan asks the advisor (unless the user chose).
   const advice: PlanReplay["advice"] = token ? token.replay.advice
     : req.user?.strategy || !d.advisor ? null : await adviseStrategy(spec, base.candidates, d.advisor, req.workspaceId);
@@ -585,7 +629,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
       : null;
     // A run whose re-plan is blocked never executed: that is the APPROVAL being refused, not a run failure.
     const stage = req.action === "strategy_run" ? "approval" : "plan";
-    return { status: plan.status === "blocked" ? 409 : 200, body: { status: plan.status, plan, worstCase: plan.estimate, interpretation, budget: budgetView, provenance, ...(handoff ? { handoff: handoffView(handoff, synthetic) } : {}), ...(synthetic ? { dryRunOnly: synthetic } : {}), discoveryMode: flexibleView ? "flexible" : "strict", ...(flexibleView ? { flexible: flexibleView } : {}), ...(approval_token ? { approval_token } : {}),
+    return { status: plan.status === "blocked" ? 409 : 200, body: { status: plan.status, plan, worstCase: plan.estimate, ...(walkSlice ? { walk: walkView(walk, walkSlice, walkPos) } : {}), interpretation, budget: budgetView, provenance, ...(handoff ? { handoff: handoffView(handoff, synthetic) } : {}), ...(synthetic ? { dryRunOnly: synthetic } : {}), discoveryMode: flexibleView ? "flexible" : "strict", ...(flexibleView ? { flexible: flexibleView } : {}), ...(approval_token ? { approval_token } : {}),
       stage, code: plan.status === "blocked" ? "plan_blocked" : "plan_ready" } };
   }
   if (!req.approval) return { status: 400, body: { error: "a run needs an approval", plan, stage: "approval", code: "approval_missing" } };
@@ -623,6 +667,9 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     leadocean: key ? d.leadoceanFor(key).adapter : null, apify: apifyClients?.apify ?? null, connections,
     ledger: d.ledger, checkpoints: d.checkpoints, existing: new ExclusionIndex(await d.loadExisting(req.workspaceId), now), now,
     evidenceCache: d.evidenceCache ?? null,
+    // CANCELLATION: re-read before the next purchase (a cancel during discovery stops the record buy).
+    cancelled: d.walks && walkSlice ? () => d.walks!.load(req.workspaceId, req.walkId).then((w) => !!w?.cancelled, () => false) : null,
+    ruledOut: walk?.ruled_out?.length ? new Set(walk.ruled_out) : null,
     groundBusinessModel: d.groundBusinessModel ?? null,
     acceptLikely: req.user?.acceptLikely === true,
     apifyRuns: apifyClients?.apifyRuns ?? null,
@@ -659,6 +706,17 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     runPlanId = d.recordRunPlan && d.userId ? await d.recordRunPlan({ workspaceId: req.workspaceId, userId: d.userId, query: token?.query ?? req.query,
       planHash: plan.planHash, status: run.status === "partial" ? "partial" : "completed", summary, signal: handoff ? { id: handoff.signal.id, kind: handoff.signal.kind } : null }) : null;
   } catch (e) { console.error("[lead-pipeline] run plan not recorded", { name: (e as Error)?.name }); runPlanId = null; }
+  // SCALABLE DISCOVERY: the walk advances by the slice this run searched, stored with its plan.
+  let walkAfter: WalkState | null = null;
+  let walkSaved: string | null = null;
+  if (d.walks && walkSlice && run.discovery) {
+    walkAfter = advanceWalk(walk, { walkId: req.walkId, input: companySearchInput(spec, 100).input, slice: walkSlice, rows: run.discovery.rows, max: run.discovery.max,
+      newCompanies: run.discovery.newCompanies, planId: runPlanId, now: now(),
+      // Rejected companies are never saved, so only the walk can remember them (no re-buy in a later slice).
+      ruledOut: run.excluded.map((l) => (/linkedin\.com\/company\/([^/?#\s]+)/i.exec(l.company.linkedinUrl ?? "")?.[1] ?? "").toLowerCase()).filter(Boolean) });
+    try { await d.walks.save(req.workspaceId, walkAfter, runPlanId); }
+    catch (e) { walkSaved = "the discovery's progress could not be saved: the next plan will search this slice again"; console.error("[lead-pipeline] walk not saved", { name: (e as Error)?.name }); }
+  }
   const projected = [...run.queue, ...run.review].map((l) => projectPipelineLead(l, { workspaceId: req.workspaceId, values: [], planId: runPlanId, signalId: handoff?.signal.id ?? null })).filter((x): x is PipelineRow => !!x);
   const persisted = await d.persist(projected, 0);
   const saved = saveOutcome(run.status, run.reason ?? null, persisted, projected.length);
@@ -671,6 +729,10 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     body: {
       status: saved.status, reason: saved.reason, strategy: run.strategy, steps: run.steps, spend: run.spend, limitations: run.limitations,
       stage: "execution", code: "completed", budget: budgetView,
+      ...(walkSlice ? { walk: walkView(walkAfter ?? walk, walkSlice, walkPos), ...(walkSaved ? { walkWarning: walkSaved } : {}) } : {}),
+      ...(run.alreadyInWorkspace?.length ? { alreadyInWorkspace: run.alreadyInWorkspace } : {}),
+      ...(run.alreadyRuledOut ? { alreadyRuledOut: run.alreadyRuledOut } : {}),
+      ...(run.cancelledAt ? { cancelledAt: run.cancelledAt } : {}),
       // Where the saved leads appear: the Workbench Leads table for this plan (null = not linked).
       workbench: runPlanId ? { planId: runPlanId } : null,
       // What the REQUEST got (outcome.ts): only qualified companies count toward the number asked for.

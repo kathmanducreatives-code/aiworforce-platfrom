@@ -93,6 +93,13 @@ export interface StrategyRunInput {
    * outlives `deadlineMs` throws RunPending, and the next request with the same plan adopts it.
    */
   apifyRuns?: { transport: ApifyTransport; ledger: RunLedger; deadlineMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void> } | null;
+  /**
+   * CANCELLATION (discoveryWalk.ts): read before each purchase after discovery. True = stop buying;
+   * what was already bought is kept and saved. Absent = never cancelled.
+   */
+  cancelled?: (() => Promise<boolean>) | null;
+  /** LinkedIn slugs this discovery walk already ruled out (discoveryWalk.ts): nothing is bought for them again. */
+  ruledOut?: ReadonlySet<string> | null;
 }
 
 export interface ProviderStepOutcome {
@@ -125,6 +132,17 @@ export interface StrategyRun {
   pipeline: Pick<PipelineRun, "funnel" | "checkpoint" | "yield" | "discovery" | "canonical"> | null;
   /** Every Apify run's charge and how sure it is (async runs only; absent on the sync path). */
   charges?: RunCharge[];
+  /** Company-first discovery: rows the search returned (the walk's saturation test) and its maximum. */
+  discovery?: { rows: number; max: number; newCompanies: number };
+  /**
+   * CROSS-PLAN DEDUPLICATION: companies the search found that this workspace already holds. Nothing
+   * more was bought for them and they were not saved again: verification decides them (verify_plan).
+   */
+  alreadyInWorkspace?: { name: string | null; linkedinUrl: string | null; leadIds: string[] }[];
+  /** Companies an earlier slice of this walk already ruled out: skipped, nothing bought. */
+  alreadyRuledOut?: number;
+  /** Set when a cancellation stopped the run before a purchase. */
+  cancelledAt?: string | null;
 }
 
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -332,6 +350,37 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   }
   let apifySpent = found.spentUsd;
 
+  // CROSS-PLAN DEDUPLICATION (2026-12-24). A company this workspace already holds (an account or a
+  // lead from any earlier plan) was being bought again — record, website, people — and saved over
+  // its stored verification. Its search row is already paid; nothing more is bought for it, and it
+  // is reported, not re-saved. Verification re-checks it when its own evidence is stale.
+  const alreadyInWorkspace: NonNullable<StrategyRun["alreadyInWorkspace"]> = [];
+  let ruledOutAgain = 0;
+  if (jobStep.capability === "apify.linkedin_company_search") {
+    const keep: ProviderCompany[] = [];
+    for (const c of found.companies) {
+      if (input.ruledOut?.has(slugOf(c.linkedinUrl) ?? "")) { ruledOutAgain++; continue; }
+      const h = input.existing.company({ domains: c.domain ? [c.domain] : [], linkedinUrls: c.linkedinUrl ? [c.linkedinUrl] : [], providerIds: c.recordId ? [c.recordId] : [] });
+      if (h.existingLeadIds.length) alreadyInWorkspace.push({ name: c.name ?? null, linkedinUrl: c.linkedinUrl ?? null, leadIds: h.existingLeadIds });
+      else keep.push(c);
+    }
+    found.companies = keep;
+  }
+  const discovery = jobStep.capability === "apify.linkedin_company_search" ? { rows: found.rows, max: jobStep.maxItems, newCompanies: found.companies.length } : undefined;
+  const extras = { ...(discovery ? { discovery } : {}), ...(alreadyInWorkspace.length ? { alreadyInWorkspace } : {}), ...(ruledOutAgain ? { alreadyRuledOut: ruledOutAgain } : {}) };
+  if (discovery && (alreadyInWorkspace.length || ruledOutAgain)) {
+    steps[steps.length - 1] = { ...steps[steps.length - 1], reason: [steps[steps.length - 1].reason,
+      alreadyInWorkspace.length ? `${alreadyInWorkspace.length} already in this workspace: not bought again` : null,
+      ruledOutAgain ? `${ruledOutAgain} already ruled out earlier in this discovery: not bought again` : null].filter(Boolean).join("; ") };
+  }
+  // CANCELLED before the next purchase: buy nothing more. The search itself was already paid (its
+  // charge is reported); its companies are not verified, so they are not saved as leads.
+  if (input.cancelled && await input.cancelled()) {
+    const cancelledAt = now().toISOString();
+    steps.push({ capability: "cancel", provider: "agentory", status: "skipped", reason: "cancelled by the owner before the company records were bought: nothing more was purchased; the search's companies were not verified, so none was saved", spend: { leadoceanRecords: 0, apifyUsd: 0 } });
+    return { ...emptyRun(input, "cancelled before the company records were bought"), status: "partial", steps, spend: { leadoceanRecords: concurrentLO?.records ?? 0, apifyUsd: r6(apifySpent) }, ...extras, cancelledAt };
+  }
+
   // 2 history (identity only here; holds block outreach, existing Leads keep their ids)
   const historyOf = (c: { domains: string[]; linkedinUrls: string[]; providerIds: string[] }) => input.existing.company(c);
 
@@ -386,6 +435,9 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   // Disproven companies get no people bought for them.
   const firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
   const disproven = new Set(firstPass.filter((l) => l.shared?.eligibility === "ineligible").flatMap((l) => l.company.domain.map((d) => d.value)));
+  const eligibleDomains = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.domain.map((d) => d.value)));
+  const eligibleSlugs = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.linkedinUrl.map((u) => slugOf(u.value))).filter(Boolean));
+  const eligibleNow = (c: ProviderCompany) => (!!c.domain && eligibleDomains.has(c.domain)) || (!!c.linkedinUrl && eligibleSlugs.has(slugOf(c.linkedinUrl)));
 
   // 4 decision-makers by exact domain
   let people: ProviderPerson[] = concurrentLO?.people ?? [];
@@ -395,7 +447,9 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   if (peopleStep?.capability === "apify.company_employees") {
     // Apify decision-makers by LinkedIn company page (PR #198). Reachable only once the
     // actor is on PIPELINE_ACTORS: the approval check and the ledgered invoker refuse it today.
-    const urls = found.companies.filter((c) => !c.domain || !disproven.has(c.domain)).map((c) => c.linkedinUrl).filter((u): u is string => !!u);
+    // NO PAID DECISION-MAKER RESEARCH WHILE ELIGIBILITY IS PENDING (2026-12-24): people are bought only
+    // for companies the shared engine already finds eligible. Pending companies wait for verification.
+    const urls = found.companies.filter((c) => eligibleNow(c)).map((c) => c.linkedinUrl).filter((u): u is string => !!u);
     const per = Math.max(1, Math.floor(peopleStep.maxItems / Math.max(1, urls.length)));
     try {
       const run = urls.length && apify ? await apify(COMPANY_EMPLOYEES_ACTOR_KEY, companyEmployeesInput(urls, spec.roles, per), { maxItems: per * urls.length, idempotencyKey: `${mission}:${COMPANY_EMPLOYEES_ACTOR_KEY}:people` }) : null;
@@ -417,10 +471,11 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
       const elig = firstPass.find((l) => l.company.domain.some((d) => d.value === c.domain))?.shared?.eligibility;
       return elig === "eligible" ? 0 : st === "read" ? 1 : 2;
     };
-    const ranked = found.companies.filter((c) => !!c.domain && !disproven.has(c.domain)).sort((a, b) => state(a) - state(b) || prefOrder(a) - prefOrder(b));
+    // Eligible companies only (see above): a pending company is never a paid people lookup.
+    const ranked = found.companies.filter((c) => !!c.domain && !disproven.has(c.domain) && eligibleNow(c)).sort((a, b) => state(a) - state(b) || prefOrder(a) - prefOrder(b));
     const domains = [...new Set(ranked.map((c) => c.domain!))].slice(0, Math.max(1, peopleStep.maxItems));
     if (!domains.length) {
-      steps.push({ capability: peopleStep.capability, provider: "leadocean", status: "skipped", reason: "no verified-or-pending company with a domain", spend: { leadoceanRecords: 0, apifyUsd: 0 } });
+      steps.push({ capability: peopleStep.capability, provider: "leadocean", status: "skipped", reason: "no company is eligible yet: decision-makers are looked up only after eligibility is verified", spend: { leadoceanRecords: 0, apifyUsd: 0 } });
     } else {
       const req: DiscoveryRequirements = {
         originalQuery: spec.query, targetEntity: "person", requestedCount: domains.length,
@@ -593,5 +648,6 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
     strategy: plan.strategy, planHash: plan.planHash, steps,
     queue: out.filter((x) => x.rank.lane === "queue"), review: out.filter((x) => x.rank.lane === "review"), excluded: out.filter((x) => x.rank.lane === "excluded"),
     evidenceRefused, limitations: plan.limitations, spend: { leadoceanRecords: loRecords, apifyUsd: r6(apifySpent) }, contactValues: [], pipeline: null,
+    ...extras,
   };
 }

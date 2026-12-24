@@ -44,6 +44,7 @@ import { jobDiscoveryInput } from "./apifyDiscovery.ts";
 import { reviewedBuild } from "./actorBuilds.ts";
 import { compileHarvestCompanySearchInput, type HarvestCompanySearchInput } from "../hiringActorInputs.ts";
 import { companySizeBandsFor, industryIdsForVertical } from "../icpDiscoveryConstraints.ts";
+import { sliceInput, type WalkSlice } from "./discoveryWalk.ts";
 
 import { oncePerLabel, proofNeeded, resolveRequirementRoutes, uncheckedQuestion, uncheckedRequired, type ProofDimension, type RequirementRoute } from "./capabilityResolution.ts";
 
@@ -445,6 +446,12 @@ export interface StrategyContext {
   /** Who the plan is for and under which interpretation contract: bound into the plan hash. */
   /** `signal`: the canonical signal a handoff plan is for, and whether it is a synthetic fixture (absent = no handoff; same hash as before). */
   binding?: { workspaceId: string; contractVersion: string; signal?: { id: string; fixture: boolean } | null };
+  /**
+   * SCALABLE DISCOVERY (discoveryWalk.ts): the slice of the company search this plan buys. Absent or
+   * "all" = the whole search, exactly as before (same input, same hash). Any other slice narrows the
+   * search input and is bound into the plan hash, so an approval names one exact slice.
+   */
+  walkSlice?: WalkSlice | null;
 }
 
 // ── The plan ────────────────────────────────────────────────────────────────
@@ -778,7 +785,9 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
         const rowsPer = c.id === "apify.linkedin_company_search" ? 1 : JOB_ROWS_PER_COMPANY;
         const max = Math.max(1, Math.min(100, cap * rowsPer));
         companies = Math.ceil(max / rowsPer);
-        const cs = c.id === "apify.linkedin_company_search" ? companySearchInput(spec, max) : null;
+        const cs0 = c.id === "apify.linkedin_company_search" ? companySearchInput(spec, max) : null;
+        const cs = cs0 && ctx.walkSlice && ctx.walkSlice.key !== "all"
+          ? { ...cs0, input: sliceInput(cs0.input, ctx.walkSlice), compiled: compileHarvestCompanySearchInput(sliceInput(cs0.input, ctx.walkSlice)) } : cs0;
         const why = cs
           ? `company candidates by LinkedIn filters ${JSON.stringify({ locations: cs.input.locations ?? [], industryIds: cs.input.industryIds ?? [], companySize: cs.input.companySize ?? [] })} (short mode; claims, re-checked by the record)`
           : c.discoversBySignal === "social_activity"
@@ -945,6 +954,8 @@ export function planStrategy(spec: DiscoverySpec, ctx: StrategyContext, advice?:
     ...(spec.flexible ? { flexible: { v: spec.flexible.version, relaxed: spec.flexible.relaxed.map((r) => r.criterionId).sort(), related: spec.flexible.industries.related } } : {}),
     // SIGNAL HANDOFF: the canonical signal and its fixture status are part of what is approved.
     ...(ctx.binding?.signal ? { signal: { id: ctx.binding.signal.id, fixture: ctx.binding.signal.fixture } } : {}),
+    // SCALABLE DISCOVERY: which slice of the search is approved (absent for the whole search: same hash as before).
+    ...(ctx.walkSlice && ctx.walkSlice.key !== "all" ? { walkSlice: ctx.walkSlice.key } : {}),
   };
   return {
     version: STRATEGY_PLANNER_VERSION,
