@@ -13,7 +13,7 @@ import type { DecisionEvent } from "./decisionLearning.ts";
 export type DecisionFeatures = DecisionEvent["features"];
 
 // deno-lint-ignore no-explicit-any
-export interface SubjectDb { from(table: string): any }
+export interface SubjectDb { from(table: string): any } // eslint-disable-line @typescript-eslint/no-explicit-any -- untyped Supabase client surface (as the deno-lint-ignore says)
 
 type Row = Record<string, unknown> | null;
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);

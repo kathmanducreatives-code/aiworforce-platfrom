@@ -65,7 +65,7 @@ function fakeDb(rows: Record<string, Array<Record<string, unknown>>>, log: Q[]):
     from(table: string) {
       const q: Q = { table, cols: "", eqs: [] }; log.push(q);
       // deno-lint-ignore no-explicit-any
-      const b: any = {
+      const b: any = { // eslint-disable-line @typescript-eslint/no-explicit-any -- a minimal query-builder fake
         select(c: string) { q.cols = c; return b; },
         eq(c: string, v: unknown) { q.eqs.push([c, v]); return b; },
         in(c: string, vs: unknown[]) { q.ins = [c, vs]; return b; },

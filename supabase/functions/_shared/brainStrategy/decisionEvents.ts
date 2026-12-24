@@ -49,11 +49,11 @@ export type DecisionRecordResult =
   | { outcome: "session_invalid" | "not_member" | "forbidden_role" | "error"; reason?: string };
 
 // deno-lint-ignore no-explicit-any
-type Resp = PromiseLike<{ data: any; error: { message: string } | null }>;
+type Resp = PromiseLike<{ data: any; error: { message: string } | null }>; // eslint-disable-line @typescript-eslint/no-explicit-any -- untyped Supabase client surface (as the deno-lint-ignore says)
 export interface RpcDb { rpc(fn: string, params: Record<string, unknown>): Resp }
 export interface QueryDb {
   // deno-lint-ignore no-explicit-any
-  from(table: string): any;
+  from(table: string): any; // eslint-disable-line @typescript-eslint/no-explicit-any -- untyped Supabase client surface (as the deno-lint-ignore says)
 }
 
 export async function recordDecision(db: RpcDb, i: DecisionRecordInput): Promise<DecisionRecordResult> {

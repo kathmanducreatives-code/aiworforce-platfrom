@@ -96,10 +96,10 @@ Deno.test("W1 loader: goal deadlines are anchored to when the goal was written, 
   assert(early.ok && later.ok);
   // Profile goal "by March", written 1 Nov 2026 → March 2027, stable across loads.
   assertEquals(early.context.strategy!.goals[0].horizon, { deadline: "2027-03-31", basis: "explicit_date", anchor: "written" });
-  assertEquals(later.context.strategy!!.goals[0].horizon, early.context.strategy!.goals[0].horizon);
+  assertEquals(later.context.strategy!.goals[0].horizon, early.context.strategy!.goals[0].horizon);
   // Memory goal "in 90 days", updated 10 Dec 2026 → 10 Mar 2027, not 90 days after each load.
   assertEquals(early.context.strategy!.goals[1].horizon, { deadline: "2027-03-10", basis: "relative", anchor: "written" });
-  assertEquals(later.context.strategy!!.goals[1].horizon, early.context.strategy!.goals[1].horizon);
+  assertEquals(later.context.strategy!.goals[1].horizon, early.context.strategy!.goals[1].horizon);
 });
 
 Deno.test("W1 loader: context_id is unchanged by the strategy (stored ids stay comparable)", async () => {

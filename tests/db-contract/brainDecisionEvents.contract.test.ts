@@ -81,7 +81,7 @@ Deno.test("features are an allow-list: unknown keys, wrong types and unknown tri
   await decide(t.ws, t.editor, { features: {
     industry: "Logistics", location: "x".repeat(500), employee_count: 120.7, trigger: "expansion", persona: "VP Operations",
     // deno-lint-ignore no-explicit-any
-    ...({ email: "someone@example.com", phone: "+1 555 0100 222", notes: "free text" } as any),
+    ...({ email: "someone@example.com", phone: "+1 555 0100 222", notes: "free text" } as any), // eslint-disable-line @typescript-eslint/no-explicit-any -- deliberately malformed input
   } });
   await decide(t.ws, t.editor, { features: { employee_count: "120" as unknown as number, trigger: "gossip" as never, industry: 7 as never } });
   const [a, b] = await rows(t.ws);
