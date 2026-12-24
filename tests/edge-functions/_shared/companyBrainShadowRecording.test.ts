@@ -85,7 +85,11 @@ function orionInput(b: SharedBrainContext, strategy: boolean): RecommendationInp
     ...(strategy ? { strategy: strategyOf(b), leadFacts: new Map([["L1", { industry: "Truck Transportation", employee_count: "120" }]]) } : {}),
   };
 }
-const strip = <T extends { goal_shadow?: unknown }>(c: T) => { const { goal_shadow: _g, ...rest } = c; return rest; };
+// W6 adds `strategic_fit` beside the shadow; with its switch off it is record-only too (never in any text).
+const strip = <T extends { goal_shadow?: unknown; strategic_fit?: { shown: boolean } }>(c: T) => {
+  assert(!c.strategic_fit?.shown);
+  const { goal_shadow: _g, strategic_fit: _f, ...rest } = c; return rest;
+};
 
 Deno.test("W3 ORION: cards record the goal shadow; every rendered, prompted and stored view is byte-identical", async () => {
   const b = await brain();

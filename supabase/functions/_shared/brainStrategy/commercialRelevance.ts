@@ -45,7 +45,9 @@ export interface RelevanceResult {
   ref: string;
   score: number;
   factors: RelevanceFactor[];
-  goals_served: Array<{ goal_id: string; text: string; matched: string[] }>;
+  goals_served: Array<{ goal_id: string; text: string; matched: string[]; /** W6: this goal's dimensions we could not decide. */ unknown?: string[] }>;
+  /** W6: the approved learned preferences that applied (ranking only). */
+  learned_applied?: Array<{ label: string; direction: "prefer" | "deprioritize"; basis: "stated" | "inferred" | null }>;
   /** Dimensions we could not decide (shown as "not known", never counted against). */
   unknowns: string[];
 }
@@ -103,7 +105,7 @@ export function commercialRelevance(
     const m = goalMatch(g, s);
     m.unknown.forEach((u) => unknowns.add(u));
     if (m.refuted || !m.matched.length) continue;
-    goals_served.push({ goal_id: g.id, text: g.text, matched: m.matched });
+    goals_served.push({ goal_id: g.id, text: g.text, matched: m.matched, unknown: m.unknown });
     const stated = m.matched.length + m.unknown.length;
     const frac = stated ? m.matched.length / stated : 0;
     if (frac > best) { best = frac; bestWhy = `serves "${g.text}" on ${m.matched.join(", ")}${m.unknown.length ? ` (not known: ${m.unknown.join(", ")})` : ""}`; bestSrc = g.source; }
@@ -127,12 +129,14 @@ export function commercialRelevance(
 
   // LEARNED: approved learned_ranking preferences. "deprioritize" removes the factor's points, never more.
   let learned = 0.5; const lw: string[] = []; let lsrc = "—";
+  const applied: NonNullable<RelevanceResult["learned_applied"]> = [];
   for (const l of ctx.learned ?? []) {
     const applies = (l.feature === "industry_family" && industryRelation(s.industry, l.key.replace(/_/g, " ")) === "within") ||
       (l.feature === "place" && geoRelation(s.location, l.key) === "within") ||
       (l.feature === "trigger" && !!s.triggers?.includes(l.key as TriggerType));
     if (!applies) continue;
     learned += l.direction === "prefer" ? 0.5 : -0.5; lw.push(`${l.direction} ${l.label}`); lsrc = `memory ${l.memory_id}`;
+    applied.push({ label: l.label, direction: l.direction, basis: l.basis ?? null });
   }
   learned = Math.min(1, Math.max(0, learned));
   factors.push({ factor: "learned", points: lw.length ? Math.round(W.learned * learned * 10) / 10 : Math.round(W.learned * 0.5 * 10) / 10, max: W.learned,
@@ -145,5 +149,5 @@ export function commercialRelevance(
   factors.push({ factor: "persona", points: found.length ? W.persona : 0, max: W.persona, why: found.length ? `found ${found[0]}` : "no named buyer found yet", source: "company_brain.buyer_personas" });
 
   const score = Math.round(Math.min(100, factors.reduce((a, f) => a + f.points, 0)));
-  return { ref: s.ref, score, factors, goals_served, unknowns: [...unknowns].sort() };
+  return { ref: s.ref, score, factors, goals_served, unknowns: [...unknowns].sort(), learned_applied: applied };
 }

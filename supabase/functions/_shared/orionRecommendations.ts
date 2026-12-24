@@ -30,7 +30,8 @@ import { COMPANY_RECORD_ACTOR } from "./leadPipeline/canonical.ts";
 import { DM_HARD_CAPS } from "./commercial/accountDecisionMakers.ts";
 import { shadowGoalRecord, summarizeShadow, type GoalShadowRecord, type ShadowSummary } from "./brainStrategy/shadow.ts";
 import type { BrainStrategy } from "./brainStrategy/strategy.ts";
-import type { RelevanceSubject } from "./brainStrategy/commercialRelevance.ts";
+import { commercialRelevance, type RelevanceSubject } from "./brainStrategy/commercialRelevance.ts";
+import { daysLeft } from "./brainStrategy/goalModel.ts";
 import { triggerTypesIn } from "./brainStrategy/concepts.ts";
 
 export const ORION_RECOMMENDATIONS_VERSION = "orion-recommendations-v2" as const;
@@ -89,6 +90,22 @@ export interface RecommendationCard {
    * never in a prompt (recommendationFact/recommendationView/renderRecommendations read named fields).
    */
   goal_shadow?: GoalShadowRecord;
+  /**
+   * W6: which Company Brain goals this company serves BY CONCEPT (segment, place, size, trigger),
+   * the approved learned preferences that apply, and the relevance used to order it inside a tie.
+   * Ranking and explanation only. Shown in the card text only when `shown` (the switch is on).
+   */
+  strategic_fit?: StrategicFit;
+}
+
+export interface StrategicFit {
+  strategy_id: string;
+  /** commercialRelevance score (0-100): orders only among companies with the SAME tier and stored fit. */
+  score: number;
+  goals: Array<{ text: string; source: string; matched: string[]; not_known: string[]; deadline: string | null; days_left: number | null }>;
+  learned: Array<{ label: string; direction: "prefer" | "deprioritize"; basis: "stated" | "inferred" | null }>;
+  /** True when AGENTORY_ORION_GOAL_ORDER is on: the card text uses these concepts instead of shared words. */
+  shown: boolean;
 }
 
 export interface RecommendationInput {
@@ -106,6 +123,8 @@ export interface RecommendationInput {
   strategy?: BrainStrategy | null;
   /** Stored D2 facts per lead record id (industry, employee count) for the shadow's subject. */
   leadFacts?: ReadonlyMap<string, { industry: string | null; employee_count: string | null }>;
+  /** W3 shadow on each card (default true when a strategy is given). W6 strategic_fit is always built from a strategy. */
+  shadow?: boolean;
   now: Date;
 }
 
@@ -238,10 +257,12 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
     const synthetic = !!a?.synthetic || i.all.some((e) => e.synthetic && e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));
     const companyText = `${r.name} ${leadText} ${why.summary ?? ""}`;
     const links = goalLinks(i.goals, companyText);
-    const goal_shadow = i.strategy ? orionGoalShadow(i.strategy, links, {
+    const subj = {
       ref: `card-${r.position}`, text: companyText, summary: why.summary,
       facts: r.lead_ids.map((id) => i.leadFacts?.get(id)).find((f) => !!f) ?? null,
-    }) : null;
+    };
+    const goal_shadow = i.strategy && i.shadow !== false ? orionGoalShadow(i.strategy, links, subj) : null;
+    const strategic_fit = i.strategy ? strategicFitFor(i.strategy, subj, i.now) : null;
     return {
       position: r.position, name: r.name, domain: r.domain, recommendable, not_recommended_because: because,
       why_it_matters: { eligibility: eligibilityLine(r, a), goals: links, refs: r.refs },
@@ -249,6 +270,7 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
       next_action: nextAction(r, recommendable, why, a),
       assessment: a, synthetic,
       ...(goal_shadow ? { goal_shadow } : {}),
+      ...(strategic_fit ? { strategic_fit } : {}),
     };
   });
 }
@@ -264,16 +286,104 @@ export function orionGoalShadow(
   c: { ref: string; text: string; summary: string | null; facts: { industry: string | null; employee_count: string | null } | null },
 ): GoalShadowRecord | null {
   try {
-    const n = c.facts?.employee_count ? Number(String(c.facts.employee_count).replace(/[^\d]/g, "")) : NaN;
-    const subject: RelevanceSubject = {
-      ref: c.ref, industry: c.facts?.industry || c.text, location: c.text,
-      employee_count: Number.isFinite(n) && n > 0 && !/[-–]/.test(String(c.facts?.employee_count)) ? n : null,
-      triggers: triggerTypesIn(c.summary),
-    };
-    return shadowGoalRecord(strategy, subject, (g) => links.find((l) => l.goal === g.text && l.source === g.source)?.shared ?? null);
+    return shadowGoalRecord(strategy, cardSubject(c), (g) => links.find((l) => l.goal === g.text && l.source === g.source)?.shared ?? null);
   } catch {
     return null;
   }
+}
+
+type CardFacts = { ref: string; text: string; summary: string | null; facts: { industry: string | null; employee_count: string | null } | null };
+/** The relevance subject of a card: stored D2 facts first, else the card text; a range ("50-200") is not a count. */
+function cardSubject(c: CardFacts): RelevanceSubject {
+  const n = c.facts?.employee_count ? Number(String(c.facts.employee_count).replace(/[^\d]/g, "")) : NaN;
+  return {
+    ref: c.ref, industry: c.facts?.industry || c.text, location: c.text,
+    employee_count: Number.isFinite(n) && n > 0 && !/[-–]/.test(String(c.facts?.employee_count)) ? n : null,
+    triggers: triggerTypesIn(c.summary),
+  };
+}
+
+/** W6: concept goals served + learned preferences that apply, for one card. Never throws. */
+export function strategicFitFor(strategy: BrainStrategy, c: CardFacts, now: Date): StrategicFit | null {
+  try {
+    if (!strategy.goals.length && !strategy.learned.length) return null;
+    const rel = commercialRelevance(cardSubject(c), { goals: strategy.goals, understanding: strategy.understanding, learned: strategy.learned });
+    return {
+      strategy_id: strategy.strategy_id, score: rel.score,
+      goals: rel.goals_served.map((gs) => {
+        const g = strategy.goals.find((x) => x.id === gs.goal_id)!;
+        return { text: gs.text, source: g?.source ?? "", matched: gs.matched, not_known: gs.unknown ?? [], deadline: g?.horizon?.deadline ?? null, days_left: g ? daysLeft(g, now) : null };
+      }),
+      learned: rel.learned_applied ?? [],
+      shown: false,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ── W6: goal-aware order (a tie-break only) ──────────────────────────────────────────────────────
+// The ranked-list contract (orionRankedList.ts) orders by ATLAS verification tier, then stored fit.
+// Rows with the SAME tier and the SAME stored fit are a tie the checker lets swap. W6 orders inside
+// those ties by strategic relevance (concept goals, declared triggers, approved learned preferences).
+// It never moves a company across a tier or past a different stored fit, never adds or drops one,
+// and never changes eligibility, exclusions or D2. Equal relevance keeps the existing order.
+export const ORION_GOAL_ORDER_VERSION = "orion-goal-order-1" as const;
+export const ORION_GOAL_ORDER_FLAG = "AGENTORY_ORION_GOAL_ORDER";
+export function goalOrderEnabled(read: (k: string) => string | undefined = (k) => {
+  try { return Deno.env.get(k); } catch { return undefined; }
+}): boolean {
+  return /^(true|1|on)$/i.test(String(read(ORION_GOAL_ORDER_FLAG) ?? "").trim());
+}
+
+export interface GoalOrderRecord {
+  version: typeof ORION_GOAL_ORDER_VERSION;
+  strategy_id: string;
+  /** true: the order below was used. false: shadow only (what the order WOULD be). */
+  applied: boolean;
+  ties: number;
+  moved: number;
+  /** Moved rows only (bounded): stored position → goal-aware position, with the relevance used. */
+  rows: Array<{ from: number; to: number; score: number }>;
+}
+
+/**
+ * Reorder inside ties when `enabled`, else only record what would move. Returns the (possibly new)
+ * table and cards, and the record (null when there is no strategy on the cards).
+ */
+export function applyGoalOrder(table: LeadTable, cards: RecommendationCard[], opts: { enabled: boolean }):
+  { table: LeadTable; cards: RecommendationCard[]; record: GoalOrderRecord | null } {
+  const fit0 = cards.find((c) => c.strategic_fit)?.strategic_fit;
+  if (!fit0 || cards.length !== table.rows.length) return { table, cards, record: null };
+  const order: number[] = [];
+  let ties = 0;
+  for (let i = 0; i < table.rows.length;) {
+    let j = i + 1;
+    while (j < table.rows.length && table.rows[j].tier === table.rows[i].tier && table.rows[j].fit === table.rows[i].fit) j++;
+    const group = Array.from({ length: j - i }, (_, k) => i + k);
+    if (group.length > 1) {
+      ties++;
+      const sc = (k: number) => cards[k].strategic_fit?.score ?? null;
+      // Reorder only when every row in the tie has a relevance; stable on equal scores.
+      if (group.every((k) => sc(k) != null)) group.sort((a, b) => sc(b)! - sc(a)! || a - b);
+    }
+    order.push(...group);
+    i = j;
+  }
+  const rows = order.map((from, to) => ({ from: from + 1, to: to + 1, score: cards[from].strategic_fit?.score ?? 0 })).filter((r) => r.from !== r.to);
+  const record: GoalOrderRecord = { version: ORION_GOAL_ORDER_VERSION, strategy_id: fit0.strategy_id, applied: opts.enabled, ties, moved: rows.length, rows: rows.slice(0, 50) };
+  if (!opts.enabled) return { table, cards, record };
+  const newRows = order.map((k, idx) => ({ ...table.rows[k], position: idx + 1 }));
+  const newCards = order.map((k, idx) => ({
+    ...cards[k], position: idx + 1,
+    ...(cards[k].strategic_fit ? { strategic_fit: { ...cards[k].strategic_fit!, shown: true } } : {}),
+  }));
+  return { table: { ...table, rows: newRows }, cards: newCards, record };
+}
+
+/** Message metadata for the turn (null when no strategy was on the cards). */
+export function orionGoalOrderMeta(r: GoalOrderRecord | null | undefined): { orion_goal_order: GoalOrderRecord } | null {
+  return r ? { orion_goal_order: r } : null;
 }
 
 /** The message-metadata record of a turn's card shadows (null when there is none). Bounded to 50 cards. */
@@ -299,7 +409,17 @@ export function whyNowText(w: WhyNow): string {
     : w.status === "undated" ? "undated trigger, not proof of a current one" : "older trigger, not current";
   return `${label}: ${w.summary ?? "LISA signal"} — ${when}; ${w.verification ?? "unverified"}${w.link === "handoff" ? "; the event this lead came from" : ""}${refText(w.refs)}`;
 }
+const BASIS_TEXT = { stated: "the team told us", inferred: "Agentory noticed" } as const;
+/** W6: the concept wording (only when the switch is on). Never a shared word presented as a goal. */
+function strategicText(f: StrategicFit): string {
+  const goals = f.goals.length
+    ? f.goals.map((g) => `serves your goal "${g.text.slice(0, 120)}" (matches ${g.matched.join(", ")}${g.not_known.length ? `; not known: ${g.not_known.join(", ")}` : ""}${g.deadline ? `; due ${g.deadline}${g.days_left != null ? `, ${g.days_left} days left` : ""}` : ""})`).join("; ")
+    : "serves no stated Company Brain goal on what is stored about it";
+  const learned = f.learned.map((l) => `ranked ${l.direction === "prefer" ? "higher" : "lower"} by your approved preference "${l.label}"${l.basis ? ` (${BASIS_TEXT[l.basis]})` : ""}`);
+  return [goals, ...learned].join("; ");
+}
 export function whyItMattersText(c: RecommendationCard): string {
+  if (c.strategic_fit?.shown) return `${c.why_it_matters.eligibility}${refText(c.why_it_matters.refs)}; ${strategicText(c.strategic_fit)}`;
   const goals = c.why_it_matters.goals.length
     ? c.why_it_matters.goals.map((g) => `your goal "${g.goal.slice(0, 120)}" (shares: ${g.shared.join(", ")})`).join("; ")
     : "no stored Company Brain goal mentions what is stored about it";
@@ -340,7 +460,12 @@ export function recommendationFact(cards: readonly RecommendationCard[], opts: {
     ...withheld.map((c) => `NOT RECOMMENDABLE: ${c.name} — ${c.not_recommended_because}.`),
     "RULES for each company you recommend:",
     "- Give three labelled parts: \"Why it matters\", \"Why now\", \"Next step\", using the facts on its card. Do not add a reason the card does not hold.",
-    "- A goal link is a shared word, not proof: say \"relates to your goal …\", never that the company will meet it.",
+    ...(shown.some((c) => c.strategic_fit?.shown) ? [
+      "- A goal it \"serves\" matched on the dimensions listed (segment, place, size, trigger); name only those, never that the company will meet the goal. Quote deadlines and days left as given.",
+      "- Companies with the same verification and stored fit are ordered by your Company Brain goals and approved preferences: ranking only, never eligibility.",
+    ] : [
+      "- A goal link is a shared word, not proof: say \"relates to your goal …\", never that the company will meet it.",
+    ]),
     "- Why now: give the trigger's date and its basis. An older trigger is not current; with no trigger, say there is none — never invent urgency.",
     "- Next step: name the department and say when it needs the user's approval or spends credit. Nothing is contacted or sent: the furthest step is a draft for review.",
     "- Keep eligibility, product fit, the opportunity score and decision-maker readiness apart. Eligibility is not a sales qualification; never call a company \"qualified\" or a strong fit. Product fit is only what its line says.",

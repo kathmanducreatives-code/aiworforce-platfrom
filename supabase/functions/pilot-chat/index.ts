@@ -155,7 +155,7 @@ import { retrieveEvidence, type EvidenceDb as StoredEvidenceDb } from "../_share
 import { orionEvidenceForTurn, orionEvidenceEnabledFor, orionAnswerShapeFor, digestFacts, presentedSubjectsFor, ORION_EVIDENCE_CONTEXT_VERSION } from "../_shared/orionEvidenceContext.ts";
 import { checkRankedList, rankedListFact, renderLeadTable, ORION_RANKED_LIST_VERSION } from "../_shared/orionRankedList.ts";
 import { strategyPromptBlock, strategyPromptEnabled, withStrategy } from "../_shared/brainStrategy/promptBlock.ts";
-import { checkRecommendationAnswer, ORION_RECOMMENDATIONS_VERSION, recommendationCardsEnabled, recommendationFact, renderRecommendations, ORION_CARD_VIEW_VERSION, recommendationView, orionGoalShadowMeta } from "../_shared/orionRecommendations.ts";
+import { checkRecommendationAnswer, ORION_RECOMMENDATIONS_VERSION, recommendationCardsEnabled, recommendationFact, renderRecommendations, ORION_CARD_VIEW_VERSION, recommendationView, orionGoalShadowMeta, orionGoalOrderMeta } from "../_shared/orionRecommendations.ts";
 import { composeStructuredAnswer, evidenceQuestionKind, evidenceSubjectFromMessage, renderStructuredAnswer } from "../_shared/evidence/answer.ts";
 import type { PresentedReferentSet } from "../_shared/referentPersistence.ts";
 import { buildIntegrationStatus } from "../_shared/integrationReadiness.ts";
@@ -3655,6 +3655,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             ...(recommending ? { orion_recommendations: { version: ORION_CARD_VIEW_VERSION, cards: recommendationView(recCards!, { count: rankCount }) } } : {}),
             // W3 shadow (record only, never shown or prompted): word-vs-concept goal matching per card.
             ...(orionGoalShadowMeta(recCards) ?? {}),
+            // W6: the goal-aware tie order (applied, or what WOULD move when the switch is off).
+            ...(orionGoalOrderMeta(evidenceDigest?.goal_order) ?? {}),
             // W9: which strategy the answer prompt carried (only when the switch is on).
             ...strategyMeta(),
             ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }),

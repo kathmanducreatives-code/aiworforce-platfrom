@@ -1,7 +1,7 @@
 # Strategic intelligence — review of W5, W6, W9 and an evidence-aware feedback design
 
 **Date:** 2026-12-24 · **Base:** `f70d7a27` (W7 + W8, unchanged) on `claude/agentory-audit-roadmap-64uq8n`
-**Status:** review and proposal. **F1 (§5) is now built** (2026-12-25, see `STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` §5f); **W9 (§3) is now built** behind `AGENTORY_BRAIN_STRATEGY_PROMPT`, off by default (§5g of the architecture doc). W5 and W6 are not started. Nothing is deployed or applied.
+**Status:** review and proposal. **F1 (§5) is now built** (2026-12-25, see `STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` §5f); **W9 (§3) is now built** behind `AGENTORY_BRAIN_STRATEGY_PROMPT`, off by default (§5g of the architecture doc). **W6 (§2) is now built** behind `AGENTORY_ORION_GOAL_ORDER`, off by default and recording only (§5h). W5 is not started. Nothing is deployed or applied.
 **Companion:** `STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` (§5a–§5e describe W1–W4 and W7–W8 as built).
 
 Every file and line reference below was read on `f70d7a27`.
