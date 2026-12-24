@@ -156,3 +156,8 @@ Approved by the owner in chat. No `strategy_run` or `verify_run`; approval token
 - Provider ledger: 0 new rows. Credits: 19, unchanged. Credit transactions: 0. LISA runs: 0. Apify: $0. LeadOcean: $0.
 
 **Environment note:** midway, the preview crashed with two copies of React ("reading 'useEffect'"). Cause: this worktree's `node_modules` is a symlink to `agentory-d1`, and the `agentory-d1` dev server on :8101 re-optimised the shared `.vite/deps` cache. Restarting the :8103 server fixed it; the app itself is not affected.
+
+## 12. Spend ceiling restored (2026-12-24)
+
+Approved by the owner: `MODEL_SPEND_CEILING_USD` 0.50 → **0.25** on Brain TEST. The new value was confirmed by the secrets API digest; 40 secrets, no other change. Enforcement is `enforce` and the period is 30 days, per workspace.
+Effect: Northwind's 30-day meter is $0.26309, so its metered model calls (ORION chat, ATLAS planning) are refused before any model call until older calls age out — about **2027-01-01 06:40 UTC** if no new calls are made. Rollback: set the value back to 0.50.
