@@ -31,7 +31,11 @@ export interface RelevanceSubject {
   personas_found?: string[];
 }
 
-export interface LearnedRanking { memory_id: string; feature: string; key: string; direction: "prefer" | "deprioritize"; label: string }
+export interface LearnedRanking {
+  memory_id: string; feature: string; key: string; direction: "prefer" | "deprioritize"; label: string;
+  /** F1: "stated" (the team gave this reason) or "inferred" (a pattern that survived the contrast tests). Absent on older items. */
+  basis?: "stated" | "inferred";
+}
 
 export const DEFAULT_WEIGHTS = { goal: 40, trigger: 30, freshness: 10, learned: 10, persona: 10 } as const;
 export type RelevanceWeights = { -readonly [K in keyof typeof DEFAULT_WEIGHTS]: number };

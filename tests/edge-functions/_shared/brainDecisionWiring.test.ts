@@ -116,3 +116,38 @@ Deno.test("W8 caps: at most 3 per run and 5 per day; strongest evidence first; t
   assertEquals(capProposals(ready, 9).budget, 0);
   assertEquals(LEARNING_CAPS, { PER_RUN: 3, PER_DAY: 5 });
 });
+
+Deno.test("F1 parse: reasons are optional, closed, at most four, and must fit the verdict; a note is short and never contact data", () => {
+  const ok = parseMemoryRequest({ ...base, reasons: ["too_small", "Wrong_Location"], note: "  under 20 people  " });
+  assert(ok.ok && ok.req.action === "record_decision");
+  if (ok.ok && ok.req.action === "record_decision") { assertEquals(ok.req.reasons, ["too_small", "wrong_location"]); assertEquals(ok.req.note, "under 20 people"); }
+  const none = parseMemoryRequest(base);
+  assert(none.ok && none.req.action === "record_decision" && none.req.reasons.length === 0 && none.req.note === null, "still optional");
+  for (const [bad, why] of [
+    [{ reasons: ["right_industry"] }, "cannot explain a decision that was rejected"],
+    [{ reasons: ["because"] }, "unknown reason"],
+    [{ reasons: ["too_small", "not_now", "wrong_location", "wrong_buyer", "no_trigger"] }, "at most 4"],
+    [{ reasons: "too_small" }, "reasons must be a list"],
+    [{ note: "x".repeat(281) }, "note too long"],
+    [{ note: "write to sam@example.com" }, "contact details"],
+    [{ note: "call 415-555-0100" }, "contact details"],
+  ] as const) {
+    const r = parseMemoryRequest({ ...base, ...bad });
+    assert(!r.ok && r.error.includes(why), `${JSON.stringify(bad)} → ${JSON.stringify(r)}`);
+  }
+});
+
+Deno.test("F1 parse: feedback on one decision, or an answer to a question — never decision ids for a question", () => {
+  const fb = { action: "decision_feedback", workspace_id: WS, idempotency_key: "ui-12345678" };
+  const one = parseMemoryRequest({ ...fb, decision_event_id: LEAD, reasons: ["not_now"] });
+  assert(one.ok && one.req.action === "decision_feedback" && one.req.target.kind === "decision");
+  assertEquals(permissionForMemoryAction("decision_feedback"), "edit");
+  assert(!parseMemoryRequest({ ...fb, decision_event_id: LEAD }).ok, "a reason or a note");
+  assert(!parseMemoryRequest({ ...fb, decision_event_id: "abc", reasons: ["not_now"] }).ok);
+  const q = parseMemoryRequest({ ...fb, question_key: "q:deprioritize:industry_family.software+place.texas", choices: ["place:texas", "place:texas"] });
+  assert(q.ok && q.req.action === "decision_feedback" && q.req.target.kind === "question");
+  if (q.ok && q.req.action === "decision_feedback" && q.req.target.kind === "question") assertEquals(q.req.target.choices, ["place:texas"]);
+  assert(!parseMemoryRequest({ ...fb, question_key: "q:deprioritize:x.y", choices: ["other", "place:texas"] }).ok, "'something else' stands alone");
+  assert(!parseMemoryRequest({ ...fb, question_key: "drop table", choices: ["other"] }).ok);
+  assert(!parseMemoryRequest({ ...fb, question_key: "q:prefer:place.ohio", choices: [] }).ok);
+});

@@ -1,7 +1,7 @@
 # Strategic intelligence — review of W5, W6, W9 and an evidence-aware feedback design
 
 **Date:** 2026-12-24 · **Base:** `f70d7a27` (W7 + W8, unchanged) on `claude/agentory-audit-roadmap-64uq8n`
-**Status:** review and proposal only. Nothing here is implemented, deployed or applied. No shared runtime file was edited for this document.
+**Status:** review and proposal. **F1 (§5) is now built** (2026-12-25, see `STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` §5f); W5, W6 and W9 are not started. Nothing is deployed or applied.
 **Companion:** `STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` (§5a–§5e describe W1–W4 and W7–W8 as built).
 
 Every file and line reference below was read on `f70d7a27`.
@@ -219,6 +219,8 @@ A closed reason list, offered as optional chips under "Not a fit" or "Good fit" 
 | `other` (+ note) | — | explains nothing until confirmed (§5.4) |
 
 Up to 4 reasons per decision. Feedback is always skippable; a decision without it still counts, but only as unexplained evidence.
+
+*As built:* `no_trigger` and `stale_trigger` explain a decision without teaching a feature (D2 already scores trigger absence and age). `wrong_size` and `wrong_trigger` were added for question answers. `other` explains the decision, so it is left out of inference.
 
 ### 5.3 Attribution (deterministic and explainable)
 **Input:** the latest decision per record (as today), plus the latest feedback for each decision.

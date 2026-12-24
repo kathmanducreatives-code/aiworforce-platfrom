@@ -41,10 +41,11 @@ export function learnedRankingsOf(preferences: ReadonlyArray<MemoryItem>): Learn
     if (p.kind !== "preference" || p.category !== "learned_ranking" || p.scope !== "workspace") continue;
     const v = p.value as Record<string, unknown> | null;
     if (!v || typeof v !== "object") continue;
-    const { feature, key, direction, label } = v as Record<string, unknown>;
+    const { feature, key, direction, label, basis } = v as Record<string, unknown>;
     if (typeof feature !== "string" || !FEATURES.has(feature) || typeof key !== "string" || !key.trim()) continue;
     if (direction !== "prefer" && direction !== "deprioritize") continue;
-    out.push({ memory_id: p.id, feature, key: key.trim(), direction, label: typeof label === "string" && label.trim() ? label.trim() : key.trim() });
+    out.push({ memory_id: p.id, feature, key: key.trim(), direction, label: typeof label === "string" && label.trim() ? label.trim() : key.trim(),
+      ...(basis === "stated" || basis === "inferred" ? { basis } : {}) });
   }
   return out.sort((a, b) => a.memory_id.localeCompare(b.memory_id));
 }

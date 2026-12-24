@@ -1,6 +1,7 @@
 // COMPANY BRAIN · STRATEGIC INTELLIGENCE P5 — decision events: record, read, learn, propose.
-// (2026-12-24; NOT wired: no edge function imports this yet. Needs held migration
-// 20261224120000_brain_decision_events.sql, which is applied only in the local contract lane.)
+// (2026-12-24; wired by W7/W8 through decisionActions.ts. Needs held migrations
+// 20261224120000_brain_decision_events.sql and, for F1 reasons and notes, 20261225120000_brain_decision_feedback.sql;
+// both are applied only in the local contract lane.)
 //
 //   recordDecision      a person accepted / rejected a lead, account, signal or recommendation.
 //                       Goes through brain_decision_record, which re-checks session + membership +
@@ -18,7 +19,8 @@
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { proposalError, type ProposalInput } from "../brainMemoryModel.ts";
 import {
-  LEARNING_THRESHOLDS, learnFromDecisions, type BrainScope, type DecisionEvent, type LearnedProposal, type LearningResult,
+  LEARNING_THRESHOLDS, learnFromDecisions, reviewLearned, type BrainScope, type DecisionEvent, type LearnedItemRef, type LearnedProposal,
+  type LearnedReview, type LearningResult,
 } from "./decisionLearning.ts";
 
 export const DECISION_SURFACES = ["orion_card", "orion_chat", "atlas_review", "lisa_signal", "company_brain_page"] as const;
@@ -67,7 +69,62 @@ export async function recordDecision(db: RpcDb, i: DecisionRecordInput): Promise
   return data as DecisionRecordResult;
 }
 
+// ─────────────────────────────────────────────────────────── F1 feedback
+export interface FeedbackRecordInput {
+  workspace_id: string; actor_id: string; session_id: string;
+  decision_event_ids: string[]; reasons: string[]; note: string | null;
+  via: "at_decision" | "later" | "question_answer"; idempotency_key: string;
+}
+export type FeedbackRecordResult =
+  | { outcome: "ok"; ids: string[]; replayed: boolean }
+  | { outcome: "invalid" | "not_found"; reason: string }
+  | { outcome: "session_invalid" | "not_member" | "forbidden_role" | "error"; reason?: string };
+
+/** Through brain_decision_feedback_record (held 20261225120000), which re-checks session + membership + role. */
+export async function recordFeedback(db: RpcDb, i: FeedbackRecordInput): Promise<FeedbackRecordResult> {
+  const { data, error } = await db.rpc("brain_decision_feedback_record", {
+    p_workspace_id: i.workspace_id, p_actor_id: i.actor_id, p_session_id: i.session_id,
+    p_payload: { decision_event_ids: i.decision_event_ids, reasons: i.reasons, note: i.note, via: i.via },
+    p_idempotency_key: i.idempotency_key,
+  });
+  if (error) return { outcome: "error", reason: error.message };
+  return data as FeedbackRecordResult;
+}
+
+const missingFeedback = (m: string) => /brain_decision_feedback.*(does not exist|not find|schema cache)|PGRST20[02]/i.test(m);
+export const FEEDBACK_READ_LIMIT = 4000;
+
+/**
+ * The latest reasons per decision in the learning window. `null` when the feedback migration is not
+ * applied (decision events alone still work, as before F1).
+ */
+export async function readDecisionFeedback(db: QueryDb, workspaceId: string, now: Date = new Date()): Promise<Map<string, string[]> | null> {
+  const since = new Date(now.getTime() - LEARNING_THRESHOLDS.WINDOW_DAYS * 86_400_000).toISOString();
+  const { data, error } = await db.from("brain_decision_feedback")
+    .select("decision_event_id, reasons, given_at")
+    .eq("workspace_id", workspaceId).gte("given_at", since)
+    .order("given_at", { ascending: false }).limit(FEEDBACK_READ_LIMIT);
+  if (error) { if (missingFeedback(error.message)) return null; throw new Error(`decision feedback unavailable: ${error.message}`); }
+  const out = new Map<string, string[]>();
+  // Newest first: the first row per decision is the latest; a later correction replaces earlier reasons.
+  for (const r of (data ?? []) as Array<{ decision_event_id: string; reasons: string[] | null }>) {
+    if (!out.has(r.decision_event_id)) out.set(r.decision_event_id, Array.isArray(r.reasons) ? r.reasons : []);
+  }
+  return out;
+}
+
+/** Events with their latest feedback attached, plus whether feedback could be read at all. */
+export async function readLearningInputs(db: QueryDb, workspaceId: string, now: Date = new Date()): Promise<{ events: DecisionEvent[]; feedback_available: boolean }> {
+  const [raw, fb] = await Promise.all([readRawDecisionEvents(db, workspaceId, now), readDecisionFeedback(db, workspaceId, now)]);
+  return { events: fb ? raw.map((e) => (fb.has(e.id) ? { ...e, reasons: fb.get(e.id)! } : e)) : raw, feedback_available: fb !== null };
+}
+
+/** The learning window's decisions WITH their latest feedback (when the feedback store exists). */
 export async function readDecisionEvents(db: QueryDb, workspaceId: string, now: Date = new Date()): Promise<DecisionEvent[]> {
+  return (await readLearningInputs(db, workspaceId, now)).events;
+}
+
+async function readRawDecisionEvents(db: QueryDb, workspaceId: string, now: Date = new Date()): Promise<DecisionEvent[]> {
   const since = new Date(now.getTime() - LEARNING_THRESHOLDS.WINDOW_DAYS * 86_400_000).toISOString();
   const { data, error } = await db.from("brain_decision_events")
     .select("id, subject_kind, subject_ref, outcome, reason_code, features, decided_by, decided_at")
@@ -128,6 +185,22 @@ export interface LearningPassResult {
   events_considered: number;
   /** Patterns already waiting in the review queue (not offered again, so they never use a run's slots). */
   already_waiting: number;
+  /** F1: ambiguous patterns asked as one question each (decision ids stay on the server). */
+  questions: LearningResult["questions"];
+  /** F1: approved learned rankings that newer decisions disagree with, or that are due a look. */
+  reviews: LearnedReview[];
+  explained: number; unexplained: number; explanations: Record<string, number>;
+  baseline_rejection_rate: number | null; stated_without_value: number;
+}
+
+/** Approved learned rankings with the date they were approved (the memory row's last update). */
+export function learnedItemsOf(ctx: SharedBrainContext): LearnedItemRef[] {
+  return (ctx.preferences ?? []).filter((p) => p.category === "learned_ranking" && p.kind === "preference").flatMap((p) => {
+    const v = (p.value ?? {}) as Record<string, unknown>;
+    if (typeof v.feature !== "string" || typeof v.key !== "string" || (v.direction !== "prefer" && v.direction !== "deprioritize")) return [];
+    return [{ memory_id: p.id, feature: v.feature, key: v.key, direction: v.direction, label: typeof v.label === "string" ? v.label : v.key,
+      approved_at: p.updated_at, ...(typeof v.basis === "string" ? { basis: v.basis } : {}) }];
+  });
 }
 
 export function learningPass(
@@ -145,7 +218,12 @@ export function learningPass(
     const err = proposalError(p as unknown as ProposalInput, LEARNING_AGENT);
     if (err) refused.push({ dedupe_key: p.dedupe_key, reason: err }); else ready.push(p);
   }
-  return { ready, refused, scope_questions: res.scope_questions, held: res.held, ignored_record_reasons: res.ignored_record_reasons, events_considered: events.length, already_waiting };
+  return {
+    ready, refused, scope_questions: res.scope_questions, held: res.held, ignored_record_reasons: res.ignored_record_reasons, events_considered: events.length, already_waiting,
+    questions: res.questions, reviews: reviewLearned(learnedItemsOf(ctx), events, opts.now ?? new Date()),
+    explained: res.explained, unexplained: res.unexplained, explanations: res.explanations,
+    baseline_rejection_rate: res.baseline_rejection_rate, stated_without_value: res.stated_without_value,
+  };
 }
 
 export async function submitLearned(db: RpcDb, workspaceId: string, proposals: ReadonlyArray<LearnedProposal>): Promise<Array<{ dedupe_key: string; outcome: string; proposal_id?: string }>> {
@@ -183,7 +261,7 @@ export function capProposals(ready: ReadonlyArray<LearnedProposal>, usedToday: n
 }
 
 /** What a person sees for one learned proposal (preview and the run's answer). Never raw evidence ids. */
-export function learnedSummary(p: LearnedProposal): { dedupe_key: string; feature: string; key: string; direction: string; label: string; confidence: string; evidence_shown: number; rationale: string } {
+export function learnedSummary(p: LearnedProposal): { dedupe_key: string; feature: string; key: string; direction: string; label: string; basis: "stated" | "inferred"; confidence: string; evidence_shown: number; rationale: string } {
   return { dedupe_key: p.dedupe_key, feature: p.value.feature, key: p.value.key, direction: p.value.direction, label: p.value.label,
-    confidence: p.confidence, evidence_shown: p.evidence.length, rationale: p.rationale };
+    basis: p.value.basis, confidence: p.confidence, evidence_shown: p.evidence.length, rationale: p.rationale };
 }

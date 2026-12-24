@@ -191,6 +191,7 @@ Wiring touches these shared runtime files. Each needs an owner assigned before a
 | W6 | `commercial/opportunityScore.ts:23-96` | Alignment from goals served; per-workspace weights with an eligibility floor. | D2 contract tests; ORION read model (`orionAssessmentReadModel.ts`). |
 | W7 ✅ | `company-brain-memory/index.ts` + `src/lib/companyBrain/memoryApi.ts` + ORION/LISA decision UIs | **Done (§5e):** `record_decision` action; features read server-side from the stored record. LISA signal verdicts and ORION "Good fit / Not a fit" record events. ATLAS: no human lead accept/reject screen exists yet (the `atlas_review` surface is ready for it). | UI and edge; held migration. |
 | W8 ✅ | `company-brain-memory` `learning_run` + Company Brain page "Learning" tab | **Done (§5e):** preview (read) and submit (edit), capped at 3 per run and 5 per day. Patterns already waiting for review are skipped, and scope questions are shown. Scheduled runs are not added: a person starts each run. | Proposal volume: capped. |
+| F1 ✅ | `brainStrategy/decisionLearning.ts`, `feedbackLexicon.ts`, `decisionEvents.ts`, `decisionActions.ts`, `brainMemoryRequest.ts`, `company-brain-memory`, ORION card feedback, Learning tab | **Done (§5f):** evidence-aware learning: optional reasons and notes; stated vs inferred suggestions; baseline, contrast and isolation tests; "which mattered?" questions; review flags on approved learned rankings. Held migration `20261225120000`. | LISA signal reason chips wait for the LISA UI owner. |
 | W9 | Prompt assembly: `pilot-chat`, `run-agent`, `daily-brief`, `specialistTurns.ts` | Append the strategic context block per task. | Prompt budget; the M-1 tests. |
 
 Recently active on these files (git log): the product line (ORION D2 read model `219346f6`, LISA `c9de49a4`, recommendations `10e87a70`) and the discovery line (`faaba1d0` ATLAS hand-off, `88231173`). **Suggested split:** W1–W3 and W6 to whoever owns ORION/D2, W4–W5 to the LISA owner, W7–W8 to the Brain/memory owner. Do W1 first and alone, because every other step reads it.
@@ -294,6 +295,27 @@ Owner: this session. It works only where the held migration is applied. Without 
   - The deploy owner applies the held migration to Brain TEST and schedules `brain_decision_events_prune`.
   - Deploy `company-brain-memory` and the frontend.
   - An ATLAS lead-review screen, when one exists, should call `recordDecisionEvent` with `atlas_review`.
+
+## 5f. F1 evidence-aware feedback as built (2026-12-25)
+
+Design: `STRATEGIC_INTELLIGENCE_W5_W6_W9_AND_FEEDBACK_REASONING.md` §5. Nothing is deployed or applied; the held migration runs only in the local contract lane.
+
+- **Why.** Before F1, every feature of a decision was counted on its own. Five rejected Software / Austin / 40-employee companies produced "rank software lower" AND "rank Texas lower" (the old contract test asserted exactly that). A count is not a reason.
+- **Held migration `20261225120000_brain_decision_feedback.sql`.** Optional reasons (closed list, at most 4, each must fit the decision's outcome) and a note (≤ 280 characters, no contact data). Append-only; the latest feedback per decision is what learning reads. Written only by `brain_decision_feedback_record` (service role; re-checks session, membership and the `edit` role). Same-workspace composite foreign key; removed with its decision.
+- **Learning (`decisionLearning.ts`).**
+  - *Stated:* a reason is evidence about that one feature (`too_small` → that record's size band). It needs at least 3 decisions about at least 2 records, and is held when the team's other decisions on that feature disagree. Confidence is high only with 2+ deciders or 5+ decisions.
+  - *Explained decisions never count for other features.* Reasons about no ranking feature (`poor_product_fit`, `not_now`, `no_trigger`, `stale_trigger`, `other`) explain the decision and teach nothing about industry, place or size.
+  - *Inferred*, from unexplained decisions only: the W8 thresholds plus lift ≥ 1.5 over the team's usual rate, at least 2 opposite-outcome decisions for contrast, and **isolation** when features travel together (A holds where B is known to be absent, and B does not hold where A is absent). Inferred confidence is never high, and the rationale lists what was ruled out.
+  - *Questions:* features that cannot be told apart become one "which mattered?" question. The answer is recorded as stated feedback on exactly those decisions (found again by the server, never sent by the browser).
+  - *Suppression:* an inference the team's stated reasons contradict is not proposed.
+  - *Review:* approved learned rankings are flagged when at least 4 newer decisions agree with them less than 60% of the time, and after 90 days. Only a person retracts them.
+  - *Disclosure:* every rationale says it rests only on records Agentory showed, and when one person made all the decisions.
+  - Learned items carry `basis: stated | inferred` in the value; `strategy.learned` exposes it so agents and W9 can say "you told us" rather than "we guessed".
+- **Words (`feedbackLexicon.ts`, no model).** A note only SUGGESTS chips; unconfirmed text is never a reason. Statements about the Brain ("we never sell to hospitals", "our target is 50-500 employees") are offered as a pre-filled Company Brain change. Saving it is the normal memory write with its conflict confirmation, the only route from words to an exclusion.
+- **API (`company-brain-memory`).** `record_decision` accepts optional `reasons` and `note` (the decision stands even if feedback fails) and returns suggestions. New `decision_feedback` (edit): reasons/note on one decision, or `{question_key, choices}`. `learning_run` returns basis per suggestion, questions (without decision ids), reviews and an evidence summary.
+- **UI.** ORION card: optional "Why?" chips, a note, "Did you mean…?" suggestions, and "Add to Company Brain" for corrections. Learning tab: "You told us" / "We noticed" badges, an evidence line, "Which mattered?" questions with multi-select answers, and review flags.
+- **Not done, on purpose.** LISA signal reason chips: `useSignalReviews` already records the verdict, but the chip row belongs in the signal card (LISA UI owner). No model-assisted parsing (spend approval needed). No scheduled learning runs.
+- **Tests.** Pure: 9 F1 learning/lexicon tests (cluster → question; stated reason → that feature only; product fit / timing teach nothing; high baseline; isolation; suppression; reason mapping; review flags; lexicon). Parser: 2. Frontend: 3 (chip list mirrors the server's list). Contract (PG17 + PostgREST): 4 new (feedback authorization and scoping; append-only, replay, latest-wins, retention cascade; question end to end; notes never counted), and the 3 W7/W8 learning tests now use stated reasons.
 
 ## 6. Phased roadmap
 

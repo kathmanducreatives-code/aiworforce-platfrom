@@ -445,3 +445,15 @@ Company Brain strategic intelligence P5 (`docs/plans/company-brain/STRATEGIC_INT
 **Depends on** `20261110120000` (`company_brain_memory_authorize`). It is additive. **Not approved for any hosted project.** Learned patterns become proposals through the existing `company_brain_proposal_submit` and are served only after a person approves them.
 
 Rollback: `rollback/20261224120000_brain_decision_events.down.sql`. It drops the three objects; proposals already submitted stay.
+
+## `20261225120000_brain_decision_feedback.sql`
+
+Company Brain strategic intelligence F1 (`docs/plans/company-brain/STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` §5f): optional reasons and notes on decisions, so learning can tell a STATED reason from an inferred pattern.
+
+- **`brain_decision_feedback`**: append-only; members read their own workspace (RLS); no client write grant. `reasons` is a closed list (at most 4). `note` is at most 280 characters. A composite foreign key keeps every row in the same workspace as its decision, and rows are removed with their decision (so the prune covers both).
+- **`brain_decision_feedback_record(...)`**, service role only: re-checks session, membership and role ('edit') in the writing transaction. Every decision id must be in the workspace (all or nothing, at most 20). Each reason must fit the decision's outcome. Notes with emails or phone numbers are refused. Idempotent per (workspace, key).
+- Adds the unique index `brain_decision_events_ws_id (workspace_id, id)` that the foreign key needs.
+
+**Depends on** `20261224120000_brain_decision_events.sql`. **Apply both together** when TEST gets decision learning, so TEST never collects reason-less decisions only. Without this file, learning still runs (feedback is treated as absent and the Learning tab says reasons are not enabled). **Not approved for any hosted project.**
+
+Rollback: `rollback/20261225120000_brain_decision_feedback.down.sql`. It drops the table, the writer and the index; decision events and proposals stay.

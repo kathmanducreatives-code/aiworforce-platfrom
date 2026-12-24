@@ -3,7 +3,10 @@ import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.t
 import { geoRelation, industryRelation, objectiveOf, placesIn, triggerTypesIn } from "../../supabase/functions/_shared/brainStrategy/concepts.ts";
 import { daysLeft, parseGoal, parseGoals } from "../../supabase/functions/_shared/brainStrategy/goalModel.ts";
 import { businessUnderstanding, triggerPriorities } from "../../supabase/functions/_shared/brainStrategy/businessModel.ts";
-import { learnFromDecisions, LEARNING_THRESHOLDS, type BrainScope, type DecisionEvent } from "../../supabase/functions/_shared/brainStrategy/decisionLearning.ts";
+import {
+  ALL_REASONS, FEEDBACK_REASONS, learnFromDecisions, LEARNING_THRESHOLDS, RECORD_REASONS, reasonFitsOutcome, reasonForAnswer, reviewLearned, type BrainScope, type DecisionEvent,
+} from "../../supabase/functions/_shared/brainStrategy/decisionLearning.ts";
+import { brainCorrectionsIn, REASON_PHRASES, suggestReasons } from "../../supabase/functions/_shared/brainStrategy/feedbackLexicon.ts";
 import { commercialRelevance, DEFAULT_WEIGHTS, resolveWeights } from "../../supabase/functions/_shared/brainStrategy/commercialRelevance.ts";
 import { compileAgentContext, lisaResearchIntents } from "../../supabase/functions/_shared/brainStrategy/agentContext.ts";
 import { proposalError } from "../../supabase/functions/_shared/brainMemoryModel.ts";
@@ -132,11 +135,18 @@ const ev = (outcome: "accepted" | "rejected", features: DecisionEvent["features"
 });
 
 Deno.test("decision learning: a consistent pattern becomes a valid, approval-gated ranking proposal", () => {
-  const events = [1, 2, 3, 4, 5].map(() => ev("rejected", { industry: "Software Development", location: "Austin, Texas" }));
+  // Software rejected in five different places, while other companies were accepted: software stands out.
+  const events = [
+    ...["Austin, Texas", "Columbus, Ohio", "Denver, Colorado", "Seattle, Washington", "Boston, Massachusetts"].map((location) => ev("rejected", { industry: "Software Development", location })),
+    ...["Wichita, Kansas", "Atlanta, Georgia", "Portland, Oregon"].map((location) => ev("accepted", { industry: "Logistics", location })),
+  ];
   const r = learnFromDecisions(events, SCOPE, { now: NOW });
   const p = r.proposals.find((x) => x.value.feature === "industry_family" && x.value.key === "software");
   assert(p, JSON.stringify(r));
   assertEquals(p!.value.direction, "deprioritize");
+  assertEquals(p!.value.basis, "inferred");
+  assert(p!.rationale.startsWith("We noticed"));
+  assert(p!.rationale.includes("Based only on records Agentory showed you"));
   assertEquals(p!.kind, "preference");
   assertEquals(p!.category, "learned_ranking");
   assert(p!.rationale.includes("ordering only"));
@@ -179,12 +189,147 @@ Deno.test("decision learning: already stated or previously rejected patterns are
   const ops = [1, 2, 3, 4].map(() => ev("accepted", { persona: "VP of Operations", industry: "Logistics" }));
   const r = learnFromDecisions(ops, SCOPE, { now: NOW });
   assert(r.held.some((h) => h.key === "operations" && h.reason.includes("already stated")));
-  const tex = [1, 2, 3, 4].map(() => ev("accepted", { location: "Dallas" }));
+  const tex = [...[1, 2, 3, 4].map(() => ev("accepted", { location: "Dallas" })), ...[1, 2, 3].map(() => ev("rejected", { location: "Wichita, Kansas" }))];
   const first = learnFromDecisions(tex, SCOPE, { now: NOW });
   const p = first.proposals.find((x) => x.value.key === "texas")!;
   assert(p);
   const again = learnFromDecisions(tex, SCOPE, { now: NOW, rejected_dedupe_keys: new Set([p.dedupe_key]) });
   assertEquals(again.proposals.find((x) => x.value.key === "texas"), undefined);
+});
+
+// ─────────────────────────────────────── F1: evidence-aware decision learning ──
+
+const SOFT_AUSTIN = { industry: "Software Development", location: "Austin, Texas", employee_count: 40 };
+const accepted4 = () => [["Wichita, Kansas", 120], ["Atlanta, Georgia", 300], ["Portland, Oregon", 700], ["Boise, Idaho", 2000]]
+  .map(([location, employee_count]) => ev("accepted", { industry: "Logistics", location: location as string, employee_count: employee_count as number }));
+
+Deno.test("F1: five rejected Software / Austin / 40-employee companies → ONE question, not three proposals", () => {
+  const rej = [1, 2, 3, 4, 5].map(() => ev("rejected", SOFT_AUSTIN));
+  const r = learnFromDecisions([...rej, ...accepted4()], SCOPE, { now: NOW });
+  assertEquals(r.proposals, [], JSON.stringify(r.proposals));
+  assertEquals(r.questions.length, 1);
+  const q = r.questions[0];
+  assertEquals(q.options.map((o) => `${o.feature}:${o.key}`), ["industry_family:software", "place:texas", "size_band:11-50"]);
+  assertEquals(q.direction, "deprioritize");
+  assertEquals(q.decisions, 5);
+  assertEquals(q.decision_ids, rej.map((e) => e.id).sort());
+  assert(q.question.includes("Which of these mattered?"));
+  assert(r.held.filter((h) => h.reason.startsWith("ambiguous")).length === 3);
+});
+
+Deno.test("F1: a stated reason teaches exactly that feature; explained decisions are not counted for others", () => {
+  const rej = [1, 2, 3, 4, 5].map((i) => ev("rejected", SOFT_AUSTIN, i <= 3 ? { reasons: ["too_small"] } : {}));
+  const r = learnFromDecisions([...rej, ...accepted4()], SCOPE, { now: NOW });
+  assertEquals(r.proposals.map((p) => `${p.value.feature}:${p.value.key}:${p.value.direction}:${p.value.basis}`), ["size_band:11-50:deprioritize:stated"]);
+  const p = r.proposals[0];
+  assert(p.rationale.startsWith("You told us on 3 decisions (\"too small\")"), p.rationale);
+  assert(p.rationale.includes("All of these decisions came from one person"));
+  assertEquals(p.confidence, "medium");
+  assertEquals(proposalError(p, "orion"), null);
+  assertEquals([r.explained, r.unexplained, r.explanations.too_small], [3, 6, 3]);
+  // The two unexplained Austin rejections are far below any inference threshold: no industry or place.
+  assertEquals(r.questions, []);
+  // Two people saying it → high confidence.
+  const two = [1, 2, 3].map((i) => ev("rejected", SOFT_AUSTIN, { reasons: ["too_small"], decided_by: i === 1 ? "u2" : "u1" }));
+  assertEquals(learnFromDecisions([...two, ...accepted4()], SCOPE, { now: NOW }).proposals[0].confidence, "high");
+});
+
+Deno.test("F1: product fit, timing and 'other' explain a decision but teach no ranking feature", () => {
+  const rs = ["poor_product_fit", "not_now", "other", "no_trigger", "poor_product_fit"];
+  const r = learnFromDecisions([...rs.map((x) => ev("rejected", SOFT_AUSTIN, { reasons: [x] })), ...accepted4()], SCOPE, { now: NOW });
+  assertEquals(r.proposals, []); assertEquals(r.questions, []);
+  assertEquals(r.explained, 5);
+  assertEquals(r.explanations.poor_product_fit, 2);
+  // A reason that cannot explain this outcome ("right industry" on a rejection) teaches nothing either.
+  const bad = learnFromDecisions([1, 2, 3, 4].map(() => ev("rejected", SOFT_AUSTIN, { reasons: ["right_industry"] })), SCOPE, { now: NOW });
+  assertEquals(bad.proposals, []);
+  assertEquals(reasonFitsOutcome("right_industry", "rejected"), false);
+  assertEquals(reasonFitsOutcome("duplicate", "accepted"), true);
+});
+
+Deno.test("F1: a team that rejects nearly everything teaches nothing feature-specific", () => {
+  const places = ["Austin, Texas", "Columbus, Ohio", "Denver, Colorado", "Seattle, Washington", "Boston, Massachusetts", "Miami, Florida", "Chicago, Illinois", "Reno, Nevada"];
+  const r = learnFromDecisions([...places.map((location) => ev("rejected", { industry: "Software Development", location })),
+    ev("accepted", { industry: "Logistics", location: "Wichita, Kansas" }), ev("accepted", { industry: "Logistics", location: "Atlanta, Georgia" })], SCOPE, { now: NOW });
+  assertEquals(r.baseline_rejection_rate, 0.8);
+  assertEquals(r.proposals, []);
+  assert(r.held.some((h) => h.key === "software" && h.reason.startsWith("not different from usual")), JSON.stringify(r.held));
+  // No contrast at all (every decision a rejection) → nothing stands out either.
+  const none = learnFromDecisions(places.slice(0, 5).map((location) => ev("rejected", { industry: "Software Development", location })), SCOPE, { now: NOW });
+  assertEquals(none.proposals, []);
+  assert(none.held.some((h) => h.key === "software" && h.reason.startsWith("no contrast")));
+});
+
+Deno.test("F1: isolation — software holds outside Texas and Texas does not hold outside software, so only software is proposed", () => {
+  const others = ["Wichita, Kansas", "Atlanta, Georgia", "Portland, Oregon", "Des Moines, Iowa", "Provo, Utah", "Portland, Maine", "Boise, Idaho", "Reno, Nevada", "Mobile, Alabama", "Burlington, Vermont"];
+  const events = [
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map(() => ev("rejected", { industry: "Software Development", location: "Austin, Texas" })),
+    ...[1, 2].map(() => ev("rejected", { industry: "Software Development", location: "Columbus, Ohio" })),
+    ...[1, 2].map(() => ev("accepted", { industry: "Logistics", location: "Dallas, Texas" })),
+    ...others.map((location) => ev("accepted", { industry: "Logistics", location })),
+  ];
+  const r = learnFromDecisions(events, SCOPE, { now: NOW });
+  assertEquals(r.questions, [], JSON.stringify(r.questions));
+  assertEquals(r.proposals.map((p) => `${p.value.feature}:${p.value.key}:${p.value.basis}`), ["industry_family:software:inferred"]);
+  assert(r.proposals[0].rationale.includes("Ruled out: not texas: texas records without software were accepted 2 of 2 times"), r.proposals[0].rationale);
+  assertEquals(r.proposals[0].confidence, "medium", "an inference is never high confidence");
+  assert(r.held.some((h) => h.key === "texas" && h.reason === "explained by software"));
+});
+
+Deno.test("F1: a stated reason suppresses the opposite inference, and contradicting decisions hold a stated one", () => {
+  const events = [
+    ...[1, 2, 3].map(() => ev("accepted", { location: "Dallas, Texas" }, { reasons: ["right_location"] })),
+    ...[1, 2, 3, 4, 5].map(() => ev("rejected", { location: "Austin, Texas" })),
+    ...["Wichita, Kansas", "Atlanta, Georgia", "Boise, Idaho"].map((location) => ev("accepted", { location })),
+  ];
+  const r = learnFromDecisions(events, SCOPE, { now: NOW });
+  assertEquals(r.proposals.filter((p) => p.value.key === "texas"), []);
+  assert(r.held.some((h) => h.key === "texas" && h.reason.startsWith("suppressed")), JSON.stringify(r.held));
+  assert(r.held.some((h) => h.key === "texas" && h.reason.startsWith("your decisions disagree")));
+});
+
+Deno.test("F1: answers and reasons — the closed list, outcomes and the question answer mapping", () => {
+  assertEquals(reasonForAnswer("industry_family", "deprioritize"), "wrong_industry");
+  assertEquals(reasonForAnswer("size_band", "prefer"), "right_size");
+  for (const [k, r] of Object.entries(FEEDBACK_REASONS)) {
+    if (r.feature) assertEquals(reasonForAnswer(r.feature, r.direction!) in FEEDBACK_REASONS, true, k);
+    assert(/^[a-z][a-z0-9_]{1,40}$/.test(k));
+  }
+  assertEquals(ALL_REASONS.length, Object.keys(FEEDBACK_REASONS).length + RECORD_REASONS.length);
+});
+
+Deno.test("F1: approved learned rankings are flagged when newer decisions disagree, and when they are due a look", () => {
+  const items = [
+    { memory_id: "m1", feature: "industry_family", key: "software", direction: "deprioritize" as const, label: "software", approved_at: "2026-11-01T00:00:00Z" },
+    { memory_id: "m2", feature: "place", key: "ohio", direction: "prefer" as const, label: "ohio", approved_at: "2026-08-01T00:00:00Z" },
+    { memory_id: "m3", feature: "place", key: "kansas", direction: "prefer" as const, label: "kansas", approved_at: "2026-12-01T00:00:00Z" },
+  ];
+  const events = [
+    ...[1, 2, 3, 4].map(() => ev("accepted", { industry: "Software Development" }, { decided_at: "2026-12-10T00:00:00Z" })),
+    ev("rejected", { industry: "Software Development" }, { decided_at: "2026-10-01T00:00:00Z" }), // before approval: not counted
+  ];
+  const r = reviewLearned(items, events, NOW);
+  assertEquals(r.map((x) => `${x.memory_id}:${x.status}`), ["m1:disagrees", "m2:due_for_review"]);
+  assert(r[0].why.includes("0 of 4"));
+});
+
+Deno.test("F1 lexicon: words only SUGGEST chips; Brain corrections are offered, never applied", () => {
+  assertEquals(suggestReasons("Too small for us, under 20 people", "rejected"), ["too_small"]);
+  assertEquals(suggestReasons("Too small for us", "accepted"), [], "a rejection reason is never offered for an acceptance");
+  assertEquals(suggestReasons("not now, maybe next quarter", "rejected"), ["not_now"]);
+  assertEquals(suggestReasons("they just closed a funding round", "accepted"), [], "no false 'bad data'");
+  assertEquals(suggestReasons("already a customer", "rejected"), ["already_customer"]);
+  assertEquals(suggestReasons("", "rejected"), []);
+  assertEquals(brainCorrectionsIn("We never sell to hospitals."), [{ add_kind: "exclude_industry", value: "Hospitals", label: "Never target hospitals" }]);
+  assertEquals(brainCorrectionsIn("our target is 50-500 employees"), [{ add_kind: "company_size", value: "50-500", label: "Target companies with 50–500 employees" }]);
+  assertEquals(brainCorrectionsIn("We don't sell to them because of price"), []);
+  assertEquals(brainCorrectionsIn("not a fit"), []);
+  // Every phrase maps to a reason in the closed list, with an outcome that reason can explain.
+  for (const p of REASON_PHRASES) {
+    assert(ALL_REASONS.includes(p.reason), p.reason);
+    if (p.outcome === "either") assert((RECORD_REASONS as readonly string[]).includes(p.reason) || p.reason === "other", p.reason);
+    else assert(reasonFitsOutcome(p.reason, p.outcome), p.reason);
+  }
 });
 
 // ─────────────────────────────────────────────────────── relevance ──

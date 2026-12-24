@@ -11,6 +11,8 @@
 //                      Features come from the STORED record in this workspace (never the request).
 //   learning_run       W8: preview (read) or submit (edit) learned ranking proposals, capped per run
 //                      and per day; every proposal still waits for a person on the Company Brain page.
+//   decision_feedback  F1: optional reasons / a note on a decision, or an answer to a learning question.
+//                      Reasons are evidence about one feature; a note is never counted.
 //
 // Authorization happens twice, on purpose (the AUTH-06 pattern):
 //   1. here, before any write is sent: a valid JWT, membership, and the role the
@@ -31,7 +33,7 @@ import { loadCompanyBrainContext, type LoaderDb } from "../_shared/companyBrainC
 import { atlasView, renderBrainMemoryBlock, strategicInspection } from "../_shared/companyBrainAgentViews.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
 import { profileConflictForItem } from "../_shared/orionMemoryOffer.ts";
-import { learningRunAction, recordDecisionAction, type ServiceDb } from "../_shared/brainStrategy/decisionActions.ts";
+import { decisionFeedbackAction, learningRunAction, recordDecisionAction, type ServiceDb } from "../_shared/brainStrategy/decisionActions.ts";
 import type { DecisionSurface } from "../_shared/brainStrategy/decisionEvents.ts";
 
 const cors = {
@@ -173,6 +175,7 @@ Deno.serve(withBuildStamp(async (req) => {
           workspace_id: r.workspace_id, actor_id: userId, session_id: sessionId, subject_kind: r.subject_kind,
           subject_ref: r.subject_ref, outcome: r.outcome, reason_code: r.reason_code,
           source_surface: r.source_surface as DecisionSurface, idempotency_key: r.idempotency_key,
+          reasons: r.reasons, note: r.note,
         });
         if (out.status === 500 && isMemorySchemaMissing(String(out.body.reason ?? ""))) return json({ error: "decisions_unavailable" }, 503);
         return json(out.body, out.status);
@@ -182,6 +185,20 @@ Deno.serve(withBuildStamp(async (req) => {
         const loaded = await loadCompanyBrainContext(admin as unknown as LoaderDb, r.workspace_id, { userId });
         if (!loaded.ok) return json({ error: loaded.error }, 403);
         return json(await learningRunAction(admin as unknown as ServiceDb, loaded.context, r.mode));
+      }
+      case "decision_feedback": {
+        if (!sessionId) return json({ error: "Unauthorized", reason: "session_invalid" }, 401);
+        let ctx = null;
+        if (r.target.kind === "question") {
+          const loaded = await loadCompanyBrainContext(admin as unknown as LoaderDb, r.workspace_id, { userId });
+          if (!loaded.ok) return json({ error: loaded.error }, 403);
+          ctx = loaded.context;
+        }
+        const out = await decisionFeedbackAction(admin as unknown as ServiceDb, ctx, {
+          workspace_id: r.workspace_id, actor_id: userId, session_id: sessionId, idempotency_key: r.idempotency_key, target: r.target,
+        });
+        if (out.status === 500 && isMemorySchemaMissing(String(out.body.reason ?? ""))) return json({ error: "decisions_unavailable" }, 503);
+        return json(out.body, out.status);
       }
     }
   } catch (e) {

@@ -59,3 +59,52 @@ export function decisionResultText(r: { recorded: true; features: Record<string,
     : reason === 'forbidden' ? 'Your role cannot teach the Company Brain.'
     : 'Could not record this. Nothing was changed.';
 }
+
+// ───────────────────────────────────────── F1: optional reasons ────
+// Mirrors FEEDBACK_REASONS (supabase/functions/_shared/brainStrategy/decisionLearning.ts); a test keeps
+// the two in step. Every chip is optional: a decision without a reason still counts, as unexplained.
+export const REASON_CHIPS: Record<'accepted' | 'rejected', Array<{ reason: string; label: string }>> = {
+  rejected: [
+    { reason: 'wrong_industry', label: 'Wrong industry' }, { reason: 'wrong_location', label: 'Wrong location' },
+    { reason: 'too_small', label: 'Too small' }, { reason: 'too_large', label: 'Too large' },
+    { reason: 'no_trigger', label: 'No reason to buy now' }, { reason: 'poor_product_fit', label: 'Poor fit for our product' },
+    { reason: 'wrong_buyer', label: 'Wrong buyer' }, { reason: 'not_now', label: 'Not now' },
+    { reason: 'already_customer', label: 'Already a customer' }, { reason: 'bad_data', label: 'Wrong or outdated details' },
+    { reason: 'other', label: 'Something else' },
+  ],
+  accepted: [
+    { reason: 'right_industry', label: 'Right industry' }, { reason: 'right_location', label: 'Right location' },
+    { reason: 'right_size', label: 'Right size' }, { reason: 'strong_trigger', label: 'Strong buying trigger' },
+    { reason: 'strong_product_fit', label: 'Strong fit for our product' }, { reason: 'right_buyer', label: 'Right buyer' },
+    { reason: 'other', label: 'Something else' },
+  ],
+};
+export const MAX_CHIPS = 4;
+export const NOTE_MAX = 280;
+
+const ALL_LABELS: Record<string, string> = Object.fromEntries([...REASON_CHIPS.rejected, ...REASON_CHIPS.accepted].map((c) => [c.reason, c.label]));
+export const reasonLabel = (r: string): string => ALL_LABELS[r] ?? r.replace(/_/g, ' ');
+
+/** Toggle a chip, never more than MAX_CHIPS, and "Something else" stands alone. */
+export function toggleChip(selected: readonly string[], reason: string): string[] {
+  if (selected.includes(reason)) return selected.filter((r) => r !== reason);
+  if (reason === 'other') return ['other'];
+  const next = [...selected.filter((r) => r !== 'other'), reason];
+  return next.length > MAX_CHIPS ? selected.slice() : next;
+}
+
+/** "You told us" for what the team said; "We noticed" for a pattern Agentory inferred. */
+export function basisLabel(basis: string | undefined): string {
+  return basis === 'stated' ? 'You told us' : 'We noticed';
+}
+
+/** One-line summary of the evidence behind a learning run. */
+export function evidenceLine(e: { explained: number; unexplained: number; explanations: Record<string, number>; baseline_rejection_rate: number | null; feedback_available: boolean } | undefined): string {
+  if (!e) return '';
+  const top = Object.entries(e.explanations).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3)
+    .map(([r, n]) => `${reasonLabel(r).toLowerCase()} ×${n}`);
+  const parts = [`${e.explained} decision${e.explained === 1 ? '' : 's'} had a reason${top.length ? ` (${top.join(', ')})` : ''}`,
+    `${e.unexplained} had none`];
+  if (e.baseline_rejection_rate !== null && e.baseline_rejection_rate >= 0.8) parts.push(`you rejected ${Math.round(e.baseline_rejection_rate * 100)}% of recent unexplained decisions, so no single kind of company stands out`);
+  return parts.join('; ') + '.' + (e.feedback_available ? '' : ' Reasons are not enabled on this environment yet.');
+}

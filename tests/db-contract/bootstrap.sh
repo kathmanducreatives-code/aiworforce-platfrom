@@ -100,6 +100,8 @@ held_memory=(
   20261122130000_company_brain_memory_activation.sql
   # Strategic intelligence P5: decision events for learning (needs company_brain_memory_authorize).
   20261224120000_brain_decision_events.sql
+  # Strategic intelligence F1: optional reasons and notes on decisions (needs the decision events).
+  20261225120000_brain_decision_feedback.sql
 )
 for f in "${held_memory[@]}"; do
   if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
