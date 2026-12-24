@@ -112,8 +112,10 @@ export interface SharedBrainContext {
    * learned-ranking preferences, derived from exactly what this context serves. Ranking and
    * explanation context only: it never widens policy, and nothing reads it yet (W2+).
    * Identified by (context_id, strategy.version); context_id itself is unchanged.
+   * Always set by the loader; optional so hand-built contexts (fixtures, fakes) stay valid. Read it
+   * through `strategyOf(ctx)` (companyBrainAgentViews.ts), which serves an empty strategy when absent.
    */
-  strategy: BrainStrategy;
+  strategy?: BrainStrategy;
   warnings: string[];
 }
 

@@ -28,6 +28,10 @@ import { recommendable as recommendableRows, type LeadRow, type LeadTable } from
 import type { OrionAssessmentView } from "./orionAssessmentReadModel.ts";
 import { COMPANY_RECORD_ACTOR } from "./leadPipeline/canonical.ts";
 import { DM_HARD_CAPS } from "./commercial/accountDecisionMakers.ts";
+import { shadowGoalRecord, summarizeShadow, type GoalShadowRecord, type ShadowSummary } from "./brainStrategy/shadow.ts";
+import type { BrainStrategy } from "./brainStrategy/strategy.ts";
+import type { RelevanceSubject } from "./brainStrategy/commercialRelevance.ts";
+import { triggerTypesIn } from "./brainStrategy/concepts.ts";
 
 export const ORION_RECOMMENDATIONS_VERSION = "orion-recommendations-v2" as const;
 
@@ -80,6 +84,11 @@ export interface RecommendationCard {
   assessment: OrionAssessmentView | null;
   /** Synthetic test data anywhere in the card: never real market intelligence. */
   synthetic: boolean;
+  /**
+   * W3 shadow (record only): ORION's word goal links beside the concept match. Never rendered,
+   * never in a prompt (recommendationFact/recommendationView/renderRecommendations read named fields).
+   */
+  goal_shadow?: GoalShadowRecord;
 }
 
 export interface RecommendationInput {
@@ -93,6 +102,10 @@ export interface RecommendationInput {
   excluded?: (c: { name: string; domain: string | null; industry: string }) => { label: string } | null;
   /** D2 read model per lead record id (orionAssessmentReadModel.ts). */
   assessments?: ReadonlyMap<string, OrionAssessmentView>;
+  /** W3 shadow: the Brain strategy (SharedBrainContext.strategy). Absent → no shadow is recorded. */
+  strategy?: BrainStrategy | null;
+  /** Stored D2 facts per lead record id (industry, employee count) for the shadow's subject. */
+  leadFacts?: ReadonlyMap<string, { industry: string | null; employee_count: string | null }>;
   now: Date;
 }
 
@@ -223,14 +236,56 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
       : "another company is verified eligible; this one is not (yet)";
     // triggerFor never uses a synthetic signal; a synthetic lead or assessment marks the card.
     const synthetic = !!a?.synthetic || i.all.some((e) => e.synthetic && e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));
+    const companyText = `${r.name} ${leadText} ${why.summary ?? ""}`;
+    const links = goalLinks(i.goals, companyText);
+    const goal_shadow = i.strategy ? orionGoalShadow(i.strategy, links, {
+      ref: `card-${r.position}`, text: companyText, summary: why.summary,
+      facts: r.lead_ids.map((id) => i.leadFacts?.get(id)).find((f) => !!f) ?? null,
+    }) : null;
     return {
       position: r.position, name: r.name, domain: r.domain, recommendable, not_recommended_because: because,
-      why_it_matters: { eligibility: eligibilityLine(r, a), goals: goalLinks(i.goals, `${r.name} ${leadText} ${why.summary ?? ""}`), refs: r.refs },
+      why_it_matters: { eligibility: eligibilityLine(r, a), goals: links, refs: r.refs },
       why_now: why,
       next_action: nextAction(r, recommendable, why, a),
       assessment: a, synthetic,
+      ...(goal_shadow ? { goal_shadow } : {}),
     };
   });
+}
+
+/**
+ * W3 shadow: ORION's goal links (word rule) beside the concept match for one company. Subject facts
+ * come from the stored D2 lead (industry, employee count) when present, else from the card text;
+ * the place from the text; the trigger type from the trigger summary. Never throws.
+ */
+export function orionGoalShadow(
+  strategy: BrainStrategy,
+  links: readonly GoalLink[],
+  c: { ref: string; text: string; summary: string | null; facts: { industry: string | null; employee_count: string | null } | null },
+): GoalShadowRecord | null {
+  try {
+    const n = c.facts?.employee_count ? Number(String(c.facts.employee_count).replace(/[^\d]/g, "")) : NaN;
+    const subject: RelevanceSubject = {
+      ref: c.ref, industry: c.facts?.industry || c.text, location: c.text,
+      employee_count: Number.isFinite(n) && n > 0 && !/[-–]/.test(String(c.facts?.employee_count)) ? n : null,
+      triggers: triggerTypesIn(c.summary),
+    };
+    return shadowGoalRecord(strategy, subject, (g) => links.find((l) => l.goal === g.text && l.source === g.source)?.shared ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/** The message-metadata record of a turn's card shadows (null when there is none). Bounded to 50 cards. */
+export function orionGoalShadowMeta(cards: readonly RecommendationCard[] | null | undefined):
+  { orion_goal_shadow: { version: string; strategy_id: string; summary: ShadowSummary; cards: Array<{ position: number; relevance_score: number; rows: GoalShadowRecord["rows"] }> } } | null {
+  const withShadow = (cards ?? []).filter((c) => c.goal_shadow).slice(0, 50);
+  if (!withShadow.length) return null;
+  return { orion_goal_shadow: {
+    version: withShadow[0].goal_shadow!.version, strategy_id: withShadow[0].goal_shadow!.strategy_id,
+    summary: summarizeShadow(withShadow.map((c) => c.goal_shadow)),
+    cards: withShadow.map((c) => ({ position: c.position, relevance_score: c.goal_shadow!.relevance_score, rows: c.goal_shadow!.rows })),
+  } };
 }
 
 // ── text ────────────────────────────────────────────────────────────────────────────────────────

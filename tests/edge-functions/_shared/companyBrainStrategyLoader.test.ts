@@ -78,7 +78,7 @@ function world(extraMemory: MemoryItem[] = []): Record<string, Array<Row | Memor
 Deno.test("W1 loader: every context carries a strategy built from what it serves", async () => {
   const r = await loadCompanyBrainContext(fakeDb(world()), A, { userId: USER, now: NOW });
   assert(r.ok);
-  const s = r.context.strategy;
+  const s = r.context.strategy!;
   assertEquals(s.version, STRATEGY_VERSION);
   assert(/^bstrat1-[a-p]{8}$/.test(s.strategy_id), s.strategy_id);
   assertEquals(s.goals.map((g) => g.source), ["profile goals.gtm", r.context.goals[1].source]);
@@ -95,11 +95,11 @@ Deno.test("W1 loader: goal deadlines are anchored to when the goal was written, 
   const later = await loadCompanyBrainContext(fakeDb(world()), A, { userId: USER, now: new Date("2027-01-20T12:00:00Z") });
   assert(early.ok && later.ok);
   // Profile goal "by March", written 1 Nov 2026 → March 2027, stable across loads.
-  assertEquals(early.context.strategy.goals[0].horizon, { deadline: "2027-03-31", basis: "explicit_date", anchor: "written" });
-  assertEquals(later.context.strategy.goals[0].horizon, early.context.strategy.goals[0].horizon);
+  assertEquals(early.context.strategy!.goals[0].horizon, { deadline: "2027-03-31", basis: "explicit_date", anchor: "written" });
+  assertEquals(later.context.strategy!!.goals[0].horizon, early.context.strategy!.goals[0].horizon);
   // Memory goal "in 90 days", updated 10 Dec 2026 → 10 Mar 2027, not 90 days after each load.
-  assertEquals(early.context.strategy.goals[1].horizon, { deadline: "2027-03-10", basis: "relative", anchor: "written" });
-  assertEquals(later.context.strategy.goals[1].horizon, early.context.strategy.goals[1].horizon);
+  assertEquals(early.context.strategy!.goals[1].horizon, { deadline: "2027-03-10", basis: "relative", anchor: "written" });
+  assertEquals(later.context.strategy!!.goals[1].horizon, early.context.strategy!.goals[1].horizon);
 });
 
 Deno.test("W1 loader: context_id is unchanged by the strategy (stored ids stay comparable)", async () => {
@@ -115,11 +115,11 @@ Deno.test("W1 loader: context_id is unchanged by the strategy (stored ids stay c
   // Same inputs → same strategy id; a served change → a new one.
   const again = await loadCompanyBrainContext(fakeDb(w), A, { userId: USER, now: NOW });
   assert(again.ok);
-  assertEquals(again.context.strategy.strategy_id, r.context.strategy.strategy_id);
+  assertEquals(again.context.strategy!.strategy_id, r.context.strategy!.strategy_id);
   const changed = await loadCompanyBrainContext(fakeDb(world([item({ kind: "fact", category: "goals", fact_key: "goal.new", value: "Enter the Nordic market" })])), A, { userId: USER, now: NOW });
   assert(changed.ok);
-  assert(changed.context.strategy.strategy_id !== r.context.strategy.strategy_id);
-  assertEquals(changed.context.strategy.goals.at(-1)!.targets.places, ["nordics"]);
+  assert(changed.context.strategy!.strategy_id !== r.context.strategy!.strategy_id);
+  assertEquals(changed.context.strategy!.goals.at(-1)!.targets.places, ["nordics"]);
 });
 
 Deno.test("W1 loader: only APPROVED, well-formed learned-ranking preferences reach the strategy", async () => {
@@ -129,18 +129,18 @@ Deno.test("W1 loader: only APPROVED, well-formed learned-ranking preferences rea
   const sideways = learned({ fact_key: "learned.dir", value: { feature: "place", key: "iowa", direction: "exclude" } });
   const r = await loadCompanyBrainContext(fakeDb(world([ok, pending, junk, sideways])), A, { userId: USER, now: NOW });
   assert(r.ok);
-  assertEquals(r.context.strategy.learned, [{ memory_id: ok.id, feature: "place", key: "ohio", direction: "prefer", label: "Ohio" }]);
+  assertEquals(r.context.strategy!.learned, [{ memory_id: ok.id, feature: "place", key: "ohio", direction: "prefer", label: "Ohio" }]);
 });
 
 Deno.test("W1 loader: no Brain → an honest empty strategy; tenant B never leaks into A's strategy", async () => {
   const none = await loadCompanyBrainContext(fakeDb({ workspace_members: [{ workspace_id: A, user_id: USER }] }), A, { userId: USER, now: NOW });
   assert(none.ok);
-  assertEquals(none.context.strategy.goals, []);
-  assertEquals(none.context.strategy.understanding.level, "none");
-  assertEquals(none.context.strategy.understanding.buying_triggers, []);
+  assertEquals(none.context.strategy!.goals, []);
+  assertEquals(none.context.strategy!.understanding.level, "none");
+  assertEquals(none.context.strategy!.understanding.buying_triggers, []);
   const r = await loadCompanyBrainContext(fakeDb(world()), A, { userId: USER, now: NOW });
   assert(r.ok);
-  const dump = JSON.stringify(r.context.strategy);
+  const dump = JSON.stringify(r.context.strategy!);
   assertFalse(/Tenant B|Gambling|casino|nevada/i.test(dump));
 });
 

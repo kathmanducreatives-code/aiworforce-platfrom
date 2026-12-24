@@ -154,7 +154,7 @@ import { orionDraftSystemPrompt, draftMaxTokens, withDraftNotice, ORION_DRAFT_VE
 import { retrieveEvidence, type EvidenceDb as StoredEvidenceDb } from "../_shared/evidence/retrieve.ts";
 import { orionEvidenceForTurn, orionEvidenceEnabledFor, orionAnswerShapeFor, digestFacts, presentedSubjectsFor, ORION_EVIDENCE_CONTEXT_VERSION } from "../_shared/orionEvidenceContext.ts";
 import { checkRankedList, rankedListFact, renderLeadTable, ORION_RANKED_LIST_VERSION } from "../_shared/orionRankedList.ts";
-import { checkRecommendationAnswer, ORION_RECOMMENDATIONS_VERSION, recommendationCardsEnabled, recommendationFact, renderRecommendations, ORION_CARD_VIEW_VERSION, recommendationView } from "../_shared/orionRecommendations.ts";
+import { checkRecommendationAnswer, ORION_RECOMMENDATIONS_VERSION, recommendationCardsEnabled, recommendationFact, renderRecommendations, ORION_CARD_VIEW_VERSION, recommendationView, orionGoalShadowMeta } from "../_shared/orionRecommendations.ts";
 import { composeStructuredAnswer, evidenceQuestionKind, evidenceSubjectFromMessage, renderStructuredAnswer } from "../_shared/evidence/answer.ts";
 import type { PresentedReferentSet } from "../_shared/referentPersistence.ts";
 import { buildIntegrationStatus } from "../_shared/integrationReadiness.ts";
@@ -3645,6 +3645,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             ...(rankedList ? { orion_ranked_list: rankedList } : {}),
             // The cards as data, for the Recommendations panel (display only; nothing in it acts).
             ...(recommending ? { orion_recommendations: { version: ORION_CARD_VIEW_VERSION, cards: recommendationView(recCards!, { count: rankCount }) } } : {}),
+            // W3 shadow (record only, never shown or prompted): word-vs-concept goal matching per card.
+            ...(orionGoalShadowMeta(recCards) ?? {}),
             ...(ai.ok ? {} : { model_error: { code: ai.errorCode ?? "unknown", model: ai.model || null } }),
           },
         );

@@ -191,6 +191,11 @@ export interface Relevance {
   /** Company Brain V2 · B2.4: the shared context id the verdict was computed against. */
   brain_context_id?: string | null;
   computed_at: string;
+  /**
+   * W4 shadow (record only): LISA's word goal rule beside the concept match, per goal. Never part of
+   * the score, the reasons or why_it_matters. Absent when there is no Brain, no goal, or it is off.
+   */
+  goal_shadow?: import("../brainStrategy/shadow.ts").GoalShadowRecord;
 }
 
 /** The normalized V2 signal. */

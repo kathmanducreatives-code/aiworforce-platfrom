@@ -6,7 +6,15 @@ import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from 
 import {
   agentBrainStamp, agentStrategyStamp, lisaView, orionView, renderBrainMemoryBlock, strategicContextBlock, strategicInspection, strategyOf,
 } from "../../../supabase/functions/_shared/companyBrainAgentViews.ts";
-import { shadowGoalMatch, summarizeShadow } from "../../../supabase/functions/_shared/brainStrategy/shadow.ts";
+import { summarizeShadow } from "../../../supabase/functions/_shared/brainStrategy/shadow.ts";
+import { goalLinks, orionGoalShadow } from "../../../supabase/functions/_shared/orionRecommendations.ts";
+import type { BrainStrategy } from "../../../supabase/functions/_shared/brainStrategy/strategy.ts";
+import type { BrainGoal } from "../../../supabase/functions/_shared/orionRecommendations.ts";
+import type { RelevanceSubject } from "../../../supabase/functions/_shared/brainStrategy/commercialRelevance.ts";
+
+// The ORION comparison (moved into orionRecommendations.ts in W3, to avoid an import cycle).
+const shadowGoalMatch = (goals: readonly BrainGoal[], s: BrainStrategy, subj: RelevanceSubject, text: string) =>
+  orionGoalShadow(s, goalLinks(goals, text), { ref: subj.ref, text: `${text} ${subj.location ?? ""}`, summary: null, facts: subj.industry ? { industry: subj.industry, employee_count: null } : null })!;
 
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "11111111-0000-4000-8000-000000000001";
@@ -69,7 +77,7 @@ Deno.test("W2 views: ORION and LISA views gain parsed goals; every existing fiel
   assertEquals(o.goals, c.goals, "raw goals untouched");
   assertEquals(o.strategic_goals.length, 1);
   assertEquals(o.strategic_goals[0].targets.places, ["midwest"]);
-  assertEquals(o.strategy_id, c.strategy.strategy_id);
+  assertEquals(o.strategy_id, c.strategy!.strategy_id);
   const l = lisaView(c, ["acme.example"], NOW);
   assertEquals(l.priorities, c.goals.map((g) => g.text), "raw priorities untouched");
   assertEquals(l.monitored_accounts, ["acme.example"]);
@@ -105,7 +113,7 @@ Deno.test("W2 strategic blocks: task-specific, provenance-tagged, honest when th
 Deno.test("W2 stamps: a separate strategy stamp; null context and contexts without a strategy never throw", async () => {
   const c = await load();
   const s = agentStrategyStamp(c, "orion.brief", NOW);
-  assertEquals(s.strategy_id, c.strategy.strategy_id);
+  assertEquals(s.strategy_id, c.strategy!.strategy_id);
   assertEquals(s.strategy_version, "bstrat1");
   assert(s.strategic_context_id?.startsWith("sctx1:"));
   assertEquals(s.goals_parsed, 1);
@@ -121,7 +129,7 @@ Deno.test("W2 stamps: a separate strategy stamp; null context and contexts witho
 Deno.test("W2 inspector: what each agent WOULD receive, with goals, deadlines and gaps", async () => {
   const c = await load();
   const i = strategicInspection(c, NOW);
-  assertEquals(i.strategy_id, c.strategy.strategy_id);
+  assertEquals(i.strategy_id, c.strategy!.strategy_id);
   assertEquals(Object.keys(i.blocks).sort(), ["atlas", "lisa", "lyra", "orion"]);
   assertEquals(i.goals, [{ text: "Win logistics customers in the Midwest by March", source: "profile goals.gtm", objective: "acquire_customers", confidence: "high", deadline: "2027-03-31", deadline_anchor: "written" }]);
   assert(i.gaps.some((g) => g.section === "problems you solve"));
