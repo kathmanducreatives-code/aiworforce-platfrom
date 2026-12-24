@@ -40,6 +40,10 @@ export interface StoredLeadD2 {
   qualification_checks: unknown;
   verification_checks: unknown;
   verification_facts: unknown;
+  /** `qualification.decided_by`: "lead-verify-v1" when ATLAS verification wrote the verdict. */
+  decided_by?: string | null;
+  /** The verification record's named fields the D2 bridge weighs (evidenceAuthority); null when none. */
+  verification?: { version: string | null; identity: string | null; website: { status: string | null; quote: string | null; url: string | null } } | null;
 }
 
 export type IdentityStatus = "record_verified" | "domain_unverified" | "name_only";
@@ -138,7 +142,19 @@ export function orionAssessmentFor(i: {
   const row: SavedDiscoveryRow = {
     account: { workspace_id: i.lead.workspace_id, name: i.lead.subject.name ?? i.lead.subject.domain ?? "unnamed", domain: i.lead.subject.domain, linkedin_url: i.d2.linkedin_url, raw: {} },
     lead_candidate: { workspace_id: i.lead.workspace_id, signal_id: i.lead.atlas?.signal_id ?? null, status: /^Lead (\S+)/.exec(i.lead.content)?.[1] ?? "unknown",
-      raw: { agentory_pipeline: { qualification: { checks } } } },
+      raw: { agentory_pipeline: useVerification ? {
+        // ATLAS VERIFICATION REACHES D2 AS VERIFIED (2026-12-24). The bridge weighs a verified check
+        // by evidenceAuthority only when it can see the verification record: who decided, which
+        // verifier, the identity match and the website reading. Without them an ATLAS-qualified
+        // company read as "pending" here. Only stored values pass; nothing is inferred.
+        qualification: { checks, decided_by: i.d2.decided_by ?? null },
+        company_verification: {
+          version: i.d2.verification?.version ?? null, stale: i.lead.atlas?.stale === true,
+          record: { identity: i.d2.verification?.identity ?? null },
+          website: i.d2.verification?.website ? { item: { status: i.d2.verification.website.status }, quote: i.d2.verification.website.quote, url: i.d2.verification.website.url } : null,
+          facts: parsed(i.d2.verification_facts),
+        },
+      } : { qualification: { checks } } } },
   };
   const hard = checks.map(criterionOf);
   // The Brain's target industries are ALTERNATIVES: one preference, aligned when any of them matches.
@@ -149,7 +165,7 @@ export function orionAssessmentFor(i: {
   const signal = i.signal && i.signal.workspace_id === i.lead.workspace_id ? signalOf(i.signal) : null;
   // The bridge refuses a signal that is not the one the lead names; a same-company signal is not the hand-off.
   const handoff = signal && (!row.lead_candidate.signal_id || row.lead_candidate.signal_id === signal.id) ? signal : null;
-  const b = assessmentInputFromDiscovery({ row, signal: handoff, account_id: i.d2.account_id ?? i.lead.provenance.record_id, criteria, buyer_personas: i.buyerPersonas });
+  const b = assessmentInputFromDiscovery({ row, signal: handoff, account_id: i.d2.account_id ?? i.lead.provenance.record_id, criteria, buyer_personas: i.buyerPersonas, now: i.now });
 
   // Preferred industry alignment: one provider-reported check each, citing the account record.
   const industryEvidence: EvidenceRef = { id: `account:${i.d2.account_id ?? i.lead.provenance.record_id}:industry`, kind: "provider_record", url: null, observed_at: i.lead.retrieved_at, excerpt: i.d2.industry };

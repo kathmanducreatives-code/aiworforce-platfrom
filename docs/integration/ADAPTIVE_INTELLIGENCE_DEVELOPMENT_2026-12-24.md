@@ -127,3 +127,63 @@ These are review items. None is falsely qualified.
 - **Batch scan limit.** The hosted batch reader scans at most 500 pending leads of one discovery. A persistent cursor belongs to Priority 4.
 - **Not deployed.** lead-pipeline v26 and pilot-chat v40 run `08d81031`. No hosted behaviour changed.
 - **Synthetic only.** No live Apify record, website or grounder output was used.
+
+---
+
+## Priority 3 — Company Brain and ORION: owned by the strategic-intelligence session
+
+**Owner decision (2026-12-24):** Priority 3 is left to the session working on `origin/claude/agentory-audit-roadmap-64uq8n`, the Company Brain Strategic Intelligence branch. This session did only the part that touches none of that branch's files.
+
+### Review of the Strategic Intelligence report
+
+The report is `docs/plans/company-brain/STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` and `…_W5_W6_W9_AND_FEEDBACK_REASONING.md` on that branch, at `0335d8c8`. It already provides:
+- **Goal parsing:** goals become objective, targets (industries, places, size, named companies), triggers, metric and horizon (`goalModel.ts`).
+- **Concept matching:** matching by industry family, place hierarchy and trigger type rather than by word (`concepts.ts`).
+- **Agent-specific context:** a context block per agent with its own priorities and budget (`agentContext.ts`).
+- **Shadow recording:** ORION cards and LISA signals record word versus concept matching (W3/W4).
+- **Decision learning:** learning from people's decisions (W7/W8), behind a held migration.
+
+**Merge check:** that branch merges cleanly into `b0845d25`. In a scratch copy of the merged tree, all 11,242 edge tests passed. Nothing was merged.
+
+### Delivered here (files that branch does not touch)
+
+**The gap:** ATLAS-verified companies read as *pending* in ORION.
+- ORION's read model handed D2 the verification's **checks** without the verification **record**: who decided, which verifier, the identity match and the website reading.
+- Without the record, the bridge could not weigh the checks by evidenceAuthority.
+- On the synthetic chain, every ATLAS-qualified company showed "eligibility pending" on its ORION card.
+
+**The fix:**
+- `evidence/retrieve.ts` selects six more named paths: `decided_by`, `version`, `record.identity`, and the website's `item.status`, `quote` and `url`. It still never reads the whole raw record.
+- `orionAssessmentReadModel.ts` passes those fields to the bridge exactly as stored, and only when the verification is current.
+
+**Test:** `tests/edge-functions/discovery/orionVerifiedAssessment.test.ts` (4 tests) runs discover → batched verify → ORION retrieval → D2 read model → cards. It shows:
+- ATLAS and ORION agree:
+
+  | ATLAS verdict | ORION (D2) |
+  |---|---|
+  | Qualified | Eligible on **proven** evidence |
+  | Pending | Never eligible |
+  | Rejected | Not recommendable, no next step |
+
+- A stale verification, or checks without their record, are never upgraded.
+- **The four questions stay apart:**
+  - eligibility is proven by ATLAS;
+  - product fit stays "not assessed";
+  - with no buying trigger stored, the card says so;
+  - the next step is LISA trigger research (needs approval), not decision-maker research or outreach.
+- Retrieval reads named paths only.
+
+### For the strategic-intelligence session
+
+1. **W5 is mostly delivered by `bb383383` (Priority 1).**
+   - The W5 review describes `lisa/collectors.ts` as it was *before* that commit.
+   - LISA now drafts a research plan from the Company Brain (`lisa/researchPlan.ts`, `lisa-research-1`) and stores it in `target.scope.research`. The run executes exactly those queries, and the approved estimate is counted from the same list.
+   - Objective precedence: plan > declared triggers > other Brain fields > generic.
+   - Optional model refinement is behind `LISA_RESEARCH_MODEL`, off by default, and can only replace queries.
+   - **Suggested scope for W5:** feed `lisaResearchIntents` (goal places, industries and deadlines) into `researchPlan.ts` as one more objective source, rather than into `planQueries`.
+2. **W6 ordering will see more eligible companies.** D2 now reads ATLAS-verified companies as eligible on proven evidence (`b0845d25` and this change). Expect W3 shadow data on TEST to show more companies that are eligible but have no trigger.
+3. **Evidence and exclusion rules changed in Priority 2 (`b0845d25`).**
+   - A provider label naming an excluded industry now leads to review, not rejection.
+   - Request exclusions are screened against the company's own evidence.
+   - Anything that learns from rejections (F1, `decisionLearning.ts`) should treat a verification rejection as the company's own evidence, not a label.
+4. **Overlapping files:** `lisa/types.ts` and `pilot-chat/index.ts` change on both branches and merge without conflict.

@@ -111,6 +111,11 @@ function leadItem(r: Row, ws: string, now: Date): EvidenceItem {
       account_id: s(r.account_id), linkedin_url: s(acct.linkedin_url), industry: s(acct.industry),
       employee_count: acct.employee_count == null ? null : String(acct.employee_count), eligibility: s(r.d2_eligibility),
       qualification_checks: r.d2_qualification_checks ?? null, verification_checks: r.d2_verification_checks ?? null, verification_facts: r.d2_verification_facts ?? null,
+      decided_by: s(r.d2_decided_by),
+      verification: s(r.d2_verification_version) ? {
+        version: s(r.d2_verification_version), identity: s(r.d2_verification_identity),
+        website: { status: s(r.d2_website_status), quote: s(r.d2_website_quote), url: s(r.d2_website_url) },
+      } : null,
     },
     score: typeof r.fit_score === "number" ? r.fit_score : null,
     atlas: (() => {
@@ -205,6 +210,12 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
         // D2 read model: the stored checks and facts, by named path (never the whole raw).
         "d2_eligibility:raw->agentory_pipeline->statuses->>qualification, d2_qualification_checks:raw->agentory_pipeline->qualification->checks, " +
         "d2_verification_checks:raw->agentory_pipeline->company_verification->checks, d2_verification_facts:raw->agentory_pipeline->company_verification->facts, " +
+        // What the D2 bridge needs to weigh a verified check (evidenceAuthority): who decided, which
+        // verifier, the identity match and the website reading — named fields, never the whole record.
+        "d2_decided_by:raw->agentory_pipeline->qualification->>decided_by, d2_verification_version:raw->agentory_pipeline->company_verification->>version, " +
+        "d2_verification_identity:raw->agentory_pipeline->company_verification->record->>identity, " +
+        "d2_website_status:raw->agentory_pipeline->company_verification->website->item->>status, d2_website_quote:raw->agentory_pipeline->company_verification->website->>quote, " +
+        "d2_website_url:raw->agentory_pipeline->company_verification->website->>url, " +
         "accounts(name, domain, linkedin_url, industry, employee_count)")
       .eq("workspace_id", i.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (!error) {
