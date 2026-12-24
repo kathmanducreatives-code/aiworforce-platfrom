@@ -1,6 +1,6 @@
 # Hosted offline acceptance plan — unified integration (2026-12-24)
 
-Status: **DEPLOYED 2026-12-24** (lisa-monitor v31, lead-pipeline v26, pilot-chat v40). No-spend acceptance done — results in §10. Checks that need a model call are held.
+Status: **DEPLOYED 2026-12-24** (lisa-monitor v31, lead-pipeline v26, pilot-chat v40). Acceptance complete — results in §10 (no-spend) and §11 (approved model checks).
 Target: Brain TEST `jekgwafobrzamoupehnn` only. No production, no `launch/hardening`.
 
 ## 1. Candidate
@@ -139,3 +139,20 @@ Apify activation or any paid provider call; secret/flag changes (including the c
 **Observations, pre-existing and not from this deploy:**
 - `tool-availability` is not deployed on Brain TEST, so the app's call fails CORS.
 - In Workforce Chat's empty state, the rotating example prompts overlap the last suggestion card.
+
+## 11. Approved model checks (2026-12-24)
+
+Approved by the owner in chat. No `strategy_run` or `verify_run`; approval tokens returned by the plans were not used.
+
+| Scenario | Result |
+|---|---|
+| C1 `strategy_plan` — "Qualify AmericanMaid Plastics Inc. as a lead for us" | PASS — 200, plan `ready`, 2 Apify steps, worst case $0.0241 Apify / 0 LeadOcean; interpretation recognises the named company ("identity to be researched"); not run. "Ready" because Northwind's own Apify connection row is still `connected` |
+| C2 `verify_plan` — lead Wisconsin Aluminum Foundry | PASS — 200, plan hash + approval token; 5 criteria with source (user-explicit geography/industry/size, Brain-policy exclusions Consumer retail and Crypto), a per-criterion "why unproven" gap list, company record marked `buy` (planned, not run). Called twice (second time only to read the full body) |
+| E1 ORION "Which of our saved leads should we prioritise this week, and why?" | PASS — 10 recommendation cards (`orion-rec-1…10`) beside Evidence; eligibility (D2), opportunity and product fit shown apart; "no trigger stored" freshness; nothing called qualified ("0 qualified leads"); next step is ATLAS verification needing approval with its priced worst case; sources are stored records, "no live web search" |
+
+**Spend:**
+- Model-spend meter (Northwind, 30 d): $0.25345 → **$0.26309** (+$0.00964 = ORION's 3 calls). Ceiling 0.50.
+- The 3 lead-pipeline interpretation calls (C1 ×1, C2 ×2) are not in the meter. They are recorded only in function logs, which the Management API logs endpoint did not return, so they are unmeasured here (each is capped by the per-call route limit).
+- Provider ledger: 0 new rows. Credits: 19, unchanged. Credit transactions: 0. LISA runs: 0. Apify: $0. LeadOcean: $0.
+
+**Environment note:** midway, the preview crashed with two copies of React ("reading 'useEffect'"). Cause: this worktree's `node_modules` is a symlink to `agentory-d1`, and the `agentory-d1` dev server on :8101 re-optimised the shared `.vite/deps` cache. Restarting the :8103 server fixed it; the app itself is not affected.
