@@ -43,7 +43,7 @@ import { COMPANY_SEARCH_ACTOR, PIPELINE_ACTORS, WEBSITE_PAGES_PER_COMPANY, websi
 import { jobDiscoveryInput } from "./apifyDiscovery.ts";
 import { reviewedBuild } from "./actorBuilds.ts";
 import { compileHarvestCompanySearchInput, type HarvestCompanySearchInput } from "../hiringActorInputs.ts";
-import { companySizeBandsFor, industryIdsForVertical } from "../icpDiscoveryConstraints.ts";
+import { companySizeBandsFor, industryIdsForVertical, industrySuggestions } from "../icpDiscoveryConstraints.ts";
 import { sliceInput, type WalkSlice } from "./discoveryWalk.ts";
 
 import { oncePerLabel, proofNeeded, resolveRequirementRoutes, uncheckedQuestion, uncheckedRequired, type ProofDimension, type RequirementRoute } from "./capabilityResolution.ts";
@@ -682,7 +682,13 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
   // size band, too many ids, a concept in the name index) are refusals here.
   if (discover.id === "apify.linkedin_company_search") {
     const cs = companySearchInput(spec, 1);
-    if (cs.unmappedIndustries.length) refusals.push(`company search cannot narrow by industry ${cs.unmappedIndustries.map((v) => `"${v}"`).join(", ")}: no reviewed LinkedIn industry code — searching without it would be broader than the request`);
+    if (cs.unmappedIndustries.length) {
+      // Suggestions are never filters: restating the industry as a listed label maps it exactly.
+      const hint = cs.unmappedIndustries.map((v) => ({ v, s: industrySuggestions(v) })).filter((x) => x.s.length)
+        .map((x) => `for "${x.v}" the reviewed LinkedIn industries include ${x.s.map((l) => `"${l}"`).join(", ")}`);
+      refusals.push(`company search cannot narrow by industry ${cs.unmappedIndustries.map((v) => `"${v}"`).join(", ")}: no reviewed LinkedIn industry code — searching without it would be broader than the request` +
+        (hint.length ? ` (${hint.join("; ")}: restate the industry with one of them)` : ""));
+    }
     if (!cs.compiled.ok) refusals.push(`company search input refused: ${cs.compiled.errors.join("; ")}`);
     limitations.push({ code: "fuzzy_source", detail: "company-search rows are CANDIDATES: the LinkedIn industry label and size band are claims; headquarters and size are re-read from each company record" });
   }

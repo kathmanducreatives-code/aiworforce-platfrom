@@ -270,3 +270,64 @@ The other tests show:
 - **Rejected companies across walks are still re-bought.** They are saved nowhere, so only the walk remembers them. A workspace-wide memory needs the held evidence cache, or a decision.
 - **Saturated slices are not split by location.** That needs verified live behaviour of the actor's `locations` filter.
 - **Nothing is deployed.** No flag or secret was changed.
+
+---
+
+## Priority 5 — Offline acceptance
+
+Everything below is **synthetic and offline**: Apify, Firecrawl, LeadOcean and model spend were all $0. No result here shows live intelligence accuracy. Every company and source is fictional (`.example`), and fixtures carry their synthetic flag.
+
+### Regression (at the P5 commit)
+
+| Suite | Result |
+|---|---|
+| Edge functions (`deno test tests/edge-functions/`) | **11,223 passed, 0 failed** |
+| Frontend (Deno) | 939 passed, 0 failed |
+| Frontend (node `.test.cjs`) | 15 passed, 0 failed |
+| ESLint ratchet | 1,259, equal to the baseline |
+| tsc ratchet | 23, equal to the baseline |
+| `deno check` on lead-pipeline, pilot-chat, lisa-monitor, run-agent | 0 errors |
+
+### Acceptance map
+
+`tests/edge-functions/discovery/p5OfflineAcceptance.test.ts` checks this map: each requirement names suites and tests that must exist, so renaming or deleting a proof fails the build.
+
+| Requirement | Proved by |
+|---|---|
+| Independent Apify discovery (simulated) | `atlasBroadDiscovery` P2, D1, D6, D7 and Z (no external request); `scalableDiscovery` (10, 100 and 1,000 companies, deduplication, cancellation) |
+| Independent Firecrawl signal discovery (simulated) | `adaptiveResearch` (the run searches exactly the approved queries); `lisaPreBillingAcceptance` L2, L7, L8 and L9; `lisaEngine` (Firecrawl adapter) |
+| LISA → ATLAS | `lisaAtlasAcceptance` (an unverified event can't start discovery; mismatches and exclusions are refused; strong signal with poor fit still doesn't qualify); `workflowsPreBilling` A0 and A |
+| ATLAS → LISA | `productHandoff` HC2 and HC5; `workflowsPreBilling` B; `v22Intelligence` (research only for missing facts) |
+| Brain context and instruction precedence | `brainContext` (the user's words win; the Brain fills only open fields; scoped to its workspace); `lisaPreBillingAcceptance` L6 (the Brain never widens a plan); `adaptiveResearch` (drafted from the Brain) |
+| ORION recommendations and research planning | `orionRecommendations` (rejected companies are never recommendable; next steps follow the facts; synthetic signals are never a trigger); `orionVerifiedAssessment` (P3); `workflowsPreBilling` C |
+| Multiple industries without code changes | LISA: five Brain profiles in `adaptiveResearch` (dental software, credit-union security, restaurant POS, HR SaaS, manufacturing). ATLAS: `p5OfflineAcceptance` (below) |
+| Evidence | `broadQualification` (evidence beats labels); `atlasBroadDiscovery` D4 and D5 (honest counts, provenance, unknowns) |
+| Permissions | `endpointSecuritySweep` (Firecrawl: no anonymous access, no cross-workspace charges); `atlasBroadDiscovery` W1; `dailyBriefOrion` (membership checked first); `scalableDiscovery` (cancel is admin-only) |
+| Budget | `atlasBroadDiscovery` P5 (the $0.25 ceiling shrinks the plan) and E6 (never bought twice); `modelSpendIsWired`; `scalableDiscovery` (stale approvals are refused) |
+
+### Gap found and fixed: industries that ATLAS's company search couldn't name
+
+LISA's research already adapts across industries. ATLAS's company search did not: an industry worded as people word it often had no reviewed LinkedIn code. "Dental practices", "credit unions", "logistics", "veterinary clinics" and "solar installers" all mapped to nothing. Refusing was correct, because searching without the code would be wider than the request, but the refusal was a dead end: the only way forward was a code change to the vocabulary bridge.
+
+**Change:** `industrySuggestions(phrase)` in `icpDiscoveryConstraints.ts` lists up to five reviewed taxonomy labels that share a word stem with the phrase. A stem here means a common prefix of at least four letters covering at least 60% of the shorter word; generic words such as "practices" or "services" are ignored. The planner's refusal now names them, for example: *for "dental practices" the reviewed LinkedIn industries include "Dentists": restate the industry with one of them*. A restated industry maps exactly through the existing label pass, so a new industry needs no code change.
+
+The suggestions are **never filters**:
+- the phrase still maps to nothing;
+- nothing is searched until the person, or the Brain's target industries, uses a listed label;
+- the plan is hash-bound and approved as before.
+
+**Tests (`p5OfflineAcceptance.test.ts`, 9):**
+- five industries: each is refused by name with the right label suggested, and once restated, searches exactly that one code with US headquarters and the required size bands;
+- suggestions never act as filters, generic words suggest nothing, and a shared prefix that isn't a stem ("installers" and "institutions") is not suggested;
+- industries the taxonomy already knows (manufacturing, restaurants, craft breweries) plan directly, each narrowed to its own codes, within the ceiling;
+- the acceptance map;
+- no network call.
+
+### Remaining blockers (P5 and overall)
+
+- **Live accuracy is unmeasured.** Every result above comes from synthetic responses. Live LinkedIn filters, website text and news are noisier, and the fixtures assume that a slice filter narrows cleanly.
+- **Suggestions aren't wired into the frontend or the Brain editor.** The refusal text carries them. A one-click "use this industry" control would need a frontend change, which is held to preserve the titanium frontend.
+- **Some phrases still get no suggestion**, for example "Law firms": its only distinctive word, "law", is shorter than four letters, and the generic word "firms" is ignored. The refusal still names the phrase; a person can use "Law Practice".
+- **Carried from P4:** the hosted walk store is untested live and its flag is off; rejected companies are still re-bought across separate discoveries.
+- **Carried from P3:** the remaining ORION work and the Company Brain work belong to the strategic-intelligence branch, which still merges cleanly with this one.
+- **Nothing is deployed.** Hosted functions remain at `08d81031`. No flag, secret or migration changed, and the $0.25 ceiling is untouched.

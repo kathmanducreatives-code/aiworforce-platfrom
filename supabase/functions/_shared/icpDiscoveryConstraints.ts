@@ -197,6 +197,37 @@ export function industryIdsForVertical(vertical: string): string[] {
   return [...out];
 }
 
+/** Words too general to suggest an industry by ("Dental practices" is not "Medical Practices"). */
+const GENERIC_INDUSTRY_WORDS = new Set([
+  "practices", "practice", "services", "service", "businesses", "business", "providers", "provider",
+  "firms", "firm", "agencies", "agency", "organizations", "organisations", "groups", "group", "other",
+  "products", "industry", "industries", "programs", "activities", "operations", "and",
+]);
+/** Two words share a stem: a common prefix of 4+ letters covering most of the shorter word ("dental"/"dentists", not "installers"/"institutions"). */
+function sameStem(a: string, b: string): boolean {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n >= 4 && n / Math.min(a.length, b.length) >= 0.6;
+}
+
+/**
+ * Reviewed taxonomy labels a phrase that mapped to NOTHING may have meant: a label sharing a
+ * significant word (a shared stem, generic words ignored). SUGGESTIONS ONLY — never
+ * used as a filter. They let the person (or the Company Brain) restate the industry in the
+ * taxonomy's own words, which then maps exactly, so a new industry needs no code change.
+ */
+export function industrySuggestions(vertical: string, limit = 5): string[] {
+  const vt = tokens(vertical).filter((t) => !GENERIC_INDUSTRY_WORDS.has(t) && t.length >= 4);
+  if (!vt.length) return [];
+  const scored: { label: string; hits: number }[] = [];
+  for (const [, label] of LINKEDIN_INDUSTRIES) {
+    const lt = tokens(label).filter((t) => !GENERIC_INDUSTRY_WORDS.has(t) && t.length >= 4);
+    const hits = lt.filter((t) => vt.some((v) => sameStem(v, t))).length;
+    if (hits) scored.push({ label, hits });
+  }
+  return scored.sort((a, b) => b.hits - a.hits || a.label.length - b.label.length).slice(0, limit).map((x) => x.label);
+}
+
 /** The Actor's size bands that overlap the mission's employee range. */
 export function companySizeBandsFor(
   range: { min?: number | null; max?: number | null } | null | undefined,
