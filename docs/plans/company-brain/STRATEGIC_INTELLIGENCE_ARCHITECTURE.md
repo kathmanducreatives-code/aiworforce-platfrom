@@ -146,9 +146,9 @@ This is the vertical-neutral replacement for E4. A credit-union consultancy gets
 
 ---
 
-## 4. Data model (proposed, held — NOT a migration in this change)
+## 4. Data model (decision events: written as a held migration 2026-12-24; NOT applied to any hosted project)
 
-Nothing below exists or was applied. It is the minimum needed to wire §3.5 and the weights. The owner listed in `MIGRATION_OWNERSHIP.md` writes it as a **held** migration, and it is applied to Brain TEST only by the deploy owner.
+The decision-event store below now exists as the **held** migration `supabase/migrations-held/20261224120000_brain_decision_events.sql`, with a rollback, applied only in the local contract lane (§5d). The sketch is kept as the original design; the held file is authoritative. Only the deploy owner applies it to Brain TEST, after review.
 
 ```sql
 -- Decision events: append-only, workspace-scoped, RLS = workspace members read; writes only via a
@@ -170,7 +170,8 @@ create index on public.brain_decision_events (workspace_id, decided_at desc);
 
 - Learned proposals use the **existing** `company_brain_memory_proposals` table. The `learned_ranking` category must be allowed by `company_brain_memory_write` / the proposal function's category check (verify; the client regex already accepts it).
 - Relevance weights are a Brain **preference** memory item: category `commercial_weights`, value_type `object`. No new table.
-- Retention: decision events older than 365 days are aggregated and then deleted (a job to be specified with the migration).
+- The `learned_ranking` category: **verified**. The proposal function accepts it (its category regex only), and the contract lane approves one end to end (§5d).
+- Retention: `brain_decision_events_prune(interval)`, service role only, default 365 days. It refuses anything under 130 days, because the learning window is 120. Scheduling it is part of the deploy. Nothing is aggregated: learned patterns already live on as reviewed proposals.
 
 Alternative without a new table: derive events from existing `decision` memory items plus `assessment` rows. This is possible for rejections (E8), but acceptances are not recorded today. That is why a dedicated append-only table is recommended.
 
@@ -188,8 +189,8 @@ Wiring touches these shared runtime files. Each needs an owner assigned before a
 | W4 (shadow ✅) | `lisa/relevance.ts`, `lisa/types.ts` | **Shadow done (§5c):** `Relevance.goal_shadow` stored with each signal. **Switch pending:** goal word match → concept match; declared-trigger bonus. | LISA scoring tests and urgency wording (c9de49a4). |
 | W5 | `lisa/collectors.ts:54-123`, `lisa/pipeline.ts:142-150` | Plan from `lisaResearchIntents` when non-empty; current templates stay as fallback. | **Paid provider queries.** Query-count and budget tests; Firecrawl and Apify spend stays $0 until approved. |
 | W6 | `commercial/opportunityScore.ts:23-96` | Alignment from goals served; per-workspace weights with an eligibility floor. | D2 contract tests; ORION read model (`orionAssessmentReadModel.ts`). |
-| W7 | `company-brain-memory/index.ts` + `src/lib/companyBrain/memoryApi.ts` + ORION/ATLAS/LISA decision UIs | Record decision events (needs §4). | UI and edge; held migration. |
-| W8 | `company-brain-submit-proposal` (or a scheduled pass) | Run `learnFromDecisions` and submit proposals. Surface scope questions on the Company Brain page. | Proposal volume: a cap per run and per day. |
+| W7 | `company-brain-memory/index.ts` + `src/lib/companyBrain/memoryApi.ts` + ORION/ATLAS/LISA decision UIs | Record decision events. **Foundation ready (§5d):** held migration + `recordDecision`. Remaining: the edge action and UI buttons. | UI and edge; held migration. |
+| W8 | `company-brain-submit-proposal` (or a scheduled pass) | Run `learnFromDecisions` and submit proposals. Surface scope questions on the Company Brain page. **Foundation ready (§5d):** `readDecisionEvents` → `learningPass` → `submitLearned`. Remaining: the trigger (edge action or schedule) and the per-run/day cap. | Proposal volume: a cap per run and per day. |
 | W9 | Prompt assembly: `pilot-chat`, `run-agent`, `daily-brief`, `specialistTurns.ts` | Append the strategic context block per task. | Prompt budget; the M-1 tests. |
 
 Recently active on these files (git log): the product line (ORION D2 read model `219346f6`, LISA `c9de49a4`, recommendations `10e87a70`) and the discovery line (`faaba1d0` ATLAS hand-off, `88231173`). **Suggested split:** W1–W3 and W6 to whoever owns ORION/D2, W4–W5 to the LISA owner, W7–W8 to the Brain/memory owner. Do W1 first and alone, because every other step reads it.
@@ -235,6 +236,35 @@ Owner: this session. ORION and LISA **record** both goal-matching methods beside
 
   Look at `lexical_only` rows (the word rule over-claims) and `concept_only` rows (it misses) before the switch (P2).
 
+## 5d. P5 foundation as built (2026-12-24: held migration + unwired module)
+
+Owner: this session. Not wired: no edge function imports `brainStrategy/decisionEvents.ts`, and the migration is held.
+
+- **Held migration `20261224120000_brain_decision_events.sql`** (rollback in `rollback/`).
+  - `brain_decision_events` is append-only. Members read their own workspace (RLS). Nobody updates or deletes rows, and clients have no write grant.
+  - `brain_decision_record(ws, actor, session, payload, idempotency_key)` is service role only. It re-checks the live session, membership and role ('edit' = owner/admin/editor) in the writing transaction. A viewer's decision is refused, so it never teaches the Brain.
+  - The writer is idempotent per (workspace, key): a retried call replays and records once.
+  - `features` is an allow-list: industry, location, employee_count, trigger (closed list) and persona. Unknown keys and wrong types are dropped, text is capped at 120 characters, and the whole object at 2 KB. Contact details cannot be stored.
+  - `brain_decision_events_prune(interval)` keeps at least 130 days.
+  - Re-applying the migration is safe (checked twice). Rollback drops only these three objects, and learned proposals stay.
+- **`brainStrategy/decisionEvents.ts`:**
+  - `recordDecision` and `readDecisionEvents` (120-day window, at most 2,000 rows).
+  - `brainScopeOf(ctx)`: targets, profile disqualifiers plus approved exclusions, size and personas.
+  - `learningPass`: `learnFromDecisions` plus the client-side proposal validator. It skips patterns that are already approved and served. It writes nothing.
+  - `rejectedLearnedKeys` and `submitLearned` (agent `orion`, into the existing proposal queue).
+- **Contract lane (local PG17, 7 tests, `tests/db-contract/brainDecisionEvents.contract.test.ts`):**
+  - Authorization: owner and editor allowed; viewer, non-member and dead session refused.
+  - Clients cannot insert, update, delete or call the writer, and RLS isolates workspaces.
+  - Idempotency, malformed input, the feature allow-list and retention.
+  - **End to end:** five rejections → a `learned_ranking` *deprioritize* proposal → a person approves → the loader serves it in `strategy.learned`. No exclusion is created, and it is not proposed again.
+  - A person's rejection of a proposal is final, both in `learningPass` and in the database (`previously_rejected`), and it does not affect another workspace.
+
+  The bootstrap now loads the file after B2.3. The other Brain contract files still pass.
+- **Remaining for P5 (not this session's files):**
+  - W7: an edge action, e.g. `company-brain-memory` `record_decision`, plus the decision buttons in the ORION, ATLAS and LISA UIs.
+  - W8: the trigger for the learning pass, with a per-run and per-day proposal cap, and scope questions on the Company Brain page.
+  - The deploy owner applies the migration to Brain TEST and schedules the prune.
+
 ## 6. Phased roadmap
 
 | Phase | Scope | Gate to start | Deploy |
@@ -244,7 +274,7 @@ Owner: this session. ORION and LISA **record** both goal-matching methods beside
 | P2 | W3 + W4: shadow recording done ✅; next, ORION and LISA switch to concept goal matching. | Shadow data from TEST reviewed (§5c) | Codex → TEST |
 | P3 | W5: goal-driven LISA research intents behind a flag, templates as fallback. Offline acceptance matrix with replay rows first. | Paid-call approval, query budget | TEST, flag off by default |
 | P4 | W6: D2 alignment from goals; per-workspace weights (eligibility floor-locked). | D2 owner sign-off | TEST |
-| P5 | W7 + W8 + §4 migration: decision events → learned proposals and scope questions. | Held migration reviewed and applied to TEST by the deploy owner | TEST |
+| P5 | W7 + W8 + §4 migration: decision events → learned proposals and scope questions. **Foundation done (§5d):** held migration, module and contract tests. | Held migration reviewed and applied to TEST by the deploy owner; W7/W8 wiring assigned | TEST |
 
 Each phase has rollback. P1–P2 are additive fields and fallbacks; P3 is flagged; P5 proposals are inert until approved.
 

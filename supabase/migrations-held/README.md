@@ -433,3 +433,15 @@ changes. Before applying on Brain TEST, run the read-only preflight in
 data and the spend ledger rows; run it only after code that calls these functions is rolled back.
 Proven in the database-contract lane (`tests/db-contract/pipelineStoreConcurrency.contract.test.ts`):
 apply, roll back, re-apply.
+
+## `20261224120000_brain_decision_events.sql`
+
+Company Brain strategic intelligence P5 (`docs/plans/company-brain/STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` §4, §5d): an append-only store of people's accept/reject decisions, with the features they saw, for approval-gated learning.
+
+- **`brain_decision_events`**: members read their own workspace (RLS); no client write grant; never updated.
+- **`brain_decision_record(...)`**, service role only: re-checks session, membership and role ('edit') in the writing transaction (`company_brain_memory_authorize`). It is idempotent per (workspace, key). `features` is an allow-list: unknown keys and wrong types are dropped, text is capped.
+- **`brain_decision_events_prune(interval)`**, service role only: default 365 days, and it refuses anything under 130.
+
+**Depends on** `20261110120000` (`company_brain_memory_authorize`). It is additive. **Not approved for any hosted project.** Learned patterns become proposals through the existing `company_brain_proposal_submit` and are served only after a person approves them.
+
+Rollback: `rollback/20261224120000_brain_decision_events.down.sql`. It drops the three objects; proposals already submitted stay.

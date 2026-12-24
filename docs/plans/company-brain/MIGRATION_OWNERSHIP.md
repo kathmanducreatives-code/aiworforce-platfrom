@@ -13,6 +13,7 @@ This register records which database objects each one owns, so that their held m
 | `20261110120000_company_brain_memory.sql` (V1) | `company_brain_revisions`, `company_brain_memory*` tables, the memory and proposal functions, the revision trigger | Held; applied only in the local contract lane |
 | `20261122120000_company_brain_provenance.sql` (B2.2) | `company_brain_revisions.source_kind/source_ref/reason`, `company_brain_record_revision`, `company_brain_provenanced_write` | Held; contract lane only |
 | `20261122130000_company_brain_memory_activation.sql` (B2.3) | `company_brain_memory_proposals` (decision proposals), `company_brain_proposal_submit`, `company_brain_proposal_review` | Held; contract lane only |
+| `20261224120000_brain_decision_events.sql` (Strategic intelligence P5) | `brain_decision_events`, `brain_decision_record`, `brain_decision_events_prune` | Held; contract lane only (2026-12-24) |
 
 Every file has a rollback in `supabase/migrations-held/rollback/`.
 
