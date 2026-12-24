@@ -128,7 +128,17 @@ const VOCABULARY_TO_LABELS: ReadonlyArray<readonly [RegExp, readonly string[]]> 
   [/\b(advertising|ad agenc\w*|creative agenc\w*)\b/i, ["Advertising Services"]],
   [/\b(fintech|financial services)\b/i, ["Financial Services"]],
   [/\b(health ?care|healthtech)\b/i, ["Hospitals and Health Care"]],
-  [/\b(e-?commerce|retail)\b/i, ["Retail"]],
+  // Online sellers are not all of Retail: "e-commerce" used to search code 27 (every shop on the
+  // street). The taxonomy has its own codes for selling online (2026-12-24).
+  [/\be-?commerce\b/i, ["Online and Mail Order Retail", "Internet Marketplace Platforms"]],
+  [/\bretail(ers?)?\b/i, ["Retail"]],
+  // One word for one reviewed label (2026-12-24): these had no code AND no suggestion, because they
+  // share no word stem with their label. Only unambiguous synonyms belong here; "credit unions" or
+  // "HVAC contractors" could mean several labels, so those stay a restatement by the person.
+  [/\b(cyber ?-?security|mssps?|managed security services?( providers?)?)\b/i, ["Computer and Network Security"]],
+  [/\b(law (firms?|offices?)|attorneys)\b/i, ["Law Practice"]],
+  [/\b(non-?profits?|not-for-profits?)\b/i, ["Non-profit Organizations"]],
+  [/\b(auto(motive)?|car|vehicle) dealer(ship)?s?\b/i, ["Retail Motor Vehicles"]],
   // "industrial" alone is too coarse to be a filter — the taxonomy has precise
   // codes, and using them is the difference between searching automation
   // integrators and searching all of manufacturing.
