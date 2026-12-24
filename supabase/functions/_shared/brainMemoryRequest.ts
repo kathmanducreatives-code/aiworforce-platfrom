@@ -16,7 +16,17 @@ export type MemoryRequest =
   | { action: "review_proposal"; workspace_id: string; proposal_id: string; decision: "approve" | "correct" | "reject";
       corrected_value: unknown; note: string | null; expected_memory_version: number | null; idempotency_key: string; confirm_conflict: boolean }
   | { action: "redact"; workspace_id: string; target: "memory" | "revision"; id: string; reason: string }
-  | { action: "content_approved"; workspace_id: string; content_item_id: string };
+  | { action: "content_approved"; workspace_id: string; content_item_id: string }
+  // W7 (2026-12-24): a person accepted / rejected a record. The FEATURES are read by the server from
+  // the stored record in this workspace; the request only names it.
+  | { action: "record_decision"; workspace_id: string; subject_kind: DecisionSubjectKind; subject_ref: string;
+      outcome: "accepted" | "rejected"; reason_code: string | null; source_surface: string; idempotency_key: string }
+  // W8: run the learning pass. preview = read-only; submit = queue capped proposals for a person's review.
+  | { action: "learning_run"; workspace_id: string; mode: "preview" | "submit" };
+
+export const DECISION_SUBJECT_KINDS = ["lead", "account", "signal", "recommendation"] as const;
+export type DecisionSubjectKind = typeof DECISION_SUBJECT_KINDS[number];
+export const DECISION_SURFACE_NAMES = ["orion_card", "orion_chat", "atlas_review", "lisa_signal", "company_brain_page"] as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -26,6 +36,8 @@ const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 export function permissionForMemoryAction(action: MemoryRequest["action"]): BrainPermission {
   if (action === "context") return "read";
   if (action === "redact") return "activate";
+  // Seeing what the team's decisions suggest is reading; queueing proposals and recording decisions edit.
+  if (action === "learning_run") return "read";
   return "edit";
 }
 
@@ -109,6 +121,29 @@ export function parseMemoryRequest(body: unknown): { ok: true; req: MemoryReques
       if (!UUID.test(s(b.content_item_id))) return { ok: false, error: "content_item_id must be a uuid" };
       return { ok: true, req: { action, workspace_id, content_item_id: s(b.content_item_id) } };
 
+    case "record_decision": {
+      const subject_kind = s(b.subject_kind) as DecisionSubjectKind;
+      if (!(DECISION_SUBJECT_KINDS as readonly string[]).includes(subject_kind)) return { ok: false, error: "unknown subject_kind" };
+      const subject_ref = s(b.subject_ref);
+      if (!subject_ref || subject_ref.length > 200) return { ok: false, error: "subject_ref required (1-200 chars)" };
+      if (subject_kind !== "recommendation" && !UUID.test(subject_ref)) return { ok: false, error: "subject_ref must be the record's uuid" };
+      const outcome = s(b.outcome);
+      if (outcome !== "accepted" && outcome !== "rejected") return { ok: false, error: "outcome must be accepted or rejected" };
+      const reason = s(b.reason_code).toLowerCase() || null;
+      if (reason && !/^[a-z][a-z0-9_]{1,40}$/.test(reason)) return { ok: false, error: "reason_code malformed" };
+      const surface = s(b.source_surface);
+      if (!(DECISION_SURFACE_NAMES as readonly string[]).includes(surface)) return { ok: false, error: "unknown source_surface" };
+      if ("features" in b) return { ok: false, error: "features are read from the stored record, never from the request" };
+      const k = needKey(); if (k) return { ok: false, error: k };
+      return { ok: true, req: { action, workspace_id, subject_kind, subject_ref, outcome, reason_code: reason, source_surface: surface, idempotency_key: idem } };
+    }
+
+    case "learning_run": {
+      const mode = s(b.mode) || "preview";
+      if (mode !== "preview" && mode !== "submit") return { ok: false, error: "mode must be preview or submit" };
+      return { ok: true, req: { action, workspace_id, mode } };
+    }
+
     default:
       return { ok: false, error: "unknown action" };
   }
@@ -131,7 +166,7 @@ export function statusForOutcome(outcome: string): number {
 
 /** True when the error says the memory schema is not on this project (held migration). */
 export function isMemorySchemaMissing(message: string | null | undefined): boolean {
-  return /company_brain_(memory|proposal|revisions)[a-z_]*.*(does not exist|not find|schema cache)|function .*company_brain_(memory|proposal).* does not exist|PGRST20[02]/i
+  return /(company_brain_(memory|proposal|revisions)|brain_decision)[a-z_]*.*(does not exist|not find|schema cache)|function .*(company_brain_(memory|proposal)|brain_decision).* does not exist|PGRST20[02]/i
     .test(message ?? "");
 }
 

@@ -151,3 +151,70 @@ Deno.test("a person's rejection of a learned proposal is final: it is not propos
   const oc = (await loadCompanyBrainContext(s as unknown as LoaderDb, o.ws, { skipMembershipCheck: true, now: NOW })).context!;
   assertEquals(learningPass(oc, await readDecisionEvents(s as unknown as QueryDb, o.ws, NOW), { now: NOW, rejected_dedupe_keys: await rejectedLearnedKeys(s as unknown as QueryDb, o.ws) }).ready.some((x) => x.dedupe_key === sw.dedupe_key), true);
 });
+
+// ───────────────────────────── W7 + W8: the exact flows company-brain-memory runs ──
+import { learningRunAction, recordDecisionAction, type ServiceDb } from "../../supabase/functions/_shared/brainStrategy/decisionActions.ts";
+
+const account = async (ws: string, a: { name: string; domain: string; industry: string; location: string; employee_count?: string }) =>
+  (await sql`insert into public.accounts (workspace_id, name, domain, industry, location, employee_count)
+             values (${ws}, ${a.name}, ${a.domain}, ${a.industry}, ${a.location}, ${a.employee_count ?? null}) returning id`)[0].id as string;
+const act = async (ws: string, p: Person, kind: "lead" | "account" | "signal" | "recommendation", ref: string, outcome: "accepted" | "rejected" = "rejected") =>
+  await recordDecisionAction(await svc() as unknown as ServiceDb, {
+    workspace_id: ws, actor_id: p.id, session_id: p.session, subject_kind: kind, subject_ref: ref, outcome,
+    reason_code: null, source_surface: "orion_card", idempotency_key: key(),
+  });
+
+Deno.test("W7 action: features are read from the stored record of THIS workspace; anything else writes nothing", opts, async () => {
+  const t = await team(PROFILE); const other = await team(PROFILE);
+  const acc = await account(t.ws, { name: "Buckeye Logistics", domain: "www.buckeye.example", industry: "Logistics", location: "Columbus, OH", employee_count: "120" });
+  const [lead] = await sql`insert into public.lead_candidates (workspace_id, account_id) values (${t.ws}, ${acc}) returning id`;
+  const viaLead = await act(t.ws, t.editor, "lead", lead.id);
+  assertEquals(viaLead.status, 200);
+  assertEquals(viaLead.body.features, { industry: "Logistics", location: "Columbus, OH", employee_count: 120 });
+  const viaCard = await act(t.ws, t.editor, "recommendation", "https://buckeye.example/", "accepted");
+  assertEquals(viaCard.status, 200);
+  const stored = await rows(t.ws);
+  assertEquals(stored.map((r) => [r.subject_kind, r.subject_ref]), [["lead", lead.id], ["recommendation", "buckeye.example"]]);
+  assertEquals(stored[1].features, { industry: "Logistics", location: "Columbus, OH", employee_count: 120 });
+  // Another workspace's record, an unknown company, a viewer: nothing is written.
+  assertEquals((await act(other.ws, other.editor, "lead", lead.id)).status, 404);
+  assertEquals((await act(t.ws, t.editor, "recommendation", "nobody.example")).status, 404);
+  const v = await act(t.ws, t.viewer, "account", acc);
+  assertEquals([v.status, v.body.outcome], [403, "forbidden_role"]);
+  assertEquals((await rows(t.ws)).length, 2); assertEquals((await rows(other.ws)).length, 0);
+});
+
+Deno.test("W8 action: preview writes nothing; submit queues at most 3 per run and 5 per day; every proposal waits for a person", opts, async () => {
+  const t = await team(PROFILE);
+  const s = await svc();
+  const ctx = async () => (await loadCompanyBrainContext(s as unknown as LoaderDb, t.ws, { skipMembershipCheck: true, now: NOW })).context!;
+  // Two consistent rejection patterns × (industry, place, size) = 6 candidate suggestions.
+  for (let i = 0; i < 5; i++) {
+    const a = await account(t.ws, { name: `Soft ${i}`, domain: `soft${i}.example`, industry: "Software Development", location: "Austin, Texas", employee_count: "40" });
+    const b = await account(t.ws, { name: `Build ${i}`, domain: `build${i}.example`, industry: "Construction", location: "Denver, Colorado", employee_count: "3000" });
+    assertEquals((await act(t.ws, t.editor, "account", a)).status, 200);
+    assertEquals((await act(t.ws, t.owner, "account", b)).status, 200);
+  }
+  const count = async () => (await sql`select count(*)::int as n from public.company_brain_memory_proposals where workspace_id = ${t.ws}`)[0].n;
+
+  const preview = await learningRunAction(s as unknown as ServiceDb, await ctx(), "preview", NOW);
+  assertEquals(preview.decisions_considered, 10);
+  assert((preview.ready ?? []).length >= 4, JSON.stringify(preview.ready));
+  assertEquals(preview.would_submit!.length, 3);
+  assertEquals(await count(), 0, "preview writes nothing");
+  assert(!JSON.stringify(preview).includes("decision:"), "no raw evidence ids in the answer");
+
+  const first = await learningRunAction(s as unknown as ServiceDb, await ctx(), "submit", NOW);
+  assertEquals(first.submitted!.map((x) => x.outcome), ["created", "created", "created"]);
+  assertEquals(await count(), 3);
+  const second = await learningRunAction(s as unknown as ServiceDb, await ctx(), "submit", NOW);
+  assertEquals(second.caps.per_run, 2, "5 per day minus the 3 already queued");
+  assertEquals(second.already_waiting, 3, "the 3 waiting for review are not offered again");
+  assertEquals(second.submitted!.map((x) => x.outcome), ["created", "created"], "so the next suggestions get the slots");
+  const third = await learningRunAction(s as unknown as ServiceDb, await ctx(), "submit", NOW);
+  assertEquals(third.caps.per_run, 0); assertEquals(third.submitted, []);
+  assertEquals(await count(), 5, "never more than 5 a day");
+  const st = await sql`select distinct status, category, kind from public.company_brain_memory_proposals where workspace_id = ${t.ws}`;
+  assertEquals(st.map((r) => [r.status, r.category, r.kind]), [["pending", "learned_ranking", "preference"]]);
+  assertEquals((await ctx()).strategy!.learned.length, 0, "nothing is served before a person approves");
+});

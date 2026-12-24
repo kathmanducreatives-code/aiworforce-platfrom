@@ -46,3 +46,15 @@ test('an ineligible company shows its reason and no score; nothing renders witho
   assert.ok(html.includes('not recommended') && html.includes('no valid score') && html.includes('fails a mandatory rule'));
   assert.equal(render([]), '');
 });
+test('W7: the chat may pass a feedback slot; it renders under each card and the panel itself stays display-only', () => {
+  const Panel = load();
+  const cards = [card({ synthetic: false }), card({ position: 2, name: 'Second Co', synthetic: false })];
+  const meta = { orion_recommendations: { version: 'orion-card-view-1', cards } };
+  const html = renderToStaticMarkup(React.createElement(Panel, { metadata: meta, feedback: (c) => React.createElement('span', { 'data-fb': c.name }) }));
+  assert.equal((html.match(/data-fb=/g) || []).length, 2);
+  const bare = renderToStaticMarkup(React.createElement(Panel, { metadata: meta }));
+  assert.equal((bare.match(/<button/g) || []).length, 1, 'without the slot: only the collapse toggle');
+  const fs = require('node:fs');
+  const src = fs.readFileSync(path.join(ROOT, 'src/components/chat/workspace/bubbles/OrionRecommendationsPanel.tsx'), 'utf8');
+  assert.ok(!/supabase|memoryApi/.test(src), 'the panel never talks to the server itself');
+});

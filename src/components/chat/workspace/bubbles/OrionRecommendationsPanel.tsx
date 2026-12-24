@@ -3,7 +3,9 @@
 // identity, eligibility, product fit and opportunity APART; why it matters; why now with the
 // event date and its freshness; the evidence refs; the next step with its approval and cost.
 // DISPLAY ONLY: no button here approves, contacts or spends — approvals stay in each agent's card.
-import { useState } from 'react';
+// W7 (2026-12-24): the chat may pass `feedback`, rendered under each card (OrionCardFeedback:
+// "Good fit" / "Not a fit" teaches the Company Brain). The panel itself stays display-only.
+import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { costText, freshness, readOrionRecommendations, TIER_LABEL, type OrionCardView } from '@/lib/chat/orionRecommendations';
 
@@ -27,7 +29,7 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Card({ c }: { c: OrionCardView }) {
+function Card({ c, feedback }: { c: OrionCardView; feedback?: (c: OrionCardView) => ReactNode }) {
   const f = freshness(c.whyNow);
   return (
     <li className="rounded-[10px] border border-white/[0.06] bg-white/[0.015] px-3 py-2.5" data-testid={`orion-rec-${c.position}`}>
@@ -64,11 +66,12 @@ function Card({ c }: { c: OrionCardView }) {
           {c.next.requiresApproval ? 'needs your approval' : 'no approval needed'} · {costText(c.next)}{c.next.costNote ? ` — ${c.next.costNote}` : ''}
         </span>
       </Line>
+      {feedback?.(c)}
     </li>
   );
 }
 
-export default function OrionRecommendationsPanel({ metadata }: { metadata: unknown }) {
+export default function OrionRecommendationsPanel({ metadata, feedback }: { metadata: unknown; feedback?: (c: OrionCardView) => ReactNode }) {
   const cards = readOrionRecommendations(metadata);
   const [open, setOpen] = useState(true);
   if (cards.length === 0) return null;
@@ -85,7 +88,7 @@ export default function OrionRecommendationsPanel({ metadata }: { metadata: unkn
       </button>
       {open && (
         <ol className="space-y-2 border-t border-white/[0.06] px-3 py-2.5" data-testid="orion-recommendations-list">
-          {cards.map((c) => <Card key={`${c.position}-${c.name}`} c={c} />)}
+          {cards.map((c) => <Card key={`${c.position}-${c.name}`} c={c} feedback={feedback} />)}
         </ol>
       )}
     </div>

@@ -55,7 +55,7 @@ const KEY_TITLE: Record<string, string> = {
   'content.avoid': 'Words and claims to avoid',
   'content.restrictions': 'Content restrictions',
 };
-const PREFIX_TITLE: Array<[RegExp, string]> = [[/^content\.restrictions:/, 'Content restriction'], [/^content\.avoid:/, 'Avoid in content'], [/^priority\./, 'Sales priority'], [/^goal\./, 'Business goal'], [/^product\./, 'Product or service'], [/^fact\./, 'Business fact'], [/^correction\./, 'Correction']];
+const PREFIX_TITLE: Array<[RegExp, string]> = [[/^content\.restrictions:/, 'Content restriction'], [/^content\.avoid:/, 'Avoid in content'], [/^priority\./, 'Sales priority'], [/^goal\./, 'Business goal'], [/^product\./, 'Product or service'], [/^fact\./, 'Business fact'], [/^correction\./, 'Correction'], [/^learned\./, 'Learned from your decisions']];
 
 const DECISION_TITLE: Record<string, string> = {
   lead_rejected: 'Lead rejected',
@@ -99,6 +99,10 @@ export function formatValue(valueType: string, value: unknown): string {
     const label = typeof subj.label === 'string' ? ` — ${subj.label}` : '';
     const note = typeof o.note === 'string' ? ` (“${o.note}”)` : '';
     return `${o.outcome.charAt(0).toUpperCase()}${o.outcome.slice(1)}${label}${note}`;
+  }
+  // W8: a learned ranking preference. It orders only; say so wherever it is shown.
+  if ((o.direction === 'prefer' || o.direction === 'deprioritize') && typeof o.label === 'string') {
+    return `Rank ${o.label} ${o.direction === 'prefer' ? 'higher' : 'lower'} (ordering only; nobody is added or removed)`;
   }
   if (typeof o.right === 'string') return typeof o.wrong === 'string' ? `${o.right} — replaces “${o.wrong}”` : o.right;
   if (typeof o.name === 'string') return typeof o.domain === 'string' ? `${o.name} (${o.domain})` : o.name;

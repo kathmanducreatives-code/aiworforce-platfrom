@@ -82,6 +82,14 @@ export async function readDecisionEvents(db: QueryDb, workspaceId: string, now: 
   }));
 }
 
+/** dedupe_keys of learned proposals still waiting for a person: not offered again until reviewed. */
+export async function pendingLearnedKeys(db: QueryDb, workspaceId: string): Promise<Set<string>> {
+  const { data, error } = await db.from("company_brain_memory_proposals").select("dedupe_key")
+    .eq("workspace_id", workspaceId).eq("category", "learned_ranking").eq("status", "pending").limit(1000);
+  if (error) throw new Error(`proposals unavailable: ${error.message}`);
+  return new Set(((data ?? []) as Array<{ dedupe_key: string }>).map((r) => r.dedupe_key));
+}
+
 /** dedupe_keys of learned proposals a person already rejected: never proposed again. */
 export async function rejectedLearnedKeys(db: QueryDb, workspaceId: string): Promise<Set<string>> {
   const { data, error } = await db.from("company_brain_memory_proposals").select("dedupe_key")
@@ -118,22 +126,26 @@ export interface LearningPassResult {
   held: LearningResult["held"];
   ignored_record_reasons: number;
   events_considered: number;
+  /** Patterns already waiting in the review queue (not offered again, so they never use a run's slots). */
+  already_waiting: number;
 }
 
 export function learningPass(
   ctx: SharedBrainContext, events: ReadonlyArray<DecisionEvent>,
-  opts: { now?: Date; rejected_dedupe_keys?: ReadonlySet<string> } = {},
+  opts: { now?: Date; rejected_dedupe_keys?: ReadonlySet<string>; pending_dedupe_keys?: ReadonlySet<string> } = {},
 ): LearningPassResult {
   const res = learnFromDecisions(events, brainScopeOf(ctx), { now: opts.now, rejected_dedupe_keys: opts.rejected_dedupe_keys });
   // Already approved and served: proposing it again would only queue a duplicate for review.
   const known = new Set((ctx.strategy?.learned ?? []).map((l) => `${l.feature}|${l.key}|${l.direction}`));
   const ready: LearnedProposal[] = [], refused: LearningPassResult["refused"] = [];
+  let already_waiting = 0;
   for (const p of res.proposals) {
     if (known.has(`${p.value.feature}|${p.value.key}|${p.value.direction}`)) continue;
+    if (opts.pending_dedupe_keys?.has(p.dedupe_key)) { already_waiting++; continue; }
     const err = proposalError(p as unknown as ProposalInput, LEARNING_AGENT);
     if (err) refused.push({ dedupe_key: p.dedupe_key, reason: err }); else ready.push(p);
   }
-  return { ready, refused, scope_questions: res.scope_questions, held: res.held, ignored_record_reasons: res.ignored_record_reasons, events_considered: events.length };
+  return { ready, refused, scope_questions: res.scope_questions, held: res.held, ignored_record_reasons: res.ignored_record_reasons, events_considered: events.length, already_waiting };
 }
 
 export async function submitLearned(db: RpcDb, workspaceId: string, proposals: ReadonlyArray<LearnedProposal>): Promise<Array<{ dedupe_key: string; outcome: string; proposal_id?: string }>> {
@@ -143,4 +155,35 @@ export async function submitLearned(db: RpcDb, workspaceId: string, proposals: R
     out.push(error ? { dedupe_key: p.dedupe_key, outcome: "error" } : { dedupe_key: p.dedupe_key, outcome: String(data?.outcome), proposal_id: data?.proposal_id });
   }
   return out;
+}
+
+// ─────────────────────────────────────────────────────────── W8 volume caps
+// A person reviews every learned proposal, so the queue must stay readable: at most PER_RUN per run
+// and PER_DAY per workspace in any 24 hours. What does not fit waits for the next run (the pattern
+// is still there); nothing is dropped from the decisions themselves.
+export const LEARNING_CAPS = { PER_RUN: 3, PER_DAY: 5 } as const;
+
+/** Learned proposals created for this workspace in the last 24 hours (any status). */
+export async function learnedProposalsLastDay(db: QueryDb, workspaceId: string, now: Date = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - 86_400_000).toISOString();
+  const { data, error } = await db.from("company_brain_memory_proposals").select("id")
+    .eq("workspace_id", workspaceId).eq("category", "learned_ranking").gte("created_at", since).limit(100);
+  if (error) throw new Error(`proposals unavailable: ${error.message}`);
+  return (data ?? []).length;
+}
+
+/** Pure: which ready proposals go now (strongest evidence first) and which wait for a later run. */
+export function capProposals(ready: ReadonlyArray<LearnedProposal>, usedToday: number):
+  { submit: LearnedProposal[]; deferred: LearnedProposal[]; budget: number } {
+  const budget = Math.max(0, Math.min(LEARNING_CAPS.PER_RUN, LEARNING_CAPS.PER_DAY - usedToday));
+  const ordered = [...ready].sort((a, b) =>
+    (a.confidence === b.confidence ? 0 : a.confidence === "high" ? -1 : 1) ||
+    b.evidence.length - a.evidence.length || a.dedupe_key.localeCompare(b.dedupe_key));
+  return { submit: ordered.slice(0, budget), deferred: ordered.slice(budget), budget };
+}
+
+/** What a person sees for one learned proposal (preview and the run's answer). Never raw evidence ids. */
+export function learnedSummary(p: LearnedProposal): { dedupe_key: string; feature: string; key: string; direction: string; label: string; confidence: string; evidence_shown: number; rationale: string } {
+  return { dedupe_key: p.dedupe_key, feature: p.value.feature, key: p.value.key, direction: p.value.direction, label: p.value.label,
+    confidence: p.confidence, evidence_shown: p.evidence.length, rationale: p.rationale };
 }

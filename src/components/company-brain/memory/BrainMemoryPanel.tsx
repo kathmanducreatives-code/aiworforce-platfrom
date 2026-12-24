@@ -27,6 +27,7 @@ import {
 } from '@/lib/companyBrain/memoryView';
 import { TeachAgentoryButton } from './TeachAgentoryDialog';
 import { ConflictConfirm } from './ConflictConfirm';
+import { LearningPanel } from './LearningPanel';
 
 interface Props {
   workspaceId: string;
@@ -99,6 +100,7 @@ export function BrainMemoryPanel({ workspaceId, canEdit }: Props) {
           <TabsTrigger value="preferences">Preferences ({sections.preferences.length})</TabsTrigger>
           <TabsTrigger value="decisions">Decisions ({sections.decisions.length})</TabsTrigger>
           <TabsTrigger value="facts">Facts ({sections.facts.length})</TabsTrigger>
+          <TabsTrigger value="learning">Learning</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
           <TabsTrigger value="agents">How agents use it</TabsTrigger>
         </TabsList>
@@ -130,6 +132,9 @@ export function BrainMemoryPanel({ workspaceId, canEdit }: Props) {
               <div className="mt-3 space-y-2">{sections.archived.map((c) => <ItemCard key={c.id} card={c} workspaceId={workspaceId} canEdit={false} onDone={refresh} />)}</div>
             </details>
           )}
+        </TabsContent>
+        <TabsContent value="learning">
+          <LearningPanel workspaceId={workspaceId} canEdit={canEdit} onSubmitted={refresh} />
         </TabsContent>
         <TabsContent value="history">
           {timeline.length === 0 ? <Empty text="No changes recorded yet." /> : (

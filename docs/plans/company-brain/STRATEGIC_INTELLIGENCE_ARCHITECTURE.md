@@ -1,7 +1,7 @@
 # Company Brain · Strategic Intelligence — architecture and implementation plan
 
 **Date:** 2026-12-24 · **Base:** `claude/agentory-intelligence-integration` @ `73f1f2cf` (Product + Discovery + frontend redesign, 11,171 edge tests green)
-**Status:** design + reference modules with tests (P0, `a69b70d1`). **W1–W4 done in shadow mode** (§5a–§5c): the loader attaches `strategy`; views, blocks, stamps and the inspector exist; ORION cards and LISA relevance **record** word-vs-concept goal matching. No agent prompt, card text, score or ranking uses it yet. Nothing deployed, no migration applied, no secret touched, no provider or model call made.
+**Status:** design + reference modules with tests (P0, `a69b70d1`). **W1–W4 done in shadow mode** (§5a–§5c); **W7 + W8 wired** (§5d–§5e, needs the held migration): the loader attaches `strategy`; views, blocks, stamps and the inspector exist; ORION cards and LISA relevance **record** word-vs-concept goal matching. No agent prompt, card text, score or ranking uses it yet. Nothing deployed, no migration applied, no secret touched, no provider or model call made.
 
 ---
 
@@ -189,8 +189,8 @@ Wiring touches these shared runtime files. Each needs an owner assigned before a
 | W4 (shadow ✅) | `lisa/relevance.ts`, `lisa/types.ts` | **Shadow done (§5c):** `Relevance.goal_shadow` stored with each signal. **Switch pending:** goal word match → concept match; declared-trigger bonus. | LISA scoring tests and urgency wording (c9de49a4). |
 | W5 | `lisa/collectors.ts:54-123`, `lisa/pipeline.ts:142-150` | Plan from `lisaResearchIntents` when non-empty; current templates stay as fallback. | **Paid provider queries.** Query-count and budget tests; Firecrawl and Apify spend stays $0 until approved. |
 | W6 | `commercial/opportunityScore.ts:23-96` | Alignment from goals served; per-workspace weights with an eligibility floor. | D2 contract tests; ORION read model (`orionAssessmentReadModel.ts`). |
-| W7 | `company-brain-memory/index.ts` + `src/lib/companyBrain/memoryApi.ts` + ORION/ATLAS/LISA decision UIs | Record decision events. **Foundation ready (§5d):** held migration + `recordDecision`. Remaining: the edge action and UI buttons. | UI and edge; held migration. |
-| W8 | `company-brain-submit-proposal` (or a scheduled pass) | Run `learnFromDecisions` and submit proposals. Surface scope questions on the Company Brain page. **Foundation ready (§5d):** `readDecisionEvents` → `learningPass` → `submitLearned`. Remaining: the trigger (edge action or schedule) and the per-run/day cap. | Proposal volume: a cap per run and per day. |
+| W7 ✅ | `company-brain-memory/index.ts` + `src/lib/companyBrain/memoryApi.ts` + ORION/LISA decision UIs | **Done (§5e):** `record_decision` action; features read server-side from the stored record. LISA signal verdicts and ORION "Good fit / Not a fit" record events. ATLAS: no human lead accept/reject screen exists yet (the `atlas_review` surface is ready for it). | UI and edge; held migration. |
+| W8 ✅ | `company-brain-memory` `learning_run` + Company Brain page "Learning" tab | **Done (§5e):** preview (read) and submit (edit), capped at 3 per run and 5 per day. Patterns already waiting for review are skipped, and scope questions are shown. Scheduled runs are not added: a person starts each run. | Proposal volume: capped. |
 | W9 | Prompt assembly: `pilot-chat`, `run-agent`, `daily-brief`, `specialistTurns.ts` | Append the strategic context block per task. | Prompt budget; the M-1 tests. |
 
 Recently active on these files (git log): the product line (ORION D2 read model `219346f6`, LISA `c9de49a4`, recommendations `10e87a70`) and the discovery line (`faaba1d0` ATLAS hand-off, `88231173`). **Suggested split:** W1–W3 and W6 to whoever owns ORION/D2, W4–W5 to the LISA owner, W7–W8 to the Brain/memory owner. Do W1 first and alone, because every other step reads it.
@@ -265,6 +265,36 @@ Owner: this session. Not wired: no edge function imports `brainStrategy/decision
   - W8: the trigger for the learning pass, with a per-run and per-day proposal cap, and scope questions on the Company Brain page.
   - The deploy owner applies the migration to Brain TEST and schedules the prune.
 
+## 5e. W7 + W8 as wired (2026-12-24)
+
+Owner: this session. It works only where the held migration is applied. Without it, both actions answer **503 `decisions_unavailable`**, and the UI says learning is not enabled; nothing else changes.
+
+- **`record_decision` (edit role, live session).**
+  - The request names a record: a lead, account or signal by uuid, or an ORION recommendation by company domain. It also gives a verdict, a surface and an idempotency key. **A request that supplies features is refused.**
+  - The server reads the features from the stored rows of **this workspace** (`brainStrategy/decisionSubject.ts`): the account's industry, location and employee count, the trigger type from the signal's category, and the persona from the contact's title. It selects only those columns, never email, phone or LinkedIn.
+  - Unknown stays unknown: a range like "51-200" is not given a size.
+  - A record in another workspace, or a domain with no stored account, is a 404 and nothing is written. The SQL writer then re-checks session, membership and role in its own transaction.
+- **`learning_run`.**
+  - `preview` (read role) shows what the decisions suggest and writes nothing.
+  - `submit` (edit role, re-checked by the handler) queues proposals, strongest evidence first, at most **3 per run and 5 per workspace per 24 hours**. The rest is deferred, not dropped. Patterns already waiting for review are skipped, so they never take a run's slots (a bug the contract test caught and the fix covers).
+  - Out-of-scope patterns come back as **questions**, never proposals.
+  - The flows live in `brainStrategy/decisionActions.ts`, so the DB-contract lane runs exactly what the edge function runs.
+- **UI.**
+  - LISA signal review: *ignored* records a rejection; *saved* or *actioned* records an acceptance. *new* and *reviewed* record nothing, and neither do bulk changes, since clearing an inbox is not a verdict on each signal.
+  - ORION cards: a "Teach the Brain: Good fit / Not a fit" row, only for real (non-synthetic) companies with a domain and only for editors. It is a separate `OrionCardFeedback` component passed into the panel by the chat, so the panel stays display-only (pinned by its render test).
+  - Company Brain page: a new **Learning** tab with *Check what we've learned*, *Send for review* (editors) and *Questions for your team*.
+  - Learned proposals read as "Rank X higher/lower (ordering only; nobody is added or removed)".
+- **Tests.**
+  - Edge: 6 tests for parsing, server-side features, workspace scoping, no contact columns and caps.
+  - Frontend: 3 Deno tests and 1 render test.
+  - Contract lane: 2 more tests (9 in the file):
+    - the action reads features from storage; another workspace, an unknown domain and a viewer write nothing;
+    - preview writes nothing; submit gives 3, then 2, then 0; everything waits as `pending`; nothing is served before approval.
+- **Still open.**
+  - The deploy owner applies the held migration to Brain TEST and schedules `brain_decision_events_prune`.
+  - Deploy `company-brain-memory` and the frontend.
+  - An ATLAS lead-review screen, when one exists, should call `recordDecisionEvent` with `atlas_review`.
+
 ## 6. Phased roadmap
 
 | Phase | Scope | Gate to start | Deploy |
@@ -274,7 +304,7 @@ Owner: this session. Not wired: no edge function imports `brainStrategy/decision
 | P2 | W3 + W4: shadow recording done ✅; next, ORION and LISA switch to concept goal matching. | Shadow data from TEST reviewed (§5c) | Codex → TEST |
 | P3 | W5: goal-driven LISA research intents behind a flag, templates as fallback. Offline acceptance matrix with replay rows first. | Paid-call approval, query budget | TEST, flag off by default |
 | P4 | W6: D2 alignment from goals; per-workspace weights (eligibility floor-locked). | D2 owner sign-off | TEST |
-| P5 | W7 + W8 + §4 migration: decision events → learned proposals and scope questions. **Foundation done (§5d):** held migration, module and contract tests. | Held migration reviewed and applied to TEST by the deploy owner; W7/W8 wiring assigned | TEST |
+| P5 | W7 + W8 + §4 migration: decision events → learned proposals and scope questions. **Built (§5d, §5e):** held migration, server actions, LISA/ORION decision capture, Learning tab. | Held migration reviewed and applied to TEST by the deploy owner; deploy `company-brain-memory` + frontend | TEST |
 
 Each phase has rollback. P1–P2 are additive fields and fallbacks; P3 is flagged; P5 proposals are inert until approved.
 
