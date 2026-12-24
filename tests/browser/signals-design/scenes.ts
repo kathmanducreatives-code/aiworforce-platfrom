@@ -119,9 +119,14 @@ const CASCADE = sig('sig-cascade', {
   ],
 });
 
+// The explicit-instruction scope pilot-chat stores in target.scope (monitoringPlan.ts; lisa-monitor
+// run_plan refuses a draft without it). Synthetic values, current contract version.
+const instructions = (o: Record<string, unknown> = {}) => ({
+  instructions_version: 'lisa-instructions-2', category_basis: 'brain', window_days: 90, facility_types: null, ...o,
+});
 const at = (d: string) => `${d}:00Z`;
 const plan = (id: string, o: Partial<MonitoringPlanRow> & { title: string }): MonitoringPlanRow => ({
-  id, kind: 'icp', status: 'draft', target: { label: o.title.replace(/^Monitor /, ''), industries: ['Manufacturing', 'Distribution'], locations: ['United States'], company_size: { min: 10, max: 200 } },
+  id, kind: 'icp', status: 'draft', target: { label: o.title.replace(/^Monitor /, ''), industries: ['Manufacturing', 'Distribution'], locations: ['United States'], company_size: { min: 10, max: 200 }, scope: instructions() },
   signal_categories: ['expansion', 'hiring'], sources: ['news_web_search', 'job_postings'], frequency: 'once',
   estimated_usage: { scans_per_week: 1, max_searches_per_scan: 6, credits_per_search: 1, max_credits_per_scan: 6, max_credits_per_week: 6, max_source_reads_per_scan: 6, max_provider_usd_per_scan: 0.12, max_model_usd_per_scan: 0.03 },
   constraints: { requires_approval: true, provider_calls_before_approval: 0, respects_exclusions: ['Consumer retail', 'Cryptocurrency'], evidence_requirements: ['source_url', 'event_date'], execution: 'Nothing runs until an owner, admin or editor approves this plan and presses Run once (a single scan). It never repeats on its own.' },
@@ -130,22 +135,25 @@ const plan = (id: string, o: Partial<MonitoringPlanRow> & { title: string }): Mo
 
 const PLANS: MonitoringPlanRow[] = [
   plan('p-draft-1', { title: 'Monitor United States Manufacturing, Distribution with 10–200 employees', created_at: '2026-12-18T09:12:00Z' }),
-  plan('p-draft-2', { title: 'Monitor United States Manufacturing, Distribution with 10–200 employees', created_at: '2026-12-17T15:40:00Z', signal_categories: ['expansion'] }),
+  // Deliberately drafted before the instruction contract: shows the "cannot be approved" state.
+  plan('p-draft-2', { title: 'Monitor United States Manufacturing, Distribution with 10–200 employees', created_at: '2026-12-17T15:40:00Z', signal_categories: ['expansion'],
+    target: { label: 'United States Manufacturing, Distribution with 10–200 employees', industries: ['Manufacturing', 'Distribution'], locations: ['United States'], company_size: { min: 10, max: 200 } } }),
   plan('p-draft-3', { title: 'Monitor United States Manufacturing with 50–500 employees', created_at: '2026-12-16T11:02:00Z', frequency: 'weekly',
-    target: { label: 'United States Manufacturing with 50–500 employees', industries: ['Manufacturing'], locations: ['United States'], company_size: { min: 50, max: 500 } },
+    target: { label: 'United States Manufacturing with 50–500 employees', industries: ['Manufacturing'], locations: ['United States'], company_size: { min: 50, max: 500 },
+      scope: instructions({ category_basis: 'asked', facility_types: ['plant', 'distribution_center'], excluded_categories: ['funding'], max_searches: 8, max_source_reads: 6 }) },
     estimated_usage: { scans_per_week: 1, max_searches_per_scan: 8, max_credits_per_scan: 8, max_credits_per_week: 8, max_source_reads_per_scan: 6, max_provider_usd_per_scan: 0.16, max_model_usd_per_scan: 0.03 },
     constraints: { requires_approval: true, provider_calls_before_approval: 0, respects_exclusions: ['Consumer retail'], evidence_requirements: ['source_url', 'event_date'], execution: 'Nothing runs until an owner, admin or editor approves this plan. Run once tries it; Activate starts weekly monitoring, and is the only step that does.' },
-    scope: { window_days: 90, facility_types: ['plant', 'warehouse'] } } as never),
+  }),
   plan('p-draft-4', { title: 'Watch Orchard Systems', kind: 'company', created_at: '2026-12-15T08:30:00Z', signal_categories: ['product_launch', 'pricing', 'competitor'],
-    target: { label: 'Orchard Systems', identifier: 'orchard-systems.example' } }),
-  plan('p-draft-bad', { title: 'Watch Consumer retail', kind: 'company', created_at: '2026-12-14T12:00:00Z', target: { label: 'Consumer retail', identifier: 'consumer retail' } }),
+    target: { label: 'Orchard Systems', identifier: 'orchard-systems.example', scope: instructions({ category_basis: 'asked', window_days: 60 }) } }),
+  plan('p-draft-bad', { title: 'Watch Consumer retail', kind: 'company', created_at: '2026-12-14T12:00:00Z', target: { label: 'Consumer retail', identifier: 'consumer retail', scope: instructions() } }),
   plan('p-approved', { title: 'Monitor Ohio Manufacturing with 10–200 employees', status: 'approved', created_at: '2026-12-10T10:00:00Z',
-    target: { label: 'Ohio Manufacturing with 10–200 employees', industries: ['Manufacturing'], locations: ['Ohio'], company_size: { min: 10, max: 200 } } }),
+    target: { label: 'Ohio Manufacturing with 10–200 employees', industries: ['Manufacturing'], locations: ['Ohio'], company_size: { min: 10, max: 200 }, scope: instructions({ facility_types: ['plant'], mixed_use_policy: 'manufacturing_confirmed', mixed_use_requires_manufacturing: true }) } }),
   plan('p-active', { title: 'Monitor United States Distribution with 20–300 employees', status: 'active', frequency: 'weekly', created_at: '2026-12-01T10:00:00Z',
     estimated_usage: { scans_per_week: 1, max_searches_per_scan: 6, max_credits_per_scan: 6, max_credits_per_week: 6, max_source_reads_per_scan: 6, max_provider_usd_per_scan: 0.12, max_model_usd_per_scan: 0.03 },
     last_run_at: at('2026-12-15T06:00'), last_success_at: at('2026-12-15T06:00'), next_run_at: at('2026-12-22T06:00'), consecutive_failures: 0 }),
   plan('p-paused', { title: 'Watch Halden Robotics', kind: 'company', status: 'paused', frequency: 'weekly', created_at: '2026-11-25T10:00:00Z',
-    target: { label: 'Halden Robotics', identifier: 'halden-robotics.example' }, signal_categories: ['funding', 'expansion', 'hiring'],
+    target: { label: 'Halden Robotics', identifier: 'halden-robotics.example', scope: instructions() }, signal_categories: ['funding', 'expansion', 'hiring'],
     last_run_at: at('2026-12-08T06:00'), last_success_at: at('2026-12-08T06:00') }),
   plan('p-degraded', { title: 'Monitor Midwest Packaging with 10–100 employees', status: 'degraded', frequency: 'daily', created_at: '2026-11-22T10:00:00Z',
     estimated_usage: { scans_per_week: 7, max_searches_per_scan: 4, max_credits_per_scan: 4, max_credits_per_week: 28, max_source_reads_per_scan: 4 },
