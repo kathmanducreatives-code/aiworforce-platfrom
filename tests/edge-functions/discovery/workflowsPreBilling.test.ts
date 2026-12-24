@@ -46,8 +46,8 @@ function memoryDb(tables: Record<string, Row[]>) {
   return { reads, from(t: string) {
     reads.push(t);
     let rows = [...(tables[t] ?? [])];
-    // deno-lint-ignore no-explicit-any
-    const q: any = { select() { return q; }, order() { return q; }, gte() { return q; }, not() { return q; },
+    // A chainable fake PostgREST builder; the caller hands it over `as never`.
+    const q: Record<string, unknown> = { select() { return q; }, order() { return q; }, gte() { return q; }, not() { return q; },
       in(c: string, v: unknown[]) { rows = rows.filter((r) => v.includes(r[c])); return q; },
       eq(c: string, v: unknown) { rows = rows.filter((r) => r[c] === v); return q; },
       limit(n: number) { rows = rows.slice(0, n); return q; }, range() { return q; },

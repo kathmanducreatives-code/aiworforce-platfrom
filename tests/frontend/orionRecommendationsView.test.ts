@@ -22,8 +22,8 @@ async function serverView() {
   const lead = { id: "L1", workspace_id: WS, account_id: "A1", status: saved.lead_candidate.status, fit_score: saved.lead_candidate.fit_score, created_at: "2026-12-23T12:00:00Z",
     signal_id: saved.lead_candidate.signal_id, d2_eligibility: obj(ap.statuses).qualification, d2_qualification_checks: obj(ap.qualification).checks,
     accounts: { name: obj(saved.account).name, domain: obj(saved.account).domain, linkedin_url: obj(saved.account).linkedin_url, industry: obj(saved.account).industry, employee_count: null } };
-  // deno-lint-ignore no-explicit-any
-  const q = (rows: unknown[]): any => { const b: any = { select: () => b, eq: () => b, order: () => b, limit: () => b, in: () => b, gte: () => b, maybeSingle: async () => ({ data: null, error: null }), then: (r: (x: unknown) => unknown) => r({ data: rows, error: null }) }; return b; };
+  // A chainable fake PostgREST builder; retrieveEvidence receives it `as never`.
+  const q = (rows: unknown[]): Record<string, unknown> => { const b: Record<string, unknown> = { select: () => b, eq: () => b, order: () => b, limit: () => b, in: () => b, gte: () => b, maybeSingle: async () => ({ data: null, error: null }), then: (r: (x: unknown) => unknown) => r({ data: rows, error: null }) }; return b; };
   const got = await retrieveEvidence({ from: (t: string) => q(t === "lead_candidates" ? [lead] : t === "signal_events" ? [americanMaidRow()] : []) } as never,
     { workspaceId: WS, skipMembershipCheck: true, limit: 50, perSourceLimit: 50, now: NOW() });
   assert(got.ok);
