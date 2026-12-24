@@ -18,6 +18,7 @@
 
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { planQueries, type CollectContext } from "./collectors.ts";
+import { goalResearchEnabled, goalSearchFocus } from "./goalResearch.ts";
 import { extract } from "./extract.ts";
 import { evaluateRelevance } from "./relevance.ts";
 import { isStale, SIGNAL_TYPE, verify } from "./verify.ts";
@@ -136,13 +137,18 @@ export function emptyCounts(): PassCounts {
     dropped: {}, events: 0, new: 0, updated: 0, duplicate: 0, persist_failed: 0, credits: 0, job_results: 0, merged_sources: 0, verified: 0, queries_completed: 0 };
 }
 
-export function collectContext(brain: SharedBrainContext | null, now: Date, subject?: WatchSubject): CollectContext {
+export function collectContext(brain: SharedBrainContext | null, now: Date, subject?: WatchSubject, opts: { goalResearch?: boolean } = {}): CollectContext {
   const tc = brain && brain.status !== "missing" ? brain.canonical.target_customer : null;
   const scope = subject?.kind === "market" ? subject.scope : undefined;
   const canon = brain && brain.status !== "missing" ? brain.canonical as unknown as { jobs_to_watch?: string[]; triggers?: { hiring?: string[] } } : null;
+  const industries = scope?.industries.length ? scope.industries : (tc?.industries ?? []);
+  const geographies = scope?.geographies.length ? scope.geographies : (tc?.geography ?? []);
+  // W5 (off unless AGENTORY_LISA_GOAL_RESEARCH=true): goals choose the words, never the count.
+  const focus = (opts.goalResearch ?? goalResearchEnabled()) ? goalSearchFocus(brain, subject, { industries, geographies }, now) : null;
   return {
-    industries: scope?.industries.length ? scope.industries : (tc?.industries ?? []),
-    geographies: scope?.geographies.length ? scope.geographies : (tc?.geography ?? []),
+    ...(focus ? { focus: { place: focus.place, industry: focus.industry, goal_id: focus.goal_id, why: focus.why } } : {}),
+    industries,
+    geographies,
     year: now.getUTCFullYear(),
     // Jobs whose hiring is a signal — NOT buyer personas (a CEO buyer is not an AE vacancy).
     // The user's requested roles first; otherwise the Brain's watched titles.

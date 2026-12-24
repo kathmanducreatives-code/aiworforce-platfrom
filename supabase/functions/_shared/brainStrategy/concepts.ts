@@ -81,6 +81,11 @@ const CITY_HINTS: Record<string, string> = {
   vancouver: "canada", sydney: "australia", kathmandu: "nepal",
 };
 
+/** W5: the states of a US region key ("midwest" → [...12 states]); [] for anything else. */
+export function regionStates(key: string): string[] {
+  return [...(US_REGIONS[lc(key).trim()] ?? [])];
+}
+
 /** Every node above a place (itself included): kansas → [kansas, midwest, united states, north america]. */
 export function ancestors(place: string): string[] {
   const p = lc(place).trim();
