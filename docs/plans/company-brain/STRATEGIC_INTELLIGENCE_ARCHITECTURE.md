@@ -1,0 +1,264 @@
+# Company Brain · Strategic Intelligence — architecture and implementation plan
+
+**Date:** 2026-12-24 · **Base:** `claude/agentory-intelligence-integration` @ `73f1f2cf` (Product + Discovery + frontend redesign, 11,171 edge tests green)
+**Status:** design + **pure, unwired** reference modules with tests. No runtime file was edited. Nothing deployed, no migration applied, no secret touched, no provider or model call made.
+
+---
+
+## 0. Summary
+
+The Company Brain is a well-governed **store**: typed memory with provenance, approval and expiry, a single membership-checked loader, a strict precedence model, and the rule that the Brain can never broaden a request. It is not yet a **strategic** layer. Every agent reads goals as raw text and matches words. Buying triggers that the Brain already holds never reach LISA or ORION. Relevance uses fixed weights. User decisions only hide the one record they were made on.
+
+This plan adds a **strategic layer between the store and the agents**. It reads the same Brain (it is never a second source of truth) and has five parts:
+
+| Area | What changes | Reference module (new, pure, unwired) |
+|---|---|---|
+| Dynamic business understanding | The offer, problems, buyers and **typed buying triggers** are compiled from the Brain with provenance. Each gap is reported with the agent capability it degrades. | `brainStrategy/businessModel.ts` |
+| Semantic goal reasoning | Free-text goals become `{objective, targets{industries, places, size, named}, triggers, metric, horizon}` and are matched by **concept** (taxonomy, place hierarchy, trigger types), not by word. | `brainStrategy/concepts.ts`, `brainStrategy/goalModel.ts` |
+| Agent-specific context | Context is task-scoped (`atlas.sourcing`, `lisa.monitoring`, `orion.brief`, `lyra.draft`), with per-task priority, a hard budget, provenance on every line and a deterministic id. LISA gets **goal-driven research intents** in place of the manufacturing-shaped templates. | `brainStrategy/agentContext.ts` |
+| Commercial relevance | One explainable 0–100 relevance score built from goals served, declared triggers, freshness, approved learned preferences and personas found. Weights are **per workspace**, and an unknown is never a penalty. | `brainStrategy/commercialRelevance.ts` |
+| Learning from decisions | Patterns across decisions become **approval-gated ranking proposals** in the existing `ProposalInput` shape. Each needs an evidence threshold and gets no-broadening checks. Out-of-scope patterns become questions for a person. | `brainStrategy/decisionLearning.ts` |
+
+17 tests cover the modules (`tests/edge-functions/brainStrategy.test.ts`), using two deliberately non-manufacturing businesses (a logistics SaaS and a credit-union consultancy). Full edge suite: **11,188 passed, 0 failed**.
+
+---
+
+## 1. Where the Brain is today (evidence)
+
+| # | Finding | Evidence |
+|---|---|---|
+| E1 | Goals reach agents only as `{text, source}`, from `profile.goals.*`, `founder.first_help_goal` and `goals`/`sales_priority` memory. | `companyBrainContextLoader.ts:321-330` |
+| E2 | ORION's goal "links" are shared **content words**. The code itself says a link is not proof the company serves the goal. | `orionRecommendations.ts:100-130` (and header lines 10-12) |
+| E3 | LISA counts a goal when **any ≥5-letter word** of it appears in the event text (+10). | `lisa/relevance.ts:138-139` |
+| E4 | LISA expansion queries are manufacturing-shaped: industry → headline noun ("Manufacturing" → "manufacturer"), plant/facility classes. | `lisa/collectors.ts:54-86` |
+| E5 | The canonical Brain **already holds** `triggers {declared, hiring, funding, technology, competitor, workflow_pain}`, `pain_points`, `jobs_to_watch`, positive and negative examples. LISA reads only `jobs_to_watch` and `triggers.hiring`, as role words. Nothing reads `triggers.declared` for planning. | `companyBrainCompiler.ts:49-57`, `getCompiledCompanyBrainForWorkspace.ts:52-58`, `lisa/pipeline.ts:142-150` |
+| E6 | Agent views are **field subsets**: `atlasView`, `orionView` (raw goals), `lisaView` (`priorities = goals.map(text)`), `lyraView`. There is one generic memory block of ≤1,800 chars, in the same order for every agent. | `companyBrainAgentViews.ts:64-182`, `:183` |
+| E7 | D2 opportunity weights are constants across every workspace: eligibility 35 / trigger 25 / alignment 20 / buyer 12 / product 8. | `commercial/opportunityScore.ts:23` |
+| E8 | Decisions are memory of kind `decision`. Agents use only the negative ones, and only to hide **that record** again (`decidedAgainst` by scope_ref). Workspace-wide decisions are limited to five categories. | `brainMemoryModel.ts:54`, `:274-285`; `brainMemoryPayloads.ts:58-63` |
+| E9 | Agents can only **propose** (kind fact/preference, source model_inference / agent_suggestion / provider_returned, rationale required). Agent-created items are served only once approved. | `brainMemoryModel.ts:48-51`, `:137`, `:182`, `:301-326` |
+| E10 | Precedence: user explicit > Brain policy > Brain preference (ranks only) > history > defaults. A mission may narrow a hard Brain constraint, never widen it. | `missionContract/brain.ts:8-26`; `companyBrainEffectivePolicy.ts` header |
+| E11 | The industry taxonomy already exists, with a contradiction-vs-insufficiency rule (same family → unknown, not mismatch). | `companyIcpFilter.ts:62-118` |
+
+The deep audit (`docs/integration/AGENTORY_CURRENT_STATE_DEEP_AUDIT.md`, §5/§7/§10) lists the same gaps as M-6 (lexical goals/industries), M-8, H-1/H-3 (manufacturing templates), H-13 (fixed weights) and "decisions are refs only".
+
+---
+
+## 2. Invariants the strategic layer must keep
+
+1. **One source of truth.** The layer reads `SharedBrainContext` (loader output). It never reads `company_brain.profile` directly and never writes the Brain.
+2. **Ranks and explains, never gates.** Nothing in the layer filters, rejects or changes eligibility. D2 eligibility, Brain policy and mission policy stay the gates. In precedence terms everything here is a *Brain preference* (level 3) or weaker.
+3. **No broadening.** A goal, learned pattern or relevance score cannot widen industries, geography, size or exclusions. A behavioural signal pointing outside the scope becomes a **question for a person** (`scope_questions`), never a proposal.
+4. **Unknown ≠ negative.** Every relation is `within | outside | unknown`, and `outside` needs both sides recognised and disjoint. That mirrors the taxonomy rule in E11.
+5. **Nothing invented.** Absent dimensions stay absent, not "any". A business that declared no triggers gets a gap, not defaults. A vague goal stays `objective: unknown, confidence: low`.
+6. **Learning is approval-gated.** Learned items enter only through the existing proposal path (E9) and are served only after approval. Exclusions are never learned from behaviour.
+7. **Deterministic and provenance-tagged.** The same Brain gives the same output. Every line and every point cites its Brain field or memory id.
+
+---
+
+## 3. Design by area
+
+### 3.1 Dynamic business understanding — `businessModel.ts`
+
+`businessUnderstanding(canonical, facts)` returns:
+- `offer {summary, products, use_cases, differentiators}`: from `company_summary.value_prop/description/product_name`, `positioning.promise/proof_themes`, `normalized.positioning.{offer,use_cases,differentiators}`, and approved `products` facts.
+- `buyers {industries, segments, personas, geography}`, `problems` (pain points), `watch_roles`, `anti_signals`.
+- `buying_triggers[]`: each Brain trigger phrase **typed** to an event type (`concepts.triggerTypesIn`), with its source field and whether LISA collects that type today. Phrases with no recognisable type go to `untyped_triggers`; they are shown, not used.
+- `gaps[]`: each missing section and *the capability it degrades* (e.g. "buying triggers → LISA watches generic categories, not the events that make YOUR customers buy").
+- `level`: `none | partial | working`.
+
+"Dynamic" means: the understanding is **recomputed from the current Brain on every load**, keyed by `context_id`. When a person approves a fact, corrects a trigger or approves a learned preference, every agent's understanding changes on its next run. No cache sits outside the loader's fingerprint.
+
+The next step (P3 below) is to let LISA and ATLAS *propose* understanding updates: a trigger type that keeps preceding accepted accounts, or a product fact from the website reader. These go through the same proposal path.
+
+### 3.2 Semantic goal reasoning — `concepts.ts` + `goalModel.ts`
+
+`concepts.ts` provides the shared vocabulary:
+- **Industries:** reuses `companyIcpFilter.industryFamilies` (no second taxonomy).
+- **Places:** US states (with abbreviations after a comma: "Fort Scott, Kan."), US regions (Midwest, Northeast, South, West, Southeast, Pacific Northwest, New England), countries and groups (Nordics, DACH, Benelux, EU, Europe, North America, LATAM, APAC, Middle East), adjective aliases ("Nordic") and a small set of unambiguous cities. Relations: `geoRelation(place, target)`. A *larger* place ("United States" against target "Midwest") is `unknown`, not `within`.
+- **Trigger types:** the six collected LISA categories plus declared extensions (acquisition, partnership, contract_win, regulatory, layoffs), which are recognised but flagged `collected: false`.
+- **Objectives:** acquire_customers, enter_market, expand_accounts, monitor_competitors, build_pipeline_content, hire, unknown.
+
+`parseGoal` produces `StrategicGoal {id, objective, targets{industries(with families), places, company_size, named_companies}, triggers, metric, horizon, confidence}`. For example: "Win 10 new logistics customers in the Midwest with 50-500 employees by Q2 2027" → acquire_customers, logistics family, `midwest`, 50–500, `{10, customer}`, deadline 2027-06-30, high.
+
+**How goals are used (after wiring):**
+- ORION `goalLinks` → `goals_served` from `commercialRelevance`, which cites the matched dimensions ("industry (logistics), place (midwest)"). It replaces "shares: manufacturing".
+- LISA relevance's +10 "relates to your goal" → goal served by concept (an event in Columbus, OH now serves a Midwest goal; a Texas event does not).
+- LISA planning → `lisaResearchIntents` (3.3).
+- ORION briefs can state goal progress against `metric` and `horizon` ("188 days left").
+
+**Limits:** recognition is deterministic patterns plus the taxonomy, not a model. It is precise on stated structure and silent otherwise. A model-assisted parser can come later behind the same `StrategicGoal` type. It would need separate approval, because it is a live LLM call, and its output must be confirmed by the user before it acts as a Brain preference.
+
+### 3.3 Agent-specific context — `agentContext.ts`
+
+`compileAgentContext(task, {goals, understanding, learned, maxChars})`:
+
+| Task | Section priority | Default budget |
+|---|---|---|
+| `atlas.sourcing` | buyers → goals → learned → anti-signals → triggers → gaps | 1,200 |
+| `lisa.monitoring` | triggers (prioritised) → goals → buyers → learned → anti → gaps | 1,200 |
+| `orion.brief` | goals → offer → triggers → problems → buyers → learned → gaps | 1,800 |
+| `lyra.draft` | offer → problems → buyers → goals → anti | 1,500 |
+
+Every line carries `[source]`. The budget is filled greedily in priority order: an over-long line is skipped rather than ending the block, and the block states how many lines were omitted. `context_id = sctx1:<hash(text)>` records which strategic context a run saw, alongside the loader's `context_id` (B2.4).
+
+This block is **appended** next to the existing COMPANY BRAIN and MEMORY blocks; it does not replace them. Existing views keep their contracts (`atlas-brain-v1` etc.).
+
+`lisaResearchIntents(goals, understanding)` gives an ordered, bounded list (default 12) of `{trigger, place, industry, why, goal_id}`:
+- each goal's own triggers first, soonest deadline first; then the business's declared triggers;
+- places and industries come **only** from the goal, or else from the Brain. Never invented, never wider;
+- only collectable trigger types are included;
+- **empty when nothing is known**, so LISA keeps its current behaviour rather than guessing a vertical.
+
+This is the vertical-neutral replacement for E4. A credit-union consultancy gets "leadership change × credit unions × United States". A logistics SaaS gets "expansion × Ohio × logistics".
+
+### 3.4 Commercial relevance — `commercialRelevance.ts`
+
+`commercialRelevance(subject, {goals, understanding, learned, weights})` → `{score 0-100, factors[], goals_served[], unknowns[]}`.
+
+| Factor | Default | Rule |
+|---|---|---|
+| goal | 40 | The best-served acquisition-type goal × the fraction of its stated dimensions matched. A goal with any **refuted** dimension does not count. |
+| trigger | 30 | The subject shows a trigger type that **this business declared**. |
+| freshness | 10 | Only when a declared trigger fired; linear decay to 0 at 180 days. |
+| learned | 10 | Approved `learned_ranking` items: prefer → full, deprioritize → 0, none → neutral half. |
+| persona | 10 | A Brain persona was found at the subject. |
+
+`resolveWeights(override)`: the per-workspace override (stored as a Brain preference, see §4) is normalised to 100. Negative, non-numeric or all-zero values fall back to the defaults.
+
+**Relationship to D2.** D2's `opportunityScore` stays the authority for *eligibility-aware* opportunity: its eligibility component encodes the mandatory rules. Relevance answers a different question: "does this matter to *this* business's goals and buying triggers?" Convergence plan (P4):
+- D2's `alignment` component (20) gets its alignment from `goals_served`;
+- D2's `trigger` component weights declared triggers above generic ones;
+- D2's weights become overridable through the same per-workspace preference, with eligibility's weight floor-locked so a workspace cannot down-weight its own mandatory rules.
+
+### 3.5 Learning from user decisions — `decisionLearning.ts`
+
+**Input:** `DecisionEvent {subject_kind, subject_ref, outcome accepted|rejected, reason_code, decided_at, decided_by, features{industry, location, employee_count, trigger, persona}}`. These are the features the person *saw* when deciding.
+
+**Algorithm:**
+1. Keep events in the window (120 days). Drop record-level reasons (duplicate, bad_data, wrong_contact, already_customer, already_contacted, test). Take the **latest decision per record**, so a changed mind counts once.
+2. Aggregate per feature: industry family, the most specific place, size band, trigger type, persona family.
+3. Thresholds: ≥4 agreeing decisions, ≥3 distinct records, ≥80% agreement. Otherwise the pattern is `held` with a reason.
+4. A positive pattern **outside** the Brain's scope (an excluded or non-target family, a place outside the target geography, a size outside the limits) becomes a `scope_question` ("You accepted 5 hospitality records, which sit outside your Company Brain's target. Should hospitality become part of who you sell to?"). Never a proposal.
+5. A pattern already stated in the Brain, or one whose `dedupe_key` a person rejected before, is held.
+6. Otherwise emit a `LearnedProposal`: kind `preference`, category `learned_ranking`, scope workspace, source `agent_suggestion`, a rationale ending "This changes ordering only…", and up to 10 decision refs as evidence. It **passes the existing `proposalError` validator unchanged** (tested).
+
+**What learning never does:** create exclusions, change policy, auto-apply, or learn from one record.
+
+---
+
+## 4. Data model (proposed, held — NOT a migration in this change)
+
+Nothing below exists or was applied. It is the minimum needed to wire §3.5 and the weights. The owner listed in `MIGRATION_OWNERSHIP.md` writes it as a **held** migration, and it is applied to Brain TEST only by the deploy owner.
+
+```sql
+-- Decision events: append-only, workspace-scoped, RLS = workspace members read; writes only via a
+-- SECURITY DEFINER function that re-checks membership (same pattern as company_brain_memory_write).
+create table public.brain_decision_events (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  subject_kind text not null check (subject_kind in ('lead','account','signal','recommendation')),
+  subject_ref text not null,
+  outcome text not null check (outcome in ('accepted','rejected')),
+  reason_code text,
+  features jsonb not null default '{}'::jsonb,   -- snapshot of what the person saw
+  decided_by uuid not null,
+  decided_at timestamptz not null default now(),
+  source_surface text not null                     -- 'orion_card' | 'atlas_review' | 'lisa_signal' | …
+);
+create index on public.brain_decision_events (workspace_id, decided_at desc);
+```
+
+- Learned proposals use the **existing** `company_brain_memory_proposals` table. The `learned_ranking` category must be allowed by `company_brain_memory_write` / the proposal function's category check (verify; the client regex already accepts it).
+- Relevance weights are a Brain **preference** memory item: category `commercial_weights`, value_type `object`. No new table.
+- Retention: decision events older than 365 days are aggregated and then deleted (a job to be specified with the migration).
+
+Alternative without a new table: derive events from existing `decision` memory items plus `assessment` rows. This is possible for rejections (E8), but acceptances are not recorded today. That is why a dedicated append-only table is recommended.
+
+---
+
+## 5. Coordination map: overlapping runtime files (NOT edited)
+
+Wiring touches these shared runtime files. Each needs an owner assigned before anyone edits it.
+
+| Step | File (current line) | Change | Risk |
+|---|---|---|---|
+| W1 | `companyBrainContextLoader.ts:321-367` | Add `strategy: {goals: StrategicGoal[], understanding}` to `SharedBrainContext`, computed once per load. Fold into `context_id`. | Every agent loads through it. Additive field; tests on the context shape. |
+| W2 | `companyBrainAgentViews.ts:105-182` | `orionView.goals` / `lisaView.priorities` gain parsed goals (keep the `text` fields). Add `strategicContextBlock(ctx, task)`. | View contracts (`atlas-brain-v1`) unchanged; additive only. |
+| W3 | `orionRecommendations.ts:100-130` | `goalLinks` → `commercialRelevance(...).goals_served`. Keep the `GoalLink` shape (`shared` → matched dimensions). | ORION card copy and tests; recommendation dashboard. |
+| W4 | `lisa/relevance.ts:138-139` | Goal word match → goal served by concept; declared-trigger bonus. | LISA scoring tests and urgency wording (c9de49a4). |
+| W5 | `lisa/collectors.ts:54-123`, `lisa/pipeline.ts:142-150` | Plan from `lisaResearchIntents` when non-empty; current templates stay as fallback. | **Paid provider queries.** Query-count and budget tests; Firecrawl and Apify spend stays $0 until approved. |
+| W6 | `commercial/opportunityScore.ts:23-96` | Alignment from goals served; per-workspace weights with an eligibility floor. | D2 contract tests; ORION read model (`orionAssessmentReadModel.ts`). |
+| W7 | `company-brain-memory/index.ts` + `src/lib/companyBrain/memoryApi.ts` + ORION/ATLAS/LISA decision UIs | Record decision events (needs §4). | UI and edge; held migration. |
+| W8 | `company-brain-submit-proposal` (or a scheduled pass) | Run `learnFromDecisions` and submit proposals. Surface scope questions on the Company Brain page. | Proposal volume: a cap per run and per day. |
+| W9 | Prompt assembly: `pilot-chat`, `run-agent`, `daily-brief`, `specialistTurns.ts` | Append the strategic context block per task. | Prompt budget; the M-1 tests. |
+
+Recently active on these files (git log): the product line (ORION D2 read model `219346f6`, LISA `c9de49a4`, recommendations `10e87a70`) and the discovery line (`faaba1d0` ATLAS hand-off, `88231173`). **Suggested split:** W1–W3 and W6 to whoever owns ORION/D2, W4–W5 to the LISA owner, W7–W8 to the Brain/memory owner. Do W1 first and alone, because every other step reads it.
+
+---
+
+## 6. Phased roadmap
+
+| Phase | Scope | Gate to start | Deploy |
+|---|---|---|---|
+| **P0 (this change)** | Pure modules + tests + this document. | — | none |
+| P1 | W1 + W2: compute `strategy` in the loader; append the strategic block to ORION and LISA prompts only. Shadow-log `goals_served` beside the existing `goalLinks` (no behaviour change). | Owners assigned for W1/W2 | Codex → Brain TEST |
+| P2 | W3 + W4: ORION and LISA switch to concept goal matching. Compare against the P1 shadow logs on TEST workspaces. | P1 shadow data reviewed | Codex → TEST |
+| P3 | W5: goal-driven LISA research intents behind a flag, templates as fallback. Offline acceptance matrix with replay rows first. | Paid-call approval, query budget | TEST, flag off by default |
+| P4 | W6: D2 alignment from goals; per-workspace weights (eligibility floor-locked). | D2 owner sign-off | TEST |
+| P5 | W7 + W8 + §4 migration: decision events → learned proposals and scope questions. | Held migration reviewed and applied to TEST by the deploy owner | TEST |
+
+Each phase has rollback. P1–P2 are additive fields and fallbacks; P3 is flagged; P5 proposals are inert until approved.
+
+---
+
+## 7. Tests
+
+**Done:** `tests/edge-functions/brainStrategy.test.ts`, 17 tests:
+- **Concepts:** place hierarchy ("Fort Scott, Kan." ⊂ Midwest; US ⊄ Midwest = unknown; D.C. is not Washington state); taxonomy reuse; trigger types and objectives.
+- **Goals:** full parse; nothing invented for a vague goal; deduplication; relative horizons; named companies.
+- **Business:** typed triggers with provenance and collected status; untyped phrases kept separately; empty Brain → gaps only.
+- **Learning:**
+  - a valid proposal (passes `proposalError`), never an exclusion;
+  - threshold, mixed, record-reason, same-record and window cases;
+  - scope questions instead of broadening;
+  - already-stated and previously-rejected patterns.
+- **Relevance:** goal + trigger drive the score; refuted goals don't count; unknown is no penalty; learned preferences stay bounded; weight normalisation and fallback.
+- **Context:** task priority, provenance, hard budget, deterministic id.
+- **Research intents:** goal-driven, never wider than the Brain, uncollected types excluded, empty when nothing is known.
+
+**Needed at wiring:**
+- loader shape plus `context_id` change on a goal edit (W1);
+- ORION card copy snapshots (W3);
+- LISA query budget per run unchanged or lower (W5);
+- D2 contract tests with the eligibility floor (W6);
+- DB-contract tests for `brain_decision_events` RLS and the write function on local PG17 (W7);
+- proposal cap per run (W8).
+
+---
+
+## 8. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Pattern-based recognition misses phrasing ("going after mid-size freight firms in the heartland") | It returns `unknown`/low confidence and falls back to today's text behaviour. A model parser can come later behind the same type, with separate approval. |
+| Concept matching creates false positives (city-name collisions) | The city list is short and unambiguous. State abbreviations count only after a comma. Unknown is the default. |
+| Learned preferences entrench bias (a person rejects a whole segment on a bad week) | 4+/3+/80% thresholds, a 120-day window, latest-per-record, approval required, and ranking only, never exclusion. A rejected proposal is never re-proposed. |
+| Broadening through the back door | `scope_questions` are never proposals; relevance never filters; precedence is unchanged (E10). |
+| LISA paid query growth (W5) | Intents are bounded (12), with a fallback to the current templates. Offline replay acceptance runs before any paid call; spend stays $0 until approved. |
+| Two relevance numbers confuse users (D2 opportunity vs relevance) | P4 converges them: relevance feeds D2's alignment and trigger components, and the UI shows one opportunity score with its factors. |
+| Prompt budget pressure | Hard per-task budgets with greedy fill and an "omitted" note; the existing blocks are untouched. |
+
+---
+
+## 9. Files in this change
+
+- `supabase/functions/_shared/brainStrategy/concepts.ts`: places, industries (reused), trigger types, objectives
+- `supabase/functions/_shared/brainStrategy/goalModel.ts`: `StrategicGoal`, `parseGoal(s)`, `daysLeft`
+- `supabase/functions/_shared/brainStrategy/businessModel.ts`: `businessUnderstanding`, `triggerPriorities`
+- `supabase/functions/_shared/brainStrategy/decisionLearning.ts`: `learnFromDecisions`, thresholds
+- `supabase/functions/_shared/brainStrategy/commercialRelevance.ts`: `commercialRelevance`, `resolveWeights`
+- `supabase/functions/_shared/brainStrategy/agentContext.ts`: `compileAgentContext`, `lisaResearchIntents`
+- `tests/edge-functions/brainStrategy.test.ts`
+- `docs/plans/company-brain/STRATEGIC_INTELLIGENCE_ARCHITECTURE.md` (this file)
+
+No existing file was modified. No runtime entry point imports `brainStrategy/`.
