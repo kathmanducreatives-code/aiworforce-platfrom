@@ -78,7 +78,8 @@ The four integration commits add **no migrations and no `src/` changes**.
 1. **LISA (W5 vs `bb383383`).**
    - From `bb383383`, LISA plans drafted in chat store a research plan (`target.scope.research`, `lisa-research-1`). `planQueries` executes those stored queries and returns early.
    - **So in the merged tree W5 only affects watches without a stored research plan** (legacy plans and Brain-only ICP watches).
-   - Recommendation: **keep `AGENTORY_LISA_GOAL_RESEARCH` off on TEST**.
+   - **Owner decision (2026-12-25): W5 stays disabled and W5b is not started.** Keep `AGENTORY_LISA_GOAL_RESEARCH` unset on TEST.
+   - The full overlap analysis, a side-by-side comparison and the reconciliation steps are in `docs/integration/LISA_RESEARCH_W5_RECONCILIATION_2026-12-25.md`.
    - Follow-up (W5b, needs an owner decision because `researchPlan.ts` is the integration line's file): feed `lisaResearchIntents` (goal places, segments, deadlines) into `researchPlan.ts` as one more objective source, as `ab043e29`'s notes suggest.
 2. **ORION (W6 vs `b0845d25` / `ab043e29`).**
    - D2 now reads ATLAS-verified companies as eligible on proven evidence, so W3/W6 records on TEST will show more eligible companies with no stored trigger.
@@ -277,7 +278,7 @@ Scheduled learning runs are **not** part of this release: `learning_run` runs on
 | `AGENTORY_BRAIN_SHADOW` | **on** (only `false` disables) | pilot-chat (W3, W6 record), lisa-monitor (W4) | Records word-vs-concept goal matching and the would-be W6 order. No queries, provider or model calls. | Leave on. Set `false` only as a kill switch [approval: secret change] |
 | `AGENTORY_BRAIN_STRATEGY_PROMPT` | **off** (`true`/`1`/`on`) | pilot-chat (ORION converse + draft), daily-brief, run-agent (LYRA; not hosted) | Strategic block + fact rule in those prompts | One approved A/B model comparison on TEST (§11, V1) and owner review of the answers [approval: secret + spend] |
 | `AGENTORY_ORION_GOAL_ORDER` | **off** (`true`/`1`/`on`) | pilot-chat (via `orionEvidenceContext`) | Applies the tie reorder and concept goal wording on cards | Review of ≥ 1 week of `orion_goal_order` / `orion_goal_shadow` records on TEST, then V2 [approval] |
-| `AGENTORY_LISA_GOAL_RESEARCH` | **off** (`true`/`1`/`on`) | lisa-monitor, pilot-chat, company-brain-memory (via `lisa/pipeline.collectContext`) | Goal place / segment words in template queries (legacy plans only after the merge, §2.2) | Owner decision on W5b vs `lisa-research-1`; Firecrawl key and spend approval for V3 |
+| `AGENTORY_LISA_GOAL_RESEARCH` | **off** (`true`/`1`/`on`); **disabled by owner decision 2026-12-25** | lisa-monitor, pilot-chat, company-brain-memory (via `lisa/pipeline.collectContext`) | Goal place / segment words in template queries (legacy plans only after the merge, §2.2) | Owner decision on W5b vs `lisa-research-1`; Firecrawl key and spend approval for V3 |
 | *(none)* W7 / W8 / F1 | gated by §6 | company-brain-memory | Decisions, learning, feedback | Migrations applied |
 
 **Existing switches these features depend on** (unchanged by this work):

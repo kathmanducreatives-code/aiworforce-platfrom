@@ -344,6 +344,8 @@ Design: `STRATEGIC_INTELLIGENCE_W5_W6_W9_AND_FEEDBACK_REASONING.md` §5. Nothing
 
 ## 5i. W5 goal-driven LISA research as built (2026-12-25)
 
+**Owner decision (2026-12-25): W5 stays disabled; W5b not started.** The integration line's `lisa-research-1` (`bb383383`) plans searches at draft time and bypasses this path for new plans. Reconciliation: `docs/integration/LISA_RESEARCH_W5_RECONCILIATION_2026-12-25.md`.
+
 - **What changes.** The words that fill LISA's existing query templates. `goalSearchFocus` takes the first research intent (`lisaResearchIntents`: goals by deadline, then declared triggers) whose trigger is a category the watch already runs. That intent decides:
   - **place**: a search phrase that replaces the first geography in query text. A US region is rotated one state per UTC day (`placePhrases.ts`), so a "Midwest" goal reaches all 12 states over 12 days without adding a query;
   - **industry**: one of the industries LISA already searches, moved first.
