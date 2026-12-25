@@ -746,6 +746,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
         pending: matches ? matches.length - counted! : run.review.filter((l) => l.statuses.qualification === "pending" && !l.acceptedAsLikely).length, rejected: run.excluded.length,
         likely: run.review.filter((l) => l.acceptedAsLikely).length,
         runStatus: run.status, reason: run.reason,
+        lookupNote: run.steps.find((s) => s.capability === "apify.company_lookup")?.reason ?? null,
         openRequirements: [...new Set(run.review.flatMap((l) => l.qualification?.gaps ?? []))].map((g) => g.replace(/_/g, " ")),
         // Async runs (Phase C) report Apify's own receipt; run-sync reports none (estimate).
         spend: { ...run.spend, basis: charged?.basis ?? "estimate" },

@@ -142,7 +142,7 @@ const TASK_STATE: Record<MissionTask['status'], { label: string; tone: Tone }> =
   failed: { label: 'Failed', tone: 'negative' }, cancelled: { label: 'Cancelled', tone: 'muted' }, skipped: { label: 'Skipped', tone: 'muted' },
 };
 
-export function MissionView({ title, tasks, unknowns }: { title: string; tasks: MissionTask[]; unknowns: string[] }) {
+export function MissionView({ title, tasks, unknowns, estimateLabel }: { estimateLabel?: string; title: string; tasks: MissionTask[]; unknowns: string[] }) {
   // Stages by HARD dependencies only: tasks in the same stage can run in parallel. Soft dependencies never
   // move a task later; they are drawn as "uses … when available".
   const stages = useMemo(() => {
@@ -170,7 +170,7 @@ export function MissionView({ title, tasks, unknowns }: { title: string; tasks: 
   const done = tasks.filter((t) => t.status === 'completed').length;
 
   return (
-    <Section wide title={title} aside={<span className="ix-foot-meta"><span className="ix-num">{done}/{tasks.length}</span> complete · est. <span className="ix-num">{usd(est)}</span> · charged <span className="ix-num">{usd(act)}</span></span>}>
+    <Section wide title={title} aside={<span className="ix-foot-meta"><span className="ix-num">{done}/{tasks.length}</span> complete · <span className="ix-num">{estimateLabel ?? `est. ${usd(est)}`}</span> · charged <span className="ix-num">{usd(act)}</span></span>}>
       <div className="ix-mission" role="list" aria-label="Mission stages">
         {stages.map((stage, si) => (
           <div key={si} className="ix-stage" role="listitem">

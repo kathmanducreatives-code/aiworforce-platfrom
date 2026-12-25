@@ -193,7 +193,7 @@ export default function Signals() {
       </div></div>
 
       <DockPanel open={panelOpen} onClose={closePanel} label={panelLabel} docked={docked} width={panel?.kind === 'lisa' ? 400 : 480} testId="radar-panel">
-        {panelSignal && <SignalIntelPanel key={panelSignal.id} signal={panelSignal} reviewStatus={reviewsBySignal[panelSignal.id]?.status ?? null} onReview={(st) => onSetReview(panelSignal.id, st)} />}
+        {panelSignal && <SignalIntelPanel key={panelSignal.id} signal={panelSignal} reviewStatus={reviewsBySignal[panelSignal.id]?.status ?? null} onReview={(st) => onSetReview(panelSignal.id, st)} onClose={closePanel} />}
         {panelPlan && <PlanDetailPanel key={panelPlan.id} plan={panelPlan} status={providerStatus} agentName={lisa.name} busy={planOps.busy} onDecide={(p, d) => void planOps.act(p, d)} onRunOnce={(p) => void planOps.runOnce(p)} />}
         {panel?.kind === 'lisa' && <LisaPanel agentName={lisa.name} agentRole={lisa.role} agentAvatar={lisa.image ?? ''} agentStatus={lisaStatus} />}
       </DockPanel>

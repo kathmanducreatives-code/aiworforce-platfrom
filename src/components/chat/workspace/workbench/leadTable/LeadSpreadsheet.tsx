@@ -65,9 +65,9 @@ const COL = {
  *
  * ── THE BLEED ───────────────────────────────────────────────────────────────
  *
- * This was `bg-[#0a0d12] group-hover:bg-white/[0.02]`, and selection was
+ * This was `bg-[#0f1012] group-hover:bg-white/[0.02]`, and selection was
  * `bg-white/[0.04]`. Both set the SAME CSS property, so on hover the
- * literal `#0a0d12` was replaced by `rgba(255,255,255,0.02)` — a 98%
+ * literal `#0f1012` was replaced by `rgba(255,255,255,0.02)` — a 98%
  * transparent cell. For an ordinary column that is invisible; for a STICKY one
  * it is fatal, because the horizontally-scrolled columns pass underneath it and
  * show straight through. That is the "…eeded" from "Setup needed" appearing
@@ -85,14 +85,14 @@ const COL = {
  * translucent versions produced — the surface looks identical and is opaque.
  */
 const ROW_BG = {
-  /** #0a0d12 — the panel. */
-  base: 'bg-[#0a0d12]',
-  /** #0a0d12 + 2% white. */
-  hover: 'group-hover:bg-[#0f1217]',
-  /** #0a0d12 + 5% emerald-500. */
-  selected: 'bg-[#0a1618]',
+  /** #0f1012 — the panel. */
+  base: 'bg-[#0f1012]',
+  /** #0f1012 + 2% white. */
+  hover: 'group-hover:bg-[#141517]',
+  /** #0f1012 + 5% emerald-500. */
+  selected: 'bg-[#121917]',
   /** …and the same again with the hover lift, so selection is not inert. */
-  selectedHover: 'group-hover:bg-[#0f1b1d]',
+  selectedHover: 'group-hover:bg-[#161e1c]',
 } as const;
 
 const STATE_DOT: Record<string, string> = {
@@ -143,8 +143,8 @@ export default function LeadSpreadsheet({
     <div className="flex-1 min-h-0 overflow-auto">
       <table className="w-max min-w-full border-separate border-spacing-0">
         <thead className="sticky top-0 z-[3]">
-          <tr className="bg-[#0a0d12]">
-            <th className={`${COL.select} sticky left-0 z-[4] bg-[#0a0d12] px-3 py-2.5 border-b border-white/[0.07]`}>
+          <tr className="bg-[#0f1012]">
+            <th className={`${COL.select} sticky left-0 z-[4] bg-[#0f1012] px-3 py-2.5 border-b border-white/[0.07]`}>
               <input
                 type="checkbox"
                 checked={allChecked}
@@ -153,7 +153,7 @@ export default function LeadSpreadsheet({
                 className="h-3.5 w-3.5 rounded accent-emerald-500 cursor-pointer align-middle"
               />
             </th>
-            <th className={`${COL.company} sticky left-9 z-[4] bg-[#0a0d12] text-left font-normal text-[11.5px] text-[var(--ag-fg-3)] px-3 py-2.5 border-b border-r border-white/[0.07]`}>
+            <th className={`${COL.company} sticky left-9 z-[4] bg-[#0f1012] text-left font-normal text-[11.5px] text-[var(--ag-fg-3)] px-3 py-2.5 border-b border-r border-white/[0.07]`}>
               Company
             </th>
             <TH w={COL.fit}>Fit</TH>
@@ -167,7 +167,7 @@ export default function LeadSpreadsheet({
           {/* A single hairline under the whole header, drawn once.
               Opaque above it, because this row is sticky too and a translucent
               rule would let the scrolled rows show through the header seam. */}
-          <tr className="bg-[#0a0d12]">
+          <tr className="bg-[#0f1012]">
             {/* 8 → 9: the Contact details column. This hairline is drawn ONCE
                     under the whole header, so its span is the column count and
                     a stale number leaves the last column underlined by nothing. */}

@@ -34,7 +34,8 @@
     "verify:frontend-build": "node scripts/release/verify-frontend-build.mjs dist",
     "dev:chat-design": "vite --config tests/browser/chat-design/vite.chat-design.config.ts",
     "dev:signals-design": "vite --config tests/browser/signals-design/vite.signals-design.config.ts",
-    "dev:dashboard-design": "vite --config tests/browser/dashboard-design/vite.dashboard-design.config.ts"
+    "dev:dashboard-design": "vite --config tests/browser/dashboard-design/vite.dashboard-design.config.ts",
+    "dev:titanium-gallery": "vite --config tests/browser/titanium-gallery/vite.titanium-gallery.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

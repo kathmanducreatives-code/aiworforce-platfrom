@@ -340,3 +340,20 @@ Deno.test("the preview states the same size filter execution will send", () => {
     assert(site.includes("brain: opts.brain"), `the planner payload must carry the policy too: ${site}`);
   }
 });
+
+Deno.test("everyday words with one reviewed label map to exactly that label; ambiguous ones still map to nothing", () => {
+  const cases: Array<[string[], string[]]> = [
+    [["cybersecurity", "Cyber security firms", "MSSP", "managed security service providers"], ["118"]],
+    [["law firms", "law offices"], ["9"]],
+    [["nonprofits", "non-profit", "not-for-profits"], ["100"]],
+    [["auto dealerships", "car dealers"], ["1292"]],
+    [["e-commerce", "ecommerce brands"], ["1445", "1285"]],
+    [["retail", "retailers"], ["27"]],
+  ];
+  for (const [phrases, ids] of cases) for (const p of phrases) assertEquals(industryIdsForVertical(p), ids, p);
+  // Near-misses must not be pulled in, and several-meaning phrases stay a person's choice.
+  for (const p of ["law enforcement", "security guards", "credit unions", "HVAC contractors", "dental practices", "profit sharing"]) {
+    for (const id of ["9", "118", "100", "1292", "1445"]) assertEquals(industryIdsForVertical(p).includes(id), false, `${p} -> ${id}`);
+  }
+  assertEquals(industryIdsForVertical("credit unions"), []);
+});

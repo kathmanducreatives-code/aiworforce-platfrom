@@ -3,7 +3,7 @@
 // the size range, company identity — still open the section drawer.
 
 import type { ReactNode } from 'react';
-import { ArrowRightLeft, Pencil, Quote } from 'lucide-react';
+import { Building2, ChevronDown, ArrowRightLeft, Pencil, Quote } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { companySizeLabel } from '@/lib/companyBrainInsights';
@@ -245,28 +245,29 @@ export function CompanyContextCard({ brain, saved, onSaveFields }: Pick<PanelPro
   const fo = brain.founder;
   const text = (field: string) => (next: string) => onSaveFields('company', { [field]: next });
   return (
-    <section className={cn('brain-card brain-section brain-context', saved === 'company' && 'is-saved')} aria-label="Company context">
-      <div className="brain-card-head">
-        <div>
-          <p className="brain-kicker">Company context</p>
-          <h3 className="brain-card-title">Your market and your story</h3>
-          <p className="brain-card-desc">Who you compete with, what your buyers already use, and who is behind the company.</p>
+    <details className={cn('brain-fold', saved === 'company' && 'is-saved')}>
+      <summary>
+        <Building2 size={15} aria-hidden />
+        <span>Company context</span>
+        <span className="brain-fold-meta">{[fo.name, fo.role].filter(Boolean).join(' · ') || 'Market and founder'}</span>
+        <ChevronDown size={15} aria-hidden />
+      </summary>
+      <div className="brain-context">
+        <div className="brain-field-grid">
+          <Field {...f} field="competitors" label="Competitors" values={brain.competitors} emptyText="No competitors yet." />
+          <Field {...f} field="tools" label="Tools your buyers use" values={brain.tools} emptyText="No tools yet." />
         </div>
+        <div className="brain-divider" />
+        <div className="brain-field-grid">
+          <InlineText label="Founder" value={fo.name} placeholder="Name" onCommit={text('founder_name')} />
+          <InlineText label="Founder role" value={fo.role} placeholder="e.g. CEO & co-founder" onCommit={text('founder_role')} />
+          <InlineText label="Founder background" value={fo.background} placeholder="The experience that makes them credible to buyers." onCommit={text('founder_background')} />
+          <InlineText label="Founder LinkedIn" value={fo.linkedin_url} placeholder="https://linkedin.com/in/…" onCommit={text('founder_linkedin_url')} />
+        </div>
+        <div className="brain-divider" />
+        <Field {...f} field="founder_credibility" label="Credibility signals" variant="rows" tone="positive" addLabel="Add signal"
+          values={fo.credibility_signals} hint="Exits, past roles, press — what earns a reply." emptyText="No credibility signals yet." />
       </div>
-      <div className="brain-field-grid">
-        <Field {...f} field="competitors" label="Competitors" values={brain.competitors} emptyText="No competitors yet." />
-        <Field {...f} field="tools" label="Tools your buyers use" values={brain.tools} emptyText="No tools yet." />
-      </div>
-      <div className="brain-divider" />
-      <div className="brain-field-grid">
-        <InlineText label="Founder" value={fo.name} placeholder="Name" onCommit={text('founder_name')} />
-        <InlineText label="Founder role" value={fo.role} placeholder="e.g. CEO & co-founder" onCommit={text('founder_role')} />
-        <InlineText label="Founder background" value={fo.background} placeholder="The experience that makes them credible to buyers." onCommit={text('founder_background')} />
-        <InlineText label="Founder LinkedIn" value={fo.linkedin_url} placeholder="https://linkedin.com/in/…" onCommit={text('founder_linkedin_url')} />
-      </div>
-      <div className="brain-divider" />
-      <Field {...f} field="founder_credibility" label="Credibility signals" variant="rows" tone="positive" addLabel="Add signal"
-        values={fo.credibility_signals} hint="Exits, past roles, press — what earns a reply." emptyText="No credibility signals yet." />
-    </section>
+    </details>
   );
 }

@@ -403,25 +403,11 @@ export default {
 				'300%': '300%'
 			},
 			fontFamily: {
-				geist: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-				'geist-mono': ['"Geist Mono"', 'ui-monospace', 'monospace'],
-				sans: [
-					'Geist',
-					'ui-sans-serif',
-					'system-ui',
-					'sans-serif'
-				],
-				serif: [
-					'"Instrument Serif"',
-					'ui-serif',
-					'Georgia',
-					'serif'
-				],
-				mono: [
-					'"Geist Mono"',
-					'ui-monospace',
-					'monospace'
-				]
+				geist: ['var(--ag-font)'],
+				'geist-mono': ['var(--ag-mono)'],
+				sans: ['var(--ag-font)'],
+				serif: ['var(--ag-marketing-serif)'],
+				mono: ['var(--ag-mono)']
 			}
 		}
 	},

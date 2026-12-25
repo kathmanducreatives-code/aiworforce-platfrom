@@ -47,7 +47,7 @@ export default function ContinueVerificationBar({
   return (
     <div className="px-3 py-2 border-b border-white/[0.06] bg-white/[0.04] shrink-0">
       <div className="flex items-center justify-between gap-3">
-        <div className="text-[11px] text-[var(--ag-fg-body)]">
+        <div className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-body)]">
           This run stopped before verification. The companies it already found can be
           continued without searching again.
         </div>
@@ -63,7 +63,7 @@ export default function ContinueVerificationBar({
             : <><PlayCircle className="h-3.5 w-3.5" /> Continue verification</>}
         </button>
       </div>
-      {error && <div className="text-[11px] text-amber-300 mt-1">{error}</div>}
+      {error && <div className="text-[length:var(--ag-type-decision)] text-amber-300 mt-1">{error}</div>}
     </div>
   );
 }

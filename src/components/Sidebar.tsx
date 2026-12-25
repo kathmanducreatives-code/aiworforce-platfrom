@@ -56,7 +56,7 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'AI Workforce',
+    label: 'AI workforce',
     items: [
       { key: 'agents', path: '/agents', icon: IconAgents, label: 'Agents' },
       { key: 'company-brain', path: '/company-brain', icon: IconCompanyBrain, label: 'Company Brain' },
@@ -80,7 +80,7 @@ const TOUR_TAG_BY_KEY: Record<string, string | undefined> = TOUR_TAG_BY_NAV_KEY;
  * spring, so it cannot overshoot. The row's icon colour (CSS, 120ms) resolves
  * just ahead of the surface arriving under it.
  */
-const INDICATOR_TRAVEL: Transition = { type: 'tween', duration: 0.26, ease: [0.32, 0.72, 0, 1] };
+const INDICATOR_TRAVEL: Transition = { type: 'tween', duration: 0.18, ease: [0.32, 0.72, 0, 1] };
 const INDICATOR_INSTANT: Transition = { duration: 0 };
 
 interface SidebarProps {
@@ -111,9 +111,23 @@ const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
 
   return (
     <aside className="sb" data-collapsed={collapsed ? 'true' : 'false'}>
-      <div className="sb__account">
-        <ProfileMenu collapsed={collapsed} />
-      </div>
+      <header className="sb__header">
+        <div className="sb__brand">
+          <Link to="/dashboard" className="sb__brand-home" aria-label="Agentory overview">
+            <img src="/agentory-icon.png" width={22} height={22} alt="" />
+            <span className="sb__wordmark">Agentory</span>
+          </Link>
+          <RailTip collapsed={collapsed} label="Expand sidebar">
+            <button type="button" className="sb__toggle" onClick={onToggle}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
+              {collapsed ? <IconExpand size={18} /> : <IconCollapse size={18} />}
+            </button>
+          </RailTip>
+        </div>
+        <div className="sb__account">
+          <ProfileMenu collapsed={collapsed} />
+        </div>
+      </header>
 
       {/* layoutScroll: the indicator measures correctly even if the nav scrolls. */}
       <motion.nav aria-label="Primary" className="sb__nav" layoutScroll>
@@ -147,20 +161,6 @@ const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
             <span className="sb__label">Help &amp; Support</span>
           </button>
         </RailTip>
-        <RailTip collapsed={collapsed} label="Expand sidebar">
-          <button
-            type="button"
-            className="sb__row sb__button"
-            onClick={onToggle}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed}
-          >
-            {collapsed
-              ? <IconExpand className="sb__icon" size={18} />
-              : <IconCollapse className="sb__icon" size={18} />}
-            <span className="sb__label">Collapse</span>
-          </button>
-        </RailTip>
       </div>
     </aside>
   );
@@ -192,6 +192,7 @@ function ChatNavItem({ collapsed }: { collapsed: boolean }) {
         className="sb__row sb__button"
         onClick={() => open()}
         data-active={mode !== 'closed' ? 'true' : undefined}
+        aria-expanded={mode !== 'closed'}
         aria-label={collapsed ? 'Workforce Chat' : undefined}
       >
         <IconChat className="sb__icon" size={18} />

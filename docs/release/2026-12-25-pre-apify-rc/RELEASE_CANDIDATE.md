@@ -1,0 +1,163 @@
+# Pre-Apify release candidate (2026-12-25)
+
+Status: **ready for owner approval. Nothing is deployed.** Target when approved: Brain TEST `jekgwafobrzamoupehnn` only.
+Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models $0. No secret, flag, ceiling, migration or hosted data was changed.
+
+## 1. What is released
+
+| | |
+|---|---|
+| Backend and functions | **`4dc51f209b865e119a82c770501731287f966a51`** on `claude/pre-apify-rc` |
+| Hosted today | `8b49289df142c5d3763280def69d0fb29b1fe2fc` (all four functions below, built 2026-12-24 16:05 UTC) |
+| Targeted fixes | `claude/pre-apify-acceptance-fixes` at `d632f982` (pushed) |
+| Release commit | `ba98acd6f130169700d2f37752aa66f8cc932921`: the same function code plus a lint comment in a dev script |
+| Contents | `8b49289d` + industry synonyms and test fix (`58e5f419`) + Refined Titanium (`097780cd`) + `d632f982` + browser-acceptance fixes (`4dc51f20`) |
+| Frontend | Not hosted: it runs locally against Brain TEST. This branch has Refined Titanium **without** the signal dossier. The owner chose to include the dossier in the design session (2026-12-25), which merges this commit into `claude/agentory-canonical`; that merge needs its own regression and browser pass before it replaces this frontend. |
+
+Later commits on this branch change documentation only. Deploy the SHA above.
+
+## 2. Functions
+
+Read from the hosted `x-agentory-build` stamps and by building both versions with the deployer's own bundler (`brain-test deploy-status`, read-only).
+
+| Function | Why it must be deployed |
+|---|---|
+| `lead-pipeline` | Lead save (the foreign-key failure), Apify charge accounting and refusals, company-first routing, website match, outcome wording |
+| `pilot-chat` | ORION reads the signal from the lead's provenance; same refusal rules; industry synonyms |
+| `company-brain-memory` | Same signal lookup for decision subjects |
+| `daily-brief` | Same signal lookup in the executive brief |
+
+**Not deployed:** `provider-connections`, `generate-company-brain-draft` (identical bundle). `setup-company-brain` differs from hosted, but no file in it changed since `8b49289d`; the drift is older. `lisa-monitor`, `run-radar-scan`, `workforce-dashboard` contain no changed file. `run-monitoring-scan` gains only the industry synonyms and has no caller on TEST. `run-agent`, `orchestrate`, `provider-discovery`, `enqueue-lead-mission`, `continue-workflow`, `resume-stalled-leads`, `unlock-founders` also bundle the synonyms and are not functions this tool deploys.
+
+Migrations: none. Secrets and flags: none.
+
+## 3. Before deploying
+
+1. Owner: the stored Supabase management token is rejected (401). Create a new one in the Supabase account settings, then store it yourself:
+   `scripts/test-env/brain-test store-token`
+2. Clean checkout containing `4dc51f20`, with `npm ci` done.
+3. `scripts/test-env/brain-test deploy-status --ref 4dc51f209b865e119a82c770501731287f966a51 lead-pipeline pilot-chat company-brain-memory daily-brief` must still say all four are at `8b49289d`. If not, stop: someone deployed in between.
+4. `scripts/test-env/d1-spend-snapshot.sh` and keep the output.
+
+## 4. Deploy (only after approval)
+
+One function at a time, in this order. Readers go first: they understand leads saved both the old and the new way, so nothing is misread in between.
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn company-brain-memory
+scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn daily-brief
+scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn pilot-chat
+scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn lead-pipeline
+```
+
+After each: the stamp shows `4dc51f20`, and an unauthenticated POST answers 401. Without `--confirm` the command only prints its plan (checked).
+
+## 5. Rollback
+
+Triggers: a 5xx, a missing or wrong stamp, a sign-in failure, any provider-ledger row during the no-spend steps, or a lead saved for the wrong company.
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref 8b49289df142c5d3763280def69d0fb29b1fe2fc --confirm jekgwafobrzamoupehnn lead-pipeline pilot-chat company-brain-memory daily-brief
+```
+
+There is no database step. Rolling back brings back the lead-save failure, so do not run a signal hand-off while rolled back. Leads the new code saved stay readable, but the old readers will not show their originating signal.
+
+## 6. Hosted no-spend acceptance
+
+Signed in as the TEST owner. Never press **Run**. Take the spend snapshot before and after; the two must match.
+
+| # | Step | Pass |
+|---|---|---|
+| H1 | Stamps and unauthenticated POST for the four functions | `4dc51f20`, 401 |
+| H2 | Two tabs open, reload both, then switch between them | Both stay signed in; agent statuses load, none stuck |
+| H3 | Dashboard, Signals, Lead Library, an old conversation | They load; no 5xx |
+| H4 | Open a saved lead and its Workbench from a past run | Rows load; nothing runs |
+| H5 | `strategy_run` with a made-up approval token | Refused before any provider call |
+| H6 | **Uses a model, so not no-spend.** Signals → Qualify with ATLAS → Auto, plan only | Apify lookup, then record; 0 LeadOcean records |
+| H7 | **Uses a model.** Same signal, LeadOcean first, plan only | Amber warning above the approval box |
+
+H6 and H7 each make a small model call. Northwind's meter is $0.26309 against the $0.25 ceiling, so they are refused until about 2027-01-01. Do not raise the ceiling for them; both pass locally (section 7).
+
+A paid Apify pilot is a separate approval and is not part of this release.
+
+## 7. Evidence
+
+### Regression on `4dc51f20`
+| Suite | Result |
+|---|---|
+| Edge functions | 11,328 passed, 0 failed |
+| Frontend | 956 passed + 16 (Node), 0 failed |
+| Type check, functions | Pass |
+| Types ratchet | 23, equal to the baseline |
+| Lint ratchet | Failed on one line of the new check script; fixed in `ba98acd6` and rerun: 1258, below the baseline of 1259 |
+| Production build | Pass |
+| Database contract | 559 passed, 1 failed: the known `fencedWrite` test (section 10) |
+
+`ba98acd6` adds one lint comment to that script and nothing else, so the other suites were not rerun on it. CI has not run on this branch: it runs on pull requests, and none is open.
+
+### Browser, local (`scripts/dev/acceptance-local`, simulated providers)
+Real app and unmodified `lead-pipeline` over PostgREST and a throwaway Postgres built from the repository schema.
+
+| Test | Result |
+|---|---|
+| Workbench navigation and result hydration | **Failed first:** it opened behind the signal panel. Fixed; opens in front with the saved lead |
+| Empty result | Pass: no Workbench button, why the company was not confirmed, what to do next |
+| Failed start | Pass: Apify's reason, "No provider spend", what to do next |
+| Sign-in across tabs | Pass: no lock left held; a tab stays signed in while the other steals the lock 32 times; sign-out in one tab signs out the other |
+| Agent status recovery | Pass: retries a stolen lock, says "Unknown" when it keeps failing, recovers when the tab is shown again |
+| Automatic company-first plan | Pass: Apify lookup, then record; 0 LeadOcean records; planning calls no provider |
+| LeadOcean explicit choice | **Failed first:** the warning was never displayed. Fixed; shown for LeadOcean, LeadOcean then Apify, and Both |
+
+The website-match fix (`jobs.acme.com` counts as `acme.com`) came after the browser pass. Tests and the persistence check below cover it.
+
+### Signal-to-lead persistence — PASS (7 of 7, fresh database, `4dc51f20`)
+Real constraints and row security, simulated provider answers: one lead for the right company, its signal in provenance, its plan linked; the same approval again buys and duplicates nothing; an invalid approval does nothing; a same-named company with another website is not saved; a refused start costs $0.
+
+### What this does not prove
+Live Apify output, hosted configuration, sign-in with a real password, and Supabase Realtime. Simulated answers are not evidence of provider accuracy.
+
+## 8. Company-record actor: keep build 0.0.46
+
+`harvestapi/linkedin-company`; pinned 0.0.46 (reviewed 2026-11-21), latest 0.0.49 (`yghT7ojsON6DB4JOz`, 2026-12-05). Public metadata only; no run.
+
+| | 0.0.49 | Compatible |
+|---|---|---|
+| Input | `companies`, `searches`, both lists of text | Yes: exactly what we send |
+| Output | The publisher's README example, run through our normalizer | Mostly: name, LinkedIn page, website, size, type, founding year and headquarters all read. **Industry does not:** the example lists it as plain text (`"Entertainment Providers"`); we read objects with an ID and name |
+| Price | $0.00005 per start, $0.004 per company | Same as the plan assumes |
+
+- **Not compared:** 0.0.46 itself. Its build cannot be read without an Apify account, and its source is private.
+- **Industry is an open question, not a proven break.** The README example dates from about July 2025, and our recorded runs from September 2026 return objects, so the example is probably just old. If 0.0.49 really returns text, the company would lose its industry and stay unconfirmed on that point; it would not be wrongly qualified by it.
+- **Risk to the pin:** Apify deletes builds that are untagged and unused for over 90 days. 0.0.46 is no longer tagged. If it is gone, the start fails with a 404 at $0 (tested) and the app says so.
+- **Owner check, free:** run `docs/integration/atlas-readiness/actor-compat-check.sh`, or open the actor's Builds tab and look for 0.0.46.
+- **To upgrade later:** change `build` and `reviewedAt` in `actorBuilds.ts`, run the actor, receipt and simulator tests, then approve one paid lookup (at most $0.02005) and compare its record, industry included, with our recorded ones.
+
+## 9. `tool-availability`: do not deploy with this release
+
+- **Today:** not on Brain TEST (404). The app falls back to built-in defaults and now asks at most every 5 minutes.
+- **What it reads:** global environment keys, not each workspace's connection. Deployed as is, it would report Apify "not configured" for a workspace whose own Apify key is connected, and the app would believe it. It writes nothing and calls no provider.
+- **Who uses it:** Workflows, the workflow panel, the dashboard checklist, the confirmation card and three Workbench banners. Neither signal qualification nor lead saving depends on it.
+- **Recommendation, as its own release:** (1) read the caller's workspace connection status; (2) test a connected, a disconnected and a foreign workspace; (3) add it to the `ALLOWED` list in `scripts/test-env/brain-test`; (4) deploy it alone; (5) roll back by deleting the function, which returns the app to its defaults.
+
+## 10. Pre-existing test failures
+
+Kept apart because neither comes from this release.
+
+| Test | Cause | State |
+|---|---|---|
+| `tests/db-contract/fencedWrite.contract.test.ts:122` "documents the 42703 the first D1 version hit" | It expects an error that PostgREST v12.2.3 (pinned in CI) returns; it passed there on 2026-12-19. This Mac has 16.4, which does not return it. Fails the same on untouched `8b49289d` | Open locally: run with the pinned version. The test documents an old error; the product does not use that query |
+| `tests/edge-functions/_shared/gptPackExecution.test.ts:98` "no_approved_capability_available" | It relied on settings another test file left behind, so it failed only when run alone | Fixed by `58e5f419` (test only), included here |
+
+## 11. Open items
+
+**Before a paid pilot**
+1. Did Apify charge for the run on 2026-12-25 at 14:03 UTC? $0.00805 is reserved as uncertain; only the owner's Apify console can say.
+2. Confirm build 0.0.46 still exists (section 8).
+3. That run left an orphan account `93c4d345-7ecc-4bbe-a30d-17cf7f9b29cf` and contact `bdd82ab6-…` for the wrong employer. Deleting them needs approval.
+
+**Seen, not changed**
+- A qualified company without a contact appears under "In review" in the Workbench, while ATLAS says "1 qualified".
+- A lead can show "Strongest signal: lead_pipeline".
+- The dashboard header says "No live work" while statuses are Unknown.
+- `/auth` shows the sign-in form to someone already signed in until a sign-in event arrives.
+- A plan can list "Company to qualify" twice.
