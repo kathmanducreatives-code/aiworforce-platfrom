@@ -40,17 +40,17 @@ Deno.test("plan and run bodies carry signal_id, and a plan without one is unchan
   assertEquals("signal_id" in sent[0], false, "no signal → no signal_id sent (chat discovery unchanged)");
 });
 
-import { instructionBlock, planInstructionLines } from "../../src/lib/monitoringPlanView.ts";
+import { planInstructionLines } from "../../src/lib/monitoringPlanView.ts";
+import { planInstructionProblem } from "../../supabase/functions/_shared/monitoringInstructions.ts";
 import { estimateLine } from "../../src/components/chat/workspace/plan/missionEstimate.ts";
 
-Deno.test("Brain TEST blocks obsolete drafts and contradictory scope, preserves prior environments", () => {
+Deno.test("obsolete drafts and contradictory scope are blocked by the server's own check", () => {
   const plan = { status: "draft", signal_categories: ["expansion"], target: {} };
-  assertEquals(instructionBlock(plan, false), null);
-  assertEquals(instructionBlock(plan, true)?.code, "plan_predates_instruction_contract");
+  assertEquals(planInstructionProblem(plan)?.code, "plan_predates_instruction_contract");
   const scope = { instructions_version: "lisa-instructions-2", max_searches: 0 };
-  assertEquals(instructionBlock({ ...plan, target: { scope } }, true), null);
+  assertEquals(planInstructionProblem({ ...plan, target: { scope } }), null);
   assertEquals(planInstructionLines({ target: { scope } }), ["Your limits: 0 searches per scan"]);
-  assertEquals(instructionBlock({ ...plan, target: { scope: { ...scope, excluded_categories: ["expansion"] } } }, true)?.code, "excluded_category_watched");
+  assertEquals(planInstructionProblem({ ...plan, target: { scope: { ...scope, excluded_categories: ["expansion"] } } })?.code, "excluded_category_watched");
 });
 
 Deno.test("mission estimate names unpriced steps without inventing a zero cost", () => {

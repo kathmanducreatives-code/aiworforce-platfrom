@@ -54,7 +54,7 @@ export default function PlanDetailPanel({ plan: p, status, agentName, busy, onDe
             <span>· {frequencyText(p.frequency)}</span>
           </p>
           <h2 className="mt-2">{p.title}</h2>
-          <p className="mt-1 text-[12.5px] text-[var(--ag-fg-3)]">Drafted {fmtDate(p.created_at)} by {agentName}</p>
+          <p className="mt-1 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Drafted {fmtDate(p.created_at)} by {agentName}</p>
         </div>
       </header>
 
@@ -113,7 +113,7 @@ export default function PlanDetailPanel({ plan: p, status, agentName, busy, onDe
           </dl>
           {schedule && <p className="mt-3" data-testid="plan-schedule">{schedule}</p>}
           {execution && <p className="mt-2">{execution}</p>}
-          <p className="mt-2 text-[12.5px] text-[var(--ag-fg-3)]">{providerLine(status)}</p>
+          <p className="mt-2 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">{providerLine(status)}</p>
           {p.status === 'approved' && !recurring && !problem && (
             <p className="mt-2">Approved for a one-time scan. Use Run once — recurring monitoring is not needed.</p>
           )}
