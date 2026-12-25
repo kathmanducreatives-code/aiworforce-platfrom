@@ -61,7 +61,7 @@ export async function recordDecisionAction(db: ServiceDb, a: RecordDecisionArgs)
     feedback = fb.outcome === "ok" ? { outcome: "ok", replayed: fb.replayed } : { outcome: fb.outcome === "error" ? "unavailable" : fb.outcome, reason: fb.reason ?? "" };
   }
   // The features recorded are returned so the UI can say what was learned from ("Logistics · Ohio").
-  return { status, body: { ...out, features: subject.features, ...(feedback ? { feedback } : {}), ...(note ? { suggestions: suggestionsFor(note, a.outcome, reasons) } : {}) } };
+  return { status, body: { ...out, features: subject.features, ...(subject.identity ? { identity: subject.identity } : {}), ...(feedback ? { feedback } : {}), ...(note ? { suggestions: suggestionsFor(note, a.outcome, reasons) } : {}) } };
 }
 
 export interface DecisionFeedbackArgs {

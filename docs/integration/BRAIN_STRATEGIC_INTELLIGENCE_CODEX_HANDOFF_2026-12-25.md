@@ -360,6 +360,8 @@ Run the §5 procedure for every deployed function: byte-identical bundle, 401 un
 - Cron job listed (§7).
 
 ### H4: LISA fixture runs (no spend)
+
+**Corrected 2026-12-25:** TEST is recorded as having `LISA_FIRECRAWL_API_KEY` set and LISA in provider mode. Confirm fixture mode before any scan, or it will call Firecrawl.
 - With `LISA_FIXTURE_MODE` for the test workspace, one market scan stores signals whose `relevance->goal_shadow` holds `gshadow1` rows with no goal text.
 - Query counts equal the 2026-12-24 baseline for the same watch.
 
@@ -385,7 +387,7 @@ H6 and later steps are the live validations in §11.
 | L2 | **W9 LYRA** | `run-agent` is not hosted on TEST | Only if run-agent is deployed (separate decision) |
 | L3 | **W6 on real data:** how many ties exist and whether the concept wording reads well | Synthetic ties only | Review ≥ 1 week of `orion_goal_order` records (H5), then **V2:** 2 ORION turns with the switch on |
 | L4 | **W3/W4 shadow review:** where words over-claim or miss on real records | Needs real ORION turns and LISA signals | Read accumulated records; no extra spend beyond normal use |
-| L5 | **W5 search yield:** whether goal-place queries return more in-goal signals at the same count | Recorded fixtures answer per query; `FIRECRAWL_API_KEY` is absent on TEST; W5 applies only to watches without stored research after the merge | **V3:** 1 legacy market watch (expansion + hiring, at most 5 queries), one pass off and one on, same day |
+| L5 | **W5 search yield:** whether goal-place queries return more in-goal signals at the same count | Recorded fixtures answer per query; LISA reads `LISA_FIRECRAWL_API_KEY`, recorded as set on TEST; W5 applies only to watches without stored research after the merge | **V3:** 1 legacy market watch (expansion + hiring, at most 5 queries), one pass off and one on, same day |
 | L6 | **F1 with real people:** reason usage, question clarity, review flags | Needs weeks of real decisions | No spend: normal use after §6 |
 | L7 | Model-assisted note parsing / LISA reason chips | Not built (spend approval / LISA UI owner) | Out of scope |
 
@@ -412,7 +414,7 @@ Prices are the repo's own:
 
 **Prerequisites** [approval each]:
 - Model headroom (see the H5 blocker).
-- `FIRECRAWL_API_KEY` on TEST for V3. This is a secret change.
+- **Corrected 2026-12-25:** V3 needs no new key. LISA reads `LISA_FIRECRAWL_API_KEY`, recorded as set on TEST, so a live scan there can spend.
 - Turning each switch on for the duration of its check, then back off.
 
 ---

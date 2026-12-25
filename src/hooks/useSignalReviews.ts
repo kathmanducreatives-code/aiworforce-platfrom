@@ -43,7 +43,11 @@ export function useSignalReviews(workspaceId: string | null) {
       // W7: the verdict also teaches the Brain (as an event; any pattern is only PROPOSED, for a
       // person to approve). Best-effort and not awaited; the server reads the signal's features.
       const verdict = signalReviewDecision(prev?.status, status);
-      if (verdict) void recordDecisionEvent(workspaceId, { subjectKind: "signal", subjectRef: signalId, outcome: verdict, surface: "lisa_signal" });
+      // "Mark reviewed" is neutral and records nothing; Save / Ignore are the verdicts.
+      // A refusal is logged with its reason (never silent), so a hosted check can see why
+      // the Learning count did not move (unavailable = held migrations not applied).
+      if (verdict) void recordDecisionEvent(workspaceId, { subjectKind: "signal", subjectRef: signalId, outcome: verdict, surface: "lisa_signal" })
+        .then((r) => { if (!r.recorded && "reason" in r) console.warn(`[company-brain] signal decision not recorded: ${r.reason}`); });
     } catch (e) {
       // rollback
       setReviewsBySignal((m) => {

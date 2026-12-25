@@ -50,11 +50,17 @@ export async function fetchSignalReviews(
   return ((data ?? []) as unknown as ReviewDbRow[]).map(asFeedKeyed);
 }
 
-/** Resolve the current authenticated user's id (for user_id pinning). */
+/**
+ * The signed-in user's id (for user_id pinning), from the local session. Not getUser(): that is a
+ * network round-trip held inside the auth lock on every review click, which queued behind token
+ * refreshes and produced "lock was not released within 5000ms" warnings. Safe: RLS on
+ * signal_reviews requires user_id = auth.uid() on insert, update and delete, so a wrong id is refused.
+ */
 async function currentUserId(): Promise<string> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data?.user?.id) throw new Error("Not authenticated");
-  return data.user.id;
+  const { data, error } = await supabase.auth.getSession();
+  const id = data?.session?.user?.id;
+  if (error || !id) throw new Error("Not authenticated");
+  return id;
 }
 
 /**
