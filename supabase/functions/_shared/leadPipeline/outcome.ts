@@ -65,6 +65,8 @@ function decideOutcome(i: {
   likely?: number;
   runStatus: "completed" | "partial" | "blocked" | "failed" | "cancelled";
   reason?: string | null;
+  /** What the by-name lookup said about the company asked for, when it proved none (the run's step reason). */
+  lookupNote?: string | null;
   /** The REQUIRED requirements companies still lack evidence for (labels), for the next step. */
   openRequirements?: string[];
   spend?: { apifyUsd: number; leadoceanRecords: number; basis: "estimate" | "provider_reported" };
@@ -80,7 +82,7 @@ function decideOutcome(i: {
   const what = (n: number) => likely
     ? `${plural(n, "company", "companies")} matched (${i.qualified} verified, ${likely} likely B2B — not verified)`
     : `${plural(n, "company", "companies")} qualified`;
-  if (i.runStatus === "blocked") return { ...base, status: "blocked", shortfall: null, summary: `Nothing was run: ${i.reason ?? "the plan was blocked"}.`, nextStep: "Answer the questions on the plan, then plan again." };
+  if (i.runStatus === "blocked") return { ...base, status: "blocked", shortfall: null, summary: `Nothing was run: ${i.reason ?? "the plan was blocked"}.`, nextStep: "Resolve the reason above, then plan again." };
   if (i.runStatus === "cancelled") return { ...base, status: "cancelled", shortfall: i.requested !== null ? Math.max(0, i.requested - counted) : null, summary: `Cancelled: ${what(counted)} before the stop.`, nextStep: null };
   if (i.runStatus === "failed") return { ...base, status: "failed", shortfall: i.requested !== null ? Math.max(0, i.requested - counted) : null, summary: `The run stopped on an error${i.reason ? `: ${i.reason}` : ""}.`, nextStep: "Nothing is retried automatically. Review the error, then plan a new run." };
   const shortfall = i.requested !== null && counted < i.requested ? i.requested - counted : null;
@@ -96,6 +98,10 @@ function decideOutcome(i: {
     return { ...base, status: "needs_verification", shortfall,
       summary: `No company is qualified yet: ${plural(i.pending, "candidate")} need verification${openText}.`,
       nextStep: "Verify the open requirement for these candidates, or change the request." };
+  }
+  if (!i.rejected && i.lookupNote) {
+    return { ...base, status: "no_results", shortfall, summary: `The company could not be confirmed: ${i.lookupNote}.`,
+      nextStep: "Check the company's website or LinkedIn page, then plan again." };
   }
   return { ...base, status: "no_results", shortfall,
     summary: i.rejected ? `No company qualified: ${plural(i.rejected, "candidate")} ${i.rejected === 1 ? "was" : "were"} ruled out by your requirements.` : "No company matched the search.",

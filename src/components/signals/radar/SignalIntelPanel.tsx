@@ -18,11 +18,13 @@ interface Props {
   signal: FeedSignal;
   reviewStatus?: string | null;
   onReview?: (status: CardReview) => void | Promise<void>;
+  /** Closes this panel (it covers the Workbench). */
+  onClose?: () => void;
 }
 
 const REVIEW_WORD: Record<string, string> = { reviewed: 'Reviewed', saved: 'Saved', ignored: 'Ignored', new: 'Not reviewed' };
 
-export default function SignalIntelPanel({ signal, reviewStatus, onReview }: Props) {
+export default function SignalIntelPanel({ signal, reviewStatus, onReview, onClose }: Props) {
   const v = signalView(signal);
   const [busy, setBusy] = useState<CardReview | null>(null);
   const act = async (s: CardReview) => { if (!onReview) return; setBusy(s); try { await onReview(s); } finally { setBusy(null); } };
@@ -129,7 +131,7 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview }: Pro
             </button>
             {qualifying && (
               <div className="mt-3" data-testid="atlas-handoff-panel">
-                <StrategyDiscoveryPanel messageId={handoff.messageId} query={handoff.query} requestedCount={1} signalId={handoff.signalId} />
+                <StrategyDiscoveryPanel messageId={handoff.messageId} query={handoff.query} requestedCount={1} signalId={handoff.signalId} onWorkbenchOpened={onClose} />
               </div>
             )}
           </section>
