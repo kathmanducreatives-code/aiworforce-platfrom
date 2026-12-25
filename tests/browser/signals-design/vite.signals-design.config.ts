@@ -8,6 +8,8 @@ const root = path.resolve(__dirname, '../../..');
 const stub = (f: string) => path.resolve(__dirname, 'stubs', f);
 export default defineConfig({
   root, plugins: [react()],
+  // ATLAS's plan is offered as in the app; its answers come from dossierFixtures.ts, never from a server.
+  define: { 'import.meta.env.VITE_STRATEGY_DISCOVERY': JSON.stringify('true') },
   server: { host: '127.0.0.1', port: Number(process.env.SIGNALS_DESIGN_PORT ?? 5196), strictPort: true },
   resolve: {
     alias: [

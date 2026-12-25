@@ -57,7 +57,9 @@ Deno.test("UI · a feed of fixtures only says 'Test fixture — no verified real
 
 Deno.test("UI · qualification gaps are stated (size unknown) and kept separate from relevance and confidence", () => {
   assertEquals(qualificationGaps(row("q")), ["employee count unknown", "industry not confirmed", "company website not confirmed"]);
-  const card = Deno.readTextFileSync(new URL("../../src/components/signals/radar/SignalIntelPanel.tsx", import.meta.url));
+  // The signal dossier (2026-12-25) is composed from these files; the page mounts SignalIntelPanel.
+  const card = ["radar/SignalIntelPanel", "dossier/IntelligenceMetricStrip", "dossier/IntelligenceBrief", "dossier/CompanyFitChecklist"]
+    .map((f) => Deno.readTextFileSync(new URL(`../../src/components/signals/${f}.tsx`, import.meta.url))).join("\n");
   assertStringIncludes(card, "Confidence the event is real");
   // V2.2: the event's relevance is labelled MARKET relevance; prospect fit is a separate chip.
   assertStringIncludes(card, "Market relevance");

@@ -5,6 +5,7 @@ import { normalizeSignalEventRow } from '@/lib/signalEventProjection';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import type { MonitoringPlanRow } from '@/hooks/useMonitoringPlans';
 import type { ProviderStatus } from '@/lib/lisaRealView';
+import { DOSSIER_REVIEWS, DOSSIER_SIGNALS } from './dossierFixtures';
 
 export interface ScanRun { run_key: string; subject_key: string; trigger: string; status: string; counts: Record<string, unknown>; credits: number; error: string | null; started_at: string; finished_at: string | null }
 export interface Scene {
@@ -179,6 +180,8 @@ const STATUS: ProviderStatus = { mode: 'provider', emergency_stop: false, schedu
 const ALL = [KESTREL, BRIGHTLINE, CASCADE, HALDEN, ORCHARD, MERIDIAN, VANTA, NORTHPEAK];
 const SCENES: Record<string, Scene> = {
   many: { id: 'many', signals: ALL, reviews: { 'sig-halden': 'reviewed', 'sig-meridian': 'saved' }, plans: PLANS, plansAvailable: true, runs: RUNS, status: STATUS },
+  // The intelligence dossier's test signals (dossierFixtures.ts).
+  dossier: { id: 'dossier', signals: DOSSIER_SIGNALS, reviews: DOSSIER_REVIEWS, plans: PLANS, plansAvailable: true, runs: RUNS, status: STATUS },
   two: { id: 'two', signals: [KESTREL, ORCHARD], reviews: {}, plans: PLANS.slice(5, 7), plansAvailable: true, runs: RUNS.slice(0, 2), status: STATUS },
   empty: { id: 'empty', signals: [], reviews: {}, plans: [], plansAvailable: true, runs: [], status: { ...STATUS, schedule_enabled: false } },
   unavailable: { id: 'unavailable', signals: [], reviews: {}, plans: [], plansAvailable: false, runs: [], status: null },

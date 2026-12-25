@@ -1,6 +1,7 @@
 // SIGNALS DESIGN HARNESS ONLY — an offline stand-in for the Supabase client. No network, no writes.
 // Reads of lisa_scan_runs and lisa-monitor `status` answer from the scene; everything else is empty.
 import { SCENE } from '../scenes';
+import { DOSSIER_LEADS, dossierLeadPipeline } from '../dossierFixtures';
 type Res = { data: unknown; error: unknown; count?: number };
 const empty: Res = { data: [], error: null, count: 0 };
 function builder(result: Res = empty): unknown {
@@ -16,14 +17,20 @@ function builder(result: Res = empty): unknown {
 }
 const session = { user: { id: '00000000-0000-4000-8000-0000000000aa', email: 'preview@agentory.example' }, access_token: 'preview' };
 const channel = { on() { return channel; }, subscribe() { return channel; }, unsubscribe() { return Promise.resolve('ok'); } };
+/** lead_candidates, by the signal it names. `?atlas=error` shows the state where the record cannot be read. */
+const leads = (rows: unknown[] = DOSSIER_LEADS): unknown => new Proxy({}, { get: (_t, prop) => {
+  if (prop === 'then') return (res: (v: Res) => unknown) => Promise.resolve(new URLSearchParams(window.location.search).get('atlas') === 'error' ? { data: null, error: { message: 'preview: unavailable' } } : { data: rows, error: null }).then(res);
+  if (prop === 'eq') return (k: string, v: string) => leads(k === 'signal_id' ? rows.filter((r) => (r as { signal_id: string }).signal_id === v) : rows);
+  return () => leads(rows);
+} });
 export const supabase = {
-  from: (t: string) => builder(t === 'lisa_scan_runs' ? { data: SCENE.runs, error: null } : empty),
+  from: (t: string) => t === 'lead_candidates' ? leads() : builder(t === 'lisa_scan_runs' ? { data: SCENE.runs, error: null } : empty),
   rpc: () => Promise.resolve({ data: null, error: { message: 'design preview: offline — nothing changed' } }),
   channel: () => channel,
   removeChannel: () => Promise.resolve('ok'),
   functions: {
     invoke: (name: string, opts?: { body?: { action?: string } }) =>
-      name === 'lisa-monitor' && opts?.body?.action === 'status' && SCENE.status
+      name === 'lead-pipeline' ? dossierLeadPipeline((opts?.body ?? {}) as Record<string, unknown>) : name === 'lisa-monitor' && opts?.body?.action === 'status' && SCENE.status
         ? Promise.resolve({ data: { ok: true, ...SCENE.status }, error: null })
         : Promise.resolve({ data: { ok: false, error: 'design_preview_offline' }, error: null }),
   },

@@ -12,28 +12,16 @@ import { useState } from 'react';
 import { AlertTriangle, ExternalLink, Layers, Loader2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useWorkspace } from '@/contexts/WorkspaceContext';
-import { invokeFunction } from '@/lib/agentoryApi';
-import { supabase } from '@/integrations/supabase/client';
 import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { PROVIDER_LABEL, usd } from '@/lib/providerRunSummary';
 import {
-  ATTRIBUTE_LABEL, BUSINESS_MODEL_LABEL, PROVENANCE_QUESTION, runStateOf, type BudgetInput, type RunState, OUTCOME_LABEL, STRATEGY_CHOICES, TIER_LABEL, VERDICT_LABEL, comparisonRow, overlapView, planStrategy, routeLine, runStrategy, spendLine,
+  ATTRIBUTE_LABEL, BUSINESS_MODEL_LABEL, PROVENANCE_QUESTION, OUTCOME_LABEL, STRATEGY_CHOICES, TIER_LABEL, VERDICT_LABEL, overlapView, routeLine, spendLine,
   strategyDiscoveryUiEnabled, strategyLabel, worstCaseLine,
-  type CompanyRow, type ComparisonRow, type DiscoveryMode, type FlexibleMatchView, type MatchTier, type Invoke, type OutcomeView, type StrategyChoice, type StrategyPlanView, type StrategyRunView,
+  type CompanyRow, type FlexibleMatchView, type MatchTier, type OutcomeView, type StrategyPlanView, type StrategyRunView,
 } from '@/lib/strategyDiscovery';
-import { serverInvoke, simulatedInvoke, strategyDiscoveryMockMode, type Simulation } from '@/lib/strategyDiscoveryMock';
-import simulation from '@/lib/__fixtures__/strategyDiscoverySimulation.json';
-import { localSimulation } from './devSimulation';
+import { MOCK, useStrategyDiscovery } from './useStrategyDiscovery';
 import { ProviderRunSummaryCard } from './ProviderRunSummaryCard';
 
-// Development-only simulation (strategyDiscoveryMock.ts): never active in a production build.
-const MOCK = strategyDiscoveryMockMode();
-// A scenario from `npm run dev:atlas -- <scenario> --preview` replaces the committed simulation.
-// `import.meta.env.DEV` is a build-time constant: in a production build both simulations are dead
-// code and Vite drops them (no simulator URL, header or fixture reaches the bundle).
-const invoke: Invoke = !import.meta.env.DEV || MOCK === 'off' ? invokeFunction as unknown as Invoke : MOCK === 'server' ? serverInvoke(undefined, async () => (await supabase.auth.getSession()).data.session?.access_token ?? null)
-  : simulatedInvoke(MOCK, (localSimulation ?? simulation) as unknown as Simulation);
 const nameOf = (p: string) => PROVIDER_LABEL[p] ?? p;
 const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-muted-foreground' } as const;
 
@@ -43,64 +31,11 @@ export function StrategyDiscoveryPanel({ messageId, query, requestedCount, conve
 }
 
 function Panel({ messageId, query, requestedCount, conversationId, signalId }: { messageId: string; query: string; requestedCount: number | null; conversationId: string | null; signalId: string | null }) {
-  const openWorkbench = useOptionalChatWorkspace()?.openWorkbench ?? null;
-  const { workspaceId: realWorkspace } = useWorkspace();
-  // The development simulation needs no workspace: nothing reaches a server.
-  const workspaceId = realWorkspace ?? (MOCK !== 'off' ? 'simulated-workspace' : null);
   const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<StrategyChoice>('auto');
-  const [plan, setPlan] = useState<StrategyPlanView | null>(null);
-  const [approved, setApproved] = useState(false);
-  const [state, setState] = useState<'idle' | 'planning' | 'running'>('idle');
-  const [error, setError] = useState<string | null>(null);
-  const [run, setRun] = useState<StrategyRunView | null>(null);
-  // Runs made from this card in this session, for a side-by-side comparison.
-  const [history, setHistory] = useState<ComparisonRow[]>([]);
-  // The user's explicit decision to run with REQUIRED requirements no tool can check (hash-bound on the server).
-  const [reviewOnly, setReviewOnly] = useState(false);
-  // The user's permission to count LIKELY B2B matches (labelled, never verified; hash-bound on the server).
-  const [acceptLikely, setAcceptLikely] = useState(false);
-  // Strict (default, unchanged) or Flexible Discovery: a different plan, approved separately.
-  const [mode, setMode] = useState<DiscoveryMode>('strict');
-  // G3: the user's spending limits; bound into the plan hash, so changing them re-plans (and re-approves).
-  const [budget, setBudget] = useState<BudgetInput>({});
-  const [draft, setDraft] = useState<{ totalUsd: string; apifyUsd: string; leadoceanRecords: string }>({ totalUsd: '', apifyUsd: '', leadoceanRecords: '' });
-  // What happened to the last approved run, by the server's own stage/code (never guessed from HTTP).
-  const [runStatus, setRunStatus] = useState<{ state: RunState; label: string } | null>(null);
-  // An approval the server refused (stale, expired, plan changed…): it cannot be sent again.
-  const [staleApproval, setStaleApproval] = useState(false);
-
-  const request = (c: StrategyChoice, ro = reviewOnly, al = acceptLikely, m = mode, b = budget) => ({ workspaceId: workspaceId ?? '', messageId, query, choice: c, requestedCount, reviewOnly: ro, acceptLikely: al, mode: m, budget: b, signalId });
-
-  const makePlan = async (c: StrategyChoice, ro = false, al = acceptLikely, m = mode, b = budget) => {
-    if (!workspaceId) return;
-    setChoice(c); setReviewOnly(ro); setAcceptLikely(al); setMode(m); setBudget(b); setState('planning'); setError(null); setApproved(false); setRun(null); setPlan(null);
-    setRunStatus(null); setStaleApproval(false);
-    const r = await planStrategy(invoke, request(c, ro, al, m, b));
-    setState('idle');
-    if (r.ok) setPlan(r.value); else setError(r.error);
-  };
-
-  const applyLimits = () => {
-    const n = (x: string) => (x.trim() === '' ? null : Number(x));
-    const b: BudgetInput = { totalUsd: n(draft.totalUsd), apifyUsd: n(draft.apifyUsd), leadoceanRecords: n(draft.leadoceanRecords) };
-    if ([b.totalUsd, b.apifyUsd, b.leadoceanRecords].some((x) => x !== null && x !== undefined && (!Number.isFinite(x) || x < 0))) { setError('Limits must be numbers of 0 or more.'); return; }
-    void makePlan(choice, reviewOnly, acceptLikely, mode, b);
-  };
-
-  const start = async () => {
-    if (!workspaceId || !plan) return;
-    setState('running'); setError(null); setRunStatus(null);
-    const r = await runStrategy(invoke, request(choice), plan);
-    setState('idle');
-    const st = runStateOf(r);
-    setRunStatus({ state: st.state, label: st.label });
-    if (st.needsReapproval) { setApproved(false); setStaleApproval(true); }
-    if (!r.ok) { setError(r.error); return; }
-    setRun(r.value);
-    const row = comparisonRow(r.value);
-    if (row) setHistory((h) => [...h.filter((x) => x.strategy !== row.strategy), row]);
-  };
+  const {
+    choice, plan, approved, setApproved, state, error, run, history, reviewOnly, acceptLikely, mode, draft, setDraft,
+    runStatus, staleApproval, makePlan, applyLimits, start, flexibleUnsupported, canRun,
+  } = useStrategyDiscovery({ messageId, query, requestedCount, signalId });
 
   if (!open) {
     return (
@@ -115,12 +50,6 @@ function Panel({ messageId, query, requestedCount, conversationId, signalId }: {
       </button>
     );
   }
-
-  // Flexible asked for, but the backend planned strictly (it predates Flexible Discovery): say so
-  // and never let that plan be approved as if it were Flexible.
-  const flexibleUnsupported = mode === 'flexible' && !!plan && plan.discoveryMode !== 'flexible';
-  const canRun = plan?.status === 'ready' && approved && state === 'idle' && !run && !flexibleUnsupported && !staleApproval;
-  const overlap = overlapView(run?.summary ?? null);
 
   return (
     <div className="mt-3 pt-3 border-t border-white/[0.06]" data-testid="strategy-discovery">
@@ -194,20 +123,7 @@ function Panel({ messageId, query, requestedCount, conversationId, signalId }: {
           )}
           {plan.provenance && <ProvenanceCard provenance={plan.provenance} />}
           {plan.budget && <AllocationLine budget={plan.budget} />}
-          {plan.flexible && (
-            <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 space-y-1" data-testid="strategy-relaxed">
-              <div className="text-foreground font-medium">Flexible Discovery relaxes {plan.flexible.relaxed.length === 1 ? 'one requirement' : `${plan.flexible.relaxed.length} requirements`}</div>
-              {plan.flexible.relaxed.length === 0 && <p className="text-[var(--ag-fg-2)]">Nothing in this request is relaxed; it runs as Strict would.</p>}
-              {plan.flexible.relaxed.map((r) => (
-                <p key={r.label} className="text-[var(--ag-fg-2)]" data-testid="strategy-relaxed-item"><span className="text-foreground">{r.label}</span>: required → preference. {r.why.charAt(0).toUpperCase() + r.why.slice(1)}.</p>
-              ))}
-              {plan.flexible.industries.related.length > 0 && (
-                <p className="text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-related-industries">Related industries GPT suggested for ranking (not proof): {plan.flexible.industries.related.join(', ')}</p>
-              )}
-              {plan.flexible.industries.note && <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">{plan.flexible.industries.note}</p>}
-              <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Only Strong and Close matches count toward the number you asked for. Every other requirement still applies.</p>
-            </div>
-          )}
+          {plan.flexible && <FlexibleRelaxations flexible={plan.flexible} />}
           {flexibleUnsupported && (
             <div className="rounded-lg border border-amber-300/30 bg-amber-300/[0.06] px-3 py-2 text-amber-100/90" data-testid="strategy-flexible-unsupported">
               This server doesn't support Flexible Discovery yet, so the plan below is a Strict plan. It can't be approved in Flexible mode. Switch to Strict to run it as Strict.
@@ -261,56 +177,7 @@ function Panel({ messageId, query, requestedCount, conversationId, signalId }: {
         </div>
       )}
 
-      {run && (
-        <div className="mt-2.5 text-[12px] text-[var(--ag-fg-2)]" data-testid="strategy-run-result">
-          <div className="flex items-center gap-1.5 text-foreground">
-            <span className="font-medium">{strategyLabel(run.strategy)}</span>
-            <span className="text-[var(--ag-fg-3)]">· {run.status}{run.written !== null ? ` · ${run.written} written to Leads` : ''}</span>
-            {run.workbenchPlanId && openWorkbench && MOCK === 'off' && (
-              <button type="button" data-testid="strategy-open-workbench"
-                className="ml-auto rounded border border-white/10 px-2 py-0.5 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-body)] hover:bg-white/[0.06]"
-                onClick={() => openWorkbench({ planId: run.workbenchPlanId!, conversationId })}>
-                Open in Workbench
-              </button>
-            )}
-          </div>
-          {run.outcome && <OutcomeBanner outcome={run.outcome} />}
-          {run.reason && <div className="mt-1 text-[length:var(--ag-type-decision)] text-amber-300/90">{run.reason}</div>}
-          {/* Flexible Discovery counts by match tier; the provider card's "qualified" is the strict count, so it is not shown there. */}
-          {run.matches.length > 0 ? null : run.summary ? <ProviderRunSummaryCard response={run.response} /> : (
-            <div className="mt-1 text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-run-no-summary">This run returned no provider summary; no totals are shown.</div>
-          )}
-          {overlap && overlap.perProvider.length > 1 && (
-            <div className="mt-1.5 text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-run-overlap">
-              {overlap.perProvider.map((p) => `${nameOf(p.provider)} ${p.discovered} (${p.onlyHere} only there)`).join(' · ')} · {overlap.combinedUnique} unique combined · {overlap.overlap} found by both
-            </div>
-          )}
-          {run.matches.length > 0 && <FlexibleMatches matches={run.matches} originalRequest={run.originalRequest} />}
-          {run.matches.length === 0 && (['qualified', 'pending'] as const).map((group) => {
-            const rows = run.companies.filter((c) => c.verdict === group);
-            if (!rows.length) return null;
-            return (
-              <section key={group} className="mt-2" aria-label={group === 'qualified' ? 'Qualified companies' : 'Companies needing verification'} data-testid={`strategy-group-${group}`}>
-                <h4 className="text-[length:var(--ag-type-decision)] uppercase tracking-wide text-[var(--ag-fg-3)]">{group === 'qualified' ? `Qualified (${rows.length})` : `Needs verification (${rows.length})`}</h4>
-                <ul className="mt-1 space-y-1.5">{rows.map((c) => <CompanyCard key={c.key} c={c} />)}</ul>
-              </section>
-            );
-          })}
-          {(run.excludedCount > 0 || run.companies.some((c) => c.verdict === 'rejected')) && (
-            <div className="mt-2 text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-group-rejected">
-              Rejected: {run.excludedCount + run.companies.filter((c) => c.verdict === 'rejected').length} {run.excludedCount === 1 ? 'company was' : 'companies were'} ruled out by your requirements (not written to Leads).
-              {run.rejected.length > 0 && (
-                <ul className="mt-1 space-y-0.5" data-testid="strategy-rejected-list">
-                  {run.rejected.map((r) => (
-                    <li key={`${r.name}:${r.domain ?? ''}`}><span className="text-foreground/80">{r.name}</span>{r.domain ? ` (${r.domain})` : ''}{r.reasons.length ? ` — ${r.reasons.join('; ')}` : ''}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-          {run.companies.length === 0 && run.excludedCount === 0 && <div className="mt-1 text-[length:var(--ag-type-decision)] text-muted-foreground">No companies were returned.</div>}
-        </div>
-      )}
+      {run && <RunResult run={run} conversationId={conversationId} />}
 
       {history.length > 1 && (
         <table className="mt-3 w-full text-left text-[length:var(--ag-type-decision)] text-[var(--ag-fg-2)]" data-testid="strategy-comparison">
@@ -331,10 +198,84 @@ function Panel({ messageId, query, requestedCount, conversationId, signalId }: {
   );
 }
 
+/** What one approved run returned: outcome, spend, companies by verdict, rejections. */
+export function RunResult({ run, conversationId = null }: { run: StrategyRunView; conversationId?: string | null }) {
+  const openWorkbench = useOptionalChatWorkspace()?.openWorkbench ?? null;
+  const overlap = overlapView(run.summary ?? null);
+  return (
+    <div className="mt-2.5 text-[12px] text-[var(--ag-fg-2)]" data-testid="strategy-run-result">
+      <div className="flex items-center gap-1.5 text-foreground">
+        <span className="font-medium">{strategyLabel(run.strategy)}</span>
+        <span className="text-[var(--ag-fg-3)]">· {run.status}{run.written !== null ? ` · ${run.written} written to Leads` : ''}</span>
+        {run.workbenchPlanId && openWorkbench && MOCK === 'off' && (
+          <button type="button" data-testid="strategy-open-workbench"
+            className="ml-auto rounded border border-white/10 px-2 py-0.5 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-body)] hover:bg-white/[0.06]"
+            onClick={() => openWorkbench({ planId: run.workbenchPlanId!, conversationId })}>
+            Open in Workbench
+          </button>
+        )}
+      </div>
+      {run.outcome && <OutcomeBanner outcome={run.outcome} />}
+      {run.reason && <div className="mt-1 text-[length:var(--ag-type-decision)] text-amber-300/90">{run.reason}</div>}
+      {/* Flexible Discovery counts by match tier; the provider card's "qualified" is the strict count, so it is not shown there. */}
+      {run.matches.length > 0 ? null : run.summary ? <ProviderRunSummaryCard response={run.response} /> : (
+        <div className="mt-1 text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-run-no-summary">This run returned no provider summary; no totals are shown.</div>
+      )}
+      {overlap && overlap.perProvider.length > 1 && (
+        <div className="mt-1.5 text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-run-overlap">
+          {overlap.perProvider.map((p) => `${nameOf(p.provider)} ${p.discovered} (${p.onlyHere} only there)`).join(' · ')} · {overlap.combinedUnique} unique combined · {overlap.overlap} found by both
+        </div>
+      )}
+      {run.matches.length > 0 && <FlexibleMatches matches={run.matches} originalRequest={run.originalRequest} />}
+      {run.matches.length === 0 && (['qualified', 'pending'] as const).map((group) => {
+        const rows = run.companies.filter((c) => c.verdict === group);
+        if (!rows.length) return null;
+        return (
+          <section key={group} className="mt-2" aria-label={group === 'qualified' ? 'Qualified companies' : 'Companies needing verification'} data-testid={`strategy-group-${group}`}>
+            <h4 className="text-[length:var(--ag-type-decision)] uppercase tracking-wide text-[var(--ag-fg-3)]">{group === 'qualified' ? `Qualified (${rows.length})` : `Needs verification (${rows.length})`}</h4>
+            <ul className="mt-1 space-y-1.5">{rows.map((c) => <CompanyCard key={c.key} c={c} />)}</ul>
+          </section>
+        );
+      })}
+      {(run.excludedCount > 0 || run.companies.some((c) => c.verdict === 'rejected')) && (
+        <div className="mt-2 text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-group-rejected">
+          Rejected: {run.excludedCount + run.companies.filter((c) => c.verdict === 'rejected').length} {run.excludedCount === 1 ? 'company was' : 'companies were'} ruled out by your requirements (not written to Leads).
+          {run.rejected.length > 0 && (
+            <ul className="mt-1 space-y-0.5" data-testid="strategy-rejected-list">
+              {run.rejected.map((r) => (
+                <li key={`${r.name}:${r.domain ?? ''}`}><span className="text-foreground/80">{r.name}</span>{r.domain ? ` (${r.domain})` : ''}{r.reasons.length ? ` — ${r.reasons.join('; ')}` : ''}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {run.companies.length === 0 && run.excludedCount === 0 && <div className="mt-1 text-[length:var(--ag-type-decision)] text-muted-foreground">No companies were returned.</div>}
+    </div>
+  );
+}
+
+/** What Flexible Discovery turns from a requirement into a preference. */
+export function FlexibleRelaxations({ flexible }: { flexible: NonNullable<StrategyPlanView['flexible']> }) {
+  return (
+    <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 space-y-1" data-testid="strategy-relaxed">
+      <div className="text-foreground font-medium">Flexible Discovery relaxes {flexible.relaxed.length === 1 ? 'one requirement' : `${flexible.relaxed.length} requirements`}</div>
+      {flexible.relaxed.length === 0 && <p className="text-[var(--ag-fg-2)]">Nothing in this request is relaxed; it runs as Strict would.</p>}
+      {flexible.relaxed.map((r) => (
+        <p key={r.label} className="text-[var(--ag-fg-2)]" data-testid="strategy-relaxed-item"><span className="text-foreground">{r.label}</span>: required → preference. {r.why.charAt(0).toUpperCase() + r.why.slice(1)}.</p>
+      ))}
+      {flexible.industries.related.length > 0 && (
+        <p className="text-[length:var(--ag-type-decision)] text-muted-foreground" data-testid="strategy-related-industries">Related industries GPT suggested for ranking (not proof): {flexible.industries.related.join(', ')}</p>
+      )}
+      {flexible.industries.note && <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">{flexible.industries.note}</p>}
+      <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Only Strong and Close matches count toward the number you asked for. Every other requirement still applies.</p>
+    </div>
+  );
+}
+
 const ROUTE_TONE = { checked: 'text-[var(--ag-fg-2)]', ranked_only: 'text-[var(--ag-fg-3)]', not_checkable: 'text-amber-200/80', screened: 'text-[var(--ag-fg-2)]' } as const;
 
 /** What Agentory will check, requirement by requirement, before anything is bought. */
-function RequirementList({ plan }: { plan: StrategyPlanView }) {
+export function RequirementList({ plan }: { plan: StrategyPlanView }) {
   if (!plan.requirements.length && !plan.interpretation.assumptions.length) return null;
   return (
     <div className="rounded-lg border border-white/[0.06] px-3 py-2" data-testid="strategy-requirements">
@@ -366,7 +307,7 @@ const OUTCOME_TONE: Record<OutcomeView['status'], string> = {
 };
 
 /** The mission's outcome: only qualified companies count toward the number requested. */
-function OutcomeBanner({ outcome }: { outcome: OutcomeView }) {
+export function OutcomeBanner({ outcome }: { outcome: OutcomeView }) {
   return (
     <div className={`mt-2 rounded-lg border px-3 py-2 ${OUTCOME_TONE[outcome.status]}`} data-testid="strategy-outcome" data-status={outcome.status}>
       <div className="font-medium">{OUTCOME_LABEL[outcome.status]}</div>
@@ -379,7 +320,7 @@ function OutcomeBanner({ outcome }: { outcome: OutcomeView }) {
 
 const BM_TONE = { verified_b2b: 'text-emerald-300/90', likely_b2b: 'text-amber-200/80', mixed: 'text-amber-200/80', unknown: 'text-muted-foreground', not_b2b: 'text-muted-foreground' } as const;
 
-function CompanyCard({ c }: { c: CompanyRow }) {
+export function CompanyCard({ c }: { c: CompanyRow }) {
   return (
     <li className="rounded-md border border-white/[0.05] px-2.5 py-1.5" data-testid="strategy-company">
       <div className="flex items-center gap-1.5">
@@ -434,7 +375,7 @@ const TIER_TONE: Record<MatchTier, string> = {
 const STATUS_TONE = { verified: 'text-emerald-300/90', inferred: 'text-amber-200/80', unknown: 'text-[var(--ag-fg-3)]' } as const;
 
 /** Flexible Discovery's companies by tier, each attribute marked verified / inferred / unknown, with sources. */
-function FlexibleMatches({ matches, originalRequest }: { matches: FlexibleMatchView[]; originalRequest: string | null }) {
+export function FlexibleMatches({ matches, originalRequest }: { matches: FlexibleMatchView[]; originalRequest: string | null }) {
   return (
     <div className="mt-2 space-y-2" data-testid="strategy-flexible-matches">
       {originalRequest && <div className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]" data-testid="strategy-original-request">Your request: “{originalRequest}”</div>}
@@ -480,7 +421,7 @@ function FlexibleMatches({ matches, originalRequest }: { matches: FlexibleMatchV
 }
 
 /** G3: who gets what, within which limits — one compact line per provider. */
-function AllocationLine({ budget }: { budget: NonNullable<StrategyPlanView['budget']> }) {
+export function AllocationLine({ budget }: { budget: NonNullable<StrategyPlanView['budget']> }) {
   return (
     <div className="text-[length:var(--ag-type-decision)] text-muted-foreground space-y-0.5" data-testid="strategy-allocation">
       {budget.providers.map((p) => (
@@ -501,7 +442,7 @@ function AllocationLine({ budget }: { budget: NonNullable<StrategyPlanView['budg
  * G2: where this search comes from — one line per source, only the sources that contributed,
  * then what ATLAS will actually search for. Compact on purpose: no warning cards.
  */
-function ProvenanceCard({ provenance }: { provenance: NonNullable<StrategyPlanView['provenance']> }) {
+export function ProvenanceCard({ provenance }: { provenance: NonNullable<StrategyPlanView['provenance']> }) {
   const groups = (['request', 'brain_default', 'brain_memory', 'gpt_inferred', 'system'] as const)
     .map((g) => [g, provenance.entries.filter((e) => e.group === g)] as const).filter(([, es]) => es.length > 0);
   const tag = (e: (typeof provenance.entries)[number]) =>
