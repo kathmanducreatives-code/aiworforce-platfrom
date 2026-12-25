@@ -79,3 +79,16 @@ export const chargeNote = (e: unknown): string =>
     : earlierUncertain(e) ? "an earlier start's charge is still unknown, so its worst case is counted"
     : e instanceof RunFailed && e.chargedUsd !== null && e.charge !== "unknown" ? "counted at its receipt"
     : "counted at its worst case";
+/**
+ * Apify's own answer to a refused call — `{"error":{"type":"…","message":"…"}}` — as
+ * "type — message", made safe (`safeProviderMessage`). A non-JSON body is kept, made safe.
+ */
+export function apifyErrorMessage(body: string): string {
+  let type = "", message = "";
+  try {
+    const e = (JSON.parse(body) as { error?: { type?: unknown; message?: unknown } })?.error;
+    type = typeof e?.type === "string" ? e.type : "";
+    message = typeof e?.message === "string" ? e.message : "";
+  } catch { /* not JSON */ }
+  return safeProviderMessage(type || message ? [type, message].filter(Boolean).join(" — ") : body);
+}

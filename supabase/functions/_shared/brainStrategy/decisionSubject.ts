@@ -7,6 +7,7 @@
 //   * a browser cannot teach the Brain a feature the record does not have.
 // Only allow-listed columns are selected (no contact email / phone is ever read).
 
+import { LEAD_SOURCE_SIGNAL, leadSourceSignalId } from "../leadPipeline/leadSignal.ts";
 import { TRIGGER_TYPES, triggerTypesIn, type TriggerType } from "./concepts.ts";
 import type { DecisionEvent } from "./decisionLearning.ts";
 
@@ -85,9 +86,9 @@ export async function resolveDecisionSubject(
     return { ok: true, subject_ref: ref, features: featuresFromRecords({ signal: s, account: await account(s.account_id) }) };
   }
   if (kind === "lead") {
-    const l = await one(db.from("lead_candidates").select("id, account_id, contact_id, signal_id").eq("workspace_id", workspaceId).eq("id", ref).limit(1));
+    const l = await one(db.from("lead_candidates").select(`id, account_id, contact_id, signal_id, ${LEAD_SOURCE_SIGNAL}`).eq("workspace_id", workspaceId).eq("id", ref).limit(1));
     if (!l) return { ok: false, reason: "not_found" };
-    const [a, c, s] = await Promise.all([account(l.account_id), contact(l.contact_id), signal(l.signal_id)]);
+    const [a, c, s] = await Promise.all([account(l.account_id), contact(l.contact_id), signal(leadSourceSignalId(l))]);
     return { ok: true, subject_ref: ref, features: featuresFromRecords({ account: a, contact: c, signal: s }) };
   }
   // recommendation: ORION's card names a company by domain; the account must exist in this workspace.

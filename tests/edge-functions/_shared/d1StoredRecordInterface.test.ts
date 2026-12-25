@@ -6,6 +6,7 @@
 //     integratedAcceptance N5), and a hand-off meeting an existing lead links it without overwriting
 //     another signal's link.
 // Offline, $0.
+import { leadSourceSignalId } from "../../../supabase/functions/_shared/leadPipeline/leadSignal.ts";
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { extract } from "../../../supabase/functions/_shared/lisa/extract.ts";
 import { buildSignals } from "../../../supabase/functions/_shared/lisa/pipeline.ts";
@@ -94,23 +95,24 @@ const row = (signalId?: string): PipelineRow => ({
 Deno.test("D1 signal_id · a new hand-off lead is inserted with its signal; a non-hand-off lead has none", async () => {
   const a = memStore();
   await persistRows(a.store, [row(SIG)], () => NOW);
-  assertEquals(a.leads.map((l) => l.signal_id), [SIG]);
+  assertEquals(a.leads.map((l) => leadSourceSignalId(l)), [SIG]);
+  assert(a.leads.every((l) => !("signal_id" in l)), "never the legacy column: it references `signals`, and Postgres refuses the lead");
   const b = memStore();
   await persistRows(b.store, [row()], () => NOW);
-  assertEquals(b.leads.map((l) => l.signal_id ?? null), [null]);
+  assertEquals(b.leads.map((l) => leadSourceSignalId(l)), [null]);
 });
 
 Deno.test("D1 signal_id · an existing lead with no signal is linked; one linked to another signal keeps its link", async () => {
   const base = { workspace_id: WS, account_id: "acc-1", lead_type: "lead_pipeline", status: "new", raw: { agentory_pipeline: {} } };
   const a = memStore([{ ...base, id: "lead-old", signal_id: null }]);
   await persistRows(a.store, [row(SIG)], () => NOW);
-  assertEquals([a.leads.length, a.leads[0].signal_id], [1, SIG]);
-  const b = memStore([{ ...base, id: "lead-old", signal_id: OTHER_SIG }]);
+  assertEquals([a.leads.length, leadSourceSignalId(a.leads[0])], [1, SIG]);
+  const b = memStore([{ ...base, id: "lead-old", raw: { agentory_pipeline: { provenance: { source_signal_id: OTHER_SIG } } } }]);
   await persistRows(b.store, [row(SIG)], () => NOW);
-  assertEquals(b.leads[0].signal_id, OTHER_SIG, "never overwritten");
+  assertEquals(leadSourceSignalId(b.leads[0]), OTHER_SIG, "never overwritten");
   const c = memStore([{ ...base, id: "lead-old", signal_id: null }]);
   await persistRows(c.store, [row()], () => NOW);
-  assertEquals(c.leads[0].signal_id, null, "a discovery update without a hand-off links nothing");
+  assertEquals(leadSourceSignalId(c.leads[0]), null, "a discovery update without a hand-off links nothing");
 });
 
 // ── lisa.company.domain is never the source's host ───────────────────────────

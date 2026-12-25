@@ -10,6 +10,7 @@
 //
 // This is OFFLINE verification. It says nothing about the hosted Brain TEST project.
 
+import { leadSourceSignalId } from "../../../../supabase/functions/_shared/leadPipeline/leadSignal.ts";
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { installerEnv as installerProfile } from "../../../../scripts/test-project/brain-test/installerProfile.ts";
 import { KESTREL_ID, KESTREL_ROW } from "../../_helpers/kestrelFixture.ts";
@@ -504,7 +505,10 @@ Deno.test("N5. handoff: a REAL signal proposes, runs within its approval, and th
   assertEquals(h.apifyCalls, 0);
   // D1 / ORION §5: EVERY hand-off lead carries the canonical signal id (ORION links the trigger by it).
   assert(h.tables.leads.length > 0, "the hand-off persisted leads");
-  assertEquals(h.tables.leads.map((l) => (l as Row).signal_id), h.tables.leads.map(() => real.id));
+  // It is a signal_events id, and lead_candidates.signal_id references the legacy `signals` table: the
+  // real schema refuses it there (Brain TEST 2026-12-25), so it is stored in the lead's provenance.
+  assertEquals(h.tables.leads.map((l) => leadSourceSignalId(l as Row)), h.tables.leads.map(() => real.id));
+  assertEquals(h.tables.leads.map((l) => (l as Row).signal_id ?? null), h.tables.leads.map(() => null));
 });
 
 Deno.test("N6. fictional companies never reach a provider: .example / .test / .invalid domains are dry run only", () => {

@@ -55,6 +55,7 @@ import type { ProviderConnectionState } from "../discoveryProviders/routing.ts";
 import { advanceWalk, cancelWalk, nextSlice, type WalkSlice, type WalkState, type WalkStore } from "./discoveryWalk.ts";
 import type { CheckpointStore } from "./checkpoint.ts";
 import { RunPending, spendBasis } from "./apifyRuns.ts";
+import { safeProviderMessage } from "./runErrors.ts";
 import { ExclusionIndex, type ExistingRecord } from "./exclusions.ts";
 import { configureIcp, ICPS, type IcpConfig, type IcpId } from "./icp.ts";
 import { runLeadPipeline, worstCase, type PipelineApprovals, type PipelineLead, type PipelineRun } from "./pipeline.ts";
@@ -511,7 +512,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     }
     mission = workspaceExclusions.mission;
   }
-  let spec = specFromMission(mission as never, { defaultCount: req.requestedCount ?? 25 });
+  let spec = specFromMission(mission as never, { defaultCount: req.requestedCount ?? 25, companies: handoff ? [structuredCompanyOf(handoff)] : [] });
   if (mc) {
     const v = checkPlanRequirements(mc, spec.requirements.criteria as unknown as { id: string; kind: string }[]);
     if (v.length) return { status: 409, body: { error: "the plan's requirements differ from the approved contract; nothing ran", invariantViolations: v, stage: token ? "approval" : "plan", code: "meaning_changed" } };
@@ -719,6 +720,9 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
   }
   const projected = [...run.queue, ...run.review].map((l) => projectPipelineLead(l, { workspaceId: req.workspaceId, values: [], planId: runPlanId, signalId: handoff?.signal.id ?? null })).filter((x): x is PipelineRow => !!x);
   const persisted = await d.persist(projected, 0);
+  // The response is the only other place these reasons exist (2026-12-25: they were lost with it).
+  for (const s of run.steps) if (s.status === "failed") console.error("[lead-pipeline] step failed", { capability: s.capability, reason: s.reason, planId: runPlanId });
+  for (const x of persisted?.rows ?? []) if (x.action === "failed") console.error("[lead-pipeline] lead not saved", { error: safeProviderMessage(x.error), planId: runPlanId });
   const saved = saveOutcome(run.status, run.reason ?? null, persisted, projected.length);
   // FLEXIBLE DISCOVERY counts only Strong and Close matches toward the number asked for; the rest
   // are returned, labelled, for review. Strict counts exactly as before.

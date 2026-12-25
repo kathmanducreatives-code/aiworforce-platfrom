@@ -29,7 +29,7 @@ const NARROW_SPLIT_THRESHOLD = 1000;
 const HISTORY_FOLD_WIDTH = 1440;
 
 export default function ChatWorkspace() {
-  const { mode, view, close, setView, pending, workbenchOpen, workbenchClosing, historyOpen, openHistory, closeHistory, toggleHistory, setHistoryDocked, closeWorkbench } = useChatWorkspace();
+  const { mode, view, close, setView, pending, workbenchOpen, workbenchClosing, selectedOutput, historyOpen, openHistory, closeHistory, toggleHistory, setHistoryDocked, closeWorkbench } = useChatWorkspace();
   const isMobile = useIsMobile();
   const reduceMotion = useReducedMotion();
   const { workspaceId, workspaces } = useWorkspace();
@@ -86,6 +86,8 @@ export default function ChatWorkspace() {
     if (mode === 'closed') { restoredOnceRef.current = false; return; }
     if (restoredOnceRef.current) return;
     if (view.kind !== 'empty') { restoredOnceRef.current = true; return; }
+    // Opened to show a Workbench that belongs to no chat: restoring the last chat would hide it.
+    if (workbenchOpen && selectedOutput) { restoredOnceRef.current = true; return; }
     let cancelled = false;
     (async () => {
       try {
@@ -102,7 +104,7 @@ export default function ChatWorkspace() {
       }
     })();
     return () => { cancelled = true; };
-  }, [mode, view.kind, setView]);
+  }, [mode, view.kind, setView, workbenchOpen, selectedOutput]);
 
   // Persist active conversation id so we can restore on reload.
   useEffect(() => {

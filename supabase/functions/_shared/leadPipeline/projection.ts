@@ -73,7 +73,8 @@ export function projectPipelineLead(l: PipelineLead, ctx: { workspaceId: string;
     } : null,
     lead_candidate: {
       workspace_id: ctx.workspaceId, ...(ctx.planId ? { plan_id: ctx.planId } : {}),
-      // D1 · A LISA → ATLAS hand-off lead carries its canonical signal (ORION links the buying trigger by it).
+      // D1 · A LISA → ATLAS hand-off lead names its canonical signal (ORION links the buying trigger by it);
+      // persistRows stores it in the lead's provenance, never in the legacy column (leadSignal.ts).
       ...(ctx.signalId ? { signal_id: ctx.signalId } : {}),
       lead_type: "lead_pipeline",
       status: l.statuses.qualification === "eligible" ? "qualified" : "new",
