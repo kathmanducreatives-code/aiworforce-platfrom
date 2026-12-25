@@ -7,14 +7,16 @@ Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models 
 
 | | |
 |---|---|
-| Backend and functions | **`4dc51f209b865e119a82c770501731287f966a51`** on `claude/pre-apify-rc` |
+| Backend and functions | **`d39f43d05369ac38cd4140de44a8121a77f9d12e`** on `claude/pre-apify-rc` |
 | Hosted today | `8b49289df142c5d3763280def69d0fb29b1fe2fc` (all four functions below, built 2026-12-24 16:05 UTC) |
 | Targeted fixes | `claude/pre-apify-acceptance-fixes` at `d632f982` (pushed) |
-| Release commit | `ba98acd6f130169700d2f37752aa66f8cc932921`: the same function code plus a lint comment in a dev script |
-| Contents | `8b49289d` + industry synonyms and test fix (`58e5f419`) + Refined Titanium (`097780cd`) + `d632f982` + browser-acceptance fixes (`4dc51f20`) |
+| Previous pin | `4dc51f20` (and `ba98acd6`, the same function code). Superseded: it lacks the signal-decision fixes. Do not deploy it |
+| Contents | `8b49289d` + industry synonyms and test fix (`58e5f419`) + Refined Titanium (`097780cd`) + `d632f982` + browser-acceptance fixes (`4dc51f20`) + signal-decision fixes (`44ecf99d`, merged without conflicts in `d39f43d0`) |
 | Frontend | Not hosted: it runs locally against Brain TEST. This branch has Refined Titanium **without** the signal dossier. The owner chose to include the dossier in the design session (2026-12-25), which merges this commit into `claude/agentory-canonical`; that merge needs its own regression and browser pass before it replaces this frontend. |
 
 Later commits on this branch change documentation only. Deploy the SHA above.
+
+**Repinned 2026-12-25** from `4dc51f20` to `d39f43d0`, on the owner's instruction. Between the two, the only function code that differs is `_shared/brainStrategy/decisionSubject.ts` and `decisionActions.ts`, bundled only by `company-brain-memory`. The browser code differs in `useSignalReviews.ts` and `signalReviews.ts`, which `claude/agentory-canonical` must also take.
 
 ## 2. Functions
 
@@ -24,7 +26,7 @@ Read from the hosted `x-agentory-build` stamps and by building both versions wit
 |---|---|
 | `lead-pipeline` | Lead save (the foreign-key failure), Apify charge accounting and refusals, company-first routing, website match, outcome wording |
 | `pilot-chat` | ORION reads the signal from the lead's provenance; same refusal rules; industry synonyms |
-| `company-brain-memory` | Same signal lookup for decision subjects |
+| `company-brain-memory` | Same signal lookup for decision subjects; decisions on LISA signals record the trigger, and match the company to an account by its stored domain |
 | `daily-brief` | Same signal lookup in the executive brief |
 
 **Not deployed:** `provider-connections`, `generate-company-brain-draft` (identical bundle). `setup-company-brain` differs from hosted, but no file in it changed since `8b49289d`; the drift is older. `lisa-monitor`, `run-radar-scan`, `workforce-dashboard` contain no changed file. `run-monitoring-scan` gains only the industry synonyms and has no caller on TEST. `run-agent`, `orchestrate`, `provider-discovery`, `enqueue-lead-mission`, `continue-workflow`, `resume-stalled-leads`, `unlock-founders` also bundle the synonyms and are not functions this tool deploys.
@@ -35,8 +37,8 @@ Migrations: none. Secrets and flags: none.
 
 1. Owner: the stored Supabase management token is rejected (401). Create a new one in the Supabase account settings, then store it yourself:
    `scripts/test-env/brain-test store-token`
-2. Clean checkout containing `4dc51f20`, with `npm ci` done.
-3. `scripts/test-env/brain-test deploy-status --ref 4dc51f209b865e119a82c770501731287f966a51 lead-pipeline pilot-chat company-brain-memory daily-brief` must still say all four are at `8b49289d`. If not, stop: someone deployed in between.
+2. Clean checkout containing `d39f43d0`, with `npm ci` done.
+3. `scripts/test-env/brain-test deploy-status --ref d39f43d05369ac38cd4140de44a8121a77f9d12e lead-pipeline pilot-chat company-brain-memory daily-brief` must still say all four are at `8b49289d`. If not, stop: someone deployed in between.
 4. `scripts/test-env/d1-spend-snapshot.sh` and keep the output.
 
 ## 4. Deploy (only after approval)
@@ -44,13 +46,13 @@ Migrations: none. Secrets and flags: none.
 One function at a time, in this order. Readers go first: they understand leads saved both the old and the new way, so nothing is misread in between.
 
 ```bash
-scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn company-brain-memory
-scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn daily-brief
-scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn pilot-chat
-scripts/test-env/brain-test deploy-fn --ref 4dc51f209b865e119a82c770501731287f966a51 --confirm jekgwafobrzamoupehnn lead-pipeline
+scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9d12e --confirm jekgwafobrzamoupehnn company-brain-memory
+scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9d12e --confirm jekgwafobrzamoupehnn daily-brief
+scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9d12e --confirm jekgwafobrzamoupehnn pilot-chat
+scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9d12e --confirm jekgwafobrzamoupehnn lead-pipeline
 ```
 
-After each: the stamp shows `4dc51f20`, and an unauthenticated POST answers 401. Without `--confirm` the command only prints its plan (checked).
+After each: the stamp shows `d39f43d0`, and an unauthenticated POST answers 401. Without `--confirm` the command only prints its plan (checked).
 
 ## 5. Rollback
 
@@ -68,11 +70,12 @@ Signed in as the TEST owner. Never press **Run**. Take the spend snapshot before
 
 | # | Step | Pass |
 |---|---|---|
-| H1 | Stamps and unauthenticated POST for the four functions | `4dc51f20`, 401 |
+| H1 | Stamps and unauthenticated POST for the four functions | `d39f43d0`, 401 |
 | H2 | Two tabs open, reload both, then switch between them | Both stay signed in; agent statuses load, none stuck |
 | H3 | Dashboard, Signals, Lead Library, an old conversation | They load; no 5xx |
 | H4 | Open a saved lead and its Workbench from a past run | Rows load; nothing runs |
 | H5 | `strategy_run` with a made-up approval token | Refused before any provider call |
+| H5b | Save or Ignore one LISA signal with no verdict yet (writes one review and one decision; no model) | 200; the response has `identity`, and `features.trigger` is LISA's category; Learning count up by one |
 | H6 | **Uses a model, so not no-spend.** Signals → Qualify with ATLAS → Auto, plan only | Apify lookup, then record; 0 LeadOcean records |
 | H7 | **Uses a model.** Same signal, LeadOcean first, plan only | Amber warning above the approval box |
 
@@ -82,7 +85,19 @@ A paid Apify pilot is a separate approval and is not part of this release.
 
 ## 7. Evidence
 
-### Regression on `4dc51f20`
+### Regression on `d39f43d0` (the release SHA)
+| Suite | Result |
+|---|---|
+| Edge functions | 11,330 passed, 0 failed |
+| Frontend | 958 passed + 16 (Node), 0 failed |
+| Type check, functions | Pass (`company-brain-memory`, `daily-brief`, `pilot-chat`, `lead-pipeline`, `lisa-monitor`) |
+| Types / lint | 23 / 1258, as on the previous pin |
+| Production build | Pass |
+| Database contract | Ten related files pass, including `fencedWrite` on PostgREST 12.2.3. The full suite was **not** rerun on this SHA |
+
+The browser and persistence results below were obtained on the previous pin and were not repeated.
+
+### Regression on `4dc51f20` (previous pin)
 | Suite | Result |
 |---|---|
 | Edge functions | 11,328 passed, 0 failed |
