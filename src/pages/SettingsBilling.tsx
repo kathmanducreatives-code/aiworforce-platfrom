@@ -40,13 +40,13 @@ export default function SettingsBilling() {
         <section className="ag-glass rounded-2xl p-6" aria-labelledby="billing-plan">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">Current plan</div>
+              <div className="text-[length:var(--ag-type-decision)] font-semibold uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">Current plan</div>
               <div id="billing-plan" className="mt-0.5 text-xl font-semibold text-foreground">{plan.name}</div>
               <div className="text-[13px] text-muted-foreground">{plan.description}</div>
               <div className="mt-1 text-[12px] capitalize text-[var(--ag-fg-3)]">Billing status: {state?.billing_status ?? 'trial'}</div>
             </div>
             <div className="text-right" aria-live="polite">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">Credits remaining</div>
+              <div className="text-[length:var(--ag-type-decision)] font-semibold uppercase tracking-[0.14em] text-[var(--ag-fg-3)]">Credits remaining</div>
               {loading ? (
                 <div className="mt-1 ml-auto h-9 w-20 animate-pulse rounded-md bg-white/[0.06]" aria-label="Loading credits" />
               ) : known ? (
@@ -96,7 +96,7 @@ export default function SettingsBilling() {
                   <div className="flex items-center justify-between">
                     <div className="text-[14px] font-semibold text-foreground">{p.name}</div>
                     {current && (
-                      <span className="rounded border border-[var(--ag-primary)]/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ag-mint)]">Current</span>
+                      <span className="rounded border border-[var(--ag-primary)]/30 px-1.5 py-0.5 text-[length:var(--ag-type-decision)] font-semibold uppercase tracking-wider text-[var(--ag-mint)]">Current</span>
                     )}
                   </div>
                   <div className="mt-1 text-[12px] text-muted-foreground">{p.description}</div>
@@ -121,7 +121,7 @@ export default function SettingsBilling() {
               );
             })}
           </div>
-          <p className="mt-3 text-[11.5px] text-[var(--ag-fg-3)]">
+          <p className="mt-3 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">
             Checkout coming soon. Email founders@agentory.space to upgrade or buy overage credits.
           </p>
         </section>
@@ -137,9 +137,9 @@ export default function SettingsBilling() {
                 {known || loading ? 'No credit activity yet. Credits will appear here after workflows run.' : 'Credit activity could not be loaded.'}
               </div>
             ) : (
-              <table className="w-full text-[12.5px]">
+              <table className="w-full text-[length:var(--ag-type-decision)]">
                 <thead>
-                  <tr className="border-b border-[var(--ag-hairline)] text-left text-[11px] uppercase tracking-[0.12em] text-[var(--ag-fg-3)]">
+                  <tr className="border-b border-[var(--ag-hairline)] text-left text-[length:var(--ag-type-decision)] uppercase tracking-[0.12em] text-[var(--ag-fg-3)]">
                     <th className="px-4 py-2 font-semibold">When</th>
                     <th className="px-4 py-2 font-semibold">Workflow</th>
                     <th className="px-4 py-2 font-semibold">Type</th>

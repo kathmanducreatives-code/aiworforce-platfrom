@@ -90,25 +90,25 @@ export function BulkActionBar({
 
   return (
     <div className="sticky bottom-3 z-20 mt-3 rounded-2xl border border-primary/30 bg-[rgba(6,20,15,0.85)] backdrop-blur-2xl px-4 py-2.5 ">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <div className="flex items-center gap-2 pr-2 border-r border-white/[0.06]">
           <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-[11px] uppercase tracking-[0.14em] text-primary/90 font-medium">Atlas</span>
+          <span className="text-xs uppercase tracking-[0.14em] text-primary/90 font-medium">Atlas</span>
         </div>
         <span className="font-semibold text-foreground">{selectedRows.length} selected</span>
         {ineligible > 0 && (
           <span className="text-muted-foreground">· {ineligible} not ready</span>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" disabled={selectedRows.length > VERIFY_MAX_COMPANIES}
+        <div className="flex flex-wrap sm:ml-auto items-center gap-1.5">
+          <Button size="default" variant="outline" className="border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" disabled={selectedRows.length > VERIFY_MAX_COMPANIES}
             title={selectedRows.length > VERIFY_MAX_COMPANIES ? `Select at most ${VERIFY_MAX_COMPANIES} companies to verify` : "Plan a verification of the selected companies (nothing is bought until you approve)"}
             onClick={() => setVerifyIds(selectedRows.map((r) => r.id))} data-testid="bulk-verify"><ShieldCheck className="h-3 w-3 mr-1" />Verify</Button>
-          <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={addToList}><ListPlus className="h-3 w-3 mr-1" />Add to list</Button>
-          <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={addTag}><Tag className="h-3 w-3 mr-1" />Add tag</Button>
-          <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={markContacted}><CheckCircle2 className="h-3 w-3 mr-1" />Mark contacted</Button>
-          <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={archive}><Archive className="h-3 w-3 mr-1" />Archive</Button>
-          <Button size="sm" variant="outline" className="h-7 text-[11px] border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={exportCsv}><Download className="h-3 w-3 mr-1" />Export CSV</Button>
-          <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={onClear}><X className="h-3 w-3" /></Button>
+          <Button size="default" variant="outline" className="border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={addToList}><ListPlus className="h-3 w-3 mr-1" />Add to list</Button>
+          <Button size="default" variant="outline" className="border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={addTag}><Tag className="h-3 w-3 mr-1" />Add tag</Button>
+          <Button size="default" variant="outline" className="border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={markContacted}><CheckCircle2 className="h-3 w-3 mr-1" />Mark contacted</Button>
+          <Button size="default" variant="outline" className="border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={archive}><Archive className="h-3 w-3 mr-1" />Archive</Button>
+          <Button size="default" variant="outline" className="border-white/10 bg-white/[0.03] hover:bg-white/[0.06]" onClick={exportCsv}><Download className="h-3 w-3 mr-1" />Export CSV</Button>
+          <Button size="default" variant="ghost" aria-label="Clear selection" onClick={onClear}><X className="h-3 w-3" /></Button>
         </div>
       </div>
       <Dialog open={!!verifyIds} onOpenChange={(o) => { if (!o) setVerifyIds(null); }}>

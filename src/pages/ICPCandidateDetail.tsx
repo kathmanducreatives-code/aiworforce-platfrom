@@ -535,18 +535,18 @@ const ICPCandidateDetail = () => {
                             </p>
                             <div className="flex flex-wrap items-center gap-3 mt-1">
                               {dateRange && (
-                                <span className="text-[11px] text-[var(--ag-fg-3)] flex items-center gap-1">
+                                <span className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] flex items-center gap-1">
                                   <Calendar className="w-3 h-3" />
                                   {dateRange}
                                 </span>
                               )}
                               {job.duration && dateRange !== job.duration && (
-                                <span className="text-[11px] text-[var(--ag-fg-3)]">
+                                <span className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)]">
                                   ({job.duration})
                                 </span>
                               )}
                               {job.location && (
-                                <span className="text-[11px] text-[var(--ag-fg-3)] flex items-center gap-1">
+                                <span className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] flex items-center gap-1">
                                   <MapPin className="w-3 h-3" />
                                   {job.location}
                                 </span>
@@ -586,7 +586,7 @@ const ICPCandidateDetail = () => {
                         </h4>
                         <p className="text-xs text-[#14b8a5] mt-0.5">{edu.schoolName || edu.school || "Unknown Institution"}</p>
                         {(edu.dateRange || edu.period) && (
-                          <p className="text-[11px] text-[var(--ag-fg-3)] mt-1 flex items-center gap-1">
+                          <p className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] mt-1 flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
                             {edu.dateRange || edu.period}
                           </p>
@@ -610,17 +610,17 @@ const ICPCandidateDetail = () => {
               <SectionCard index={4}>
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Skills & Expertise</h3>
-                  <span className="text-[10px] text-[var(--ag-fg-3)] tabular-nums">{totalSkills} skills</span>
+                  <span className="text-[length:var(--ag-type-meta)] text-[var(--ag-fg-3)] tabular-nums">{totalSkills} skills</span>
                 </div>
                 {skillCategories.map(({ category, skills }) => (
                   <div key={category} className="space-y-2">
-                    <h4 className="text-[10px] font-semibold text-[#059467] uppercase tracking-widest">{category}</h4>
+                    <h4 className="text-[length:var(--ag-type-meta)] font-semibold text-[#059467] uppercase tracking-widest">{category}</h4>
                     <div className="flex flex-wrap gap-1.5">
                       {(showAllSkills ? skills : skills.slice(0, visibleSkillLimit)).map((skill, idx) => (
                         <Badge
                           key={idx}
                           variant="secondary"
-                          className="bg-white/5 border border-border/40 hover:bg-white/10 text-muted-foreground text-[11px] font-medium px-2.5 py-0.5 rounded-md transition-colors"
+                          className="bg-white/5 border border-border/40 hover:bg-white/10 text-muted-foreground text-[length:var(--ag-type-meta)] font-medium px-2.5 py-0.5 rounded-md transition-colors"
                         >
                           {skill}
                         </Badge>
@@ -654,7 +654,7 @@ const ICPCandidateDetail = () => {
                     <Mail className="w-4 h-4 text-muted-foreground" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">Email</div>
+                    <div className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">Email</div>
                     {profile.email ? (
                       <div className="flex items-center gap-1.5">
                         {profile.email_confidence && (
@@ -686,7 +686,7 @@ const ICPCandidateDetail = () => {
                       <Linkedin className="w-4 h-4 text-[#0077b5]" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">LinkedIn</div>
+                      <div className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">LinkedIn</div>
                       <a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="text-[#0077b5] text-sm hover:underline truncate block max-w-[280px]">
                         {profile.linkedin_url.replace(/^https?:\/\/(www\.)?linkedin\.com\/in\//, "").replace(/\/$/, "")}
                       </a>
@@ -705,7 +705,7 @@ const ICPCandidateDetail = () => {
                     <MapPin className="w-4 h-4 text-muted-foreground" />
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">Location</div>
+                    <div className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-[var(--ag-fg-3)] mb-0.5">Location</div>
                     <span className="text-foreground text-sm">{profile.location}</span>
                   </div>
                 </div>

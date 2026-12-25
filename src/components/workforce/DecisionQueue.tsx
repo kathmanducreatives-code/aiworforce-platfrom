@@ -19,12 +19,12 @@ export default function DecisionQueue({ items }: { items: DecisionItem[] }) {
 
       <header className="flex items-center justify-between mb-3">
         <div>
-          <p className="text-[10px] font-mono uppercase tracking-wider text-amber-400/80">Decision Queue</p>
+          <p className="text-[length:var(--ag-type-decision)] font-mono uppercase tracking-wider text-amber-400/80">Decision Queue</p>
           <h3 className="text-[15px] font-semibold text-white">Needs your approval</h3>
         </div>
         <button
           onClick={() => navigate('/awaiting-you')}
-          className="text-[11px] text-neutral-400 hover:text-white transition-colors"
+          className="text-[length:var(--ag-type-decision)] text-neutral-400 hover:text-white transition-colors"
         >
           Review all
         </button>
@@ -49,8 +49,8 @@ export default function DecisionQueue({ items }: { items: DecisionItem[] }) {
                 <AgentAvatar id={d.agentId} size={32} withRing={false} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] text-white font-medium leading-snug truncate">{d.title}</p>
-                  <p className="text-[11px] text-neutral-400 line-clamp-2 mt-0.5">{d.reason}</p>
-                  <p className="text-[10px] text-[var(--ag-fg-3)] mt-1 uppercase tracking-wider font-mono">
+                  <p className="text-[length:var(--ag-type-decision)] text-neutral-400 line-clamp-2 mt-0.5">{d.reason}</p>
+                  <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)] mt-1 uppercase tracking-wider font-mono">
                     From {AGENTS[d.agentId].name}
                   </p>
                 </div>
@@ -58,21 +58,21 @@ export default function DecisionQueue({ items }: { items: DecisionItem[] }) {
               <div className="flex items-center gap-1.5 mt-2.5">
                 <button
                   onClick={() => navigate('/awaiting-you')}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] font-medium text-[var(--ag-fg)] bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 transition-colors"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[length:var(--ag-type-decision)] font-medium text-[var(--ag-fg)] bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 transition-colors"
                 >
                   <Check className="h-3 w-3" />
                   Approve
                 </button>
                 <button
                   onClick={() => navigate('/awaiting-you')}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] text-neutral-300 bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] transition-colors"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[length:var(--ag-type-decision)] text-neutral-300 bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] transition-colors"
                 >
                   <Pencil className="h-3 w-3" />
                   Edit
                 </button>
                 <button
                   onClick={() => navigate('/awaiting-you')}
-                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[11px] text-neutral-400 hover:text-rose-300 bg-white/[0.02] hover:bg-rose-500/10 border border-white/[0.04] hover:border-rose-500/20 transition-colors"
+                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-[length:var(--ag-type-decision)] text-neutral-400 hover:text-rose-300 bg-white/[0.02] hover:bg-rose-500/10 border border-white/[0.04] hover:border-rose-500/20 transition-colors"
                 >
                   <X className="h-3 w-3" />
                   Reject

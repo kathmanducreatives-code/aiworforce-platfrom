@@ -375,7 +375,7 @@ function SuccessView({ name, department, colorKey, onGoToRoom, onBuildAnother }:
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 240, damping: 18 }}
         className={`w-32 h-32 rounded-full bg-${colorKey}-500 flex items-center justify-center text-white text-5xl font-display font-black `}
-        style={{ background: 'rgb(58,198,160)' }}
+        style={{ background: 'rgb(57, 196, 169)' }}
       >
         {name[0]?.toUpperCase()}
       </motion.div>

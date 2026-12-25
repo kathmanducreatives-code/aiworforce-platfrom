@@ -31,12 +31,12 @@ const AuthenticatedBackground = () => {
     );
   }
 
-  // Plain obsidian: no stars, no grid, no live blurs (Obsidian Platinum v2). This is what shows
+  // Plain jet black: no stars, no grid, no live blurs (Obsidian Platinum v2). This is what shows
   // before the shell mounts (route loading) and on pages outside it.
   return (
     <div
       className="ag-legacy-bg fixed inset-0 pointer-events-none z-0"
-      style={{ background: '#090a0c' }}
+      style={{ background: '#050506' }}
     />
   );
 };

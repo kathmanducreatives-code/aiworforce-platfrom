@@ -971,7 +971,7 @@ function ConfirmDialog({ action, rows, credits, onCancel, onConfirm }: { action:
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none">
       <div className="absolute inset-0 bg-black/60 pointer-events-auto backdrop-blur-[2px]" onClick={onCancel} aria-hidden />
-      <div className="relative pointer-events-auto w-[400px] max-w-[calc(100%-32px)] rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-[#0a0d12] shadow-2xl p-5 animate-in fade-in slide-in-from-bottom-2 duration-200">
+      <div className="relative pointer-events-auto w-[400px] max-w-[calc(100%-32px)] rounded-xl border border-white/10 bg-gradient-to-b from-white/[0.04] to-[#0f1012] shadow-2xl p-5 animate-in fade-in slide-in-from-bottom-2 duration-200">
         {/* Header */}
         <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[var(--ag-fg-3)] mb-0.5">
           Next step ready

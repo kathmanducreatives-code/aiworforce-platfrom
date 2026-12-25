@@ -118,7 +118,7 @@ const Header = () => {
         /* A hairline of green at the very edge, only once lifted off the top. */
         .nav-glass.is-scrolled::after {
           content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(58, 198, 160,0.22), transparent);
+          background: linear-gradient(90deg, transparent, rgba(57, 196, 169,0.22), transparent);
         }
         /* A dot rather than an underline — quieter, and it reads as a state. */
         .nav-link::after {

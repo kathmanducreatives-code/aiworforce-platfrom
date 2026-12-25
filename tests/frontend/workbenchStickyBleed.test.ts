@@ -49,7 +49,7 @@ Deno.test("1. NO ROW BACKGROUND IS TRANSLUCENT", () => {
   const block = SHEET.slice(start, SHEET.indexOf("} as const;", start));
   assert(!/\/\[0?\.\d+\]/.test(block),
     `a row background carries an alpha channel:\n${block}`);
-  for (const solid of ["#0a0d12", "#0f1217", "#0a1618", "#0f1b1d"]) {
+  for (const solid of ["#0f1012", "#141517", "#121917", "#161e1c"]) {
     assert(block.includes(solid), `${solid} must be a solid, pre-blended hex`);
   }
 });
@@ -58,8 +58,8 @@ Deno.test("2. hover and selection REPLACE the base with another opaque colour", 
   // The bug was two rules on one property where the second happened to be
   // transparent. Two rules on one property is fine — both being opaque is what
   // matters.
-  assert(SHEET.includes("group-hover:bg-[#0f1217]"), "hover is opaque");
-  assert(SHEET.includes("group-hover:bg-[#0f1b1d]"), "selected + hover is opaque");
+  assert(SHEET.includes("group-hover:bg-[#141517]"), "hover is opaque");
+  assert(SHEET.includes("group-hover:bg-[#161e1c]"), "selected + hover is opaque");
   assert(!/group-hover:bg-white/.test(SHEET),
     "`bg-white/[0.02]` is the exact rule that replaced the opaque base");
   assert(!/bg-emerald-500\/\[/.test(SHEET),
@@ -78,7 +78,7 @@ Deno.test("4. the header hairline is opaque too", () => {
   // It is inside a sticky `<thead>`; a bare translucent rule lets the scrolled
   // rows show through the seam under the column names.
   const head = SHEET.slice(SHEET.indexOf("<thead"), SHEET.indexOf("</thead>"));
-  assert(/<tr className="bg-\[#0a0d12\]">/.test(head),
+  assert(/<tr className="bg-\[#0f1012\]">/.test(head),
     "the hairline row needs its own opaque background");
 });
 

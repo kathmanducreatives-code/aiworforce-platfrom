@@ -51,7 +51,7 @@ export default function CreditDrawer({ open, onClose }: Props) {
         <div className="mt-5 rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <div className="text-[11px] uppercase tracking-[0.14em] font-mono text-[var(--ag-fg-3)]">Credits remaining</div>
+              <div className="text-[length:var(--ag-type-decision)] uppercase tracking-[0.14em] font-mono text-[var(--ag-fg-3)]">Credits remaining</div>
               <div className="text-3xl font-semibold tabular-nums text-foreground">
                 {loading || !known ? '—' : formatCredits(balance)}
               </div>
@@ -60,9 +60,9 @@ export default function CreditDrawer({ open, onClose }: Props) {
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[11px] uppercase tracking-[0.14em] font-mono text-[var(--ag-fg-3)]">Plan</div>
+              <div className="text-[length:var(--ag-type-decision)] uppercase tracking-[0.14em] font-mono text-[var(--ag-fg-3)]">Plan</div>
               <div className="text-[14px] font-semibold text-emerald-300">{plan.name}</div>
-              <div className="text-[11px] text-[var(--ag-fg-3)] capitalize">{state?.billing_status ?? 'trial'}</div>
+              <div className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)] capitalize">{state?.billing_status ?? 'trial'}</div>
             </div>
           </div>
 
@@ -71,7 +71,7 @@ export default function CreditDrawer({ open, onClose }: Props) {
               <div className="mt-4 h-2 rounded-full bg-white/[0.04] overflow-hidden">
                 <div className="h-full bg-gradient-to-r from-white/[0.04] to-transparent" style={{ width: `${pct}%` }} />
               </div>
-              <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--ag-fg-3)] tabular-nums">
+              <div className="mt-1.5 flex items-center justify-between text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)] tabular-nums">
                 <span>{formatCredits(used)} credits used this period</span>
                 <span>{pct}%</span>
               </div>
@@ -95,19 +95,19 @@ export default function CreditDrawer({ open, onClose }: Props) {
             Buy more credits
           </Button>
         </div>
-        <p className="mt-2 text-[11px] text-[var(--ag-fg-3)]">
+        <p className="mt-2 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">
           Overage on {plan.name}: ${plan.overagePerCredit.toFixed(2)} per credit.
         </p>
 
         <div className="mt-6">
           <div className="flex items-center justify-between mb-2">
-            <div className="text-[11px] uppercase tracking-[0.14em] font-mono text-[var(--ag-fg-3)]">Recent credit activity</div>
-            <button onClick={() => { onClose(); navigate('/settings/billing'); }} className="text-[11px] text-emerald-300 inline-flex items-center gap-1 hover:underline">
+            <div className="text-[length:var(--ag-type-decision)] uppercase tracking-[0.14em] font-mono text-[var(--ag-fg-3)]">Recent credit activity</div>
+            <button onClick={() => { onClose(); navigate('/settings/billing'); }} className="text-[length:var(--ag-type-decision)] text-emerald-300 inline-flex items-center gap-1 hover:underline">
               View all <ExternalLink className="h-3 w-3" />
             </button>
           </div>
           {txns.length === 0 ? (
-            <div className="rounded-md border border-white/[0.06] bg-white/[0.02] p-4 text-[12.5px] text-[var(--ag-fg-3)]">
+            <div className="rounded-md border border-white/[0.06] bg-white/[0.02] p-4 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">
               No credit activity yet. Credits will appear here after workflows run.
             </div>
           ) : (
@@ -121,10 +121,10 @@ export default function CreditDrawer({ open, onClose }: Props) {
                 return (
                   <div key={t.id} className="flex items-center gap-3 rounded-md border border-white/[0.05] bg-white/[0.015] px-3 py-2">
                     <div className="flex-1 min-w-0">
-                      <div className="text-[13px] text-foreground truncate">
+                      <div className="text-[length:var(--ag-type-decision)] text-foreground break-words">
                         {t.workflow_title || t.workflow_id || labelForType(t.transaction_type)}
                       </div>
-                      <div className="text-[11px] text-[var(--ag-fg-3)] flex items-center gap-1.5">
+                      <div className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)] flex items-center gap-1.5">
                         <Clock className="h-3 w-3" /> {relTime(t.created_at)} · {t.status.replace('_', ' ')}
                       </div>
                     </div>

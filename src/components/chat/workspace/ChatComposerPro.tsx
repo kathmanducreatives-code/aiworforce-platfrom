@@ -34,7 +34,7 @@ const COMMANDS = [
 const AGENT_HEX: Record<string, string> = {
   scout: '#3B82F6',
   aria: '#8B5CF6',
-  penn: '#3ac6a0',
+  penn: '#39c4a9',
   hawk: '#14B8A6',
   scribe: '#A855F7',
 };
@@ -527,7 +527,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
                   <div className="text-[13px] text-[var(--ag-fg)]">{a.name}</div>
                   <div className="text-[12px] text-[var(--ag-fg-3)] truncate">{a.role}</div>
                 </div>
-                {running && <span className="h-1.5 w-1.5 rounded-full bg-[#3ac6a0]" />}
+                {running && <span className="h-1.5 w-1.5 rounded-full bg-[#39c4a9]" />}
               </PopupRow>
             );
           })}

@@ -235,7 +235,7 @@ const HeroHook = () => {
         .hero-copy--size { font-size: clamp(17px, 1.4vw, 20px); text-wrap: pretty; }
         .hero-reveal { display: block; transform: translateY(105%); opacity: 0; will-change: transform; }
         .hero-serif {
-          font-family: 'Instrument Serif', Georgia, serif;
+          font-family: var(--ag-marketing-serif);
           font-style: italic; font-weight: 400; letter-spacing: -0.01em;
           color: rgba(255,255,255,0.8);
         }

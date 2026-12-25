@@ -10,7 +10,7 @@ import type { EnvironmentGate } from '@/lib/env/environmentGate';
  */
 export default function EnvironmentConfigScreen({ gate }: { gate: EnvironmentGate }) {
   return (
-    <div className="min-h-screen w-full bg-[#0d1117] text-[#C9D1D9] flex items-center justify-center p-6">
+    <div className="min-h-screen w-full bg-[#0f1012] text-[#C9D1D9] flex items-center justify-center p-6">
       <div className="max-w-[560px] w-full rounded-2xl border border-amber-500/25 bg-amber-500/[0.04] p-6">
         <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-amber-400/90">
           Configuration required

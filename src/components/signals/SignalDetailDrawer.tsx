@@ -58,7 +58,7 @@ export default function SignalDetailDrawer({
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <aside className="absolute right-0 top-0 h-full w-full max-w-[520px] bg-[var(--ag-graphite)] border-l border-white/[0.08] shadow-2xl overflow-y-auto">
-        <div className="sticky top-0 z-10 bg-[#0d1117]/95 backdrop-blur border-b border-white/[0.06] px-5 py-4 flex items-start justify-between gap-3">
+        <div className="sticky top-0 z-10 bg-[#0f1012]/95 backdrop-blur border-b border-white/[0.06] px-5 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-white/10 bg-white/5 text-neutral-300">{signalTypeLabel(signal.signal_type)}</span>
@@ -137,7 +137,7 @@ export default function SignalDetailDrawer({
           )}
         </div>
 
-        <div className="sticky bottom-0 bg-[#0d1117]/95 backdrop-blur border-t border-white/[0.06] px-5 py-3">
+        <div className="sticky bottom-0 bg-[#0f1012]/95 backdrop-blur border-t border-white/[0.06] px-5 py-3">
           <SignalActionBar reviewStatus={reviewStatus} handlers={handlers} />
         </div>
       </aside>
