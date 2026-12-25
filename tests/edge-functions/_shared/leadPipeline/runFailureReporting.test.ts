@@ -19,7 +19,7 @@ const NOW = new Date("2026-12-23T12:00:00Z");
 
 Deno.test("the named-company lookup reports a refused start at $0 with its cause (the AmericanMaid run shape)", async () => {
   const invoke: ActorInvoker = async () => { throw new ApifyRefusal("apify refused the start (409): execution_failed"); };
-  const out = await lookupNamedCompanies(["AmericanMaid"], invoke, { maxUsd: 0.25, now: NOW, idPrefix: "t" });
+  const out = await lookupNamedCompanies([{ name: "AmericanMaid" }], invoke, { maxUsd: 0.25, now: NOW, idPrefix: "t" });
   assertEquals(out.spentUsd, 0);
   assertStringIncludes(out.stopped!, "apify refused the start (409): execution_failed");
   assertStringIncludes(out.stopped!, "nothing was charged");

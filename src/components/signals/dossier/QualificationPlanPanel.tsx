@@ -29,9 +29,9 @@ const MODES: Array<[DiscoveryMode, string, string]> = [
   ['flexible', 'Flexible', 'Industry and consumer-only rank the result instead of blocking it. Every other requirement still applies.'],
 ];
 
-interface Props { flow: StrategyDiscovery; company: string; query: string; onBack: () => void; /** ATLAS's verdict on this company from the run made here. */ verdict: AtlasRecord | null }
+interface Props { flow: StrategyDiscovery; company: string; query: string; onBack: () => void; /** Closes the dossier: it would cover the Workbench. */ onWorkbenchOpened?: () => void; /** ATLAS's verdict on this company from the run made here. */ verdict: AtlasRecord | null }
 
-export default function QualificationPlanPanel({ flow: f, company, query, onBack, verdict }: Props) {
+export default function QualificationPlanPanel({ flow: f, company, query, onBack, onWorkbenchOpened, verdict }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
@@ -188,7 +188,7 @@ export default function QualificationPlanPanel({ flow: f, company, query, onBack
         <section className="sd-step" aria-labelledby="sd-q-res">
           <h4 id="sd-q-res" tabIndex={-1}>Result</h4>
           {phase === 'completed' && !verdict && <p className="sd-warn">The run did not return a verdict for {company}. Prospect fit is unchanged.</p>}
-          <RunResult run={f.run} />
+          <RunResult run={f.run} onWorkbenchOpened={onWorkbenchOpened} />
           <button type="button" className="ag-btn ag-btn-secondary mt-3" onClick={onBack}>See company fit</button>
         </section>
       )}

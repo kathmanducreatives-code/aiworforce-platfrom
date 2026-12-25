@@ -38,7 +38,7 @@ import { APIFY_MAX_WAIT_S, APIFY_SETTLE_MS, apifyRunSettled } from "../smokeAdmi
 import { reviewedBuild, unknownInputKeys } from "./actorBuilds.ts";
 import { ApifyRefusal, PIPELINE_ACTORS, usdToUnits } from "./apifyInvoker.ts";
 import { worstCaseUsd } from "./signals.ts";
-import { RunFailed, RunPending, failureDetail, safeProviderMessage } from "./runErrors.ts";
+import { apifyErrorMessage, RunFailed, RunPending, failureDetail, safeProviderMessage } from "./runErrors.ts";
 
 export { failedChargeUsd, rethrowPending, RunFailed, RunPending } from "./runErrors.ts";
 
@@ -108,19 +108,7 @@ export interface ApifyTransport {
   abort(runId: string): Promise<boolean>;
 }
 
-/**
- * Apify's own answer to a refused call — `{"error":{"type":"…","message":"…"}}` — as
- * "type — message", made safe (runErrors `safeProviderMessage`). A non-JSON body is kept, made safe.
- */
-export function apifyErrorMessage(body: string): string {
-  let type = "", message = "";
-  try {
-    const e = (JSON.parse(body) as { error?: { type?: unknown; message?: unknown } })?.error;
-    type = typeof e?.type === "string" ? e.type : "";
-    message = typeof e?.message === "string" ? e.message : "";
-  } catch { /* not JSON */ }
-  return safeProviderMessage(type || message ? [type, message].filter(Boolean).join(" — ") : body);
-}
+export { apifyErrorMessage };
 
 export function apifyHttpTransport(deps: { token: string; fetch: FetchLike; baseUrl?: string; requestSlackMs?: number }): ApifyTransport {
   const base = deps.baseUrl ?? "https://api.apify.com";

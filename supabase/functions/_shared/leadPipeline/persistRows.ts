@@ -25,6 +25,7 @@ import type { PipelineRow } from "./projection.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { canonicalDomain } from "./identity.ts";
 import { statusForVerdict, storedVerification, VERIFY_FRESHNESS_DAYS, verdictOf, type CompanyVerification, type LeadOutcome, type VerifyLead } from "./verifyExisting.ts";
+import { attributionSignalId, withSourceSignal } from "./leadSignal.ts";
 import { DISCOVERY_LEAD_KEYS, patchWithRetry, supabasePipelineStore, type PipelineStore } from "../pipelineStore.ts";
 
 export type Inserted = { id: string } | { conflict: true };
@@ -37,8 +38,8 @@ export interface LeadStore {
   findContactByLinkedin(workspaceId: string, linkedinUrl: string): Promise<{ id: string; raw: Record<string, unknown> | null } | null>;
   insertContact(row: Record<string, unknown>): Promise<Inserted>;
   updateContact(id: string, patch: Record<string, unknown>): Promise<void>;
-  findLeadById(workspaceId: string, id: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null; signal_id?: string | null } | null>;
-  findPipelineLeadForAccount(workspaceId: string, accountId: string, leadType: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null; signal_id?: string | null } | null>;
+  findLeadById(workspaceId: string, id: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null } | null>;
+  findPipelineLeadForAccount(workspaceId: string, accountId: string, leadType: string): Promise<{ id: string; raw: Record<string, unknown> | null; status?: string | null } | null>;
   insertLead(row: Record<string, unknown>): Promise<Inserted>;
   updateLead(id: string, patch: Record<string, unknown>): Promise<void>;
   /** One transaction per row (held migration). Absent = the idempotent step-by-step path. */
@@ -58,7 +59,8 @@ export interface PersistResult {
 
 export async function persistRows(store: LeadStore, rows: readonly PipelineRow[], now: () => Date = () => new Date()): Promise<PersistResult> {
   const out: PersistResult = { written: 0, updated: 0, failed: 0, rows: [] };
-  for (const r of rows) {
+  for (const projected of rows) {
+    const r = storedRow(projected);
     try {
       // The held transactional RPC replaces raw.agentory_pipeline wholesale, so it is never used
       // together with the atomic writer.
@@ -77,7 +79,6 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
         // An existing Lead keeps its id and stage. Its attribution is MERGED (never a wholesale
         // replace that would erase verified evidence), and its status follows the effective verdict.
         await updateExistingLead(store, r.lead_candidate.workspace_id, existing, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now, at);
-        await linkSignal(store, existing, r.lead_candidate.signal_id);
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: existing.id, action: "updated" });
         continue;
       }
@@ -86,7 +87,6 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
         const winner = await store.findPipelineLeadForAccount(r.lead_candidate.workspace_id, accountId, r.lead_candidate.lead_type);
         if (!winner) throw new Error("lead insert conflicted and no existing lead was found");
         await updateExistingLead(store, r.lead_candidate.workspace_id, winner, r.lead_candidate.raw.agentory_pipeline as Record<string, unknown>, now, at);
-        await linkSignal(store, winner, r.lead_candidate.signal_id);
         out.updated++; out.rows.push({ name: r.account.name, accountId, leadId: winner.id, action: "updated" });
         continue;
       }
@@ -99,13 +99,15 @@ export async function persistRows(store: LeadStore, rows: readonly PipelineRow[]
 }
 
 /**
- * D1 · A hand-off that meets a lead already in the workspace links it to the signal when the lead has
- * none. A lead already linked to another signal keeps its link (never overwritten). Column only: the
- * lead's raw.agentory_pipeline is untouched.
+ * The row as the database takes it. A projected lead names its hand-off signal in `signal_id`, a
+ * `signal_events` id, but that column references the legacy `signals` table (leadSignal.ts): the id
+ * is stored in the lead's provenance and the column is never written here.
  */
-async function linkSignal(store: LeadStore, lead: { id: string; signal_id?: string | null }, signalId: string | undefined): Promise<void> {
-  if (!signalId || lead.signal_id) return;
-  await store.updateLead(lead.id, { signal_id: signalId });
+function storedRow(r: PipelineRow): PipelineRow {
+  const { signal_id, ...lead } = r.lead_candidate;
+  if (!signal_id) return { ...r, lead_candidate: lead };
+  const ap = (lead.raw.agentory_pipeline ?? {}) as Record<string, unknown>;
+  return { ...r, lead_candidate: { ...lead, raw: { ...lead.raw, agentory_pipeline: withSourceSignal(ap, signal_id) } } };
 }
 
 async function upsertAccount(store: LeadStore, r: PipelineRow, at: string): Promise<string> {
@@ -165,7 +167,7 @@ async function updateExistingLead(store: LeadStore, ws: string, existing: { id: 
     return;
   }
   const w = await patchWithRetry(store.pipeline, "lead_candidates", ws, existing.id, {
-    owner: "atlas_discovery", reads: ["company_verification", "qualification", "statuses"], readColumns: ["status"],
+    owner: "atlas_discovery", reads: ["company_verification", "qualification", "statuses", "provenance"], readColumns: ["status"],
     compute: (s) => {
       const m = mergeLeadUpdate({ raw: { agentory_pipeline: s.ap }, status: s.columns.status }, incoming, now());
       const nap = m.raw.agentory_pipeline as Record<string, unknown>;
@@ -219,8 +221,8 @@ export function supabaseLeadStore(admin: SupabaseClient, opts: { transactional?:
     findContactByLinkedin: (ws, u) => one(admin.from("contacts").select("id, raw").eq("workspace_id", ws).eq("linkedin_url", u).limit(1).maybeSingle()),
     insertContact: (row) => insert("contacts", row),
     updateContact: (id, p) => update("contacts", id, p),
-    findLeadById: (ws, id) => one(admin.from("lead_candidates").select("id, raw, status, signal_id").eq("workspace_id", ws).eq("id", id).maybeSingle()),
-    findPipelineLeadForAccount: (ws, a, t) => one(admin.from("lead_candidates").select("id, raw, status, signal_id").eq("workspace_id", ws).eq("account_id", a).eq("lead_type", t).order("created_at", { ascending: true }).limit(1).maybeSingle()),
+    findLeadById: (ws, id) => one(admin.from("lead_candidates").select("id, raw, status").eq("workspace_id", ws).eq("id", id).maybeSingle()),
+    findPipelineLeadForAccount: (ws, a, t) => one(admin.from("lead_candidates").select("id, raw, status").eq("workspace_id", ws).eq("account_id", a).eq("lead_type", t).order("created_at", { ascending: true }).limit(1).maybeSingle()),
     insertLead: (row) => insert("lead_candidates", row),
     updateLead: (id, p) => update("lead_candidates", id, p),
     ...(opts.atomic ? { pipeline: supabasePipelineStore(admin) } : {}),
@@ -263,7 +265,8 @@ export function mergeLeadUpdate(existing: { raw: Record<string, unknown> | null;
   const prevRaw = existing.raw ?? {};
   const v = storedVerification({ leadRaw: prevRaw } as VerifyLead);
   const fresh = verificationIsFresh(v, now);
-  const ap: Record<string, unknown> = { ...incoming };
+  // The first signal that led to this lead stays its signal: a later run never replaces or drops it.
+  const ap: Record<string, unknown> = { ...withSourceSignal(incoming, attributionSignalId(prevRaw.agentory_pipeline)) };
   if (v) {
     ap.company_verification = fresh ? v : { ...v, stale: true };
     if (fresh) {

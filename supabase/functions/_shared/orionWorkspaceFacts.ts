@@ -29,6 +29,7 @@
 // again, so a misconfigured client or join can never contribute another
 // workspace's row. Reads only; $0; no provider is reachable from here.
 
+import { LEAD_SOURCE_SIGNAL, leadSourceSignalId } from "./leadPipeline/leadSignal.ts";
 import { canonicalRows } from "./lisa/canonical.ts";
 import { isFixtureRow } from "./signalHandoff.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
@@ -393,7 +394,7 @@ export async function loadWorkspaceFacts(db: FactsDb, i: { workspaceId: string; 
   const ws = i.workspaceId;
   const [accounts, leads, contacts, rawSignals, monitoring] = await Promise.all([
     readAll(db, "accounts", "id, workspace_id, name, domain, stage, industry, location, employee_count, created_at", ws),
-    readAll(db, "lead_candidates", "id, workspace_id, account_id, contact_id, status, fit_score, next_action, signal_id, " +
+    readAll(db, "lead_candidates", "id, workspace_id, account_id, contact_id, status, fit_score, next_action, signal_id, " + LEAD_SOURCE_SIGNAL + ", " +
       // Named JSON paths only (never the whole raw): eligibility word, rank factors, stored size evidence.
       "eligibility:raw->agentory_pipeline->statuses->>qualification, rank_factors:raw->agentory_pipeline->rank->factors, " +
       "verified_size:raw->agentory_pipeline->company_verification->facts->company_size, qualification_checks:raw->agentory_pipeline->qualification->checks", ws),
@@ -421,7 +422,7 @@ export async function loadWorkspaceFacts(db: FactsDb, i: { workspaceId: string; 
         fit_note: lead ? fitNote(lead) : null,
         next_action: lead ? s(lead.next_action) : null,
         contacts: contacts.ok ? contacts.rows.filter((c) => c.account_id === a.id).length : null,
-        ...signalsFor(signals.ok ? signals.rows : null, { domain, name: s(a.name), signalId: lead ? s(lead.signal_id) : null }),
+        ...signalsFor(signals.ok ? signals.rows : null, { domain, name: s(a.name), signalId: lead ? leadSourceSignalId(lead) : null }),
         ...sizeFor(a, lead),
       });
     }

@@ -16,7 +16,7 @@ import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { PROVIDER_LABEL, usd } from '@/lib/providerRunSummary';
 import {
   ATTRIBUTE_LABEL, BUSINESS_MODEL_LABEL, PROVENANCE_QUESTION, OUTCOME_LABEL, STRATEGY_CHOICES, TIER_LABEL, VERDICT_LABEL, overlapView, routeLine, spendLine,
-  strategyDiscoveryUiEnabled, strategyLabel, worstCaseLine,
+  discoveryWorkbenchTarget, strategyDiscoveryUiEnabled, strategyLabel, worstCaseLine,
   type CompanyRow, type FlexibleMatchView, type MatchTier, type OutcomeView, type StrategyPlanView, type StrategyRunView,
 } from '@/lib/strategyDiscovery';
 import { MOCK, useStrategyDiscovery } from './useStrategyDiscovery';
@@ -199,18 +199,20 @@ function Panel({ messageId, query, requestedCount, conversationId, signalId }: {
 }
 
 /** What one approved run returned: outcome, spend, companies by verdict, rejections. */
-export function RunResult({ run, conversationId = null }: { run: StrategyRunView; conversationId?: string | null }) {
+/** `onWorkbenchOpened`: a result shown in an overlay closes it, or the Workbench opens behind it. */
+export function RunResult({ run, conversationId = null, onWorkbenchOpened }: { run: StrategyRunView; conversationId?: string | null; onWorkbenchOpened?: () => void }) {
   const openWorkbench = useOptionalChatWorkspace()?.openWorkbench ?? null;
+  const workbenchTarget = discoveryWorkbenchTarget(run);
   const overlap = overlapView(run.summary ?? null);
   return (
     <div className="mt-2.5 text-[12px] text-[var(--ag-fg-2)]" data-testid="strategy-run-result">
       <div className="flex items-center gap-1.5 text-foreground">
         <span className="font-medium">{strategyLabel(run.strategy)}</span>
         <span className="text-[var(--ag-fg-3)]">· {run.status}{run.written !== null ? ` · ${run.written} written to Leads` : ''}</span>
-        {run.workbenchPlanId && openWorkbench && MOCK === 'off' && (
+        {workbenchTarget && openWorkbench && MOCK === 'off' && (
           <button type="button" data-testid="strategy-open-workbench"
             className="ml-auto rounded border border-white/10 px-2 py-0.5 text-[length:var(--ag-type-decision)] text-[var(--ag-fg-body)] hover:bg-white/[0.06]"
-            onClick={() => openWorkbench({ planId: run.workbenchPlanId!, conversationId })}>
+            onClick={() => { openWorkbench({ ...workbenchTarget, conversationId }); onWorkbenchOpened?.(); }}>
             Open in Workbench
           </button>
         )}

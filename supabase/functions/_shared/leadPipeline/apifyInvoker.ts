@@ -16,6 +16,7 @@ import type { FetchLike } from "../discoveryProviders/http.ts";
 import { COMPANY_RECORD_ACTOR } from "./canonical.ts";
 import { SIGNAL_ACTORS, worstCaseUsd } from "./signals.ts";
 import { reviewedBuild, unknownInputKeys } from "./actorBuilds.ts";
+import { apifyErrorMessage } from "./runErrors.ts";
 
 /**
  * The Website Content Crawler is billed by COMPUTE (memory × time), not per result, so
@@ -58,6 +59,12 @@ export const PIPELINE_ACTORS: Readonly<Record<string, { actorId: string; perItem
 
 export class ApifyRefusal extends Error { override name = "ApifyRefusal"; }
 
+/**
+ * run-sync answers that mean NO RUN WAS CREATED, so nothing was charged. Every other failure may
+ * have billed: 400 is also how run-sync reports a run that started and failed (`run-failed`).
+ */
+const SYNC_REFUSED = new Set([401, 402, 403, 404]);
+
 export function pipelineApifyInvoker(deps: { token: string; fetch: FetchLike; timeoutMs?: number; baseUrl?: string }): ActorInvoker & { runs: { actorKey: string; status: number | null; items: number; capUsd: number }[] } {
   const done = new Set<string>();
   const runs: { actorKey: string; status: number | null; items: number; capUsd: number }[] = [];
@@ -87,7 +94,11 @@ export function pipelineApifyInvoker(deps: { token: string; fetch: FetchLike; ti
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${deps.token}` }, body: JSON.stringify(input), signal: ctl.signal,
       });
       status = res.status;
-      if (!res.ok) throw new Error(`apify ${res.status}`);
+      if (!res.ok) {
+        const why = apifyErrorMessage(await res.text().catch(() => ""));
+        if (SYNC_REFUSED.has(res.status)) throw new ApifyRefusal(`apify refused the start (${res.status}): ${why}`);
+        throw new Error(`apify ${res.status}${why ? `: ${why}` : ""}`);
+      }
       const items = await res.json();
       const list = Array.isArray(items) ? items.slice(0, opts.maxItems) : [];
       runs.push({ actorKey, status, items: list.length, capUsd });

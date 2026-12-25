@@ -49,7 +49,7 @@ import { NON_DECISION_TITLES } from "./icp.ts";
 import { bestContact, personVerification, runLeadPipeline, PIPELINE_VERSION, type PipelineLead, type PipelineRun } from "./pipeline.ts";
 import { DEFAULT_WEIGHTS, rankLeads } from "./ranking.ts";
 import {
-  APOLLO_ACCESS_VALIDATED, companySearchInput, DISCOVERY_CAPABILITIES, discoveryJobTitles, icpFromSpec, postTopics, sizePreferenceDistance, leadoceanDiscoveryRequirements,
+  APOLLO_ACCESS_VALIDATED, companySearchInput, lookupTargets, DISCOVERY_CAPABILITIES, discoveryJobTitles, icpFromSpec, postTopics, sizePreferenceDistance, leadoceanDiscoveryRequirements,
   type DiscoverySpec, type DiscoveryStrategyId, type Limitation, type StrategyPlan,
 } from "./strategy.ts";
 import { rethrowPending } from "./runErrors.ts";
@@ -217,7 +217,7 @@ async function runLeadOceanLed(input: StrategyRunInput, cap: { leadoceanRecords:
     limits: { maxRecordsPerStep: lo.maxItems, overfetch: Math.max(1, Math.ceil(lo.maxItems / spec.requestedCount)), maxCreditsPerMission: cap.leadoceanRecords, maxCreditsPerProvider: { leadocean: cap.leadoceanRecords } },
     approvals: { discovery: null, canonicalMaxUsd: null, signals: null, phoneLookups: null },
     // No phone dependency is handed over: discovery cannot enrich.
-    leadocean: input.leadocean, leadoceanDeps: null, apify: withApify ? input.apify : null,
+    leadocean: input.leadocean, leadoceanDeps: null, apify: withApify ? input.apify : null, apifyRuns: withApify ? input.apifyRuns ?? null : null,
     ledger: input.ledger, checkpoints: input.checkpoints, existing: input.existing, now, actorTimeoutMs: input.actorTimeoutMs,
     evidenceCache: input.evidenceCache ?? null,
   };
@@ -241,13 +241,14 @@ async function runLeadOceanLed(input: StrategyRunInput, cap: { leadoceanRecords:
   }];
   if (verifyStep) steps.push({
     capability: verifyStep.capability, provider: "apify",
-    status: !run.canonical ? "not_run" : run.canonical.stopped ? "failed" : "completed", reason: run.canonical?.stopped ?? null,
+    status: !run.canonical ? "not_run" : run.canonical.stopped ? "failed" : "completed", reason: run.canonical?.detail ?? run.canonical?.stopped ?? null,
     spend: { leadoceanRecords: 0, apifyUsd: run.spend.apifyUsd },
   });
   return {
     version: STRATEGY_RUN_VERSION, status: run.status === "blocked" ? "blocked" : run.status === "partial" ? "partial" : "completed",
     reason: run.reason, strategy: plan.strategy, planHash: plan.planHash, steps,
     queue: run.queue, review: run.review, excluded: run.excluded, evidenceRefused: [], limitations: plan.limitations,
+    ...(run.charges ? { charges: run.charges } : {}),
     spend: run.spend, contactValues: [], pipeline: { funnel: run.funnel, checkpoint: run.checkpoint, yield: run.yield, discovery: run.discovery, canonical: run.canonical },
   };
 }
@@ -316,7 +317,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
       ? await discoverFirmographicCompanies((jobStep.input as never) ?? companySearchInput(spec, jobStep.maxItems).input, apify, { maxUsd: seedUsd, now: now(), idPrefix: mission, missionId: mission })
       // A NAMED company is found by its name (namedCompanyLookup.ts): resolved, ambiguous or not found.
       : jobStep.capability === "apify.company_lookup"
-      ? await lookupNamedCompanies(spec.namedCompanies ?? [], apify, { maxUsd: seedUsd, now: now(), idPrefix: mission, missionId: mission })
+      ? await lookupNamedCompanies(lookupTargets(spec), apify, { maxUsd: seedUsd, now: now(), idPrefix: mission, missionId: mission })
       : { companies: [], evidence: new Map(), jobs: new Map(), rows: 0, dropped: {}, spentUsd: 0, stopped: `no executor for ${jobStep.capability}`, runId: null };
   // CONCURRENT (apify_leadocean_concurrent): LeadOcean searches the SAME mission at the same
   // time, by the filters it can express (never the hiring signal, which only Apify proves).
@@ -403,7 +404,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   steps.push({ capability: recStep.capability, provider: "apify",
     // NOTHING TO VERIFY IS NOT A COMPLETED VERIFICATION (audit S2): no company, no call.
     status: !targets.length ? "not_run" : canonical.stopped ? "failed" : unaffordable.length ? "partial" : "completed",
-    reason: !targets.length ? "no company to verify" : canonical.stopped ?? ([unaffordable.length ? `budget: ${unaffordable.length} compan${unaffordable.length === 1 ? "y" : "ies"} left unverified` : null,
+    reason: !targets.length ? "no company to verify" : canonical.detail ?? canonical.stopped ?? ([unaffordable.length ? `budget: ${unaffordable.length} compan${unaffordable.length === 1 ? "y" : "ies"} left unverified` : null,
       canonical.cached ? `${canonical.cached} reused from the evidence cache` : null, ...canonical.cacheErrors].filter(Boolean).join("; ") || null),
     spend: { leadoceanRecords: 0, apifyUsd: r6(canonical.spentUsd) } });
 

@@ -1,5 +1,6 @@
 import { useState, useEffect, createContext, useContext } from 'react';
 import { User, Session } from '@supabase/supabase-js';
+import { isAuthLockError, withAuthLockRetry } from '@/lib/authLockRetry';
 import { supabase } from '@/integrations/supabase/client';
 
 interface Profile {
@@ -59,7 +60,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     );
 
     // THEN check for existing session
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    withAuthLockRetry(() => supabase.auth.getSession()).then(async ({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
@@ -67,6 +68,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
       setLoading(false);
     }).catch(async (error) => {
+      // Another tab took the auth lock: the session is not known to be bad, so never sign out for it.
+      if (isAuthLockError(error)) { setLoading(false); return; }
       // Handle stale refresh tokens gracefully
       console.warn('Session recovery failed, signing out:', error?.message);
       await supabase.auth.signOut();

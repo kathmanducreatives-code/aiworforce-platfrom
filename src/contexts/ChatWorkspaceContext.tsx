@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo, u
 import type { AgentDept } from '@/data/agentProfiles';
 import { setChatOpener } from '@/lib/chatCommandBus';
 import type { RunDiagnosticsSource } from '@/lib/qualifiedLead/diagnostics';
-import { conversationBucket } from '@/lib/workbench/workbenchSession';
+import { conversationBucket, openSelectionTarget } from '@/lib/workbench/workbenchSession';
 
 export type ChatViewKind =
   | { kind: 'empty' }
@@ -174,14 +174,15 @@ export const ChatWorkspaceProvider = ({ children }: { children: ReactNode }) => 
   const openWorkbench = useCallback((sel: WorkbenchSelection) => {
     if (closeTimerRef.current) { clearTimeout(closeTimerRef.current); closeTimerRef.current = null; }
     setWorkbenchClosing(false);
-    setSelectionByConversation((prev) => ({
-      ...prev,
-      // The selection's OWN conversation wins. A card opened from history
-      // belongs to the chat it came from, not to whatever is on screen.
-      [conversationBucket(sel.conversationId, activeConversationId)]: sel,
-    }));
+    // The selection's OWN conversation wins. A card opened from history
+    // belongs to the chat it came from, not to whatever is on screen.
+    const target = openSelectionTarget({ chatClosed: mode === 'closed', selectionConversationId: sel.conversationId, activeConversationId });
+    setSelectionByConversation((prev) => ({ ...prev, [target.bucket]: sel }));
+    if (target.leaveChat) setView({ kind: 'empty' });
     setWorkbenchOpen(true);
-  }, [activeConversationId]);
+    // The Workbench is drawn inside the workspace: from another page (Signals) that must open too.
+    setMode((m) => (m === 'closed' ? 'fullscreen' : m));
+  }, [activeConversationId, mode]);
   const closeWorkbench = useCallback(() => {
     setWorkbenchClosing(true);
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);

@@ -41,11 +41,12 @@ Deno.test("plan and run bodies carry signal_id, and a plan without one is unchan
 });
 
 import { planInstructionLines } from "../../src/lib/monitoringPlanView.ts";
+// The integration line uses the server's own guard; the UI branch's copy (instructionBlock) is gone.
 import { planInstructionProblem } from "../../supabase/functions/_shared/monitoringInstructions.ts";
 import { estimateLine } from "../../src/components/chat/workspace/plan/missionEstimate.ts";
 
-Deno.test("obsolete drafts and contradictory scope are blocked by the server's own check", () => {
-  const plan = { status: "draft", signal_categories: ["expansion"], target: {} };
+Deno.test("obsolete drafts and contradictory scope are blocked by the shared guard", () => {
+  const plan = { signal_categories: ["expansion"], target: {} };
   assertEquals(planInstructionProblem(plan)?.code, "plan_predates_instruction_contract");
   const scope = { instructions_version: "lisa-instructions-2", max_searches: 0 };
   assertEquals(planInstructionProblem({ ...plan, target: { scope } }), null);

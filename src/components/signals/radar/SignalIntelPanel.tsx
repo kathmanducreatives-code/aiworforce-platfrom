@@ -129,7 +129,7 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
         {qualifying && handoff ? (
           <>
             {!check.ok && <p className="sd-warn sd-warn--top" role="note">The server is likely to refuse this: {check.detail}</p>}
-            <QualificationPlanPanel flow={flow} company={who} query={handoff.query} onBack={leave} verdict={session} />
+            <QualificationPlanPanel flow={flow} company={who} query={handoff.query} onBack={leave} onWorkbenchOpened={onClose} verdict={session} />
           </>
         ) : (
           <>

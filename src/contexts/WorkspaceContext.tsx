@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { withAuthLockRetry } from '@/lib/authLockRetry';
 import { useAuth } from '@/hooks/useAuth';
 import { brainStorageKeysToPurge, principalOfSession, type BrainPrincipal } from '@/lib/brainScope';
 import { supabase } from '@/integrations/supabase/client';
@@ -41,30 +42,6 @@ function purgeBrainSessionStorage() {
     for (let i = 0; i < sessionStorage.length; i++) { const k = sessionStorage.key(i); if (k) keys.push(k); }
     for (const k of brainStorageKeysToPurge(keys)) sessionStorage.removeItem(k);
   } catch { /* storage unavailable: nothing was stored */ }
-}
-
-const isAuthLockError = (e: unknown) => {
-  const msg = e instanceof Error ? e.message : String(e ?? '');
-  return /lock.*(stole|released|timeout)/i.test(msg) || (e as any)?.isAcquireTimeout === true;
-};
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Retries only the auth-lock race; a real read failure is surfaced (and never provisions). */
-async function withAuthLockRetry<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (e) {
-    if (!isAuthLockError(e)) throw e;
-    await wait(300);
-    try {
-      return await fn();
-    } catch (e2) {
-      if (!isAuthLockError(e2)) throw e2;
-      await wait(800);
-      return await fn();
-    }
-  }
 }
 
 export const WorkspaceProvider = ({ children }: { children: ReactNode }) => {
