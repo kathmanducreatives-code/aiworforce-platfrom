@@ -151,3 +151,41 @@ Deno.test("F1 parse: feedback on one decision, or an answer to a question — ne
   assert(!parseMemoryRequest({ ...fb, question_key: "drop table", choices: ["other"] }).ok);
   assert(!parseMemoryRequest({ ...fb, question_key: "q:prefer:place.ohio", choices: [] }).ok);
 });
+
+Deno.test("hosted fix · a LISA signal's trigger is its own stored category; its company is found by the stored domain", async () => {
+  const { triggerOfSignal, signalCompanyDomain } = await import("../../../supabase/functions/_shared/brainStrategy/decisionSubject.ts");
+  // As lisa_record_signal stores it: canonical "growth" category, a sub-type, LISA's evidence category.
+  const funding = { signal_category: "growth", signal_type: "recent_funding", evidence_category: "funding_signal", lisa_category: "funding" };
+  assertEquals(triggerOfSignal(funding), "funding");
+  assertEquals(triggerOfSignal({ ...funding, lisa_category: null }), "funding", "evidence category when the lisa block is absent");
+  assertEquals(triggerOfSignal({ signal_category: "growth", signal_type: "growth_hiring", evidence_category: "job_signal" }), "hiring");
+  assertEquals(triggerOfSignal({ signal_category: "gtm", signal_type: "role_changed", evidence_category: "gtm_signal" }), null,
+    "gtm_signal is leadership OR technology: no guess");
+  assertEquals(triggerOfSignal({ signal_category: "gtm", evidence_category: "gtm_signal", lisa_category: "leadership_change" }), "leadership_change");
+  assertEquals(triggerOfSignal({ signal_category: "expansion" }), "expansion", "older rows keep working");
+  assertEquals(signalCompanyDomain({ company_domain: "https://www.Buckeye.example/about" }), "buckeye.example");
+  assertEquals(signalCompanyDomain({ company_domain: null, lisa_company_domain: "buckeye.example" }), "buckeye.example");
+  assertEquals(signalCompanyDomain({ company_domain: "Buckeye Logistics" }), null, "a name is not a domain");
+});
+
+Deno.test("hosted fix · a signal decision's identity says what could be learned; a name alone never matches an account", async () => {
+  const { resolveDecisionSubject } = await import("../../../supabase/functions/_shared/brainStrategy/decisionSubject.ts");
+  const WS_A = "aaaaaaaa-0000-4000-8000-00000000000a";
+  const signals = [
+    { id: "s1", workspace_id: WS_A, account_id: null, signal_category: "growth", evidence_category: "funding_signal", lisa_category: "funding", company_domain: "buckeye.example", company_name: "Buckeye" },
+    { id: "s2", workspace_id: WS_A, account_id: null, signal_category: "growth", evidence_category: "funding_signal", lisa_category: "funding", company_domain: null, company_name: "Buckeye" },
+    { id: "s3", workspace_id: WS_A, account_id: null, signal_category: "growth", evidence_category: "funding_signal", lisa_category: "funding", company_domain: "nobody.example", company_name: null },
+  ];
+  const accounts = [{ id: "a1", workspace_id: WS_A, name: "Buckeye", domain: "www.buckeye.example", industry: "Logistics", location: "Columbus, OH", employee_count: null }];
+  const db = { from(t: string) { let rows: Array<Record<string, unknown>> = t === "signal_events" ? [...signals] : t === "accounts" ? [...accounts] : []; const q: Record<string, unknown> = {
+    select: () => q, eq: (c: string, v: unknown) => { rows = rows.filter((r) => r[c] === v); return q; },
+    in: (c: string, vs: unknown[]) => { rows = rows.filter((r) => vs.includes(r[c])); return q; }, limit: () => q,
+    then: (res: (x: unknown) => unknown) => res({ data: rows, error: null }) }; return q; } };
+  const r1 = await resolveDecisionSubject(db, WS_A, "signal", "s1");
+  assert(r1.ok); assertEquals(r1.identity, "domain_matched"); assertEquals(r1.features, { industry: "Logistics", location: "Columbus, OH", trigger: "funding" });
+  const r2 = await resolveDecisionSubject(db, WS_A, "signal", "s2");
+  assert(r2.ok); assertEquals(r2.identity, "name_only"); assertEquals(r2.features, { trigger: "funding" });
+  const r3 = await resolveDecisionSubject(db, WS_A, "signal", "s3");
+  assert(r3.ok); assertEquals(r3.identity, "domain_unmatched"); assertEquals(r3.features, { trigger: "funding" });
+});
+

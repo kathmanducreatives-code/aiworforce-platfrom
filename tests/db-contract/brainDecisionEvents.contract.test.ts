@@ -3,6 +3,8 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { as, join, key, opts, person, review, sql, team, uuid } from "./lib/brainMemory.ts";
 import { loadCompanyBrainContext, type LoaderDb } from "../../supabase/functions/_shared/companyBrainContextLoader.ts";
+import { recordArgs } from "../../supabase/functions/_shared/lisa/persistence.ts";
+import { loadFixture, replay } from "../edge-functions/_shared/lisa/lisaFixtures.ts";
 import {
   learningPass, readDecisionEvents, recordDecision, recordFeedback, rejectedLearnedKeys, submitLearned, type DecisionRecordInput, type FeedbackRecordInput,
   type RpcDb, type QueryDb,
@@ -202,6 +204,44 @@ Deno.test("W7 action: features are read from the stored record of THIS workspace
   const v = await act(t.ws, t.viewer, "account", acc);
   assertEquals([v.status, v.body.outcome], [403, "forbidden_role"]);
   assertEquals((await rows(t.ws)).length, 2); assertEquals((await rows(other.ws)).length, 0);
+});
+
+Deno.test("W7 · LISA signals: stored with no account_id, the decision reaches the company's account by the signal's stored domain (same workspace only)", opts, async () => {
+  const t = await team(PROFILE); const other = await team(PROFILE);
+  const acc = await account(t.ws, { name: "Buckeye Logistics", domain: "www.buckeye.example", industry: "Logistics", location: "Columbus, OH", employee_count: "120" });
+  // The other tenant holds an account on the same domain: it must never be the one matched.
+  await account(other.ws, { name: "Buckeye Logistics", domain: "buckeye.example", industry: "Software", location: "Austin, TX" });
+  const f = loadFixture("funding");
+  const one = await replay(f, { brain: null, store: { record: () => Promise.resolve({ status: "new", event_id: null }) } });
+  const svcDb = await svc();
+  const store = async (over: Record<string, unknown>) => {
+    const args = await recordArgs({ ...one.signals[0], workspace_id: t.ws, dedupe_key: `contract:${uuid()}`, ...over } as never);
+    const { error } = await svcDb.rpc("lisa_record_signal", args);
+    assert(!error, JSON.stringify(error));
+    const [r] = await sql`select id, account_id from public.signal_events where workspace_id = ${t.ws} and dedupe_key = ${args.p_event.dedupe_key as string}`;
+    assertEquals(r.account_id, null, "LISA stores the company on the signal, never an account_id");
+    return r.id as string;
+  };
+  const withDomain = await store({ company_name: "Buckeye Logistics", company_domain: "buckeye.example" });
+  const nameOnly = await store({ company_name: "Unlisted Freight Co", company_domain: null });
+
+  const a = await act(t.ws, t.editor, "signal", withDomain, "accepted");
+  assertEquals(a.status, 200, JSON.stringify(a.body));
+  assertEquals(a.body.identity, "domain_matched");
+  assertEquals((a.body.features as Record<string, unknown>).industry, "Logistics", "this workspace's account, not the other tenant's");
+  assertEquals((a.body.features as Record<string, unknown>).location, "Columbus, OH");
+  assertEquals((a.body.features as Record<string, unknown>).trigger, "funding", "LISA's own category, not its canonical 'growth'");
+
+  const b = await act(t.ws, t.editor, "signal", nameOnly, "rejected");
+  assertEquals(b.status, 200, "a name-only signal still records the decision");
+  assertEquals(b.body.identity, "name_only");
+  assertEquals(b.body.features, { trigger: "funding" }, "unknown company facts are omitted, never guessed");
+
+  const stored = await rows(t.ws);
+  assertEquals(stored.length, 2, "both reviews became decisions");
+  assertEquals(stored.map((r) => r.subject_kind), ["signal", "signal"]);
+  assertEquals((await rows(other.ws)).length, 0);
+  assert(acc);
 });
 
 Deno.test("W8 action: preview writes nothing; submit queues at most 3 per run and 5 per day; every proposal waits for a person", opts, async () => {
