@@ -46,7 +46,7 @@ export default function QualificationPlanPanel({ flow: f, company, query, onBack
   const detail = phase === 'refused' || (phase === 'running' && f.runStatus) ? f.runStatus?.label ?? P.text
     : phase === 'failed' ? f.error ?? f.runStatus?.label ?? f.run?.reason ?? P.text : P.text;
 
-  const jump = phase === 'approval' ? ['Review the plan and approve', 'sd-q-plan'] : phase === 'blocked' ? ['See what blocks it', 'sd-q-plan'] : phase === 'completed' ? ['See the result', 'sd-q-res'] : null;
+  const jump = phase === 'approval' ? ['Review the plan and approve', 'sd-q-plan'] : phase === 'blocked' ? ['See what blocks it', 'sd-q-plan'] : phase === 'completed' ? ['See the result', 'sd-q-res'] : f.run && (phase === 'refused' || phase === 'failed') ? ['See the reason', 'sd-q-res'] : null;
   const go = (id: string) => { const h = root.current?.querySelector<HTMLElement>(`#${id}`); h?.focus({ preventScroll: true }); h?.scrollIntoView({ block: 'start' }); };
 
   return (
@@ -66,6 +66,8 @@ export default function QualificationPlanPanel({ flow: f, company, query, onBack
         <div>
           <b>{P.label}</b>
           <p data-testid={f.error ? 'strategy-discovery-error' : undefined}>{detail}</p>
+          {/* The server's own reason, as on the mission card; a refused approval already says all of it. */}
+          {phase === 'refused' && f.error && f.error !== detail && f.runStatus?.state !== 'approval_rejected' && <p data-testid="strategy-refusal-reason">{f.error}</p>}
           {jump && <button type="button" className="sd-textlink" onClick={() => go(jump[1])}>{jump[0]}</button>}
           {phase === 'running' && <p>You can close this panel. A run already approved still finishes, and a qualified or pending company is saved to Leads.</p>}
         </div>

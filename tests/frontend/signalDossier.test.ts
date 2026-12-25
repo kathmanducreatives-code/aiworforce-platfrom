@@ -134,3 +134,8 @@ Deno.test("the dossier shows the plan's warnings and the LeadOcean review-only n
   assert(warn > 0 && warn < ui.indexOf("Approve the worst-case spend"));
   assert(ui.includes("f.reviewOnly || f.choice === 'leadocean_only'"));
 });
+
+Deno.test("a refused run shows the server's reason, not only that it stopped", () => {
+  const ui = Deno.readTextFileSync(new URL("../../src/components/signals/dossier/QualificationPlanPanel.tsx", import.meta.url));
+  assert(/phase === 'refused' && f\.error && .*strategy-refusal-reason/.test(ui));
+});
