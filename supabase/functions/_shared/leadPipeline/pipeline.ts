@@ -41,6 +41,7 @@ import { collectSignals, type Signal, type SignalPlan, type SignalStatus } from 
 import { DEFAULT_WEIGHTS, rankLeads, type RankResult, type RankWeights } from "./ranking.ts";
 import { employmentFrom, enrichPhones, redactPhoneRecord, type PhoneClass, type PhoneRecord, type PhoneTarget } from "./phones.ts";
 import { ledgeredInvoker } from "./apifyInvoker.ts";
+import { asyncLedgeredInvoker, type ApifyTransport, type RunCharge, type RunLedger } from "./apifyRuns.ts";
 import { EMPTY_FUNNEL, estimateCandidates, yieldReport, type CandidateEstimate, type FunnelCounts, type YieldReport } from "./metrics.ts";
 
 export const PIPELINE_VERSION = "lead-pipeline-v1" as const;
@@ -165,6 +166,8 @@ export interface PipelineInput {
   leadocean: DiscoveryAdapter | null;
   leadoceanDeps: AdapterDeps | null;
   apify: ActorInvoker | null;
+  /** Asynchronous Apify runs (apifyRuns.ts). Present: they replace `apify` for every step, and a run that outlives the request throws RunPending. */
+  apifyRuns?: { transport: ApifyTransport; ledger: RunLedger; deadlineMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void> } | null;
   ledger: UsageLedger;
   checkpoints: CheckpointStore;
   existing: ExclusionIndex;
@@ -188,7 +191,9 @@ export interface PipelineRun {
   reason: string | null;
   plan: DiscoveryPlan;
   discovery: Pick<DiscoveryRun, "status" | "reason" | "steps" | "counts" | "credits"> | null;
-  canonical: { spentUsd: number; stopped: string | null; read: number } | null;
+  canonical: { spentUsd: number; stopped: string | null; detail?: string | null; read: number } | null;
+  /** Every Apify run's charge and how sure it is (async runs only). */
+  charges?: RunCharge[];
   signals: { spentUsd: number; stopped: string | null; statuses: SignalStatus[]; skipped: { companyKey: string; reason: string }[] } | null;
   phones: { recordsCharged: number; stopped: string | null; skipped: { personKey: string; reason: string }[] } | null;
   queue: PipelineLead[];
@@ -285,7 +290,10 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
   // Every Apify run is reserved in the durable ledger first (replay on re-run, never re-bought after an uncertain charge).
   const apifyCeiling = (input.approvals.canonicalMaxUsd ?? 0) + (input.approvals.signals?.maxUsd ?? 0);
   const timed = withTimeout(input.apify, timeout);
-  const apify = timed ? ledgeredInvoker(timed, input.ledger, { workspaceId: input.workspaceId, missionId: `${missionId}:apify`, maxUsd: apifyCeiling }) : null;
+  const scope = { workspaceId: input.workspaceId, missionId: `${missionId}:apify`, maxUsd: apifyCeiling };
+  const ar = input.apifyRuns;
+  const runs = ar ? asyncLedgeredInvoker(ar.transport, ar.ledger, scope, { deadlineMs: ar.deadlineMs, now: ar.now, sleep: ar.sleep }) : null;
+  const apify = runs ?? (timed ? ledgeredInvoker(timed, input.ledger, scope) : null);
   let canonical: CanonicalRun | null = null;
   let leads = run.leads;
   if (input.approvals.canonicalMaxUsd != null) {
@@ -447,9 +455,10 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
   const partial = run.status === "partial" || !!canonical?.stopped || !!signalRun?.stopped || !!phones?.stopped;
   return {
     version: PIPELINE_VERSION, status: partial ? "partial" : "completed",
-    reason: [run.reason, canonical?.stopped && `canonical: ${canonical.stopped}`, signalRun?.stopped && `signals: ${signalRun.stopped}`, phones?.stopped && `phones: ${phones.stopped}`].filter(Boolean).join("; ") || null,
+    reason: [run.reason, canonical?.stopped && `canonical: ${canonical.stopped}${canonical.detail ? ` (${canonical.detail})` : ""}`, signalRun?.stopped && `signals: ${signalRun.stopped}`, phones?.stopped && `phones: ${phones.stopped}`].filter(Boolean).join("; ") || null,
     plan, discovery,
-    canonical: canonical ? { spentUsd: canonical.spentUsd, stopped: canonical.stopped, read: canonical.statuses.filter((s) => s.state === "read").length } : null,
+    canonical: canonical ? { spentUsd: canonical.spentUsd, stopped: canonical.stopped, ...(canonical.detail ? { detail: canonical.detail } : {}), read: canonical.statuses.filter((s) => s.state === "read").length } : null,
+    ...(runs ? { charges: runs.charges } : {}),
     signals: signalRun ? { spentUsd: signalRun.spentUsd, stopped: signalRun.stopped, statuses: signalRun.statuses, skipped: signalSkipped } : null,
     phones: phones ? { recordsCharged: phones.recordsCharged, stopped: phones.stopped, skipped: phones.skipped } : null,
     queue: out.filter((x) => x.rank.lane === "queue"), review: out.filter((x) => x.rank.lane === "review"), excluded: out.filter((x) => x.rank.lane === "excluded"),

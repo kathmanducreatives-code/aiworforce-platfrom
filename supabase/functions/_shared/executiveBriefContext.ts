@@ -22,6 +22,7 @@
 //   A FAILED READ IS REPORTED, NOT HIDDEN. It lands in `unavailable_sources`
 //   and the section is empty, so the brief can say what it could not see.
 
+import { LEAD_SOURCE_SIGNAL, leadSourceSignalId } from "./leadPipeline/leadSignal.ts";
 import { canonicalRows } from "./lisa/canonical.ts";
 import { isFixtureRow } from "./signalHandoff.ts";
 import { isStale } from "./lisa/verify.ts";
@@ -251,7 +252,7 @@ export async function collectExecutiveContext(
     .order("created_at", { ascending: false }).limit(BRIEF_LIMITS.signals);
   const leadQ = db.from("lead_candidates")
     // ATLAS discovery leads: only the verification verdict/qualification is read (never the whole raw).
-    .select("id, account_id, signal_id, plan_id, status, fit_score, priority, reason, next_action, created_at, updated_at, lead_type, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_qualification:raw->agentory_pipeline->statuses->>qualification")
+    .select("id, account_id, signal_id, plan_id, status, fit_score, priority, reason, next_action, created_at, updated_at, lead_type, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_qualification:raw->agentory_pipeline->statuses->>qualification, " + LEAD_SOURCE_SIGNAL)
     .eq("workspace_id", workspaceId).gte("updated_at", since)
     .order("updated_at", { ascending: false }).limit(BRIEF_LIMITS.leads);
   const contentQ = db.from("content_item")
@@ -425,7 +426,7 @@ export async function collectExecutiveContext(
     if (fit !== null) reasons.push(`fit ${Math.round(fit)}/100`);
     if (pr === "high" || pr === "hot") { score += 20; reasons.push("marked high priority"); }
     else if (pr === "medium") score += 10;
-    if (s(r.signal_id)) { score += 10; reasons.push("backed by a buying signal"); }
+    if (leadSourceSignalId(r)) { score += 10; reasons.push("backed by a buying signal"); }
     const age = daysBetween(s(r.updated_at) ?? s(r.created_at), now);
     if (age !== null && age <= 2) score += 10;
     // ATLAS discovery leads are VERIFIED only when ATLAS verified them; until then their company

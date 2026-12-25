@@ -14,7 +14,7 @@ import { observationFromCompany } from "../candidateObservation.ts";
 import { normalizeLinkedInCompanyEnriched } from "../hiringActorNormalizers.ts";
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import { isFresh, type CachedCompanyRecord, type EvidenceCache } from "./evidenceCache.ts";
-import { rethrowPending, failureDetail } from "./runErrors.ts";
+import { chargeNote, failedChargeUsd, failureDetail, isProviderRefusal, rethrowPending } from "./runErrors.ts";
 
 export const COMPANY_RECORD_ACTOR = Object.freeze({ key: "apify_linkedin_company_details", actorId: "harvestapi/linkedin-company", perItemUsd: 0.004, perStartUsd: 0.00005 });
 
@@ -33,13 +33,16 @@ export interface CanonicalRun {
   facts: Map<string, CanonicalFacts>;
   statuses: { companyKey: string; state: "read" | "not_found" | "unavailable" | "skipped_budget" | "no_linkedin"; reason: string | null }[];
   spentUsd: number;
+  /** Why the read stopped: `budget`, `refused` (nothing ran, $0) or `charge_uncertain` (may have billed). */
   stopped: string | null;
+  /** The provider's own reason, made safe, and how the spend was counted. */
+  detail?: string | null;
 }
 
 /**
  * Read company records for the targets, one batched run, inside a USD ceiling.
  * The whole batch's worst case must fit, or nothing is bought. A failed run may
- * have been billed: its worst case is counted and nothing is retried.
+ * have been billed: its worst case is counted. A refused one ran nothing and costs $0. Neither is retried.
  */
 export async function readCompanyRecords(targets: readonly CanonicalTarget[], invoke: ActorInvoker | null, opts: { maxUsd: number; now: Date; idPrefix: string }): Promise<CanonicalRun> {
   const evidence = new Map<string, EvidenceItem[]>();
@@ -92,7 +95,8 @@ export async function readCompanyRecords(targets: readonly CanonicalTarget[], in
   } catch (e) {
     rethrowPending(e);
     for (const t of batch) statuses.push({ companyKey: t.companyKey, state: "unavailable", reason: `company record read failed (${failureDetail(e)}); not retried` });
-    return { evidence, facts, statuses, spentUsd: worst, stopped: "charge_uncertain" };
+    return { evidence, facts, statuses, spentUsd: failedChargeUsd(e, worst), stopped: isProviderRefusal(e) ? "refused" : "charge_uncertain",
+      detail: `${failureDetail(e)}; ${chargeNote(e)}, not retried` };
   }
 }
 

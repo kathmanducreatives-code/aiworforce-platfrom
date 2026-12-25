@@ -53,15 +53,17 @@ const Auth = () => {
   const safeNext = isSameOriginRelativePath(nextParam) ? nextParam : null;
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       // Only react to a real sign-in; don't auto-redirect during recovery flow.
       if (event === 'SIGNED_IN' && session?.user) {
         if (safeNext) {
           window.location.href = safeNext;
           return;
         }
-        const dest = await destinationForUser(session.user.id);
-        navigate(dest, { replace: true });
+        // DEFERRED, NEVER AWAITED HERE: auth-js can call this while it holds the auth lock, and the
+        // query needs that lock, so awaiting it here blocks every tab of the app (they then steal it).
+        const userId = session.user.id;
+        setTimeout(() => { void destinationForUser(userId).then((dest) => navigate(dest, { replace: true })); }, 0);
       }
     });
     return () => subscription.unsubscribe();

@@ -491,6 +491,23 @@ export interface StrategyRunView {
   originalRequest: string | null;
 }
 
+/**
+ * What "Open in Workbench" shows: this run's saved leads, as the lead table (without a `panel` the
+ * Workbench looks for a task's output, and a discovery run has none). Null when nothing was saved:
+ * a button that opens an empty table would suggest otherwise.
+ */
+export function discoveryWorkbenchTarget(run: Pick<StrategyRunView, 'workbenchPlanId' | 'written' | 'strategy'>) {
+  if (!run.workbenchPlanId || run.written === 0) return null;
+  return {
+    planId: run.workbenchPlanId,
+    panel: {
+      kind: 'lead_results' as const, title: 'Discovery results', subtitle: strategyLabel(run.strategy),
+      source_type: 'strategy_discovery', lead_count: run.written ?? 0, enrichable_count: 0,
+      lead_candidate_ids: [] as string[], plan_id: run.workbenchPlanId, actions: [] as string[],
+    },
+  };
+}
+
 /** Provider-supplied URLs are untrusted: only http(s) links are ever rendered. */
 export function safeHref(u: string | null): string | null {
   if (!u) return null;

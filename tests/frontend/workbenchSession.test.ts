@@ -135,7 +135,8 @@ Deno.test("wiring: the context stores selections per conversation", async () => 
     "a single global selectedOutput is the defect itself");
   assertFalse(/useState<WorkbenchSelection \| null>\(null\)/.test(src),
     "the old single-slot state must be gone, not merely unused");
-  assert(src.includes("conversationBucket(sel.conversationId, activeConversationId)"),
+  // openSelectionTarget wraps conversationBucket (preApifyAcceptance.test.ts covers its rules).
+  assert(src.includes("openSelectionTarget({ chatClosed: mode === 'closed', selectionConversationId: sel.conversationId, activeConversationId })") && src.includes("[target.bucket]: sel"),
     "a selection is filed under ITS OWN conversation");
 });
 

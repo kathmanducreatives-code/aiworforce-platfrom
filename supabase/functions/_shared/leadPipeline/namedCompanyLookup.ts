@@ -12,6 +12,10 @@
 //              never merged and one is never picked: the user is told, nothing qualifies
 //   not_found  no returned record has that name → nothing is admitted ("Acme" ≠ "Acme Labs")
 //
+// When the company's website is already known (a hand-off proved it), the record must ALSO carry that
+// website: it settles two pages of one name, and a same-named record with another website is not the
+// company (`other_website`). A known LinkedIn page is read directly and is its own identity.
+//
 // Spend is bounded like every Apify step: the worst case is priced in the plan, reserved in the
 // ledger before the run, and a failed run is counted at its worst case and never retried.
 
@@ -22,21 +26,31 @@ import { observationFromCompany } from "../candidateObservation.ts";
 import { normalizeLinkedInCompanyEnriched } from "../hiringActorNormalizers.ts";
 import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import { COMPANY_RECORD_ACTOR } from "./canonical.ts";
+import { canonicalDomain } from "./identity.ts";
 import { failedChargeUsd, rethrowPending, failureDetail, chargeNote } from "./runErrors.ts";
 
 /** Candidates bought per name: enough to see a second company of the same name. */
 export const LOOKUP_RESULTS_PER_NAME = 5;
 export const NAMED_LOOKUP_ROUTE = "lead_pipeline_named_company_lookup";
 
-export const lookupWorstCaseUsd = (names: number) =>
-  Math.round((COMPANY_RECORD_ACTOR.perStartUsd + COMPANY_RECORD_ACTOR.perItemUsd * names * LOOKUP_RESULTS_PER_NAME) * 1e6) / 1e6;
+/** A company to find: by name (its known website, if any, must match), or by its LinkedIn page. */
+export interface LookupTarget { name: string; domain?: string; linkedinUrl?: string }
+
+/** The most records a lookup buys: several candidates per name, one per known page. */
+export const lookupItems = (targets: readonly LookupTarget[]) => targets.reduce((n, t) => n + (t.linkedinUrl ? 1 : LOOKUP_RESULTS_PER_NAME), 0);
+export const lookupWorstCaseUsd = (items: number) =>
+  Math.round((COMPANY_RECORD_ACTOR.perStartUsd + COMPANY_RECORD_ACTOR.perItemUsd * items) * 1e6) / 1e6;
 
 /** The actor input the plan prices and the run sends: one search per name, as written. */
-export const namedLookupInput = (names: readonly string[]) => ({ searches: [...names] });
+export const namedLookupInput = (targets: readonly LookupTarget[]) => {
+  const searches = targets.filter((t) => !t.linkedinUrl).map((t) => t.name), companies = targets.flatMap((t) => t.linkedinUrl ?? []);
+  return { ...(searches.length ? { searches } : {}), ...(companies.length ? { companies } : {}) };
+};
 
 export type NameResolution =
   | { name: string; state: "resolved"; linkedinUrl: string; recordName: string }
   | { name: string; state: "ambiguous"; candidates: { linkedinUrl: string; recordName: string; domain: string | null }[] }
+  | { name: string; state: "other_website"; domain: string; candidates: { linkedinUrl: string; domain: string | null }[] }
   | { name: string; state: "not_found"; seen: number };
 
 export interface NamedLookup {
@@ -55,19 +69,20 @@ export interface NamedLookup {
 const slug = (u: unknown) => /linkedin\.com\/company\/([^/?#\s]+)/i.exec(String(u ?? ""))?.[1]?.toLowerCase().replace(/\/+$/, "") ?? null;
 
 export async function lookupNamedCompanies(
-  names: readonly string[], invoke: ActorInvoker | null,
+  targets: readonly LookupTarget[], invoke: ActorInvoker | null,
   opts: { maxUsd: number; now: Date; idPrefix: string; missionId?: string | null },
 ): Promise<NamedLookup> {
   const out: NamedLookup = { companies: [], evidence: new Map(), jobs: new Map(), resolutions: [], rows: 0, dropped: {}, spentUsd: 0, stopped: null, runId: null };
-  const asked = [...new Map(names.map((n) => [companyNameKey(n), n.trim()])).values()].filter(Boolean);
+  const keyOf = (t: LookupTarget) => t.linkedinUrl ? `li:${slug(t.linkedinUrl)}` : `${companyNameKey(t.name)}${t.domain ? `@${canonicalDomain(t.domain)}` : ""}`;
+  const asked = [...new Map(targets.map((t) => [keyOf(t), { ...t, name: t.name.trim() }])).values()].filter((t) => t.name);
   if (!asked.length) return out;
   if (!invoke) { out.stopped = "apify_unavailable"; return out; }
-  const worst = lookupWorstCaseUsd(asked.length);
+  const worst = lookupWorstCaseUsd(lookupItems(asked));
   if (worst > opts.maxUsd + 1e-9) { out.stopped = "budget"; return out; }
   let items: unknown[];
   try {
     const run = await invoke(COMPANY_RECORD_ACTOR.key, namedLookupInput(asked), {
-      maxItems: asked.length * LOOKUP_RESULTS_PER_NAME, idempotencyKey: `${opts.idPrefix}:${COMPANY_RECORD_ACTOR.key}:lookup:${asked.map(companyNameKey).sort().join(",")}`,
+      maxItems: lookupItems(asked), idempotencyKey: `${opts.idPrefix}:${COMPANY_RECORD_ACTOR.key}:lookup:${asked.map(keyOf).sort().join(",")}`,
     });
     items = run.items;
     out.runId = run.runId ?? null;
@@ -90,9 +105,15 @@ export async function lookupNamedCompanies(
     const norm = normalizeLinkedInCompanyEnriched(r);
     records.set(s, { norm, key: companyNameKey(norm.company_name ?? "") });
   }
-  for (const name of asked) {
-    const k = companyNameKey(name);
-    const hits = [...records.entries()].filter(([, v]) => v.key && v.key === k);
+  for (const target of asked) {
+    const { name } = target;
+    const k = companyNameKey(name), page = slug(target.linkedinUrl), site = canonicalDomain(target.domain);
+    const named = [...records.entries()].filter(([s, v]) => page ? s === page : v.key && v.key === k);
+    const hits = site ? named.filter(([, v]) => canonicalDomain(v.norm.canonical_domain) === site) : named;
+    if (site && named.length && !hits.length) {
+      out.resolutions.push({ name, state: "other_website", domain: site, candidates: named.map(([s, v]) => ({ linkedinUrl: `https://www.linkedin.com/company/${s}`, domain: v.norm.canonical_domain ?? null })) });
+      continue;
+    }
     if (!hits.length) { out.resolutions.push({ name, state: "not_found", seen: records.size }); continue; }
     if (hits.length > 1) {
       out.resolutions.push({ name, state: "ambiguous", candidates: hits.map(([s, v]) => ({ linkedinUrl: `https://www.linkedin.com/company/${s}`, recordName: v.norm.company_name ?? "", domain: v.norm.canonical_domain ?? null })) });
@@ -121,5 +142,6 @@ export async function lookupNamedCompanies(
 export function resolutionSummary(rs: readonly NameResolution[]): string {
   return rs.map((r) => r.state === "resolved" ? `"${r.name}" identified as ${r.linkedinUrl}`
     : r.state === "ambiguous" ? `"${r.name}" is ambiguous: ${r.candidates.length} different companies have that name (${r.candidates.map((c) => c.linkedinUrl).join(", ")}); none was chosen — supply its website or LinkedIn page`
+    : r.state === "other_website" ? `"${r.name}" not proven: ${r.candidates.map((c) => `${c.linkedinUrl} has ${c.domain ? `the website ${c.domain}` : "no website"}`).join(", ")}, not ${r.domain}; none was chosen`
     : `"${r.name}" not found: no company record of ${r.seen} returned has that exact name; nothing was guessed`).join("; ");
 }

@@ -67,6 +67,25 @@ export function conversationBucket(
 }
 
 /**
+ * Where a newly opened selection goes.
+ *
+ * Opened from another page (the chat is closed) with no conversation of its own, it belongs to NO
+ * chat: filing it under whichever chat was last on screen would overwrite that chat's Workbench, so
+ * the workspace opens on its home view and the selection keeps the unscoped bucket.
+ */
+export function openSelectionTarget(input: {
+  chatClosed: boolean;
+  selectionConversationId: string | null | undefined;
+  activeConversationId: string | null | undefined;
+}): { bucket: string; leaveChat: boolean } {
+  const outside = input.chatClosed && !input.selectionConversationId;
+  return {
+    bucket: conversationBucket(input.selectionConversationId, outside ? null : input.activeConversationId),
+    leaveChat: outside,
+  };
+}
+
+/**
  * Does this selection belong to the conversation the user is looking at?
  *
  * A selection with no conversation is NOT assumed to belong to the active one.

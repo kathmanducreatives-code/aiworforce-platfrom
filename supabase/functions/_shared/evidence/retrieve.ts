@@ -8,6 +8,7 @@
 // Every source is read in its own try: one unavailable table degrades to a
 // named gap in `sources`, never a thrown request and never a silent empty.
 
+import { LEAD_SOURCE_SIGNAL, leadSourceSignalId } from "../leadPipeline/leadSignal.ts";
 import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { WEB_EVIDENCE_TABLE } from "../webEvidenceStore.ts";
 import {
@@ -206,7 +207,7 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
   try {
     const { data, error } = await db.from("lead_candidates")
       // D1: the verification verdict and the LISA event behind a hand-off lead (never the whole raw).
-      .select("id, account_id, status, fit_score, reason, created_at, signal_id, plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, " +
+      .select("id, account_id, status, fit_score, reason, created_at, signal_id, " + LEAD_SOURCE_SIGNAL + ", plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, " +
         // D2 read model: the stored checks and facts, by named path (never the whole raw).
         "d2_eligibility:raw->agentory_pipeline->statuses->>qualification, d2_qualification_checks:raw->agentory_pipeline->qualification->checks, " +
         "d2_verification_checks:raw->agentory_pipeline->company_verification->checks, d2_verification_facts:raw->agentory_pipeline->company_verification->facts, " +
@@ -224,7 +225,7 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
       // discovery plan (`task_plans.plan.lead_pipeline.source_signal.id`), not on the lead, so a
       // lead without `signal_id` is linked through its `plan_id` — the same resolution lead-pipeline
       // uses (lisaHeldForLeads). Read-only, this workspace only; a failed read links nothing.
-      const planIds = [...new Set(rows.filter((r) => !s(r.signal_id) && s(r.plan_id)).map((r) => s(r.plan_id)!))];
+      const planIds = [...new Set(rows.filter((r) => !leadSourceSignalId(r) && s(r.plan_id)).map((r) => s(r.plan_id)!))];
       const planSignal = new Map<string, string>();
       if (planIds.length) {
         try {
@@ -235,7 +236,7 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
           }
         } catch { /* no link */ }
       }
-      items.push(...rows.map((r) => leadItem(s(r.signal_id) || !s(r.plan_id) ? r : { ...r, signal_id: planSignal.get(s(r.plan_id)!) ?? null }, i.workspaceId, now)));
+      items.push(...rows.map((r) => leadItem({ ...r, signal_id: leadSourceSignalId(r) ?? (s(r.plan_id) ? planSignal.get(s(r.plan_id)!) ?? null : null) }, i.workspaceId, now)));
       sources.lead = rows.length ? "ok" : "empty";
     }
   } catch { /* stays unavailable */ }

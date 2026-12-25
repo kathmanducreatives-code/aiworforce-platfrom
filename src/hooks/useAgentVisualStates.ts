@@ -3,6 +3,7 @@ import { useApprovals } from './useApprovals';
 import { useCompanyBrain } from './useCompanyBrain';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { subscribeActivityFeed } from '@/lib/orchestration';
+import { withAuthLockRetry } from '@/lib/authLockRetry';
 import { coalesceLoads } from '@/lib/chat/coalescedLoad';
 import { fetchAgentSlugs, fetchLiveTasks, fetchPlanningPlans, fetchTaskSlugs } from '@/lib/agent3d/liveSources';
 import {
@@ -52,7 +53,7 @@ export function useAgentVisualStates(workspaceId: string | null): { states: Reco
     if (!workspaceId) return;
     let cancelled = false;
     const load = coalesceLoads(async () => {
-      const [t, p] = await Promise.all([fetchLiveTasks(workspaceId, Date.now()), fetchPlanningPlans(workspaceId)]);
+      const [t, p] = await withAuthLockRetry(() => Promise.all([fetchLiveTasks(workspaceId, Date.now()), fetchPlanningPlans(workspaceId)]));
       if (cancelled) return;
       setTasks(t); setPlans(p); setNow(Date.now()); setReady(true); setFailed(false);
     }, {
@@ -61,7 +62,7 @@ export function useAgentVisualStates(workspaceId: string | null): { states: Reco
     });
     reload.current = load;
     void load();
-    fetchAgentSlugs(workspaceId).then((m) => { if (!cancelled) setAgentSlugs(m); }).catch(() => {});
+    withAuthLockRetry(() => fetchAgentSlugs(workspaceId)).then((m) => { if (!cancelled) setAgentSlugs(m); }).catch(() => {});
     const unsubActivity = subscribeActivityFeed(workspaceId, () => void load());
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', onVisible);

@@ -37,6 +37,7 @@ import { discoveryWalksEnabled, supabaseWalkStore } from "../_shared/leadPipelin
 import { supabaseCheckpointStore } from "../_shared/leadPipeline/checkpoint.ts";
 import { loadExistingRecords } from "../_shared/leadPipeline/history.ts";
 import { pipelineApifyInvoker } from "../_shared/leadPipeline/apifyInvoker.ts";
+import { leadSourceSignalId } from "../_shared/leadPipeline/leadSignal.ts";
 import { apifyHttpTransport, asyncLedgeredInvoker, supabaseRunLedger } from "../_shared/leadPipeline/apifyRuns.ts";
 import { handleVerifyRequest, parseVerifyRequest } from "../_shared/leadPipeline/verifyService.ts";
 import type { VerifyLead, VerifySelection } from "../_shared/leadPipeline/verifyExisting.ts";
@@ -102,15 +103,15 @@ async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySel
 const VERIFY_BATCH_SCAN = 500;
 
 /**
- * LISA V2.2: the grounded facts of the signal each lead came from (the lead's signal_id, else its
+ * LISA V2.2: the grounded facts of the signal each lead came from (the signal the lead names, else its
  * discovery plan's source signal), resolved to the event's canonical row. Read-only; a failed read
  * means no reuse (ATLAS researches as before), never an error.
  */
 async function lisaHeldForLeads(admin: SupabaseClient, ws: string,
-  rows: { id: string; plan_id: string | null; signal_id?: string | null }[]): Promise<Map<string, LisaHeldForLead>> {
+  rows: { id: string; plan_id: string | null; signal_id?: string | null; raw?: Record<string, unknown> | null }[]): Promise<Map<string, LisaHeldForLead>> {
   const out = new Map<string, LisaHeldForLead>();
   try {
-    const planIds = [...new Set(rows.filter((r) => !r.signal_id && r.plan_id).map((r) => r.plan_id!))];
+    const planIds = [...new Set(rows.filter((r) => !leadSourceSignalId(r) && r.plan_id).map((r) => r.plan_id!))];
     const { data: plans } = planIds.length
       ? await admin.from("task_plans").select("id, plan").eq("workspace_id", ws).in("id", planIds)
       : { data: [] };
@@ -118,7 +119,7 @@ async function lisaHeldForLeads(admin: SupabaseClient, ws: string,
       .map((p) => [p.id, p.plan?.lead_pipeline?.source_signal?.id ?? null]));
     const cache = new Map<string, LisaHeldForLead | null>();
     for (const r of rows) {
-      const sid = r.signal_id ?? (r.plan_id ? planSignal.get(r.plan_id) ?? null : null);
+      const sid = leadSourceSignalId(r) ?? (r.plan_id ? planSignal.get(r.plan_id) ?? null : null);
       if (!sid) continue;
       if (!cache.has(sid)) {
         const row = await canonicalSignalById<CanonicalSignalRow>(admin as never, ws, sid, SIGNAL_ROW_COLUMNS);
