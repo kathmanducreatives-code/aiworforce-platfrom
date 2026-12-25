@@ -27,6 +27,7 @@ import { normalizeLinkedInCompanyEnriched } from "../hiringActorNormalizers.ts";
 import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import { COMPANY_RECORD_ACTOR } from "./canonical.ts";
 import { canonicalDomain } from "./identity.ts";
+import { sameSite } from "../pageIntentResolver.ts";
 import { failedChargeUsd, rethrowPending, failureDetail, chargeNote } from "./runErrors.ts";
 
 /** Candidates bought per name: enough to see a second company of the same name. */
@@ -109,7 +110,10 @@ export async function lookupNamedCompanies(
     const { name } = target;
     const k = companyNameKey(name), page = slug(target.linkedinUrl), site = canonicalDomain(target.domain);
     const named = [...records.entries()].filter(([s, v]) => page ? s === page : v.key && v.key === k);
-    const hits = site ? named.filter(([, v]) => canonicalDomain(v.norm.canonical_domain) === site) : named;
+    // LinkedIn often lists a page of the company's own site ("jobs.acme.com"): that is still its website.
+    // The exact website wins when both are returned; another domain never matches.
+    const exact = site ? named.filter(([, v]) => canonicalDomain(v.norm.canonical_domain) === site) : named;
+    const hits = site && !exact.length ? named.filter(([, v]) => !!v.norm.canonical_domain && sameSite(site, v.norm.canonical_domain)) : exact;
     if (site && named.length && !hits.length) {
       out.resolutions.push({ name, state: "other_website", domain: site, candidates: named.map(([s, v]) => ({ linkedinUrl: `https://www.linkedin.com/company/${s}`, domain: v.norm.canonical_domain ?? null })) });
       continue;
@@ -131,7 +135,7 @@ export async function lookupNamedCompanies(
     out.jobs.set(s, []);
     out.companies.push({
       provider: "apify", recordId: v.norm.external_source_id, retrievedAt: at,
-      name: v.norm.company_name ?? name, domain: v.norm.canonical_domain, linkedinUrl,
+      name: v.norm.company_name ?? name, domain: site ?? v.norm.canonical_domain, linkedinUrl,
       industry: v.norm.provider_industry ? [v.norm.provider_industry] : null, assertedFilters: [], ignoredFilters: [],
     });
   }

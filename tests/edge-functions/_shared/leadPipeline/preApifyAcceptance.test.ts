@@ -14,6 +14,7 @@ import type { ActorInvoker } from "../../../../supabase/functions/_shared/discov
 import { ACTOR_BUILDS } from "../../../../supabase/functions/_shared/leadPipeline/actorBuilds.ts";
 import { ApifyRefusal, pipelineApifyInvoker, ledgeredInvoker } from "../../../../supabase/functions/_shared/leadPipeline/apifyInvoker.ts";
 import { apifyHttpTransport, memoryRunLedger, RunPending } from "../../../../supabase/functions/_shared/leadPipeline/apifyRuns.ts";
+import { missionOutcome } from "../../../../supabase/functions/_shared/leadPipeline/outcome.ts";
 import { memoryCheckpointStore } from "../../../../supabase/functions/_shared/leadPipeline/checkpoint.ts";
 import { ExclusionIndex } from "../../../../supabase/functions/_shared/leadPipeline/exclusions.ts";
 import { runDiscoveryStrategy } from "../../../../supabase/functions/_shared/leadPipeline/multiProvider.ts";
@@ -88,6 +89,18 @@ Deno.test("R1 · Auto verifies a handed-off company before any contact: lookup �
   assertEquals(lo.calls.length, 0, "no contact was bought");
   const all = [...r.queue, ...r.review, ...r.excluded];
   assertEquals(all.map((l) => l.company.name), ["Larkspur & Larkspur"], "an employer that only claims the website is not the company");
+});
+
+Deno.test("R1b · a record listing a page of the known website (jobs.…) is the company, kept under its known website; a lookalike is not", async () => {
+  const s = spec(), plan = planStrategy(s, CTX);
+  const run = (items: unknown[]) => runDiscoveryStrategy({ ...base(s, plan), leadocean: null, apify: lookupApify(items).invoke, ledger: memoryLedger() });
+  const all = (r: Awaited<ReturnType<typeof run>>) => [...r.queue, ...r.review, ...r.excluded].map((l) => [l.company.linkedinUrl, l.company.domain]);
+  const own = await run([rec("larkspur", "Larkspur & Larkspur", "jobs.larkspur.example")]);
+  assertEquals(all(own), [["https://www.linkedin.com/company/larkspur", "larkspur.example"]]);
+  assertEquals(own.queue.length + own.review.length, 1, "not excluded");
+  const both = await run([rec("larkspur-jobs", "Larkspur & Larkspur", "jobs.larkspur.example"), rec("larkspur", "Larkspur & Larkspur", "larkspur.example")]);
+  assertEquals(all(both).map((x) => x[0]), ["https://www.linkedin.com/company/larkspur"], "the exact website wins");
+  assertEquals(all(await run([rec("fake", "Larkspur & Larkspur", "notlarkspur.example")])), []);
 });
 
 Deno.test("R2 · a record with the right name and another website is not the company: nothing admitted, and the run says why", async () => {
@@ -172,4 +185,14 @@ Deno.test("A3 · an Apify run that outlives the request is pending, and the resu
   const r = await go();
   assertEquals([api.purchases(), lo.calls.length], [1, 1]);
   assert(r.spend.apifyUsd > 0);
+});
+
+Deno.test("O1 · the outcome says why the company was not found, and a refused run points at its reason, not at questions nobody asked", () => {
+  const base = { requested: 1, qualified: 0, pending: 0, rejected: 0 };
+  const note = '"Borealis" not proven: its page has the website borealis.co.uk, not borealis.com; none was chosen';
+  const none = missionOutcome({ ...base, runStatus: "completed", lookupNote: note });
+  assertEquals([none.status, none.summary], ["no_results", `The company could not be confirmed: ${note}.`]);
+  assertEquals(missionOutcome({ ...base, runStatus: "completed" }).summary, "No company matched the search.", "a search by criteria reads as before");
+  assertStringIncludes(missionOutcome({ ...base, rejected: 1, runStatus: "completed", lookupNote: note }).summary, "ruled out by your requirements");
+  assertEquals(missionOutcome({ ...base, runStatus: "blocked", reason: "refused" }).nextStep, "Resolve the reason above, then plan again.");
 });

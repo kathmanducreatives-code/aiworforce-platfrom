@@ -25,12 +25,13 @@ import { ProviderRunSummaryCard } from './ProviderRunSummaryCard';
 const nameOf = (p: string) => PROVIDER_LABEL[p] ?? p;
 const VERDICT_TONE = { qualified: 'text-emerald-300/90', pending: 'text-amber-200/80', rejected: 'text-muted-foreground' } as const;
 
-export function StrategyDiscoveryPanel({ messageId, query, requestedCount, conversationId, signalId }: { messageId: string; query: string; requestedCount?: number | null; conversationId?: string | null; signalId?: string | null }) {
+/** `onWorkbenchOpened`: a card shown in an overlay closes it, or the Workbench opens behind it. */
+export function StrategyDiscoveryPanel({ messageId, query, requestedCount, conversationId, signalId, onWorkbenchOpened }: { messageId: string; query: string; requestedCount?: number | null; conversationId?: string | null; signalId?: string | null; onWorkbenchOpened?: () => void }) {
   if ((!strategyDiscoveryUiEnabled() && MOCK === 'off') || !query.trim()) return null;
-  return <Panel messageId={messageId} query={query} requestedCount={requestedCount ?? null} conversationId={conversationId ?? null} signalId={signalId ?? null} />;
+  return <Panel messageId={messageId} query={query} requestedCount={requestedCount ?? null} conversationId={conversationId ?? null} signalId={signalId ?? null} onWorkbenchOpened={onWorkbenchOpened} />;
 }
 
-function Panel({ messageId, query, requestedCount, conversationId, signalId }: { messageId: string; query: string; requestedCount: number | null; conversationId: string | null; signalId: string | null }) {
+function Panel({ messageId, query, requestedCount, conversationId, signalId, onWorkbenchOpened }: { messageId: string; query: string; requestedCount: number | null; conversationId: string | null; signalId: string | null; onWorkbenchOpened?: () => void }) {
   const [open, setOpen] = useState(false);
   const {
     choice, plan, approved, setApproved, state, error, run, history, reviewOnly, acceptLikely, mode, draft, setDraft,
@@ -155,7 +156,13 @@ function Panel({ messageId, query, requestedCount, conversationId, signalId }: {
               Count likely B2B matches toward the request (labelled “Likely B2B”, never verified)
             </label>
           )}
-          {plan.status === 'ready' && reviewOnly && (
+          {plan.status === 'ready' && plan.warnings.length > 0 && (
+            <div role="note" aria-label="Before you approve" className="rounded-lg border border-amber-300/30 bg-amber-300/[0.06] px-3 py-2 text-amber-100/90" data-testid="strategy-warnings">
+              {plan.warnings.map((w) => <p key={w}>{w}.</p>)}
+            </div>
+          )}
+          {/* LeadOcean alone is always sent as review-only (baseBody), so it says so too. */}
+          {plan.status === 'ready' && (reviewOnly || choice === 'leadocean_only') && (
             <div className="text-[length:var(--ag-type-decision)] text-amber-200/80" data-testid="strategy-review-only-note">Review-only: requirements no approved tool can prove stay unverified. Those companies are listed as “Needs verification” and are never counted as qualified.</div>
           )}
           {plan.status === 'ready' && !flexibleUnsupported && (
@@ -177,7 +184,7 @@ function Panel({ messageId, query, requestedCount, conversationId, signalId }: {
         </div>
       )}
 
-      {run && <RunResult run={run} conversationId={conversationId} />}
+      {run && <RunResult run={run} conversationId={conversationId} onWorkbenchOpened={onWorkbenchOpened} />}
 
       {history.length > 1 && (
         <table className="mt-3 w-full text-left text-[length:var(--ag-type-decision)] text-[var(--ag-fg-2)]" data-testid="strategy-comparison">

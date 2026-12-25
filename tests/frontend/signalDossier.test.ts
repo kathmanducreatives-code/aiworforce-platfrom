@@ -4,7 +4,7 @@ import { assert, assertEquals, assertFalse, assertStringIncludes } from "https:/
 import { normalizeSignalEventRow } from "../../src/lib/signalEventProjection.ts";
 import { normalizeCompanyBrain } from "../../src/lib/normalizeCompanyBrain.ts";
 import {
-  atlasFromRun, companyFit, dossierBrief, dossierSources, eventConfidence, handoffCheck, marketRelevance, otherFindings, prospectFit, quotedFacts,
+  atlasFromRun, atlasLeadFilter, companyFit, dossierBrief, dossierSources, eventConfidence, handoffCheck, marketRelevance, otherFindings, prospectFit, quotedFacts,
   readAtlasLead, sourceStandingLine, type FitRow,
 } from "../../src/lib/signalDossier.ts";
 import { assess } from "../../supabase/functions/_shared/lisa/assessment.ts";
@@ -120,4 +120,17 @@ Deno.test("quoted facts need their passage; hand-off refusals use the server's o
   assertEquals(handoffCheck(sig(), brain), { ok: true, detail: null });
   assertStringIncludes(handoffCheck(sig({ verification: { level: "single_source", independent_sources: 1 } }), brain).detail!, "Only a verified signal");
   assertStringIncludes(handoffCheck(sig({}, { subject_type: "competitor" }), brain).detail!, "Competitor");
+});
+
+Deno.test("the lead lookup names both places a signal is kept, and never puts a non-uuid in a filter", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  assertEquals(atlasLeadFilter(id), `signal_id.eq.${id},raw->agentory_pipeline->provenance->>source_signal_id.eq.${id}`);
+  assertEquals(atlasLeadFilter("x,workspace_id.neq.y"), null);
+});
+
+Deno.test("the dossier shows the plan's warnings and the LeadOcean review-only note before the approval", () => {
+  const ui = Deno.readTextFileSync(new URL("../../src/components/signals/dossier/QualificationPlanPanel.tsx", import.meta.url));
+  const warn = ui.indexOf('data-testid="strategy-warnings"');
+  assert(warn > 0 && warn < ui.indexOf("Approve the worst-case spend"));
+  assert(ui.includes("f.reviewOnly || f.choice === 'leadocean_only'"));
 });

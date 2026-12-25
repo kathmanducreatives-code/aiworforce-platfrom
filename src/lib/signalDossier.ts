@@ -49,6 +49,15 @@ const VERDICT_OF: Record<string, AtlasVerdict> = { eligible: 'qualified', pendin
 const CONTACT = ['verified', 'requires_role_verification', 'employment_mismatch'] as const;
 
 /** One `lead_candidates` row → ATLAS's verdict; null when ATLAS never recorded one on it. */
+/**
+ * The PostgREST filter for the leads that name ONE signal. A hand-off lead keeps its canonical signal in its
+ * provenance (leadPipeline/leadSignal.ts); `signal_id` has a foreign key to the legacy table and holds only
+ * legacy signals. Null for anything but a uuid, so nothing else is ever written into a filter.
+ */
+export const atlasLeadFilter = (signalId: string): string | null =>
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(signalId)
+    ? `signal_id.eq.${signalId},raw->agentory_pipeline->provenance->>source_signal_id.eq.${signalId}` : null;
+
 export function readAtlasLead(row: { raw?: unknown; updated_at?: string | null; created_at?: string | null } | null | undefined): AtlasRecord | null {
   const p = obj(obj(row?.raw).agentory_pipeline);
   const verdict = VERDICT_OF[String(obj(p.statuses).qualification ?? '')];

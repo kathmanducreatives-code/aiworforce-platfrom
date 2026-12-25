@@ -169,7 +169,11 @@ export default function QualificationPlanPanel({ flow: f, company, query, onBack
             <div><dt>Most it can cost</dt><dd>{worstCaseLine(plan.worstCase).replace(/^./, (c) => c.toUpperCase())}</dd></div>
             <div><dt>Who can approve</dt><dd>A workspace owner or admin</dd></div>
           </dl>
-          {f.reviewOnly && <p className="sd-warn" data-testid="strategy-review-only-note">Review-only: requirements no approved tool can prove stay unverified, so this company cannot come back as qualified on them.</p>}
+          {plan.warnings.length > 0 && (
+            <div role="note" aria-label="Before you approve" className="sd-warn" data-testid="strategy-warnings">{plan.warnings.map((w) => <p key={w}>{w}.</p>)}</div>
+          )}
+          {/* LeadOcean alone is always sent as review-only (baseBody), so it says so too. */}
+          {(f.reviewOnly || f.choice === 'leadocean_only') && <p className="sd-warn" data-testid="strategy-review-only-note">Review-only: requirements no approved tool can prove stay unverified, so this company cannot come back as qualified on them.</p>}
           {plan.steps.some((s) => s.capability === 'apify.website_business_model') && (
             <label className="sd-check" data-testid="strategy-accept-likely"><Checkbox checked={f.acceptLikely} disabled={busy} onCheckedChange={(v) => void f.makePlan(f.choice, f.reviewOnly, v === true)} aria-label="Count a likely B2B match" /> Count a likely B2B match. It is labelled “Likely B2B”, never verified. This makes a new plan.</label>
           )}

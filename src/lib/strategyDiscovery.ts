@@ -66,6 +66,8 @@ export interface StrategyPlanView {
   requirements: RequirementView[];
   /** One question per REQUIRED requirement no tool can check (a blocked plan asks these). */
   questions: string[];
+  /** What the user should know BEFORE approving: records bought for a company nothing has verified yet. */
+  warnings: string[];
   /** What the interpreter assumed, what it could not check, and what it merged — from the contract. */
   interpretation: { assumptions: string[]; disclosures: string[]; merged: { span: string; reason: string }[] };
   /** FLEXIBLE DISCOVERY: what this plan relaxed and the related industries it ranks by. Null = strict. */
@@ -190,6 +192,7 @@ export function readStrategyPlan(body: unknown): StrategyPlanView | null {
     }))) : [],
     // Once each: an any-of group's alternatives used to repeat the same question (pre-fix backends).
     questions: Array.isArray(p.questions) ? [...new Set(p.questions.map(String))] : [],
+    warnings: Array.isArray(p.limitations) ? p.limitations.filter(isObj).filter((l) => l.code === 'unverified_claim').map((l) => str(l.detail)).filter((d): d is string => !!d).map((d) => d.replace(/needs_verification/g, 'needs verification')) : [],
     interpretation: interpretationOf(body),
     flexible: readFlexiblePlan(body.flexible),
     discoveryMode: body.discoveryMode === 'flexible' || body.discoveryMode === 'strict' ? body.discoveryMode : null,

@@ -1,5 +1,7 @@
 // SIGNALS DESIGN HARNESS ONLY — an offline stand-in for the Supabase client. No network, no writes.
 // Reads of lisa_scan_runs and lisa-monitor `status` answer from the scene; everything else is empty.
+import { atlasLeadFilter } from '@/lib/signalDossier';
+import { leadSourceSignalId } from '../../../../supabase/functions/_shared/leadPipeline/leadSignal';
 import { SCENE } from '../scenes';
 import { DOSSIER_LEADS, dossierLeadPipeline } from '../dossierFixtures';
 type Res = { data: unknown; error: unknown; count?: number };
@@ -20,7 +22,7 @@ const channel = { on() { return channel; }, subscribe() { return channel; }, uns
 /** lead_candidates, by the signal it names. `?atlas=error` shows the state where the record cannot be read. */
 const leads = (rows: unknown[] = DOSSIER_LEADS): unknown => new Proxy({}, { get: (_t, prop) => {
   if (prop === 'then') return (res: (v: Res) => unknown) => Promise.resolve(new URLSearchParams(window.location.search).get('atlas') === 'error' ? { data: null, error: { message: 'preview: unavailable' } } : { data: rows, error: null }).then(res);
-  if (prop === 'eq') return (k: string, v: string) => leads(k === 'signal_id' ? rows.filter((r) => (r as { signal_id: string }).signal_id === v) : rows);
+  if (prop === 'or') return (f: string) => leads(rows.filter((r) => { const id = leadSourceSignalId(r); return !!id && f === atlasLeadFilter(id); }));
   return () => leads(rows);
 } });
 export const supabase = {
