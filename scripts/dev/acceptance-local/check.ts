@@ -8,6 +8,7 @@ const get = async (p: string) => await (await fetch(`${G}${p}`)).json();
 const token = (await get("/__session")).access_token as string;
 const signal = (n: number) => `5c0ffee0-0000-4000-8000-00000000000${n}`;
 // deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose reads of JSON answers
 type Json = any;
 async function post(body: unknown): Promise<Json> {
   const r = await fetch(`${G}/functions/v1/lead-pipeline`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
