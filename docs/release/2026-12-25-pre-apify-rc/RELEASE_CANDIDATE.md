@@ -75,7 +75,7 @@ Signed in as the TEST owner. Never press **Run**. Take the spend snapshot before
 | H3 | Dashboard, Signals, Lead Library, an old conversation | They load; no 5xx |
 | H4 | Open a saved lead and its Workbench from a past run | Rows load; nothing runs |
 | H5 | `strategy_run` with a made-up approval token | Refused before any provider call |
-| H5b | Save or Ignore one LISA signal with no verdict yet (writes one review and one decision; no model) | 200; the response has `identity`, and `features.trigger` is LISA's category; Learning count up by one |
+| H5b | Save or Ignore one LISA signal with no verdict yet, **not Johnson & Johnson** (section 11) (writes one review and one decision; no model) | 200; the response has `identity`, and `features.trigger` is LISA's category; Learning count up by one |
 | H6 | **Uses a model, so not no-spend.** Signals → Qualify with ATLAS → Auto, plan only | Apify lookup, then record; 0 LeadOcean records |
 | H7 | **Uses a model.** Same signal, LeadOcean first, plan only | Amber warning above the approval box |
 
@@ -93,9 +93,11 @@ A paid Apify pilot is a separate approval and is not part of this release.
 | Type check, functions | Pass (`company-brain-memory`, `daily-brief`, `pilot-chat`, `lead-pipeline`, `lisa-monitor`) |
 | Types / lint | 23 / 1258, as on the previous pin |
 | Production build | Pass |
-| Database contract | Ten related files pass, including `fencedWrite` on PostgREST 12.2.3. The full suite was **not** rerun on this SHA |
+| Database contract | Full suite: 562 passed, 1 failed (the known `fencedWrite` test, section 10, which passes on PostgREST 12.2.3) |
 
-The browser and persistence results below were obtained on the previous pin and were not repeated.
+Rerun in full by the release session on `d39f43d0`, on this Mac. One database shard could not start: the new ORION contract test pulls in `mrleFixtures.ts`, whose fake dependencies lacked the required `advisor` field, so type checking failed. Fixed in the fixture only (`advisor: null`); no product code changed, and the deploy SHA stays `d39f43d0`.
+
+**Repeated on `d39f43d0`, local rig:** signal-to-lead persistence 7 of 7 on a fresh database; browser: LeadOcean warnings (shown for all three choices, not for Auto), failed start, empty result, Workbench in front with the saved lead, a tab staying signed in through 20 lock steals, agent status Unknown then Ready. Saving a signal review stores it and logs why no decision was recorded (the rig does not run `company-brain-memory`). Not repeated: sign-out in one tab signing out the other.
 
 ### Regression on `4dc51f20` (previous pin)
 | Suite | Result |
@@ -164,6 +166,15 @@ Kept apart because neither comes from this release.
 | `tests/edge-functions/_shared/gptPackExecution.test.ts:98` "no_approved_capability_available" | It relied on settings another test file left behind, so it failed only when run alone | Fixed by `58e5f419` (test only), included here |
 
 ## 11. Open items
+
+**Frontend:** `claude/agentory-canonical` at `43662544` has both browser fixes (the LeadOcean warning, and the Workbench opening in front), including in the dossier. It does **not** have the two signal-review changes in `useSignalReviews.ts` and `signalReviews.ts` from `44ecf99d`. `d39f43d0` merges into it without conflicts.
+
+**Brain TEST data, read 2026-12-25 (Q1 to Q3, Northwind)**
+- **Q1:** one review (Ignored, Framery, 16:29 UTC) and one recorded decision. Recording works on the hosted version, but the decision learned nothing: its features are empty. This is the defect `44ecf99d` fixes; the stored event is not backfilled.
+- **Q2:** 25 LISA signals, all expansion; 25 have a company name, 1 has a website, 0 are linked to an account. So a new decision will record its trigger, but company matching can apply to one signal only.
+- **Q3:** the 10 stored leads (2026-12-04) have no ATLAS verification fields. ORION will correctly show them as pending.
+
+**Do not Save or Ignore the Johnson & Johnson signal** until the wrong account below is removed. It is the one signal with a website, `jnj.com`, and that matches the account "Gco" (134 employees). The Brain would learn the wrong company's industry and size. Use another signal for H5b; expect `identity: name_only` and `features.trigger: expansion`.
 
 **Before a paid pilot**
 1. Did Apify charge for the run on 2026-12-25 at 14:03 UTC? $0.00805 is reserved as uncertain; only the owner's Apify console can say.

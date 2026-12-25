@@ -111,7 +111,7 @@ export function deps(o: { ground?: boolean; failPages?: boolean } = {}) {
         replay: { proposal: { contract, contractHash: hash }, brain: { status: "absent", fields: [], context: null } } };
     },
     recompile: async (_q, _n, replay) => { const a = replay.proposal as { contract: MissionContract }; return { mission: await compileContract(a.contract), contract: a.contract }; },
-    signer: SIGNER,
+    signer: SIGNER, advisor: null,
     ...(o.ground === false ? {} : { groundBusinessModel: modelGrounder(fakeModel(modelCalls) as never, MISSION) }),
   } as StrategyDeps;
   return { d, ap, written, modelCalls };
