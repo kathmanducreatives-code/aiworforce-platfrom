@@ -8,13 +8,13 @@
  * secondary text on a card surface (#15171B) 6.0:1 — all above AA for body text.
  */
 :root {
-  --ag-bg: #040605;
-  --ag-sidebar: #0d1210;
-  --ag-surface: #141a18;
-  --ag-composer: #171d1b;
-  --ag-user: #1f2725;
-  --ag-border: #29312e;
-  --ag-border-strong: #38423e;
+  --ag-bg: #060607;
+  --ag-sidebar: #0f1011;
+  --ag-surface: #161819;
+  --ag-composer: #191b1d;
+  --ag-user: #212427;
+  --ag-border: #2b2e31;
+  --ag-border-strong: #3a3e42;
   --ag-text: #ecedef;
   --ag-text-2: #9298a3;
   --ag-text-3: #6b717c;
@@ -32,30 +32,30 @@
   /* Workspace surfaces (Obsidian Platinum, 2026-12-13): the same type, accent and specialist colours as
      the chat, on the neutral obsidian ground. Contrast on --ag-ws-surface #181B1F: text 15.7:1,
      text-2 7.1:1, text-3 4.8:1, accent 8.3:1. */
-  --ag-ws-bg: #040605;
-  --ag-ws-sidebar: #0d1210;
-  --ag-ws-surface: #141a18;
-  --ag-ws-elevated: #1c2321;
-  --ag-ws-border: #29312e;
-  --ag-ws-border-soft: #222927;
+  --ag-ws-bg: #060607;
+  --ag-ws-sidebar: #0f1011;
+  --ag-ws-surface: #161819;
+  --ag-ws-elevated: #1e2022;
+  --ag-ws-border: #2b2e31;
+  --ag-ws-border-soft: #242729;
   --ag-ws-text: #f1f2f4;
   --ag-ws-text-2: #b0b5be;
-  --ag-ws-text-3: #8b9294;
+  --ag-ws-text-3: #8d9197;
 }
 
 .ag-chat {
-  --background: 150 20% 2%;
+  --background: 210 8% 2%;
   --foreground: 220 9% 93%;
-  --card: 160 13% 9%;
+  --card: 210 8% 9%;
   --card-foreground: 220 9% 93%;
-  --popover: 163 11% 12%;
+  --popover: 210 8% 12%;
   --popover-foreground: 220 9% 93%;
-  --muted: 160 11% 11%;
+  --muted: 210 8% 11%;
   --muted-foreground: 219 8% 61%;
-  --border: 158 9% 18%;
-  --input: 158 9% 18%;
+  --border: 210 8% 18%;
+  --input: 210 8% 18%;
   --ring: 168 54% 50%;
-  --primary: 150 11% 89%;
+  --primary: 210 8% 89%;
   --primary-foreground: 220 14% 4%;
   font-family: var(--ag-font);
   font-feature-settings: 'ss01', 'cv11';
@@ -181,22 +181,22 @@
   --ag-surface: var(--ag-ws-surface);
   --ag-composer: var(--ag-ws-elevated);
   --ag-border: var(--ag-ws-border);
-  --ag-border-strong: #38423e;
+  --ag-border-strong: #3a3e42;
   --ag-text: var(--ag-ws-text);
   --ag-text-2: var(--ag-ws-text-2);
   --ag-text-3: var(--ag-ws-text-3);
-  --background: 150 20% 2%;
+  --background: 210 8% 2%;
   --foreground: 220 10% 95%;
-  --card: 160 13% 10%;
+  --card: 210 8% 10%;
   --card-foreground: 220 10% 95%;
-  --popover: 163 11% 12%;
+  --popover: 210 8% 12%;
   --popover-foreground: 220 10% 95%;
-  --muted: 160 9% 13%;
+  --muted: 210 8% 13%;
   --muted-foreground: 220 5% 65%;
-  --border: 158 7% 18%;
-  --input: 158 7% 18%;
+  --border: 210 7% 18%;
+  --input: 210 7% 18%;
   --ring: 168 54% 50%;
-  --primary: 150 11% 89%;
+  --primary: 210 8% 89%;
   --primary-foreground: 220 14% 4%;
   font-family: var(--ag-font);
   font-feature-settings: 'ss01', 'cv11';
@@ -209,7 +209,7 @@
 /* Chat / Workbench switch on narrow desktops: a quiet segmented control, neutral (no emerald text). */
 .ag-chat-tabs {
   display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; flex-shrink: 0;
-  border-bottom: 1px solid var(--ag-hairline); background: rgb(10 14 13 / 0.5);
+  border-bottom: 1px solid var(--ag-hairline); background: rgb(11 12 13 / 0.5);
 }
 .ag-chat-tab {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 8px;

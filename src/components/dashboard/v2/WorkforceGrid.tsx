@@ -93,13 +93,9 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
 type PublicAgent = (typeof PUBLIC_AGENT_LIST)[number];
 
 /**
- * One agent card, built in separate layers (back to front):
- *   1. ambient light — the page's shared aurora, seen through the card (nothing is drawn here);
- *   2. neutral glass — `.pd-agent__glass`: a clear fill, an edge lit from the top, and a backdrop blur that
- *      turns the aurora behind the card into soft light inside it;
- *   3. the character — a transparent portrait on the glass, never under a blur;
- *   4. reflections — a fixed diagonal sheen that slides against the tilt, and a highlight under the cursor;
- *   5. text — name, role, status, one action, on a graphite fade.
+ * One agent card: a pane of smoked glass (`.pd-agent__glass`), the character on it (never under the blur), and
+ * the text. The card has no light, reflection or gradient of its own; what shows in it is the app's one
+ * background light.
  * With an opaque registry portrait (no alpha) the card keeps the plain cinematic treatment: a solid image
  * cannot show light through it. The glass material applies only to a transparent portrait (`cutout`).
  */
@@ -124,12 +120,7 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
       <div className="pd-agent__glass" aria-hidden />
       <div className="pd-agent__portrait" aria-hidden>
         <img src={src} alt="" decoding="async" />
-        {/* the environment's light on the character: a faint mint rim from the ribbon's side, clipped to the figure */}
-        {cutout && <i className="pd-agent__rim" />}
       </div>
-      <div className="pd-agent__sheen" aria-hidden />
-      {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
-      <div className="pd-agent__glare" aria-hidden />
       <div className="pd-agent__status">
         {status
           ? <AgentStatusChip status={status} />

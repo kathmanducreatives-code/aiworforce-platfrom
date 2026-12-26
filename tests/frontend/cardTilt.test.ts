@@ -6,7 +6,7 @@ const read = (p: string) => Deno.readTextFileSync(new URL(`../../${p}`, import.m
 
 Deno.test("the centre of the card is the resting position", () => {
   assertEquals(cardTiltVars(0.5, 0.5), {
-    "--tilt-rx": "0deg", "--tilt-ry": "0deg", "--tilt-px": "0px", "--tilt-py": "0px", "--tilt-gx": "50%", "--tilt-gy": "50%",
+    "--tilt-rx": "0deg", "--tilt-ry": "0deg", "--tilt-px": "0px", "--tilt-py": "0px",
   });
 });
 
@@ -20,12 +20,11 @@ Deno.test("tilt stays within about 3 degrees and parallax within 4–6px, even o
   }
 });
 
-Deno.test("the card leans toward the cursor and the reflection sits under it", () => {
+Deno.test("the card leans toward the cursor and carries no reflection", () => {
   const topRight = cardTiltVars(1, 0);
   assertEquals(topRight["--tilt-ry"], "2deg"); // right edge comes forward
   assertEquals(topRight["--tilt-rx"], "2deg"); // top edge comes forward
   assertEquals(topRight["--tilt-px"], "5px");
-  assertEquals([topRight["--tilt-gx"], topRight["--tilt-gy"]], ["100%", "0%"]);
   assertEquals(Object.keys(cardTiltVars(0.2, 0.7)).sort(), [...TILT_VARS].sort());
 });
 
@@ -58,13 +57,14 @@ Deno.test("hero cards carry only portrait, name, role, status and one action; de
   assert(!/backdrop-filter/.test(body), "no frosted pane over the portrait");
 });
 
-Deno.test("the glass material is layered, applies only to a transparent portrait, and the light is one shared ribbon", () => {
+Deno.test("the glass material is layered, applies only to a transparent portrait, and the light is the app's", () => {
   const grid = read("src/components/dashboard/v2/WorkforceGrid.tsx");
   assert(/data-material=\{cutout \? 'glass' : undefined\}/.test(grid), "an opaque registry portrait never gets the glass material");
-  for (const layer of ["pd-agent__glass", "pd-agent__portrait", "pd-agent__sheen", "pd-agent__glare", "pd-agent__body"]) assert(grid.includes(layer), layer);
+  for (const layer of ["pd-agent__glass", "pd-agent__portrait", "pd-agent__body"]) assert(grid.includes(layer), layer);
+  assert(!/pd-agent__(sheen|glare|rim)/.test(grid), "a card has no reflection of its own");
   const css = read("src/components/dashboard/v2/premium-dashboard.css");
   const glass = css.slice(css.indexOf(".pd-agent[data-material='glass'] .pd-agent__glass {"));
-  assert(/backdrop-filter: blur\(/.test(glass.slice(0, 900)), "the glass layer blurs the room behind it");
+  assert(/backdrop-filter: var\(--glass-blur\)/.test(glass.slice(0, 900)), "the glass layer blurs the room behind it");
   const img = css.slice(css.indexOf(".pd-agent[data-material='glass'] .pd-agent__portrait img {"));
   assert(!/backdrop-filter/.test(img.slice(0, img.indexOf("}"))), "the character is never under a blur");
   assert(!/aurora|pd__aura/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "the dashboard paints no light of its own: the app backdrop is the one light");

@@ -1,5 +1,5 @@
 /* THE INTELLIGENCE DESK, set as a document: type, space and hairlines. The list lies on the page's own
- * atmosphere, the report on level 2 glass lit from its upper left. Colour states a status or a selection. */
+ * atmosphere, the report on denser glass. Colour states a status or a selection. */
 .sd-desk { flex: 1; min-width: 0; display: flex; flex-direction: column; margin-bottom: -48px; /* the shell's page padding */ overflow: hidden; }
 .sd-desk__bar { flex: none; display: flex; align-items: center; gap: 20px; height: 52px; padding: 0 20px 0 var(--ws-gutter, 28px); box-shadow: inset 0 -1px 0 var(--ag-hairline); }
 .sd-desk__bar h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
@@ -14,7 +14,7 @@
 .sd-resize:hover::after, .sd-resize:focus-visible::after { background: rgb(255 255 255 / .5); }
 
 /* the inbox */
-.sd-inbox .rd-toolbar { position: sticky; top: 0; z-index: 2; margin: 0 -12px; padding: 12px; background: rgb(8 13 11 / 0.8); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.sd-inbox .rd-toolbar { position: sticky; top: 0; z-index: 2; margin: 0 -12px; padding: 12px; background: rgb(24 25 27 / 0.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .sd-inbox .rd-search { flex: 1 1 140px; } .sd-inbox .rd-seg { width: 100%; } .sd-inbox .rd-seg button { flex: 1 1 auto; justify-content: center; padding: 0 6px; }
 .sd-inbox .rd-results { margin: 6px 8px; } .sd-inbox .rd-empty { padding: 24px 14px; }
 .rd-digest { margin: 0 8px; font-size: 13px; } .rd-digest > summary { padding: 4px 0; color: var(--ag-fg-2); cursor: pointer; width: fit-content; } .rd-digest > summary:hover { color: var(--ag-fg); }
@@ -143,7 +143,7 @@
 .sd-verdict[data-tone='positive'] b { color: var(--sd-pos); } .sd-verdict[data-tone='attention'] b { color: var(--sd-attn); } .sd-verdict[data-tone='negative'] b { color: var(--sd-neg); }
 
 /* review */
-.sd-review { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px var(--sd-in); box-shadow: inset 0 1px 0 var(--ag-hairline-strong); background: linear-gradient(180deg, rgb(255 255 255 / .022), transparent), #0e1312; }
+.sd-review { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px var(--sd-in); box-shadow: inset 0 1px 0 var(--ag-hairline-strong); background: #121315; }
 .sd-review .sd-ignore { margin-left: auto; color: var(--ag-fg-2); } .sd-review .sd-ignore:hover:not(:disabled) { color: var(--ag-fg); background: rgb(255 255 255 / .05); }
 .sd-review [aria-pressed='true'] { color: var(--ag-fg); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .5); }
 

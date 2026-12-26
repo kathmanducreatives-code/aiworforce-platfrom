@@ -185,15 +185,13 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   /* 320–400px, following the window height, so greeting, agents and composer share the first viewport. */
   height: clamp(320px, calc(100svh - 400px), 400px);
   border-radius: 18px; padding: 0;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.03));
-  border-color: rgb(255 255 255 / 0.12);
-  /* soft neutral depth, never a coloured halo */
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10), 0 2px 4px rgb(0 0 0 / 0.25), 0 24px 50px -28px rgb(0 0 0 / 0.85);
-  /* restrained: it softens the aurora behind the card; the portrait is never under it */
-  -webkit-backdrop-filter: blur(12px) saturate(120%); backdrop-filter: blur(12px) saturate(120%);
+  background: var(--glass-smoked);
+  border-color: var(--glass-line);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   container-type: inline-size;
   /* cursor depth (lib/dashboard/cardTilt.ts writes these on the hovered card; at rest they are zero) */
-  --tilt-rx: 0deg; --tilt-ry: 0deg; --tilt-px: 0px; --tilt-py: 0px; --tilt-gx: 50%; --tilt-gy: 0%; --tilt-lift: 0px; --tilt-scale: 1;
+  --tilt-rx: 0deg; --tilt-ry: 0deg; --tilt-px: 0px; --tilt-py: 0px; --tilt-lift: 0px; --tilt-scale: 1;
 }
 /* The character layer: full card width, anchored at the top, never cropped tighter than its own framing
    (head, shoulders, upper torso). Slightly oversized so the parallax never shows an edge. */
@@ -204,17 +202,6 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   transition: transform 620ms var(--ag-glass-ease);
   /* the lower portrait dissolves into the glass instead of ending in an edge */
   -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 98%); mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
-}
-/* text readability: a plain transparent-to-graphite fade at the foot of the card — no frosted box */
-.pd-agent::after {
-  content: ''; position: absolute; inset: auto 0 0 0; height: 46%; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgb(8 11 12 / 0.55) 45%, rgb(8 11 12 / 0.86));
-}
-/* a neutral reflection under the cursor — white light on glass, never green */
-.pd-agent__glare {
-  position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
-  background: radial-gradient(circle 220px at var(--tilt-gx) var(--tilt-gy), rgb(255 255 255 / 0.10), rgb(255 255 255 / 0.03) 45%, transparent 72%);
-  opacity: 0; transition: opacity 420ms ease;
 }
 /* hover never scales: depth comes from tilt, lift and parallax only */
 @media (hover: hover) and (pointer: fine) {
@@ -232,46 +219,24 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
     --tilt-lift: -3px;
     will-change: transform;
     transition: transform 160ms ease-out, border-color var(--ag-glass-t) ease, box-shadow var(--ag-glass-t) ease;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 4px 8px rgb(0 0 0 / 0.28), 0 32px 60px -28px rgb(0 0 0 / 0.9);
   }
   .pd-agent[data-tilt='on'] .pd-agent__portrait img { transition: transform 160ms ease-out; will-change: transform; }
-  .pd-agent[data-tilt='on'] .pd-agent__glare { opacity: 1; transition: opacity 200ms ease; }
 }
-/* Layers that only the glass material uses; absent in the plain cinematic card. */
-.pd-agent__glass, .pd-agent__sheen, .pd-agent__rim { display: none; }
-
-/* ── the glass material (a transparent soft-3D portrait) ───────────────────────────────
- * 1 ambient light: the page aurora behind the card. 2 neutral glass (.pd-agent__glass): clear fill, an
- * edge lit from above, a blur that turns the aurora into soft light inside the card. 3 the character, on
- * the glass, never blurred. 4 reflections: a diagonal sheen that slides against the tilt, and the cursor
- * highlight. 5 text on a graphite fade. Each layer moves by a different amount, which reads as depth. */
+/* ── the glass card (a transparent portrait) ──────────────────────────────────────────
+ * Three layers and no light of its own: the smoked pane (.pd-agent__glass), the character on it, and the text.
+ * What you see in the pane is the room behind it. */
+.pd-agent__glass { display: none; }
 .pd-agent[data-material='glass'] {
   background: transparent;
   border-color: transparent;
-  -webkit-backdrop-filter: none; backdrop-filter: none; /* the glass layer does this, so it can be the backdrop root */
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.22), 0 34px 64px -34px rgb(0 0 0 / 0.85);
+  -webkit-backdrop-filter: none; backdrop-filter: none; /* the glass layer does this, so the portrait is never under it */
 }
-.pd-agent[data-material='glass']::before { display: none; } /* its own edge replaces the generic top line */
 .pd-agent[data-material='glass'] .pd-agent__glass {
   display: block; position: absolute; inset: 0; z-index: 0; border-radius: inherit;
-  /* clear, neutral: 4–6% white, a touch denser at the top where light falls on it */
-  background:
-    linear-gradient(165deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.03) 38%, rgb(255 255 255 / 0.02) 70%, rgb(255 255 255 / 0.04)),
-    linear-gradient(180deg, transparent 42%, rgb(10 12 13 / 0.42) 78%, rgb(10 12 13 / 0.55)), /* graphite foot: no green fog on the shoulders */
-    rgb(12 15 16 / 0.34);
-  /* optical: the aurora behind is softened, not intensified — emerald stays light passing through neutral glass */
-  -webkit-backdrop-filter: blur(24px) saturate(108%); backdrop-filter: blur(24px) saturate(108%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.10),        /* top edge catching light */
-    inset 0 0 0 1px rgb(255 255 255 / 0.055),      /* a fine neutral edge, drawn inside so it never blurs */
-    inset 0 24px 48px -32px rgb(255 255 255 / 0.07); /* thickness: light inside the top of the pane */
-}
-/* the edge itself: brighter along the top and upper left, fading down the sides — a lit bevel */
-.pd-agent[data-material='glass'] .pd-agent__glass::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
-  background: linear-gradient(170deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05) 24%, rgb(255 255 255 / 0.02) 60%, rgb(255 255 255 / 0.05));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  background: var(--glass-smoked);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  transition: box-shadow var(--pd-t) ease;
 }
 /* 3. the character: about 4:5, head to upper torso, top-anchored; its foot dissolves into the glass */
 /* The figure has its own box that ends just above the name, at every card height, so text never sits on it. */
@@ -284,37 +249,12 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 }
 /* eye line: Lisa's eyes sit ~3% of the image lower than Orion, Atlas and Lyra in the supplied files */
 .pd-agent[data-material='glass'][data-agent='lisa'] .pd-agent__portrait { transform: translateY(-3%); }
-/* the room's light on the character, clipped to its silhouette: a faint neutral rim from the upper right */
-.pd-agent[data-material='glass'] .pd-agent__rim {
-  display: block; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(235deg, rgb(235 240 245 / 0.20), rgb(235 240 245 / 0.05) 26%, transparent 46%);
-  mix-blend-mode: soft-light;
-  -webkit-mask: var(--pd-portrait) center top / cover no-repeat; mask: var(--pd-portrait) center top / cover no-repeat;
-  transform: translate3d(var(--tilt-px), var(--tilt-py), 0) scale(var(--tilt-scale)); transform-origin: 50% 30%;
-  transition: transform 620ms var(--ag-glass-ease);
-}
-/* 4a. a fixed diagonal reflection on the glass; it slides against the tilt (parallax with the portrait) */
-.pd-agent[data-material='glass'] .pd-agent__sheen {
-  display: block; position: absolute; inset: -20%; z-index: 2; pointer-events: none;
-  background: linear-gradient(118deg, transparent 38%, rgb(255 255 255 / 0.055) 46%, rgb(255 255 255 / 0.02) 52%, transparent 58%);
-  transform: translate3d(calc(var(--tilt-px) * -3), calc(var(--tilt-py) * -3), 0);
-  transition: transform 620ms var(--ag-glass-ease);
-}
-/* 5. text: a graphite fade only where the words sit */
-/* a long, smooth portrait-to-text fade (no visible band) */
-.pd-agent[data-material='glass']::after { height: 50%; background: linear-gradient(180deg, transparent, rgb(9 10 12 / 0.28) 30%, rgb(9 10 12 / 0.66) 62%, rgb(9 10 12 / 0.84)); }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .pd-agent[data-material='glass'][data-tilt='on'] .pd-agent__sheen,
-  .pd-agent[data-material='glass'][data-tilt='on'] .pd-agent__rim { transition: transform 160ms ease-out; }
-}
 @media (hover: hover) and (pointer: fine) {
-  .pd-agent[data-material='glass']:hover .pd-agent__glass::after { background: linear-gradient(170deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.07) 24%, rgb(255 255 255 / 0.03) 60%, rgb(255 255 255 / 0.07)); }
-  .pd-agent[data-material='glass']:hover .pd-agent__glass { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 24px 48px -32px rgb(255 255 255 / 0.09); }
+  .pd-agent[data-material='glass']:hover .pd-agent__glass { box-shadow: inset 0 0 0 1px var(--glass-line-hover); }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .pd-agent[data-material='glass'] .pd-agent__glass { background: linear-gradient(165deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03)), rgb(14 18 19 / 0.82); }
+  .pd-agent[data-material='glass'] .pd-agent__glass { background: rgb(18 19 21 / 0.92); }
 }
-@media (prefers-reduced-motion: reduce) { .pd-agent__sheen, .pd-agent__rim { transition: none; } }
 .pd-agent__status { position: absolute; top: 16px; left: 18px; z-index: 4; }
 /* status on the card is a dot and a word, set on the glass — no capsule */
 .pd-agent__status .ag-status { height: auto; padding: 0; gap: 7px; background: none; box-shadow: none; font-size: 12.5px; font-weight: 450; color: var(--pd-text-2); text-shadow: 0 1px 8px rgb(0 0 0 / 0.6); }
@@ -337,7 +277,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd-agent__action:hover { background: rgb(255 255 255 / 0.07); }
 .pd-agent__action:hover svg { color: var(--pd-text); transform: translateX(2px); }
 .pd-agent__action:focus-visible { outline: 2px solid var(--pd-emerald); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .pd-agent__portrait img, .pd-agent__glare { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pd-agent__portrait img { transition: none; } }
 
 /* the cue under the composer: more below */
 .pd-scroll-cue {
@@ -543,7 +483,7 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
   .pd-gi__day::before, .pd-gi__row, .pd-gi__outcome, .pd-status__item, .pd-ask__btn { transition: none; }
 }
 
-/* ═══════════════ SPATIAL EMERALD × TITANIUM GLASS (2026-12-18) ═══════════════
+/* ═══════════════ THE COMMAND CENTRE COMPOSITION (2026-12-18) ═══════════════
  * The approved flagship composition (concept C). It refines the rules above: where both set a property,
  * this section wins. Variables (--tg-*) carry the material; the room light is agentory-ambient.css. */
 
@@ -605,16 +545,7 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
   height: clamp(296px, calc(100svh - 448px), 356px);
   border-radius: var(--tg-card-r);
 }
-/* the material: one pane (glass layer), an edge drawn as a gradient ring, a soft contact shadow */
-.pd .pd-agent[data-material='glass'] { box-shadow: var(--tg-card-shadow); }
-.pd .pd-agent[data-material='glass'] .pd-agent__glass {
-  background: var(--tg-glass-fill);
-  -webkit-backdrop-filter: var(--tg-glass-filter); backdrop-filter: var(--tg-glass-filter);
-  box-shadow: var(--tg-glass-inset);
-}
-.pd .pd-agent[data-material='glass'] .pd-agent__glass::after { background: var(--tg-edge); }
-/* no black fade: the figure dissolves into the glass by itself and the text sits on clear glass below it */
-.pd .pd-agent[data-material='glass']::after { display: none; }
+.pd .pd-agent[data-material='glass'] { box-shadow: var(--glass-shadow); }
 
 /* The figure: one consistent head size and eye line on all four cards, with air above the hair.
    The supplied files put the chin at 39–46% of the image (Lisa lowest, then Lyra), so each is shifted
@@ -624,8 +555,7 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
   -webkit-mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
           mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
 }
-.pd .pd-agent[data-material='glass'] .pd-agent__portrait img,
-.pd .pd-agent[data-material='glass'] .pd-agent__rim {
+.pd .pd-agent[data-material='glass'] .pd-agent__portrait img {
   position: absolute; left: 50%; top: 0; width: calc(var(--tg-figure-w) * var(--tg-scale, 1)); height: auto; aspect-ratio: 4 / 5;
   object-fit: fill;
   transform: translate3d(calc(-50% + var(--tilt-px)), calc(var(--tg-shift, 0%) + var(--tilt-py)), 0);
@@ -641,18 +571,6 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
 .pd .pd-agent[data-agent='atlas'] { --tg-shift: 1.1%; }
 .pd .pd-agent[data-agent='lisa'] { --tg-shift: -1.1%; }
 .pd .pd-agent[data-agent='lyra'] { --tg-shift: 1.9%; --tg-scale: 1.06; }
-/* grounding: a soft contact shade behind the shoulders, so the figure stands on the pane */
-.pd .pd-agent[data-material='glass'] .pd-agent__portrait::before {
-  content: ''; position: absolute; left: 12%; right: 12%; bottom: -6%; height: 46%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / var(--tg-ground, 0.32)), transparent);
-}
-/* the environment's light on the figure, clipped to its silhouette */
-.pd .pd-agent[data-material='glass'] .pd-agent__rim {
-  display: var(--tg-rim-display, block);
-  background: var(--tg-rim);
-  -webkit-mask: var(--pd-portrait) center top / 100% 100% no-repeat; mask: var(--pd-portrait) center top / 100% 100% no-repeat;
-}
-
 .pd .pd-agent__status { top: 16px; left: 18px; }
 .pd .pd-agent__status .ag-status { font-size: 12.5px; color: var(--tg-text-2); text-shadow: none; }
 .pd .pd-agent__body { gap: 10px; padding: 0 20px 16px; }
@@ -662,17 +580,14 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
 .pd .pd-agent__action:hover { color: var(--tg-text); background: rgb(255 255 255 / 0.06); }
 .pd .pd-agent__action:focus-visible { outline-color: var(--tg-focus); }
 
-/* hover: 2° at most (lib/dashboard/cardTilt.ts), 2px of lift, parallax and the reflection. No glow, no scale. */
+/* hover: 2° at most (lib/dashboard/cardTilt.ts), 2px of lift and parallax. No reflection, no glow, no scale. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .pd .pd-workforce__grid > .pd-agent {
     transform: perspective(1100px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry)) translate3d(0, var(--tilt-lift), 0);
   }
   .pd .pd-workforce__grid > .pd-agent[data-tilt='on'] { --tilt-lift: -2px; box-shadow: var(--tg-card-shadow-hover); }
-  .pd .pd-agent[data-tilt='on'] .pd-agent__portrait img,
-  .pd .pd-agent[data-tilt='on'] .pd-agent__rim { transition: transform 160ms ease-out; }
-  .pd .pd-agent[data-material='glass']:hover .pd-agent__glass::after { background: var(--tg-edge-hover); }
+  .pd .pd-agent[data-tilt='on'] .pd-agent__portrait img { transition: transform 160ms ease-out; }
 }
-.pd .pd-agent__glare { background: radial-gradient(circle 200px at var(--tilt-gx) var(--tilt-gy), rgb(255 255 255 / var(--tg-glare, 0.07)), transparent 70%); }
 
 /* ── the command surface ── */
 .pd-command { max-width: 920px; margin-inline: auto; width: 100%; position: relative; }
@@ -680,7 +595,7 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
   position: relative; border-radius: 20px; padding: 14px 10px 8px;
   background: var(--tg-cmd-fill);
   -webkit-backdrop-filter: var(--tg-glass-filter); backdrop-filter: var(--tg-glass-filter);
-  box-shadow: var(--tg-glass-inset), var(--tg-card-shadow);
+  box-shadow: var(--tg-card-shadow);
   transition: box-shadow var(--tg-t) ease;
 }
 .pd-command__surface::after {
@@ -747,7 +662,7 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
   .pd #pd-composer { padding-bottom: 0; }
 }
 
-/* ── the titanium glass material: a neutral pane that lets a little of the room's colour through ── */
+/* ── the shared glass (--glass-*, agentory-foundation.css) under this page's names ── */
 .pd {
   --tg-text: #f1f2f4; --tg-text-2: #b0b5be; --tg-text-3: #858b96;
   --tg-accent-text: #39c4a9; --tg-positive: #39c4a9; --tg-focus: #39c4a9;
@@ -763,7 +678,4 @@ button.pd-gi__row:hover { background: rgb(255 255 255 / 0.035); }
   --tg-card-shadow: var(--ag-ti-shadow);
   --tg-card-shadow-hover: var(--ag-ti-shadow-hover);
   --tg-figure-filter: drop-shadow(0 16px 22px rgb(0 0 0 / 0.36));
-  --tg-rim: linear-gradient(222deg, rgb(215 236 232 / 0.22), rgb(215 236 232 / 0.05) 28%, transparent 48%);
-  --tg-ground: 0.34; --tg-glare: 0.07;
 }
-.pd .pd-agent__rim { mix-blend-mode: soft-light; }

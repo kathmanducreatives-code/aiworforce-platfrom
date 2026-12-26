@@ -1,22 +1,10 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { backdropFor } from "../../src/components/layout/AmbientBackdrop.tsx";
 
 const read = (p: string) => Deno.readTextFileSync(new URL(`../../${p}`, import.meta.url));
-
-Deno.test("one backdrop: the route picks where the light falls", () => {
-  assertEquals(backdropFor("/dashboard"), "dashboard");
-  assertEquals(backdropFor("/leads"), "leads");
-  assertEquals(backdropFor("/signals"), "signals");
-  assertEquals(backdropFor("/content"), "content");
-  for (const p of ["/workflows", "/awaiting-you", "/company-brain", "/settings/billing", "/agents", "/email-sequences"]) {
-    assertEquals(backdropFor(p), "app", p);
-  }
-});
 
 Deno.test("MainLayout mounts the backdrop once; no page mounts its own", () => {
   const layout = read("src/components/MainLayout.tsx");
   assertEquals(layout.match(/<AmbientBackdrop /g)?.length, 1);
-  assert(layout.includes("variant={backdropFor(location.pathname)}"));
   for (const page of ["Dashboard", "Signals", "Content", "LeadLibrary"]) {
     const src = read(`src/pages/${page}.tsx`);
     assert(!/AmbientBackdrop|CommandBackdrop|DashboardAurora/.test(src), `${page} mounts no backdrop`);
@@ -27,22 +15,31 @@ Deno.test("MainLayout mounts the backdrop once; no page mounts its own", () => {
   assert(!/background/.test(canvas), "the canvas paints no background");
 });
 
-Deno.test("the ambient light moves slowly, transform-only, and respects reduced motion", () => {
+Deno.test("the light moves slowly, transform-only, and holds still for reduced motion and hidden tabs", () => {
   const tsx = read("src/components/layout/AmbientBackdrop.tsx");
-  // the component stays static markup: no JS animation, no motion library
-  assert(!/requestAnimationFrame|setInterval|framer-motion|motion\.div/.test(tsx));
+  assert(!/requestAnimationFrame|setInterval|framer-motion|motion\.div/.test(tsx), "no JS animation");
+  assert(tsx.includes("visibilitychange") && tsx.includes("data-paused"));
   const css = read("src/styles/agentory-ambient.css");
-  // slow: every loop is 50–90s (Spatial Emerald × Titanium Glass)
   const durations = [...css.matchAll(/animation:\s*[\w-]+\s+(\d+)s/g)].map((m) => Number(m[1]));
-  assert(durations.length >= 1, "the light drifts");
-  for (const d of durations) assert(d >= 50 && d <= 90, `loop ${d}s is 50–90s`);
-  // cheap: keyframes move with transform only (no filter, background or size animation)
+  assertEquals(durations.length, 2, "only the two light layers move");
+  for (const d of durations) assert(d >= 40 && d <= 60, `loop ${d}s is 40–60s`);
   for (const kf of css.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)) {
-    const props = [...kf[1].matchAll(/([a-z-]+):/g)].map((m) => m[1]);
-    for (const p of props) assertEquals(p, "transform");
+    for (const m of kf[1].matchAll(/([a-z-]+):/g)) assertEquals(m[1], "transform");
+    assert(/0%, 100% \{/.test(kf[1]), "a loop ends where it began");
   }
-  // the animation only runs when the user has not asked for reduced motion
-  const anim = css.indexOf("animation:");
-  assert(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", anim) !== -1);
+  assert(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", css.indexOf("animation:")) !== -1);
   assert(!/filter:\s*blur/.test(css), "no live blur on the backdrop");
+});
+
+Deno.test("glass is passive: no material or card paints a light, sheen or gradient of its own", () => {
+  const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/[^\n;{]*mask[^;]*;/g, "").replace(/\n\[data-theme='light'\] \{[\s\S]*?\n\}/g, "");
+  const css = strip(read("src/styles/refined-titanium.css"));
+  // the one gradient left is a flat two-pixel rail: linear-gradient(teal, the same teal)
+  assertEquals([...css.matchAll(/(linear|radial|conic)-gradient\(([^)]*)\)/g)].map((m) => m[2]), ["#4ac2a5, #4ac2a5"]);
+  const foundation = strip(read("src/styles/agentory-foundation.css"));
+  for (const m of foundation.matchAll(/--(?:glass|ag-ti)-[\w-]+:([^;]*);/g)) assert(!/gradient|saturate/.test(m[1]), m[0]);
+  assert(!/gradient\(/.test(strip(read("src/styles/agentory-glass.css"))));
+  const dash = strip(read("src/components/dashboard/v2/premium-dashboard.css"));
+  for (const m of dash.matchAll(/\.pd-(?:agent|command)[^{}]*\{[^}]*\}/g)) assert(!/gradient\(/.test(m[0]), m[0].slice(0, 120));
+  for (const f of ["agents/agent-portrait.css", "agents/agent-depth-card.css", "signals/dossier/dossier.css"]) assert(!/radial-gradient/.test(strip(read(`src/components/${f}`))), f);
 });

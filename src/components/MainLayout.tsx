@@ -7,7 +7,7 @@ import ChatWorkspace from "./chat/workspace/ChatWorkspace";
 import AgentBuilderModal from "./agents/AgentBuilderModal";
 import RouteErrorBoundary from "./RouteErrorBoundary";
 import PageTransition from "./layout/PageTransition";
-import { AmbientBackdrop, backdropFor } from "./layout/AmbientBackdrop";
+import { AmbientBackdrop } from "./layout/AmbientBackdrop";
 import WorkspaceGate from "./WorkspaceGate";
 import OnboardingGate from "./OnboardingGate";
 import ChatErrorBoundary from "./chat/workspace/ChatErrorBoundary";
@@ -45,8 +45,8 @@ const MainLayout = ({ children }: MainLayoutProps) => {
   return (
     <ChatWorkspaceProvider>
       <div className="min-h-screen w-full bg-transparent relative">
-        {/* The one room light of the app; the route picks where the light falls. */}
-        <AmbientBackdrop variant={backdropFor(location.pathname)} />
+        {/* The one light of the app: the same room on every page. */}
+        <AmbientBackdrop />
         {/* Command Palette (global) */}
         <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
 

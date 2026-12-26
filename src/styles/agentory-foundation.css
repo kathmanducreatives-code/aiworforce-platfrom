@@ -11,31 +11,28 @@
  * docs/design/agentory-design-system.md.
  */
 :root {
-  /* ── colour: REFINED EMERALD TITANIUM (2026-12-26) — Refined Titanium's structure with Midnight Emerald's
-     light. Graphite carries a trace of green, so a surface belongs to the lit room behind it. Emerald is the
-     light in the room and the mark on what is active or selected; it never fills a component.
-     Material levels and their use: src/styles/refined-titanium.css. ─────── */
-  --ag-jet: #040605;             /* the deepest black: canvas falloff */
-  --ag-silver: #656d6b;          /* metallic silver: rules, idle icons, disabled marks */
-  --ag-obsidian: #0a0d0c;        /* canvas */
-  --ag-graphite: #0d1210;        /* smoked graphite: sidebar, docked panels */
-  --ag-elevated: #141a18;        /* cards */
-  --ag-elevated-2: #1c2321;      /* menus, popovers, a surface on a surface */
-  --ag-platinum: #e1e7e4;        /* primary action fill */
-  --ag-platinum-hover: #f1f5f3;
-  --ag-platinum-press: #cfd7d3;
-  --ag-platinum-ink: #0a0f0d;    /* text on platinum */
-  --ag-control: #171d1b;         /* secondary button fill */
-  --ag-control-hover: #202825;
+  /* ── colour: neutral obsidian, charcoal and platinum. Teal marks what is active, selected, verified or
+     focused; it is never the colour of a material. ─────── */
+  --ag-jet: #060607;             /* the deepest black: canvas falloff */
+  --ag-silver: #676b70;          /* metallic silver: rules, idle icons, disabled marks */
+  --ag-obsidian: #0a0b0c;        /* canvas */
+  --ag-graphite: #0f1011;        /* smoked graphite: sidebar, docked panels */
+  --ag-elevated: #161819;        /* cards */
+  --ag-elevated-2: #1e2022;      /* menus, popovers, a surface on a surface */
+  --ag-platinum: #e3e5e7;        /* primary action fill */
+  --ag-platinum-hover: #f3f4f5;
+  --ag-platinum-press: #d0d3d6;
+  --ag-platinum-ink: #0b0c0d;    /* text on platinum */
+  --ag-control: #191b1d;         /* secondary button fill */
+  --ag-control-hover: #222527;
   --ag-primary: #39c4a9;         /* signature emerald: focus, active, selected, verified */
   --ag-mint: #5fd0b8;            /* emerald highlight (dots, verified marks) */
-  --ag-primary-ink: #0a0f0d;     /* text on emerald */
-  --ag-forest: #142d25;          /* deep forest: the ambient light only */
-  --ag-hairline: rgb(222 242 234 / 0.08);
-  --ag-hairline-strong: rgb(222 242 234 / 0.13);
+  --ag-primary-ink: #0b0c0d;     /* text on emerald */
+  --ag-hairline: rgb(255 255 255 / 0.08);
+  --ag-hairline-strong: rgb(255 255 255 / 0.13);
   --ag-fg: #f1f2f4;              /* 17.5:1 on obsidian */
   --ag-fg-2: #a5aab3;            /* 7.9:1 on obsidian */
-  --ag-fg-3: #8b9294;            /* metadata: 4.5:1 or better on every surface, the lit ones included */
+  --ag-fg-3: #8d9197;            /* metadata: 4.5:1 or better on every surface, the lit ones included */
   --ag-fg-body: #d4d6da;         /* reading text in chat and long-form content */
   --ag-fg-4: #5f636a;            /* placeholders, disabled — never body text */
   --ag-data: #b9bdc4;            /* silver: ordinary data in charts */
@@ -43,23 +40,24 @@
   --ag-attention: #d9a95b;
   --ag-negative: #d9786e;
   --ag-info: #7c9fd9;
-  /* ── glass (use sparingly: hero surfaces and the composer, never dense data) ── */
-  --ag-glass-fill-neutral: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.03));
-  --ag-glass-base: rgb(14 15 17 / 0.62);
   --ag-focus-ring: 0 0 0 3px rgb(57 196 169 / 0.18); /* a box-shadow */
   --ag-focus: #5fd0b8;                                /* the colour of a keyboard-focus outline */
-  /* ── titanium glass (Spatial Emerald × Titanium Glass, 2026-12-18) ──────────────
-     The one glass material, for the agent cards, the composer and overlays only. A neutral pane
-     that lets a little of the room's colour through, a machined edge lit from the upper left with a
-     faint emerald return low on the right, and a soft inner reflection. Never on dense data. */
-  --ag-ti-fill: linear-gradient(172deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.014) 38%, rgb(255 255 255 / 0.022)), rgb(13 18 17 / 0.48);
-  --ag-ti-fill-solid: linear-gradient(176deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.01) 55%), rgb(14 19 18 / 0.68);
-  --ag-ti-filter: blur(20px) saturate(118%);
-  --ag-ti-inset: inset 0 1px 0 rgb(255 255 255 / 0.11), inset 0 -1px 0 rgb(0 0 0 / 0.28), inset 0 30px 60px -44px rgb(200 240 230 / 0.07);
-  --ag-ti-edge: linear-gradient(162deg, rgb(234 244 240 / 0.27), rgb(190 206 200 / 0.08) 20%, rgb(120 136 130 / 0.045) 52%, rgb(160 215 200 / 0.13) 84%, rgb(120 136 130 / 0.05));
-  --ag-ti-edge-hover: linear-gradient(162deg, rgb(234 244 240 / 0.38), rgb(190 206 200 / 0.12) 20%, rgb(120 136 130 / 0.065) 52%, rgb(160 215 200 / 0.2) 84%, rgb(120 136 130 / 0.07));
-  --ag-ti-shadow: 0 1px 1px rgb(0 0 0 / 0.45), 0 26px 52px -28px rgb(0 0 0 / 0.8);
-  --ag-ti-shadow-hover: 0 2px 3px rgb(0 0 0 / 0.45), 0 32px 58px -28px rgb(0 0 0 / 0.9);
+  /* ── GLASS (2026-12-26, one atmosphere) ──────────────────────────────────────────
+     Smoked, neutral and passive. A pane has no light, gradient, sheen or tinted edge of its own: it is a flat
+     translucent film, a fine even border and a soft shadow, and everything seen in it is the room's one light
+     (agentory-ambient.css) coming through. Which surface uses which: refined-titanium.css. */
+  --glass-smoked: rgb(206 212 219 / 0.042);         /* agent cards, composers, briefs */
+  --glass-dense: rgb(16 17 19 / 0.6);          /* a docked pane that holds text to read */
+  --glass-overlay: rgb(23 25 27 / 0.94);        /* menus, dialogs: nothing behind may compete */
+  --glass-line: rgb(255 255 255 / 0.085);
+  --glass-line-hover: rgb(255 255 255 / 0.15);
+  --glass-blur: blur(24px);                      /* a constant: never animated, never saturated */
+  --glass-shadow: 0 18px 40px -30px rgb(0 0 0 / 0.75);
+  --glass-shadow-hover: 0 22px 46px -30px rgb(0 0 0 / 0.85);
+  /* the same glass under its earlier names */
+  --ag-ti-fill: var(--glass-smoked); --ag-ti-fill-solid: var(--glass-smoked); --ag-ti-filter: var(--glass-blur);
+  --ag-ti-inset: 0 0 transparent; --ag-ti-edge: var(--glass-line); --ag-ti-edge-hover: var(--glass-line-hover);
+  --ag-ti-shadow: var(--glass-shadow); --ag-ti-shadow-hover: var(--glass-shadow-hover);
   /* ── scale ──────────────────────────────────────────────────────────── */
   --ag-r-btn: 8px;   /* buttons and inputs */
   --ag-r-sm: 8px;    /* controls, chips' inner parts */
@@ -103,19 +101,19 @@
   border-radius: var(--ag-r-xl);
   background: var(--ag-ti-fill-solid);
   border: 1px solid transparent;
-  box-shadow: var(--ag-ti-inset), 0 12px 32px -18px rgb(0 0 0 / 0.7);
+  box-shadow: var(--glass-shadow);
   /* no backdrop blur: in the chat it sits on a plain obsidian page (a blur would only cost frames while the
      workspace animates in); on the dashboard the command surface around it is the blurred glass */
   transition: box-shadow var(--ag-dur-fast) ease;
 }
-/* the titanium edge: a machined gradient ring, not a flat border */
+/* the edge: a fine even line */
 .ag-composer::after {
   content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
   background: var(--ag-ti-edge);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.ag-composer:focus-within { box-shadow: var(--ag-ti-inset), 0 0 0 1px rgb(57 196 169 / 0.5), 0 0 0 4px rgb(57 196 169 / 0.10), 0 12px 32px -18px rgb(0 0 0 / 0.7); }
+.ag-composer:focus-within { box-shadow: var(--ag-ti-inset), 0 0 0 1px rgb(57 196 169 / 0.5), var(--glass-shadow); }
 /* embedded in a glass surface that is itself the composer (the dashboard): no second box */
 .ag-composer--embedded, .ag-composer--embedded:focus-within { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .ag-composer--embedded::after { display: none; }
@@ -128,35 +126,20 @@
 .ag-composer .ag-agent-selector { border-color: var(--ag-hairline-strong); background: rgb(255 255 255 / 0.03); }
 .ag-composer .ag-agent-selector:hover { border-color: rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.05); }
 
-/* ── WORKFORCE CHAT shell: obsidian with the same faint, static emerald light at the top ── */
+/* ── WORKFORCE CHAT shell ── */
 .ag-chat-shell {
-  /* The chat is a full-screen overlay, so the app's AmbientBackdrop sits UNDER it and cannot show
-     through. The shell paints the same room light — the same key, fill and reflection at the 'app'
-     (calm) intensity of agentory-ambient.css, with the same static stars — still, so there is one light and no second animated
-     layer, never a separate chat background. (Intelligence Chat UI-2.) */
-  background:
-    radial-gradient(120% 95% at 40% 6%, transparent 42%, rgb(2 4 3 / 0.62)),
-    radial-gradient(750px 475px at 36% 5px, rgb(30 126 102 / 0.17), rgb(22 104 84 / 0.108) 26%, rgb(15 76 63 / 0.045) 52%, rgb(10 56 46 / 0.014) 76%, transparent),
-    radial-gradient(550px 380px at calc(100% - 210px) calc(100% + 100px), rgb(30 112 112 / 0.08), rgb(20 78 80 / 0.028) 50%, transparent),
-    radial-gradient(600px 380px at calc(100% - 340px) -40px, rgb(190 210 206 / 0.05), rgb(150 172 166 / 0.016) 50%, transparent),
-    url("../assets/ambient/stars-near.svg") 0 0 / 1471px 1031px,
-    url("../assets/ambient/stars-far.svg") 311px 197px / 887px 613px,
-    radial-gradient(140% 100% at 42% -10%, #0d1210 0%, #080b0a 38%, #040605 78%);
+  /* The chat covers the app, so the room behind it cannot show through. It paints the same room from the same
+     definition (agentory-ambient.css), held still for reading. */
+  background: var(--ag-light-a), var(--ag-light-b), url("../assets/ambient/stars-near.svg") 0 0 / 1471px 1031px, var(--ag-room);
   will-change: transform, opacity;
 }
-/* Reading veil: the light stays, but quieter behind the conversation column. */
-.ag-chat-thread-pane { position: relative; isolation: isolate; }
-.ag-chat-thread-pane::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse 58% 72% at 50% 46%, rgb(6 9 8 / 0.5), rgb(6 9 8 / 0.18) 70%, transparent);
-}
 [data-theme='light'] .ag-chat-shell { background: var(--ag-obsidian); }
-[data-theme='light'] .ag-chat-thread-pane::before { display: none; }
+.ag-chat-thread-pane { position: relative; isolation: isolate; }
 .ag-chat-header {
   display: flex; align-items: center; justify-content: space-between; gap: var(--ag-space-3);
   height: 52px; padding: 0 var(--ag-space-3); flex-shrink: 0;
   border-bottom: 1px solid var(--ag-hairline);
-  background: rgb(10 14 13 / 0.6);
+  background: rgb(11 12 13 / 0.6);
 }
 .ag-chat-header__id { display: flex; align-items: baseline; gap: 8px; padding-left: 2px; }
 .ag-chat-header__title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--ag-fg); white-space: nowrap; }
@@ -169,7 +152,7 @@
 .ag-icon-btn:hover { background: rgb(255 255 255 / 0.05); color: var(--ag-fg); }
 .ag-icon-btn[aria-expanded='true'] { color: var(--ag-fg); }
 /* the composer sits on the page, not on an opaque band */
-.ag-chat-composer-dock { background: linear-gradient(180deg, transparent, rgb(5 8 7 / 0.85) 40%); }
+.ag-chat-composer-dock { background: linear-gradient(180deg, transparent, rgb(8 9 10 / 0.85) 40%); }
 
 /* ── conversations: a graphite column on desktop, a drawer on mobile ───── */
 .ag-chat-sidebar {
@@ -239,8 +222,8 @@
 .ag-shell-bar {
   background: color-mix(in srgb, var(--ag-obsidian) 62%, transparent);
   border-bottom: 1px solid var(--ag-hairline);
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 .ag-shell-panel { background: color-mix(in srgb, var(--ag-graphite) 94%, transparent); }
 .ag-shell-panel--solid { background: var(--ag-graphite); }
