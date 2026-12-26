@@ -119,7 +119,8 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
     >
       <div className="pd-agent__glass" aria-hidden />
       <div className="pd-agent__portrait" aria-hidden>
-        <img src={src} alt="" decoding="async" />
+        {/* sync: with async decoding Safari's first paint can leave some portraits blank */}
+        <img src={src} alt="" decoding="sync" />
       </div>
       <div className="pd-agent__status">
         {status
