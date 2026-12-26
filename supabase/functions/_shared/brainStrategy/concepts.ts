@@ -102,7 +102,7 @@ export function ancestors(place: string): string[] {
 function stateFromAbbrev(text: string): string | null {
   // "Fort Scott, Kan." / "Columbus, OH" — an abbreviation counts only after a comma, and in a sentence
   // only when written as one: ", in 2026" is not Indiana and ", or" is not Oregon.
-  const m = (/^[a-z .'-]+,\s*[a-z]{2}$/.test(text.trim()) ? text.trim().match(/,\s*[a-z]{2}$/g) : text.match(/,\s*([A-Z]{2}|[A-Z][a-z]{2,4})\.?(?=\s|$|,)/g)) ?? [];
+  const m = (/^[a-z .'-]+,\s*[a-z]{2}$/.test(text.trim()) ? text.trim().match(/,\s*[a-z]{2}$/g) : text.match(/,\s*([A-Z]{2}|[A-Z][a-z]{2,4})\.?(?![A-Za-z])/g)) ?? [];
   for (const hit of m) {
     const ab = hit.replace(/[,.\s]/g, "").toLowerCase();
     for (const [state, abbr] of Object.entries(US_STATES)) if (abbr.includes(ab)) return state;
@@ -205,7 +205,7 @@ export function triggerTypesIn(text: string | null | undefined): TriggerType[] {
 export const OBJECTIVES = ["acquire_customers", "enter_market", "expand_accounts", "monitor_competitors", "build_pipeline_content", "hire", "unknown"] as const;
 export type Objective = typeof OBJECTIVES[number];
 const OBJECTIVE_PATTERNS: Array<[Objective, RegExp]> = [
-  ["monitor_competitors", /\b(competitor|competitive|track (rivals?|the market)|watch (rivals?|competitors?)|market share)\b/],
+  ["monitor_competitors", /\b(competitors?|competitive|track (rivals?|the market)|watch (rivals?|competitors?)|market share)\b/],
   ["enter_market", /\b(enter|break into|launch in|expand (in)?to|new (market|region|territory|vertical)|go into)\b/],
   ["expand_accounts", /\b(upsell|cross-?sell|expand (existing )?accounts|retention|renewals?|grow (existing|current) (customers|accounts))\b/],
   ["hire", /\b(hire|hiring|recruit)\b.*\b(team|engineer|sales|people|role)s?\b/],

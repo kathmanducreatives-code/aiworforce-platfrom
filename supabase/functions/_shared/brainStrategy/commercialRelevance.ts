@@ -15,7 +15,7 @@
 // per workspace (defaults below, overridable, normalised) so a logistics seller and a SaaS seller do
 // not share one hardcoded notion of value. PURE, deterministic.
 
-import { geoRelation, industryRelation, type TriggerType } from "./concepts.ts";
+import { geoRelation, industryFamilies, type TriggerType } from "./concepts.ts";
 import { matchGoal, type GoalLevel } from "./goalMatch.ts";
 import { sizeBandOf } from "./decisionLearning.ts";
 import type { StrategicGoal } from "./goalModel.ts";
@@ -109,7 +109,7 @@ export function commercialRelevance(
   let learned = 0.5; const lw: string[] = []; let lsrc = "—";
   const applied: NonNullable<RelevanceResult["learned_applied"]> = [];
   for (const l of ctx.learned ?? []) {
-    const applies = (l.feature === "industry_family" && industryRelation(s.industry, l.key.replace(/_/g, " ")) === "within") ||
+    const applies = (l.feature === "industry_family" && industryFamilies(s.industry).includes(l.key)) ||
       (l.feature === "place" && geoRelation(s.location, l.key) === "within") ||
       (l.feature === "size_band" && sizeBandOf(s.employee_count) === l.key) ||
       (l.feature === "trigger" && !!s.triggers?.includes(l.key as TriggerType));
