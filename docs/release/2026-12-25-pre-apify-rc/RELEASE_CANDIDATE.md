@@ -435,6 +435,10 @@ Row counts in every table and all settings were also identical before and after.
 ### Read-only preflight (Account 2)
 **Done 2026-12-26 12:29 UTC:** `docs/benchmarks/orion-quality/PREFLIGHT_RESULT.md`. Tier 1 can start from 2027-01-02 14:42 UTC and Tier 2 from about 2027-01-08, if no other model calls are made. All ten companies are unverified, and only size feedback can change their order.
 
+**Prerequisites:** release, settings and data are ready for Tier 1; budget room and the owner's approval are missing. The learning demonstration is not ready (sections 3 and 6 of that file).
+
+**Checked again at 13:28 UTC:** the same versions, bundles, spend and saved counts.
+
 It reads five things from Northwind: when budget opens, the last ORION replies, the stored company order and ties, past decisions, and learned rankings. It runs in a read-only transaction and calls no model or provider.
 
 ```bash

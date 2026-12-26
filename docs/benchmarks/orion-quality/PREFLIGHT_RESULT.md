@@ -3,6 +3,11 @@
 **Run:** 2026-12-26 12:29 UTC, with `preflight.sql` from `8614ee3b`, in a read-only transaction that rolled back.
 **Release:** `857740db` on all five functions. Nothing was written, spent, deployed or changed.
 The owner is running Session 1 separately. **No feedback from it was stored yet.** Run parts 4 and 5 again after Session 1.
+**Second run:** 13:28 UTC the same day. Every result, the spend and the stored counts were unchanged; still no Session 1 feedback.
+
+## Verdict
+
+**Not ready to start: the budget is used up.** The release, settings and saved data are ready for Tier 1, which could start on 2027-01-02 14:42 UTC with the owner's approval. The learning demonstration is not ready. Prerequisites are in section 6.
 
 ## Summary
 
@@ -11,6 +16,8 @@ The owner is running Session 1 separately. **No feedback from it was stored yet.
 | Can ORION be asked anything now? | **No.** The meter is at $0.26309 of $0.25, so $0.01309 over |
 | First three questions (about $0.018) | From **2027-01-02 14:42 UTC**, when room first reaches $0.02 |
 | Companies ATLAS has verified | **0 of 10**; none rejected either |
+| Evidence behind them | One unverified LeadOcean search on 2026-12-04, the same for all ten |
+| What the fit score measures here | The contact's job title and a phone number, **not how well the company fits** |
 | Order ORION must follow | Three tied groups; its top three cuts through a four-way tie |
 | Usable feedback so far | 2 rejections, neither with a reason; no pattern |
 | Learned rankings | None waiting, none approved |
@@ -48,10 +55,34 @@ The limit covers a rolling 30 days. These times assume **no new model calls**; e
 - 2 of the 5 replies needed a correction; none fell back to the safe answer.
 - **No reply has a goal-order record.** The "before" record for the learning demonstration must come from Tier 1.
 
-## 3. Verification and ranking ties
+## 3. Qualification, evidence and expected order
 
 **Verification:** all ten companies have status `new`, no ATLAS verdict and no verification date. ORION should call every one unverified.
 
+### Evidence behind each company
+All ten have the same evidence state:
+
+| Rule | Result | Evidence |
+|---|---|---|
+| United States | Unknown, all ten | None stored |
+| Manufacturing | Unknown, all ten | LeadOcean's label only; not accepted as proof |
+| 10-200 employees | Unknown, all ten | LeadOcean's size band is inside the range, but not confirmed on a company record |
+| Not consumer retail; not crypto | Passed, all ten | Label screening only |
+| Company record, website reading, product fit | Never done | None |
+| Buying signal | None linked | None |
+
+The other Company Brain exclusions, such as consumer-only businesses, were not checked in that search. Some names look like consumer brands (for example Duke Cannon and Ethos Pet Brands), so the owner should judge them.
+
+### What the fit score is made of
+| Fit | Contact's title matches a buyer | Phone number listed | Mentions manufacturing | Industry label, signals |
+|---|---|---|---|---|
+| 42 | 30 | 8 | 4 | 0 |
+| 34 | 30 | 0 | 4 | 0 |
+| 12 | 0 | 8 | 4 | 0 |
+
+**The company-related points are the same for all ten.** The order says who has a founder-type contact and a listed phone number, not which company is the better prospect. ORION can match the answer key and still not be commercially right. If the owner's top three differ, this is the likely reason.
+
+### Expected order
 | Position | Company | Fit | Employees | Size band | Tie |
 |---|---|---|---|---|---|
 | 1 | Duke Cannon Supply Co | 42 | 72 | 51-200 | A |
@@ -103,10 +134,34 @@ All ten say "Manufacturing", have no location, and have no linked buying signal.
 
 None waiting for review and none approved. This is the clean starting point for Session 1.
 
+## 6. Are the live evaluation's prerequisites met?
+
+| Prerequisite | State |
+|---|---|
+| `857740db` live on all five functions | **Met**; bundles checked again at 13:28 UTC |
+| Deployment checks B1, B2, B3, B5 | **Met**; B4 skipped, which the plan accepts |
+| Saved counts: 26 signals, 10 leads, 29 plans | **Met** |
+| Spend, credits and purchases unchanged | **Met** |
+| `AGENTORY_ORION_GOAL_ORDER` not set | **Met** |
+| Page reading in rules-only mode | **Met** |
+| $0.25 limit enforced over 30 days | **Met** |
+| The 24 December reply is available for feedback | **Met**; ten cards |
+| AmericanMaid Plastics signal for question 5 | **Met**; expansion dated 2026-11-10, source plasticsnews.com |
+| Stored order saved as the answer key | **Met**; section 3 |
+| Owner's own top three, written before asking | **Not confirmed**; part of Session 1 |
+| Budget room for Tier 1 | **Not met** until 2027-01-02 14:42 UTC |
+| Budget room for Tier 2 | **Not met** until about 2027-01-08 |
+| Owner's approval for each paid step | **Not given yet** |
+
+**Learning demonstration: not ready.** It also needs three honest decisions with the same size reason, an approved suggestion, passed Tiers 1 and 2, a record showing a move, and approval for the switch.
+
+**What a pass would prove:** ORION is accurate and honest about unverified data. It would not prove that ORION picks good prospects, because no saved company has verified evidence.
+
 ## Points for Account 1
 1. **Budget:** plan Tier 2 for about 8 January, not directly after Tier 1.
 2. **Answer key:** accept any order inside a tie, or ORION could be marked wrong for a correct answer.
-3. **Demonstration:** only size feedback can show a visible change with today's data. Verified companies with different industries or locations would make a stronger test, but that needs separately approved ATLAS work.
+3. **Prioritisation score:** do not credit ORION for company fit here. The stored order reflects contact title and phone number only.
+4. **Demonstration:** only size feedback can show a visible change with today's data. Verified companies with different industries or locations would make a stronger test, but that needs separately approved ATLAS work.
 
 ## Raw output
 
