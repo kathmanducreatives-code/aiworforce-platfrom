@@ -144,7 +144,7 @@ The live column is from the last recorded deployment check. Confirm it with `dep
 | `LEAD_PIPELINE_TWO_SOURCE_INDUSTRY` | Two-source rule | About $0.013 more for 5 companies |
 | `LEAD_PIPELINE_COMPANY_SEARCH` | Company-first discovery | $0.061 for 5 companies |
 
-**Correction:** page reading itself is already on for TEST. `LISA_SOURCE_READING_ENABLED` has been `true` since 2026-12-11. With no mode set, it uses a paid model, as before this release: at most 6 pages and $0.03 of model spend a run. Setting the mode to `rules` would remove that model cost.
+**Correction:** page reading itself is already on for TEST. `LISA_SOURCE_READING_ENABLED` has been `true` since 2026-12-11. With no mode set, it uses a paid model, as before this release: at most 6 pages and $0.03 of model spend a run. The mode was set to `rules` after deployment, which removes that model cost (section 8).
 
 Deploy, only after approval:
 
@@ -205,8 +205,10 @@ Deployed to Brain TEST on 2026-12-26, 11:45 UTC, with the owner's approval.
 | Functions start; calls without sign-in are refused | Pass, all five |
 | Spend, credits, scans and provider purchases | No change |
 | Saved rows: 26 signals, 10 leads, 29 plans | No change |
-| New switches | None set |
+| New switches | None set at deployment |
 | Saved signals and leads load for a signed-in user | Pass: 10 leads; 24 recorded signals, 4 verified, 3 in the default feed |
 | Signed-in calls to the new `lisa-monitor` | Pass: 15 of 15 succeeded |
 | Signed-in calls to the other four functions | **Not exercised**: they start and refuse unsigned calls; using them can write data or spend |
 | Open company search still blocks with a clear question | **Not checked live**; covered by offline tests |
+
+**Setting changed the same day, with the owner's approval:** `LISA_SOURCE_READING_MODE=rules`. It was not set before. The running function reports mode `rules`, a $0 model limit and at most 6 pages a run. No other setting changed, and nothing was spent. To undo it, remove that one setting; page reading then uses the paid model again.
