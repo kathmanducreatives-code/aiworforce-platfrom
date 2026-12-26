@@ -19,16 +19,18 @@ import { useDepartmentAgentStatus } from '@/hooks/useDepartmentAgentStatus';
 import { deriveRadarBrief, type BriefSignal } from '@/lib/radarBrief';
 import { isFixtureFeedSignal, matchesCategory, matchesReview, signalCounters, signalTab, type ReviewFilter, type SignalCategoryFilter } from '@/lib/signalCardView';
 import { radarScanOutcome } from '@/lib/radarScanOutcome';
+import { brainTexts } from '@/lib/editorialText';
 import { resolveAgent } from '@/lib/agentResolver';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import SignalFeedView, { type PrimaryTab } from '@/components/signals/radar/SignalFeedView';
-import SignalIntelPanel from '@/components/signals/radar/SignalIntelPanel';
+import SignalIntelPanel, { type ReportTab } from '@/components/signals/radar/SignalIntelPanel';
 import MonitoringView from '@/components/signals/radar/MonitoringView';
 import PlanDetailPanel from '@/components/signals/radar/PlanDetailPanel';
 import ScanHistoryView from '@/components/signals/radar/ScanHistoryView';
 import LisaPanel from '@/components/signals/radar/LisaPanel';
-import DockPanel, { useDockable } from '@/components/signals/radar/DockPanel';
+import DockPanel, { DESK_MIN_WIDTH, useDockable } from '@/components/signals/radar/DockPanel';
 import DossierPanel from '@/components/signals/dossier/DossierPanel';
+import IntelligenceDesk from '@/components/signals/dossier/IntelligenceDesk';
 import { usePlanActions, useProviderStatus, useScanRuns } from '@/components/signals/radar/useRadarOps';
 import type { CardReview } from '@/components/signals/radar/SignalRow';
 
@@ -68,32 +70,39 @@ export default function Signals() {
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
   const [editRadarOpen, setEditRadarOpen] = useState(false);
   const docked = useDockable();
+  const wide = useDockable(DESK_MIN_WIDTH);
   const [expanded, setExpanded] = useState(false);
-  // Opening or closing the split view reflows the feed. The row the person was on is held at the same height on
-  // screen, and closing returns the focus to it.
-  const feed = useRef<HTMLDivElement>(null);
-  const hold = useRef<{ row: Element; top: number } | null>(null);
-  const rowOf = (id: string) => feed.current?.querySelector(`[data-signal-id="${CSS.escape(id)}"]`) ?? null;
-  const holdRow = (id: string) => { const row = rowOf(id); hold.current = row ? { row, top: row.getBoundingClientRect().top } : null; };
-  const closePanel = useCallback(() => setPanel(null), []);
-  const openSignal = (id: string) => { if (panel?.kind !== 'signal') holdRow(id); setPanel({ kind: 'signal', id }); };
-  const closeSignal = () => {
-    const id = panel?.kind === 'signal' ? panel.id : null;
-    if (id) holdRow(id);
-    setExpanded(false); setPanel(null);
-    if (id) requestAnimationFrame(() => rowOf(id)?.querySelector<HTMLElement>('.rd-link')?.focus({ preventScroll: true }));
-  };
-  useLayoutEffect(() => {
-    const h = hold.current; hold.current = null;
-    if (!h?.row.isConnected) return;
-    const by = h.row.getBoundingClientRect().top - h.top;
-    if (!by) return;
-    let el: Element | null = h.row.parentElement;
+  const [reportTab, setReportTab] = useState<ReportTab>('overview');
+  // Signals whose qualification has a plan or a run stay mounted while others are read.
+  const [held, setHeld] = useState<string[]>([]);
+  const hold = useCallback((id: string, on: boolean) => setHeld((h) => (h.includes(id) === on ? h : on ? [...h, id] : h.filter((x) => x !== id))), []);
+  // The desk replaces the feed on screen. Closing it returns to the same place in the feed, on the same row.
+  const root = useRef<HTMLDivElement>(null);
+  const place = useRef(0);
+  const refocus = useRef<{ id: string } | { step: 'Next' | 'Previous' } | null>(null);
+  const scroller = () => {
+    let el: Element | null = root.current;
     while (el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
-    // Instant: the page scrolls smoothly by default, which would show the row sweeping back into place.
-    (el ?? window).scrollBy({ top: by, behavior: 'instant' });
-  }, [panel]);
+    return el ?? document.scrollingElement!;
+  };
+  const closePanel = useCallback(() => setPanel(null), []);
+  const openSignal = (id: string) => { if (panel?.kind !== 'signal') place.current = scroller().scrollTop; setPanel({ kind: 'signal', id }); };
+  const closeSignal = () => {
+    if (panel?.kind === 'signal') refocus.current = { id: panel.id };
+    setExpanded(false); setReportTab('overview'); setHeld([]); setPanel(null);
+  };
+  const deskOpen = wide && panel?.kind === 'signal' && signals.some((s) => s.id === panel.id);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (deskOpen !== wasOpen.current) { wasOpen.current = deskOpen; scroller().scrollTo({ top: deskOpen ? 0 : place.current, behavior: 'instant' }); }
+    const f = refocus.current; refocus.current = null;
+    if (!f) return;
+    const at = 'id' in f ? `[data-signal-id="${CSS.escape(f.id)}"] .rd-link` : `.sd:not([hidden]) [aria-label="${f.step} signal"]`;
+    const el = root.current?.querySelector<HTMLElement>(at) ?? (('step' in f) ? document.querySelector<HTMLElement>(at) : null);
+    el?.focus({ preventScroll: true });
+  }, [deskOpen, panel]);
 
+  const savedBrain = useMemo(() => brainTexts(brainData?.profile), [brainData]);
   const metrics = useMemo(() => {
     const c = signalCounters(signals, (id) => reviewsBySignal[id]?.status ?? null);
     return [
@@ -157,10 +166,58 @@ export default function Signals() {
   const panelOpen = !!(panelPlan || panel?.kind === 'lisa');
   const panelLabel = panel?.kind === 'lisa' ? `${lisa.name} chat` : 'Monitoring plan';
 
+  const at = panelSignal ? filtered.findIndex((s) => s.id === panelSignal.id) : -1;
+  const step = (to: number, dir: 'Next' | 'Previous') => (filtered[to] && filtered[to].id !== panelSignal?.id ? () => { refocus.current = { step: dir }; openSignal(filtered[to].id); } : undefined);
+  const nav = { position: at < 0 ? null : at + 1, total: filtered.length, onPrev: at > 0 ? step(at - 1, 'Previous') : undefined, onNext: step(at + 1, 'Next') };
+  const reports = panelSignal ? signals.filter((s) => s.id === panelSignal.id || held.includes(s.id)) : [];
+  const report = reports.map((s) => (
+    <SignalIntelPanel key={s.id} signal={s} active={s.id === panelSignal?.id} reviewStatus={reviewsBySignal[s.id]?.status ?? null} onReview={(st) => onSetReview(s.id, st)}
+      nav={nav} tab={reportTab} onTab={setReportTab} onHold={hold} expanded={wide && expanded} onToggleExpand={wide ? () => setExpanded((x) => !x) : undefined} onClose={closeSignal} />
+  ));
+
+  const actions = (
+    <div className="rd-head__actions">
+      <button className="ag-btn ag-btn-secondary" aria-pressed={panel?.kind === 'lisa'} onClick={() => { if (panelSignal) closeSignal(); setPanel(panel?.kind === 'lisa' ? null : { kind: 'lisa' }); }}>
+        <MessageSquare className="h-3.5 w-3.5" /> Ask {lisa.name}
+      </button>
+      <button className="ag-btn ag-btn-secondary" onClick={() => setEditRadarOpen(true)}><Settings2 className="h-3.5 w-3.5" /> Edit radar</button>
+      <button className="ag-btn ag-btn-primary" onClick={() => void handleRunScan()} disabled={scanning}>
+        {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}{scanning ? 'Scanning…' : 'Run radar scan'}
+      </button>
+    </div>
+  );
+  const views = (
+    <div className="rd-views" role="tablist" aria-label="Signals views">
+      <button role="tab" className="rd-view" aria-selected={view === 'feed'} onClick={() => setView('feed')}>Signal feed{!loading && !(error && signals.length === 0) && <span className="rd-count">{filtered.length}</span>}</button>
+      <button role="tab" className="rd-view" aria-selected={view === 'monitoring'} onClick={() => setView('monitoring')}>
+        Monitoring{awaiting > 0 ? <span className="rd-count rd-count--attn" title={`${awaiting} awaiting approval`}>{awaiting} to review</span> : planCount > 0 ? <span className="rd-count">{planCount}</span> : null}
+      </button>
+      <button role="tab" className="rd-view" aria-selected={view === 'history'} onClick={() => setView('history')}>Scan history{runs && runs.length > 0 ? <span className="rd-count">{runs.length}</span> : null}</button>
+    </div>
+  );
+  const feed = (
+    <SignalFeedView compact={deskOpen} savedBrain={savedBrain}
+      agentName={lisa.name} agentAvatar={lisa.image ?? ''}
+      signals={signals} filtered={filtered} loading={loading} error={error ?? null}
+      brief={brief} activeMonitoring={monitoring.available ? monitoring.activeCount : null} fixtureCount={signals.filter(isFixtureFeedSignal).length}
+      tab={tab} onTab={setTab} query={query} onQuery={setQuery} category={category} onCategory={setCategory}
+      review={reviewFilter} onReview={setReviewFilter} showUnverified={showUnverified} onShowUnverified={setShowUnverified}
+      onReset={resetFilters} reviewStatusOf={(id) => reviewsBySignal[id]?.status ?? null} onSetReview={onSetReview}
+      selectedId={panel?.kind === 'signal' ? panel.id : null} onOpen={openSignal}
+      scanning={scanning} onRunScan={() => void handleRunScan()}
+      situations={<SituationStrip clusters={clusters} relevance={relevance} onFocus={(c) => setQuery(c.subject_key ?? '')} />}
+    />
+  );
+
   return (
-    <div className="rd flex items-start">
-      {/* Under an expanded dossier the feed stays mounted (filters and scroll survive) but cannot be reached. */}
-      <div ref={feed} className="sd-feed min-w-0 flex-1" {...(panelSignal && docked && expanded ? { inert: '' } as object : {})}><div className="rd-page">
+    <div ref={root} className="rd flex items-start">
+      {deskOpen && panelSignal ? (
+        <IntelligenceDesk selectedId={panelSignal.id} expanded={expanded} onExpanded={setExpanded} onClose={closeSignal}
+          bar={<><h1>Market Intelligence</h1>{views}{actions}</>} inbox={feed}>
+          {report}
+        </IntelligenceDesk>
+      ) : (
+      <div className="min-w-0 flex-1"><div className="rd-page">
         <header className="rd-head">
           <div className="min-w-0">
             <h1 className="rd-head__title">Market Intelligence</h1>
@@ -173,43 +230,17 @@ export default function Signals() {
               </span>
             </p>
           </div>
-          <div className="rd-head__actions">
-            <button className="ag-btn ag-btn-secondary" aria-pressed={panel?.kind === 'lisa'} onClick={() => setPanel(panel?.kind === 'lisa' ? null : { kind: 'lisa' })}>
-              <MessageSquare className="h-3.5 w-3.5" /> Ask {lisa.name}
-            </button>
-            <button className="ag-btn ag-btn-secondary" onClick={() => setEditRadarOpen(true)}><Settings2 className="h-3.5 w-3.5" /> Edit radar</button>
-            <button className="ag-btn ag-btn-primary" onClick={() => void handleRunScan()} disabled={scanning}>
-              {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}{scanning ? 'Scanning…' : 'Run radar scan'}
-            </button>
-          </div>
+          {actions}
         </header>
 
         <ul className="rd-metrics" aria-label="Signal metrics">
           {metrics.map((m) => <li key={m.label} className="rd-metric"><span className="rd-metric__v">{loading || (error && signals.length === 0) ? '—' : m.value}</span><span className="rd-metric__l">{m.label}</span></li>)}
         </ul>
 
-        <div className="rd-views" role="tablist" aria-label="Signals views">
-          <button role="tab" className="rd-view" aria-selected={view === 'feed'} onClick={() => setView('feed')}>Signal feed{!loading && !(error && signals.length === 0) && <span className="rd-count">{filtered.length}</span>}</button>
-          <button role="tab" className="rd-view" aria-selected={view === 'monitoring'} onClick={() => setView('monitoring')}>
-            Monitoring{awaiting > 0 ? <span className="rd-count rd-count--attn" title={`${awaiting} awaiting approval`}>{awaiting} to review</span> : planCount > 0 ? <span className="rd-count">{planCount}</span> : null}
-          </button>
-          <button role="tab" className="rd-view" aria-selected={view === 'history'} onClick={() => setView('history')}>Scan history{runs && runs.length > 0 ? <span className="rd-count">{runs.length}</span> : null}</button>
-        </div>
+        {views}
 
         <div role="tabpanel">
-            {view === 'feed' && (
-              <SignalFeedView
-                agentName={lisa.name} agentAvatar={lisa.image ?? ''}
-                signals={signals} filtered={filtered} loading={loading} error={error ?? null}
-                brief={brief} activeMonitoring={monitoring.available ? monitoring.activeCount : null} fixtureCount={signals.filter(isFixtureFeedSignal).length}
-                tab={tab} onTab={setTab} query={query} onQuery={setQuery} category={category} onCategory={setCategory}
-                review={reviewFilter} onReview={setReviewFilter} showUnverified={showUnverified} onShowUnverified={setShowUnverified}
-                onReset={resetFilters} reviewStatusOf={(id) => reviewsBySignal[id]?.status ?? null} onSetReview={onSetReview}
-                selectedId={panel?.kind === 'signal' ? panel.id : null} onOpen={openSignal}
-                scanning={scanning} onRunScan={() => void handleRunScan()}
-                situations={<SituationStrip clusters={clusters} relevance={relevance} onFocus={(c) => setQuery(c.subject_key ?? '')} />}
-              />
-            )}
+            {view === 'feed' && feed}
             {view === 'monitoring' && (
               <MonitoringView plans={monitoring.plans} available={monitoring.available} status={providerStatus} agentName={lisa.name}
                 selectedId={panel?.kind === 'plan' ? panel.id : null} onSelect={(id) => setPanel({ kind: 'plan', id })} onAskLisa={() => setPanel({ kind: 'lisa' })} />
@@ -217,11 +248,9 @@ export default function Signals() {
             {view === 'history' && <ScanHistoryView runs={runs} fixtureMode={providerStatus?.mode === 'fixture'} />}
         </div>
       </div></div>
+      )}
 
-      <DossierPanel open={!!panelSignal} onClose={closeSignal} docked={docked} expanded={expanded} onExpanded={setExpanded}>
-        {panelSignal && <SignalIntelPanel key={panelSignal.id} signal={panelSignal} reviewStatus={reviewsBySignal[panelSignal.id]?.status ?? null} onReview={(st) => onSetReview(panelSignal.id, st)}
-          expanded={expanded} onToggleExpand={() => setExpanded((x) => !x)} onClose={closeSignal} />}
-      </DossierPanel>
+      {!wide && <DossierPanel open={!!panelSignal} onClose={closeSignal}>{report}</DossierPanel>}
 
       <DockPanel open={panelOpen} onClose={closePanel} label={panelLabel} docked={docked} width={panel?.kind === 'lisa' ? 400 : 480} testId="radar-panel">
         {panelPlan && <PlanDetailPanel key={panelPlan.id} plan={panelPlan} status={providerStatus} agentName={lisa.name} busy={planOps.busy} onDecide={(p, d) => void planOps.act(p, d)} onRunOnce={(p) => void planOps.runOnce(p)} />}

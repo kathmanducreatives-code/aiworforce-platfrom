@@ -2,15 +2,17 @@
 // state with unchanged meanings (lib/signalCardView.ts); this only lays them out. Dates are the
 // recorded event and detection dates — the brief never implies that an older event happened today.
 
-import { useMemo } from 'react';
-import { Check, ChevronDown, Radar, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Check, ChevronDown, Radar, Search, SlidersHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import type { RadarBrief } from '@/lib/radarBrief';
 import type { ReviewFilter, SignalCategoryFilter } from '@/lib/signalCardView';
 import { signalView } from '@/lib/signalCardView';
+import { signalHeadline } from '@/lib/signalDossier';
+import { completeBrainQuotes } from '@/lib/editorialText';
 import SignalRow, { type CardReview } from './SignalRow';
-import { fmtDate, headlineWithoutCompany } from './radarView';
+import { fmtDate } from './radarView';
 
 export type PrimaryTab = 'today' | 'hiring' | 'competitors' | 'other';
 
@@ -43,6 +45,10 @@ interface Props {
   selectedId: string | null; onOpen: (id: string) => void;
   scanning: boolean; onRunScan: () => void;
   situations?: React.ReactNode;
+  /** The Company Brain's own texts, to show a goal LISA quoted cut short in its full wording. */
+  savedBrain?: readonly string[];
+  /** The inbox beside an open report: same signals, filters and state, one narrow column. */
+  compact?: boolean;
 }
 
 function Menu<T extends string>({ label, value, options, onChange, active }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; active: boolean }) {
@@ -82,16 +88,20 @@ export default function SignalFeedView(p: Props) {
   const top = useMemo(() => {
     if (!p.brief.topAction) return null;
     const s = real.find((x) => x.title === p.brief.topAction!.title || signalView(x).title === p.brief.topAction!.title);
-    return s ? signalView(s) : null;
+    if (!s) return null;
+    const v = signalView(s);
+    return { ...v, headline: signalHeadline(s, v).short };
   }, [real, p.brief.topAction]);
   const monitoringLine = p.activeMonitoring && p.activeMonitoring > 0
     ? `${p.agentName} is monitoring ${p.activeMonitoring} active ${p.activeMonitoring === 1 ? 'plan' : 'plans'}.`
     : 'Monitoring is not active — results appear when an approved plan is run once, or a recurring plan is activated.';
   const filtersActive = p.tab !== 'today' || p.category !== 'all' || p.review !== 'all' || p.showUnverified || p.query.trim() !== '';
 
-  return (
-    <div data-testid="signal-feed">
-      {/* Lisa's brief — editorial, from recorded signals only */}
+  const activeCount = [p.tab !== 'today', p.category !== 'all', p.review !== 'all', p.showUnverified].filter(Boolean).length;
+  const [showFilters, setShowFilters] = useState(activeCount > 0);
+
+  // Lisa's brief — editorial, from recorded signals only
+  const brief = (
       <section className="rd-surface rd-brief rd-section" aria-label={`${p.agentName}'s brief`} data-testid="lisa-brief">
         <div>
           <p className="rd-brief__by">{p.agentAvatar ? <img src={p.agentAvatar} alt="" /> : null}{p.agentName}’s brief{p.loading || (p.error && real.length === 0) ? '' : ` · from ${real.length} recorded ${real.length === 1 ? 'signal' : 'signals'}`}</p>
@@ -113,8 +123,8 @@ export default function SignalFeedView(p: Props) {
             {p.brief.topAction && (
               <p className="rd-brief__body">
                 <span className="text-[var(--ag-fg-3)]">Highest-scored: </span><span className="text-[var(--ag-fg)]">{p.brief.topAction.company ?? top?.company ?? 'Top opportunity'}</span>
-                {top ? <> — {headlineWithoutCompany(top.title, top.company).replace(/^./, (c) => c.toLowerCase())}{top.eventDate ? ` (event ${fmtDate(top.eventDate)})` : ''}.</> : '.'}{' '}
-                {top?.recommendedAction ?? p.brief.topAction.action}
+                {top ? <> — {top.headline}{top.eventDate ? ` (event ${fmtDate(top.eventDate)})` : ''}.</> : '.'}{' '}
+                {completeBrainQuotes(top?.recommendedAction ?? p.brief.topAction.action ?? '', p.savedBrain ?? [])}
               </p>
             )}
           </>)}
@@ -127,6 +137,11 @@ export default function SignalFeedView(p: Props) {
           {p.brief.missingSources.length > 0 && <li><span className="rd-dot rd-dot--attn" /><span className="text-[rgb(226_190_128)]">Missing sources: {p.brief.missingSources.join(', ')}</span></li>}
         </ul>}
       </section>
+  );
+
+  return (
+    <div data-testid="signal-feed" data-compact={p.compact || undefined}>
+      {!p.compact && brief}
 
       {/* One toolbar */}
       <div className="rd-toolbar" role="search">
@@ -135,6 +150,12 @@ export default function SignalFeedView(p: Props) {
           <span className="sr-only">Search signals</span>
           <input className="rd-input" value={p.query} onChange={(e) => p.onQuery(e.target.value)} placeholder="Search companies, events, sources…" aria-label="Search signals" />
         </label>
+        {p.compact && (
+          <button type="button" className="rd-chipbtn" aria-expanded={showFilters} data-active={activeCount > 0 || undefined} onClick={() => setShowFilters((x) => !x)}>
+            <SlidersHorizontal aria-hidden />Filters{activeCount > 0 ? ` (${activeCount})` : ''}
+          </button>
+        )}
+        {(!p.compact || showFilters) && <>
         <div className="rd-seg" role="group" aria-label="Signal type">
           {PRIMARY.map((t) => <button key={t.id} type="button" aria-pressed={p.tab === t.id} onClick={() => p.onTab(t.id)}>{t.label}</button>)}
         </div>
@@ -143,10 +164,13 @@ export default function SignalFeedView(p: Props) {
         <button type="button" className="rd-chipbtn" aria-pressed={p.showUnverified} data-active={p.showUnverified || undefined} onClick={() => p.onShowUnverified(!p.showUnverified)}>
           {p.showUnverified ? <Check /> : null}Include unverified
         </button>
+        </>}
         {filtersActive && <button type="button" className="rd-reset" onClick={p.onReset}>Reset</button>}
       </div>
 
-      {p.situations}
+      {p.compact ? (
+        <details className="rd-digest"><summary>{p.agentName}’s brief</summary>{brief}{p.situations}</details>
+      ) : p.situations}
 
       <div className="rd-results" aria-live="polite">
         <span>{p.loading ? 'Loading signals…' : p.error && p.signals.length === 0 ? 'Feed unavailable' : `${p.filtered.length} ${p.filtered.length === 1 ? 'signal' : 'signals'}${filtersActive ? ' match these filters' : ''}`}</span>
@@ -169,10 +193,10 @@ export default function SignalFeedView(p: Props) {
           </>)}
         </div>
       ) : (
-        <ul className="rd-surface rd-list" aria-label="Recorded signals">
+        <ul className={p.compact ? 'rd-list' : 'rd-surface rd-list'} aria-label="Recorded signals">
           {p.filtered.map((s) => (
             <li key={s.id}>
-              <SignalRow signal={s} reviewStatus={p.reviewStatusOf(s.id)} selected={p.selectedId === s.id}
+              <SignalRow signal={s} compact={p.compact} savedBrain={p.savedBrain} reviewStatus={p.reviewStatusOf(s.id)} selected={p.selectedId === s.id}
                 onOpen={() => p.onOpen(s.id)} onReview={(st) => p.onSetReview(s.id, st)} />
             </li>
           ))}

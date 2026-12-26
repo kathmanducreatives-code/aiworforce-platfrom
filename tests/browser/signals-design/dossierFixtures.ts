@@ -7,7 +7,7 @@ import simulation from '@/lib/__fixtures__/strategyDiscoverySimulation.json';
 import { assess } from '../../../supabase/functions/_shared/lisa/assessment';
 
 const uid = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
-type Ev = { url: string; domain: string; source_type: string; excerpt: string };
+type Ev = { url: string; domain: string; source_type: string; excerpt: string; attributes?: Record<string, unknown> };
 type Fact = [field: string, value: string | number, excerpt: string, extra?: Record<string, unknown>];
 interface Spec {
   n: number; type: string; company: string; title: string; description?: string; occurred: string | null; observed: string; level: string; independent: number; confidence: string;
@@ -31,9 +31,30 @@ function build(o: Spec): FeedSignal {
       relevance: { band: o.band, score: o.score, reasons: o.reasons, why_it_matters: o.matters, why_now: o.now, suggested_action: o.suggested } } },
   } as never);
 }
-const ev = (domain: string, path: string, source_type: string, excerpt: string): Ev => ({ url: `https://${domain}/${path}`, domain, source_type, excerpt });
+const ev = (domain: string, path: string, source_type: string, excerpt: string, attributes?: Record<string, unknown>): Ev => ({ url: `https://${domain}/${path}`, domain, source_type, excerpt: excerpt.slice(0, 400), ...(attributes ? { attributes } : {}) });
+/** LISA stores a goal as its first 60 characters (lisa/relevance.ts), a title at 200 and a description at 600. */
+const GOAL = 'Win multi-site manufacturers in the Midwest that are adding a second or third facility in 2027';
 
 export const DOSSIER_SIGNALS: FeedSignal[] = [
+  // 11–14: what stored web text really looks like. Page Markdown, share links cut at 400 characters, a title the
+  // search provider shortened, a snippet of fragments, a goal cut at 60 characters, and a record with almost nothing.
+  build({ n: 11, type: 'geographic_expansion', company: 'Ardent Valve & Fittings', occurred: '2026-12-17', observed: '2026-12-18T07:45:00Z', confidence: 'high', level: 'corroborated', independent: 1, band: 'high', score: 86,
+    title: 'Ardent Valve & Fittings opens a 180,000-square-foot plant in Fort Wayne to bring ...',
+    description: 'FORT WAYNE, Ind., Dec. 17, 2026 /WireExample/ -- Ardent Valve &amp; Fittings has opened a 180,000-square-foot plant in Fort Wayne, Indiana. The site brings casting, machining and assembly together for the first time and will supply water utilities in eleven states. The company expects to hire **210 people** by the end of 2027, starting with maintenance and quality roles. Its original plant in Toledo stays open. Production of the first valves begins in February. ... of the largest industrial investments in the county this year, according to'.slice(0, 600),
+    reasons: ['Matches your target industry: Manufacturing (+30)', 'In your target geography: United States (+20)', `Relates to your goal: ${GOAL.slice(0, 60)} (+15)`, 'Happened in the last two weeks (+12)', 'Corroborated by an independent source (+9)'],
+    matters: `Relevant because it is in Manufacturing, an industry you sell to, and it is in United States, where you sell, and it relates to your goal "${GOAL.slice(0, 60)}".`, now: 'The plant opened this month and hiring runs through 2027.', suggested: 'Qualify Ardent, then look at who runs operations across Toledo and Fort Wayne.',
+    facility: 'plant', facts: [['publication_date', '2026-12-17', 'Dec. 17, 2026'], ['facility_city', 'Fort Wayne', 'plant in Fort Wayne, Indiana'], ['facility_region', 'Indiana', 'plant in Fort Wayne, Indiana'], ['facility_country', 'United States', 'Fort Wayne, Indiana, United States'], ['investment', 64000000, 'a $64 million investment', { unit: 'USD' }], ['planned_jobs', 210, 'expects to hire 210 people', { qualifier: 'approximate' }], ['employee_count', 460, 'employs about 460 people', { scope: 'company', qualifier: 'approximate' }]],
+    evidence: [ev('ardent-valve.example', 'newsroom/2026/12/fort-wayne-plant-opening', 'press_release', '# Ardent Valve & Fittings opens a 180,000-square-foot plant in Fort Wayne to bring casting in-house\n\nDecember 17, 2026\n\nThe **$64 million investment** brings _casting, machining and assembly_ under one roof for the first time. [Share on Facebook](https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fardent-valve.example%2Fnewsroom) [Share on LinkedIn](https://www.linkedin.com/shareArticle?mini=true&url=https%3A%2F%2Fardent-valve.example%2Fnewsroom%2F2026'),
+      ev('summit-ledger.example', 'business/ardent-valve-fort-wayne', 'news', 'Dec 18, 2026 | Updated: Dec 18, 2026 9:12 AM\n\nArdent Valve &amp; Fittings, which employs about 460 people, will keep its Toledo plant open. ## Related stories ### Subscribe to our [newsletter](https://summit-ledger.example/newslet')] }),
+  build({ n: 12, type: 'recent_funding', company: 'Lumen Ridge Energy', occurred: '2026-12-16', observed: '2026-12-16T19:05:00Z', confidence: 'medium', level: 'self_reported', independent: 0, band: 'medium', score: 57,
+    title: 'Lumen Ridge Energy Closes $38M Series B Led By ...', description: '... the round, which was oversubscribed, brings total funding to ...', reasons: ['In your target geography: United States (+20)', 'Funding round in the last 60 days (+10)'],
+    matters: 'Relevant because it is in United States, where you sell.', evidence: [ev('lumenridge.example', 'blog/series-b', 'company_site', '**Lumen Ridge Energy** closes $38M Series B', { amount_m: 38, currency: 'USD', round: 'series_b' })] }),
+  build({ n: 13, type: 'new_revenue_leader', company: 'Pell & Rowe Distribution', occurred: '2026-12-14', observed: '2026-12-15T12:30:00Z', confidence: 'high', level: 'corroborated', independent: 1, band: 'medium', score: 64,
+    title: 'Pell &amp; Rowe Distribution names a chief revenue officer | Freight Ledger', description: 'Pell &amp; Rowe Distribution named a chief revenue officer on Monday, a new role at the company. The appointment follows the opening of its third warehouse.',
+    reasons: ['Matches your target industry: Distribution (+30)', 'New revenue leader (+14)'], matters: 'Relevant because it is in Distribution, an industry you sell to.', now: 'New revenue leaders often review their tools in the first quarter.', suggested: 'Confirm the role, then qualify the company.',
+    evidence: [ev('freightledger.example', 'people/pell-rowe-cro', 'news', '* Pell &amp; Rowe Distribution named a **chief revenue officer** on Monday.\n* The role is new.', { role: 'cro', change: 'appointment' }), ev('pell-rowe.example', 'news', 'company_site', '![Team photo](https://pell-rowe.example/team.jpg) We are pleased to welcome our first chief revenue officer.')] }),
+  build({ n: 14, type: 'sales_hiring', company: 'Osprey Tool Works', occurred: null, observed: '2026-12-19T06:15:00Z', confidence: 'medium', level: 'single_source', independent: 0, band: 'low', score: 34,
+    title: 'Regional Sales Manager', reasons: ['Matches your target industry: Manufacturing (+30)'], evidence: [ev('jobs-board.example', 'osprey/regional-sales-manager', 'job_board', '', { job_title: 'Regional Sales Manager', count: 2, location: 'Tulsa, Oklahoma' })] }),
   build({ n: 1, type: 'geographic_expansion', company: 'Kestrel Fabrication', title: 'Kestrel Fabrication opens a second manufacturing plant in Dayton, Ohio', occurred: '2026-12-11', observed: '2026-12-12T09:00:00Z',
     description: 'Kestrel Fabrication opened a second manufacturing plant in Dayton, Ohio, adding a production line and about 150 jobs over two years.', level: 'corroborated', independent: 2, confidence: 'high', band: 'high', score: 82,
     reasons: ['Matches your target industry: Manufacturing (+30)', 'In your target geography: United States (+20)', 'Relates to your goal: win multi-site manufacturers (+15)', 'Happened in the last two weeks (+12)', 'Corroborated by 2 independent sources (+5)'],
@@ -74,7 +95,7 @@ export const DOSSIER_SIGNALS: FeedSignal[] = [
 ];
 export const DOSSIER_REVIEWS: Record<string, string> = { [uid(2)]: 'saved', [uid(5)]: 'reviewed', [uid(10)]: 'ignored' };
 export const DOSSIER_BRAIN = { company_name: 'Northwind (preview)', target_customer: { industries: ['Manufacturing', 'Distribution'], geography: ['United States'], company_size: { min: 10, max: 500, label: '' }, disqualifiers: { industries: ['Consumer retail', 'Cryptocurrency'], company_types: ['Staffing agencies'] }, must_have: ['More than one site'] },
-  buyer_personas: ['VP Operations', 'Head of Sales'], pain_points: ['Coordinating several sites'], triggers: ['New facility', 'New revenue leader', 'Hiring sales roles'] };
+  buyer_personas: ['VP Operations', 'Head of Sales'], pain_points: ['Coordinating several sites'], triggers: ['New facility', 'New revenue leader', 'Hiring sales roles'], goals: { gtm: GOAL } };
 
 const chk = (dimension: string, result: string, reason: string, url?: string) => ({ criterion_id: `brain:${dimension}`, dimension, result, reason, actor: 'apify_linkedin_company_details', evidence: [{ evidence_id: `ev_${dimension}`, url: url ?? null }] });
 const PASS = (c: string) => [chk('company_size', 'pass', 'company record states 120 employees, inside 10–500'), chk('headquarters', 'pass', 'headquarters in the United States'), chk('industry', 'pass', 'metal fabrication is in the manufacturing family'), chk('excluded_company_types', 'pass', 'no excluded industry or company type found'), chk('business_model', 'pass', 'sells to other businesses', `https://${c}/`)];
@@ -109,7 +130,7 @@ function planFor(n: number, mode: string, reviewOnly: boolean): Answer {
   delete a.body.interpretation; a.body.discoveryMode = mode;
   return a;
 }
-const COMPANY: Record<number, [string, string]> = { 1: ['Kestrel Fabrication', 'kestrel-fab.example'], 2: ['Halvorsen Precision Components & Assembly Group', 'halvorsen-precision.example'], 6: ['Halden Robotics', 'halden-robotics.example'], 8: ['Corvane Plastics', 'corvane-plastics.example'], 4: ['Brightline Logistics', 'brightline-logistics.example'], 5: ['Cascade Metalworks', 'cascade-metal.example'] };
+const COMPANY: Record<number, [string, string]> = { 11: ['Ardent Valve & Fittings', 'ardent-valve.example'], 13: ['Pell & Rowe Distribution', 'pell-rowe.example'], 1: ['Kestrel Fabrication', 'kestrel-fab.example'], 2: ['Halvorsen Precision Components & Assembly Group', 'halvorsen-precision.example'], 6: ['Halden Robotics', 'halden-robotics.example'], 8: ['Corvane Plastics', 'corvane-plastics.example'], 4: ['Brightline Logistics', 'brightline-logistics.example'], 5: ['Cascade Metalworks', 'cascade-metal.example'] };
 function runFor(n: number): Answer {
   if (n === 7) return { status: 502, body: { error: 'The provider stopped responding after the company record was bought. The spend is kept; no verdict was reached.', stage: 'execution', code: 'execution_failed' } };
   const a = clone(simulation.run) as unknown as Answer, b = a.body;

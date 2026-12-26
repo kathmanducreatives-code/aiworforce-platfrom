@@ -16,7 +16,7 @@ function App() {
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[`/signals${window.location.search}`]}>
         <TooltipProvider>
-          <div className="fixed top-2 right-6 z-[200] rounded-full border border-amber-300/30 bg-[#1c1810] px-3 py-0.5 text-[11px] text-amber-100" data-testid="design-banner">
+          <div className="fixed top-2 right-6 z-[200] rounded-full border border-amber-300/30 bg-[#1c1810] px-3 py-0.5 text-[11px] text-amber-100" style={{ position: 'fixed', top: 13, right: 'auto', left: 248, zIndex: 200 }} data-testid="design-banner">
             Design preview — fictional data, offline
           </div>
           <Routes>

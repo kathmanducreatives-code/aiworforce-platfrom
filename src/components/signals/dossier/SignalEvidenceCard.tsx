@@ -1,36 +1,32 @@
-// One stored source as a document: who published it, what kind of source it is, its dates, the stored
-// excerpt, what it can and cannot prove, and the exact address.
-import { useState } from 'react';
-import { ArrowUpRight, BookOpenCheck } from 'lucide-react';
+// One stored source: who is speaking, the passage as readable text, and the exact address. The passage is
+// cleaned for reading only; the stored original is one click away, unchanged.
+import { useId, useMemo, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import type { DossierSource } from '@/lib/signalDossier';
+import { cleanPassage, plainInline } from '@/lib/editorialText';
 import { fmtDate } from '../radar/radarView';
 
-const LONG = 240;
-export default function SignalEvidenceCard({ source: s, eventDate, eventDateBasis }: { source: DossierSource; eventDate: string | null; eventDateBasis: string | null }) {
+export default function SignalEvidenceCard({ source: s }: { source: DossierSource }) {
   const [open, setOpen] = useState(false);
-  const long = (s.excerpt?.length ?? 0) > LONG;
+  const id = useId();
+  const c = useMemo(() => cleanPassage(s.excerpt), [s.excerpt]);
+  const published = fmtDate(s.publishedAt);
   return (
     <article className="sd-source" data-standing={s.standing}>
       <header>
-        <div className="min-w-0">
-          <h4>{s.host}</h4>
-          <p className="sd-source__type">{s.typeLabel}{s.read && <span title="LISA opened this page and quoted facts from it"><BookOpenCheck aria-hidden /> Page read by LISA</span>}</p>
-        </div>
-        {s.url && <a className="ag-btn ag-btn-secondary sd-open" href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`Open the source at ${s.host} (new tab)`}>Open source <ArrowUpRight aria-hidden /></a>}
+        <h4>{s.host}</h4>
+        <p>{[s.typeLabel, published && `Published ${published}`, s.read && 'Page read by LISA'].filter(Boolean).join(' · ')}</p>
       </header>
-      {s.title && <p className="sd-source__title">{s.title}</p>}
-      {s.excerpt ? (
-        <>
-          <blockquote className={long && !open ? 'sd-clamp' : undefined}>“{s.excerpt}”</blockquote>
-          {long && <button type="button" className="sd-textlink" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? 'Show less' : 'Show the full excerpt'}</button>}
-        </>
-      ) : <p className="sd-quiet">No excerpt was stored for this source.</p>}
-      <dl className="sd-source__meta">
-        <div><dt>Published</dt><dd>{fmtDate(s.publishedAt) ?? 'Not stored'}</dd></div>
-        <div><dt>Event date</dt><dd>{fmtDate(eventDate) ?? 'Not stated'}{eventDate && eventDateBasis ? ` · ${eventDateBasis}` : ''}</dd></div>
-        <div className="sd-wide"><dt>What it supports</dt><dd>{s.basis}</dd></div>
-        <div className="sd-wide"><dt>Address</dt><dd>{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a> : 'No link was stored'}</dd></div>
-      </dl>
+      {s.title && <p className="sd-source__title">{plainInline(s.title)}</p>}
+      {c.blocks.length > 0 ? (
+        <blockquote cite={s.url ?? undefined}>{c.blocks.map((b, i) => <p key={i} data-kind={b.kind}>{b.text}</p>)}</blockquote>
+      ) : <p className="sd-quiet">{s.excerpt ? 'The stored passage holds only links and page navigation.' : 'No passage was stored for this source.'}</p>}
+      {c.cut && c.blocks.length > 0 && <p className="sd-quiet">The stored passage ends here. The rest is at the source.</p>}
+      <p className="sd-source__links">
+        {s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}<ArrowUpRight aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a> : <span className="sd-quiet">No link was stored</span>}
+        {s.excerpt && c.changed && <button type="button" className="sd-textlink" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>{open ? 'Hide the original' : 'Show the original text'}</button>}
+      </p>
+      {open && <pre id={id} className="sd-original" tabIndex={0} aria-label={`Stored text from ${s.host}, unchanged`}>{s.excerpt}</pre>}
     </article>
   );
 }

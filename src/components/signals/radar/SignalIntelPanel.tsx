@@ -8,8 +8,9 @@ import type { FeedSignal } from '@/lib/signalFeedModel';
 import { isCompetitorSignal, signalView } from '@/lib/signalCardView';
 import { prospectView, verificationExplanation } from '@/lib/lisaRealView';
 import {
-  atlasFromRun, companyFit, dossierBrief, dossierSources, eventConfidence, handoffCheck, marketRelevance, otherFindings, prospectFit, quotedFacts, sourceStandingLine,
+  atlasFromRun, companyFit, dossierSources, eventConfidence, handoffCheck, marketRelevance, otherFindings, prospectFit, quotedFacts, signalHeadline, signalReport, sourceStandingLine, sourceTypeLine,
 } from '@/lib/signalDossier';
+import { brainTexts } from '@/lib/editorialText';
 import { atlasHandoffOffer } from '@/lib/signalAtlasHandoff';
 import { buildSignalContextMetadata, buildTurnIntoCommand, buildTurnIntoMetadata } from '@/lib/signalIdeaActions';
 import { sendAgentCommand } from '@/lib/agentCommand';
@@ -21,6 +22,8 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
 import { useSignalAtlasRecord } from '@/hooks/useSignalAtlasRecord';
 import { useStrategyDiscovery } from '@/components/discovery/useStrategyDiscovery';
+import ReportBar, { type ReportNav } from '../dossier/ReportBar';
+import ReportSection from '../dossier/ReportSection';
 import SignalIntelligenceHeader from '../dossier/SignalIntelligenceHeader';
 import IntelligenceMetricStrip from '../dossier/IntelligenceMetricStrip';
 import IntelligenceBrief from '../dossier/IntelligenceBrief';
@@ -29,7 +32,6 @@ import CompanyFitChecklist from '../dossier/CompanyFitChecklist';
 import AgentActionCard from '../dossier/AgentActionCard';
 import QualificationPlanPanel from '../dossier/QualificationPlanPanel';
 import SignalReviewActions from '../dossier/SignalReviewActions';
-import { dateBasisText } from './radarView';
 import type { CardReview } from './SignalRow';
 
 interface Props {
@@ -39,23 +41,33 @@ interface Props {
   expanded?: boolean;
   onToggleExpand?: () => void;
   onClose?: () => void;
+  nav?: ReportNav;
+  /** The open tab is the page's, so moving through signals keeps comparing the same thing. */
+  tab: ReportTab;
+  onTab: (t: ReportTab) => void;
+  /** False while another signal is on screen and this one is kept for its plan or run. */
+  active?: boolean;
+  /** A plan or run exists here that would be lost if this were unmounted. */
+  onHold?: (id: string, hold: boolean) => void;
 }
-type Tab = 'overview' | 'evidence' | 'fit' | 'actions';
-const TABS: Array<[Tab, string]> = [['overview', 'Overview'], ['evidence', 'Evidence'], ['fit', 'Company fit'], ['actions', 'Actions']];
+export type ReportTab = 'overview' | 'evidence' | 'fit' | 'actions';
+const TABS: Array<[ReportTab, string]> = [['overview', 'Overview'], ['evidence', 'Evidence'], ['fit', 'Company fit'], ['actions', 'Actions']];
 
-export default function SignalIntelPanel({ signal, reviewStatus, onReview, expanded = false, onToggleExpand, onClose }: Props) {
+export default function SignalIntelPanel({ signal, reviewStatus, onReview, expanded = false, onToggleExpand, onClose, nav, tab, onTab, active = true, onHold }: Props) {
   const { workspaceId } = useWorkspace();
   const { data: brainRow } = useCompanyBrain();
   const qc = useQueryClient();
   const uid = useId();
-  const [tab, setTab] = useState<Tab>('overview');
   const [qualifying, setQualifying] = useState(false);
-  const [condensed, setCondensed] = useState(false);
+  const [past, setPast] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const tablist = useRef<HTMLDivElement>(null);
+  const tabsTop = useRef<HTMLDivElement>(null);
 
-  const v = signalView(signal);
+  const v = useMemo(() => signalView(signal), [signal]);
+  const headline = useMemo(() => signalHeadline(signal, v), [signal, v]);
+  const savedBrain = useMemo(() => brainTexts(brainRow?.profile), [brainRow]);
   const canonical = v.store === 'signal_events';
   const brain = useMemo(() => (brainRow?.profile ? toSavedBrainView(brainRow.profile).brain : null), [brainRow]);
 
@@ -74,32 +86,36 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
   useEffect(() => { if (flow.run) void qc.invalidateQueries({ queryKey: ['signal-atlas-record', workspaceId, v.id] }); }, [flow.run, qc, workspaceId, v.id]);
 
   const sources = dossierSources(signal);
-  const brief = dossierBrief(signal, v);
+  const report = useMemo(() => signalReport(signal, savedBrain, v, headline), [signal, savedBrain, v, headline]);
+  const facts = quotedFacts(signal);
   const fit = prospectFit(signal, atlas);
   const why = verificationExplanation(signal);
 
+  const holding = flow.state !== 'idle' || !!flow.plan || !!flow.run;
+  useEffect(() => { onHold?.(signal.id, holding); }, [onHold, signal.id, holding]);
+
   // Esc leaves the qualification first. Window capture runs before the sheet's own Escape handler.
   useEffect(() => {
-    if (!qualifying) return;
+    if (!qualifying || !active) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      const panel = body.current?.closest('[data-dossier-panel]');
+      const panel = body.current?.closest('[data-testid=radar-panel]');
       if (e.key !== 'Escape' || (panel && e.target instanceof Node && e.target !== document.body && !panel.contains(e.target))) return;
       e.preventDefault(); e.stopImmediatePropagation(); setQualifying(false);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [qualifying]);
+  }, [qualifying, active]);
 
-  // Condensing changes the height, so it needs room to spare and a gap between on and off, or it would flicker.
+  // The bar names the signal once its headline has scrolled away. Nothing changes height.
   const onScroll = () => {
-    const el = body.current;
-    if (!el) return;
-    setCondensed((c) => (c ? el.scrollTop > 4 : el.scrollTop > 56 && el.scrollHeight - el.clientHeight > 260));
+    const el = body.current, h = el?.querySelector('.sd-title');
+    if (el && h) setPast(h.getBoundingClientRect().bottom < el.getBoundingClientRect().top + 4);
   };
-  const open = (t: Tab) => {
-    setTab(t);
-    const el = body.current, bar = tablist.current;
-    if (el && bar && el.scrollTop > bar.offsetTop) el.scrollTop = bar.offsetTop;
+  // A new tab starts at its beginning, under the tabs. The marker is measured because the tabs themselves are sticky.
+  const open = (t: ReportTab) => {
+    onTab(t);
+    const el = body.current, top = tabsTop.current?.offsetTop ?? 0;
+    if (el && el.scrollTop > top) el.scrollTop = top;
   };
   const onTabKey = (e: KeyboardEvent) => {
     const i = TABS.findIndex(([t]) => t === tab);
@@ -109,7 +125,7 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
     tablist.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[to]?.focus();
   };
   const qualify = () => { setQualifying(true); if (body.current) body.current.scrollTop = 0; };
-  const leave = () => { setQualifying(false); if (flow.run) setTab('fit'); if (body.current) body.current.scrollTop = 0; };
+  const leave = () => { setQualifying(false); if (flow.run) onTab('fit'); if (body.current) body.current.scrollTop = 0; };
 
   const ask = async (id: string, text: string, o: Parameters<typeof sendAgentCommand>[1]) => { setAsking(id); try { await sendAgentCommand(text, o); } finally { setAsking(null); } };
   const agent = (slug: string) => { const a = resolveAgent(slug); return { agent: a.name.toUpperCase(), role: a.role, avatar: a.image ?? null }; };
@@ -122,8 +138,8 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
     : prospect?.tone === 'mismatch' ? 'LISA found a confirmed mismatch with your criteria, so ATLAS would refuse it.' : !v.company ? 'The signal does not identify a company.' : 'ATLAS starts only from signals in the current store.';
 
   return (
-    <div className="sd" data-dossier-panel data-expanded={expanded}>
-      <SignalIntelligenceHeader v={v} condensed={condensed || qualifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose} />
+    <div className="sd" data-dossier-panel data-expanded={expanded} hidden={!active}>
+      <ReportBar nav={nav} company={v.company} headline={v.company ? headline.short : headline.text} showTitle={past || qualifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose} />
 
       <div className="sd-body" ref={body} onScroll={onScroll}>
         {qualifying && handoff ? (
@@ -133,7 +149,9 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
           </>
         ) : (
           <>
+            <SignalIntelligenceHeader v={v} headline={headline} sourceType={sourceTypeLine(sources)} />
             <IntelligenceMetricStrip relevance={marketRelevance(signal, v)} confidence={eventConfidence(signal, v)} fit={fit} fixture={v.isFixture} fitState={session ? 'ready' : stored.status} />
+            <div ref={tabsTop} aria-hidden />
             <div className="sd-tabs" role="tablist" aria-label="Signal intelligence" ref={tablist} onKeyDown={onTabKey}>
               {TABS.map(([id, label]) => (
                 <button key={id} type="button" role="tab" id={`${uid}-${id}`} aria-controls={`${uid}-panel`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => open(id)}>
@@ -143,34 +161,35 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
             </div>
             <div className="sd-panel" role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} key={tab}>
               {tab === 'overview' && (
-                <IntelligenceBrief v={v} brief={brief} facts={quotedFacts(signal)} sourceCount={sources.length} agentName={lisa.agent}
+                <IntelligenceBrief v={v} report={report} sourceCount={sources.length} hasPassage={sources.some((s) => !!s.excerpt?.trim())} agentName={lisa.agent}
                   onQualify={handoff && !competitor && check.ok ? qualify : undefined} qualifyLabel={qualifyLabel} onShowEvidence={() => open('evidence')} onShowActions={() => open('actions')} />
               )}
               {tab === 'evidence' && (
                 <div data-testid="signal-sources">
-                  <section className="sd-sec" aria-label="Verification basis">
-                    <h3>{sourceStandingLine(sources)}</h3>
+                  <ReportSection title="Verification">
+                    <p className="sd-standing">{sourceStandingLine(sources)}</p>
                     {why && <p data-testid="verification-why">{sources.length > 0 ? why.replace(/^Confirmed by \d+ independent publishers\.\s*/, '') : why}</p>}
-                  </section>
-                  {([['first_party', 'From the company'], ['independent', 'Independent reporting'], ['other', 'Other sources']] as const).map(([k, title]) => {
+                    {sources.length > 0 && !sources.some((x) => x.title || x.publishedAt) && <p className="sd-quiet">Article titles and publication dates were not stored with {sources.length === 1 ? 'this source' : 'these sources'}.</p>}
+                  </ReportSection>
+                  {([['first_party', 'First-party announcement', 'The company about itself'], ['independent', 'Independent evidence', 'Publishers with no tie to it'], ['other', 'Other sources', 'Not counted as confirmation']] as const).map(([k, title, by]) => {
                     const rows = sources.filter((s) => s.standing === k);
-                    return rows.length > 0 && (
-                      <section key={k} className="sd-sec sd-sources" aria-label={title}>
-                        <h3>{title} <span className="sd-origin">{rows.length}</span></h3>
-                        {rows.map((s) => <SignalEvidenceCard key={s.key} source={s} eventDate={v.eventDate} eventDateBasis={v.eventDate ? dateBasisText(v.eventDateBasis) : null} />)}
-                      </section>
-                    );
+                    return rows.length > 0 && <ReportSection key={k} title={title} by={by}>{rows.map((s) => <SignalEvidenceCard key={s.key} source={s} />)}</ReportSection>;
                   })}
+                  {facts.length > 0 && (
+                    <ReportSection title="Quoted facts" by="Read word for word by LISA">
+                      <dl className="sd-rows">{facts.map((f) => <div key={f.field}><dt>{f.label}</dt><dd>{f.value}<q>{f.excerpt}</q></dd></div>)}</dl>
+                    </ReportSection>
+                  )}
                 </div>
               )}
               {tab === 'fit' && (
                 <>
                   {atlas && <p className="sd-verdict" data-tone={fit.tone} data-testid="atlas-verdict"><b>{fit.label}</b> {fit.detail}{session ? '. From the run you just made.' : '.'}</p>}
                   <CompanyFitChecklist rows={companyFit(signal, brain, atlas)} others={otherFindings(signal, atlas)} brainLoaded={!!brain} />
-                  <section className="sd-next" aria-label="Qualification">
-                    <div><h3>{atlas ? 'ATLAS has assessed this company' : 'ATLAS has not qualified this company'}</h3><p>{handoff ? 'ATLAS checks one company against these criteria. Nothing is bought until an owner or admin approves the plan.' : noQualify}</p></div>
+                  <ReportSection title="Next step" kind="action" label="Qualification">
+                    <p>{atlas ? 'ATLAS has assessed this company.' : 'ATLAS has not qualified this company.'} {handoff ? 'It checks one company against these criteria. Nothing is bought until an owner or admin approves the plan.' : noQualify}</p>
                     {handoff && <button type="button" className="ag-btn ag-btn-secondary" onClick={qualify}>{qualifyLabel}</button>}
-                  </section>
+                  </ReportSection>
                 </>
               )}
               {tab === 'actions' && (

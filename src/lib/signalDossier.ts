@@ -14,9 +14,11 @@ import { asCanonicalRow, isCompetitorSignal, signalView, type SignalView } from 
 import { evidenceSources, prospectView, qualificationGaps, timingView, verificationExplanation, type SourceRow } from './lisaRealView';
 import type { CompanyBrainV2 } from './normalizeCompanyBrain';
 import type { StrategyRunView } from './strategyDiscovery';
+import { completeBrainQuotes, editorialHeadline, factualSummary, headlineWithoutCompany, type Headline } from './editorialText';
 import { buildSignalAtlasHandoff } from '../../supabase/functions/_shared/signalHandoff';
 
 type Raw = Record<string, unknown>;
+const words = (d: string) => d.replace(/_/g, ' ');
 const obj = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? v as Raw : {});
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []);
@@ -134,9 +136,14 @@ export function prospectFit(s: FeedSignal, atlas: AtlasRecord | null): ProspectF
 }
 
 // ── evidence ────────────────────────────────────────────────────────────────────────────────
+/** Who is speaking, in the reader's words. Only an independent publisher is called independent. */
+const STANDING_LABEL: Record<SourceRow['cls'], string> = {
+  official_announcement: 'First-party announcement', independent_reporting: 'Independent evidence', provider_structured_data: 'Data provider record',
+  job_board_posting: 'Job posting', syndicated_copy: 'Syndicated copy', synthetic_fixture: 'Test fixture', other: 'Unverified source',
+};
 export type SourceStanding = 'first_party' | 'independent' | 'other';
 export interface DossierSource {
-  key: string; host: string; url: string | null; standing: SourceStanding; typeLabel: string;
+  key: string; host: string; url: string | null; standing: SourceStanding; standingLabel: string; typeLabel: string;
   /** Not stored per source today; the event's own headline is never passed off as the article's. */
   title: string | null;
   publishedAt: string | null; excerpt: string | null; basis: string;
@@ -164,7 +171,7 @@ export function dossierSources(s: FeedSignal): DossierSource[] {
   const rows = evidenceSources(s).map((r, i): DossierSource => {
     const e = ev.find((x) => (r.url ? str(x.url) === r.url : str(x.domain) === r.host));
     return {
-      key: `${r.url ?? r.host}-${i}`, host: r.host, url: http(r.url), standing: standingOf(r.cls), typeLabel: r.label, title: str(e?.title),
+      key: `${r.url ?? r.host}-${i}`, host: r.host, url: http(r.url), standing: standingOf(r.cls), standingLabel: STANDING_LABEL[r.cls], typeLabel: r.label, title: str(e?.title),
       publishedAt: sameUrl(r.url, str(pub?.source_url) ?? readUrl) ? str(pub?.value) : null,
       excerpt: str(e?.excerpt), basis: BASIS[r.cls], read: sameUrl(r.url, readUrl),
     };
@@ -173,7 +180,7 @@ export function dossierSources(s: FeedSignal): DossierSource[] {
   // A row stored without evidence rows still has its one source link.
   const v = signalView(s);
   if (!v.sourceUrl) return [];
-  return [{ key: v.sourceUrl, host: v.sourceHost ?? 'source', url: http(v.sourceUrl), standing: 'other', typeLabel: 'Source type not recorded', title: null, publishedAt: null, excerpt: v.excerpt, basis: 'Only the link was stored, so its type was not classified.', read: false }];
+  return [{ key: v.sourceUrl, host: v.sourceHost ?? 'source', url: http(v.sourceUrl), standing: 'other', standingLabel: STANDING_LABEL.other, typeLabel: 'Source type not recorded', title: null, publishedAt: null, excerpt: v.excerpt, basis: 'Only the link was stored, so its type was not classified.', read: false }];
 }
 
 /** What the set of sources amounts to. One company announcement is never "independently verified". */
@@ -238,13 +245,111 @@ export function dossierBrief(s: FeedSignal, v: SignalView = signalView(s)): Brie
   };
 }
 
+// ── the report: the same stored words, edited for reading ───────────────────────────────────
+export interface SignalHeadline extends Headline { /** Without the company's name, for use under or beside it. */ short: string }
+/** Words that cannot open a headline once the company's name is gone ("Halvorsen is moving …"). */
+const NEEDS_SUBJECT = /^(is|are|was|were|has|have|had|will|may|might|could|and|&|or|of|in|on|at|for|with|says?|said)\b/i;
+export function signalHeadline(s: FeedSignal, v: SignalView = signalView(s)): SignalHeadline {
+  const l = lisaOf(s), raw = obj(s.raw);
+  const ev = (Array.isArray(l.evidence) ? l.evidence : []).map(obj);
+  const h = editorialHeadline(v.title, {
+    company: v.company, hosts: [v.sourceHost, ...ev.map((e) => str(e.domain))].filter((x): x is string => !!x),
+    stored: [str(l.description), str(raw.description), str(raw.summary), ...ev.map((e) => str(e.excerpt))],
+  });
+  const short = headlineWithoutCompany(h.text, v.company);
+  return { ...h, short: short !== h.text && !NEEDS_SUBJECT.test(short) ? short : h.text };
+}
+
+export interface KeyFigure { label: string; value: string; host: string | null }
+const hostOf = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, '') : null; } catch { return null; } };
+const money = (n: number, unit: string) => {
+  const t = n >= 1e9 && n % 1e7 === 0 ? `${n / 1e9} billion` : n >= 1e6 && n % 1e4 === 0 ? `${n / 1e6} million` : n.toLocaleString('en-US');
+  return unit === 'USD' ? `$${t}` : `${t} ${unit}`;
+};
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+/**
+ * The figures worth printing beside the summary, each with the site that states it. Facts LISA quoted word for
+ * word come first; without them, what she recorded from the evidence when she classified it. Nothing is derived.
+ */
+export function keyFigures(s: FeedSignal, v: SignalView = signalView(s)): KeyFigure[] {
+  const facts = quotedFacts(s);
+  const one = (f: string) => facts.find((x) => x.field === f);
+  if (facts.length) {
+    const place = ['facility_city', 'facility_region', 'facility_country'].map(one).filter((x): x is DossierFact => !!x);
+    const inv = (Array.isArray(obj(lisaOf(s).facts).facts) ? obj(lisaOf(s).facts).facts as unknown[] : []).map(obj).find((x) => x.field === 'investment' && typeof x.value === 'number' && str(x.unit));
+    return [
+      ...(place.length ? [{ label: 'Location', value: place.map((x) => x.value).join(', '), host: hostOf(place[0].url) }] : []),
+      ...facts.filter((x) => !x.field.startsWith('facility_')).map((x) => ({ label: x.label, host: hostOf(x.url),
+        value: x.field === 'investment' && inv ? `${QUALIFIER[String(inv.qualifier)] ?? ''}${money(inv.value as number, str(inv.unit)!)}` : x.value.replace(/ \(company\)$/, '') })),
+    ];
+  }
+  for (const e of (Array.isArray(lisaOf(s).evidence) ? lisaOf(s).evidence as unknown[] : []).map(obj)) {
+    const a = obj(e.attributes), host = str(e.domain) ?? hostOf(str(e.url));
+    const row = (label: string, value: string | null) => (value ? [{ label, value, host }] : []);
+    const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : null);
+    const amount = (n: number | null, ccy: string | null) => (n && ccy ? money(n * 1e6, ccy) : null);
+    const rows = v.category === 'funding' ? [...row('Amount', amount(num(a.amount_m), str(a.currency))), ...row('Round', str(a.round) && cap(words(str(a.round)!)).replace(/^(Series) ([a-z])\b/, (_x, w: string, c: string) => `${w} ${c.toUpperCase()}`))]
+      : v.category === 'hiring' ? [...row('Roles', num(a.count)?.toLocaleString('en-US') ?? null), ...row('Job title', str(a.job_title)), ...row('Location', str(a.location))]
+      : v.category === 'expansion' ? [...row('Location', str(a.location)), ...row('Investment', amount(num(a.investment_m), str(a.investment_currency)))]
+      : v.category === 'leadership' ? [...row('Role', str(a.role) && (str(a.role)!.length <= 4 ? str(a.role)!.toUpperCase() : cap(str(a.role)!))), ...row('Change', str(a.change) && cap(str(a.change)!))]
+      : v.category === 'technology' ? row('Technology', str(a.technology)) : [];
+    if (rows.length) return rows;
+  }
+  return [];
+}
+
+/** What the summary is about, so a plant, a round and a job ad do not all read alike. */
+const EVENT_HEADING: Record<string, string> = { expansion: 'The expansion', hiring: 'The hiring', funding: 'The funding', leadership: 'The appointment', technology: 'The adoption', launch: 'The launch', competitor: 'The competitor’s move' };
+const ALIGN: Array<[RegExp, string]> = [
+  [/^Matches your target industry:\s*/i, 'Target industry'], [/^In your target geography:\s*/i, 'Target geography'], [/^Relates to your goal:\s*/i, 'Goal'],
+];
+/** LISA's template sentence (lisa/relevance.ts) that only repeats the links listed right below it. Anything she
+ *  says beyond them keeps the sentence. */
+const onlyListsLinks = (x: string) => /^Relevant because /i.test(x) && x.replace(/^Relevant because /i, '')
+  .replace(/it relates to your goal "[^"]*"/gi, '').replace(/it is in [^"]*?, (an industry you sell to|where you sell)/gi, '').replace(/[^,"]+ is a competitor you track/gi, '')
+  .replace(/\band\b|[\s,.]/gi, '') === '';
+export interface Report {
+  heading: string;
+  summary: string | null; shortened: boolean;
+  figures: KeyFigure[];
+  /** LISA's words, with the Company Brain's quotes restored in full. */
+  interpretation: string[];
+  alignment: Array<{ label: string; value: string }>;
+  limits: string[]; nextAction: string | null;
+}
+export function signalReport(s: FeedSignal, savedBrain: readonly string[], v: SignalView = signalView(s), h: SignalHeadline = signalHeadline(s, v)): Report {
+  const b = dossierBrief(s, v), l = lisaOf(s), raw = obj(s.raw);
+  const whole = [str(l.description), str(raw.description), str(raw.summary), s.description, v.excerpt];
+  const found = whole.map((t) => factualSummary(t, { headline: h.text })).find(Boolean) ?? null;
+  return {
+    heading: v.category === 'leadership' && keyFigures(s, v).some((f) => f.value === 'Departure') ? 'The departure' : EVENT_HEADING[v.category] ?? 'The event',
+    summary: found?.text ?? null, shortened: !!found?.shortened, figures: keyFigures(s, v),
+    interpretation: [b.whyItMatters && b.brainLinks.length > 0 && onlyListsLinks(b.whyItMatters) ? null : b.whyItMatters, b.whyNow].filter((x): x is string => !!x).map((x) => completeBrainQuotes(x, savedBrain)),
+    alignment: b.brainLinks.map((x) => {
+      const t = completeBrainQuotes(x, savedBrain), m = ALIGN.find(([re]) => re.test(t));
+      return m ? { label: m[1], value: t.replace(m[0], '') } : { label: /competitor/i.test(t) ? 'Competitor' : 'Company Brain', value: t };
+    }),
+    limits: [...b.limits, ...(h.complete ? [] : ['The headline was stored incomplete. The full wording is at the source.'])],
+    nextAction: b.nextAction,
+  };
+}
+
+/** "Company announcement and 2 independent publishers", for the report's header. */
+export function sourceTypeLine(src: readonly DossierSource[]): string {
+  const n = (k: SourceStanding) => src.filter((x) => x.standing === k).length;
+  const i = n('independent'), rest = src.filter((x) => x.standing === 'other');
+  const parts = [n('first_party') ? 'Company announcement' : null, i ? `${i} independent ${i === 1 ? 'publisher' : 'publishers'}` : null].filter((x): x is string => !!x);
+  if (!parts.length) return rest.length ? rest[0].standingLabel : 'No source stored';
+  return parts.join(' and ');
+}
+
 // ── company fit ─────────────────────────────────────────────────────────────────────────────
 export type FitStatus = 'matched' | 'failed' | 'unknown' | 'not_assessed';
 export const FIT_LABEL: Record<FitStatus, string> = { matched: 'Matched', failed: 'Failed', unknown: 'Unknown', not_assessed: 'Not assessed' };
 export type FitId = 'industry' | 'geography' | 'size' | 'exclusions' | 'buyer' | 'product' | 'trigger';
 export interface FitRow { id: FitId; label: string; /** What the Company Brain asks for. */ criterion: string | null; status: FitStatus; finding: string; by: 'ATLAS' | 'LISA' | null; url: string | null }
 
-const words = (d: string) => d.replace(/_/g, ' ');
+
 const ATLAS_DIMENSION: Record<string, FitId> = {
   industry: 'industry', geography: 'geography', headquarters: 'geography', presence: 'geography',
   company_size: 'size', company_size_band: 'size', exclusion: 'exclusions', excluded_company_types: 'exclusions',
