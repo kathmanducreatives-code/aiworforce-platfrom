@@ -327,7 +327,7 @@ Unchanged: `daily-brief` v28 and `lead-pipeline` v31 at `d39f43d0`; `lisa-monito
 | Migrations, secrets, flags, frontend | None |
 | Details | `docs/benchmarks/goal-matching/REPORT.md`, `docs/benchmarks/lisa-atlas-quality/IMPROVEMENT_2026-12-26.md` |
 
-**This replaces the pins `38cfad79` and `4509f198`** in the LISA/ATLAS documents. They lack the goal-matching fixes. Do not deploy them.
+**Corrected 2026-12-26.** `38cfad79` is already live on all five functions (deployed 11:45 UTC, `IMPROVEMENT_2026-12-26.md` section 8 on `claude/lisa-atlas-quality`). It is the rollback baseline. Do not deploy the older pin `4509f198`.
 
 ### What changes on deployment
 - LISA adds goal points only when a company is in the goal's market and shows a named buying trigger. Common words no longer count.
@@ -340,7 +340,7 @@ Unchanged: `daily-brief` v28 and `lead-pipeline` v31 at `d39f43d0`; `lisa-monito
 ### Switches: leave all of them as they are
 `AGENTORY_ORION_GOAL_ORDER`, `AGENTORY_LISA_INDUSTRY_ROTATION`, `LEAD_PIPELINE_TWO_SOURCE_INDUSTRY`, `LEAD_PIPELINE_COMPANY_SEARCH`, `LISA_SOURCE_READING_ENABLED`, `LISA_SOURCE_READING_MODE`, `AGENTORY_BRAIN_STRATEGY_PROMPT`.
 
-Page reading without `LISA_SOURCE_READING_MODE=rules` uses a paid model. Confirm that `LISA_SOURCE_READING_ENABLED` is not set before deploying.
+Page reading is already on in TEST (`LISA_SOURCE_READING_ENABLED=true`), limited to rules with no model. Without `LISA_SOURCE_READING_MODE=rules` it would use a paid model, so confirm the mode is `rules` before deploying. If it is not, stop.
 
 ### Not deployed with it
 Twelve other functions bundle a changed file. `agent-collaboration` re-scores signals with the new rule but was not installed on TEST at the last check. The rest (`continue-workflow`, `enqueue-lead-mission`, `orchestrate`, `provider-connections`, `provider-discovery`, `resume-stalled-leads`, `run-agent`, `run-monitoring-scan`, `run-radar-scan`, `unlock-founders`, `workforce-dashboard`) will show as different in `deploy-status`: expected. The new industry codes reach them only when they are next deployed.
@@ -359,7 +359,7 @@ Twelve other functions bundle a changed file. `agent-collaboration` re-scores si
 All offline. ORION's live wording, LISA's live reach and ATLAS's real qualification rate are not measured.
 
 ### Deploy (only after approval)
-`deploy-status` must first show the live revisions listed at the top of this file. If not, stop.
+`deploy-status` must first show `38cfad79` on all five functions. If not, stop.
 
 ```bash
 scripts/test-env/brain-test deploy-status --ref 857740dbd4aa00b429e433dae9bdab5a85e8a17d company-brain-memory daily-brief lead-pipeline lisa-monitor pilot-chat
@@ -373,15 +373,7 @@ scripts/test-env/brain-test deploy-fn --ref 857740dbd4aa00b429e433dae9bdab5a85e8
 Triggers: those in section 5, any charge, or saved leads or signals that do not load. No database step.
 
 ```bash
-scripts/test-env/brain-test deploy-fn --ref 2e604109a5c672ba066a715694b7aff61278febb --confirm jekgwafobrzamoupehnn company-brain-memory pilot-chat
-```
-
-```bash
-scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9d12e --confirm jekgwafobrzamoupehnn daily-brief lead-pipeline
-```
-
-```bash
-scripts/test-env/brain-test deploy-fn --ref 8b49289df142c5d3763280def69d0fb29b1fe2fc --confirm jekgwafobrzamoupehnn lisa-monitor
+scripts/test-env/brain-test deploy-fn --ref 38cfad7986fd9a6d845ebad3f453581f81b5257e --confirm jekgwafobrzamoupehnn company-brain-memory daily-brief lead-pipeline lisa-monitor pilot-chat
 ```
 
 ### Hosted no-spend checks
@@ -393,4 +385,4 @@ scripts/test-env/brain-test deploy-fn --ref 8b49289df142c5d3763280def69d0fb29b1f
 | B4 | Draft, but do not approve, an open company search | Stops with a clear question. Skip it if drafting needs a model call |
 | B5 | Spend snapshot before and after | Identical |
 
-Do not start a LISA scan. Signals already stored keep their old goal score until LISA sees them again. Live ORION acceptance follows `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md` after the budget resets (about 2027-01-01).
+Do not start a LISA scan. Signals already stored keep their old goal score until LISA sees them again. Live ORION acceptance follows `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md`. The budget is a rolling 30 days, so it opens gradually: about $0.008 on 2027-01-01 and $0.023 on 2027-01-02.
