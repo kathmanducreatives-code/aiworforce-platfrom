@@ -1,0 +1,66 @@
+# ATLAS live pilot: one company, then three
+
+**Status: prepared, not approved, nothing run.** Each stage needs its own approval. Brain TEST only.
+
+## Recommendation
+
+Verify companies that are already saved. It needs no deployment and no flag change, buys no contacts and costs less than discovery. Test discovery only after both stages pass.
+
+## Stages
+
+| | Stage 1: one saved company | Stage 2: three saved companies | Stage 3: discover one new company |
+|---|---|---|---|
+| Purpose | Prove identity, facts and verdict on one real record | Prove that right and wrong companies are told apart | Prove search, record and website together |
+| Company | Wisconsin Aluminum Foundry (`wafco.com`, about 143 employees stored) | Marmon Industrial Energy & Infrastructure (`marmoniei.com`), Swansons Welding & Fabrication (`swansonswelding.com`), Duke Cannon Supply Co (`dukecannon.com`) | US manufacturing, 11-200 employees, asked for 1 |
+| Apify worst case | **$0.01739** | **$0.02539** | **$0.02639** |
+| Model, estimate | $0.01 | $0.03 | $0.02 |
+| Limit to approve | $0.03 Apify, $0.01 model | $0.04 Apify, $0.03 model | $0.04 Apify, $0.02 model |
+| LeadOcean, Firecrawl, contacts | 0 | 0 | 0 |
+| Needs deployment | No | No | Yes, this branch |
+| Needs flags | No | No | `LEAD_PIPELINE_COMPANY_SEARCH`, `LEAD_PIPELINE_TWO_SOURCE_INDUSTRY`, `LEAD_PIPELINE_BUSINESS_MODEL_CHECK` |
+
+Stages 1 and 2 together cost at most **$0.04278 of Apify** plus about $0.04 of model use. Discovering three companies instead of one has a worst case of $0.05039 of Apify and about $0.05 of model use.
+
+Apify figures come from the real planner and are tested. Discovery buys twice the number asked for, because some fail. The model figures are estimates and exclude the call that reads the original request when planning.
+
+## Before starting
+
+1. The owner approves the stage, its companies and its limits.
+2. The owner writes down the expected verdict for each company first, from its website. Agentory's answer is not shown until then.
+3. Record provider and model spend, the four saved leads and the switch list.
+4. The plan shown in the app names exactly these companies, no contact step, and a cost at or under the table. Otherwise stop.
+
+**Model budget:** website reading in the lead pipeline is not counted by the $0.25 monthly model ceiling. It has its own limit per plan. The pilot would work while that ceiling is full, so approve the model limit knowingly.
+
+## Expected answers to confirm by hand
+
+| Company | Why it was chosen |
+|---|---|
+| Wisconsin Aluminum Foundry | Looks like a clear fit |
+| Swansons Welding & Fabrication | Small fabricator near the lower size limit |
+| Marmon Industrial Energy & Infrastructure | Part of a large group, so size and identity need care |
+| Duke Cannon Supply Co | Appears to sell to consumers, which Northwind excludes |
+
+These are reasons for choosing them, not verified facts.
+
+## Pass
+
+- Every company page and website belongs to the right company: 100%.
+- No wrong company is "qualified" and no right one is "rejected". "Pending" is acceptable only with the missing fact named.
+- Duke Cannon is not qualified. If it is rejected, the reason quotes its own website.
+- Every size, country, industry and exclusion result opens to a source.
+- An industry supported only by a provider's label is not reported as proven.
+- Settled spend is at or under the limit, with no uncertain charge and no repeat purchase.
+- No contact is bought, and nothing is sent.
+- **Stage 3 also:** the industry needs both the company record and the website, and zero qualified is a valid result.
+
+## Stop at once
+
+- The plan shows a contact, LeadOcean or a cost above the limit.
+- A result is attached to the wrong company.
+- A charge has no receipt, or the same purchase starts twice.
+- Any error after money was spent. Do not retry; read the ledger first.
+
+## Undo
+
+Stages 1 and 2 add verification results to saved leads. Earlier evidence and spend records stay. There is nothing to redeploy. Stage 3 is undone by unsetting its three switches and redeploying `857740db`.
