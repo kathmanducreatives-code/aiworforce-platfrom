@@ -280,3 +280,39 @@ scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9
 | A4 | Spend snapshot before and after | Identical |
 
 Whether ORION's live answers respect an exclusion needs a model, so it waits for the budget (about 2027-01-01). Do not create artificial feedback in Northwind for these checks.
+
+## 14. Deployed: `2e604109` on Brain TEST, 2026-12-26
+
+**A1 to A4 pass. No rollback trigger occurred.** Only the two functions in section 13 were deployed, one at a time.
+
+| Function | Before | After | Build stamp |
+|---|---|---|---|
+| `company-brain-memory` | v26, `d39f43d0` | v27 | `2e604109a5c672ba066a715694b7aff61278febb@2026-12-26T06:24:43Z` |
+| `pilot-chat` | v43, `d39f43d0` | v44 | `2e604109a5c672ba066a715694b7aff61278febb@2026-12-26T06:25:04Z` |
+
+Unchanged: `daily-brief` v28 and `lead-pipeline` v31 at `d39f43d0`; `lisa-monitor` v33 at `8b49289d`, the same bundle as `d39f43d0`. Before this deployment, `company-brain-memory`, `daily-brief` and `lead-pipeline` had briefly run `6afe6ab8`; they were rolled back to `d39f43d0` at 06:15 UTC.
+
+**Before deploying:** both functions matched `d39f43d0`; `d39f43d0` is an ancestor; `accounts.location`, which the new code reads, exists on TEST.
+
+| # | Result | Evidence |
+|---|---|---|
+| A1 | Pass | Both stamps show `2e604109`; signed-out POST returns 401 on both |
+| A2 | Pass | Company Brain page loads. Learning panel, read-only check: "Based on 2 decisions from the last 120 days", no pattern yet. The request returned 200. Decisions 2 before and after; feedback 0, memory 3, proposals 3, history 3, requests 3, all unchanged |
+| A3 | Pass | The 24 December ORION chat loads with all 10 recommendation cards and its sources. No 5xx in the function logs from 06:24:40 to 06:38 UTC |
+| A4 | Pass | The full spend snapshots before and after are identical |
+
+**Spend snapshot, before and after** (since 2026-12-25 00:00 UTC)
+
+| Item | Value |
+|---|---|
+| Model meter, 30 days | $0.2631 of $0.25; 0 calls, $0.00 since |
+| Platform credits | 19, 0 reserved |
+| LISA runs since | 0 |
+| Provider ledger | Apify: 1 uncertain, up to $0.00805 (from 25 December). LeadOcean: 1 settled, 2 records |
+| LeadOcean remaining | 953 |
+| New signals or leads | 0 |
+
+**Limits of these checks**
+- A3 reads stored messages. No signed-in message was sent to `pilot-chat`, because that needs a model. ORION's live handling of exclusions is still untested on TEST.
+- A2 and A3 used the interface at `60c39596`. The canonical copy on port 8105 fails on the Company Brain page with a duplicate-React error. Its dev server's package cache was overwritten by another local server; no TEST function had been called when it failed.
+- The interface calls `tool-availability` and `integration-readiness`, which return 404 because they are not installed on TEST. This is not part of this change.
