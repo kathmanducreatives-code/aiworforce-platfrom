@@ -19,6 +19,7 @@
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
 import { planQueries, type CollectContext } from "./collectors.ts";
 import { extract } from "./extract.ts";
+import { ownSiteDomain } from "./identity.ts";
 import { evaluateRelevance } from "./relevance.ts";
 import { isStale, SIGNAL_TYPE, verify } from "./verify.ts";
 import type { DropReason, JobPostingSource, LisaCategory, LisaSignal, Observation, SearchSource, WatchSubject } from "./types.ts";
@@ -233,7 +234,10 @@ export function buildSignals(
       lifecycle_status: verification.retracted ? "retracted" : verification.level === "contradicted" ? "contradicted" : "active",
       collection_method: method, provider, processing_status: "new", watch_origin: subject.origin,
     };
-    s.relevance = evaluateRelevance(s, brain, subject, now);
+    // The page is the company's own site: its address is known for free. Set after keying, so a stored
+    // event's identity key never changes (a domain-keyed copy would be a second signal).
+    s.company_domain ??= g.obs.filter((o) => o.source_type === "company_site").map((o) => ownSiteDomain(s.company_name, o.source_domain)).find(Boolean) ?? null;
+    s.relevance = evaluateRelevance(s, brain, subject, now, { target_size: target.size });
     if (s.relevance.band === "excluded") { dropped.push({ reason: "excluded", url: s.source_url }); continue; }
     // ── V2.2: facts, timing against the requested window, and the separated assessment ──
     const milestones = factsOf(facts, "planned_milestone").map((m) => ({ what: m.what ?? "planned milestone", date: String(m.value), precision: (m.precision ?? "year") as DatePrecision }));

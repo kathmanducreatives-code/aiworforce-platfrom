@@ -43,7 +43,7 @@ import type { CompanyBrainContext } from "../companyBrainCompiler.ts";
 import { gptStructured } from "../gptProvider.ts";
 import { routeModel } from "../gptModelRouter.ts";
 import { categoriesFrom } from "../monitoringInstructions.ts";
-import { collectorFor, industryNoun, maxFor, MAX_QUERIES_PER_PLAN } from "./collectors.ts";
+import { collectorFor, industryNoun, maxFor, MAX_QUERIES_PER_PLAN, smallExpansionQueries, smallTarget } from "./collectors.ts";
 import { LISA_CATEGORIES, type LisaCategory } from "./types.ts";
 import { daysLeft, parseGoals, type GoalInput } from "../brainStrategy/goalModel.ts";
 import { geoRelation, industryRelation } from "../brainStrategy/concepts.ts";
@@ -368,12 +368,35 @@ const GENERIC_EVENT: Record<LisaCategory, string> = {
 // ── QUERIES ────────────────────────────────────────────────────────────────────────────────
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
-function templateQuery(c: ResearchContext, o: ResearchObjective): string {
+// A TRIGGER THAT IS ONLY A CATEGORY NAME ("Market expansion", "Hiring growth") is a label, not something
+// a headline says: searched verbatim it returns market reports, not companies (quality audit 2026-12-26).
+// It is searched as the event it stands for; a trigger in the customer's own words is kept as written.
+const LABEL_WORDS = new Set(["market", "expansion", "growth", "hiring", "funding", "leadership", "change", "changes", "product", "products",
+  "launch", "launches", "technology", "adoption", "recent", "business", "company"]);
+const isLabel = (e: string) => tokens(e).every((w) => LABEL_WORDS.has(w));
+const LABEL_EVENT: Record<LisaCategory, string> = {
+  expansion: "opens new facility adds jobs", funding: "raises growth investment OR funding", hiring: "to hire create new jobs",
+  product_launch: "launches new product", leadership_change: "appoints new president OR CEO", technology: "implements new software OR ERP OR automation system",
+};
+/** The same category's earlier objectives that use the small-company expansion wording (one phrasing each). */
+const PLANT_OR_LABEL = (o: ResearchObjective) => isLabel(o.event) || o.event === "opens new plant";
+function templateQuery(c: ResearchContext, o: ResearchObjective, objectives: readonly ResearchObjective[]): string {
   if (c.kind === "company" && c.subject) {
     const named = c.subject.domain ? `"${c.subject.name}" OR ${c.subject.domain}` : `"${c.subject.name}"`;
     return squash(`${named} ${o.event}`);
   }
-  return squash(`${nounFor(c, o.category)} ${o.event} ${geoFor(c, o.category)}`);
+  const noun = nounFor(c, o.category), place = geoFor(c, o.category), label = isLabel(o.event);
+  // D1 (2026-12-19) tuned these for a ≤ 500-employee target, but a plan drafted from the Brain skipped
+  // them: national press releases, hence large enterprises, came first again.
+  if (smallTarget(c) && noun) {
+    if (o.category === "expansion" && PLANT_OR_LABEL(o)) {
+      const nth = objectives.filter((x) => x.category === "expansion" && PLANT_OR_LABEL(x)).indexOf(o);
+      const small = smallExpansionQueries(noun, place)[nth];
+      if (small) return small;
+    }
+    if (label) return squash(`family-owned OR privately held ${noun} ${LABEL_EVENT[o.category]} ${place}`);
+  }
+  return squash(`${noun} ${label ? LABEL_EVENT[o.category] : o.event} ${place}`);
 }
 
 /** The plan with no model: Brain objectives, one query each, within the category and plan caps. */
@@ -382,7 +405,7 @@ export function deterministicResearchPlan(c: ResearchContext, cap = MAX_QUERIES_
   const queries: ResearchQuery[] = [];
   for (const o of objectives) {
     if (queries.length >= cap) break;
-    const q = templateQuery(c, o);
+    const q = templateQuery(c, o, objectives);
     if (q && !queries.some((x) => x.query === q)) queries.push({ objective_id: o.id, category: o.category, query: q, source: "brain_template" });
   }
   return { version: RESEARCH_PLAN_VERSION, basis: "brain_template", model: null, objectives, queries,
@@ -458,7 +481,9 @@ export function queryProblem(raw: string, c: ResearchContext, o: ResearchObjecti
   }
   // ANCHORED: about the ICP (industry / segment words) or the objective's own event words.
   const icp = hits([...c.industries, ...c.segments]);
-  const event = tokens(o.event).filter((w) => !["opens", "new", "hiring", "appoints", "implements", "raises", "launches"].includes(w));
+  // A label objective ("Market expansion") is searched as its event, so either wording is on it.
+  const anchors = o.category === "expansion" && PLANT_OR_LABEL(o) || isLabel(o.event) ? `${o.event} ${LABEL_EVENT[o.category]}` : o.event;
+  const event = tokens(anchors).filter((w) => !["opens", "new", "hiring", "appoints", "implements", "raises", "launches"].includes(w));
   const onEvent = event.length ? event.some((w) => qs.has(stem(w))) : true;
   if (!icp && !onEvent) return "not_anchored";
   if (!onEvent && o.basis.some((b) => b.field !== "category_default")) return "off_objective";

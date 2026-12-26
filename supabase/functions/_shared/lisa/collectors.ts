@@ -65,10 +65,17 @@ export interface CollectContext {
  * family-owned / privately held company news. At or below this many employees, those lead the plan.
  */
 export const SMALL_COMPANY_MAX_EMPLOYEES = 500;
-export function smallTarget(c: CollectContext): boolean {
+const q = (s: string) => s.replace(/\s+/g, " ").trim();
+export function smallTarget(c: Pick<CollectContext, "company_size">): boolean {
   const max = c.company_size?.max;
   return typeof max === "number" && max > 0 && max <= SMALL_COMPANY_MAX_EMPLOYEES;
 }
+
+/** The two small-company expansion searches (the one place their wording lives; researchPlan.ts uses it too). */
+export const smallExpansionQueries = (noun: string, geo: string): string[] => [
+  q(`${noun} to invest million create jobs new facility economic development ${geo}`),
+  q(`family-owned OR privately held ${noun} expands plant adds jobs ${geo}`),
+];
 
 /**
  * V2.2 · INDUSTRY-SPECIFIC EXPANSION THEMES. The V2.1 plan asked every industry for a "new
@@ -95,7 +102,6 @@ export const maxFor = (c: LisaCategory) => MAX_FOR[c] ?? MAX_QUERIES_PER_CATEGOR
 /** Hard ceiling on one subject's plan, whatever the categories. */
 export const MAX_QUERIES_PER_PLAN = 12;
 
-const q = (s: string) => s.replace(/\s+/g, " ").trim();
 const named = (s: WatchSubject) => (s.domain ? `"${s.name}" OR ${s.domain}` : `"${s.name}"`);
 const firstGeo = (c: CollectContext) => c.geographies.find((g) => g.trim()) ?? "";
 const industries = (c: CollectContext) => c.industries.filter((i) => i.trim()).slice(0, 2);
@@ -109,10 +115,7 @@ const COLLECTORS: Record<LisaCategory, Collector> = {
       ? (industries(c).length ? [
         // D1: a small target REPLACES the two generic themes, never adds to them: a drafted plan's
         // approved bound ("2 searches") was counted from this list, so the count must not change.
-        ...(smallTarget(c) ? [
-          q(`${industryNoun(firstIndustry(c))} to invest million create jobs new facility economic development ${firstGeo(c)}`),
-          q(`family-owned OR privately held ${industryNoun(firstIndustry(c))} expands plant adds jobs ${firstGeo(c)}`),
-        ] : [
+        ...(smallTarget(c) ? smallExpansionQueries(industryNoun(firstIndustry(c)), firstGeo(c)) : [
           ...industries(c).map((i) => q(`${industryNoun(i)} announces new manufacturing plant ${firstGeo(c)}`)),
           q(`${industryNoun(firstIndustry(c))} expands production capacity new facility jobs ${firstGeo(c)}`),
         ]),

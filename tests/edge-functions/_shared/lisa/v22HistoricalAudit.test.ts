@@ -52,20 +52,22 @@ Deno.test("historical · the fixture is the audit as supplied: 17 stored rows, 4
 Deno.test("historical · identity: no headline fragment, announcer or roundup page becomes a company", async () => {
   const r = await replay();
   const names = r.signals.map((s) => s.company_name).sort();
-  for (const bad of ["Technology", "Slated", "Group", "Energy", "Trump Administration", "USA", "April Oxbo", "Toyota", "John Deere"]) {
+  for (const bad of ["Technology", "Slated", "Group", "Energy", "Trump Administration", "USA", "April Oxbo", "Toyota"]) {
     assertFalse(names.includes(bad), `${bad} must not be stored`);
   }
   // Pinned: what the real hits now yield (snippet-only, as V2.1 ran). Each is a company named by its source.
-  assertEquals(names, ["Bayer", "Continental", "DTNA", "East Penn Manufacturing", "Framery", "Future Form", "Jabil",
-    "Mayville Engineering", "Myer Industries", "Oobotic", "Wagner Logistics"]);
-  // The unresolved names are dropped (counted), never re-labelled: Fastenal, stow and Nestlé are recall
-  // losses without a read source, not misattributions.
+  assertEquals(names, ["Bayer", "Continental", "DTNA", "East Penn Manufacturing", "Fastenal", "Framery", "Future Form", "Jabil",
+    "John Deere", "Johnson & Johnson", "Kenda's Martin Wheel", "Mayville Engineering", "Myer Industries", "Oobotic", "Wagner Logistics", "stow Group"]);
+  // Quality audit 2026-12-26: Fastenal, John Deere (its own deere.com release), Johnson & Johnson, Martin
+  // Wheel and stow Group were lost to "U.S." ending a sentence, an unread verb ("to Break Ground"), a
+  // state used as an adjective and a lower-case brand word. Each is named by its own source.
+  // The unresolved names (Nestlé's "USA", the announcers) are dropped and counted, never re-labelled.
   assert((r.counts.dropped.identity_unresolved ?? 0) >= 3);
   // Funnel ⇄ reason: every V2.1 malformed identity is now an explicit unresolved/not-an-event outcome.
   const funnel = (r.counts as unknown as { funnel: Array<{ url: string; outcome: string; company: string | null }> }).funnel;
   const outcomeFor = (re: RegExp) => funnel.filter((f) => re.test(f.url)).map((f) => f.outcome);
-  assert(outcomeFor(/investor\.fastenal\.com/).every((o) => o === "unresolved_candidate"), "'Slated' (Fastenal) unresolved");
-  assert(outcomeFor(/ajot\.com\/news\/stow-group/).every((o) => o === "unresolved_candidate"), "'Group' (stow) unresolved");
+  assert(names.includes("Fastenal") && !names.includes("Slated"));
+  assert(names.includes("stow Group") && !names.includes("Group"));
   assert(outcomeFor(/industryselect\.com/).every((o) => o !== "observation"), "roundup pages are not one company's event");
   assert(outcomeFor(/usda\.gov/).every((o) => o !== "observation"), "the announcer is not the prospect");
 });
@@ -148,7 +150,7 @@ Deno.test("historical · scope: a manufacturing plants plan never asks for wareh
 Deno.test("historical · the real hits replay without crashing (two state-only expansions, the first folded)", async () => {
   const r = await replay({ ...F.MARKET, scope: { ...F.MARKET.scope, facility_types: undefined } });
   assertEquals(r.status, "ok");
-  assertEquals(r.signals.length, 11);
+  assertEquals(r.signals.length, 16);
 });
 
 Deno.test("historical · read-time canonicalisation of the 17 STORED rows: Bayer folds, nothing else does, nothing is written", () => {

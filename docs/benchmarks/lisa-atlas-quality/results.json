@@ -1,0 +1,831 @@
+{
+ "version": "quality-1",
+ "mode": "OFFLINE: recorded hits, stored records, simulated providers. Not live accuracy.",
+ "lisa": {
+  "hosted": {
+   "signals": 25,
+   "scans": 8,
+   "hits": 140,
+   "categories": [
+    "expansion"
+   ],
+   "wrongName": 5,
+   "duplicates": 1,
+   "evidenceWeak": 6,
+   "evidenceWrong": 3,
+   "sizeOver": 14,
+   "sizeProbablyOver": 2,
+   "websiteStored": 1,
+   "websiteAvailableFromSource": 6,
+   "noEventDate": 15,
+   "corroborated": 0,
+   "pageRead": 3,
+   "linkedToAccount": 0,
+   "goalMatches": 16,
+   "highBand": 5,
+   "highBandUseful": 1,
+   "useful": 5,
+   "usefulPct": 20,
+   "falsePositivePct": 80,
+   "providerUsd": 0.2799,
+   "usdPerSignal": 0.0112,
+   "usdPerUseful": 0.056,
+   "persistence": {
+    "stored": 25,
+    "failedRows": 1,
+    "pct": 96.2
+   }
+  },
+  "before": {
+   "replay": {
+    "reported": 15,
+    "wrongName": 1,
+    "wrongNames": [
+     "Fuyao Glass"
+    ],
+    "withWebsite": 0,
+    "goalMatches": 10,
+    "companiesInHits": 33,
+    "behindOpaqueLinks": 7,
+    "recall": {
+     "found": 13,
+     "of": 26
+    },
+    "recallSmall": {
+     "found": 4,
+     "of": 7,
+     "smallBehindOpaqueLinks": 3
+    },
+    "missed": [
+     "Kenda's Martin Wheel",
+     "stow Group",
+     "John Deere",
+     "Nestlé USA",
+     "La-Z-Boy",
+     "East Penn Manufacturing",
+     "Johnson & Johnson",
+     "nVent",
+     "Fastenal",
+     "AmericanMaid",
+     "Autocam Medical",
+     "GlobalFoundries",
+     "Westerman"
+    ],
+    "avgScore": {
+     "over": 46,
+     "unknownSize": 43
+    },
+    "highBand": [
+     "Future Form (unknown)",
+     "Framery (probably_over)",
+     "Bayer (over)",
+     "Lockheed Martin (over)"
+    ],
+    "list": [
+     {
+      "name": "DTNA",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 40,
+      "domain": null,
+      "goal": true,
+      "next": "Research DTNA in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Oobotic",
+      "ok": true,
+      "size": "unknown",
+      "band": "low",
+      "score": 10,
+      "domain": null,
+      "goal": false,
+      "next": "Research Oobotic in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Mayville Engineering",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Research Mayville Engineering in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Jabil",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 40,
+      "domain": null,
+      "goal": true,
+      "next": "Research Jabil in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Future Form",
+      "ok": true,
+      "size": "unknown",
+      "band": "high",
+      "score": 65,
+      "domain": null,
+      "goal": true,
+      "next": "Research Future Form in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Framery",
+      "ok": true,
+      "size": "probably_over",
+      "band": "high",
+      "score": 75,
+      "domain": null,
+      "goal": true,
+      "next": "Research Framery in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Myer Industries",
+      "ok": true,
+      "size": "unknown",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Research Myer Industries in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Bayer",
+      "ok": true,
+      "size": "over",
+      "band": "high",
+      "score": 65,
+      "domain": null,
+      "goal": false,
+      "next": "Research Bayer in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Wagner Logistics",
+      "ok": true,
+      "size": "probably_over",
+      "band": "low",
+      "score": 30,
+      "domain": null,
+      "goal": false,
+      "next": "Research Wagner Logistics in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Continental",
+      "ok": true,
+      "size": "over",
+      "band": "low",
+      "score": 10,
+      "domain": null,
+      "goal": false,
+      "next": "Research Continental in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Myer Industries",
+      "ok": true,
+      "size": "unknown",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Research Myer Industries in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Lockheed Martin",
+      "ok": true,
+      "size": "over",
+      "band": "high",
+      "score": 75,
+      "domain": null,
+      "goal": true,
+      "next": "Research Lockheed Martin in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Fuyao Glass",
+      "ok": false,
+      "size": "n/a",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Research Fuyao Glass in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Brunk Industries",
+      "ok": true,
+      "size": "unknown",
+      "band": "low",
+      "score": 30,
+      "domain": null,
+      "goal": false,
+      "next": "Research Brunk Industries in Leads to see whether they fit your ICP (approval required before any spend)."
+     },
+     {
+      "name": "Gould Industries",
+      "ok": true,
+      "size": "over",
+      "band": "low",
+      "score": 35,
+      "domain": null,
+      "goal": true,
+      "next": "Research Gould Industries in Leads to see whether they fit your ICP (approval required before any spend)."
+     }
+    ]
+   },
+   "queries": {
+    "allTriggers": [
+     {
+      "category": "expansion",
+      "query": "manufacturer market expansion United States",
+      "sizeAware": false
+     },
+     {
+      "category": "funding",
+      "query": "manufacturer new funding United States",
+      "sizeAware": false
+     },
+     {
+      "category": "hiring",
+      "query": "manufacturer hiring growth United States",
+      "sizeAware": false
+     },
+     {
+      "category": "product_launch",
+      "query": "manufacturer product launches United States",
+      "sizeAware": false
+     },
+     {
+      "category": "leadership_change",
+      "query": "manufacturer leadership changes United States",
+      "sizeAware": false
+     },
+     {
+      "category": "leadership_change",
+      "query": "manufacturer appoints new CEO United States",
+      "sizeAware": false
+     },
+     {
+      "category": "technology",
+      "query": "manufacturer technology adoption United States",
+      "sizeAware": false
+     }
+    ],
+    "plantExpansion": [
+     {
+      "category": "expansion",
+      "query": "manufacturer opens new plant United States",
+      "sizeAware": false
+     },
+     {
+      "category": "expansion",
+      "query": "manufacturer market expansion United States",
+      "sizeAware": false
+     }
+    ]
+   }
+  },
+  "now": {
+   "replay": {
+    "reported": 21,
+    "wrongName": 0,
+    "wrongNames": [],
+    "withWebsite": 5,
+    "goalMatches": 11,
+    "companiesInHits": 33,
+    "behindOpaqueLinks": 7,
+    "recall": {
+     "found": 20,
+     "of": 26
+    },
+    "recallSmall": {
+     "found": 7,
+     "of": 7,
+     "smallBehindOpaqueLinks": 3
+    },
+    "missed": [
+     "John Deere",
+     "Nestlé USA",
+     "La-Z-Boy",
+     "East Penn Manufacturing",
+     "nVent",
+     "GlobalFoundries"
+    ],
+    "avgScore": {
+     "over": 36,
+     "unknownSize": 35
+    },
+    "highBand": [
+     "Future Form (unknown)",
+     "Framery (probably_over)"
+    ],
+    "list": [
+     {
+      "name": "DTNA",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 40,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm DTNA's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Kenda's Martin Wheel",
+      "ok": true,
+      "size": "unknown",
+      "band": "low",
+      "score": 30,
+      "domain": null,
+      "goal": false,
+      "next": "Confirm Kenda's Martin Wheel's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Oobotic",
+      "ok": true,
+      "size": "unknown",
+      "band": "low",
+      "score": 10,
+      "domain": null,
+      "goal": false,
+      "next": "Confirm Oobotic's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Mayville Engineering",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm Mayville Engineering's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Johnson & Johnson",
+      "ok": true,
+      "size": "over",
+      "band": "low",
+      "score": 25,
+      "domain": "jnj.com",
+      "goal": false,
+      "next": "Check how many people Johnson & Johnson employs before anything else: a project of $1 billion usually means a company far larger than your target."
+     },
+     {
+      "name": "Jabil",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 40,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm Jabil's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Future Form",
+      "ok": true,
+      "size": "unknown",
+      "band": "high",
+      "score": 65,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm Future Form's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "stow Group",
+      "ok": true,
+      "size": "probably_over",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm stow Group's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Framery",
+      "ok": true,
+      "size": "probably_over",
+      "band": "high",
+      "score": 75,
+      "domain": "framery.com",
+      "goal": true,
+      "next": "Ask ATLAS to check Framery (framery.com) for size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Myer Industries",
+      "ok": true,
+      "size": "unknown",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm Myer Industries's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Bayer",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 40,
+      "domain": "bayer.com",
+      "goal": false,
+      "next": "Check how many people Bayer employs before anything else: a project of $2.2 billion usually means a company far larger than your target."
+     },
+     {
+      "name": "Fastenal",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 50,
+      "domain": "fastenal.com",
+      "goal": false,
+      "next": "Ask ATLAS to check Fastenal (fastenal.com) for size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Wagner Logistics",
+      "ok": true,
+      "size": "probably_over",
+      "band": "low",
+      "score": 30,
+      "domain": null,
+      "goal": false,
+      "next": "Confirm Wagner Logistics's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Continental",
+      "ok": true,
+      "size": "over",
+      "band": "low",
+      "score": 10,
+      "domain": null,
+      "goal": false,
+      "next": "Confirm Continental's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Myer Industries",
+      "ok": true,
+      "size": "unknown",
+      "band": "medium",
+      "score": 55,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm Myer Industries's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Lockheed Martin",
+      "ok": true,
+      "size": "over",
+      "band": "medium",
+      "score": 50,
+      "domain": "lockheedmartin.com",
+      "goal": true,
+      "next": "Check how many people Lockheed Martin employs before anything else: a project of 6,000 jobs usually means a company far larger than your target."
+     },
+     {
+      "name": "Brunk Industries",
+      "ok": true,
+      "size": "unknown",
+      "band": "low",
+      "score": 30,
+      "domain": null,
+      "goal": false,
+      "next": "Confirm Brunk Industries's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "AmericanMaid Plastics",
+      "ok": true,
+      "size": "unknown",
+      "band": "low",
+      "score": 25,
+      "domain": null,
+      "goal": true,
+      "next": "Confirm AmericanMaid Plastics's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Autocam Medical",
+      "ok": true,
+      "size": "probably_over",
+      "band": "low",
+      "score": 15,
+      "domain": null,
+      "goal": false,
+      "next": "Confirm Autocam Medical's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Westerman",
+      "ok": true,
+      "size": "unknown",
+      "band": "low",
+      "score": 10,
+      "domain": null,
+      "goal": false,
+      "next": "Confirm Westerman's website first, then ask ATLAS to check size, location and industry (approval required before any spend)."
+     },
+     {
+      "name": "Gould Industries",
+      "ok": true,
+      "size": "over",
+      "band": "low",
+      "score": 10,
+      "domain": null,
+      "goal": true,
+      "next": "Check how many people Gould Industries employs before anything else: a project of 650 jobs usually means a company far larger than your target."
+     }
+    ]
+   },
+   "queries": {
+    "allTriggers": [
+     {
+      "category": "expansion",
+      "query": "manufacturer to invest million create jobs new facility economic development United States",
+      "sizeAware": true
+     },
+     {
+      "category": "funding",
+      "query": "family-owned OR privately held manufacturer raises growth investment OR funding United States",
+      "sizeAware": true
+     },
+     {
+      "category": "hiring",
+      "query": "family-owned OR privately held manufacturer to hire create new jobs United States",
+      "sizeAware": true
+     },
+     {
+      "category": "product_launch",
+      "query": "family-owned OR privately held manufacturer launches new product United States",
+      "sizeAware": true
+     },
+     {
+      "category": "leadership_change",
+      "query": "family-owned OR privately held manufacturer appoints new president OR CEO United States",
+      "sizeAware": true
+     },
+     {
+      "category": "leadership_change",
+      "query": "manufacturer appoints new CEO United States",
+      "sizeAware": false
+     },
+     {
+      "category": "technology",
+      "query": "family-owned OR privately held manufacturer implements new software OR ERP OR automation system United States",
+      "sizeAware": true
+     }
+    ],
+    "plantExpansion": [
+     {
+      "category": "expansion",
+      "query": "manufacturer to invest million create jobs new facility economic development United States",
+      "sizeAware": true
+     },
+     {
+      "category": "expansion",
+      "query": "family-owned OR privately held manufacturer expands plant adds jobs United States",
+      "sizeAware": true
+     }
+    ]
+   }
+  }
+ },
+ "atlas": {
+  "hosted": {
+   "leads": 10,
+   "qualified": 0,
+   "pendingEligibility": 10,
+   "withContact": 10,
+   "withEmail": 0,
+   "withWebsite": 9,
+   "linkedToAccount": 10,
+   "duplicates": 0,
+   "leadoceanRecordsSettled": 12,
+   "apifyRefusedAttempts": 1,
+   "apifyUncertainUsd": 0.00805,
+   "liveQualifiedCompanies": 0
+  },
+  "simulated": {
+   "scenarios": 16,
+   "candidates": 53,
+   "uniqueCompanies": 53,
+   "qualified": 17,
+   "review": 25,
+   "rejected": 11,
+   "falseQualified": 0,
+   "apifyUsd": 0.25855,
+   "usdPerQualified": 0.01521
+  },
+  "routing": [
+   {
+    "request": "companies",
+    "companySearch": false,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "founders",
+    "companySearch": false,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "hiring companies",
+    "companySearch": false,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "hiring + decision makers",
+    "companySearch": false,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "companies",
+    "companySearch": false,
+    "reviewOnly": true,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "No company-first search is available for this request. leadocean_only or leadocean_plus_apify could run, but it buys contacts before their companies are checked, so some will not fit. Choose it yourself to accept that, or add a hiring signal or a company's website so companies are checked first?"
+   },
+   {
+    "request": "founders",
+    "companySearch": false,
+    "reviewOnly": true,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "No company-first search is available for this request. leadocean_only or leadocean_plus_apify could run, but it buys contacts before their companies are checked, so some will not fit. Choose it yourself to accept that, or add a hiring signal or a company's website so companies are checked first?"
+   },
+   {
+    "request": "hiring companies",
+    "companySearch": false,
+    "reviewOnly": true,
+    "status": "ready",
+    "strategy": "apify_only",
+    "steps": [
+     "apify.linkedin_job_search",
+     "apify.linkedin_company_record"
+    ],
+    "usd": 0.12105,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": null
+   },
+   {
+    "request": "hiring + decision makers",
+    "companySearch": false,
+    "reviewOnly": true,
+    "status": "ready",
+    "strategy": "apify_plus_leadocean",
+    "steps": [
+     "apify.linkedin_job_search",
+     "apify.linkedin_company_record",
+     "leadocean.people_by_domain"
+    ],
+    "usd": 0.12105,
+    "records": 20,
+    "contactsBeforeCheck": false,
+    "question": null
+   },
+   {
+    "request": "companies",
+    "companySearch": true,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "founders",
+    "companySearch": true,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "hiring companies",
+    "companySearch": true,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "hiring + decision makers",
+    "companySearch": true,
+    "reviewOnly": false,
+    "status": "blocked",
+    "strategy": null,
+    "steps": [],
+    "usd": 0,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": "Your request requires \"Industry: manufacturing\", but no approved tool in this plan can establish industry. You can run it as review-only (companies stay \"needs verification\" on this requirement and are never counted as qualified), change the request so it is a preference, or cancel."
+   },
+   {
+    "request": "companies",
+    "companySearch": true,
+    "reviewOnly": true,
+    "status": "ready",
+    "strategy": "apify_only",
+    "steps": [
+     "apify.linkedin_company_search",
+     "apify.linkedin_company_record"
+    ],
+    "usd": 0.12105,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": null
+   },
+   {
+    "request": "founders",
+    "companySearch": true,
+    "reviewOnly": true,
+    "status": "ready",
+    "strategy": "apify_plus_leadocean",
+    "steps": [
+     "apify.linkedin_company_search",
+     "apify.linkedin_company_record",
+     "leadocean.people_by_domain"
+    ],
+    "usd": 0.12105,
+    "records": 20,
+    "contactsBeforeCheck": false,
+    "question": null
+   },
+   {
+    "request": "hiring companies",
+    "companySearch": true,
+    "reviewOnly": true,
+    "status": "ready",
+    "strategy": "apify_only",
+    "steps": [
+     "apify.linkedin_job_search",
+     "apify.linkedin_company_record"
+    ],
+    "usd": 0.12105,
+    "records": 0,
+    "contactsBeforeCheck": false,
+    "question": null
+   },
+   {
+    "request": "hiring + decision makers",
+    "companySearch": true,
+    "reviewOnly": true,
+    "status": "ready",
+    "strategy": "apify_plus_leadocean",
+    "steps": [
+     "apify.linkedin_job_search",
+     "apify.linkedin_company_record",
+     "leadocean.people_by_domain"
+    ],
+    "usd": 0.12105,
+    "records": 20,
+    "contactsBeforeCheck": false,
+    "question": null
+   }
+  ]
+ }
+}

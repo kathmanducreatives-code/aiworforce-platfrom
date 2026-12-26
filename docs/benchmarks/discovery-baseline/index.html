@@ -20,7 +20,7 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 .note{color:var(--muted);font-size:13px;margin-top:24px}
 </style></head><body><main>
 <h1>ATLAS discovery baseline</h1>
-<p class="sub">atlas-discovery-baseline-v1 · offline (synthetic providers, network blocked) · generated 2026-11-21</p>
+<p class="sub">atlas-discovery-baseline-v1 · offline (synthetic providers, network blocked) · generated 2026-12-26</p>
 <div class="tiles"><div class="tile"><b class="PASS">7</b>PASS</div><div class="tile"><b class="FAIL">2</b>FAIL</div>
 <div class="tile"><b class="BLOCKED">0</b>BLOCKED</div><div class="tile"><b class="UNSUPPORTED">3</b>UNSUPPORTED</div></div>
 <div class="table-wrap"><table><thead><tr><th>ID</th><th>Scenario</th><th>Verdict</th><th>Strategy</th><th>Unique</th><th>Qualified</th><th>Rejected</th><th>Review</th><th>Precision</th><th>Apify (≤)</th><th>LO records</th><th>$ / qualified</th></tr></thead>
@@ -50,7 +50,7 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 <td class="n">1</td><td class="n">$0.0231</td><td class="n">0</td><td class="n">$0.0115</td></tr>
 <tr class="v-PASS"><td class="id">X1</td><td>Combined: Apify → LeadOcean (decision-makers at hiring companies)</td><td><span class="pill PASS">PASS</span></td>
 <td>apify_plus_leadocean</td><td class="n">4</td><td class="n">2</td><td class="n">1</td><td class="n">1</td>
-<td class="n">1</td><td class="n">$0.0231</td><td class="n">3</td><td class="n">$0.0115</td></tr>
+<td class="n">1</td><td class="n">$0.0231</td><td class="n">2</td><td class="n">$0.0115</td></tr>
 <tr class="v-PASS"><td class="id">X2</td><td>Combined: LeadOcean → Apify (founders, verified companies)</td><td><span class="pill PASS">PASS</span></td>
 <td>leadocean_plus_apify</td><td class="n">4</td><td class="n">1</td><td class="n">1</td><td class="n">2</td>
 <td class="n">1</td><td class="n">$0.0120</td><td class="n">4</td><td class="n">$0.0120</td></tr>
@@ -101,8 +101,8 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 <dt>Providers</dt><dd>LeadOcean people search (people + employer rows, narrowing filters, claims only)</dd>
 <dt>Expected</dt><dd>companies discovered from employer rows and deduplicated; NONE qualified (nothing proves HQ or size); all honestly flagged for review</dd>
 <dt>PASS condition</dt><dd>≥2 unique companies discovered, 0 qualified, every discovered company needs review, the limitation is stated in the plan</dd>
-<dt>Plan</dt><dd>ready · hash <code>4cf1db6544c0004f…</code> · semantics <code>b8f992cacf93ad6a…</code></dd>
-<dt>Limitations</dt><dd>unverifiable_requirement: headquarters in United States: no step of leadocean_only can prove it; leads stay needs_verification on it | unverifiable_requirement: size 20–500 employees: no step of leadocean_only can prove it; leads stay needs_verification on it | unverifiable_requirement: industry &quot;b2b saas, saas&quot;: a taxonomy label proves no industry; it narrows discovery only and leads stay needs_verification on it | unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification</dd>
+<dt>Plan</dt><dd>ready · hash <code>884693a6e5f2e6c7…</code> · semantics <code>b8f992cacf93ad6a…</code></dd>
+<dt>Limitations</dt><dd>unverifiable_requirement: headquarters in United States: no step of leadocean_only can prove it; leads stay needs_verification on it | unverifiable_requirement: size 20–500 employees: no step of leadocean_only can prove it; leads stay needs_verification on it | unverifiable_requirement: industry &quot;b2b saas, saas&quot;: a taxonomy label proves no industry; it narrows discovery only and leads stay needs_verification on it | unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification | unverified_claim: contacts are bought before their companies are checked: some will belong to companies that do not fit</dd>
 <dt>Provider calls</dt><dd>leadocean POST /v1/search (10)</dd>
 <dt>Errors</dt><dd>none</dd>
 <dt>Writes (TEST rows it would project)</dt><dd>2</dd>
@@ -135,8 +135,8 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 <dt>Providers</dt><dd>LeadOcean people search with the industry label filter</dd>
 <dt>Expected</dt><dd>both agencies discovered, none qualified, all for review</dd>
 <dt>PASS condition</dt><dd>≥2 unique companies discovered, 0 qualified, limitation stated, and the stated industry stays a HARD requirement</dd>
-<dt>Plan</dt><dd>ready · hash <code>a716353ed47e8c69…</code> · semantics <code>c808a9dfa6d718e9…</code></dd>
-<dt>Limitations</dt><dd>unverifiable_requirement: headquarters in United States: no step of leadocean_only can prove it; leads stay needs_verification on it | unverifiable_requirement: size 10–100 employees: no step of leadocean_only can prove it; leads stay needs_verification on it | unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification</dd>
+<dt>Plan</dt><dd>ready · hash <code>c9f82299fe3ecffd…</code> · semantics <code>c808a9dfa6d718e9…</code></dd>
+<dt>Limitations</dt><dd>unverifiable_requirement: headquarters in United States: no step of leadocean_only can prove it; leads stay needs_verification on it | unverifiable_requirement: size 10–100 employees: no step of leadocean_only can prove it; leads stay needs_verification on it | unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification | unverified_claim: contacts are bought before their companies are checked: some will belong to companies that do not fit</dd>
 <dt>Provider calls</dt><dd>leadocean POST /v1/search (10)</dd>
 <dt>Errors</dt><dd>none</dd>
 <dt>Writes (TEST rows it would project)</dt><dd>2</dd>
@@ -157,7 +157,7 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 <details id="B2"><summary><b>B2</b> LeadOcean discovery → Apify hiring verification <span class="pill UNSUPPORTED">UNSUPPORTED</span></summary>
 <p class="req">“Find 5 US software companies with 20–500 employees that are hiring Account Executives.”</p>
 <dl>
-<dt>Result</dt><dd>the planner refuses it: the requested strategy leadocean_plus_apify cannot run: no lead could become qualified: &quot;Industry: software&quot; (no approved tool in this plan can establish industry); &quot;Hiring: account executives&quot; (no approved tool in this plan can establish a dated job posting) — run it as review-only, change the requirement, or cancel</dd>
+<dt>Result</dt><dd>the planner refuses it: the requested strategy leadocean_plus_apify cannot run: no lead could become qualified: &quot;Industry: software&quot; (no approved tool in this plan can establish business model (who the company sells to)); &quot;Hiring: account executives&quot; (no approved tool in this plan can establish a dated job posting) — run it as review-only, change the requirement, or cancel</dd>
 <dt>Hard (stated)</dt><dd>US headquarters · 20–500 employees · software · hiring AEs</dd>
 <dt>Hard (compiled)</dt><dd>industry:software · geography:United States · company_size:{&quot;min&quot;:20,&quot;max&quot;:500} · hiring:{&quot;event&quot;:&quot;hiring&quot;,&quot;subject&quot;:&quot;company&quot;,&quot;qualifier&quot;:{&quot;role_terms&quot;:[&quot;account executives&quot;],&quot;role_families&quot;:[&quot;gtm_sales&quot;]}}</dd>
 <dt>Preferences</dt><dd>—</dd>
@@ -204,7 +204,7 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 <details id="X1"><summary><b>X1</b> Combined: Apify → LeadOcean (decision-makers at hiring companies) <span class="pill PASS">PASS</span></summary>
 <p class="req">“Find the founder or CEO at 3 US companies currently hiring Account Executives.”</p>
 <dl>
-<dt>Result</dt><dd>qualified northwind.example, quartzlabs.example; LeadOcean records 3; apify $0.02305</dd>
+<dt>Result</dt><dd>qualified northwind.example, quartzlabs.example; LeadOcean records 2; apify $0.02305</dd>
 <dt>Hard (stated)</dt><dd>US HQ · hiring AEs · a founder/CEO contact</dd>
 <dt>Hard (compiled)</dt><dd>geography:United States · hiring:{&quot;event&quot;:&quot;hiring&quot;,&quot;subject&quot;:&quot;company&quot;,&quot;qualifier&quot;:{&quot;role_terms&quot;:[&quot;account executives&quot;],&quot;role_families&quot;:[&quot;gtm_sales&quot;]}}</dd>
 <dt>Preferences</dt><dd>—</dd>
@@ -217,7 +217,7 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 <dt>Provider calls</dt><dd>apify apify_linkedin_job_search (10) · apify apify_linkedin_company_details (3) · leadocean POST /v1/search (6)</dd>
 <dt>Errors</dt><dd>none</dd>
 <dt>Writes (TEST rows it would project)</dt><dd>3</dd>
-</dl><ul class="cos"><li><span class="pill PASS">qualified</span> Northwind Ledger <code>northwind.example</code><br><small>evidence: apify_discoveryx2, leadocean_discoveryx4, apify_linkedin_job_searchx5, apify_linkedin_company_detailsx4</small></li><li><span class="pill PASS">qualified</span> Quartz Labs <code>quartzlabs.example</code><br><small>evidence: apify_discoveryx2, leadocean_discoveryx4, apify_linkedin_job_searchx4, apify_linkedin_company_detailsx4</small></li><li><span class="pill BLOCKED">review</span> Harbor Metrics <code>harbor.example</code> — unproven: geography<br><small>evidence: apify_discoveryx2, leadocean_discoveryx4, apify_linkedin_job_searchx4</small></li><li><span class="pill FAIL">rejected</span> Maple Ledger <code>mapleledger.example</code><br><small>evidence: apify_discoveryx2, apify_linkedin_job_searchx4, apify_linkedin_company_detailsx4</small></li></ul></details>
+</dl><ul class="cos"><li><span class="pill PASS">qualified</span> Northwind Ledger <code>northwind.example</code><br><small>evidence: apify_discoveryx2, leadocean_discoveryx4, apify_linkedin_job_searchx5, apify_linkedin_company_detailsx4</small></li><li><span class="pill PASS">qualified</span> Quartz Labs <code>quartzlabs.example</code><br><small>evidence: apify_discoveryx2, leadocean_discoveryx4, apify_linkedin_job_searchx4, apify_linkedin_company_detailsx4</small></li><li><span class="pill BLOCKED">review</span> Harbor Metrics <code>harbor.example</code> — unproven: geography<br><small>evidence: apify_discoveryx2, apify_linkedin_job_searchx4</small></li><li><span class="pill FAIL">rejected</span> Maple Ledger <code>mapleledger.example</code><br><small>evidence: apify_discoveryx2, apify_linkedin_job_searchx4, apify_linkedin_company_detailsx4</small></li></ul></details>
 <details id="X2"><summary><b>X2</b> Combined: LeadOcean → Apify (founders, verified companies) <span class="pill PASS">PASS</span></summary>
 <p class="req">“Find the founder or CEO at 3 US-headquartered companies with 20–200 employees.”</p>
 <dl>
@@ -229,8 +229,8 @@ dl{display:grid;grid-template-columns:180px 1fr;gap:4px 12px;margin:10px 0}dt{co
 <dt>Providers</dt><dd>LeadOcean people search → Apify company record</dd>
 <dt>Expected</dt><dd>Maple (Canadian HQ) rejected on the record; Harbor (no record) stays for review</dd>
 <dt>PASS condition</dt><dd>Maple not qualified; at least one US company qualified on Apify evidence</dd>
-<dt>Plan</dt><dd>ready · hash <code>1b00d2dafc64bf5a…</code> · semantics <code>19c8394937c0fb22…</code></dd>
-<dt>Limitations</dt><dd>—</dd>
+<dt>Plan</dt><dd>ready · hash <code>e9141baa4c97892a…</code> · semantics <code>19c8394937c0fb22…</code></dd>
+<dt>Limitations</dt><dd>unverified_claim: contacts are bought before their companies are checked: some will belong to companies that do not fit</dd>
 <dt>Provider calls</dt><dd>apify apify_linkedin_company_details (3) · leadocean POST /v1/search (6)</dd>
 <dt>Errors</dt><dd>none</dd>
 <dt>Writes (TEST rows it would project)</dt><dd>3</dd>

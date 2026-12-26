@@ -44,10 +44,22 @@ export function dateInText(text: string): string | null {
   return null;
 }
 
+const SENTENCE_END = /(?<=[.!?])(?<!\b(?:U\.S|U\.K|St|Mt|Ft|Gov|Dr|No)\.)\s+(?=[A-Z"“#])/;
+
+/**
+ * A numbered bibliography entry ("10. AutoTechInsight. (2025, March 28). Fuyao Glass announces …") is a
+ * citation in somebody else's article, not a report of the event: its place and date are not this
+ * page's (Brain TEST 2026-12-19: Fuyao stored in Alabama, Eaton in Ohio, both from one ETF article).
+ */
+const CITATION = /(?:^|\s)\d{1,3}\.\s+[^()]{2,90}\.\s+\((?:19|20)\d\d(?:,\s*[A-Za-z]+\.?(?:\s+\d{1,2})?)?,?\)\.\s.*?(?=\s\d{1,3}\.\s+[A-Z]|$)/gs;
+const withoutCitations = (t: string) => t.replace(/\s+/g, " ").replace(CITATION, " ").trim();
+
 function sentences(text: string): string[] {
   // A markdown heading ("# stow Group opens …") starts a new sentence: otherwise a headline merges
   // with the snippet after it and a word there ("warehouse automation") reclassifies the facility.
-  return text.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z"“#])/).map((s) => s.replace(/^#+\s*/, "").trim()).filter(Boolean);
+  // "U.S." and "St." do not end a sentence: "Expands … with New U.S. Production Facility" was cut in two
+  // and lost its facility, so the event was dropped (real hits, 2026-12-09: nVent, Johnson & Johnson).
+  return text.replace(/\s+/g, " ").split(SENTENCE_END).map((s) => s.replace(/^#+\s*/, "").trim()).filter(Boolean);
 }
 
 // ── category rules ──────────────────────────────────────────────────────────
@@ -75,8 +87,8 @@ const ROLE_FAMILIES: Array<[string, RegExp]> = [
   ["customer", /\b(customer success|support|service)\b/i],
 ];
 
-const EXPANSION_VERB = /\b(announc(?:es|ed|ing)? (?:a |an |its )?(?:new|planned)|opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
-const FACILITY = /\b(manufacturing (?:plant|facility)|production (?:plant|facility|line)|factory|plant|facility|office|headquarters|hq|warehouse|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
+const EXPANSION_VERB = /\b(announc(?:es|ed|ing)? (?:a |an |its )?(?:new|planned)|opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|(?:to|will) add (?:a |an |its )?(?:new|second|third|fourth|fifth)|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
+const FACILITY = /\b(manufacturing (?:plants?|facility|facilities)|production (?:plants?|facility|facilities|lines?)|factory|factories|plants?|facility|facilities|offices?|headquarters|hq|warehouses?|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
 /** FACILITY plus a plan's own site words (escaped, whole words, optional plural). */
 export function siteRegex(terms: readonly string[] | undefined): RegExp {
   const t = (terms ?? []).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[a-z][a-z &-]{1,30}$/.test(x))
@@ -91,6 +103,8 @@ const MARKET_ENTRY = /\b(enters?|entered|entering|expands? into|expanded into|ex
 const PRODUCTION_START = /\b(begins?|beginning|began|starts?|starting|started|will (?:begin|start)|to (?:begin|start)|launch(?:es|ed)?|commenc(?:es|ed|ing)) (?:local |its |u\.?s\.? )?(manufacturing|production|assembly)\b/i;
 const ACQUIRES = /\b(acquires?|acquired|completes? (?:the )?acquisition of|completed (?:the )?acquisition of)\b/i;
 const CAPACITY = /\b(adds?|added|adding|expands?|expanded|doubles?|doubled|increases?|increased)\b[^.]{0,40}\b(capacity|production lines?|square feet|sq\.? ft)\b/i;
+/** "Westerman Inc. to create 135 jobs in Hebron": how small manufacturers' projects are usually headlined. */
+const JOBS_ANNOUNCED = /\b(?:to|will|plans to) (?:create|add|bring) (?:about |nearly |up to |at least |more than |over |approximately )?\d[\d,]*\s+(?:new |additional |more |full-time )*(?:manufacturing |production )?jobs\b/i;
 const STAGE_COMPLETED = /\b(opened|officially opens?|grand opening|ribbon[- ]cutting|began operations|begins operations|now (?:open|operational)|completed construction|has opened|cut the ribbon)\b/i;
 const STAGE_BUILDING = /\b(breaks? ground|broke ground|groundbreaking|under construction|construction (?:began|begins|is underway))\b/i;
 
@@ -99,7 +113,7 @@ const STAGE_BUILDING = /\b(breaks? ground|broke ground|groundbreaking|under cons
  * Manufacturing Site in Ohio") also capitalises the facility phrase: a capture containing a facility
  * or money word is not a place, so the next one ("Ohio") is taken (historical Bayer duplicate).
  */
-const NOT_A_PLACE_WORD = /^(manufacturing|production|site|sites|plant|plants|facility|facilities|factory|factories|warehouse|distribution|logistics|center|centre|campus|hub|headquarters|hq|office|operations|investment|expansion|billion|million|jobs|footprint)$/i;
+const NOT_A_PLACE_WORD = /^(january|february|march|april|may|june|july|august|september|october|november|december|next|generation|therapy|manufacturing|production|site|sites|plant|plants|facility|facilities|factory|factories|warehouse|distribution|logistics|center|centre|campus|hub|headquarters|hq|office|operations|investment|expansion|billion|million|jobs|footprint)$/i;
 const PLACE_ALL = new RegExp(PLACE.source, "g");
 function placeIn(text: string): string | null {
   for (const m of text.matchAll(PLACE_ALL)) {
@@ -107,6 +121,22 @@ function placeIn(text: string): string | null {
     if (!cand.split(/[ ,]+/).some((w) => NOT_A_PLACE_WORD.test(w))) return cand;
   }
   return null;
+}
+
+const STATE_NAMES = "Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming";
+const STATE_AFTER = new RegExp(String.raw`\b(${STATE_NAMES})\b`);
+/** Newspaper datelines inside a sentence: "adding a Fort Scott, Kan., injection molding plant". */
+const AP_STATE: Record<string, string> = { Ala: "Alabama", Ariz: "Arizona", Ark: "Arkansas", Calif: "California", Colo: "Colorado", Conn: "Connecticut", Fla: "Florida", Ga: "Georgia", Ill: "Illinois", Ind: "Indiana",
+  Kan: "Kansas", Ky: "Kentucky", Md: "Maryland", Mass: "Massachusetts", Mich: "Michigan", Minn: "Minnesota", Miss: "Mississippi", Mo: "Missouri", Neb: "Nebraska", Nev: "Nevada", "N.C": "North Carolina",
+  "N.J": "New Jersey", "N.Y": "New York", Okla: "Oklahoma", Ore: "Oregon", Pa: "Pennsylvania", "S.C": "South Carolina", Tenn: "Tennessee", Va: "Virginia", Wash: "Washington", Wis: "Wisconsin" };
+const DATELINE = new RegExp(String.raw`\b([A-Z][a-z]+(?: [A-Z][a-z]+){0,2}), (${Object.keys(AP_STATE).map((k) => k.replace(".", "\\.")).join("|")})\.`);
+const datelineIn = (s: string) => { const m = s.match(DATELINE); return m ? `${m[1]}, ${AP_STATE[m[2]]}` : null; };
+/** The state a headline uses as an adjective ("Opens New Ohio Manufacturing Facility"), read only AFTER the event verb so a state in the company's own name is never its location. */
+function stateAfterVerb(s: string): string | null {
+  const at = [s.search(EXPANSION_VERB), s.search(SUBJECT_VERB_RE)].filter((i) => i >= 0);
+  if (!at.length) return null;
+  const rest = s.slice(Math.min(...at));
+  return rest.match(STATE_AFTER)?.[1] ?? rest.match(/\bto the ((?:Upper )?Midwest|Northeast|Southeast|Southwest|Pacific Northwest)\b/)?.[1] ?? (/\bnew U\.?S\.? /i.test(rest) ? "United States" : null);
 }
 
 function facilityClass(text: string): string {
@@ -216,6 +246,7 @@ function mentionsSubject(text: string, subject: WatchSubject): boolean {
 // an event verb (any case), cut at connectors, and rejected when it is a generic noun ("Top 10
 // Manufacturing Companies", "Governor", "Report"). No name is invented: no verb, no company.
 const SUBJECT_VERBS = [
+  "to break ground", "will break ground", "to create", "will create", "to add", "will add", "is adding",
   "to open", "opens", "opened", "is opening", "will open", "plans to open", "to build", "will build", "is hiring", "are hiring",
   "hiring", "is searching for", "is seeking", "seeks", "breaks ground", "broke ground", "raises", "raised", "secures", "secured",
   "receives", "received", "closes", "lands", "launches", "unveils", "introduces", "expands", "expanded", "is expanding", "to expand",
@@ -240,11 +271,13 @@ function nameBefore(text: string, at: number): string | null {
   while (tokens.length && /^(?:today|yesterday|recently|officially|formally|also|has|have|had|is|are|will|now|on|monday|tuesday|wednesday|thursday|friday)$/i.test(tokens[tokens.length - 1])) tokens.pop();
   const run: string[] = [];
   for (let k = tokens.length - 1; k >= 0 && run.length < 6; k--) {
-    const t = tokens[k].replace(/[,:;"“”]+$/g, "").replace(/^["“]/, "");
+    const t = tokens[k].replace(/[,:;"“”]+$/g, "").replace(/^["“[(*_#]+/, "");
     if (!t || CONNECTOR.test(t) || !NAME_TOKEN.test(t)) break;
     run.unshift(t);
     if (/[,:;]$/.test(tokens[k - 1] ?? "")) break;
   }
+  // A brand written in lower case at the start of the headline ("stow Group opens …") is part of the name.
+  if (run.length === 1 && /^(?:Group|Industries|Technologies|Systems|Holdings)$/.test(run[0]) && tokens.length === 2 && /^[a-z][a-z0-9-]{2,}$/.test(tokens[0]) && !CONNECTOR.test(tokens[0])) run.unshift(tokens[0]);
   let name = run.join(" ").replace(/^[A-Z][a-z]+-based\s+/, "").replace(/['’]s$/, "").trim();
   name = name.replace(LEGAL_SUFFIX, "").trim();
   const words = name.split(/\s+/).filter(Boolean);
@@ -270,7 +303,7 @@ function companyFromText(text: string): string | null {
   // The lead first, whole: a dateline ("CHICAGO, Dec. 2, 2026 /PRNewswire/ --") contains periods a sentence split would cut on.
   const lead = companyFromHeadline(flat.slice(0, 300));
   if (lead) return lead;
-  for (const s of flat.split(/(?<=[.!?])\s+(?=[A-Z"“])/).slice(0, 4)) {
+  for (const s of flat.split(SENTENCE_END).slice(0, 4)) {
     const c = companyFromHeadline(s);
     if (c) return c;
   }
@@ -293,8 +326,8 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
   // D1: a redirect (google.com/goto …) is not the original source; providers unwrap the ones they can.
   if (isRedirectUrl(url)) return drop("redirect_not_original");
   const title = String(hit.title ?? "").trim();
-  const description = String(hit.description ?? "").trim();
-  const body = String(hit.markdown ?? "").slice(0, 4000);
+  const description = withoutCitations(String(hit.description ?? ""));
+  const body = withoutCitations(String(hit.markdown ?? "").slice(0, 4000));
   const text = `${title}. ${description}. ${body}`;
   if (!title && !description && !body) return drop("invalid_hit");
 
@@ -373,14 +406,15 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const facilitySent = sents.find((x) => (EXPANSION_VERB.test(x) || ACQUIRES.test(x) || CAPACITY.test(x)) && SITE.test(x)) ?? null;
     const startSent = facilitySent ? null : (sents.find((x) => PRODUCTION_START.test(x) && PLACE.test(x)) ?? null);
     const entrySent = facilitySent || startSent ? null : (sents.find((x) => MARKET_ENTRY.test(x) && PLACE.test(x)) ?? null);
-    const s = facilitySent ?? startSent ?? entrySent;
+    const jobsSent = facilitySent || startSent || entrySent ? null : (sents.find((x) => JOBS_ANNOUNCED.test(x)) ?? null);
+    const s = facilitySent ?? startSent ?? entrySent ?? jobsSent;
     if (!s) return drop("not_an_event");
     // Speculation is not an event: "considering a plant", "may open", "in talks".
     if (SPECULATION.test(s)) return drop("speculative");
     // Location from the event sentence, else from another sentence of the same hit (headline vs snippet).
-    const place = placeIn(s) ?? sents.map(placeIn).find(Boolean) ?? null;
+    const place = placeIn(s) ?? datelineIn(s) ?? stateAfterVerb(s) ?? sents.map(placeIn).find(Boolean) ?? null;
     if (!place) return drop("below_significance");
-    const kind = entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
+    const kind = jobsSent ? "jobs_announced" : entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
     // The event sentence decides; when it only says "facility"/"site", the hit's other sentences do
     // ("New Facility in Cartersville" + "52,989 square feet of warehouse and distribution space").
     const facility = entrySent ? "market" : startSent ? "plant"

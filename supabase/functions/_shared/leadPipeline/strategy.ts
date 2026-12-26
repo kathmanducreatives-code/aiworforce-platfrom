@@ -228,7 +228,9 @@ export function chainFor(strategy: DiscoveryStrategyId, spec: DiscoverySpec, opt
   // COMPANY-FIRST, ONLY BEHIND ITS FLAG: with no hiring or post signal, a request defined by
   // industry / size / location is discovered by company search. Off, it falls through to job
   // search exactly as before — which `judge` refuses ("names no hiring signal").
-  const companyFirst = !!opts.companySearch && !spec.wantsPeople && (spec.industry.length > 0 || spec.geography.length > 0 || !!spec.employees);
+  // With people wanted, only the LeadOcean-by-domain chain takes it: that step buys people for companies
+  // already eligible, so company search → record → people is the company-first order (2026-12-26).
+  const companyFirst = !!opts.companySearch && (!spec.wantsPeople || strategy === "apify_plus_leadocean") && (spec.industry.length > 0 || spec.geography.length > 0 || !!spec.employees);
   // A NAMED COMPANY IS FOUND BY ITS NAME, not discovered by a search for others (D1 2026-12-19).
   // So is one whose website or LinkedIn page is known, unless a signal defines the request: its record
   // is read and proven first, never a people search that takes a provider's word for the employer.
@@ -669,6 +671,9 @@ export function hiringFunctions(spec: DiscoverySpec): string[] {
   return familyOnly ? [...new Set(s.roleFamilies.flatMap((f) => FAMILY_FUNCTIONS[f] ?? []))] : [];
 }
 
+/** The refusal that keeps Auto company-first (one wording: questionsFor recognises it). */
+const CONTACTS_FIRST = "buys contacts before their companies are qualified";
+
 function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: StrategyContext): StrategyCandidate {
   const refusals: string[] = [];
   const limitations: Limitation[] = [];
@@ -800,6 +805,17 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
   const unchecked = uncheckedRequired(requirementRoutes);
   if (unchecked.length && !ctx.user?.allowReviewOnly) {
     refusals.push(`no lead could become qualified: ${oncePerLabel(unchecked).map((r) => `"${r.label}" (${r.explanation.replace(/^required, but /, "")})`).join("; ")} — run it as review-only, change the requirement, or cancel`);
+  }
+
+  // THE SAFE AUTOMATIC ORDER IS COMPANY FIRST, FOR EVERY REQUEST. A people search buys contacts at
+  // companies nobody has checked (Brain TEST: 10 LeadOcean contacts bought on 2026-12-04, 0 qualified).
+  // Agentory never picks that order by itself; the user still can, and the plan says what it risks.
+  if (!identified.length && discover.role === "discover_people") {
+    if (ctx.user?.strategy === strategy) {
+      limitations.push({ code: "unverified_claim", detail: "contacts are bought before their companies are checked: some will belong to companies that do not fit" });
+    } else {
+      refusals.push(`${strategy} ${CONTACTS_FIRST}; Agentory does not choose that automatically (choose it yourself to accept that, or use a company-first search)`);
+    }
   }
 
   // 4 forbidden broadening: a required filter the discovery step cannot apply
@@ -1037,7 +1053,13 @@ export function planStrategy(spec: DiscoverySpec, ctx: StrategyContext, advice?:
  * does not turn into a requirement question.
  */
 function questionsFor(candidates: readonly StrategyCandidate[]): string[] {
-  const viable = candidates.filter((c) => c.refusals.every((r) => r.startsWith("no lead could become qualified")) && c.refusals.length > 0);
+  // Refused only for its order: runnable the moment the user chooses it, so it still has a question to ask.
+  const contactsFirst = (r: string) => r.includes(CONTACTS_FIRST);
+  const own = candidates.filter((c) => c.refusals.length > 0 && c.refusals.every(contactsFirst));
+  if (own.length) {
+    return [`No company-first search is available for this request. ${own.map((c) => c.strategy).join(" or ")} could run, but it buys contacts before their companies are checked, so some will not fit. Choose it yourself to accept that, or add a hiring signal or a company's website so companies are checked first?`];
+  }
+  const viable = candidates.filter((c) => c.refusals.some((r) => r.startsWith("no lead could become qualified")) && c.refusals.every((r) => r.startsWith("no lead could become qualified") || contactsFirst(r)));
   if (!viable.length) return [];
   const ids = new Set(uncheckedRequired(viable[0].requirementRoutes).map((r) => r.criterionId));
   for (const c of viable.slice(1)) for (const id of [...ids]) if (!uncheckedRequired(c.requirementRoutes).some((r) => r.criterionId === id)) ids.delete(id);

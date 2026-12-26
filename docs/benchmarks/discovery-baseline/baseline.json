@@ -1,7 +1,7 @@
 {
  "version": "atlas-discovery-baseline-v1",
  "mode": "offline",
- "generatedAt": "2026-11-21",
+ "generatedAt": "2026-12-26",
  "summary": [
   {
    "id": "A1",
@@ -37,7 +37,7 @@
    "verdict": "PASS",
    "strategy": "leadocean_only",
    "planStatus": "ready",
-   "planHash": "4cf1db6544c0004fda30a3da9006729906a9fb35a8c53fdf6e4b056b2dc2bbbf",
+   "planHash": "884693a6e5f2e6c7355c9b101fbd35edbd86e0cc60a59f2cf4f1dd350da22255",
    "semanticFingerprint": "b8f992cacf93ad6ab17db1a4e4129f61dd213c8b315d41e58785debf8f0d3e4c",
    "hardRequirements": 4,
    "hardPreserved": true,
@@ -91,7 +91,7 @@
    "verdict": "FAIL",
    "strategy": "leadocean_only",
    "planStatus": "ready",
-   "planHash": "a716353ed47e8c69dac9bbb3cee5847aaf7c26756a0efb5491280ddeeed28736",
+   "planHash": "c9f82299fe3ecffd4207bc149a8d4877fd562c809028373ff9f2839328f8d414",
    "semanticFingerprint": "c808a9dfa6d718e9bafaa3263daacacb32277ae28ed17fe5fee9e80ad1bbba35",
    "hardRequirements": 2,
    "hardPreserved": true,
@@ -253,7 +253,7 @@
    "verdict": "PASS",
    "strategy": "leadocean_plus_apify",
    "planStatus": "ready",
-   "planHash": "1b00d2dafc64bf5a029adef3c67f1373462ca415007ee12b0a20c7ec542195ff",
+   "planHash": "e9141baa4c97892aea387bf4c8fbb02ea058bda45432403c7cf6081b80fd9910",
    "semanticFingerprint": "19c8394937c0fb22e04264bc6a6087b509fd175c2c8f4e99bd11456dc98a1172",
    "hardRequirements": 2,
    "hardPreserved": true,
@@ -606,16 +606,17 @@
     "scenario": "A2",
     "request": "Find 5 US B2B SaaS companies with 20–500 employees.",
     "strategy": "leadocean_only",
-    "strategyRationale": "the request named this strategy and it passed every check structured people search matches roles, geography and size directly apify_only: apify.linkedin_job_search finds companies by a hiring signal; the request names none leadocean_plus_apify: feasible, scored 35.7 vs -2.5 apify_plus_leadocean: apify.linkedin_job_search finds companies by a hiring signal; the request names none apollo_plus_apify: apollo.people_search is disabled pending validation: People API Search returned 403 on this plan (2026-10-30); disabled until access is validated apify_leadocean_concurrent: apify.linkedin_job_search finds companies by a hiring signal; the request names none",
+    "strategyRationale": "the request named this strategy and it passed every check structured people search matches roles, geography and size directly apify_only: apify.linkedin_job_search finds companies by a hiring signal; the request names none leadocean_plus_apify: leadocean_plus_apify buys contacts before their companies are qualified; Agentory does not choose that automatically (choose it yourself to accept that, or use a company-first search) apify_plus_leadocean: apify.linkedin_job_search finds companies by a hiring signal; the request names none apollo_plus_apify: apollo.people_search is disabled pending validation: People API Search returned 403 on this plan (2026-10-30); disabled until access is validated apify_leadocean_concurrent: apify.linkedin_job_search finds companies by a hiring signal; the request names none",
     "planStatus": "ready",
     "planBlockedReason": null,
     "planLimitations": [
      "unverifiable_requirement: headquarters in United States: no step of leadocean_only can prove it; leads stay needs_verification on it",
      "unverifiable_requirement: size 20–500 employees: no step of leadocean_only can prove it; leads stay needs_verification on it",
      "unverifiable_requirement: industry \"b2b saas, saas\": a taxonomy label proves no industry; it narrows discovery only and leads stay needs_verification on it",
-     "unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification"
+     "unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification",
+     "unverified_claim: contacts are bought before their companies are checked: some will belong to companies that do not fit"
     ],
-    "planHash": "4cf1db6544c0004fda30a3da9006729906a9fb35a8c53fdf6e4b056b2dc2bbbf",
+    "planHash": "884693a6e5f2e6c7355c9b101fbd35edbd86e0cc60a59f2cf4f1dd350da22255",
     "semanticFingerprint": "b8f992cacf93ad6ab17db1a4e4129f61dd213c8b315d41e58785debf8f0d3e4c",
     "hardRequirements": [
      "industry:b2b saas",
@@ -748,7 +749,7 @@
     "scenario": "A3",
     "request": "Find 5 US manufacturers hiring sales representatives.",
     "strategy": "apify_only",
-    "strategyRationale": "the request named this strategy and it passed every check discovers BY the requested hiring signal (dated), so every candidate already carries it Apify company record proves identity, HQ and size for the shared engine leadocean_only: feasible, scored -27.5 vs 51.02 leadocean_plus_apify: feasible, scored -2.3 vs 51.02 apify_plus_leadocean: feasible, scored 50.62 vs 51.02 apollo_plus_apify: apollo.people_search is disabled pending validation: People API Search returned 403 on this plan (2026-10-30); disabled until access is validated apify_leadocean_concurrent: feasible, scored 50.98 vs 51.02",
+    "strategyRationale": "the request named this strategy and it passed every check discovers BY the requested hiring signal (dated), so every candidate already carries it Apify company record proves identity, HQ and size for the shared engine leadocean_only: leadocean_only buys contacts before their companies are qualified; Agentory does not choose that automatically (choose it yourself to accept that, or use a company-first search) leadocean_plus_apify: leadocean_plus_apify buys contacts before their companies are qualified; Agentory does not choose that automatically (choose it yourself to accept that, or use a company-first search) apify_plus_leadocean: feasible, scored 50.62 vs 51.02 apollo_plus_apify: apollo.people_search is disabled pending validation: People API Search returned 403 on this plan (2026-10-30); disabled until access is validated apify_leadocean_concurrent: feasible, scored 50.98 vs 51.02",
     "planStatus": "ready",
     "planBlockedReason": null,
     "planLimitations": [
@@ -950,15 +951,16 @@
     "scenario": "A4",
     "request": "Find 5 US insurance agencies with 10–100 employees.",
     "strategy": "leadocean_only",
-    "strategyRationale": "the request named this strategy and it passed every check structured people search matches roles, geography and size directly apify_only: apify.linkedin_job_search finds companies by a hiring signal; the request names none leadocean_plus_apify: feasible, scored 38.7 vs 0.5 apify_plus_leadocean: apify.linkedin_job_search finds companies by a hiring signal; the request names none apollo_plus_apify: apollo.people_search is disabled pending validation: People API Search returned 403 on this plan (2026-10-30); disabled until access is validated apify_leadocean_concurrent: apify.linkedin_job_search finds companies by a hiring signal; the request names none",
+    "strategyRationale": "the request named this strategy and it passed every check structured people search matches roles, geography and size directly apify_only: apify.linkedin_job_search finds companies by a hiring signal; the request names none leadocean_plus_apify: leadocean_plus_apify buys contacts before their companies are qualified; Agentory does not choose that automatically (choose it yourself to accept that, or use a company-first search) apify_plus_leadocean: apify.linkedin_job_search finds companies by a hiring signal; the request names none apollo_plus_apify: apollo.people_search is disabled pending validation: People API Search returned 403 on this plan (2026-10-30); disabled until access is validated apify_leadocean_concurrent: apify.linkedin_job_search finds companies by a hiring signal; the request names none",
     "planStatus": "ready",
     "planBlockedReason": null,
     "planLimitations": [
      "unverifiable_requirement: headquarters in United States: no step of leadocean_only can prove it; leads stay needs_verification on it",
      "unverifiable_requirement: size 10–100 employees: no step of leadocean_only can prove it; leads stay needs_verification on it",
-     "unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification"
+     "unverified_claim: LeadOcean HQ, size and funding are claims; with no Apify company record every lead stays needs_verification",
+     "unverified_claim: contacts are bought before their companies are checked: some will belong to companies that do not fit"
     ],
-    "planHash": "a716353ed47e8c69dac9bbb3cee5847aaf7c26756a0efb5491280ddeeed28736",
+    "planHash": "c9f82299fe3ecffd4207bc149a8d4877fd562c809028373ff9f2839328f8d414",
     "semanticFingerprint": "c808a9dfa6d718e9bafaa3263daacacb32277ae28ed17fe5fee9e80ad1bbba35",
     "hardRequirements": [
      "geography:United States",
@@ -1073,7 +1075,7 @@
    "title": "LeadOcean discovery → Apify hiring verification",
    "group": "B",
    "verdict": "UNSUPPORTED",
-   "detail": "the planner refuses it: the requested strategy leadocean_plus_apify cannot run: no lead could become qualified: \"Industry: software\" (no approved tool in this plan can establish industry); \"Hiring: account executives\" (no approved tool in this plan can establish a dated job posting) — run it as review-only, change the requirement, or cancel",
+   "detail": "the planner refuses it: the requested strategy leadocean_plus_apify cannot run: no lead could become qualified: \"Industry: software\" (no approved tool in this plan can establish business model (who the company sells to)); \"Hiring: account executives\" (no approved tool in this plan can establish a dated job posting) — run it as review-only, change the requirement, or cancel",
    "spec": {
     "hard": [
      "US headquarters",
@@ -1095,7 +1097,7 @@
     "strategy": null,
     "strategyRationale": "",
     "planStatus": "blocked",
-    "planBlockedReason": "the requested strategy leadocean_plus_apify cannot run: no lead could become qualified: \"Industry: software\" (no approved tool in this plan can establish industry); \"Hiring: account executives\" (no approved tool in this plan can establish a dated job posting) — run it as review-only, change the requirement, or cancel",
+    "planBlockedReason": "the requested strategy leadocean_plus_apify cannot run: no lead could become qualified: \"Industry: software\" (no approved tool in this plan can establish business model (who the company sells to)); \"Hiring: account executives\" (no approved tool in this plan can establish a dated job posting) — run it as review-only, change the requirement, or cancel",
     "planLimitations": [],
     "planHash": null,
     "semanticFingerprint": "b38e032fee64e75d8657d74cb242979310fa2a02764338adfbc1b5e2e3d6e970",
@@ -1314,7 +1316,7 @@
    "title": "Combined: Apify → LeadOcean (decision-makers at hiring companies)",
    "group": "X",
    "verdict": "PASS",
-   "detail": "qualified northwind.example, quartzlabs.example; LeadOcean records 3; apify $0.02305",
+   "detail": "qualified northwind.example, quartzlabs.example; LeadOcean records 2; apify $0.02305",
    "spec": {
     "hard": [
      "US HQ",
@@ -1375,14 +1377,13 @@
       ],
       "domains": [
        "northwind.example",
-       "quartzlabs.example",
-       "harbor.example"
+       "quartzlabs.example"
       ]
      }
     ],
     "itemsPurchased": {
      "apify": 13,
-     "leadoceanRecords": 3
+     "leadoceanRecords": 2
     },
     "candidates": 4,
     "uniqueCompanies": 4,
@@ -1427,12 +1428,10 @@
       "domain": "harbor.example",
       "verdict": "review",
       "sources": [
-       "apify",
-       "leadocean"
+       "apify"
       ],
       "evidence": [
        "apify_discoveryx2",
-       "leadocean_discoveryx4",
        "apify_linkedin_job_searchx4"
       ],
       "gaps": [
@@ -1463,7 +1462,7 @@
      "apify": 0.02305,
      "apifyBasis": "estimated_upper_bound"
     },
-    "leadoceanRecords": 3,
+    "leadoceanRecords": 2,
     "costPerQualifiedUsd": 0.011525,
     "errors": [],
     "retries": 0,
@@ -1502,8 +1501,10 @@
     "strategyRationale": "the request named this strategy and it passed every check structured people search matches roles, geography and size directly Apify company record proves identity, HQ and size for the shared engine leadocean_only: no lead could become qualified: \"Headquarters: United States\" (no approved tool in this plan can establish headquarters location); \"Company size: 20–200 employees\" (no approved tool in this plan can establish company size) — run it as review-only, change the requirement, or cancel apify_only: apify.people_search is not approved: harvestapi/linkedin-profile-search ($0.004/profile, $0.10 minimum per run): no industry or size filter and no per-company cap; ~2x company-employees for the same recall. Not on the pipeline allowlist (PIPELINE_ACTORS) apify_plus_leadocean: apify.linkedin_job_search finds companies by a hiring signal; the request names none apollo_plus_apify: apollo.people_search is disabled pending validation: People API Search returned 403 on this plan (2026-10-30); disabled until access is validated apify_leadocean_concurrent: apify.linkedin_job_search finds companies by a hiring signal; the request names none",
     "planStatus": "ready",
     "planBlockedReason": null,
-    "planLimitations": [],
-    "planHash": "1b00d2dafc64bf5a029adef3c67f1373462ca415007ee12b0a20c7ec542195ff",
+    "planLimitations": [
+     "unverified_claim: contacts are bought before their companies are checked: some will belong to companies that do not fit"
+    ],
+    "planHash": "e9141baa4c97892aea387bf4c8fbb02ea058bda45432403c7cf6081b80fd9910",
     "semanticFingerprint": "19c8394937c0fb22e04264bc6a6087b509fd175c2c8f4e99bd11456dc98a1172",
     "hardRequirements": [
      "geography:United States",

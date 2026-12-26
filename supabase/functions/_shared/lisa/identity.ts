@@ -45,6 +45,23 @@ export function domainLabel(domain: string | null | undefined): string {
 }
 
 /**
+ * The company's own website, when the page it was reported on IS that website (bayer.com for "Bayer",
+ * investors.lockheedmartin.com for "Lockheed Martin", jnj.com for "Johnson & Johnson"); else null.
+ * Stricter than source typing on purpose: ATLAS uses a stored website to identify the company, so the
+ * host must spell the WHOLE name (a first word alone — "future.com" for "Future Form" — is not enough;
+ * initials only for an "&" name).
+ */
+export function ownSiteDomain(name: string | null | undefined, sourceDomain: string | null | undefined): string | null {
+  const host = String(sourceDomain ?? "").toLowerCase().replace(/^www\./, "");
+  const label = domainLabel(host);
+  const n = String(name ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/,?\s+(?:Inc|Ltd|LLC|Corp|Corporation|Co|Company|GmbH|plc)\.?$/i, "").trim();
+  if (label.length < 3 || !n || !host.includes(".")) return null;
+  const initials = /\s(?:&|and)\s/i.test(n) ? words(n).map((x) => (/^(?:&|and)$/i.test(x) ? "n" : compact(x)[0] ?? "")).join("") : "";
+  if (compact(n) !== label && initials !== label) return null;
+  return host.slice(host.lastIndexOf(`${label}.`));
+}
+
+/**
  * Assess a headline-derived name against the hit it came from. `text` is the hit's own title and
  * snippet; `sourceDomain` the page's host.
  */
@@ -65,7 +82,9 @@ export function assessCandidateName(name: string | null, ctx: { text: string; so
   if (w.length === 1) {
     const re = new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g");
     const hits = (ctx.text.match(re) ?? []).length;
-    if (hits < 2) return { status: "unresolved", role_hint: "generic", reason: `single word "${n}" appears once and no source domain supports it` };
+    // A legal form is the text itself calling the word an organisation ("Westerman Inc. to create 135 jobs").
+    const legal = new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},?\\s+(?:Inc|LLC|Corp|Corporation|Ltd|GmbH)\\b`).test(ctx.text);
+    if (hits < 2 && !legal) return { status: "unresolved", role_hint: "generic", reason: `single word "${n}" appears once and no source domain supports it` };
   }
   return { status: "candidate", role_hint: "company", reason: null };
 }

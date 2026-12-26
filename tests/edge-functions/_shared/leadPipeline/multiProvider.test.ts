@@ -105,6 +105,8 @@ const ACCESS: StrategyContext["providers"] = {
   apollo: { enabled: true, connected: true, authorized: true },
 };
 const CTX: StrategyContext = { providers: ACCESS, budget: { maxLeadoceanRecords: 50, maxApifyUsd: 0.5 } };
+/** Contacts-first is only ever the user's own choice (quality audit 2026-12-26): Auto is company-first. */
+const CONTACTS_FIRST_CTX: StrategyContext = { ...CTX, user: { strategy: "leadocean_plus_apify" } };
 const CONNECTIONS = [conn("leadocean"), conn("apify")];
 
 // ── Provider fixtures ───────────────────────────────────────────────────────
@@ -267,8 +269,8 @@ Deno.test("strategy: combined — Apify finds hiring companies, LeadOcean finds 
 
 Deno.test("strategy: combined — LeadOcean discovers founders, Apify company records decide HQ and size", async () => {
   const spec = Q.foundersIcpA(4);
-  const plan = planStrategy(spec, CTX);
-  assertEquals([plan.status, plan.strategy], ["ready", "leadocean_plus_apify"]);
+  const plan = planStrategy(spec, CONTACTS_FIRST_CTX);
+  assertEquals([plan.status, plan.strategy, plan.selectedBy], ["ready", "leadocean_plus_apify", "user"]);
   const ap = apifyMock();
   const invoke: ActorInvoker = (actor, input, opts) => actor === "apify_linkedin_company_details"
     ? (ap.calls.push({ actor, input, key: opts.idempotencyKey }), Promise.resolve({ items: (input.companies as string[]).map((u) => ({ ...RECORDS, ...LO_RECORDS })[/company\/([^/]+)/.exec(u)![1]]).filter(Boolean), runId: "run-c", chargedUsd: 0.01 }))
@@ -290,7 +292,7 @@ Deno.test("strategy: Query A as worded — the plan states that SaaS and a 10–
   assertEquals(strict.status, "blocked");
   assert(strict.questions.some((q) => q.includes("Industry: saas")), JSON.stringify(strict.questions));
   // The user's explicit review-only decision (hash-bound) buys candidates that stay pending on it.
-  const plan = planStrategy(spec, { ...CTX, user: { allowReviewOnly: true } });
+  const plan = planStrategy(spec, { ...CTX, user: { allowReviewOnly: true, strategy: "leadocean_plus_apify" } });
   assertEquals(plan.strategy, "leadocean_plus_apify");
   assert(plan.limitations.some((l) => l.detail.startsWith('industry "saas"')), JSON.stringify(plan.limitations));
   const invoke: ActorInvoker = (_a, input) => Promise.resolve({ items: (input.companies as string[]).map((u) => ({ ...RECORDS, ...LO_RECORDS })[/company\/([^/]+)/.exec(u)![1]]).filter(Boolean), runId: "run-c", chargedUsd: 0.01 });
@@ -319,14 +321,18 @@ Deno.test("strategy: GPT picks Apify job-search discovery for a hiring query, an
   assertStringIncludes(junk.modelAdvice!.reason, "unrecognised strategy");
 });
 
-Deno.test("strategy: GPT picks LeadOcean + Apify for a structured founder query; Apify-only is refused for people", async () => {
+Deno.test("strategy: GPT may not pick a contacts-first order; the user may, and Apify-only is refused for people", async () => {
   const spec = Q.founders();
   // REQUIRED "SaaS" is not checkable (see Query A): this test is about strategy choice, under review-only.
   const RCTX = { ...CTX, user: { allowReviewOnly: true } };
   const base = planStrategy(spec, RCTX);
-  assertEquals(base.strategy, "leadocean_plus_apify");
-  const plan = planStrategy(spec, RCTX, await adviseStrategy(spec, base.candidates, recorded("leadocean_plus_apify")));
-  assertEquals([plan.strategy, plan.selectedBy], ["leadocean_plus_apify", "model"]);
+  assertEquals([base.status, base.strategy], ["blocked", null], "no company-first search here: Auto does not fall back to buying contacts");
+  assert(base.questions.some((q) => q.includes("Choose it yourself")), JSON.stringify(base.questions));
+  const advised = planStrategy(spec, RCTX, await adviseStrategy(spec, base.candidates, recorded("leadocean_plus_apify")));
+  assertEquals([advised.strategy, advised.modelAdvice?.accepted ?? false], [null, false]);
+  const plan = planStrategy(spec, { ...CTX, user: { allowReviewOnly: true, strategy: "leadocean_plus_apify" } });
+  assertEquals([plan.strategy, plan.selectedBy], ["leadocean_plus_apify", "user"]);
+  assert(plan.limitations.some((l) => l.detail.includes("before their companies are checked")), "the plan says what the choice risks");
   const apifyOnly = plan.candidates.find((c) => c.strategy === "apify_only")!;
   assertFalse(apifyOnly.feasible);
   assert(apifyOnly.refusals.some((x) => x.includes("apify.people_search is not approved")), JSON.stringify(apifyOnly.refusals));
@@ -337,8 +343,8 @@ Deno.test("strategy: GPT picks LeadOcean + Apify for a structured founder query;
 
 // ── 6 user requirements override the default preference ────────────────────
 
-Deno.test("strategy: a stated hiring requirement moves a founder query from LeadOcean-first to Apify-first", () => {
-  assertEquals(planStrategy(Q.founders(5), { ...CTX, user: { allowReviewOnly: true } }).strategy, "leadocean_plus_apify", "REQUIRED SaaS is unchecked: review-only");
+Deno.test("strategy: a stated hiring requirement opens a company-first route for a founder query", () => {
+  assertEquals(planStrategy(Q.founders(5), { ...CTX, user: { allowReviewOnly: true } }).strategy, null, "nothing to search companies by: Auto asks instead of buying contacts");
   assertEquals(planStrategy(Q.foundersAtHiring(5), CTX).strategy, "apify_plus_leadocean", "the hiring signal is what defines the request");
   // The user excludes a provider: honoured when feasible…
   assertEquals(planStrategy(Q.hiringAE(), { ...CTX, user: { excludeProviders: ["leadocean"] } }).strategy, "apify_only");
@@ -364,7 +370,7 @@ Deno.test("strategy: 'recently hired salespeople' — no title survives compilat
 
 Deno.test("strategy: unsupported capabilities are explicit limitations or refusals, never silent", () => {
   // D: post-driven discovery has no approved actor. Agencies can still be found; posts only rank.
-  const d = planStrategy(Q.agenciesPosting(), CTX);
+  const d = planStrategy(Q.agenciesPosting(), CONTACTS_FIRST_CTX);
   assertEquals(DISCOVERY_CAPABILITIES["apify.linkedin_post_search"].status, "not_approved");
   assert(d.limitations.some((l) => l.code === "capability_not_approved" && l.detail.includes("linkedin-post-search")), JSON.stringify(d.limitations));
   assertEquals(d.candidates.find((c) => c.strategy === "apify_only")!.feasible, false);
@@ -375,7 +381,7 @@ Deno.test("strategy: unsupported capabilities are explicit limitations or refusa
   assert(e.questions.some((q) => q.includes("review-only")), "a blocked plan asks what to do about the unchecked requirement");
   assert(e.candidates.find((c) => c.strategy === "leadocean_plus_apify")!.limitations.some((l) => l.detail.includes("Contract 3")));
   // …unless the user asks for candidates for manual review: then LeadOcean + Apify, with the limitation on the plan.
-  const review = planStrategy(Q.fundedFounders(), { ...CTX, user: { allowReviewOnly: true } });
+  const review = planStrategy(Q.fundedFounders(), { ...CTX, user: { allowReviewOnly: true, strategy: "leadocean_plus_apify" } });
   assertEquals([review.status, review.strategy], ["ready", "leadocean_plus_apify"]);
   assert(review.limitations.some((l) => l.code === "unverifiable_requirement" && l.detail.startsWith("funding")));
   // No provider connected: blocked, nothing to run.
@@ -727,9 +733,10 @@ Deno.test("consolidation: Apify-led chains discover by the defining signal — o
   assertEquals(chainFor("apify_only", Q.foundersAtHiring()), ["apify.linkedin_job_search", "apify.linkedin_company_record", "apify.company_employees"]);
   assertEquals(chainFor("apify_only", Q.founders(5))[0], "apify.people_search");
   assertEquals(Q.agenciesPosting().signals[0].topics, ["AI automation"], "post topics are the user's own words");
-  // Not approved → the post-driven query is served by LeadOcean + Apify, and says why.
+  // Not approved → Auto has no company-first route and says why; LeadOcean + Apify stays the user's choice.
   const d = planStrategy(Q.agenciesPosting(), CTX);
-  assertEquals(d.strategy, "leadocean_plus_apify");
+  assertEquals(d.strategy, null);
+  assertEquals(planStrategy(Q.agenciesPosting(), CONTACTS_FIRST_CTX).strategy, "leadocean_plus_apify");
   assertStringIncludes(d.candidates.find((c) => c.strategy === "apify_only")!.refusals[0], "apify.linkedin_post_search is not approved");
 });
 
@@ -828,7 +835,7 @@ Deno.test("consolidation: a stale or unreadable cache entry is bought again, nev
 
 Deno.test("consolidation: the LeadOcean-led strategy shares the same evidence cache", async () => {
   const spec = Q.foundersIcpA(4);
-  const plan = planStrategy(spec, CTX);
+  const plan = planStrategy(spec, CONTACTS_FIRST_CTX);
   const cache = memoryEvidenceCache();
   const invoke = (calls: { actor: string; slugs?: string[] }[]): ActorInvoker => (actor, input) => { calls.push({ actor, slugs: (input.companies as string[]).map((u) => /company\/([^/]+)/.exec(u)![1]) }); return Promise.resolve({ items: (input.companies as string[]).map((u) => ({ ...RECORDS, ...LO_RECORDS })[/company\/([^/]+)/.exec(u)![1]]).filter(Boolean), runId: "r", chargedUsd: 0.01 }); };
   const c1: { actor: string; slugs?: string[] }[] = [];
