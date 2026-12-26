@@ -81,6 +81,10 @@
 .ex-actions { flex-wrap: wrap; } .ex-actions__error { flex-basis: 100%; font-size: 13.5px; color: var(--sd-neg); }
 .ex-plan { flex: 1; min-height: 0; background: transparent; }
 
+.ex-sheet .ex-back { margin: 12px 24px 0; } .ex-sheet .sd-head:has(+ .ex-pad) { padding-bottom: 0; margin-bottom: 8px; } .ex-sheet .sd-head + .ex-pad { padding-top: 0; }
+.ex-plans { border-top: 1px solid var(--ag-hairline); margin-top: 16px !important; } .ex-plans li + li { border-top: 1px solid var(--ag-hairline); }
+.ex-plans button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 56px; padding: 9px 0; text-align: left; } .ex-plans button > span { display: grid; gap: 2px; min-width: 0; } .ex-plans b { font-size: 14px; font-weight: 450; line-height: 1.45; color: var(--ag-fg); overflow-wrap: anywhere; } .ex-plans button span span { font-size: 13px; color: var(--ag-fg-3); } .ex-plans svg { flex: none; width: 15px; height: 15px; color: var(--ag-fg-3); } .ex-plans button:hover svg { color: var(--ag-fg); }
+
 @media (max-width: 1080px) { .bi-head { gap: 20px; } .bi-tabs { gap: 18px; } .bi-row__spend { display: none; } .bi-row[data-full] { grid-template-columns: 20px minmax(0, 1fr) 124px 56px 66px; } }
 @media (max-width: 860px) { .bi-cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {

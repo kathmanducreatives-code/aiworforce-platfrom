@@ -19,7 +19,7 @@ import type { EvidenceRef, ExecutiveBrief } from '../../../supabase/functions/_s
 
 export type PriorityCategory = 'decision' | 'attention' | 'recommended';
 export type PriorityAgent = 'orion' | 'atlas' | 'lisa' | 'lyra';
-export type PriorityKind = 'approval' | 'monitoring' | 'workflow' | 'setup' | 'orion' | 'workspace' | 'memory';
+export type PriorityKind = 'approval' | 'monitoring' | 'plans' | 'workflow' | 'setup' | 'orion' | 'workspace' | 'memory';
 
 export interface PriorityRecord { id: string; label: string; detail: string | null; at: string | null; route: string | null; href: string | null }
 
@@ -224,12 +224,20 @@ function fromWorkspace(input: PrioritiesInput): PriorityItem[] {
 
 /** Plans Lisa drafted: running one needs approval, but no work is waiting for it. Newest first. */
 function draftedMonitoring(input: PrioritiesInput): PriorityItem[] {
-  return input.monitoring.filter((m) => m.status === 'draft').map((m): PriorityItem => ({
+  const each = input.monitoring.filter((m) => m.status === 'draft').map((m): PriorityItem => ({
     ...base, key: `monitoring:${m.id}`, category: 'recommended', kind: 'monitoring', refId: m.id, records: [], agent: 'lisa',
     title: `Review monitoring plan: ${m.title}`, context: 'Drafted by Lisa. Nothing is searched unless you approve it.',
     status: { label: 'Not started', tone: 'neutral' }, at: m.created_at, atLabel: 'Drafted', spend: input.monitoringSpend(m.id),
     why: null, action: { label: 'Review plan', route: '/signals?view=monitoring', prompt: null },
   })).sort((a, b) => ms(b.at) - ms(a.at));
+  if (each.length < 2) return each;
+  // Several unstarted plans are one thing to look at. All of them, never a guess at which titles are alike;
+  // each is listed with its own date and limit, and decided on its own.
+  return [{
+    ...each[0], key: 'monitoring:drafts', kind: 'plans', refId: null, spend: null, atLabel: 'Newest draft',
+    title: `Review ${each.length} unstarted monitoring plans`,
+    records: each.map((i) => ({ id: i.refId as string, label: i.title.replace(/^Review monitoring plan: /, ''), detail: i.spend, at: i.at, route: null, href: null })),
+  }];
 }
 
 export function buildPriorities(input: PrioritiesInput): Priorities {

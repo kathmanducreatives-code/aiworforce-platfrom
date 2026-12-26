@@ -4,7 +4,7 @@ import { SCENE as CHAT } from '../chat-design/scenes';
 import { SCENE as SIG } from '../signals-design/scenes';
 type R = Record<string, unknown>;
 const WS = '00000000-0000-4000-8000-0000000000a5';
-import { askBrief, briefRows, decideResult, extraActivity, extraApprovals, extraPlans, extraTasks } from './briefFixtures';
+import { askBrief, briefRows, decideResult, extraActivity, extraApprovals, extraDrafts, extraPlans, extraTasks } from './briefFixtures';
 export const USER = { id: '00000000-0000-4000-8000-0000000000aa', email: 'preview@agentory.example', user_metadata: { full_name: 'Alex Preview' }, created_at: '2026-10-01T09:00:00Z' };
 const ago = (h: number) => new Date(Date.now() - h * 3.6e6).toISOString();
 const chk = (dimension: string, result: string, reason: string) => ({ criterion_id: `brain:${dimension}`, dimension, result, reason, actor: 'apify_linkedin_company_details', evidence: [] });
@@ -77,7 +77,7 @@ export const ROWS: Record<string, unknown[]> = {
   content_item: [draft(1, 'Expansion without the downtime', POST, 'draft'), draft(2, 'Three signs a second site is running ahead of its schedule', POST, 'approved'), draft(3, 'Reply to Fieldgate’s uptime report', 'Good data. We see the same gap in the first 90 days after a site opens.', 'draft', 'linkedin_comment')],
   conversations: ['Focus for this week', 'Kestrel Fabrication: does it fit?', 'Monitoring plan for new facilities'].map((title, i) => ({ id: i ? `conv-${i}` : 'design-preview-conversation', user_id: USER.id, agent_slug: ['pilot', 'atlas', 'lisa'][i], channel: null, title, status: 'active', created_at: ago(40 * i + 3), updated_at: ago(30 * i + 1) })),
   messages: CHAT.messages,
-  monitoring_plans: SIG.plans as never, lisa_scan_runs: SIG.runs as never,
+  monitoring_plans: extraDrafts(SIG.plans) as never, lisa_scan_runs: SIG.runs as never,
   scheduled_emails: Array.from({ length: 12 }, (_, i) => ({ id: `se-${i}`, sequence_name: i < 8 ? 'Plant expansion intro' : 'Q4 follow-up', folder_name: 'Manufacturing', candidate_name: C[i % 4][6] ?? 'Unknown contact', candidate_email: `contact${i}@company.example`, step_number: (i % 4) + 1, subject: ['Scheduling across two sites', 'A note on ramp-up', 'Worth a short call?', 'Closing the loop'][i % 4], status: i % 3 ? 'pending' : 'sent', send_time_utc: ago(48 - i * 12), sequence_created_at: ago(i < 8 ? 100 : 300), created_at: ago(100) })),
   email_tracking: [{ scheduled_email_id: 'se-0', event_type: 'open' }, { scheduled_email_id: 'se-3', event_type: 'open' }, { scheduled_email_id: 'se-3', event_type: 'click' }],
   clients: [{ id: 'cl-1', name: 'Fairlane Castings', company_name: 'Fairlane Castings', created_at: ago(900) }],

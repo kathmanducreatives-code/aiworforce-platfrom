@@ -87,3 +87,13 @@ Deno.test('the page decides only through the existing protected paths, and only 
   assertEquals(orion.match(/requestExecutiveBrief\(/g)?.length, 1);
   assertFalse(/useEffect\([^;]*generate/.test(orion), 'opening the Overview never asks for a brief');
 });
+
+Deno.test('several unstarted monitoring plans are one recommendation that still lists every plan', () => {
+  const plan = (id: string, h: number, status = 'draft') => ({ id, status, title: `Watch ${id}`, created_at: ago(h) });
+  const p = buildPriorities(input({ monitoring: [plan('a', 9), plan('b', 2), plan('c', 5), plan('live', 1, 'active')], monitoringSpend: (id) => (id === 'c' ? 'Up to 6 credits per scan' : null) }));
+  assertEquals(p.counts, { decision: 0, attention: 0, recommended: 1 });
+  const [g] = p.items;
+  assertEquals([g.kind, g.title, g.refId, g.spend], ['plans', 'Review 3 unstarted monitoring plans', null, null], 'no single limit is claimed for the group');
+  assertEquals(g.records.map((r) => [r.id, r.label, r.detail]), [['b', 'Watch b', null], ['c', 'Watch c', 'Up to 6 credits per scan'], ['a', 'Watch a', null]], 'newest first, none dropped, each with its own limit');
+  assertEquals(buildPriorities(input({ monitoring: [plan('a', 9)] })).items[0].kind, 'monitoring', 'one plan keeps its own row');
+});

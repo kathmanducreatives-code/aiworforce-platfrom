@@ -1,8 +1,9 @@
 // One priority in full, beside the Overview. Each section appears only when a record supports it. Decisions go
 // through the existing protected paths: approvals by useApprovalDecision (approve-and-continue), monitoring
 // plans by the Signals page's own plan panel (monitoring_plan_decide). Nothing here runs or buys anything.
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, ChevronDown, ChevronUp, Loader2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ChevronUp, Loader2, X } from 'lucide-react';
 import DossierPanel from '@/components/signals/dossier/DossierPanel';
 import ReportSection from '@/components/signals/dossier/ReportSection';
 import PlanDetailPanel from '@/components/signals/radar/PlanDetailPanel';
@@ -28,8 +29,12 @@ interface Props {
 
 export default function PriorityInspector(p: Props) {
   const { item, position, total, onMove, onClose } = p;
+  // The plan opened from the group; another priority, or closing, starts again at the list.
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => { setPicked(null); }, [item?.key]);
+  const planId = item?.kind === 'monitoring' ? item.refId : item?.kind === 'plans' ? picked : null;
   return (
-    <DossierPanel open={!!item} onClose={onClose} onReturnFocus={p.onReturnFocus} title={item?.title ?? 'Priority'} description="Why this needs you, the records behind it, and what happens next" testId="priority-inspector" narrow={item?.kind !== 'monitoring'}>
+    <DossierPanel open={!!item} onClose={onClose} onReturnFocus={p.onReturnFocus} title={item?.title ?? 'Priority'} description="Why this needs you, the records behind it, and what happens next" testId="priority-inspector" narrow={!planId}>
       {item && (
         <div className="sd ex-sheet">
           <div className="sd-bar">
@@ -41,20 +46,45 @@ export default function PriorityInspector(p: Props) {
             <span className="sd-bar__title" />
             <div className="sd-bar__end"><button type="button" className="rd-close" onClick={onClose} aria-label="Close priority"><X /></button></div>
           </div>
-          {item.kind === 'monitoring' ? <Monitoring key={item.key} {...p} item={item} /> : <Detail key={item.key} {...p} item={item} />}
+          {planId ? <Monitoring key={planId} {...p} planId={planId} onBack={item.kind === 'plans' ? () => setPicked(null) : undefined} />
+            : item.kind === 'plans' ? <Plans key={item.key} item={item} onPick={setPicked} onAll={() => { onClose(); p.onNavigate('/signals?view=monitoring'); }} /> : <Detail key={item.key} {...p} item={item} />}
         </div>
       )}
     </DossierPanel>
   );
 }
 
+/** Every unstarted plan, newest first. Opening one only shows it; each is approved or rejected on its own. */
+function Plans({ item, onPick, onAll }: { item: PriorityItem; onPick: (id: string) => void; onAll: () => void }) {
+  return (
+    <>
+      <div className="sd-body">
+        <header className="sd-head">
+          <p className="ex-by"><AgentMark agent="lisa" /><span>Lisa</span><span className="ex-by__meta">{CATEGORY_LABEL[item.category]}</span></p>
+          <h2 className="sd-title">{item.title}</h2>
+        </header>
+        <p className="sd-quiet ex-pad">{item.context} Open a plan to see what it covers, then approve or reject it.</p>
+        <ul className="ex-plans">
+          {item.records.map((r) => (
+            <li key={r.id}><button type="button" onClick={() => onPick(r.id)}><span><b>{r.label}</b><span>{[fullTime(r.at) && `Drafted ${fullTime(r.at)}`, r.detail].filter(Boolean).join(' · ')}</span></span><ChevronRight aria-hidden /></button></li>
+          ))}
+        </ul>
+      </div>
+      <footer className="sd-review ex-actions"><button type="button" className="ag-btn ag-btn-secondary" onClick={onAll}>Open in Signals<ArrowRight aria-hidden /></button></footer>
+    </>
+  );
+}
+
 /** The Signals page's plan panel as it is: stored cost, limits, exclusions, and its own controls. */
-function Monitoring({ item, monitoring, workspaceId, onClose, onNavigate }: Props & { item: PriorityItem }) {
+function Monitoring({ planId, onBack, monitoring, workspaceId, onClose, onNavigate }: Props & { planId: string; onBack?: () => void }) {
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => { back.current?.focus(); }, []);
   const status = useProviderStatus(workspaceId);
   const ops = usePlanActions({ workspaceId, monitoring, agentName: 'Lisa', reloadRuns: noop });
-  const plan = monitoring.plans.find((x) => x.id === item.refId);
-  if (!plan) return <div className="sd-body"><p className="sd-quiet ex-pad">This plan is no longer waiting for a decision.</p></div>;
-  return <div className="rd-panel ex-plan"><PlanDetailPanel plan={plan} status={status} agentName="Lisa" busy={ops.busy} onDecide={(x, d) => void ops.act(x, d)} onRunOnce={() => { onClose(); onNavigate('/signals?view=monitoring'); }} /></div>;
+  const plan = monitoring.plans.find((x) => x.id === planId);
+  const all = onBack && <button ref={back} type="button" className="ex-link ex-back" onClick={onBack}><ArrowLeft aria-hidden />All unstarted plans</button>;
+  if (!plan) return <div className="sd-body">{all}<p className="sd-quiet ex-pad">This plan is no longer waiting for a decision.</p></div>;
+  return <div className="rd-panel ex-plan">{all}<PlanDetailPanel plan={plan} status={status} agentName="Lisa" busy={ops.busy} onDecide={(x, d) => void ops.act(x, d)} onRunOnce={() => { onClose(); onNavigate('/signals?view=monitoring'); }} /></div>;
 }
 
 function Detail({ item, approval, decision, onClose, onNavigate, onPrompt }: Props & { item: PriorityItem }) {
