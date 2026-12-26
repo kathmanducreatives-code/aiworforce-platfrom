@@ -55,7 +55,15 @@ export interface CollectContext {
   facility_types?: string[] | null;
   /** D1: the requested company size (employees). A small target changes how expansion is searched. */
   company_size?: { min: number | null; max: number | null } | null;
+  /** Which turn of the industry rotation this run is (the weekly slot). Absent = 0, the drafted order. */
+  rotation?: number;
 }
+
+export const INDUSTRY_ROTATION_FLAG = "AGENTORY_LISA_INDUSTRY_ROTATION";
+/** Off unless explicitly on: plans are drafted, and searches run, on the first target industry as before. */
+export const industryRotationEnabled = (read: (k: string) => string | undefined) => /^(true|1|on)$/i.test(String(read(INDUSTRY_ROTATION_FLAG) ?? "").trim());
+/** The rotation turn of a moment: one per week, the shortest cadence a plan runs at by default. */
+export const rotationTurn = (now: Date) => Math.floor(now.getTime() / (7 * 86_400_000));
 
 /**
  * D1 · A SMALL TARGET IS SEARCHED DIFFERENTLY. The generic expansion queries ("manufacturer announces
@@ -186,13 +194,17 @@ export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{
   // The user's own search cap ("maximum 3 searches") narrows the plan; it never widens it.
   const cap = Math.min(MAX_QUERIES_PER_PLAN, subject.limits?.max_searches ?? Infinity);
   const windowFor = (c: Collector) => ctx.window_days && ctx.window_days > 0 ? ctx.window_days : c.window_days;
+  const turn = Math.max(0, Math.trunc(ctx.rotation ?? 0));
   // lisa-research-1: an approved research plan IS the search plan (drafted from the Company Brain and
   // stored with the plan). Same bounds: watched categories only, per-category cap, plan cap, de-duplicated.
   if (subject.research?.length) {
     const perCat = new Map<LisaCategory, number>();
     for (const r of subject.research) {
       const c = collectorFor(r.category);
-      const query = q(String(r.query ?? ""));
+      // INDUSTRY ROTATION: the plan was approved with one wording per target industry; this run uses its turn's.
+      // Always ONE search per entry, so the approved count and the estimate never change.
+      const turns = [r.query, ...(r.variants ?? [])];
+      const query = q(String(turns[turn % turns.length] ?? ""));
       if (!c || !subject.categories.includes(c.category) || !query || seen.has(query) || out.length >= cap) continue;
       if ((perCat.get(c.category) ?? 0) >= maxFor(c.category)) continue;
       perCat.set(c.category, (perCat.get(c.category) ?? 0) + 1);
@@ -201,10 +213,13 @@ export function planQueries(subject: WatchSubject, ctx: CollectContext): Array<{
     }
     return out;
   }
-  for (const cat of subject.categories) {
+  for (const [k, cat] of subject.categories.entries()) {
     const c = collectorFor(cat);
     if (!c) continue;
-    for (const query of c.queries(subject, ctx).slice(0, maxFor(c.category))) {
+    // Template searches (no stored plan): each trigger starts at a different industry, one step on per turn.
+    const n = ctx.industries.length, at = subject.rotate_industries && n > 1 ? (turn + k) % n : 0;
+    const view = at ? { ...ctx, industries: [...ctx.industries.slice(at), ...ctx.industries.slice(0, at)] } : ctx;
+    for (const query of c.queries(subject, view).slice(0, maxFor(c.category))) {
       if (!query || seen.has(query) || out.length >= cap) continue;
       seen.add(query);
       // A requested window replaces the category default (the provider applies its nearest covering

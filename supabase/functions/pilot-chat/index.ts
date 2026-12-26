@@ -166,6 +166,7 @@ import { inferFamilyKey, getJobFamily } from "../_shared/jobFamilyRegistry.ts";
 import { compileCompanyBrainContext } from "../_shared/companyBrainCompiler.ts";
 import { radarTargeting } from "../_shared/radarScanPlanner.ts";
 import { asMonitorRequest, buildMonitoringPlan, renderMonitoringPlan, storedSource } from "../_shared/monitoringPlan.ts";
+import { industryRotationEnabled } from "../_shared/lisa/collectors.ts";
 import { goalInputsFromProfile, goalResearchEnabled, gptResearchGenerate, refineResearchPlan, researchContextFromBrain } from "../_shared/lisa/researchPlan.ts";
 import { lisaSystemPrompt, parseLisaMode, type LisaPlanRow, type LisaSignalRow } from "../_shared/lisaConverse.ts";
 import { lisaPlanReadiness } from "../_shared/lisa/fixtureMode.ts";
@@ -3347,6 +3348,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           // Goal source (off unless AGENTORY_LISA_GOAL_RESEARCH): the Brain's goals narrow the drafted
           // queries inside its own scope. Read once here; the run executes the stored queries exactly.
           goals: goalResearchEnabled(readEnv) ? goalInputsFromProfile(brainProfile) : null,
+          // Off unless AGENTORY_LISA_INDUSTRY_ROTATION: one approved wording per target industry, used in turn.
+          rotate_industries: industryRotationEnabled(readEnv),
           now: new Date(),
         });
         if (!draft.ok) {

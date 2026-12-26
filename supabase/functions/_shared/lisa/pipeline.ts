@@ -17,7 +17,7 @@
 //   * A budget refusal stops collection before any query is sent.
 
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
-import { planQueries, type CollectContext } from "./collectors.ts";
+import { planQueries, rotationTurn, type CollectContext } from "./collectors.ts";
 import { companyFromHeadline, domainOf, extract } from "./extract.ts";
 import { ownSiteDomain } from "./identity.ts";
 import { evaluateRelevance } from "./relevance.ts";
@@ -147,6 +147,7 @@ export function collectContext(brain: SharedBrainContext | null, now: Date, subj
     industries,
     geographies,
     year: now.getUTCFullYear(),
+    rotation: rotationTurn(now),
     // Jobs whose hiring is a signal — NOT buyer personas (a CEO buyer is not an AE vacancy).
     // The user's requested roles first; otherwise the Brain's watched titles.
     jobTitles: subject?.roles?.length ? [...new Set(subject.roles.map((t) => t.trim()).filter(Boolean))]

@@ -58,7 +58,7 @@ import { gptLogger } from "../_shared/gptProvider.ts";
 import type { EventFactsV1 } from "../_shared/lisa/eventFacts.ts";
 import { apifyJobsSource, LISA_JOBS_KEY, LISA_SEARCH_KEY, providerReadiness } from "../_shared/lisa/providers.ts";
 import { estimateRun, PRICE_TABLE, priceFor as usdPriceFor, RunCostMeter, type RunCaps } from "../_shared/lisa/costModel.ts";
-import { planJobSearch, planQueries } from "../_shared/lisa/collectors.ts";
+import { planJobSearch, industryRotationEnabled, planQueries } from "../_shared/lisa/collectors.ts";
 import { collectContext, type PassInput } from "../_shared/lisa/pipeline.ts";
 import type { JobPostingSource, WatchSubject } from "../_shared/lisa/types.ts";
 import type { SharedBrainContext } from "../_shared/companyBrainContextLoader.ts";
@@ -400,6 +400,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     const rows = await monitoringRows(admin, r.workspace_id);
     const { watches, skipped } = effectiveWatchlist(brain, rows);
     const chosen = (r.subject_key ? watches.filter((w) => watchKey(w) === r.subject_key) : watches).slice(0, MAX_ON_DEMAND_WATCHES);
+    if (industryRotationEnabled((k) => deps.env(k))) for (const w of chosen) if (w.kind === "market") w.rotate_industries = true;
     if (!chosen.length) return json({ ok: false, error: "nothing_to_watch", skipped }, 409);
     const results: WatchRunResult[] = [];
     for (const w of chosen) {

@@ -72,6 +72,8 @@ Deno.test("pass · a headline that names nobody becomes an event only through it
   assertEquals(off.r.signals.length, 0);
   const on = await run(HIT, STORY, "expansion");
   assertEquals(on.r.signals.map((s) => s.company_name), ["Tarnwell Fabrication"]);
+  // Naming a company makes the EVENT usable; it says nothing about the company being a customer to sell to.
+  assert(on.r.signals.every((s) => s.assessment?.prospect_status !== "qualified"), "LISA never qualifies a prospect");
   assertEquals(on.r.counts.reading?.model_calls ?? 0, 0);
   assertEquals([on.pages, on.reserved], [1, 1], "one page, reserved in the ledger first");
   const capped = await run(HIT, STORY, "expansion", 0);

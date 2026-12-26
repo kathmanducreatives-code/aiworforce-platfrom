@@ -249,6 +249,8 @@ export function buildMonitoringPlan(input: {
    * when AGENTORY_LISA_GOAL_RESEARCH is on; absent = the plan is drafted exactly as before.
    */
   goals?: readonly GoalInput[] | null;
+  /** AGENTORY_LISA_INDUSTRY_ROTATION: word each search for every target industry and take turns. Absent = first industry only. */
+  rotate_industries?: boolean;
   /** The draft time (goal deadlines are read against it). */
   now?: Date;
 }): { ok: true; plan: MonitoringPlanDraft } | { ok: false; refusal: PlanRefusal } {
@@ -294,6 +296,7 @@ export function buildMonitoringPlan(input: {
     subject: subject.kind === "market" ? null : { name: subject.name, domain: subject.domain },
     industries: subject.scope?.industries, geographies: subject.scope?.geographies, company_size: subject.scope?.company_size ?? null,
     roles: subject.roles, facility_types: subject.scope?.facility_types ?? null, goal: goalFor(subject),
+    ...(input.rotate_industries ? { rotate_industries: true } : {}),
   }), searchCap) : null;
   const usageFor = (subject: WatchSubject) => {
     const searches = input.readiness.lisa ? Math.min(searchCap, planQueries(subject, {
@@ -380,7 +383,7 @@ export function buildMonitoringPlan(input: {
       categories: signal_categories as WatchSubject["categories"], cadence_minutes: 0, ...(roles.length ? { roles } : {}) };
     const research = researchFor(companySubject);
     if (research) scope.research = research;
-    const estimated_usage = usageFor(research ? { ...companySubject, research: research.queries } : companySubject);
+    const estimated_usage = usageFor(research ? { ...companySubject, research: research.queries.map(({ category, query }) => ({ category, query })) } : companySubject);
     return { ok: true, plan: {
       version: MONITORING_PLAN_VERSION, kind: "company", title: `Watch ${company.label}`,
       target: { label: company.label, identifier: company.identifier },
@@ -402,7 +405,7 @@ export function buildMonitoringPlan(input: {
       company_size: size.min != null || size.max != null ? { min: size.min ?? null, max: size.max ?? null } : null } };
   const research = researchFor(marketSubject);
   if (research) scope.research = research;
-  const estimated_usage = usageFor(research ? { ...marketSubject, research: research.queries } : marketSubject);
+  const estimated_usage = usageFor(research ? { ...marketSubject, research: research.queries.map(({ category, query }) => ({ category, query })) } : marketSubject);
   return { ok: true, plan: {
     version: MONITORING_PLAN_VERSION, kind: "icp", title: `Monitor ${label}`,
     target: { label, industries: tIndustries, locations: tLocations, company_size: size,
@@ -462,6 +465,7 @@ export function renderMonitoringPlan(p: MonitoringPlanDraft): string {
     ...(p.scope?.roles?.length ? [`- Roles: ${p.scope.roles.join(", ")}`] : []),
     ...(p.scope?.window_days ? [`- Time window: announcements from the last ${p.scope.window_days} days (older ones are shown separately)`] : []),
     ...(p.kind === "icp" ? [`- Target: ${p.target.label}${"industry_basis" in p.target && p.target.industry_basis === "company_brain" ? " (industries from your Company Brain: the request named none)" : ""}`] : [`- Company: ${p.target.label}`]),
+    ...(p.scope?.research?.rotation ? [`- Industry coverage: the searches take turns through ${p.scope.research.rotation.industries.join(", ")}${p.frequency === "once" ? "" : ", moving on each week"} — the number of searches stays the same`] : []),
     ...(p.constraints.request_exclusions?.length ? [`- Excluded by your request: ${p.constraints.request_exclusions.join("; ")}`] : []),
     ...(notWatched(p).length ? [`- Not watched: ${notWatched(p).map((x) => `${categoryLabel(x.category)} (${LEFT_OUT_REASON[x.reason]})`).join(", ")}`] : []),
     ...(p.scope?.facility_types?.length ? [`- Facilities: ${p.scope.facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}${p.scope.excluded_facility_types?.length ? `; not ${p.scope.excluded_facility_types.map((f) => FACILITY_LABEL[f] ?? f).join(", ")}` : ""}`] : []),

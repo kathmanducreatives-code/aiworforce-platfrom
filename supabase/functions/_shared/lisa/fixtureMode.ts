@@ -133,7 +133,7 @@ export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; n
   const rolesPart = roles.length ? { roles } : {};
   // lisa-research-1: the research plan drafted with this plan (absent on legacy plans → templates).
   const research = storedResearch(sc.research, categories);
-  const researchPart = research ? { research: research.queries.map((r) => ({ category: r.category, query: r.query })), ...(research.site_terms.length ? { site_terms: research.site_terms } : {}) } : {};
+  const researchPart = research ? { research: research.queries.map((r) => ({ category: r.category, query: r.query, ...(r.variants?.length ? { variants: r.variants.map((v) => v.query) } : {}) })), ...(research.site_terms.length ? { site_terms: research.site_terms } : {}) } : {};
   const not_collected = plan.signal_categories.filter((c) => !(LISA_CATEGORIES as readonly string[]).includes(c));
   if (!categories.length) return { ok: false, reason: `LISA does not collect ${plan.signal_categories.join(", ")} yet` };
   if (plan.kind === "company") {
