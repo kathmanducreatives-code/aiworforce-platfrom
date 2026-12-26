@@ -1,6 +1,6 @@
 # ORION + Company Brain acceptance, 2026-12-26
 
-**Not deployed.** Fixes and tests are on `claude/agentory-audit-roadmap-64uq8n`. Brain TEST still runs `d39f43d0`. No provider, model, LISA scan, migration, secret or flag change was made, and no feedback was written to Northwind.
+**Not deployed.** Fixes and tests are on `claude/agentory-audit-roadmap-64uq8n`, and in the release candidate at `2e604109` on `claude/pre-apify-rc` (`RELEASE_CANDIDATE.md` section 13). Brain TEST still runs `d39f43d0`. No provider, model, LISA scan, migration, secret or flag change was made, and no feedback was written to Northwind.
 
 ## Revisions tested
 
@@ -67,11 +67,11 @@ H6 and H7 of the release plan, and:
 | Database contracts (all 59 files) | 568 passed, 0 failed |
 | Frontend, this branch / on canonical | 958 / 984 passed, plus 16 Node; 0 failed |
 | Types / lint | 23 / 1,258, unchanged |
-| Function type check | Pass for the six functions below |
+| Function type check | Pass: `pilot-chat`, `company-brain-memory`, `daily-brief`, `lead-pipeline`, `lisa-monitor`, `run-agent` |
 | Production build on canonical | Pass |
 
 ## For Account 2 and Codex
 
 - Shared files touched: `evidence/retrieve.ts` (one more column), `evidence/answer.ts`, `orionAssessmentReadModel.ts` (one optional field), `companyBrainCompiler.ts` (two constants exported, no behaviour change). No remote branch had newer function changes when this was made.
-- Bundled by `pilot-chat`, `company-brain-memory`, `daily-brief`, `lead-pipeline`, `lisa-monitor` and `run-agent`. The behaviour that changes is in `pilot-chat` and `company-brain-memory`; the strategy record changes wherever it is stamped.
+- Eleven functions bundle a changed file, but only `pilot-chat` and `company-brain-memory` behave differently, so only those two need deploying. `RELEASE_CANDIDATE.md` section 13 lists the rest.
 - No migration, secret or flag is needed to deploy.
