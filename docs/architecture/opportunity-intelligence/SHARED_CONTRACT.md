@@ -1,6 +1,6 @@
-# Shared contract for Account 2 (proposed)
+# Shared contract for Account 2
 
-**Status: proposed, not implemented.** Context: [PROPOSAL.md](PROPOSAL.md).
+**Status: Account 1's side is implemented on the work branch, not deployed. Section 4 is still requested from Account 2.** Context: [PROPOSAL.md](PROPOSAL.md).
 
 ## 1. Meaning of existing fields
 
@@ -15,7 +15,7 @@ Account 2 keeps writing all of them. No rename and no migration. **`criterion_id
 
 ## 2. New type, owned by Account 1
 
-`OpportunityDimensions`, version `opportunity-dimensions-1`. The draft is in `scripts/dev/opportunity/dimensions.ts`.
+`OpportunityDimensions`, version `opportunity-dimensions-1`. It is in `supabase/functions/_shared/opportunityDimensions.ts`.
 
 ```ts
 company_fit:          { level: "strong" | "partial" | "unknown" | "weak" | "not_eligible"; why; met[]; not_met[]; unknown[] }
@@ -23,11 +23,11 @@ evidence_confidence:  { level: "verified" | "partly_verified" | "reported_only" 
 buying_intent:        { level: "confirmed" | "reported" | "not_current" | "unknown"; why }
 buyer_suitability:    { level: "matches_verified" | "matches_reported" | "other_role" | "unknown"; why }
 contact_readiness:    { level: "ready_for_review" | "needs_check" | "blocked" | "unknown"; why }
-decision:             { action: "prioritize_for_review" | "research" | "qualify_further" | "exclude"; why; next }
+decision:             { action: "prioritize_for_review" | "research" | "qualify_further" | "exclude"; why }
 order_key:            number[]   // internal: compare left to right, lower first; never display it
 ```
 
-It is computed when read and is not stored as a column. ORION's recommendation cards will carry it as an optional field, so a client that ignores it keeps working.
+It is computed when read and is not stored as a column. ORION's recommendation cards carry it in the optional field `dimensions`, so a client that ignores it keeps working. On the card each answer is `{ level, label, why }` and the decision is `{ action, label, why }`. `label` is ready to display, and `order_key`, `met`, `not_met` and `unknown` are left out. The next step stays in `next_step`.
 
 ## 3. Rules both accounts follow
 
@@ -48,9 +48,9 @@ It is computed when read and is not stored as a column. ORION's recommendation c
 | `commercial/discoveryBridge.ts` | A contradicted signal should not become an unverified trigger | D2's callers other than ORION |
 | `leadPipeline/ranking.ts`, `projection.ts` | No behaviour change. A comment stating the meaning in section 1 | Clarity |
 
-## 5. Ownership while this is built
+## 5. Ownership
 
-- **Account 1:** ORION files, `evidence/retrieve.ts`, `executiveBriefContext.ts`, `collab/atlasMissionLink.ts`, `memoryReader.ts` and the new module.
+- **Account 1:** ORION files, `evidence/retrieve.ts`, `executiveBriefContext.ts`, `collab/atlasMissionLink.ts`, `agent-collaboration/handler.ts`, `memoryReader.ts`, `orionWorkspaceFacts.ts` and the new module.
 - **Account 2:** `leadPipeline/*`, `commercial/*`, frontend, deployment to Brain TEST.
 - Account 1 will not edit Account 2's files. ORION handles faults 2 and 5 in its own read model, so neither account waits for the other.
 

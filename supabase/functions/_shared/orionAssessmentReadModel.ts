@@ -22,10 +22,11 @@
 
 import type { EvidenceItem } from "./evidence/model.ts";
 import { assessCompany, type CompanyAssessmentD2, type CriterionCheckIn, type EvidenceRef } from "./commercial/companyAssessment.ts";
-import { resolveStrengths, type CriterionInput, type StrengthCriterion } from "./commercial/criteriaStrength.ts";
+import { brainStrengths, resolveStrengths, type CriterionInput, type StrengthCriterion } from "./commercial/criteriaStrength.ts";
 import { assessmentInputFromDiscovery, type HandoffSignal, type SavedDiscoveryRow } from "./commercial/discoveryBridge.ts";
 import { opportunityScore, type OpportunityScore } from "./commercial/opportunityScore.ts";
 import { industryFamilies } from "./companyIcpFilter.ts";
+import type { RuleStanding } from "./opportunityDimensions.ts";
 
 export const ORION_ASSESSMENT_READ_MODEL_VERSION = "orion-assessment-read-1" as const;
 
@@ -55,6 +56,8 @@ export interface OrionAssessmentView {
   identity: { status: IdentityStatus; text: string };
   eligibility: { status: CompanyAssessmentD2["eligibility"]["status"]; basis: CompanyAssessmentD2["eligibility"]["basis"]; text: string; checks_from: "atlas_verification" | "discovery_run" | "none" };
   alignment: CompanyAssessmentD2["alignment"]["summary"];
+  /** Every rule with its own result (opportunityDimensions.ts); a required rule nobody checked is "unknown". */
+  rules: RuleStanding[];
   opportunity: Pick<OpportunityScore, "score" | "tier" | "explanation" | "capped"> & { valid: boolean };
   product_fit: { status: "assessed" | "not_assessed"; text: string };
   buyer_fit: { status: CompanyAssessmentD2["buyer_fit"]["status"]; text: string };
@@ -102,6 +105,20 @@ export function industryRelation(company: string | null, target: string): { resu
     ? { result: "pass", reason: `"${company}" is in the ${shared[0]} family, like "${target}"` }
     : { result: "fail", reason: `"${company}" (${c.join(", ")}) is outside "${target}" (${t.join(", ")})` };
 }
+
+/** Stored check dimensions that answer a Brain rule on the same subject. */
+const ANSWERS: Record<string, readonly string[]> = { geography: ["geography", "headquarters", "presence"], headquarters: ["headquarters", "geography"] };
+/**
+ * A rule a PERSON marked mandatory in the Company Brain that this lead holds no check for. It was
+ * absent, so an assessment over the other checks read "meets every mandatory rule". It is unknown.
+ */
+function uncheckedRules(profile: Raw | null, checks: readonly Raw[]): CriterionInput[] {
+  const have = new Set(checks.map((c) => String(c.dimension ?? "")));
+  return Object.keys(brainStrengths(profile))
+    .filter((d) => !(ANSWERS[d] ?? [d]).some((x) => have.has(x)))
+    .map((d) => ({ id: `brain:unchecked:${d}`, kind: "hard", dimension: d, label: `${DIMENSION_LABEL[d] ?? d.replace(/_/g, " ")} (not checked)`, source: "company_brain_policy" }));
+}
+const CONFLICT_RE = /equally authoritative sources disagree/i;
 
 function signalOf(e: EvidenceItem): HandoffSignal {
   // Only a source-stated date is an event date (retrieval sets published_at only then).
@@ -158,13 +175,16 @@ export function orionAssessmentFor(i: {
         },
       } : { qualification: { checks } } } },
   };
-  const hard = checks.map(criterionOf);
+  // ATLAS's current "qualified" already covers the whole Brain; anything less lists what was never checked.
+  const covered = i.lead.atlas?.verdict === "qualified" && !i.lead.atlas.stale;
+  const hard = [...checks.map(criterionOf), ...(covered ? [] : resolveStrengths(uncheckedRules(i.profile, checks), i.profile).filter((c) => c.strength === "mandatory")
+    .map((c): CriterionInput => ({ id: c.id, kind: "hard", dimension: c.dimension, label: c.label, source: "company_brain_policy" })))];
   // The Brain's target industries are ALTERNATIVES: one preference, aligned when any of them matches.
   const industries = brainIndustries(i.profile);
   const preferred: CriterionInput[] = industries.length
     ? [{ id: "brain_pref:industry", kind: "target", dimension: "industry", label: `Industry preference: ${industries.join(" / ")}`, source: "company_brain_preference" }] : [];
   const criteria: StrengthCriterion[] = resolveStrengths([...hard, ...preferred], i.profile);
-  const signal = i.signal && i.signal.workspace_id === i.lead.workspace_id ? signalOf(i.signal) : null;
+  const signal = i.signal && i.signal.workspace_id === i.lead.workspace_id && i.signal.verification !== "contradicted" ? signalOf(i.signal) : null;
   // The bridge refuses a signal that is not the one the lead names; a same-company signal is not the hand-off.
   const handoff = signal && (!row.lead_candidate.signal_id || row.lead_candidate.signal_id === signal.id) ? signal : null;
   const b = assessmentInputFromDiscovery({ row, signal: handoff, account_id: i.d2.account_id ?? i.lead.provenance.record_id, criteria, buyer_personas: i.buyerPersonas, now: i.now });
@@ -179,6 +199,18 @@ export function orionAssessmentFor(i: {
   })()] : [];
   const input = { ...b.input, checks: [...b.input.checks, ...prefChecks], evidence: i.d2.industry ? [...b.input.evidence, industryEvidence] : b.input.evidence };
   const a = assessCompany(input);
+  const evidenceIds = new Set(input.evidence.map((e) => e.id));
+  const contested = obj(parsed(i.d2.verification_facts).industry).status === "contested";
+  const rules: RuleStanding[] = criteria.map((c) => {
+    const ch = input.checks.find((x) => x.criterion_id === c.id), raw = checks.find((x) => x.criterion_id === c.id);
+    const supported = !!ch && ch.evidence_ids.some((id) => evidenceIds.has(id));
+    const conflict = String(raw?.blocked ?? "").startsWith("conflict:") || CONFLICT_RE.test(String(raw?.reason ?? "")) || (contested && c.dimension === "industry" && useVerification);
+    return {
+      label: c.strength === "preferred" ? c.label.toLowerCase() : DIMENSION_LABEL[c.dimension] ?? (c.dimension === "exclusion" ? c.label : c.dimension.replace(/_/g, " ")),
+      strength: c.strength, basis: ch?.basis ?? "provider_reported", ...(c.dimension === "known_companies" ? { identity: true } : {}), ...(conflict ? { conflict: true } : {}),
+      result: !supported || ch!.result === "unknown" ? "unknown" : ch!.result === "pass" ? "met" : "not_met",
+    };
+  });
   const synthetic = b.synthetic || i.lead.synthetic === true || (i.signal?.synthetic === true);
   const op = opportunityScore(a, { now: i.now, synthetic });
 
@@ -195,7 +227,7 @@ export function orionAssessmentFor(i: {
   return {
     version: ORION_ASSESSMENT_READ_MODEL_VERSION, synthetic, identity,
     eligibility: { status: checks_from === "none" ? "pending" : el.status, basis: el.basis, text: elText, checks_from },
-    alignment: a.alignment.summary,
+    alignment: a.alignment.summary, rules,
     opportunity: { score: op.score, tier: op.tier, explanation: op.explanation, capped: op.capped, valid: op.score !== null && checks_from !== "none" },
     product_fit: { status: a.product_fit.status, text: a.product_fit.status === "assessed" ? `assessed: ${a.product_fit.summary}` : `not assessed — ${a.product_fit.reason}` },
     buyer_fit: { status: a.buyer_fit.status, text: a.buyer_fit.status === "none_found" ? `no decision-maker on file${i.buyerPersonas.length ? ` (personas: ${i.buyerPersonas.join(", ")})` : " and no buyer persona in the Company Brain"}` : `${a.buyer_fit.people.length} matching ${a.buyer_fit.status === "verified" ? "verified" : "provider-reported"} decision-maker(s)` },

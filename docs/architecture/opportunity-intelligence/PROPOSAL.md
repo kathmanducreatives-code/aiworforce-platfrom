@@ -1,6 +1,6 @@
 # Opportunity intelligence: audit and proposal
 
-**Status: awaiting approval. Nothing here is wired into a running function.**
+**Status: approved and implemented on the work branch, 2026-12-26. Not deployed.** Sections 1 to 7 are the approved proposal; [section 8](#8-what-was-implemented) records the result and every difference from it.
 Baseline: release `857740db`, preflight findings `c185dda8`. Related: [comparison results](COMPARISON.md), [shared contract for Account 2](SHARED_CONTRACT.md).
 
 ## 1. Summary
@@ -135,4 +135,59 @@ Buyer and contact change the next step, never the position. If the stored eviden
 - The comparison passes rule results straight into the proposal module. Criterion 9 closes that gap during implementation.
 - The comparison does not cover fault 5 (a required rule with no stored check). The fix lists the rules a person marked as required in the Company Brain, and needs its own tests.
 - The levels use fixed rules, not weights learned from results. There is not enough feedback to tune weights yet.
+- Events that the discovery run stored only inside the lead (`raw.agentory_pipeline.signals`) do not count as buying intent. ORION sees LISA's stored signals. Before this change those run events were visible only through the rank's explanation text.
+- ORION's prompt holds a limited number of evidence records (at least 8). In a small workspace, a prioritized company's event can be named and dated on its card without an [E#] link. This limit existed before.
 - One existing rule stays: if any company is ATLAS-verified, ORION recommends only verified ones. A company proven by its discovery run but never verified therefore waits.
+
+## 8. What was implemented
+
+All eight scenarios pass through the real ORION path, and changing only the person on file moves 0 of 31 companies. Each of the five faults has its own test in `tests/edge-functions/_shared/orionOpportunity.test.ts`.
+
+### Differences from the proposal
+
+| Difference | Reason |
+|---|---|
+| `orionWorkspaceFacts.ts` also changed | **The audit missed it.** ORION's workspace facts counted "leads with a stored fit score". They now say "outreach rank (contact title, phone, industry words; not company fit)" |
+| `memoryReader.ts` keeps its order; only its prompt text changed | That order picks who to contact for "draft outreach to the top 5", which is its real purpose. Pilot's prompt no longer shows it as `fit_score` or repeats its explanation |
+| `agent-collaboration/handler.ts` also changed | It reads the fields that now set the hand-off's confidence |
+| `decision.next` and the reported-phone input were dropped | The card's next step already carries the first. Nothing used the second |
+| A lead with a rejected or closed status and no ATLAS verdict is excluded | This covers "team rejection". When ATLAS has a verdict, that verdict stands |
+| Long ties are written as "tied with 9 others" | Ten names on each of ten rows add nothing |
+
+### Still using the outreach order, on purpose
+
+- "Draft outreach to the top N" and "enrich the top N" in chat pick leads in this order and pass its explanation to the draft writer.
+- The Lead Library and Company Intelligence screens still say "Account fit" until Account 2 relabels them ([contract](SHARED_CONTRACT.md), section 4).
+
+### Existing tests that changed
+
+| Test | Why |
+|---|---|
+| `orionRankedList` | Its order came from stored scores. The same six companies now differ by what is established about them. Wording and version updated |
+| `orionD1Evaluation` | Unverified companies that only the score separated are now tied. Tiers, counts and rejection rules are unchanged |
+| `orionGoalOrder` | The company that stayed on top because of its score now does so because it has a current event |
+| `orionRecommendations` | The verified company with a dated, current event moves from third to first |
+| `orionScenarioQuality` and its scenarios | Scores removed. The check "a higher stored fit is never overridden" is gone with the score; "a current reason to act is never overridden" remains |
+| `companyBrainShadowRecording` | Evidence items no longer carry a score |
+| `workforce/orionR11Digest` | New label for the outreach rank |
+| `orionBrainLearningLoop` (database) | The leader now has a two-source event instead of a higher score. The trigger preference is tested between two companies that both have a current event, because a preference cannot outweigh having one |
+
+### Regression
+
+| Check | Baseline `857740db` | Now |
+|---|---|---|
+| Edge tests | 11,399 passed | 11,420 passed, 0 failed (21 new) |
+| Database contract tests (real Postgres and PostgREST) | 568 passed | 568 passed, 0 failed |
+| Frontend | 958 + 16 passed | 958 + 16 passed, 0 failed |
+| Type errors in the frontend project | 23 | 23 |
+| Lint errors | 1,258 | 1,258 |
+| Goal holdouts | 9/9 and 7/7 right | 9/9 and 7/7 right |
+| LISA replay | 21/26, 0 wrong names | 21/26, 0 wrong names |
+
+The three changed functions pass `deno check`. No paid call was made.
+
+### Before a release
+
+- Functions that change: `pilot-chat`, `daily-brief`, `agent-collaboration`. No migration, secret or flag.
+- The live acceptance answer key records the old order and must be redone.
+- Rollback is a redeploy of `857740db`.

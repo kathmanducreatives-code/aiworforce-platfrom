@@ -82,7 +82,7 @@ export interface NamedAccount {
    */
   eligibility: string | null;
   fit_score: number | null;
-  /** What the stored fit means (gap 2): 0 with no ranking factor is "not ranked", not a 0/100 fit. */
+  /** What the stored number means (gap 2): the discovery outreach order, never company fit; 0 with no factor is "not ranked". */
   fit_note: string | null;
   next_action: string | null;
   contacts: number | null;
@@ -201,7 +201,7 @@ function fitNote(lead: Row): string | null {
   const factors = json(lead.rank_factors);
   // Each factor is listed even when it gave nothing ("unknown: …, not a negative").
   const none = Array.isArray(factors) ? factors.every((f) => !(Number((f as Row)?.points) > 0)) : factors == null;
-  return lead.fit_score === 0 && none ? "discovery rank 0: no ranking factor fired (its inputs were unknown, which is not a negative; not a fit assessment)" : `discovery rank ${lead.fit_score}`;
+  return lead.fit_score === 0 && none ? "discovery rank 0: no ranking factor fired (its inputs were unknown, which is not a negative; not a fit assessment)" : `outreach rank ${lead.fit_score} (discovery order by contact title, phone and industry words; not company fit)`;
 }
 /** Gap 4: the account's size, else ATLAS's verified company-size fact, else the run's size check. */
 function sizeFor(a: Row, lead: Row | null): { employee_count: string | null; employee_count_basis: string | null } {
@@ -344,7 +344,7 @@ export function renderWorkspaceFacts(totals: WorkspaceTotals, named: readonly Na
     t.accounts.status === "ok" && t.leads.status === "ok"
       ? `  - An account is a company record; a lead candidate is an account ATLAS proposed as a lead. ${Math.max(0, t.accounts.value - t.leads.value)} indexed accounts have no lead candidate.`
       : "  - Accounts vs leads: cannot be compared (one of the counts could not be read).",
-    `  - ${fmtCount(t.leads_scored, "Leads with a stored fit score")}`,
+    `  - ${fmtCount(t.leads_scored, "Leads with a stored outreach rank (contact title, phone, industry words; not company fit)")}`,
     `  - ${fmtCount(t.leads_qualified, "Leads with status qualified")}; ${fmtCount(t.accounts_qualified, "accounts with stage qualified")}`,
     `  - ${fmtCount(t.contacts, "Saved decision-maker contacts")}; ${fmtCount(t.leads_with_contact, "leads linked to a contact")}`,
     `  - ${fmtCount(t.signals, "Stored LISA signals")}; by type: ${dist(t.signal_types)}`,
@@ -361,7 +361,7 @@ export function renderWorkspaceFacts(totals: WorkspaceTotals, named: readonly Na
         a.stage ? `stage ${a.stage}` : null, a.industry ? `industry ${a.industry}` : null,
         a.location ? `location ${a.location}` : null, a.employee_count ? `employees ${a.employee_count}${a.employee_count_basis ? ` (${a.employee_count_basis})` : ""}` : null,
         a.is_lead ? `lead candidate (status ${a.lead_status ?? "unknown"}${a.lead_status === "qualified" ? " = ATLAS's company verdict on the mandatory rules (eligibility), NOT a sales qualification" : ""}` +
-            `${a.eligibility ? `; eligibility ${a.eligibility}` : ""}${a.fit_score == null ? ", no fit score" : `, ${a.fit_note ?? `fit ${a.fit_score}`}`}${a.next_action ? `, next action: ${a.next_action}` : ""})`
+            `${a.eligibility ? `; eligibility ${a.eligibility}` : ""}${a.fit_score == null ? ", no outreach rank" : `, ${a.fit_note ?? "outreach rank stored (not company fit)"}`}${a.next_action ? `, next action: ${a.next_action}` : ""})`
           : "NOT a lead candidate",
         a.contacts == null ? "saved contacts: could not be read" : `saved contacts: ${a.contacts}`,
         a.signals == null ? "stored signals about it: could not be read" : `stored signals about it: ${a.signals}${a.signals && a.signals_matched_by.length ? ` (matched by ${a.signals_matched_by.join(", ")})` : ""}`,

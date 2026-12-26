@@ -97,13 +97,16 @@ function leadItem(r: Row, ws: string, now: Date): EvidenceItem {
   const created = s(r.created_at) ?? now.toISOString();
   const status = s(r.status) ?? "unknown";
   const reason = s(r.reason);
-  const fit = typeof r.fit_score === "number" ? ` (fit ${r.fit_score})` : "";
+  // `fit_score` and, on lead_pipeline rows, `reason` are the discovery OUTREACH order (contact title,
+  // phone flag, industry words): not evidence about the company, so neither is served as evidence.
+  const about = s(r.lead_type) === "lead_pipeline" ? (s(acct.industry) ? `provider-reported industry ${s(acct.industry)}` : null) : reason;
+  const title = s(o(r.contacts).title);
   return {
     id: `lead:${r.id}`, workspace_id: ws, source_type: "lead",
     source_url: s(acct.linkedin_url), published_at: null, retrieved_at: created,
     subject: { name: s(acct.name), domain: s(acct.domain) },
-    content: `Lead ${status}${fit}${reason ? ` — ${reason}` : ""}`,
-    // A fit reason is ATLAS's judgement, not a sourced fact.
+    content: `Lead ${status}${about ? ` — ${about}` : ""}`,
+    // An agent's reason or a provider's label, not a sourced fact.
     verification: applyFreshness("inference", "lead", { published_at: null, retrieved_at: created }, now),
     confidence: "medium",
     permissions: { scope: "workspace", workspace_id: ws },
@@ -118,7 +121,7 @@ function leadItem(r: Row, ws: string, now: Date): EvidenceItem {
         website: { status: s(r.d2_website_status), quote: s(r.d2_website_quote), url: s(r.d2_website_url) },
       } : null,
     },
-    score: typeof r.fit_score === "number" ? r.fit_score : null,
+    ...(title || s(r.contact_id) ? { person: { title, role_verified: s(r.contact_verification) === "verified", readiness: s(r.outreach_readiness) } } : {}),
     atlas: (() => {
       const verdict = s(r.atlas_verdict);
       const at = s(r.atlas_verified_at);
@@ -208,7 +211,7 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
   try {
     const { data, error } = await db.from("lead_candidates")
       // D1: the verification verdict and the LISA event behind a hand-off lead (never the whole raw).
-      .select("id, account_id, status, fit_score, reason, created_at, signal_id, " + LEAD_SOURCE_SIGNAL + ", plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, " +
+      .select("id, account_id, contact_id, lead_type, status, reason, created_at, signal_id, " + LEAD_SOURCE_SIGNAL + ", plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, " +
         // D2 read model: the stored checks and facts, by named path (never the whole raw).
         "d2_eligibility:raw->agentory_pipeline->statuses->>qualification, d2_qualification_checks:raw->agentory_pipeline->qualification->checks, " +
         "d2_verification_checks:raw->agentory_pipeline->company_verification->checks, d2_verification_facts:raw->agentory_pipeline->company_verification->facts, " +
@@ -218,6 +221,8 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
         "d2_verification_identity:raw->agentory_pipeline->company_verification->record->>identity, " +
         "d2_website_status:raw->agentory_pipeline->company_verification->website->item->>status, d2_website_quote:raw->agentory_pipeline->company_verification->website->>quote, " +
         "d2_website_url:raw->agentory_pipeline->company_verification->website->>url, " +
+        // The person on file: the title only (buyer match), never a name or a number.
+        "contact_verification:raw->agentory_pipeline->contact_verification->>status, outreach_readiness:raw->agentory_pipeline->statuses->>outreachReadiness, contacts(title), " +
         "accounts(name, domain, linkedin_url, industry, employee_count, location)")
       .eq("workspace_id", i.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (!error) {

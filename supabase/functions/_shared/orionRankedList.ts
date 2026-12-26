@@ -4,16 +4,16 @@
 // listed one company twice, placed 12-point leads above 34-point leads, and then corrected itself in
 // prose. The answer was free text with nothing checking it.
 //
-// This module does NOT score anything (commercial assessment is M2). It takes the order the workspace
-// ALREADY stores — the lead's fit score, as ATLAS saved it — and makes it a contract:
+// This module does NOT score anything (commercial assessment is M2). It takes the order the stored
+// records support (see OPPORTUNITY DIMENSIONS below) and makes it a contract:
 //
 //   1. `buildLeadTable`  one row per ACCOUNT (duplicate lead records of one company collapse into one
-//                        row that lists every record), in stored-fit order, unscored last, ties explicit,
+//                        row that lists every record), in that order, ties explicit,
 //                        each row with its [E#] when the evidence sample holds it.
 //   2. `rankedListFact`  the table handed to ORION with the rules: every row once, this order, these
 //                        positions; a different order only as an explained override after the list.
 //   3. `checkRankedList` the reply checked against the table: unique accounts, full coverage when all
-//                        were asked for, positions 1..n, order consistent with the stored scores (swaps
+//                        were asked for, positions 1..n, order consistent with the table (swaps
 //                        allowed only inside a tie), [E#] references that exist and are about that
 //                        account, no company that is not held, no "verified"/"qualified" claim a record
 //                        does not support.
@@ -31,23 +31,28 @@
 //     a tie across the cut is said, not silently resolved;
 //   * each row names the LISA event behind a hand-off lead ([E#] of that signal) and its date basis;
 //   * product fit is "not assessed": no commercial assessment exists on this deployment (M2).
+//
+// OPPORTUNITY DIMENSIONS (2026-12-26) · THE STORED "FIT" WAS NOT FIT. `fit_score` is the discovery outreach
+// order: a founder title and a phone flag outweighed everything known about the company. The order is
+// now the verification tier, then `opportunityDimensions` (decision, company fit, buying intent,
+// evidence confidence). Equal keys are a tie. The stored score is not read here at all, and a company
+// proven to fail a required rule sits with the rejected ones, so no reply may recommend it.
 import type { EvidenceItem } from "./evidence/model.ts";
 import { VERIFICATION_LABEL } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
+import { compareKeys, levelText, type OpportunityDimensions } from "./opportunityDimensions.ts";
 
-export const ORION_RANKED_LIST_VERSION = "orion-ranked-list-v2" as const;
+export const ORION_RANKED_LIST_VERSION = "orion-ranked-list-v3" as const;
 
 export interface LeadRow {
   position: number;
-  /** Rows with the same stored fit share a tie group (and may be listed in either order). */
+  /** Rows the stored evidence does not separate share a tie group (and may be listed in either order). */
   tie: boolean;
   name: string;
   domain: string | null;
   lead_ids: string[];
-  /** Stored fit score of the strongest record; null when no record of this account is scored. */
-  fit: number | null;
-  /** Every stored fit when the account has several records (duplicates are reported, not hidden). */
-  fits: Array<number | null>;
+  /** The five answers and the decision (orionRecommendations.ts rankTable); null until they are set. */
+  dimensions: OpportunityDimensions | null;
   status: string;
   /** "verified" only with a stored, current ATLAS verification whose verdict is qualified. */
   supports_verified: boolean;
@@ -61,6 +66,8 @@ export interface LeadRow {
   tier: 0 | 1 | 2;
   /** The Company Brain exclusion this company matches (withExclusions); it is listed but never recommended. */
   excluded_by?: string | null;
+  /** Proven to fail a required rule on its stored checks, or closed by the team: also tier 2. */
+  ineligible_because?: string | null;
   /** [E#] of the LISA event(s) behind this lead (hand-off `signal_id`), within `refs`. */
   trigger_refs: number[];
   verification_label: string;
@@ -73,7 +80,7 @@ const norm = (s: string | null | undefined) => String(s ?? "").toLowerCase().rep
 const keyOf = (name: string | null, domain: string | null) => (domain ? `d:${domain.toLowerCase().replace(/^www\./, "")}` : `n:${norm(name)}`);
 const VERIFIED_STATUS = /^(verified|qualified|approved)$/i;
 
-/** The stored lead records → one row per account, in stored-fit order. Not a score: an order already held. */
+/** The stored lead records → one row per account, by verification tier and name until rankTable sets the dimensions. */
 const TIER_OF = (verdict: LeadRow["verdict"], stale: boolean): LeadRow["tier"] =>
   verdict === "rejected" && !stale ? 2 : verdict === "qualified" && !stale ? 0 : 1;
 /** The verification a group of records supports: the most recent current one, else the most recent. */
@@ -83,11 +90,15 @@ function verificationOf(items: readonly EvidenceItem[]) {
   return v ? { verdict: v.verdict!, verified_at: v.verified_at, stale: v.stale } : { verdict: "not_verified" as const, verified_at: null, stale: false };
 }
 
+/** Below zero: `a` ranks above `b`. Zero: the stored evidence does not separate them. */
+export function compareRows(a: LeadRow, b: LeadRow): number {
+  return a.tier - b.tier || (a.dimensions && b.dimensions ? compareKeys(a.dimensions.order_key.slice(1), b.dimensions.order_key.slice(1)) : Number(!a.dimensions) - Number(!b.dimensions));
+}
 function ordered(rows: LeadRow[]): LeadRow[] {
-  const out = rows.map((r) => ({ ...r })).sort((a, b) => a.tier - b.tier || (b.fit ?? -Infinity) - (a.fit ?? -Infinity) || a.name.localeCompare(b.name));
+  const out = rows.map((r) => ({ ...r })).sort((a, b) => compareRows(a, b) || a.name.localeCompare(b.name));
   out.forEach((r, i) => {
     r.position = i + 1;
-    r.tie = out.some((o) => o !== r && o.fit === r.fit && o.tier === r.tier);
+    r.tie = out.some((o) => o !== r && compareRows(o, r) === 0);
   });
   return out;
 }
@@ -101,6 +112,16 @@ export function excludeRows(t: LeadTable, excludedBy: (r: LeadRow) => string | n
   return rows.some((r) => r.excluded_by) ? { ...t, rows: ordered(rows) } : t;
 }
 
+/** The table with each company's dimensions on it, in their order. An "exclude" decision is always tier 2. */
+export function withDimensions(t: LeadTable, of: (r: LeadRow) => OpportunityDimensions): LeadTable {
+  return { ...t, rows: ordered(t.rows.map((r) => {
+    const dimensions = of(r);
+    const out = dimensions.decision.action === "exclude";
+    return { ...r, dimensions, tier: out ? 2 as const : r.tier,
+      ...(out && !r.excluded_by && !(r.verdict === "rejected" && !r.verification_stale) ? { ineligible_because: dimensions.decision.why } : {}) };
+  })) };
+}
+
 export function buildLeadTable(all: readonly EvidenceItem[], sample: readonly EvidenceItem[]): LeadTable {
   const leads = all.filter((e) => e.source_type === "lead");
   const groups = new Map<string, { name: string; domain: string | null; items: EvidenceItem[] }>();
@@ -112,11 +133,9 @@ export function buildLeadTable(all: readonly EvidenceItem[], sample: readonly Ev
     g.items.push(e);
     groups.set(k, g);
   }
-  const fitOf = (e: EvidenceItem) => (typeof e.score === "number" ? e.score : null);
   const rows = [...groups.values()].map((g) => {
-    const fits = g.items.map(fitOf);
-    const scored = fits.filter((f): f is number => f != null);
-    const best = g.items.slice().sort((a, b) => (fitOf(b) ?? -Infinity) - (fitOf(a) ?? -Infinity))[0];
+    // The newest record speaks for the company's status.
+    const best = g.items.slice().sort((a, b) => b.retrieved_at.localeCompare(a.retrieved_at))[0];
     // The LISA events behind these leads (hand-off `signal_id`), matched by record — not by name.
     const signalIds = new Set(g.items.map((e) => e.atlas?.signal_id).filter((x): x is string => !!x));
     const isTrigger = (s: EvidenceItem) => s.source_type === "lisa_signal" && signalIds.has(s.provenance.record_id);
@@ -129,7 +148,7 @@ export function buildLeadTable(all: readonly EvidenceItem[], sample: readonly Ev
     const current = v.verdict === "qualified" && !v.stale;
     return {
       position: 0, tie: false, name: g.name, domain: g.domain, lead_ids: g.items.map((e) => e.provenance.record_id),
-      fit: scored.length ? Math.max(...scored) : null, fits, status,
+      dimensions: null, status,
       supports_verified: current || g.items.some((e) => e.verification === "verified"),
       supports_qualified: current || g.items.some((e) => e.verification === "verified" || VERIFIED_STATUS.test(/^Lead (\S+)/.exec(e.content)?.[1] ?? "")),
       verdict: v.verdict, verified_at: v.verified_at, verification_stale: v.stale, tier: TIER_OF(v.verdict, v.stale),
@@ -139,10 +158,13 @@ export function buildLeadTable(all: readonly EvidenceItem[], sample: readonly Ev
   return { rows: ordered(rows), duplicates: leads.length - unnamed - rows.length, unnamed };
 }
 
-/** Who a row is tied with: same verification tier and the same stored fit. */
-const tiedWith = (t: LeadTable, r: LeadRow) => (r.tie && r.fit != null ? t.rows.filter((o) => o !== r && o.fit === r.fit && o.tier === r.tier).map((o) => o.name) : []);
+/** Who a row is tied with: the stored evidence does not separate them. */
+const tiedWith = (t: LeadTable, r: LeadRow) => (r.tie ? t.rows.filter((o) => o !== r && compareRows(o, r) === 0).map((o) => o.name) : []);
+/** A long tie is said by its size: ten names on each of ten rows say nothing more. */
+const tieText = (t: LeadTable, r: LeadRow) => { const w = tiedWith(t, r); return !w.length ? "" : ` (tied with ${w.length > 3 ? `${w.length} others` : w.join(", ")})`; };
 const VERDICT_TEXT = (r: LeadRow) => {
   if (r.excluded_by) return `EXCLUDED by the Company Brain (${r.excluded_by}) — never recommend`;
+  if (r.ineligible_because) return `NOT ELIGIBLE (${r.ineligible_because}) — never recommend`;
   const on = r.verified_at ? ` on ${r.verified_at.slice(0, 10)}` : "";
   if (r.verdict === "not_verified") return "not verified by ATLAS";
   if (r.verification_stale) return `ATLAS verification STALE (${r.verdict}${on}; older than its freshness window) — not current`;
@@ -166,29 +188,33 @@ function tieAtCut(t: LeadTable, count: number | null | undefined): { inside: Lea
   const rows = recommendable(t);
   if (!count || rows.length <= count) return null;
   const inside = rows[count - 1];
-  const outside = rows.slice(count).filter((o) => o.fit != null && o.fit === inside.fit && o.tier === inside.tier);
+  const outside = rows.slice(count).filter((o) => compareRows(o, inside) === 0);
   return outside.length ? { inside, outside } : null;
 }
 
-const fitText = (r: LeadRow) => (r.fit == null ? "no fit score stored" : `fit ${r.fit}${r.fits.length > 1 ? ` (records: ${r.fits.map((f) => f ?? "unscored").join(", ")})` : ""}`);
+/** The parts of the order, in its order: what a violation has to explain. */
+const standing = (r: LeadRow) => (r.dimensions ? `${levelText(r.dimensions.decision.action)}; company fit ${levelText(r.dimensions.company_fit.level)}; buying intent ${levelText(r.dimensions.buying_intent.level)}; evidence ${levelText(r.dimensions.evidence_confidence.level)}` : "nothing assessed yet");
+/** One row of the list. The reasons behind each answer are on the recommendation cards. */
+const dimsText = (r: LeadRow) => (r.dimensions ? `${standing(r)}; because ${r.dimensions.decision.why}; buyer ${levelText(r.dimensions.buyer_suitability.level)}; contact ${levelText(r.dimensions.contact_readiness.level)}` : standing(r));
 
 /** The contract ORION answers against. */
 export function rankedListFact(t: LeadTable, opts: { all: boolean; total?: number | null; count?: number | null }): GroundedFact {
   const lines = t.rows.map((r) =>
-    `${r.position}. ${r.name} — ${VERDICT_TEXT(r)}; ${fitText(r)}${tiedWith(t, r).length ? ` (tied with ${tiedWith(t, r).join(", ")})` : ""}; status ${r.status}; ${r.verification_label}` +
+    `${r.position}. ${r.name}${tieText(t, r)} — ${VERDICT_TEXT(r)}; ${dimsText(r)}; status ${r.status}; ${r.verification_label}` +
     `${r.refs.length ? `; evidence ${r.refs.map((n) => `[E${n}]`).join(" ")}` : "; no [E#] item in the sample"}` +
     `${r.trigger_refs.length ? `; buying trigger ${r.trigger_refs.map((n) => `[E${n}]`).join(" ")} (the LISA event this lead came from — give its event date, or say it has none)` : ""}` +
     `${r.lead_ids.length > 1 ? `; ${r.lead_ids.length} lead records of ONE company — list it once` : ""}`);
   const missing = opts.total != null && opts.total > t.rows.length + t.duplicates + t.unnamed
     ? ` The workspace holds ${opts.total} lead records; ${opts.total - t.rows.length - t.duplicates - t.unnamed} were not retrieved here — say so instead of ranking them.` : "";
   const verifiedRows = t.rows.filter((r) => r.tier === 0).length;
-  const rejected = t.rows.filter((r) => r.tier === 2 && !r.excluded_by).length;
+  const rejected = t.rows.filter((r) => r.tier === 2 && !r.excluded_by && !r.ineligible_because).length;
+  const ineligible = t.rows.filter((r) => r.ineligible_because && !r.excluded_by).length;
   const excluded = t.rows.filter((r) => r.excluded_by).length;
   const cut = tieAtCut(t, opts.count);
   const count = opts.count && opts.count > 0 ? opts.count : null;
   return workspaceFact([
-    `HELD LEADS — RANKED LIST CONTRACT (${t.rows.length} companies; ${verifiedRows} verified eligible by ATLAS, ${rejected} rejected by ATLAS verification${excluded ? `, ${excluded} excluded by the Company Brain` : ""}). ` +
-      `Ordered by ATLAS's stored verification first (verified eligible, then not verified or pending, then rejected), then by the fit score ATLAS stored; ties are named on their rows. This is the order already stored, not a new assessment.${missing}`,
+    `HELD LEADS — RANKED LIST CONTRACT (${t.rows.length} companies; ${verifiedRows} verified eligible by ATLAS, ${rejected} rejected by ATLAS verification${ineligible ? `, ${ineligible} not eligible on stored checks` : ""}${excluded ? `, ${excluded} excluded by the Company Brain` : ""}). ` +
+      `Ordered by ATLAS's stored verification first (verified eligible, then not verified or pending, then rejected), then by the decision, company fit, buying intent and evidence confidence on each row. The person on file and their phone never change the order. Ties are named on their rows: the stored evidence does not separate those companies.${missing}`,
     ...lines,
     "RULES for any ranked or numbered list of these leads:",
     "- List each company AT MOST ONCE, under the name shown, with the position shown (1, 2, 3 … with no gaps). Companies shown as tied may be listed in either order; write the tie in words (\"tied with …\"), never as \"3=\".",
@@ -197,11 +223,11 @@ export function rankedListFact(t: LeadTable, opts: { all: boolean; total?: numbe
     ...(count && verifiedRows > 0 ? [`- ${verifiedRows} ${verifiedRows === 1 ? "company is" : "companies are"} verified eligible by ATLAS: recommend ONLY ${verifiedRows === 1 ? "it" : "those"} (at most ${count}). Companies not verified or pending are NOT recommendations — name them after the list as needing verification before anyone approaches them.`] : []),
     ...(count && verifiedRows === 0 ? [`- No company is verified eligible by ATLAS. Any company you list must be called "not verified" (or "pending"), with what is missing — or say none can be recommended yet.`] : []),
     ...(cut ? [`- Position ${cut.inside.position} (${cut.inside.name}) is tied with ${cut.outside.map((o) => o.name).join(", ")}, which ${cut.outside.length === 1 ? "falls" : "fall"} outside the ${count} asked for: say so in words — the stored record does not separate them.`] : []),
-    "- Never place a company above one in a higher verification tier, and within a tier never place a lower stored fit above a higher one. If the evidence argues for a different order, keep the list as shown and explain the override AFTER the list, citing the [E#] that supports it.",
-    `- Never recommend a company REJECTED by ATLAS verification${excluded ? " or EXCLUDED by the Company Brain" : ""}. A STALE verification is not current: say it needs re-verifying.`,
-    "- A company with no fit score stored is listed after the scored ones of its tier and called unscored — never given a score.",
+    "- Never place a company above one in a higher verification tier, and within a tier keep the order shown. If the evidence argues for a different order, keep the list as shown and explain the override AFTER the list, citing the [E#] that supports it.",
+    `- Never recommend a company REJECTED by ATLAS verification${excluded ? " or EXCLUDED by the Company Brain" : ""}${ineligible ? " or marked NOT ELIGIBLE" : ""}. A STALE verification is not current: say it needs re-verifying.`,
+    "- Company fit, evidence, buying intent, buyer and contact are separate answers: never merge them into a score, and never use a job title or a phone number as a reason a COMPANY fits. \"Not known\" is not a negative: say what is not known.",
     "- Cite an [E#] only for that company's own record or its buying trigger. Call a company \"verified\" only when its row says ATLAS verified it eligible; \"qualified\" only when that, or its status, says so. Otherwise say what evidence is missing.",
-    "- Keep four things apart for each company: eligibility (the ATLAS verification above), the buying trigger (its LISA event and that event's date — an event with no recorded date is not proof of a current trigger), buyer fit (not assessed unless a person's role is stored), and product fit (NOT ASSESSED: no commercial assessment exists on this deployment — never call a company a strong commercial fit).",
+    "- Keep four things apart for each company: eligibility (the ATLAS verification above), the buying trigger (its LISA event and that event's date — an event with no recorded date is not proof of a current trigger), buyer fit (only what the row's Buyer part says), and product fit (NOT ASSESSED: no commercial assessment exists on this deployment — never call a company a strong commercial fit).",
     "- Never add a company that is not in this list.",
   ].join("\n"), "orion_ranked_list.contract");
 }
@@ -265,23 +291,20 @@ export function checkRankedList(reply: string, t: LeadTable, opts: { all: boolea
   // Positions 1..n with no gaps or repeats.
   const positions = companyLines.map((r) => r.pos);
   if (positions.some((p, i) => p !== i + 1)) v.push(`positions are not 1..${positions.length} in order (${positions.join(", ")})`);
-  // Order consistent with the stored verification and scores: a later row may not be in a higher
-  // verification tier, and within a tier may not have a higher stored fit than an earlier one (equal
-  // fits are a tie and may swap). Unscored rows come after the scored ones of their tier.
-  const tierName = (r: LeadRow) => (r.tier === 0 ? "verified eligible" : r.excluded_by ? "excluded by the Company Brain" : r.tier === 2 ? "rejected by ATLAS" : "not verified");
+  // Order consistent with the table: a later row may not rank above an earlier one (ties may swap).
+  const tierName = (r: LeadRow) => (r.tier === 0 ? "verified eligible" : r.excluded_by ? "excluded by the Company Brain" : r.ineligible_because ? "not eligible" : r.tier === 2 ? "rejected by ATLAS" : "not verified");
   for (let i = 0; i < companyLines.length; i++) {
     for (let j = i + 1; j < companyLines.length; j++) {
       const a = companyLines[i].row!, b = companyLines[j].row!;
       if (a === b) continue;
       if (b.tier < a.tier) { v.push(`${b.name} (${tierName(b)}) is ranked below ${a.name} (${tierName(a)})`); continue; }
       if (b.tier > a.tier) continue;
-      const fa = a.fit ?? -Infinity, fb = b.fit ?? -Infinity;
-      if (fb > fa) v.push(`${b.name} (${b.fit == null ? "unscored" : `fit ${b.fit}`}) is ranked below ${a.name} (${a.fit == null ? "unscored" : `fit ${a.fit}`})`);
+      if (compareRows(b, a) < 0) v.push(`${b.name} (${standing(b)}) is ranked below ${a.name} (${standing(a)})`);
     }
   }
   // D1: a rejected company is never recommended; a requested count is a maximum.
   // ("List all our leads" lists a rejected company too — at the bottom, labelled; only a recommendation may not hold one.)
-  if (!opts.all) for (const r of companyLines) if (r.row!.tier === 2) v.push(`${r.row!.name} ${r.row!.excluded_by ? `is excluded by the Company Brain (${r.row!.excluded_by})` : "was rejected by ATLAS verification"} and must not be recommended`);
+  if (!opts.all) for (const r of companyLines) if (r.row!.tier === 2) v.push(`${r.row!.name} ${r.row!.excluded_by ? `is excluded by the Company Brain (${r.row!.excluded_by})` : r.row!.ineligible_because ? `is not eligible (${r.row!.ineligible_because})` : "was rejected by ATLAS verification"} and must not be recommended`);
   if (opts.count && opts.count > 0 && seen.size > opts.count) v.push(`${seen.size} companies are listed; at most ${opts.count} were asked for`);
   if (opts.count && opts.count > 0 && t.rows.some((r) => r.tier === 0)) {
     for (const r of companyLines) if (r.row!.tier === 1) v.push(`${r.row!.name} is recommended, but ${VERDICT_TEXT(r.row!)}; with verified companies held, recommend only those and name the others after the list`);
@@ -298,7 +321,8 @@ export function checkRankedList(reply: string, t: LeadTable, opts: { all: boolea
       if (n < 1 || n > opts.sampleSize) v.push(`${r.row!.name} cites [E${n}], which does not exist`);
       else if (!r.row!.refs.includes(n) && t.rows.some((o) => o !== r.row && o.refs.includes(n))) v.push(`${r.row!.name} cites [E${n}], which is about another company`);
     }
-    const claims = r.text.replace(NEGATED_VERIFIED, " ");
+    // A held company may be CALLED "Qualified Plastics": names are not claims.
+    const claims = t.rows.reduce((x, o) => x.replaceAll(o.name, " "), r.text).replace(NEGATED_VERIFIED, " ");
     if (!r.row!.supports_verified && /\bverified\b/i.test(claims)) {
       v.push(`${r.row!.name} is called verified, but ${VERDICT_TEXT(r.row!)} (status ${r.row!.status})`);
     } else if (!r.row!.supports_qualified && /\bqualified\b/i.test(claims)) {
@@ -325,26 +349,27 @@ export function renderLeadTable(t: LeadTable, opts: { all: boolean; total?: numb
   const count = opts.count && opts.count > 0 ? opts.count : null;
   const shown = count ? recommendable(t).slice(0, count) : opts.all ? t.rows : t.rows.filter((r) => r.tier !== 2);
   const rows = shown.map((r, i) =>
-    `${i + 1}. **${r.name}** — ${VERDICT_TEXT(r)}; ${fitText(r)}${tiedWith(t, r).length ? ` (tied with ${tiedWith(t, r).join(", ")})` : ""}; status ${r.status}; evidence: ${r.verification_label}` +
+    `${i + 1}. **${r.name}**${tieText(t, r)} — ${VERDICT_TEXT(r)}; ${dimsText(r)}; status ${r.status}; evidence: ${r.verification_label}` +
     `${r.refs.length ? ` ${r.refs.map((n) => `[E${n}]`).join(" ")}` : ""}` +
     `${r.supports_verified || r.tier === 2 ? "" : ". Missing: ATLAS verification of eligibility"}` +
     `${r.lead_ids.length > 1 ? `. Note: ${r.lead_ids.length} lead records exist for this company` : ""}.`);
   const cut = tieAtCut(t, count);
-  const rejected = t.rows.filter((r) => r.tier === 2 && !r.excluded_by);
+  const rejected = t.rows.filter((r) => r.tier === 2 && !r.excluded_by && !r.ineligible_because);
+  const ineligible = t.rows.filter((r) => r.ineligible_because && !r.excluded_by);
   const excluded = t.rows.filter((r) => r.excluded_by);
   const unverified = count ? t.rows.filter((r) => r.tier === 1 && !shown.includes(r)) : [];
   const notes = [
-    "Ordered by ATLAS's stored verification (verified eligible first, then not verified or pending, then rejected), then by the fit score ATLAS stored — not a new assessment; tied scores are named on their rows and keep the stored order (then name).",
+    "Ordered by ATLAS's stored verification (verified eligible first, then not verified or pending, then rejected), then by the decision, company fit, buying intent and evidence on each row. The person on file and their phone never change the order; tied companies are listed by name or by your goals.",
     "Product fit is not assessed: no commercial assessment exists yet.",
-    ...(count && !shown.length ? [`None of the held companies can be recommended: ${excluded.length ? "each one is excluded by your Company Brain or was rejected by ATLAS verification" : rejected.length ? "every one was rejected by ATLAS verification" : "none is held"}.`] : []),
+    ...(count && !shown.length ? [`None of the held companies can be recommended: ${excluded.length || ineligible.length ? "each one is excluded, not eligible or was rejected by ATLAS verification" : rejected.length ? "every one was rejected by ATLAS verification" : "none is held"}.`] : []),
     ...(count && shown.length < count && shown.length ? [`Only ${shown.length} ${shown.length === 1 ? "company can" : "companies can"} be recommended of the ${count} asked for.`] : []),
     ...(cut ? [`${cut.inside.name} is tied with ${cut.outside.map((o) => o.name).join(", ")}, which ${cut.outside.length === 1 ? "is" : "are"} not shown: the stored record does not separate them.`] : []),
     ...(unverified.length ? [`Not recommended until ATLAS verifies them: ${unverified.map((r) => `${r.name}${r.verdict === "pending" ? " (pending)" : r.verification_stale ? " (verification stale)" : ""}`).join(", ")}.`] : []),
     ...(!opts.all && rejected.length ? [`Not recommended (rejected by ATLAS verification): ${rejected.map((r) => r.name).join(", ")}.`] : []),
+    ...(!opts.all && ineligible.length ? [`Not recommended (not eligible): ${ineligible.map((r) => `${r.name} (${r.ineligible_because})`).join(", ")}.`] : []),
     ...(!opts.all && excluded.length ? [`Not recommended (excluded by your Company Brain): ${excluded.map((r) => `${r.name} (${r.excluded_by})`).join(", ")}.`] : []),
-    ...(t.rows.some((r) => r.fit == null) ? ["Unscored companies are listed last, without a score."] : []),
     ...(t.duplicates ? [`${t.duplicates} duplicate lead record${t.duplicates === 1 ? "" : "s"} of the same compan${t.duplicates === 1 ? "y" : "ies"} ${t.duplicates === 1 ? "is" : "are"} shown once.`] : []),
     ...(opts.total != null && opts.total > t.rows.length + t.duplicates + t.unnamed ? [`The workspace holds ${opts.total} lead records; only ${t.rows.length + t.duplicates + t.unnamed} were read here.`] : []),
   ];
-  return [count ? `Up to ${count} of your held leads, in stored order:` : `Your held leads, in stored order:`, "", ...rows, "", ...notes].join("\n");
+  return [count ? `Up to ${count} of your held leads, in ranked order:` : `Your held leads, in ranked order:`, "", ...rows, "", ...notes].join("\n");
 }

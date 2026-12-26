@@ -4,7 +4,7 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import type { EvidenceItem } from "../../../supabase/functions/_shared/evidence/model.ts";
 import { buildLeadTable, checkRankedList, renderLeadTable } from "../../../supabase/functions/_shared/orionRankedList.ts";
-import { applyGoalOrder, buildRecommendations, checkRecommendationAnswer, renderRecommendations, whyItMattersText, withExclusions, type RecommendationInput } from "../../../supabase/functions/_shared/orionRecommendations.ts";
+import { applyGoalOrder, buildRecommendations, checkRecommendationAnswer, renderRecommendations, whyItMattersText, rankTable, type RecommendationInput } from "../../../supabase/functions/_shared/orionRecommendations.ts";
 import { buildBrainStrategy } from "../../../supabase/functions/_shared/brainStrategy/strategy.ts";
 import { parseGoals } from "../../../supabase/functions/_shared/brainStrategy/goalModel.ts";
 import { businessUnderstanding } from "../../../supabase/functions/_shared/brainStrategy/businessModel.ts";
@@ -18,7 +18,7 @@ function build(s: Scenario) {
   const base = (type: "lead" | "lisa_signal", id: string, name: string, content: string): EvidenceItem => ({ id: `${type}:${id}`, workspace_id: WS, source_type: type, source_url: null, published_at: null, retrieved_at: ago(1),
     subject: { name, domain: dom(name) }, content, verification: "inference", confidence: "medium", permissions: { scope: "workspace", workspace_id: WS }, provenance: { table: type, record_id: id } });
   const all: EvidenceItem[] = [
-    ...s.leads.map((l, k): EvidenceItem => ({ ...base("lead", `L${k}`, l.name, `Lead ${l.verdict ?? "new"} (fit ${l.fit})`), score: l.fit, atlas: { verdict: l.verdict, verified_at: ago(2), stale: !!l.stale, signal_id: null } })),
+    ...s.leads.map((l, k): EvidenceItem => ({ ...base("lead", `L${k}`, l.name, `Lead ${l.verdict ?? "new"}`), atlas: { verdict: l.verdict, verified_at: ago(2), stale: !!l.stale, signal_id: null } })),
     ...s.signals.map((x, k): EvidenceItem => ({ ...base("lisa_signal", `S${k}`, x.company, x.title), event_type: x.type, published_at: x.days_ago == null ? null : ago(x.days_ago), verification: x.level === "contradicted" ? "contradicted" : x.level === "corroborated" ? "verified" : "single_source" })),
   ];
   const strategy = { ...buildBrainStrategy({ context_id: "bctx", canonical: GOALS.northwind.brain, goals: [], facts: [], preferences: [], now: NOW }),
@@ -27,7 +27,7 @@ function build(s: Scenario) {
   const input: RecommendationInput = { table: buildLeadTable(all, all), sample: all, all, goals: [{ text: s.goal, source: "profile goals.gtm" }], strategy, now: NOW,
     leadFacts: new Map(s.leads.map((l, k) => [`L${k}`, { industry: l.industry, location: l.location, employee_count: null }])),
     excluded: (c) => s.exclude?.includes(c.name) ? { label: `company ${c.name}` } : null };
-  const table = withExclusions(input), built = buildRecommendations({ ...input, table });
+  const table = rankTable(input), built = buildRecommendations({ ...input, table });
   return { all, off: applyGoalOrder(table, built, { enabled: false }), on: applyGoalOrder(table, built, { enabled: true }) };
 }
 
@@ -55,20 +55,19 @@ for (const s of SCENARIOS) {
   });
 }
 
-Deno.test("ORION quality · learning: an approved preference reorders a tie, only with the switch on, and never outweighs the goal or the stored fit", () => {
+Deno.test("ORION quality · learning: an approved preference reorders a tie, only with the switch on, and never outweighs a current reason to act", () => {
   const base = SCENARIOS.find((s) => s.id === "mfg-priority")!;
   const order = (leads: Scenario["leads"], signals: Scenario["signals"], learned: Scenario["learned"]) => {
     const { on, off } = build({ ...base, leads, signals, learned });
     return [on, off].map((x) => x.cards.filter((c) => c.recommendable).map((c) => c.name).join(" > "));
   };
-  const L = (name: string, industry: string, fit = 60) => ({ name, industry, location: "Dayton, Ohio", fit, verdict: "qualified" as const });
+  const L = (name: string, industry: string) => ({ name, industry, location: "Dayton, Ohio", verdict: "qualified" as const });
   const casting = L("Aldine Castings", "Machinery Manufacturing"), hvac = L("Birch HVAC", "HVAC services");
   const lessMfg = [{ feature: "industry_family", key: "manufacturing", direction: "deprioritize" as const }];
   const AB = "Aldine Castings > Birch HVAC", BA = "Birch HVAC > Aldine Castings";
   assertEquals(order([casting, hvac], [], []), [AB, AB], "nothing approved, nothing moves");
   assertEquals(order([casting, hvac], [], lessMfg), [BA, AB], "approved: moves with the switch on, stays with it off");
-  assertEquals(order([{ ...casting, fit: 61 }, hvac], [], lessMfg), [AB, AB], "a higher stored fit is never overridden");
-  assertEquals(order([casting, hvac], [{ company: "Aldine Castings", type: "expansion", title: "Aldine Castings opens a new plant", days_ago: 5 }], lessMfg), [AB, AB], "a served goal outweighs a learned preference");
+  assertEquals(order([casting, hvac], [{ company: "Aldine Castings", type: "expansion", title: "Aldine Castings opens a new plant", days_ago: 5 }], lessMfg), [AB, AB], "a company with a current reason to act stays first, whatever the preference");
 });
 
 Deno.test("ORION quality · simulated bad replies: what the code catches, and what only the live evaluation can", () => {

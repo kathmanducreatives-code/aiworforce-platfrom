@@ -238,7 +238,8 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
       if (h.kind !== "atlas_research") return json({ error: "not_found" }, 404);
       if (!["approved", "queued", "running"].includes(h.status)) return json({ ok: true, status: h.status, synced: false, reason: "already_final" });
       const { data: leads } = await admin.from("lead_candidates")
-        .select("id, status, reason, fit_score, created_at, account_id, accounts(domain, name)")
+        .select("id, status, reason, created_at, account_id, accounts(domain, name), " +
+          "atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, checks:raw->agentory_pipeline->qualification->checks")
         .eq("workspace_id", r.workspace_id).order("created_at", { ascending: false }).limit(200);
       const result = resultFromSavedLead(h as unknown as LinkableHandoff, (leads ?? []) as SavedLeadRow[]);
       if (!result) return json({ ok: true, status: h.status, synced: false, reason: "no_saved_result_yet" });

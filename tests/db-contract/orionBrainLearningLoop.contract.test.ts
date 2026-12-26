@@ -35,11 +35,11 @@ async function lead(ws: string, c: Co): Promise<void> {
   await sql`insert into public.lead_candidates (workspace_id, account_id, status, fit_score, reason, raw)
     values (${ws}, ${a.id}, ${c.verdict ?? "new"}, ${c.fit}, 'checked against the saved rules', ${sql.json({ agentory_pipeline: ap })})`;
 }
-async function fundingSignal(ws: string, company: string): Promise<string> {
-  const lisa = { category: "funding", company: { name: company, domain: domainOf(company) }, title: `${company} raised a Series B`, event_date: daysAgo(6).slice(0, 10), verification: { level: "single_source" } };
+async function fundingSignal(ws: string, company: string, level = "single_source", category = "funding"): Promise<string> {
+  const lisa = { category, company: { name: company, domain: domainOf(company) }, title: `${company} raised a Series B`, event_date: daysAgo(6).slice(0, 10), verification: { level } };
   const [s] = await sql`insert into public.signal_events (workspace_id, signal_type, signal_category, occurred_at, occurred_at_basis, observed_at, dedupe_key, origin,
       subject_type, subject_key, lifecycle_status, verification_status, confidence, source_url, normalized_value)
-    values (${ws}, 'recent_funding', 'growth', ${daysAgo(6)}, 'source_reported', now(), ${key()}, 'manual_scan', 'company', ${domainOf(company).split(".")[0]}, 'active', 'unverified', 'medium',
+    values (${ws}, ${category === "funding" ? "recent_funding" : "market_expansion"}, 'growth', ${daysAgo(6)}, 'source_reported', now(), ${key()}, 'manual_scan', 'company', ${domainOf(company).split(".")[0]}, 'active', 'unverified', 'medium',
       'https://news.example/series-b', ${sql.json({ company_name: company, company_domain: domainOf(company), lisa })}) returning id`;
   return s.id;
 }
@@ -48,7 +48,7 @@ async function pipeline(ws: string): Promise<void> {
   await lead(ws, { name: "Alpha Software", industry: "Software Development", fit: 60, verdict: "qualified", ...US });
   await lead(ws, { name: "Bravo Freight", industry: "Logistics", fit: 60, verdict: "qualified", ...US });
   await lead(ws, { name: "Cargo Works", industry: "Logistics", fit: 60, verdict: "qualified", ...US, signal: await fundingSignal(ws, "Cargo Works") });
-  await lead(ws, { name: "Golf Software", industry: "Software Development", fit: 80, verdict: "qualified", ...US });
+  await lead(ws, { name: "Golf Software", industry: "Software Development", fit: 80, verdict: "qualified", ...US, signal: await fundingSignal(ws, "Golf Software", "corroborated") });
   await lead(ws, { name: "Indigo Software", industry: "Software Development", fit: 60, verdict: "qualified", ...US });
   await lead(ws, { name: "Pending Freight", industry: "Logistics", fit: 95, verdict: "pending", ...US });
   await lead(ws, { name: "Rejected Freight", industry: "Logistics", fit: 99, verdict: "rejected", ...US });
@@ -81,9 +81,9 @@ Deno.test("the loop: Brain → ORION → decisions with reasons → suggestion �
   const t = await team(PROFILE), other = await team(PROFILE);
   await pipeline(t.ws); await pipeline(other.ws);
 
-  // 1. ORION from stored rows: verified eligible first by stored fit; pending and rejected never offered.
+  // 1. ORION from stored rows: verified eligible first, then a current reason to act (two sources, then one), never the stored score; pending and rejected never offered.
   const before = await orion(t, true);
-  assertEquals(order(before), ["Golf Software", "Alpha Software", "Bravo Freight", "Cargo Works", "Indigo Software", "Pending Freight", "Rejected Freight"]);
+  assertEquals(order(before), ["Golf Software", "Cargo Works", "Alpha Software", "Bravo Freight", "Indigo Software", "Pending Freight", "Rejected Freight"]);
   const eligible = ["Alpha Software", "Bravo Freight", "Cargo Works", "Golf Software", "Indigo Software"];
   assertEquals(offered(before).sort(), eligible);
   assertEquals(card(before, "Rejected Freight").not_recommended_because, "rejected by ATLAS verification");
@@ -113,9 +113,9 @@ Deno.test("the loop: Brain → ORION → decisions with reasons → suggestion �
   assertEquals(shown(await orion(t, true)), shown(before));
   assertEquals((await review(t.ws, t.owner, p.id, "approve")).outcome, "ok");
 
-  // 5. ORION ranks with it: software goes last among EQUAL companies. A higher stored fit still leads.
+  // 5. ORION ranks with it: software goes last among EQUAL companies. A better reason to act still leads.
   const after = await orion(t, true);
-  assertEquals(order(after), ["Golf Software", "Bravo Freight", "Cargo Works", "Alpha Software", "Indigo Software", "Pending Freight", "Rejected Freight"]);
+  assertEquals(order(after), ["Golf Software", "Cargo Works", "Bravo Freight", "Alpha Software", "Indigo Software", "Pending Freight", "Rejected Freight"]);
   assertEquals(after.lead_table!.rows.map((r) => r.name), order(after), "the list and the cards agree");
   assertStringIncludes(recommendationFact(after.recommendations!).text, 'ranked lower by your approved preference "software" (the team told us)');
   assertEquals(offered(after).sort(), eligible, "nobody was added or removed");
@@ -129,7 +129,7 @@ Deno.test("the loop: Brain → ORION → decisions with reasons → suggestion �
   // 6. With the switch off (the default) the same approval is recorded as what WOULD move; nothing visible changes.
   const off = await orion(t);
   assertEquals(order(off), order(before));
-  assertEquals([off.goal_order?.applied, off.goal_order?.moved], [false, 3]);
+  assertEquals([off.goal_order?.applied, off.goal_order?.moved], [false, 2]);
 
   // 7. Isolation, history, and undoing it.
   assertEquals(order(await orion(other, true)), order(before), "the other workspace learned nothing");
@@ -150,7 +150,8 @@ Deno.test("every reason a card can teach reaches the ranking once approved: indu
     const t = await team(PROFILE);
     const { trigger, ...over } = { trigger: false, ...odd } as Partial<Co> & { trigger: boolean };
     await lead(t.ws, { name: "Aaa Company", industry: "Logistics", ...US, fit: 60, verdict: "qualified", ...over, ...(trigger ? { signal: await fundingSignal(t.ws, "Aaa Company") } : {}) });
-    await lead(t.ws, { name: "Bbb Company", industry: "Logistics", ...US, fit: 60, verdict: "qualified" });
+    // A preference decides only between equals, so for "trigger" both have a current, one-source event of a different kind.
+    await lead(t.ws, { name: "Bbb Company", industry: "Logistics", ...US, fit: 60, verdict: "qualified", ...(trigger ? { signal: await fundingSignal(t.ws, "Bbb Company", "single_source", "expansion") } : {}) });
     assertEquals(order(await orion(t, true)), ["Aaa Company", "Bbb Company"]);
     await memoryWrite(t.ws, t.owner, "set", learned(feature, k, "deprioritize"));
     const d = await orion(t, true);
@@ -180,7 +181,7 @@ Deno.test("approved context steers ORION; waiting, rejected and retracted contex
   const g = await memoryWrite(t.ws, t.owner, "set", { kind: "preference", category: "sales_priority", fact_key: "sales_priority.current", value_type: "text", value: "Win logistics customers in Ohio" }) as unknown as Memory;
   assert(g.memory_id, JSON.stringify(g));
   const d = await orion(t, true);
-  assertEquals(order(d).slice(0, 3), ["Golf Software", "Bravo Freight", "Cargo Works"], "the priority's companies lead their tie");
+  assertEquals(order(d).slice(0, 3), ["Golf Software", "Cargo Works", "Bravo Freight"], "the priority's companies lead their tie");
   // This Brain declares no buying triggers, so nobody "serves" the goal; the funding event is not denied either.
   const fact = recommendationFact(d.recommendations!).text;
   assertStringIncludes(fact, 'is in the market of your goal "Win logistics customers in Ohio"');
@@ -211,7 +212,7 @@ Deno.test("an exclusion holds even when only the stored account shows it, in the
   assert(checkRankedList("1. Mercy Group\n2. Bravo Freight", d.lead_table!, rules).violations.some((v) => v.includes("excluded by the Company Brain")));
   const text = renderLeadTable(d.lead_table!, rules);
   assertStringIncludes(text, "1. **Bravo Freight**");
-  assertStringIncludes(text, "Not recommended (excluded by your Company Brain): Mercy Group (industry Hospitals)");
+  assertStringIncludes(text, "Not recommended (excluded by your Company Brain): Lonestar Freight (geography Texas), Lucky Group (industry Gambling), Mercy Group (industry Hospitals).");
   assertEquals(offered(await orion(other)).sort(), ["Bravo Freight", "Lonestar Freight", "Mercy Group"], "the other workspace has only its own profile rule");
 });
 
@@ -219,11 +220,12 @@ Deno.test("each card cites its own stored evidence, dates its trigger, and says 
   const t = await team(PROFILE);
   await pipeline(t.ws);
   const d = await orion(t);
-  const cargo = card(d, "Cargo Works"), bravo = card(d, "Bravo Freight");
-  assertEquals([cargo.why_now.status, cargo.why_now.date, cargo.why_now.verification, cargo.why_now.link], ["recent", daysAgo(6).slice(0, 10), "single_source", "handoff"]);
-  for (const n of [...cargo.why_it_matters.refs, ...cargo.why_now.refs]) assertEquals(d.items[n - 1].subject, "Cargo Works", "each [E#] is about that company");
-  assert(cargo.why_now.refs.length === 1);
-  assertEquals([cargo.next_action.department, cargo.next_action.requires_approval], ["ATLAS", true]);
+  // ORION reads at most eight records here (seven leads and the best event), so the leading company is the one with a citable event.
+  const golf = card(d, "Golf Software"), bravo = card(d, "Bravo Freight");
+  assertEquals([golf.why_now.status, golf.why_now.date, golf.why_now.verification, golf.why_now.link], ["recent", daysAgo(6).slice(0, 10), "verified", "handoff"]);
+  for (const n of [...golf.why_it_matters.refs, ...golf.why_now.refs]) assertEquals(d.items[n - 1].subject, "Golf Software", "each [E#] is about that company");
+  assert(golf.why_now.refs.length === 1);
+  assertEquals([golf.next_action.department, golf.next_action.requires_approval], ["ATLAS", true]);
   assertEquals([bravo.why_now.status, bravo.why_now.summary, bravo.next_action.department], ["none", null, "LISA"], "no trigger: say so, and look for one");
   const text = renderRecommendations(d.recommendations!);
   assertStringIncludes(text, "no buying trigger is stored for it");

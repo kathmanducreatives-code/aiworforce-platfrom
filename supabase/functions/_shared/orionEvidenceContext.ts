@@ -25,7 +25,7 @@ import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, t
 import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
 import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
-import { applyGoalOrder, buildRecommendations, goalOrderEnabled, withExclusions, type ExclusionSubject, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
+import { applyGoalOrder, buildRecommendations, goalOrderEnabled, rankTable, type ExclusionSubject, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
 import { orionAssessmentFor, type OrionAssessmentView } from "./orionAssessmentReadModel.ts";
 import { brainExclusionFor, strategyOf } from "./companyBrainAgentViews.ts";
 import { brainShadowEnabled } from "./brainStrategy/shadow.ts";
@@ -157,7 +157,7 @@ export interface OrionEvidenceDigest {
   items: OrionEvidenceDisplayItem[];
   /** R1.1: authoritative totals and named-account lookup (rendered BEFORE the evidence). */
   workspace?: WorkspaceFacts | null;
-  /** Every retrieved lead, one row per account, in stored-fit order (orionRankedList.ts). */
+  /** Every retrieved lead, one row per account, in ranked order (orionRankedList.ts). */
   lead_table?: LeadTable;
   /** Why it matters / why now / next step for each row of `lead_table` (orionRecommendations.ts). */
   recommendations?: RecommendationCard[];
@@ -348,7 +348,7 @@ export const ORION_BUSINESS_ANSWER_SHAPE = [
   "COUNTS AND ABSENCES:",
   "- Every count comes from WORKSPACE TOTALS. Never count the [E#] items and call that a total.",
   "- Accounts and lead candidates are different things: say which one a number refers to.",
-  "- Keep three answers apart: a count that is 0 ('0 saved contacts'), data that is not recorded ('no fit score is stored on any lead'), and data that could not be read ('could not be read — retrieval failed'). Never turn a failed read into a zero.",
+  "- Keep three answers apart: a count that is 0 ('0 saved contacts'), data that is not recorded ('no event date is recorded for it'), and data that could not be read ('could not be read — retrieval failed'). Never turn a failed read into a zero.",
   "- A company listed under COMPANIES NAMED IN THE QUESTION exists in this workspace; report what is and is not stored about it. Never say a named company has 'no record' when it is listed there.",
   "",
   "CITATIONS: cite an [E#] or [S#] only next to a claim that record itself supports. Give a signal's date as recorded (event date, or observed date when no event date is recorded).",
@@ -404,7 +404,7 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
       brain: got.brain, sources: got.sources, now,
       retrieved: got.items.length,
     });
-    const lead_table = buildLeadTable(got.items, selected);
+    const held = buildLeadTable(got.items, selected);
     // The cards read the SAME membership-checked retrieval: the Brain's goals and exclusions of
     // this workspace, its leads and signals. Nothing else is read.
     // D2 per lead, from what each lead stores (Account 2's bridge + assessment + score; no model, $0).
@@ -422,15 +422,15 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
     const leadFacts = new Map<string, { industry: string | null; employee_count: string | null; location?: string | null }>();
     for (const e of got.items) if (e.source_type === "lead" && e.d2) leadFacts.set(e.provenance.record_id, { industry: e.d2.industry, employee_count: e.d2.employee_count, location: e.d2.location ?? null });
     // W6: goal-aware order inside ties. AGENTORY_ORION_GOAL_ORDER=true applies it; otherwise (shadow on)
-    // only what WOULD move is recorded. Either way eligibility, tiers and stored fits are untouched.
+    // only what WOULD move is recorded. Either way eligibility, tiers and the five answers are untouched.
     const shadowOn = brainShadowEnabled(), orderOn = goalOrderEnabled();
     const strategy = got.brain && (shadowOn || orderOn) ? strategyOf(got.brain) : null;
     const recInput = {
-      table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, assessments, strategy, leadFacts, shadow: shadowOn,
+      table: held, buyerPersonas: personas, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, assessments, strategy, leadFacts, shadow: shadowOn,
       excluded: got.brain ? (c: ExclusionSubject) => { const hit = brainExclusionFor(got.brain!, c); return hit ? { label: hit } : null; } : undefined,
     };
-    // The ranked list carries the exclusions too, so its rules, check and fallback never offer an excluded company.
-    const ruled = withExclusions(recInput);
+    // The ranked list carries the exclusions and the five answers too, so its rules, check and fallback never offer an excluded company.
+    const ruled = rankTable(recInput);
     const built = buildRecommendations({ ...recInput, table: ruled });
     const ordered = applyGoalOrder(ruled, built, { enabled: orderOn });
     return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table: ordered.table, recommendations: ordered.cards, goal_order: ordered.record };

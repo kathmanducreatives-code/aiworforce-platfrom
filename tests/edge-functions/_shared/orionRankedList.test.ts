@@ -1,36 +1,46 @@
 // ORION RANKED-LIST INTEGRITY (2026-12-18) — hosted acceptance of 0b8a6d75, S2 paraphrase 5: a ranking
 // of the workspace's existing leads listed one company twice, placed 12-point leads above 34-point
-// leads, then corrected itself in prose. The stored fit order is the contract; no score is computed.
+// leads, then corrected itself in prose. The table's order is the contract. Since 2026-12-26 that order is
+// the five separate answers (opportunityDimensions.ts), never the stored score; "grade" below stands for
+// how much is established about a company: 34 one rule proven, 28 only reported, 12 nothing known, null a reported mismatch.
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildLeadTable, checkRankedList, rankedListFact, renderLeadTable } from "../../../supabase/functions/_shared/orionRankedList.ts";
+import { buildLeadTable, checkRankedList, type LeadTable, rankedListFact, renderLeadTable, withDimensions } from "../../../supabase/functions/_shared/orionRankedList.ts";
+import { opportunityDimensions, type RuleStanding } from "../../../supabase/functions/_shared/opportunityDimensions.ts";
 import type { EvidenceItem } from "../../../supabase/functions/_shared/evidence/model.ts";
 import { installFakeNetwork, type Row } from "../_helpers/fakeNetwork.ts";
 import { CONVERSATION, modelRequest, sendTurn, SUPABASE_URL, WORKSPACE } from "../_helpers/pilotTurn.ts";
 
-const lead = (id: string, name: string, fit: number | null, status = "pending", domain: string | null = null): EvidenceItem => ({
+const GRADE = new Map<string, number | null>();
+const lead = (id: string, name: string, grade: number | null, status = "pending", domain: string | null = null): EvidenceItem => (GRADE.has(name) || GRADE.set(name, grade), {
   id: `lead:${id}`, workspace_id: "w", source_type: "lead", source_url: null, published_at: null, retrieved_at: "2026-12-01T00:00:00Z",
-  subject: { name, domain }, content: `Lead ${status}${fit == null ? "" : ` (fit ${fit})`}`, verification: "inference", confidence: "medium",
-  permissions: { scope: "workspace", workspace_id: "w" }, provenance: { table: "lead_candidates", record_id: id }, score: fit,
+  subject: { name, domain }, content: `Lead ${status}`, verification: "inference", confidence: "medium",
+  permissions: { scope: "workspace", workspace_id: "w" }, provenance: { table: "lead_candidates", record_id: id },
 });
 // Northwind-like: two 34s, a 28, two 12s, one unscored, and a duplicate record of Acme.
+const RULES: Record<string, RuleStanding[]> = {
+  "34": [{ label: "company size", strength: "mandatory", result: "met", basis: "proven" }, { label: "geography", strength: "mandatory", result: "unknown", basis: "provider_reported" }],
+  "28": [{ label: "company size", strength: "mandatory", result: "met", basis: "provider_reported" }, { label: "geography", strength: "mandatory", result: "unknown", basis: "provider_reported" }],
+  "12": [], "null": [{ label: "company size", strength: "mandatory", result: "not_met", basis: "provider_reported" }],
+};
+const graded = (t: LeadTable) => withDimensions(t, (r) => opportunityDimensions({ excluded_by: null, atlas: { verdict: null, stale: false }, rules: RULES[String(GRADE.get(r.name))], signals: [],
+  buyer: { title: null, personas: [], role_verified: false }, contact: { on_file: false, readiness: null } }));
 const ALL = [lead("1", "Acme Fabrication", 34), lead("2", "Borealis Plastics", 34), lead("3", "Cobalt Machining", 28),
   lead("4", "Delta Castings", 12), lead("5", "Evergreen Tooling", 12), lead("6", "Foundry Six", null), lead("7", "Acme Fabrication", 30)];
 const SAMPLE = ALL.slice(0, 6);
-const T = buildLeadTable(ALL, SAMPLE);
+const T = graded(buildLeadTable(ALL, SAMPLE));
 const opts = { all: true, sampleSize: SAMPLE.length };
 
-Deno.test("the table: one row per company, stored-fit order, explicit ties, unscored last, duplicates reported", () => {
-  assertEquals(T.rows.map((r) => [r.position, r.name, r.fit, r.tie]), [
+Deno.test("the table: one row per company, in the order of what is established, explicit ties, duplicates reported", () => {
+  assertEquals(T.rows.map((r) => [r.position, r.name, GRADE.get(r.name), r.tie]), [
     [1, "Acme Fabrication", 34, true], [2, "Borealis Plastics", 34, true], [3, "Cobalt Machining", 28, false],
     [4, "Delta Castings", 12, true], [5, "Evergreen Tooling", 12, true], [6, "Foundry Six", null, false]]);
   assertEquals(T.duplicates, 1);
   assertEquals(T.rows[0].lead_ids, ["1", "7"]);
-  assertEquals(T.rows[0].fits, [34, 30]);
   const fact = rankedListFact(T, { all: true, total: 7 }).text;
-  assertStringIncludes(fact, "1. Acme Fabrication — not verified by ATLAS; fit 34 (records: 34, 30) (tied with Borealis Plastics)");
+  assertStringIncludes(fact, "1. Acme Fabrication (tied with Borealis Plastics) — not verified by ATLAS; qualify further; company fit matches some criteria; buying intent not known; evidence partly proven; because required but not proven: geography");
   assertStringIncludes(fact, "list all 6");
   assertStringIncludes(fact, "2 lead records of ONE company — list it once");
-  assertStringIncludes(fact, "not a new assessment");
+  assertFalse(/\bfit \d/.test(fact), "no stored score reaches the prompt");
 });
 
 const HOSTED_FAILURE = [
@@ -48,7 +58,7 @@ Deno.test("the hosted failure is caught: duplicate company, 12-point leads above
   const c = checkRankedList(HOSTED_FAILURE, T, opts);
   assert(c.checked);
   assert(c.violations.some((v) => v.startsWith("Acme Fabrication is listed twice")), c.violations.join(" | "));
-  assert(c.violations.some((v) => v.includes("Acme Fabrication (fit 34) is ranked below Delta Castings (fit 12)")), c.violations.join(" | "));
+  assert(c.violations.some((v) => v.startsWith("Acme Fabrication (qualify further; company fit matches some criteria") && v.includes("is ranked below Delta Castings (qualify further; company fit not known")), c.violations.join(" | "));
   assert(c.violations.some((v) => v.includes("missing: Foundry Six")), c.violations.join(" | "));
 });
 
@@ -85,7 +95,7 @@ Deno.test("positions, references, invented companies and unsupported claims", ()
   assert(c.violations.some((v) => v.includes("Acme Fabrication is called verified")), c.violations.join(" | "));
   assert(c.violations.some((v) => v.includes("Granite Works")), c.violations.join(" | "));
   // A verified/qualified status supports the word.
-  const q = buildLeadTable([lead("1", "Acme Fabrication", 34, "qualified"), lead("2", "Borealis Plastics", 20)], []);
+  const q = graded(buildLeadTable([lead("1", "Acme Fabrication", 34, "qualified"), lead("2", "Borealis Plastics", 34)], []));
   assertEquals(checkRankedList("1. Acme Fabrication — qualified, fit 34\n2. Borealis Plastics — fit 20", q, { all: true, sampleSize: 0 }).violations, []);
 });
 
@@ -94,12 +104,12 @@ Deno.test("prose without a ranked list, or a list of one, is not checked", () =>
   assertFalse(checkRankedList("1. Acme Fabrication — fit 34", T, opts).checked);
 });
 
-Deno.test("the fallback is the stored order itself, labelled, with every company once and what is missing", () => {
+Deno.test("the fallback is the table's own order, labelled, with every company once and what is missing", () => {
   const out = renderLeadTable(T, { all: true, total: 7 });
-  assertStringIncludes(out, "1. **Acme Fabrication** — not verified by ATLAS; fit 34 (records: 34, 30) (tied with Borealis Plastics)");
+  assertStringIncludes(out, "1. **Acme Fabrication** (tied with Borealis Plastics) — not verified by ATLAS; qualify further");
   assert(!/^\d+=\./m.test(out), "no \"N=.\" markers: Markdown does not render them as a list");
-  assertStringIncludes(out, "6. **Foundry Six** — not verified by ATLAS; no fit score stored");
-  assertStringIncludes(out, "not a new assessment");
+  assertStringIncludes(out, "6. **Foundry Six** — not verified by ATLAS; qualify further; company fit likely mismatch");
+  assertStringIncludes(out, "The person on file and their phone never change the order");
   assertStringIncludes(out, "1 duplicate lead record");
   assertEquals(checkRankedList(out, T, opts).violations, [], "the fallback satisfies its own contract");
 });
@@ -114,7 +124,7 @@ const BRAIN = {
   buyer_personas: ["VP Operations"], triggers: ["New plant"],
 };
 function tables(): Record<string, Row[]> {
-  const leads = ALL.map((e, i) => ({ id: e.provenance.record_id, workspace_id: WORKSPACE, account_id: `a${i}`, status: "pending", fit_score: e.score,
+  const leads = ALL.map((e, i) => ({ id: e.provenance.record_id, workspace_id: WORKSPACE, account_id: `a${i}`, status: "pending", fit_score: GRADE.get(e.subject.name!),
     reason: null, created_at: "2026-12-01T09:00:00Z", accounts: { name: e.subject.name, domain: null, linkedin_url: null } }));
   return {
     conversations: [{ id: CONVERSATION, workspace_id: WORKSPACE, user_id: "user-1", title: "New chat", created_at: "2026-12-07T09:00:00Z" }],
@@ -160,7 +170,7 @@ Deno.test("e2e: a regeneration that is still broken is replaced by the stored or
   const { out, meta } = await turn(HOSTED_FAILURE, HOSTED_FAILURE);
   const rl = meta?.orion_ranked_list as Record<string, unknown>;
   assertEquals([rl.regenerated, rl.fallback], [true, true]);
-  assertStringIncludes(out.content, "Your held leads, in stored order:");
+  assertStringIncludes(out.content, "Your held leads, in ranked order:");
   // Checked against this unit's table (the turn's own sample holds every lead record, so its refs go to E7).
   assertEquals(checkRankedList(out.content, T, { all: true, sampleSize: ALL.length }).violations.filter((v) => !v.includes("[E")), []);
 });

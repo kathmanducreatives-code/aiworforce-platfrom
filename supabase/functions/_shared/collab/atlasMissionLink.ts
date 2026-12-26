@@ -11,6 +11,7 @@
 // approved. No caller supplies the verdict, so a browser cannot fabricate one
 // (the service-key `atlas_report` hook stays the path for ATLAS's own reports).
 
+import { RECORD_ACTOR } from "../commercial/discoveryBridge.ts";
 import { atlasResultFromMission, type AtlasResearchResult } from "./atlasToOrion.ts";
 import type { HandoffStatus } from "./contract.ts";
 import type { HeldFact, HeldFactsV1, ResearchNeed } from "../signalHandoff.ts";
@@ -97,10 +98,17 @@ export interface SavedLeadRow {
   id: string;
   status: string | null;
   reason: string | null;
-  fit_score: number | null;
+  /** ATLAS's stored company verification; a saved status alone is weaker. */
+  atlas_verdict?: string | null; atlas_verification_stale?: string | null; checks?: unknown;
   created_at: string;
   account_id: string | null;
   accounts?: { domain?: string | null; name?: string | null } | null;
+}
+
+/** How well the result is established, never the discovery rank (title and phone): a current ATLAS verdict, else proven or reported checks. */
+function confidenceOf(l: SavedLeadRow): "high" | "medium" | "low" {
+  if (l.atlas_verdict && l.atlas_verdict !== "pending" && l.atlas_verification_stale !== "true") return "high";
+  return Array.isArray(l.checks) && l.checks.some((c) => (c as { actor?: unknown } | null)?.actor === RECORD_ACTOR && (c as { result?: unknown }).result !== "unknown") ? "medium" : "low";
 }
 
 /**
@@ -124,7 +132,7 @@ export function resultFromSavedLead(h: LinkableHandoff, rows: readonly SavedLead
     lead_candidate_id: lead.id, account_id: lead.account_id,
     reasons: lead.reason ? [lead.reason] : [],
     evidence: [{ ref: `lead_candidates:${lead.id}` }],
-    confidence: (lead.fit_score ?? 0) >= 75 ? "high" : (lead.fit_score ?? 0) >= 50 ? "medium" : "low",
+    confidence: confidenceOf(lead),
     stages_completed: ["sourced", "qualified", "saved"],
     persisted: true,
   });

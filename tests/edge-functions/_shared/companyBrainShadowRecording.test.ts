@@ -66,17 +66,17 @@ const base = (id: string, type: EvidenceItem["source_type"], name: string, domai
   subject: { name, domain }, content, verification: "single_source", confidence: "medium",
   permissions: { scope: "workspace", workspace_id: A }, provenance: { table: type === "lead" ? "lead_candidates" : "signal_events", record_id: id },
 });
-const lead = (id: string, name: string, domain: string, fit: number, content: string, signalId: string | null): EvidenceItem => ({
-  ...base(id, "lead", name, domain, `${content} (fit ${fit})`), score: fit, verification: "inference",
+const lead = (id: string, name: string, domain: string, content: string, signalId: string | null): EvidenceItem => ({
+  ...base(id, "lead", name, domain, content), verification: "inference",
   atlas: { verdict: "qualified", verified_at: "2026-12-20T10:00:00Z", stale: false, signal_id: signalId },
 });
 const sig = (id: string, name: string, content: string): EvidenceItem => ({ ...base(id, "lisa_signal", name, null, content), published_at: "2026-12-10T00:00:00Z" });
 
 function orionInput(b: SharedBrainContext, strategy: boolean): RecommendationInput {
   const all = [
-    lead("L1", "Prairie Freight", "prairiefreight.example", 30, "Lead qualified truck transportation, Fort Scott, Kan.", "S1"),
-    lead("L2", "Lone Star Logistics", "lonestar.example", 28, "Lead qualified logistics company in Austin, Texas", null),
-    lead("L3", "Buckeye Logistics", "buckeye.example", 26, "Lead qualified logistics, Columbus, OH", null),
+    lead("L1", "Prairie Freight", "prairiefreight.example", "Lead qualified truck transportation, Fort Scott, Kan.", "S1"),
+    lead("L2", "Lone Star Logistics", "lonestar.example", "Lead qualified logistics company in Austin, Texas", null),
+    lead("L3", "Buckeye Logistics", "buckeye.example", "Lead qualified logistics, Columbus, OH", null),
     sig("S1", "Prairie Freight", "Prairie Freight opens a new warehouse in Fort Scott, Kan."),
   ];
   const sample = all.slice();
@@ -97,8 +97,9 @@ Deno.test("W3 ORION: the shadow record never reaches a rendered, prompted or sto
   const on = buildRecommendations(orionInput(b, true));
   const why = recommendationView(on).map((c) => c.why_it_matters);
   assert(why[0].includes('serves your goal "Win logistics customers in the Midwest by March"'), why[0]);
-  assert(why[1].includes("serves no stated Company Brain goal") && !why[1].includes("shares"), why[1]);
-  assert(why[2].includes("is in the market of your goal") && why[2].includes("no current buying trigger"), why[2]);
+  const of = (n: string) => why[on.findIndex((c) => c.name === n)];
+  assert(of("Lone Star Logistics").includes("serves no stated Company Brain goal") && !of("Lone Star Logistics").includes("shares"), of("Lone Star Logistics"));
+  assert(of("Buckeye Logistics").includes("is in the market of your goal") && of("Buckeye Logistics").includes("no current buying trigger"), of("Buckeye Logistics"));
   assert(off.every((c) => c.goal_shadow === undefined));
   assert(on.every((c) => c.goal_shadow !== undefined));
   assertEquals(on.map(strip), off.map(strip));

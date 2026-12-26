@@ -3566,7 +3566,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         facts.push(...policyNoteFacts(turnRouting), ...(evidenceDigest ? digestFacts(evidenceDigest) : []));
         // ── RANKED-LIST INTEGRITY (orionRankedList.ts) ────────────────────
         // A question that ranks, compares or assesses HELD leads (the reading's own ask kinds, not its
-        // words) is answered against the stored-fit order of every retrieved lead, one row per company,
+        // words) is answered against the ranked order of every retrieved lead, one row per company,
         // and the reply is checked against it: one regeneration at most, then the stored order itself.
         const rankAsks = (understood.completeness?.asks ?? []).filter((a) => a.kind === "assess_fit" || a.kind === "evaluate_recommend" || a.kind === "use_existing");
         const leadTable = evidenceDigest?.lead_table;

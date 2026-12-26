@@ -16,8 +16,8 @@ const base = (id: string, type: EvidenceItem["source_type"], name: string, domai
   subject: { name, domain }, content, verification: "single_source", confidence: "medium",
   permissions: { scope: "workspace", workspace_id: WS }, provenance: { table: type === "lead" ? "lead_candidates" : "signal_events", record_id: id },
 });
-const lead = (id: string, name: string, domain: string, fit: number, verdict: "qualified" | "pending" | "rejected" | null, signal: string | null, content = "Lead new"): EvidenceItem => ({
-  ...base(id, "lead", name, domain, `${content} (fit ${fit})`), score: fit, verification: "inference",
+const lead = (id: string, name: string, domain: string, verdict: "qualified" | "pending" | "rejected" | null, signal: string | null, content = "Lead new"): EvidenceItem => ({
+  ...base(id, "lead", name, domain, content), verification: "inference",
   atlas: { verdict, verified_at: verdict ? "2026-12-20T10:00:00Z" : null, stale: false, signal_id: signal },
 });
 const signal = (id: string, name: string, published: string | null, content: string, extra: Partial<EvidenceItem> = {}): EvidenceItem => ({
@@ -32,11 +32,11 @@ const GOALS: BrainGoal[] = [
 
 function input(over: Partial<RecommendationInput> = {}): RecommendationInput {
   const all = [
-    lead("L1", "Prairie Metalworks", "prairiemetal.com", 22, "qualified", "S1", "Lead qualified manufacturing Ohio"),
-    lead("L2", "Megacorp Industries", "megacorp.com", 40, "rejected", "S2"),
-    lead("L3", "Riverbend Plastics", "riverbend.com", 30, "qualified", "S3", "Lead qualified food packaging"),
-    lead("L4", "Cobalt Machining", "cobalt.com", 28, "qualified", null),
-    lead("L5", "Old Fab Co", "oldfab.com", 34, null, null),
+    lead("L1", "Prairie Metalworks", "prairiemetal.com", "qualified", "S1", "Lead qualified manufacturing Ohio"),
+    lead("L2", "Megacorp Industries", "megacorp.com", "rejected", "S2"),
+    lead("L3", "Riverbend Plastics", "riverbend.com", "qualified", "S3", "Lead qualified food packaging"),
+    lead("L4", "Cobalt Machining", "cobalt.com", "qualified", null),
+    lead("L5", "Old Fab Co", "oldfab.com", null, null),
     signal("S1", "Prairie Metalworks Inc.", "2026-12-10T00:00:00Z", "Prairie Metalworks opens a new plant in Ohio"),
     signal("S2", "Megacorp Industries", null, "Megacorp expands"),
     signal("S3", "Riverbend Plastics", null, "Riverbend adds a packaging line"), // undated
@@ -49,7 +49,7 @@ function input(over: Partial<RecommendationInput> = {}): RecommendationInput {
 Deno.test("cards: ranked-list order, a rejected company is never recommendable, verified-only when any is verified", () => {
   const cards = buildRecommendations(input());
   assertEquals(cards.map((c) => [c.name, c.recommendable]), [
-    ["Riverbend Plastics", true], ["Cobalt Machining", true], ["Prairie Metalworks", true], ["Old Fab Co", false], ["Megacorp Industries", false]]);
+    ["Prairie Metalworks", true], ["Cobalt Machining", true], ["Riverbend Plastics", true], ["Old Fab Co", false], ["Megacorp Industries", false]]);
   assertEquals(cards.find((c) => c.name === "Megacorp Industries")!.not_recommended_because, "rejected by ATLAS verification");
   assertEquals(cards.find((c) => c.name === "Megacorp Industries")!.next_action, { department: null, action: "none: not a recommendation", requires_approval: false, paid: false, estimated_usd: null, cost_note: null });
   assertStringIncludes(cards.find((c) => c.name === "Old Fab Co")!.not_recommended_because!, "not (yet)");

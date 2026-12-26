@@ -158,8 +158,8 @@ Deno.test("digest: each lead says what ATLAS's verification stored; an undated e
 
 Deno.test("digest: a stale verification is labelled stale, never as current", () => {
   const e: EvidenceItem = { id: "lead:x", workspace_id: WS, source_type: "lead", source_url: null, published_at: null, retrieved_at: "2026-08-01T00:00:00Z",
-    subject: { name: "Aged Co", domain: null }, content: "Lead qualified (fit 20)", verification: "stale", confidence: "medium",
-    permissions: { scope: "workspace", workspace_id: WS }, provenance: { table: "lead_candidates", record_id: "x" }, score: 20,
+    subject: { name: "Aged Co", domain: null }, content: "Lead qualified", verification: "stale", confidence: "medium",
+    permissions: { scope: "workspace", workspace_id: WS }, provenance: { table: "lead_candidates", record_id: "x" },
     atlas: { verdict: "qualified", verified_at: "2026-08-01T00:00:00Z", stale: true, signal_id: null } };
   const text = buildOrionEvidenceDigest({ items: [e], brain: null, sources: {}, now: NOW }).facts[0].text;
   assertStringIncludes(text, "ATLAS verification qualified on 2026-08-01 is STALE");
@@ -168,20 +168,20 @@ Deno.test("digest: a stale verification is labelled stale, never as current", ()
 
 // ══ The ranked-list contract ══════════════════════════════════════════════════════════════════
 
-Deno.test("table: verification tier first (eligible, not verified/pending, rejected), stored fit within a tier", async () => {
+Deno.test("table: verification tier first (eligible, not verified/pending, rejected); the stored score never orders", async () => {
   const { t } = await d1Table();
-  assertEquals(t.rows.map((r) => [r.position, r.name, r.verdict, r.tier, r.fit]), [
-    [1, "Prairie Metalworks", "qualified", 0, 22],
-    [2, "Old Fab Co", "not_verified", 1, 34],
-    [3, "Provider Qualified Inc", "not_verified", 1, 30],
-    [4, "Riverbend Plastics", "pending", 1, 22],
-    [5, "Megacorp Industries", "rejected", 2, 40]]);
+  assertEquals(t.rows.map((r) => [r.position, r.name, r.verdict, r.tier]), [
+    [1, "Prairie Metalworks", "qualified", 0],
+    [2, "Old Fab Co", "not_verified", 1],
+    [3, "Provider Qualified Inc", "not_verified", 1],
+    [4, "Riverbend Plastics", "pending", 1],
+    [5, "Megacorp Industries", "rejected", 2]]);
   // "Verified" needs ATLAS's verification; "qualified" may also come from the status.
   const pq = t.rows.find((r) => r.name === "Provider Qualified Inc")!;
   assertEquals([pq.supports_verified, pq.supports_qualified], [false, true]);
   assertEquals(t.rows[0].supports_verified, true);
-  // Prairie Metalworks (22) and Riverbend Plastics (22) are in different tiers: not a tie.
-  assertEquals(t.rows.filter((r) => r.tie).map((r) => r.name), []);
+  // Inside the unverified tier nothing separates the three yet; a verified or rejected company never ties with them.
+  assertEquals(t.rows.filter((r) => r.tie).map((r) => r.name), ["Old Fab Co", "Provider Qualified Inc", "Riverbend Plastics"]);
 });
 
 Deno.test("table: the buying trigger is linked by signal_id, even when the event names the company differently", async () => {
@@ -201,8 +201,8 @@ Deno.test("contract: the count is a maximum, only verified companies are recomme
   const { t } = await d1Table();
   const fact = rankedListFact(t, { all: false, total: 5, count: 3 }).text;
   assertStringIncludes(fact, "1 verified eligible by ATLAS, 1 rejected by ATLAS verification");
-  assertStringIncludes(fact, "1. Prairie Metalworks — ATLAS verified eligible on 2026-12-20; fit 22");
-  assertStringIncludes(fact, "5. Megacorp Industries — REJECTED by ATLAS verification on 2026-12-20 — never recommend; fit 40");
+  assertStringIncludes(fact, "1. Prairie Metalworks — ATLAS verified eligible on 2026-12-20;");
+  assertStringIncludes(fact, "5. Megacorp Industries — REJECTED by ATLAS verification on 2026-12-20 — never recommend;");
   assertStringIncludes(fact, "list AT MOST 3. It is a maximum, not a target — fewer (even none) is the right answer");
   assertStringIncludes(fact, "1 company is verified eligible by ATLAS: recommend ONLY it (at most 3)");
   assertStringIncludes(fact, "product fit (NOT ASSESSED: no commercial assessment exists on this deployment");
@@ -271,7 +271,7 @@ Deno.test("checker: 'list all our leads' lists a rejected company too — last, 
 Deno.test("fallback with a count: verified only, the rest named as not recommended, and it satisfies its own contract", async () => {
   const { sample, t } = await d1Table();
   const out = renderLeadTable(t, { all: false, total: 5, count: 3 });
-  assertStringIncludes(out, "Up to 3 of your held leads, in stored order:");
+  assertStringIncludes(out, "Up to 3 of your held leads, in ranked order:");
   assertStringIncludes(out, "1. **Prairie Metalworks** — ATLAS verified eligible on 2026-12-20");
   assertFalse(/^2\. /m.test(out), "only one company can be recommended");
   assertStringIncludes(out, "Only 1 company can be recommended of the 3 asked for.");
@@ -301,11 +301,11 @@ Deno.test("ties: a tie the count cuts through is said; a tie across tiers is not
     lead("D", "Delta Plant", "delta.com", 25, "new", "2026-12-04T09:00:00Z"),
   ], []);
   const t = buildLeadTable(items, items);
-  assertEquals(t.rows.map((r) => [r.name, r.tie]), [["Alpha Plant", false], ["Beta Plant", true], ["Gamma Plant", true], ["Delta Plant", false]]);
+  assertEquals(t.rows.map((r) => [r.name, r.tie]), [["Alpha Plant", true], ["Beta Plant", true], ["Gamma Plant", true], ["Delta Plant", false]]);
   const fact = rankedListFact(t, { all: false, total: 4, count: 2 }).text;
   assertStringIncludes(fact, "Position 2 (Beta Plant) is tied with Gamma Plant, which falls outside the 2 asked for: say so in words");
-  assertStringIncludes(fact, "2. Beta Plant — ATLAS verified eligible on 2026-12-20; fit 25 (tied with Gamma Plant)");
-  assertFalse(fact.includes("tied with Delta Plant"), "an unverified 25 is not tied with a verified 25");
+  assertStringIncludes(fact, "2. Beta Plant (tied with Alpha Plant, Gamma Plant) — ATLAS verified eligible on 2026-12-20;");
+  assertFalse(fact.includes("tied with Delta Plant"), "an unverified company is not tied with a verified one");
   const out = renderLeadTable(t, { all: false, total: 4, count: 2 });
   assertStringIncludes(out, "Beta Plant is tied with Gamma Plant, which is not shown: the stored record does not separate them.");
   assert(!/^\d+=\./m.test(out));
@@ -314,7 +314,7 @@ Deno.test("ties: a tie the count cuts through is said; a tie across tiers is not
   assertEquals(checkRankedList(swapped, t, { all: false, sampleSize: items.length, count: 2 }).violations, []);
 });
 
-Deno.test("control: a workspace nobody verified keeps the R2 behaviour — stored fit order, each called not verified", async () => {
+Deno.test("control: a workspace nobody verified is still listed, each company called not verified", async () => {
   const items = await retrieve([
     lead("1", "Acme Fabrication", "acme.com", 34, "new", "2026-12-04T10:00:00Z"),
     lead("2", "Borealis Plastics", "borealis.com", 28, "new", "2026-12-04T10:00:00Z"),
@@ -327,7 +327,7 @@ Deno.test("control: a workspace nobody verified keeps the R2 behaviour — store
   const reply = ["1. Acme Fabrication — not verified", "2. Borealis Plastics — not verified"].join("\n");
   assertEquals(checkRankedList(reply, t, { all: false, sampleSize: items.length, count: 2 }).violations, []);
   const out = renderLeadTable(t, { all: false, total: 3, count: 2 });
-  assertStringIncludes(out, "2. **Borealis Plastics** — not verified by ATLAS; fit 28");
+  assertStringIncludes(out, "2. **Borealis Plastics** (tied with Acme Fabrication, Cobalt Machining) — not verified by ATLAS;");
   assertEquals(checkRankedList(out, t, { all: false, sampleSize: items.length, count: 2 }).violations, []);
 });
 
@@ -378,7 +378,7 @@ Deno.test("e2e: the count reaches ORION's contract, and a pre-D1 answer twice en
   assertEquals(out.status, 200);
   const rl = meta?.orion_ranked_list as Record<string, unknown>;
   assert(rl, `ranked-list contract applied: ${JSON.stringify(meta?.chat_brain)}`);
-  assertEquals([rl.version, rl.count, rl.verified_rows, rl.rejected_rows, rl.regenerated, rl.fallback], ["orion-ranked-list-v2", 3, 1, 1, true, true]);
+  assertEquals([rl.version, rl.count, rl.verified_rows, rl.rejected_rows, rl.regenerated, rl.fallback], ["orion-ranked-list-v3", 3, 1, 1, true, true]);
   assert((rl.violations as string[]).includes("Megacorp Industries was rejected by ATLAS verification and must not be recommended"));
   assert(prompts.some((p) => p.includes("list AT MOST 3")), "the count is in the prompt ORION answered");
   // The hand-off link resolved through task_plans over the (faked) REST API: Prairie Metalworks' row names its trigger.
@@ -399,7 +399,7 @@ Deno.test("e2e: a correct verification-first answer with why it matters, why now
   const rl = meta?.orion_ranked_list as Record<string, unknown>;
   assertEquals([rl.checked, rl.violations, rl.regenerated, rl.fallback], [true, [], false, false]);
   const rec = rl.recommendations as Record<string, unknown>;
-  assertEquals([rec.version, rec.cards, rec.checked, rec.violations, rec.appended], ["orion-recommendations-v2", 1, true, [], false]);
+  assertEquals([rec.version, rec.cards, rec.checked, rec.violations, rec.appended], ["orion-recommendations-v3", 1, true, [], false]);
 });
 
 Deno.test("e2e: an answer without why now / next step, twice, keeps ORION's correct order and appends the stored cards", async () => {

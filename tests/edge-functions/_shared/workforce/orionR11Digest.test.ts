@@ -19,7 +19,7 @@ async function digest(message: string, failing: string[] = [], userId = USER) {
 
 Deno.test("totals: accounts, leads, scored, qualified, contacts, signals, hiring, monitoring — counted, not sampled (tests 4, 6, 10, 20)", async () => {
   const t = allText(await digest(PROMPTS[3]));
-  for (const s of ["Accounts indexed", ": 145", "Lead candidates", ": 61", "new 61", "Leads with a stored fit score: 0",
+  for (const s of ["Accounts indexed", ": 145", "Lead candidates", ": 61", "new 61", "Leads with a stored outreach rank (contact title, phone, industry words; not company fit): 0",
     "Leads with status qualified: 0", "Saved decision-maker contacts: 0", "Stored LISA signals", ": 37", "Hiring signals: 21",
     "Monitoring subjects: 1", "currently enabled: 0"]) assertStringIncludes(t, s);
 });
@@ -41,7 +41,7 @@ Deno.test("the eight-item evidence sample is never presented as a total (tests 6
 Deno.test("named companies are found in accounts even when they are not leads (test 8: Laminar, Epsilon3, Civilgrid)", async () => {
   const t = allText(await digest(PROMPTS[7]));
   for (const n of ["Laminar", "Epsilon3", "Civilgrid"]) assert(new RegExp(`${n} \\([^)]*\\): indexed in accounts[^\\n]*NOT a lead candidate`).test(t), `${n}: ${t}`);
-  assert(/Hyperbound \([^)]*\): indexed in accounts[^\n]*lead candidate \(status new, no fit score\)/.test(t), t);
+  assert(/Hyperbound \([^)]*\): indexed in accounts[^\n]*lead candidate \(status new, no outreach rank\)/.test(t), t);
 });
 
 Deno.test("Hyperbound's decision-maker fields: zero saved contacts is stated, not guessed (test 9)", async () => {

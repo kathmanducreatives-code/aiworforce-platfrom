@@ -418,7 +418,8 @@ export async function collectExecutiveContext(
       influence("You rejected this lead", "decision", "left out of the brief", `lead_candidates:${id}`);
       continue;
     }
-    let fit = n(r.fit_score);
+    // On a discovery lead `fit_score` is the outreach order (contact title, phone flag), not company fit.
+    let fit = s(r.lead_type) === "lead_pipeline" ? null : n(r.fit_score);
     if (fit !== null && fit <= 1) fit = fit * 100;
     const pr = String(r.priority ?? "").toLowerCase();
     const reasons: string[] = [];
@@ -451,7 +452,7 @@ export async function collectExecutiveContext(
       score += 8; reasons.push(`supports your goal: ${clip(leadGoal, 60)}`);
       influence(`Goal: ${clip(leadGoal, 80)}`, "Company Brain goals", "ranked higher", `lead_candidates:${id}`);
     }
-    const reasonText = clip(s(r.reason), 140);
+    const reasonText = s(r.lead_type) === "lead_pipeline" ? null : clip(s(r.reason), 140);
     if (reasonText) reasons.unshift(reasonText);
     const name = accountName(accountId);
     const next = atlas?.verification === "pending" ? "ask ATLAS to plan a verification (the plan is free)" : clip(s(r.next_action), 80);

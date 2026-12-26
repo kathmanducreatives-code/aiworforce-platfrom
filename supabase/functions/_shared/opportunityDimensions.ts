@@ -1,7 +1,7 @@
-// OPPORTUNITY DIMENSIONS: PROPOSAL, NOT WIRED INTO ANY EDGE FUNCTION. PURE.
+// OPPORTUNITY DIMENSIONS. PURE: no I/O, no model, no score.
 //
 // Five separate answers about a saved company, and one decision about what to do next. It adds no
-// score and no evidence: it reads what ATLAS, LISA and D2 already decided.
+// evidence: it reads what ATLAS, LISA and D2 already decided.
 //
 //   company_fit          does the company match the Company Brain, on what is known?
 //   evidence_confidence  how well is that established?
@@ -10,11 +10,11 @@
 //   contact_readiness    could that person be approached?
 //
 // ORDER = gate, then decision, fit, intent, confidence. Buyer and contact choose the NEXT STEP only.
-// Approved preferences order only companies whose keys are equal (applyGoalOrder), so they can never
+// The discovery rank stored in `fit_score` (title, phone, industry words) is an outreach order and is
+// never read here. Approved preferences order only companies whose keys are equal (applyGoalOrder), so they can never
 // cross a gate. Unknown is always its own level with its reason; it never reads as a failure.
-import { personaFor } from "../../../supabase/functions/_shared/commercial/companyAssessment.ts";
-import type { TriggerStatus } from "../../../supabase/functions/_shared/orionRecommendations.ts";
-import type { VerificationClass } from "../../../supabase/functions/_shared/evidence/model.ts";
+import { personaFor } from "./commercial/companyAssessment.ts";
+import type { VerificationClass } from "./evidence/model.ts";
 
 export const OPPORTUNITY_DIMENSIONS_VERSION = "opportunity-dimensions-1" as const;
 
@@ -27,16 +27,16 @@ export interface RuleStanding {
   /** Equally strong sources disagree. */
   conflict?: boolean;
 }
-export interface TriggerIn { status: TriggerStatus; verification: VerificationClass | null; summary: string | null }
+export interface TriggerIn { status: "recent" | "this_quarter" | "old" | "undated" | "none"; verification: VerificationClass | null; summary: string | null }
 export interface DimensionInput {
-  /** Company Brain exclusion, or the team's own rejection: always first. */
+  /** Company Brain exclusion, or the team's own rejection, in words: always first. */
   excluded_by: string | null;
   atlas: { verdict: "qualified" | "pending" | "rejected" | null; stale: boolean };
   rules: readonly RuleStanding[];
   /** The company's non-synthetic signals. */
   signals: readonly TriggerIn[];
   buyer: { title: string | null; personas: readonly string[]; role_verified: boolean };
-  contact: { on_file: boolean; readiness: "ready_for_review" | "not_ready" | "blocked" | null; phone_reported: boolean | null };
+  contact: { on_file: boolean; readiness: string | null };
 }
 
 export type FitLevel = "strong" | "partial" | "unknown" | "weak" | "not_eligible";
@@ -54,7 +54,7 @@ export interface OpportunityDimensions {
   buying_intent: Dim<IntentLevel>;
   buyer_suitability: Dim<BuyerLevel>;
   contact_readiness: Dim<ContactLevel>;
-  decision: { action: Decision; why: string; next: string };
+  decision: { action: Decision; why: string };
   /** Compare left to right, lower first; equal keys are a tie the stored evidence does not separate. */
   order_key: readonly number[];
 }
@@ -72,7 +72,7 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   // 1. THE GATE. Exclusions, the team's rejection and proven failures come before everything else.
   const provenFail = gateRules.filter((r) => known(r) === "not_met" && r.basis === "proven");
   const reportedFail = gateRules.filter((r) => known(r) === "not_met" && r.basis !== "proven");
-  const out = i.excluded_by ? `excluded: ${i.excluded_by}`
+  const out = i.excluded_by ? i.excluded_by
     : current && i.atlas.verdict === "rejected" ? "rejected by ATLAS verification"
     : provenFail.length ? `proven to fail: ${names(provenFail).join(", ")}` : null;
   // An unknown EXCLUSION is not listed as open: today's engine leaves most of them unknown until verification.
@@ -106,7 +106,7 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   const live = i.signals.filter((s) => s.verification !== "contradicted");
   const now = live.filter((s) => (s.status === "recent" || s.status === "this_quarter") && s.verification && INTENT_USABLE.has(s.verification));
   const best = now.find((s) => s.verification === "verified") ?? now[0];
-  const intent: Dim<IntentLevel> = best ? { level: best.verification === "verified" ? "confirmed" : "reported", why: `${best.summary ?? "event"} (${best.verification === "verified" ? "verified" : "one source"})` }
+  const intent: Dim<IntentLevel> = best ? { level: best.verification === "verified" ? "confirmed" : "reported", why: `${best.summary ?? "event"} (${best.verification === "verified" ? "two or more sources" : "one source"})` }
     : live.length ? { level: "not_current", why: `stored event is ${live[0].status === "undated" ? "undated" : live[0].status === "old" ? "over 90 days old" : "unconfirmed"}` }
     : { level: "unknown", why: i.signals.length ? "the only stored event is contradicted" : "no event stored; not researched is not a no" };
 
@@ -119,17 +119,17 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   const contact: Dim<ContactLevel> = !i.contact.on_file ? { level: "unknown", why: "no contact on file" }
     : i.contact.readiness === "blocked" ? { level: "blocked", why: "a stored blocker prevents outreach" }
     : i.contact.readiness === "ready_for_review" ? { level: "ready_for_review", why: "contact checks passed; a person still approves outreach" }
-    : { level: "needs_check", why: i.contact.phone_reported ? "a provider reports a number; not verified" : "a person, but no verified way to reach them" };
+    : { level: "needs_check", why: "a person is on file, but not checked for outreach" };
 
-  // 7. THE DECISION.
-  const decision: OpportunityDimensions["decision"] = out ? { action: "exclude", why: out, next: "none" }
-    : !eligible ? { action: "qualify_further", why: conflicts.length ? conf.why : i.atlas.stale ? conf.why : reportedFail.length ? `check the reported failure: ${names(reportedFail).join(", ")}`
-        : open.length ? `required but not proven: ${names(open).join(", ")}` : "no required rule has been checked", next: "ATLAS verifies the company" }
-    : intent.level === "confirmed" || intent.level === "reported" ? { action: "prioritize_for_review", why: `eligible, with a current reason to act: ${intent.why}`,
-        next: contact.level === "blocked" ? "you clear the stored outreach blocker first" : buyer.level === "unknown" || buyer.level === "other_role" ? "ATLAS finds the right decision-maker" : contact.level === "ready_for_review" ? "your review before outreach" : "ATLAS checks the contact" }
-    : { action: "research", why: `eligible, but ${intent.why}`, next: "LISA looks for a current buying signal" };
+  // 7. THE DECISION. The card's next step carries it out (orionRecommendations.ts nextAction).
+  const decision: OpportunityDimensions["decision"] = out ? { action: "exclude", why: out }
+    : !eligible ? { action: "qualify_further", why: conflicts.length || i.atlas.stale ? conf.why
+        : reportedFail.length ? `check the reported failure: ${names(reportedFail).join(", ")}`
+        : open.length ? `required but not proven: ${names(open).join(", ")}` : "no required rule has been checked" }
+    : intent.level === "confirmed" || intent.level === "reported" ? { action: "prioritize_for_review", why: `eligible, with a current reason to act: ${intent.why}` }
+    : { action: "research", why: `eligible, but ${intent.why}` };
 
-  const gate = out ? 2 : verified ? 0 : 1; // the ranked list's existing tiers
+  const gate = out ? 2 : verified ? 0 : 1; // the ranked list's tiers
   return {
     version: OPPORTUNITY_DIMENSIONS_VERSION,
     company_fit: { level: fit, why: fitWhy, met: names(met), not_met: names([...new Set([...miss, ...reportedFail])]), unknown: names(unk) },
@@ -141,3 +141,20 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   };
 }
 export const compareKeys = (a: readonly number[], b: readonly number[]) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] - b[k]; return 0; };
+
+/** Plain words for the levels: never "strong fit", "qualified" or "verified", which the reply checks reserve. */
+const WORDS: Record<string, string> = {
+  strong: "matches every criterion on file", partial: "matches some criteria", unknown: "not known", weak: "likely mismatch", not_eligible: "not eligible",
+  verified: "proven", partly_verified: "partly proven", reported_only: "reported by a provider only", none: "none", stale: "out of date", conflicting: "conflicting",
+  confirmed: "confirmed", reported: "reported by one source", not_current: "not current",
+  matches_verified: "matches a buyer persona, role confirmed", matches_reported: "matches a buyer persona, role not confirmed", other_role: "no persona match",
+  ready_for_review: "ready for your review", needs_check: "needs a check", blocked: "blocked",
+  prioritize_for_review: "prioritize for review", research: "research", qualify_further: "qualify further", exclude: "exclude",
+};
+export const levelText = (level: string) => WORDS[level] ?? level.replace(/_/g, " ");
+/** One line for a prompt, a card or the fallback text. */
+export function dimensionsText(d: OpportunityDimensions): string {
+  const part = (name: string, x: Dim<string>) => `${name}: ${levelText(x.level)} (${x.why})`;
+  return [part("Company fit", d.company_fit), part("Evidence", d.evidence_confidence), part("Buying intent", d.buying_intent),
+    part("Buyer", d.buyer_suitability), part("Contact", d.contact_readiness), `Decision: ${levelText(d.decision.action)} (${d.decision.why})`].join("; ");
+}
