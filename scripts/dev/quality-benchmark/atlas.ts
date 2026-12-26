@@ -3,7 +3,7 @@
 import { compileLeadMission } from "../../../supabase/functions/_shared/leadMissionCompiler.ts";
 import { planStrategy, specFromMission, type StrategyContext } from "../../../supabase/functions/_shared/leadPipeline/strategy.ts";
 
-const BLANK = { requested_opportunity_count: null, requested_contact_ready_count: null, company_types: [], geographies: [], employee_range: { min: null, max: null }, decision_maker_roles: [], hard_constraints: [],
+export const BLANK = { requested_opportunity_count: null, requested_contact_ready_count: null, company_types: [], geographies: [], employee_range: { min: null, max: null }, decision_maker_roles: [], hard_constraints: [],
   soft_preferences: [], preferred_signals: [], adjacent_signals: [], excluded_signals: [], allowed_broadening: { role_families: [], company_types: [], geographies: [], employee_range: { min: null, max: null } },
   disallowed_broadening: [], required_evidence: [], required_capabilities: [], preferred_source_strategy: [], evaluation_instructions: "", founder_unlock_recommended: false, confidence: 0.85, unknowns: [],
   known_companies: [], signal_recency_days: null, required_signal_terms: [], no_broadening_requested: false, geography_is_hard: true, prohibitions: [], output_intent: null, strategies: [] };

@@ -17,6 +17,7 @@
 // (PROVIDER_LEADOCEAN_ENABLED + commercial terms) — the same connection, key
 // vault and usage ledger. Company Brain is neither read nor written.
 
+import { TWO_SOURCE_INDUSTRY_FLAG } from "./industryEvidence.ts";
 import { classifyConstraints, REQUIREMENT_VOCABULARY_VERSION } from "../requirementVocabulary.ts";
 import type { ContractInput } from "../missionContract/gptInterpreter.ts";
 import type { StructuredCompany } from "../missionContract/namedCompanies.ts";
@@ -67,7 +68,7 @@ import { adviseStrategy, companySearchInput, DISCOVERY_STRATEGIES, isStrategy, p
 
 const on = (v: string | undefined) => !!v && ["1", "true", "yes", "on"].includes(v.trim().toLowerCase());
 
-export interface PipelineFlags { enabled: boolean; workspaces: Set<string>; signals: boolean; phones: boolean; strictRequirements?: boolean; companySearch?: boolean }
+export interface PipelineFlags { enabled: boolean; workspaces: Set<string>; signals: boolean; phones: boolean; strictRequirements?: boolean; companySearch?: boolean; twoSourceIndustry?: boolean }
 export function readPipelineFlags(env: Env): PipelineFlags {
   return {
     enabled: on(env("LEAD_PIPELINE_ENABLED")),
@@ -81,6 +82,9 @@ export function readPipelineFlags(env: Env): PipelineFlags {
     // Company-first discovery (harvestapi/linkedin-company-search). Off by default: until an
     // owner turns it on, a request with no hiring or post signal is refused exactly as before.
     companySearch: on(env("LEAD_PIPELINE_COMPANY_SEARCH")),
+    // Two-source industry verification (industryEvidence.ts). Off by default: until an owner accepts the
+    // rule, discovery proves no industry and such requests stay review-only, exactly as before.
+    twoSourceIndustry: on(env(TWO_SOURCE_INDUSTRY_FLAG)),
   };
 }
 
@@ -560,7 +564,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
       apify: { enabled: f.enabled && f.provider.apify, connected: apifyRow?.status === "connected", authorized: true },
       apollo: { enabled: f.enabled && f.provider.apollo && f.commercialTerms.apollo, connected: ap?.status === "connected", authorized: true },
     },
-    budget: effectiveBudget(req), user: req.user, businessModelGrounding: !!d.groundBusinessModel, companySearch: !!d.flags.companySearch,
+    budget: effectiveBudget(req), user: req.user, businessModelGrounding: !!d.groundBusinessModel, companySearch: !!d.flags.companySearch, twoSourceIndustry: !!d.flags.twoSourceIndustry,
     // The plan hash binds the workspace and the interpretation contract it was read under.
     // Contract mode: the plan hash binds the contract's own hash, so an approval names one exact meaning.
     binding: { workspaceId: req.workspaceId, contractVersion: mc ? `${MISSION_CONTRACT_VERSION}:${mcHash}` : d.contractVersion ?? activeMissionContract(),

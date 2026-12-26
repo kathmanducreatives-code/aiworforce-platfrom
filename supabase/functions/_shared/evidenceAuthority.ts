@@ -120,6 +120,11 @@ export interface AuthorityQuality {
    */
   verify_identity_matched?: boolean;
   /**
+   * The declared industry on an identity-proven company record AND a verbatim statement on the website that
+   * record names agree (leadPipeline/industryEvidence.ts). Set only there, and only behind its own switch.
+   */
+  two_source_industry?: boolean;
+  /**
    * LISA V2.2: the fact is about the WHOLE company (scope company/global), its passage was found verbatim
    * on the page, it is not contradicted by another source, and its company is the lead's (same domain, or
    * the same name with no conflicting domain). Set only by leadPipeline/lisaHeldEvidence.ts.
@@ -168,6 +173,11 @@ export const AUTHORITY_RULES: readonly AuthorityRule[] = Object.freeze([
   { id: "li_record_declared_industry", sources: COMPANY_RECORD, field: "industry_taxonomy", claims: ["industry"],
     requires: (q) => q.verify_identity_matched === true,
     why: "source-backed: the company's own declared industry on its identity-matched LinkedIn record (one source, not independently corroborated)" },
+  // TWO SOURCES (2026-12-26; default off, needs owner sign-off): the record's label AND the company's own
+  // website, about the same company. The only rule that lets DISCOVERY prove an industry.
+  { id: "two_source_industry", sources: COMPANY_RECORD, field: "industry_taxonomy", claims: ["industry"],
+    requires: (q) => q.two_source_industry === true,
+    why: "two sources agree: the industry declared on the company's identity-proven record and a verbatim statement on its own website" },
   { id: "grounded_website_statement", sources: ["grounded_evidence_evaluation", "firecrawl"], field: "grounded_statement",
     claims: ["business_model", "industry"], requires: (q) => q.grounding === "accepted",
     why: "the company's own website text, quoted and verified by the grounder" },
@@ -247,8 +257,10 @@ export function authorityForEvidence(i: AuthorityInput): AuthorityDecision {
     return { ...base, authority: "insufficient", rule: "field_does_not_speak_to_claim",
       reason: `${i.field} says nothing about ${i.claim}` };
   }
-  const rule = AUTHORITY_RULES.find((r) =>
+  // Several rules may cover one field: the one whose quality holds decides; otherwise the first explains why not.
+  const rules = AUTHORITY_RULES.filter((r) =>
     r.field === i.field && r.claims.includes(i.claim) && r.sources.includes(i.source));
+  const rule = rules.find((r) => !r.requires || r.requires(q)) ?? rules[0];
   if (!rule) {
     return { ...base, authority: "plausible", rule: "no_proving_rule",
       reason: `${i.source} ${i.field} can suggest ${i.claim} but no rule lets it prove it` };

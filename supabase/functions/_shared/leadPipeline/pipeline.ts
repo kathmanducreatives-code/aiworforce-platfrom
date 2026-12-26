@@ -89,6 +89,8 @@ export interface PipelineLead {
   canonicalRecord: CanonicalRun["statuses"][number]["state"] | "not_requested";
   signals: Signal[];
   rank: RankResult;
+  /** Two-source industry reading (industryEvidence.ts), when the plan used it: what each source said. */
+  industryCheck?: { status: "verified" | "record_only" | "website_only" | "contradicted" | "unknown"; verified: string[]; label: string | null; quote: string | null; url: string | null; reason: string };
   /** The business model read from the company's own pages, when it was checked (businessModelCheck.ts). */
   businessModel?: { companyKey: string; status: "verified_b2b" | "likely_b2b" | "mixed" | "unknown" | "not_b2b"; quote: string | null; url: string | null; fetchedAt: string | null; reason: string };
   /**
