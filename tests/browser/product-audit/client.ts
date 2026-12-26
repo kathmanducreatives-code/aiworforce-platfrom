@@ -6,6 +6,8 @@ export const environmentLabel = () => null;
 export const resolveSupabaseUrl = () => 'http://offline.invalid';
 type R = Record<string, unknown>;
 const ALWAYS = new Set(['workspace_members', 'company_brain', 'profiles', 'workspace_credit_balances']);
+/** Every write, rpc and function call the page tries, so a check can prove what a click does. */
+const calls: string[] = ((window as unknown as { __calls: string[] }).__calls = []);
 const never = new Promise<never>(() => {});
 function q(table: string, rows: R[], one = false, write = false): unknown {
   const answer = () => {
@@ -24,7 +26,7 @@ function q(table: string, rows: R[], one = false, write = false): unknown {
     if (p === 'eq') return (c: string, v: unknown) => q(table, rows.filter((r) => !(c in r) || r[c] === v), one, write);
     if (p === 'in') return (c: string, v: unknown[]) => q(table, rows.filter((r) => !(c in r) || v.includes(r[c])), one, write);
     if (p === 'limit') return (n: number) => q(table, rows.slice(0, n), one, write);
-    if (['insert', 'update', 'upsert', 'delete'].includes(p)) return () => q(table, rows, one, true);
+    if (['insert', 'update', 'upsert', 'delete'].includes(p)) return () => { calls.push(`${p}:${table}`); return q(table, rows, one, true); };
     return () => q(table, rows, one, write);
   } });
 }
@@ -33,9 +35,9 @@ const session = signedOut ? null : { user: USER, access_token: `x.${btoa(JSON.st
 const channel = { on: () => channel, subscribe: (f?: (s: string) => void) => { setTimeout(() => f?.('SUBSCRIBED'), 0); return channel; }, unsubscribe: async () => 'ok' };
 export const supabase = {
   from: (t: string) => q(t, (ROWS[t] ?? []) as R[]),
-  rpc: async () => ({ data: null, error: { message: 'offline preview' } }),
+  rpc: async (name: string) => { calls.push(`rpc:${name}`); return ({ data: null, error: { message: 'offline preview' } }); },
   channel: () => channel, removeChannel: async () => 'ok', getChannels: () => [],
-  functions: { invoke: (name: string, o?: { body?: R }) => STATE === 'loading' ? never : Promise.resolve(STATE === 'error' ? { data: null, error: new Error('Failed to fetch') } : FUNCTIONS(name, o?.body ?? {})) },
+  functions: { invoke: (name: string, o?: { body?: R }) => (calls.push(`fn:${name}${o?.body?.action ? `/${String(o.body.action)}` : ''}`), STATE === 'loading') ? never : Promise.resolve(STATE === 'error' ? { data: null, error: new Error('Failed to fetch') } : FUNCTIONS(name, o?.body ?? {})) },
   storage: { from: () => q('storage', []) },
   auth: {
     getSession: async () => ({ data: { session }, error: null }), getUser: async () => ({ data: { user: session?.user ?? null }, error: null }),

@@ -154,7 +154,7 @@ Deno.test("signal chart days: a capped read leaves the days before it unknown, n
 Deno.test("lower dashboard: one Growth Intelligence surface; no KPI grid, workforce repeat, or empty panels", () => {
   const page = read("src/pages/Dashboard.tsx");
   assert(page.includes("<GrowthIntelligence"), "the analytical surface is on the page");
-  assert(page.includes("<DashboardAttention"), "approvals and recommendations stay on the page");
+  assert(page.includes("<YourPriorities"), "approvals and recommendations stay on the page");
   assertFalse(/KpiCards|<WorkforceDetail|<ActivityCard|<GrowthCard|<MemoryReviewStrip/.test(page), "the removed boxes are gone");
   assert(page.indexOf("<OrionExecutiveCard") < page.indexOf("<GrowthIntelligence"), "Orion explains, then the surface shows");
   // Ask Orion reuses the composer hand-off: prefilled, Orion chosen, nothing sent.
@@ -167,12 +167,14 @@ Deno.test("lower dashboard: one Growth Intelligence surface; no KPI grid, workfo
   assert(gi.includes("Lead Library could not be read") && gi.includes("Signals could not be read"), "an unreadable source is never drawn as zero");
   assert(/TIMELINE_LIMIT = 6/.test(gi), "four to six recent items");
 
-  const att = read("src/components/dashboard/v2/DashboardAttention.tsx");
+  const att = read("src/components/dashboard/v2/YourPriorities.tsx");
   assert(att.includes("decision") && att.includes("'/awaiting-you'"), "pending approvals are always named and linked");
+  assert(att.includes("could not be read"), "an unread source is named, never shown as nothing to do");
   assert(att.includes("['brain-memory-pending', data.workspaceId]"), "memory suggestions share the review strip's query");
-  assert(att.includes("memory suggestion") && !/remembered|decided/.test(att), "suggestions are never presented as decisions");
+  const model = read("src/lib/dashboard/priorities.ts");
+  assert(model.includes("'memory suggestion'") && /key: 'memory', category: 'recommended'/.test(model) && !/remembered/.test(att + model), "suggestions are never presented as decisions");
 
   const orion = read("src/components/dashboard/v2/OrionExecutiveCard.tsx");
-  assert(orion.includes('data-compact="true"'), "no brief → one row, not an empty panel");
-  assert(orion.includes("Read full brief"), "the full-brief expansion is kept");
+  assert(orion.includes("No brief generated yet") && orion.includes("Generate executive brief"), "no brief → said plainly, with one action");
+  assert(orion.includes("Read the full brief"), "the full-brief expansion is kept");
 });

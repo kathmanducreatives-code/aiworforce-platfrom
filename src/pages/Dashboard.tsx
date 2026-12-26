@@ -14,7 +14,7 @@ import { usePremiumDashboardData } from '@/components/dashboard/v2/usePremiumDas
 import DashboardHeader from '@/components/dashboard/v2/DashboardHeader';
 import DashboardComposer from '@/components/dashboard/v2/DashboardComposer';
 import OrionExecutiveCard from '@/components/dashboard/v2/OrionExecutiveCard';
-import DashboardAttention from '@/components/dashboard/v2/DashboardAttention';
+import YourPriorities from '@/components/dashboard/v2/YourPriorities';
 import WorkforceGrid from '@/components/dashboard/v2/WorkforceGrid';
 import GrowthIntelligence from '@/components/dashboard/v2/GrowthIntelligence';
 import '@/components/dashboard/v2/premium-dashboard.css';
@@ -52,7 +52,6 @@ const Dashboard = () => {
     setDraft((d) => ({ text, nonce: (d?.nonce ?? 0) + 1 }));
     document.getElementById('pd-composer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
-  const [briefSignal, setBriefSignal] = useState(0);
   const chat = useChatWorkspace();
 
   // Ask Orion: the SAME hand-off the composer uses — Workforce Chat opens with Orion chosen and a question
@@ -114,13 +113,10 @@ const Dashboard = () => {
         {/* ── Below the fold: business intelligence, an editorial page — open headings and hairlines, no stacked cards.
              Priority order: what ORION says → what needs you → what is happening. ── */}
         <div id="pd-intel" className="pd-intel">
-          <OrionExecutiveCard data={data} generateSignal={briefSignal} />
+          <OrionExecutiveCard data={data} />
         </div>
 
-        <section className="pd-sec" aria-labelledby="pd-attn-title">
-          <header className="pd-sec__head"><h2 id="pd-attn-title" className="pd-sec__title">Attention &amp; recommended actions</h2></header>
-          <DashboardAttention data={data} onPlan={plan} onGenerateBrief={() => setBriefSignal((n) => n + 1)} />
-        </section>
+        <YourPriorities data={data} onPlan={plan} />
 
         {/* Onboarding helpers keep their own visibility rules (each renders nothing once done or dismissed). */}
         <div className="pd-helpers empty:hidden"><FirstRunHelper /><DashboardChecklist /></div>

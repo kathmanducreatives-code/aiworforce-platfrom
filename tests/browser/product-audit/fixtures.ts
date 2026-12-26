@@ -4,6 +4,7 @@ import { SCENE as CHAT } from '../chat-design/scenes';
 import { SCENE as SIG } from '../signals-design/scenes';
 type R = Record<string, unknown>;
 const WS = '00000000-0000-4000-8000-0000000000a5';
+import { askBrief, briefRows, decideResult, extraApprovals, extraPlans, extraTasks } from './briefFixtures';
 export const USER = { id: '00000000-0000-4000-8000-0000000000aa', email: 'preview@agentory.example', user_metadata: { full_name: 'Alex Preview' }, created_at: '2026-10-01T09:00:00Z' };
 const ago = (h: number) => new Date(Date.now() - h * 3.6e6).toISOString();
 const chk = (dimension: string, result: string, reason: string) => ({ criterion_id: `brain:${dimension}`, dimension, result, reason, actor: 'apify_linkedin_company_details', evidence: [] });
@@ -66,9 +67,10 @@ export const ROWS: Record<string, unknown[]> = {
   approvals: [
     { id: 'a1', workspace_id: WS, plan_id: 'plan-2', agent_id: 'ag-atlas', task_id: null, title: 'Approve company search (up to $0.18)', description: 'Search the LinkedIn company directory for up to 25 manufacturers with 10–500 employees in the United States. Apify is charged to your own account, up to $0.18.', status: 'pending', created_at: ago(1.5) },
     { id: 'a2', workspace_id: WS, plan_id: 'plan-3', agent_id: 'ag-lyra', task_id: null, title: 'Review the message to Dana Whitlock', description: 'A first message to the VP Operations at Kestrel Fabrication. Approving saves it as final; nothing is sent.', status: 'pending', created_at: ago(5) },
-    { id: 'a3', workspace_id: WS, plan_id: null, agent_id: 'ag-lisa', task_id: null, title: 'Start weekly monitoring for new facilities', description: 'One search a week for US manufacturers opening or expanding a site.', status: 'pending', created_at: ago(27) } ],
-  task_plans: [plan('plan-1', 'Find US manufacturers with 10–500 employees that opened a new facility this year', 'executing', 2, 'Search for new-facility news, check each company against your profile, then list the qualified ones.'), plan('plan-2', 'Find 25 more manufacturers in Ohio and Indiana', 'awaiting_approval', 3), plan('plan-3', 'Write a first message to Dana Whitlock at Kestrel Fabrication', 'awaiting_approval', 6), plan('plan-4', 'Qualify the Midwest shortlist', 'complete', 30), plan('plan-5', 'Check competitor pricing pages', 'failed', 52)],
-  tasks: [task(0, 'ag-lisa', 'lisa', 'Search for new-facility announcements', 'complete', { summary: '14 announcements found; 9 name a company.' }), task(1, 'ag-atlas', 'atlas', 'Check 9 companies against your customer profile', 'running'), task(2, 'ag-atlas', 'atlas', 'Find an operations contact at each qualified company', 'pending'), task(3, 'ag-orion', 'pilot', 'Summarise what changed and what to do next', 'pending')],
+    { id: 'a3', workspace_id: WS, plan_id: null, agent_id: 'ag-lisa', task_id: null, title: 'Start weekly monitoring for new facilities', description: 'One search a week for US manufacturers opening or expanding a site.', status: 'pending', created_at: ago(27) }, ...extraApprovals(WS) ],
+  saved_outputs: briefRows(WS),
+  task_plans: [...extraPlans(WS), plan('plan-1', 'Find US manufacturers with 10–500 employees that opened a new facility this year', 'executing', 2, 'Search for new-facility news, check each company against your profile, then list the qualified ones.'), plan('plan-2', 'Find 25 more manufacturers in Ohio and Indiana', 'awaiting_approval', 3), plan('plan-3', 'Write a first message to Dana Whitlock at Kestrel Fabrication', 'awaiting_approval', 6), plan('plan-4', 'Qualify the Midwest shortlist', 'complete', 30), plan('plan-5', 'Check competitor pricing pages', 'failed', 52)],
+  tasks: [...extraTasks(WS), task(0, 'ag-lisa', 'lisa', 'Search for new-facility announcements', 'complete', { summary: '14 announcements found; 9 name a company.' }), task(1, 'ag-atlas', 'atlas', 'Check 9 companies against your customer profile', 'running'), task(2, 'ag-atlas', 'atlas', 'Find an operations contact at each qualified company', 'pending'), task(3, 'ag-orion', 'pilot', 'Summarise what changed and what to do next', 'pending')],
   tool_calls: [],
   activity_feed: [act(1, 'ag-orion', 'plan_created', 'Plan created', 'Find US manufacturers that opened a new facility', 2), act(2, 'ag-lisa', 'agent_started', 'LISA started searching', null, 1.9), act(3, 'ag-lisa', 'handoff', 'LISA passed 9 companies to ATLAS', null, 1.2), act(4, 'ag-atlas', 'agent_started', 'ATLAS is checking companies', null, 1.1), act(5, 'ag-lyra', 'awaiting_approval', 'Message ready for your review', 'Kestrel Fabrication', 5)],
   agents: [agent('ag-orion', 'pilot', 'Orion', 'operations'), agent('ag-atlas', 'atlas', 'Atlas', 'growth', 'running'), agent('ag-lisa', 'lisa', 'Lisa', 'intelligence'), agent('ag-lyra', 'scribe', 'Lyra', 'content', 'awaiting_approval')],
@@ -80,7 +82,9 @@ export const ROWS: Record<string, unknown[]> = {
   email_tracking: [{ scheduled_email_id: 'se-0', event_type: 'open' }, { scheduled_email_id: 'se-3', event_type: 'open' }, { scheduled_email_id: 'se-3', event_type: 'click' }],
   clients: [{ id: 'cl-1', name: 'Fairlane Castings', company_name: 'Fairlane Castings', created_at: ago(900) }],
 };
-export function FUNCTIONS(name: string, body: R): { data: unknown; error: unknown } {
+export function FUNCTIONS(name: string, body: R): { data: unknown; error: unknown } | Promise<{ data: unknown; error: unknown }> {
+  if (name === 'daily-brief') return askBrief(WS);
+  if (name === 'approve-and-continue') return decideResult();
   if (name === 'provider-connections') return { data: { connections: [
     { provider: 'leadocean', label: 'LeadOcean', status: 'connected', enabled: true, commercialTermsConfirmed: true, capabilities: ['company_search', 'people_search'], keyFingerprint: '…4f2a', usage: { plan: 'Trial', used: 40, limit: 200, remaining: 160, resetsAt: null, checkedAt: ago(2) }, lastVerifiedAt: ago(2), lastError: null },
     { provider: 'apify', label: 'Apify', status: 'connected', enabled: true, commercialTermsConfirmed: true, capabilities: ['web_research', 'signal_verification'], keyFingerprint: '…91bc', usage: null, lastVerifiedAt: ago(30), lastError: null },

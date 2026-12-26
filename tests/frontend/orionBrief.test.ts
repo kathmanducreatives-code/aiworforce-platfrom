@@ -107,7 +107,7 @@ Deno.test("the dashboard mounts Orion's brief with the workspace", () => {
   const data = read("src/components/dashboard/v2/usePremiumDashboardData.ts");
   assert(data.includes("['orion-briefs', workspaceId]"), "history is keyed per workspace");
   const card = read("src/components/dashboard/v2/OrionExecutiveCard.tsx");
-  assert(/useEffect\(\(\) => \{ setExpanded\(false\); setError\(null\); \}, \[data\.workspaceId\]\)/.test(card), "view resets on workspace switch");
+  assert(/useEffect\(\(\) => \{ setFocus\(null\); setFailure\(null\); \}, \[data\.workspaceId\]\)/.test(card), "view resets on workspace switch");
   assert(card.includes("onNavigate={(r) => navigate(r)}"));
   assert(card.includes("Out of date"), "an old brief is labelled, never presented as current");
   // The full panel still exists for the expanded view's body.

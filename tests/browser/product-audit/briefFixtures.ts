@@ -1,0 +1,64 @@
+// FICTIONAL briefs for the design preview. `?brief=` picks the state:
+//   none (default) | ready | plain (AI wording skipped) | stale | thin (nothing recorded) | partial (a source unread)
+// and, when a brief is asked for: `?ask=` ok (default) | slow | fail | denied | limit.
+// The brief comes from the REAL builder over fictional rows, and is stored as `daily-brief` stores it
+// (its `brain` replaced by the version stamp), so the page is tested against the true shape.
+import { synthesizeExecutiveBrief, type ExecItem, type ExecutiveContext } from '../../../supabase/functions/_shared/executiveBrief';
+const P = new URLSearchParams(location.search);
+export const BRIEF = P.get('brief') ?? 'none';
+export const ASK = P.get('ask') ?? 'ok';
+/** `?load=heavy` = many approvals, failures and long titles; `?load=attention` = failures only. */
+export const LOAD = P.get('load') ?? 'normal';
+const WS = '00000000-0000-4000-8000-000000000001';
+const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+const item = (kind: ExecItem['kind'], table: string, id: string, title: string, h: number, route: string, score: number, reasons: string[], o: Partial<ExecItem> = {}): ExecItem =>
+  ({ kind, table, id, title, occurred_at: ago(h), route, detail: null, account_id: null, account_name: null, score, reasons, source_confidence: null, category: null, ...o });
+function context(hoursOld: number, ws: string): ExecutiveContext {
+  const thin = BRIEF === 'thin';
+  return {
+    workspace_id: ws, generated_at: ago(hoursOld), window_days: 7,
+    brain: { usable: true, company: 'Northwind (preview)', description: null, icp: 'US manufacturers with 10–500 employees', industries: ['Manufacturing'], competitors: [], goal: null, missing: [] },
+    signals: thin ? [] : [
+      item('signal', 'signal_events', 'sig-1', 'Opens a 180,000-square-foot plant in Fort Wayne', 30, '/signals', 86, ['in your target industry', 'confirmed by two independent sources'], { account_name: 'Ardent Valve & Fittings', source_confidence: 'high', source_url: 'https://ardent-valve.example/news' }),
+      item('signal', 'signal_events', 'sig-2', 'Closes a $38M Series B', 52, '/signals', 71, ['recent funding'], { account_name: 'Lumen Ridge Energy', source_confidence: 'medium' }),
+      item('signal', 'signal_events', 'sig-3', 'Names a chief revenue officer', 80, '/signals', 64, ['leadership change'], { account_name: 'Pell & Rowe Distribution', source_confidence: 'high' }) ],
+    leads: thin ? [] : [
+      item('lead', 'lead_candidates', 'acc-1', 'Kestrel Fabrication', 20, '/leads?lead=acc-1', 91, ['strong fit', 'opened a second site this month'], { account_id: 'acc-1', account_name: 'Kestrel Fabrication', detail: 'Next: Review the opener' }),
+      item('lead', 'lead_candidates', 'acc-2', 'Cascade Metal Works', 40, '/leads?lead=acc-2', 78, ['strong fit', 'no verified buyer yet'], { account_id: 'acc-2', account_name: 'Cascade Metal Works' }) ],
+    content: thin ? [] : [item('content', 'content_item', 'ci-1', 'Expansion without the downtime', 12, '/content?item=ci-1', 40, ['waiting for review'])],
+    approvals: thin ? [] : [item('approval', 'approvals', 'a1', 'Approve company search (up to $0.18)', 27, '/awaiting-you', 60, ['work is paused'])],
+    plans_in_flight: [], failed_work: thin ? [] : [item('plan', 'task_plans', 'plan-5', 'Check competitor pricing pages', 52, '/plans/plan-5', 55, ['stopped'], { detail: 'The page could not be read.' })],
+    unavailable_sources: BRIEF === 'partial' ? ['signal_events'] : [],
+  };
+}
+export function makeBrief(ws = WS, hoursOld = 0.02) {
+  const b = synthesizeExecutiveBrief(context(hoursOld, ws));
+  const worded = BRIEF !== 'plain' && b.priorities.length > 0;
+  return {
+    ...b, synthesis: { mode: worded ? 'model' : 'deterministic', model: worded ? 'preview' : null, rejected_reason: null },
+    ...(worded ? { summary: 'Work is paused on a company search that needs your decision. Kestrel Fabrication is the strongest opportunity this week, and Ardent Valve & Fittings has just opened a plant in your target market.' } : {}),
+    brain: { agent: 'orion', brain_context_id: 'preview', brain_fingerprint: 'preview', brain_status: 'ready' },
+  };
+}
+export const briefRows = (ws: string) => BRIEF === 'none' ? [] : [{ id: 'brief-1', workspace_id: ws, type: 'executive_brief', created_at: ago(BRIEF === 'stale' ? 60 : 1.2), raw: makeBrief(ws, BRIEF === 'stale' ? 60 : 1.2) }];
+export function askBrief(ws: string): Promise<{ data: unknown; error: unknown }> {
+  const http = (status: number, error: string) => ({ data: null, error: Object.assign(new Error('Edge Function returned a non-2xx status code'), { context: new Response(JSON.stringify({ error }), { status }) }) });
+  if (ASK === 'slow') return new Promise(() => {});
+  const r = ASK === 'fail' ? http(500, 'unexpected_error') : ASK === 'denied' ? http(403, 'Forbidden — not a member of this workspace') : ASK === 'limit' ? http(429, 'spend_ceiling_reached') : { data: { brief: makeBrief(ws, 0) }, error: null };
+  return new Promise((res) => setTimeout(() => res(r), 900));
+}
+const LONG = 'Approve a company search across the United States and Canada for precision machining, metal fabrication and industrial valve manufacturers with 10 to 500 employees that announced a new, second or expanded production facility since January';
+export const extraApprovals = (ws: string) => LOAD !== 'heavy' ? [] : Array.from({ length: 6 }, (_, i) => ({ id: `ax${i}`, workspace_id: ws, plan_id: i === 5 ? 'plan-2' : null, agent_id: ['ag-atlas', 'ag-lyra', 'ag-lisa'][i % 3], task_id: null, title: i === 1 ? 'Lyra needs approval' : i === 2 ? 'Atlas requests source_with_apify' : i === 0 ? LONG : `Approve research batch ${i}`, description: i === 0 ? `${LONG}. ${LONG}.` : i === 1 ? 'Write a follow-up to the operations lead at Pell & Rowe Distribution' : i === 2 ? 'Approval required to execute source_with_apify via apify.' : 'Research five qualified companies.', status: 'pending', created_at: ago(30 + i * 9) }));
+export const extraPlans = (ws: string) => LOAD === 'normal' ? [] : [
+  { id: 'px1', workspace_id: ws, user_instruction: 'Find operations leaders at the Midwest shortlist', plan_summary: null, status: 'failed', created_by: null, created_at: ago(9), completed_at: ago(8.6) },
+  { id: 'px2', workspace_id: ws, user_instruction: 'Monitor new-facility announcements in Ohio and Indiana for the next two weeks, and tell me which of them name a manufacturer in our size range', plan_summary: null, status: 'executing', created_by: null, created_at: ago(31), completed_at: null },
+  { id: 'px3', workspace_id: ws, user_instruction: 'Summarise Q3 replies', plan_summary: null, status: 'failed', created_by: null, created_at: ago(400), completed_at: ago(399) } ];
+export const extraTasks = (ws: string) => LOAD === 'normal' ? [] : [
+  { id: 'tx1', workspace_id: ws, plan_id: 'px1', description: 'Read the shortlist', status: 'complete', error_message: null, order_index: 0, created_at: ago(9) },
+  { id: 'tx2', workspace_id: ws, plan_id: 'px1', description: 'Search for operations leaders', status: 'failed', error_message: 'provider_timeout after 60 seconds', order_index: 1, created_at: ago(8.8) },
+  { id: 'tx3', workspace_id: ws, plan_id: 'plan-2', description: 'Search companies in Ohio and Indiana', status: 'awaiting_approval', error_message: null, order_index: 0, created_at: ago(3) } ];
+/** `?decide=` ok (default) | denied | conflict | fail: what the protected approval function answers. */
+export function decideResult(): Promise<{ data: unknown; error: unknown }> {
+  const d = P.get('decide') ?? 'ok', status = d === 'denied' ? 403 : d === 'conflict' ? 409 : 500;
+  return new Promise((res) => setTimeout(() => res(d === 'ok' ? { data: { ok: true }, error: null } : { data: null, error: Object.assign(new Error('non-2xx'), { context: new Response(JSON.stringify({ error: d }), { status }) }) }), 300));
+}

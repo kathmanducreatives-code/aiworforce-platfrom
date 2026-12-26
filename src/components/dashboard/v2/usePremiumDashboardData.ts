@@ -8,9 +8,10 @@ import { useApprovals } from '@/hooks/useApprovals';
 import { useAllPlans } from '@/hooks/usePlans';
 import { useLeadLibrary } from '@/hooks/leadLibrary/useLeadLibrary';
 import { useAgentVisualStates } from '@/hooks/useAgentVisualStates';
-import { countByKey, deriveLeadDecisionState } from '@/lib/leadLibrary/leadDecisionState';
+import { countByKey, deriveLeadDecisionState, matchesCounter } from '@/lib/leadLibrary/leadDecisionState';
 import { normalizeCompanyBrain } from '@/lib/normalizeCompanyBrain';
 import { fetchBriefHistory } from '@/lib/orion/executiveBrief';
+import type { AccountLike, SignalRecordLike } from '@/lib/dashboard/priorities';
 import {
   briefState, summarizePlans, summarizeSignals, type LeadFunnel,
 } from '@/lib/dashboard/premiumDashboardModel';
@@ -30,7 +31,7 @@ export function usePremiumDashboardData() {
   const { workspaceId, workspaces } = useWorkspace();
   const { data: brainRow, loading: brainLoading } = useCompanyBrain();
   const signalFeed = useSignalFeed(workspaceId, SIGNAL_READ_CAP);
-  const { approvals, loading: approvalsLoading, error: approvalsError } = useApprovals(workspaceId);
+  const { approvals, loading: approvalsLoading, error: approvalsError, reload: reloadApprovals } = useApprovals(workspaceId);
   const { plans, loading: plansLoading, error: plansError } = useAllPlans(workspaceId, PLAN_READ_CAP);
   const leads = useLeadLibrary();
   const { states: visual, ready: visualReady, failed: visualFailed } = useAgentVisualStates(workspaceId);
@@ -63,7 +64,20 @@ export function usePremiumDashboardData() {
     };
   }, [leads.data]);
 
+  // The accounts behind the funnel's counts, by the same rules, so a recommendation can show its records.
+  const accounts: AccountLike[] | null = useMemo(() => leads.data?.map((row) => {
+    const s = deriveLeadDecisionState(row);
+    return {
+      id: row.id, name: row.name, detail: [row.industry, row.location].filter(Boolean).join(' · ') || null, at: row.updatedAt ?? null,
+      needsBuyer: matchesCounter(s, 'qualified') && !matchesCounter(s, 'buyer_ready'), draftReady: matchesCounter(s, 'draft_ready'),
+    };
+  }) ?? null, [leads.data]);
+
   const signalItems = signalFeed.signals;
+  const signalRecords: SignalRecordLike[] | null = useMemo(
+    () => (signalFeed.error ? null : signalItems.map((s) => ({ id: s.id, title: s.title, company: s.account_name, at: s.created_at, url: s.source_url }))),
+    [signalItems, signalFeed.error],
+  );
   const signals = useMemo(
     () => (signalFeed.error ? null : summarizeSignals(signalItems.map((s) => ({ created_at: s.created_at, verified: s.show_by_default })), now, SIGNAL_READ_CAP)),
     [signalItems, signalFeed.error, now],
@@ -77,7 +91,7 @@ export function usePremiumDashboardData() {
     workspaceId, workspaceName, now,
     brainRow, brain, brainReady, brainLoading,
     signalFeed, signals, signalItems,
-    approvals, approvalsLoading, approvalsError, plansError,
+    approvals, approvalsLoading, approvalsError, reloadApprovals, plansError, accounts, signalRecords,
     plans, plansLoading, workflows,
     leads, funnel,
     visual, visualReady, visualFailed,
