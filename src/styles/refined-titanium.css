@@ -124,7 +124,7 @@
 /* ── SIDEBAR — neutral charcoal navigation ──────────────────────────────────────────────── */
 /* doubled class: beats sidebar.css, which a component imports after this sheet */
 .sb.sb {
-  --sb-bg: rgb(15 16 17 / 0.6);
+  --sb-bg: rgb(16 16 18 / 0.93);
   --sb-edge: rgb(255 255 255 / 0.07);
   --sb-divider: rgb(255 255 255 / 0.055);
   --sb-text: #a9adb2;

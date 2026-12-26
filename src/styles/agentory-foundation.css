@@ -46,7 +46,7 @@
      Smoked, neutral and passive. A pane has no light, gradient, sheen or tinted edge of its own: it is a flat
      translucent film, a fine even border and a soft shadow, and everything seen in it is the room's one light
      (agentory-ambient.css) coming through. Which surface uses which: refined-titanium.css. */
-  --glass-smoked: rgb(206 212 219 / 0.042);         /* agent cards, composers, briefs */
+  --glass-smoked: rgb(206 212 219 / 0.058);         /* agent cards, composers, briefs */
   --glass-dense: rgb(16 17 19 / 0.6);          /* a docked pane that holds text to read */
   --glass-overlay: rgb(23 25 27 / 0.94);        /* menus, dialogs: nothing behind may compete */
   --glass-line: rgb(255 255 255 / 0.085);

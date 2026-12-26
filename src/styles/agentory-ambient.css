@@ -1,22 +1,23 @@
 /* THE ROOM — the app's one light (components/layout/AmbientBackdrop.tsx), 2026-12-26.
  *
- * Neutral obsidian under broad, very faint silver light with a trace of cool teal. Four wide pools overlap across
- * the whole view, so the light has no source corner, no centre and no edge; each falls off on a Gaussian curve.
+ * Near-black, neutral obsidian under one soft grey light from above, high and centred, gone by the middle of the
+ * view; the rest stays dark. Measured from the owner's reference (2026-12-26): about 17 of 255 at its brightest, 3 to 5
+ * elsewhere. No tint, and the falloff is a Gaussian curve, so there is no edge or hot spot.
  * Every surface in the app is lit by this and nothing else: cards, panes and bars only let it through
  * (refined-titanium.css). It is the same room on every page.
  *
  * The light moves, and only the light: two layers wander on 44s and 60s loops and, out of step, ease by about a
- * tenth in strength. Transform and opacity alone, so each frame is a composite and never a repaint. Loops start and end at rest in the same place, so there is no reset to see.
+ * tenth in strength. Transform and opacity alone, so each frame is a composite and never a repaint.
+ * Loops start and end at rest in the same place, so there is no reset to see.
  * It is still under reduced motion and while the tab is hidden. The stars are static images and do not move.
  */
 :root {
-  --ag-room: #070809;
+  --ag-room: #030303;
   --ag-light-a:
-    radial-gradient(46% 48% at 42% 30%, rgb(182 189 196 / 0.1050) 0%, rgb(182 189 196 / 0.1003) 12%, rgb(182 189 196 / 0.0877) 24%, rgb(182 189 196 / 0.0700) 36%, rgb(182 189 196 / 0.0511) 48%, rgb(182 189 196 / 0.0336) 60%, rgb(182 189 196 / 0.0191) 72%, rgb(182 189 196 / 0.0079) 84%, rgb(182 189 196 / 0.0019) 93%, transparent),
-    radial-gradient(44% 44% at 80% 76%, rgb(150 182 187 / 0.0500) 0%, rgb(150 182 187 / 0.0478) 12%, rgb(150 182 187 / 0.0418) 24%, rgb(150 182 187 / 0.0334) 36%, rgb(150 182 187 / 0.0244) 48%, rgb(150 182 187 / 0.0160) 60%, rgb(150 182 187 / 0.0091) 72%, rgb(150 182 187 / 0.0037) 84%, rgb(150 182 187 / 0.0009) 93%, transparent);
+    radial-gradient(42% 44% at 47% 9%, rgb(170 170 171 / 0.0550) 0%, rgb(170 170 171 / 0.0525) 12%, rgb(170 170 171 / 0.0459) 24%, rgb(170 170 171 / 0.0367) 36%, rgb(170 170 171 / 0.0268) 48%, rgb(170 170 171 / 0.0176) 60%, rgb(170 170 171 / 0.0100) 72%, rgb(170 170 171 / 0.0041) 84%, rgb(170 170 171 / 0.0010) 93%, transparent);
   --ag-light-b:
-    radial-gradient(48% 52% at 68% 34%, rgb(182 189 196 / 0.0750) 0%, rgb(182 189 196 / 0.0716) 12%, rgb(182 189 196 / 0.0626) 24%, rgb(182 189 196 / 0.0500) 36%, rgb(182 189 196 / 0.0365) 48%, rgb(182 189 196 / 0.0240) 60%, rgb(182 189 196 / 0.0136) 72%, rgb(182 189 196 / 0.0056) 84%, rgb(182 189 196 / 0.0013) 93%, transparent),
-    radial-gradient(46% 42% at 30% 84%, rgb(182 189 196 / 0.0400) 0%, rgb(182 189 196 / 0.0382) 12%, rgb(182 189 196 / 0.0334) 24%, rgb(182 189 196 / 0.0267) 36%, rgb(182 189 196 / 0.0195) 48%, rgb(182 189 196 / 0.0128) 60%, rgb(182 189 196 / 0.0073) 72%, rgb(182 189 196 / 0.0030) 84%, rgb(182 189 196 / 0.0007) 93%, transparent);
+    radial-gradient(46% 42% at 53% 11%, rgb(170 170 171 / 0.0490) 0%, rgb(170 170 171 / 0.0468) 12%, rgb(170 170 171 / 0.0409) 24%, rgb(170 170 171 / 0.0327) 36%, rgb(170 170 171 / 0.0239) 48%, rgb(170 170 171 / 0.0157) 60%, rgb(170 170 171 / 0.0089) 72%, rgb(170 170 171 / 0.0037) 84%, rgb(170 170 171 / 0.0009) 93%, transparent),
+    radial-gradient(50% 40% at 78% 92%, rgb(170 170 171 / 0.0050) 0%, rgb(170 170 171 / 0.0048) 12%, rgb(170 170 171 / 0.0042) 24%, rgb(170 170 171 / 0.0033) 36%, rgb(170 170 171 / 0.0024) 48%, rgb(170 170 171 / 0.0016) 60%, rgb(170 170 171 / 0.0009) 72%, rgb(170 170 171 / 0.0004) 84%, rgb(170 170 171 / 0.0001) 93%, transparent);
 }
 
 .ag-ambient { position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none; contain: strict; background: var(--ag-room); }
@@ -28,7 +29,7 @@
 
 /* Stars: two static tiles of unrelated sizes, so the pattern never visibly repeats. Barely there. */
 .ag-ambient__stars {
-  position: absolute; inset: 0; opacity: 0.38;
+  position: absolute; inset: 0; opacity: 0.7;
   background-image: url("../assets/ambient/stars-near.svg"), url("../assets/ambient/stars-far.svg");
   background-size: 1471px 1031px, 887px 613px;
   background-position: 0 0, 311px 197px;
@@ -36,7 +37,7 @@
 
 /* A film of grain, far below notice: it breaks up the 8-bit steps a gradient this faint would otherwise show. */
 .ag-ambient__grain {
-  position: absolute; inset: 0; opacity: 0.022;
+  position: absolute; inset: 0; opacity: 0.013;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   background-size: 160px 160px;
 }
