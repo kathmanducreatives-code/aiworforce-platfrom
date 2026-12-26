@@ -168,11 +168,11 @@ export function verificationStatus(row: LeadRow): Said {
   return { label: "Not verified", tone: "attention", note: "no check is recorded" };
 }
 
-/** The decision, in words that never promote an unverified or soft-fit account. */
+/** The decision, in words that never promote an unverified or unqualified account. */
 export function decisionStatus(row: LeadRow, s: LeadDecisionState): Said {
   if (s.decision === "skip") return { label: "Skip", tone: "neutral", note: row.accountStatus === "archived" ? "archived" : "does not qualify" };
   if (["contacted", "replied", "meeting"].includes(s.lifecycle)) return { label: ({ contacted: "Contacted", replied: "Replied", meeting: "Meeting" } as Record<string, string>)[s.lifecycle], tone: "positive", note: "in conversation" };
-  if (s.decision === "watch") return { label: "Watch", tone: "neutral", note: s.fitBand === "poor" ? "low fit" : "not qualified yet" };
+  if (s.decision === "watch") return { label: "Watch", tone: "neutral", note: "not qualified yet" };
   if (s.decision === "needs_review") return { label: "Needs review", tone: "attention", note: !s.accountQualified ? "not qualified yet" : bestPerson(row)?.verified ? "confirm the buyer" : "buyer unverified" };
   if (openRequirements(row).length || row.canonical?.record?.verification?.stale) return { label: "Verify first", tone: "attention", note: "then contact" };
   return { label: "Contact", tone: "positive", note: s.buyerState === "missing" ? "needs a buyer" : null };

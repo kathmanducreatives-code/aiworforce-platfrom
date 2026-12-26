@@ -3,6 +3,7 @@ import {
   deriveLeadDetailState, RESEARCH_STATE_COPY, OUTREACH_STATE_COPY, RECIPIENT_UNKNOWN_COPY,
 } from '@/lib/leadDetailState';
 import { X, ExternalLink, Building2, User, Mail, FileText, Activity, Code2, Search, Users, Briefcase, Target, Linkedin } from 'lucide-react';
+import { isOutreachOrder } from '@/lib/workbench/leadCard';
 import type { LeadTableRow } from '@/hooks/useLeadResults';
 import { ContactStatusChip, RowStatusChip } from './StatusChip';
 import { companySizeText, linkedinMembersText, LINKEDIN_MEMBERS_HINT } from '@/lib/workbench/companySize';
@@ -122,7 +123,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
         {/* Part D.3 — Why Agentory selected this lead */}
         <Section icon={Target} title="Why Agentory selected this lead">
           <Field k="Verdict" v={row.analyst_verdict} />
-          <Field k="Fit" v={typeof (row.final_overall_fit ?? row.fit_score) === 'number' ? `${row.final_overall_fit ?? row.fit_score}/100` : null} />
+          <Field k={typeof row.final_overall_fit !== 'number' && isOutreachOrder(row) ? 'Outreach order' : 'Fit'} v={typeof (row.final_overall_fit ?? row.fit_score) === 'number' ? `${row.final_overall_fit ?? row.fit_score}/100` : null} />
           <Field k="Confidence" v={row.confidence_level} />
           <Field k="Gate" v={row.gate_decision} />
           <Field k="Why selected" v={row.why_this_lead ?? row.signal_summary} />

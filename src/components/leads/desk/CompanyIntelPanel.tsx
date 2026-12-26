@@ -20,7 +20,7 @@ import {
   ACCOUNT_STATUS_LABEL, EMAIL_STATUS_LABEL, ENGAGEMENT_STATUS_LABEL, INTEGRATION_ONLY_EMAIL, INTEGRATION_ONLY_LINKEDIN, LINKEDIN_STATUS_LABEL,
   type EmailStatus, type EngagementStatus, type LeadRow, type LinkedInStatus,
 } from "@/lib/leadLibrary/types";
-import { fitBandLabel, type LeadDecisionState } from "@/lib/leadLibrary/leadDecisionState";
+import type { LeadDecisionState } from "@/lib/leadLibrary/leadDecisionState";
 import { bestPerson, decisionStatus, dimensionName, nextStep, openRequirements, personStatus, sourceName, timingEvidence, verificationStatus, type CriterionStatus, type DeskTab, type RecordCheck, type RecordPerson, type Tone } from "@/lib/leadLibrary/companyRecord";
 import { useLeadActions } from "../library/useLeadActions";
 
@@ -127,7 +127,7 @@ export default function CompanyIntelPanel({ lead, state, tab, onTab, nav, expand
 
             <div className="sd-strip">
               <dl className="sd-metrics" aria-label="Assessment">
-                <Metric name="Account fit" tone="neutral" value={lead.fitScore != null ? <span className="rd-mono">{lead.fitScore}<small>/100</small></span> : "Not scored"} note={lead.fitScore != null ? fitBandLabel(state.fitBand) : null} />
+                <Metric name="Outreach order" tone="neutral" value={lead.fitScore != null ? <span className="rd-mono">{lead.fitScore}<small>/100</small></span> : "Not ranked"} note="who to look at first, not company fit" />
                 <Metric name="Verification" tone={verification.tone} value={verification.label} note={verification.note} />
                 <Metric name="Decision" tone={decision.tone} value={decision.label} note={decision.note} />
               </dl>

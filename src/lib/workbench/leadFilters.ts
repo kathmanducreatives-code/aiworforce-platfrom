@@ -267,7 +267,8 @@ export interface FilterChip {
   label: string;
 }
 
-export function filterChips(f: WorkbenchFilters): FilterChip[] {
+/** `scoreWord`: what the number is for these rows; on discovery leads it is the outreach order, not a fit. */
+export function filterChips(f: WorkbenchFilters, scoreWord = 'Fit'): FilterChip[] {
   const chips: FilterChip[] = [];
   if (f.q.trim()) chips.push({ key: 'q', label: `“${f.q.trim()}”` });
   if (f.location !== 'any') chips.push({ key: 'location', label: f.location });
@@ -279,7 +280,7 @@ export function filterChips(f: WorkbenchFilters): FilterChip[] {
   if (f.hiring !== 'any') chips.push({ key: 'hiring', label: HIRING_LABEL[f.hiring] });
   if (f.contact !== 'any') chips.push({ key: 'contact', label: CONTACT_LABEL[f.contact] });
   if (f.source !== 'any') chips.push({ key: 'source', label: f.source });
-  if (f.minFit > 0) chips.push({ key: 'minFit', label: `Fit ${f.minFit}+` });
+  if (f.minFit > 0) chips.push({ key: 'minFit', label: `${scoreWord} ${f.minFit}+` });
   if (f.hasWebsite) chips.push({ key: 'hasWebsite', label: 'Has website' });
   return chips;
 }

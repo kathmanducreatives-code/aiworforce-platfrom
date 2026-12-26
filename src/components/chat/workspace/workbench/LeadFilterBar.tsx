@@ -28,6 +28,8 @@ interface Props {
   total: number;
   /** Qualified rows in the whole run — the second export scope's size. */
   qualifiedTotal: number;
+  /** What the number filters by: 'Fit', or 'Order' for discovery leads. */
+  scoreWord?: string;
   onExport: (scope: ExportScope) => void;
   /** The existing ~110-column audit export, kept and kept separate. */
   onExportDiagnostic: () => void;
@@ -63,12 +65,12 @@ function Choice({ value, onChange, label, options, title }: {
 }
 
 export default function LeadFilterBar({
-  filters, onFilters, options, shown, total, qualifiedTotal, onExport, onExportDiagnostic,
+  filters, onFilters, options, shown, total, qualifiedTotal, scoreWord = 'Fit', onExport, onExportDiagnostic,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const active = activeFilterCount(filters);
-  const chips = filterChips(filters);
+  const chips = filterChips(filters, scoreWord);
   const set = <K extends keyof WorkbenchFilters>(k: K, v: WorkbenchFilters[K]) =>
     onFilters({ ...filters, [k]: v });
 
@@ -150,7 +152,7 @@ export default function LeadFilterBar({
             aria-pressed={filters.minFit === v}
             className={`px-2.5 py-1 rounded-md border transition-colors ${filters.minFit === v ? 'border-white/10 bg-white/[0.04] text-[var(--ag-fg)]' : 'border-white/[0.08] bg-white/[0.02] text-[var(--ag-fg-2)] hover:text-[var(--ag-fg-body)]'}`}
           >
-            Fit {v}+
+            {scoreWord} {v}+
           </button>
         ))}
 

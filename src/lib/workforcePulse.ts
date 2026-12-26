@@ -38,7 +38,7 @@ export function dockChips(input: { approvals: number; signals24h: number; pathna
   if (input.approvals > 0) chips.push({ label: `Review ${s(input.approvals, 'approval', 'approvals')}`, route: '/awaiting-you' });
   if (input.signals24h > 0) chips.push({ label: input.signals24h === 1 ? 'Investigate new signal' : `Investigate ${input.signals24h} new signals`, prompt: 'Which of today’s new signals should I act on first, and why?' });
   const byPage: Record<string, DockChip[]> = {
-    '/leads': [{ label: 'Find accounts like my best fit', prompt: 'Find more accounts like my best-fit leads.' }],
+    '/leads': [{ label: 'Find accounts like my qualified ones', prompt: 'Find more accounts like my qualified leads.' }],
     '/content': [{ label: 'Draft a post from this week', prompt: 'Draft a LinkedIn post from this week’s strongest signal.' }],
     '/signals': [{ label: 'Summarize this week’s signals', prompt: 'Summarize this week’s signals and what they mean for us.' }],
   };

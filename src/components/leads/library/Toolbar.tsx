@@ -8,7 +8,7 @@ import type { SortKey } from "@/lib/leadLibrary/leadDecisionState";
 import { activeCount, filterFields, metricLabel, type Filters, type MetricKey, type SavedView } from "./FilterBar";
 
 const SORT_OPTS: { id: SortKey; label: string }[] = [
-  { id: "recommended", label: "Recommended" }, { id: "fit", label: "Strongest fit" }, { id: "latest_signal", label: "Latest signal" }, { id: "updated", label: "Recently updated" },
+  { id: "recommended", label: "Recommended" }, { id: "outreach", label: "Outreach order" }, { id: "latest_signal", label: "Latest signal" }, { id: "updated", label: "Recently updated" },
 ];
 
 interface Props {

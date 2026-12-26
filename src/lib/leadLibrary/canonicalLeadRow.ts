@@ -10,7 +10,6 @@ import type {
   LeadRow, LeadSource, OpenerPreview, SelectedRecipient,
   AccountStatus, ContactReadiness, OutreachStatus,
 } from "./types";
-import { fitTierFromScore } from "./types";
 import { readLeadAttribution } from "../providerDiscovery";
 import type {
   CanonicalLeadView, CanonicalAccount, CanonicalSelectedRecipient,
@@ -141,7 +140,6 @@ export function canonicalToLeadRow(
     phoneStatus: aug.manualPhone ?? "not_attempted",
 
     fitScore: view.qualification.fitScore,
-    fitTier: fitTierFromScore(view.qualification.fitScore),
     whySelected: view.qualification.verdict ?? account.description ?? null,
     unverifiedRequirements: view.qualification.unverifiedRequirements,
 

@@ -29,7 +29,7 @@ const signals = [0.5, 2, 5, 20, 26, 30, 50, 52, 75, 80, 98, 120, 122, 150, 170, 
   .map((h, i) => signal(i, h, i % 3 !== 0));
 
 const lead = (lifecycle: string, extra: Record<string, unknown> = {}) => ({
-  decision: 'contact', lifecycle, fitBand: 'good', buyerState: 'missing', researchState: 'ready', outreachState: 'none', nextAction: 'none', ...extra,
+  decision: 'contact', lifecycle, buyerState: 'missing', researchState: 'ready', outreachState: 'none', nextAction: 'none', ...extra,
 });
 const leads = [
   ...Array.from({ length: 13 }, () => lead('discovered')),

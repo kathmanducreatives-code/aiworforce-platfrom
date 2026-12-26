@@ -403,7 +403,7 @@ const VIEW = Deno.readTextFileSync(
 Deno.test("7. every filter axis has a control", () => {
   for (const control of [
     "Search leads", "Any location", "Any size", "Any industry",
-    "Hiring signal", "Contact", "Any source", "Has website", "Fit {v}+",
+    "Hiring signal", "Contact", "Any source", "Has website", "{scoreWord} {v}+",
   ]) assertStringIncludes(BAR, control);
 });
 

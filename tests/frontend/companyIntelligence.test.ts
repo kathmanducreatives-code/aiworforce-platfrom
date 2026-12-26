@@ -1,5 +1,5 @@
 // THE COMPANY DESK SAYS ONLY WHAT IS STORED: a reported value is never shown as verified, an unverified or
-// soft-fit account never reads as ready to contact, and opening a company starts nothing. Pure; no DOM.
+// unqualified account never reads as ready to contact, and opening a company starts nothing. Pure; no DOM.
 /* eslint-disable @typescript-eslint/no-explicit-any -- hand-built rows, not the full LeadRow */
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { bestPerson, decisionStatus, nextStep, openRequirements, personStatus, readCompanyRecord, sourceName, timingEvidence, verificationStatus } from "../../src/lib/leadLibrary/companyRecord.ts";
@@ -12,7 +12,7 @@ const row = (over: any = {}, record: any = {}): any => ({
   canonical: { record: { verdict: null, decidedAt: null, checks: [], gaps: [], facts: [], signals: [], verification: null, blockers: [], people: [], sourceKey: null, ...record } },
 });
 // deno-lint-ignore no-explicit-any
-const state = (over: any = {}): any => ({ decision: "contact", lifecycle: "qualified", fitBand: "strong", buyerState: "verified", researchState: "ready", outreachState: "none", accountQualified: true, ...over });
+const state = (over: any = {}): any => ({ decision: "contact", lifecycle: "qualified", buyerState: "verified", researchState: "ready", outreachState: "none", accountQualified: true, ...over });
 const check = (dimension: string, status: string) => ({ id: dimension, dimension, status, reason: "", source: null, sourceKey: null, url: null, observedAt: null });
 
 Deno.test("stored source keys become names people know; engine rules are never a source", () => {
@@ -42,8 +42,8 @@ Deno.test("stale, conflicting and absent verification never read as verified", (
   assertEquals(verificationStatus(row({}, { verdict: "rejected", verification: v({}) })).tone, "negative");
 });
 
-Deno.test("a soft or unqualified account is not shown as one to contact", () => {
-  const s = state({ decision: "watch", fitBand: "soft", accountQualified: false });
+Deno.test("an unqualified account is not shown as one to contact", () => {
+  const s = state({ decision: "watch", accountQualified: false });
   assertEquals(decisionStatus(row(), s).label, "Watch");
   assert(decisionStatus(row(), s).tone !== "positive");
   assert(!["opener", "follow_up"].includes(nextStep(row(), s).kind));

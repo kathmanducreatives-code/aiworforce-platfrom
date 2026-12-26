@@ -3,20 +3,20 @@
 
 import { runKeyOf, sourceName, bestPerson, timingEvidence } from "@/lib/leadLibrary/companyRecord";
 import type { LeadRow } from "@/lib/leadLibrary/types";
-import { buyerStateLabel, decisionLabel, deriveLeadDecisionState, fitBandFromScore, fitBandLabel, lifecycleLabel, type BuyerState, type CounterKey, type FitBand, type LeadDecision, type LeadLifecycle, type SortKey } from "@/lib/leadLibrary/leadDecisionState";
+import { buyerStateLabel, decisionLabel, deriveLeadDecisionState, lifecycleLabel, OUTREACH_RANGES, outreachRange, outreachRangeLabel, type BuyerState, type CounterKey, type LeadDecision, type LeadLifecycle, type OutreachRange, type SortKey } from "@/lib/leadLibrary/leadDecisionState";
 
 export interface Filters {
   q: string;
   decision: LeadDecision | "any";
   lifecycle: LeadLifecycle | "any";
-  fit: FitBand | "any";
+  outreach: OutreachRange | "any";
   buyer: BuyerState | "any";
   industry: string | "any";
   source: string | "any";
   list: string | "any";
   run: string | "any";
 }
-export const EMPTY_FILTERS: Filters = { q: "", decision: "any", lifecycle: "any", fit: "any", buyer: "any", industry: "any", source: "any", list: "any", run: "any" };
+export const EMPTY_FILTERS: Filters = { q: "", decision: "any", lifecycle: "any", outreach: "any", buyer: "any", industry: "any", source: "any", list: "any", run: "any" };
 
 type Key = Exclude<keyof Filters, "q">;
 type Opt = [string, string];
@@ -29,7 +29,7 @@ export function filterFields(rows: LeadRow[]): { key: Key; label: string; option
   return [
     { key: "decision", label: "Decision", options: of(["contact", "watch", "needs_review", "skip"] as const, decisionLabel) },
     { key: "lifecycle", label: "Stage", options: of(["discovered", "research_needed", "buyer_needed", "qualified", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"] as const, lifecycleLabel) },
-    { key: "fit", label: "Account fit", options: of(["strong", "good", "soft", "poor", "unknown"] as const, fitBandLabel) },
+    { key: "outreach", label: "Outreach order", options: of(OUTREACH_RANGES, outreachRangeLabel) },
     { key: "buyer", label: "Buyer", options: of(["verified", "needs_review", "missing"] as const, buyerStateLabel) },
     { key: "industry", label: "Industry", options: uniq(rows.map((r) => r.industry)).map((i) => [i, i]) },
     { key: "source", label: "Found by", options: uniq(rows.map((r) => r.strongestSource?.discoveryMethod)).map((s) => [s, sourceName(s) ?? s]) },
@@ -51,7 +51,7 @@ export function applyFilters(rows: LeadRow[], f: Filters): LeadRow[] {
     }
     if (f.decision !== "any" && s.decision !== f.decision) return false;
     if (f.lifecycle !== "any" && s.lifecycle !== f.lifecycle) return false;
-    if (f.fit !== "any" && fitBandFromScore(r.fitScore) !== f.fit) return false;
+    if (f.outreach !== "any" && outreachRange(r.fitScore) !== f.outreach) return false;
     if (f.buyer !== "any" && s.buyerState !== f.buyer) return false;
     if (f.industry !== "any" && r.industry !== f.industry) return false;
     if (f.source !== "any" && r.strongestSource?.discoveryMethod !== f.source) return false;
@@ -81,3 +81,12 @@ export const TABS: { id: TabId; label: string }[] = [
   { id: "all", label: "All leads" }, { id: "lists", label: "Lists" }, { id: "runs", label: "Search runs" }, { id: "activity", label: "Activity" },
 ];
 export interface SavedView { id: string; name: string; filters: Filters; metric: MetricKey; sort: SortKey }
+
+/** Views saved before 2026-12-26 named the outreach order "fit", in bands. The same rows are kept under the new names. */
+const OLD_BANDS: Record<string, OutreachRange> = { strong: "80-100", good: "60-79", soft: "40-59", poor: "0-39", unknown: "none" };
+export function readSavedView(v: { id: string; name: string; filters: unknown }): SavedView {
+  const f = (v.filters ?? {}) as Partial<Filters> & { metric?: MetricKey; sort?: SortKey | "fit"; fit?: string };
+  const filters = Object.fromEntries(Object.entries(EMPTY_FILTERS).map(([k, d]) => [k, f[k as keyof Filters] ?? d])) as unknown as Filters;
+  if (f.outreach === undefined && f.fit) filters.outreach = OLD_BANDS[f.fit] ?? "any";
+  return { id: v.id, name: v.name, metric: f.metric ?? "all", sort: f.sort === "fit" ? "outreach" : f.sort ?? "recommended", filters };
+}

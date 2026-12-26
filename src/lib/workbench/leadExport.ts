@@ -27,6 +27,7 @@
 
 import { resolveQualification, type QualificationRecord } from '../qualifiedLead/qualification.ts';
 import { qualificationFromRow, type QualifiableRow } from '../qualifiedLead/rowQualification.ts';
+import { isOutreachOrder } from './leadCard.ts';
 import { effectiveFit, hasHiringSignal, sourceOf, type FilterableLead } from './leadFilters.ts';
 import { bandLabel } from './companySize.ts';
 
@@ -113,6 +114,8 @@ export const WORKBENCH_EXPORT_COLUMNS: ReadonlyArray<
   ['Source', 'signal_type', (r) => sourceOf(r)],
   ['Qualification status', 'qualification.level', (r) => statusText(r)],
   ['Qualification score', 'final_overall_fit', (r) => {
+    // A discovery lead's number is its outreach order: not a qualification score, so none is claimed.
+    if (isOutreachOrder(r as { raw?: unknown }) && typeof r.final_overall_fit !== 'number') return '';
     const n = effectiveFit(r);
     // A zero here means "no score was recorded", not "scored zero". Blank says
     // that; 0 would be read as a judgement nobody made.

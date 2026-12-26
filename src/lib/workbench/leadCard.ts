@@ -59,7 +59,7 @@ export interface LeadCardModel {
   signalHref: string | null;
   /** 0–100, or null when nothing scored it. Never rendered as 0 for unscored. */
   fit: number | null;
-  /** "Strong match" / "Good match" / "Possible match". Null when unscored. */
+  /** "Strong match" / "Good match" / "Possible match"; "Outreach order" on a discovery lead. Null when unscored. */
   fitLabel: string | null;
   /** Why it was accepted, in one sentence. */
   reason: string | null;
@@ -88,6 +88,7 @@ export interface LeadCardInput extends QualificationRecord {
   why_this_lead?: string | null;
   matched_icp?: string[] | null;
   contact_name?: string | null;
+  raw?: unknown;
 }
 
 const clean = (v: unknown): string | null => {
@@ -116,6 +117,17 @@ export function websiteParts(raw: unknown): { label: string | null; href: string
     // than no link — it looks checked.
     return { label: v, href: null };
   }
+}
+
+/**
+ * Was this row's `fit_score` written by lead discovery (`raw.agentory_pipeline`)? There it is the
+ * OUTREACH ORDER (title, phone, industry words), never a match with the ICP, so it gets no band.
+ * Rows scored by the older analyst path keep their bands. `useLeadResults` nests the jsonb one deeper.
+ */
+export function isOutreachOrder(row: { raw?: unknown }): boolean {
+  const o = (v: unknown) => (v && typeof v === 'object' ? v as Record<string, unknown> : {});
+  const outer = o(row.raw);
+  return !!(outer.agentory_pipeline ?? o(outer.raw).agentory_pipeline);
 }
 
 /** The score band, in words. Tier A/B/C are internal names for these. */
@@ -162,7 +174,7 @@ export function buildLeadCard(row: LeadCardInput): LeadCardModel {
     signal,
     signalHref: websiteParts(row.signal_source_url).href,
     fit: rawFit,
-    fitLabel: fitLabelFor(rawFit),
+    fitLabel: isOutreachOrder(row) ? (rawFit === null ? null : 'Outreach order') : fitLabelFor(rawFit),
     reason,
     state,
     stateLabel: STATE_LABEL[state],
