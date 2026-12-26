@@ -1,6 +1,6 @@
 # Your manual test guide: ORION and Company Brain
 
-Three sessions. **Session 1 is free** and can start once Account 2 confirms the deployment. Sessions 2 and 3 use a little model budget and need your approval first.
+Three sessions. **Session 1 is free and can start now**: the release is live on Brain TEST. Sessions 2 and 3 use a little model budget and need your approval first.
 
 ## Rules for every session
 - Use the Brain TEST app. Click your workspace name at the bottom of the left menu and check that **Workspace** says Northwind.

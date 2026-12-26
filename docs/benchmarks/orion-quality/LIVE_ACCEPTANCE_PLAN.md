@@ -1,15 +1,15 @@
 # ORION and Company Brain: live acceptance (Brain TEST)
 
-**Status: ready to run, not started.** Baseline: `857740dbd4aa00b429e433dae9bdab5a85e8a17d`. Rollback: `38cfad7986fd9a6d845ebad3f453581f81b5257e`.
+**Status: the release is live and its no-spend checks passed (`RELEASE_CANDIDATE.md` section 16). No live question has been asked.** Baseline: `857740dbd4aa00b429e433dae9bdab5a85e8a17d`. Rollback: `38cfad7986fd9a6d845ebad3f453581f81b5257e`.
 Click-by-click steps for the owner: `MANUAL_TEST_GUIDE.md`. Read-only checks for the release session: `preflight.sql`.
 
 ## 1. Order of work
 
 | Step | What | Who | Model cost | Earliest |
 |---|---|---|---|---|
-| 0 | Deployment result and B1–B5 (section 2) | Account 2 | $0 | After the deployment |
-| 1 | Run `preflight.sql` and save the output | Account 2 | $0 | Now |
-| 2 | Owner gives real feedback on the cards in the saved ORION reply of 2026-12-24 | Owner | $0 | After step 0 |
+| 0 | Deployment result and B1–B5 (section 2) | Account 2 | $0 | **Done 2026-12-26**; B4 skipped |
+| 1 | Run `preflight.sql` and save the output (commands in section 16 of the manifest) | Account 2 | $0 | Now |
+| 2 | Owner gives real feedback on the cards in the saved ORION reply of 2026-12-24 | Owner | $0 | Now |
 | 3 | Tier 1: three questions | Owner | about $0.018 | 2027-01-02, if the preflight shows room |
 | 4 | Tier 2: three questions | Owner | about $0.018 | When the preflight shows room |
 | 5 | Learning demonstration, including the switch | Owner and Account 2 | about $0.029 | After step 4 passes, with switch approval |

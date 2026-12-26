@@ -1,6 +1,6 @@
 # Pre-Apify release candidate (2026-12-25)
 
-> **Next candidate, not deployed: `857740db`** (section 15). It combines ORION goal matching with the improved LISA/ATLAS engine. Brain TEST runs `2e604109` for `company-brain-memory` and `pilot-chat`, `d39f43d0` for `daily-brief` and `lead-pipeline`, and `8b49289d` for `lisa-monitor` (section 14).
+> **Live on Brain TEST: `857740db`** on all five functions, deployed 2026-12-26 (section 16). Rollback baseline: `38cfad79`. The status below and sections 1 to 14 describe earlier releases.
 
 Status: **deployed to Brain TEST `jekgwafobrzamoupehnn` on 2026-12-26 with the owner's approval** (results in section 12). Nothing in production.
 Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models $0. No secret, flag, ceiling, migration or hosted data was changed.
@@ -16,7 +16,7 @@ Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models 
 | Contents | `8b49289d` + industry synonyms and test fix (`58e5f419`) + Refined Titanium (`097780cd`) + `d632f982` + browser-acceptance fixes (`4dc51f20`) + signal-decision fixes (`44ecf99d`, merged without conflicts in `d39f43d0`) |
 | Frontend | Not hosted: it runs locally against Brain TEST. This branch has Refined Titanium **without** the signal dossier. The owner chose to include the dossier in the design session (2026-12-25), which merges this commit into `claude/agentory-canonical`; that merge needs its own regression and browser pass before it replaces this frontend. |
 
-The SHA above is what is deployed. For the next deployment use section 15.
+The SHA above is what is deployed. It has since been replaced: see section 16.
 
 **Repinned 2026-12-25** from `4dc51f20` to `d39f43d0`, on the owner's instruction. Between the two, the only function code that differs is `_shared/brainStrategy/decisionSubject.ts` and `decisionActions.ts`, bundled only by `company-brain-memory`. The browser code differs in `useSignalReviews.ts` and `signalReviews.ts`, which `claude/agentory-canonical` must also take.
 
@@ -317,7 +317,7 @@ Unchanged: `daily-brief` v28 and `lead-pipeline` v31 at `d39f43d0`; `lisa-monito
 - A2 and A3 used the interface at `60c39596`. The canonical copy on port 8105 fails on the Company Brain page with a duplicate-React error. Its dev server's package cache was overwritten by another local server; no TEST function had been called when it failed.
 - The interface calls `tool-availability` and `integration-readiness`, which return 404 because they are not installed on TEST. This is not part of this change.
 
-## 15. Next candidate: goal matching and the improved LISA/ATLAS engine (not deployed)
+## 15. Goal matching and the improved LISA/ATLAS engine (deployed, results in section 16)
 
 | | |
 |---|---|
@@ -327,7 +327,7 @@ Unchanged: `daily-brief` v28 and `lead-pipeline` v31 at `d39f43d0`; `lisa-monito
 | Migrations, secrets, flags, frontend | None |
 | Details | `docs/benchmarks/goal-matching/REPORT.md`, `docs/benchmarks/lisa-atlas-quality/IMPROVEMENT_2026-12-26.md` |
 
-**Corrected 2026-12-26.** `38cfad79` is already live on all five functions (deployed 11:45 UTC, `IMPROVEMENT_2026-12-26.md` section 8 on `claude/lisa-atlas-quality`). It is the rollback baseline. Do not deploy the older pin `4509f198`.
+**Before this release,** `38cfad79` was live on all five functions (deployed 2026-12-26 11:45 UTC, `IMPROVEMENT_2026-12-26.md` section 8 on `claude/lisa-atlas-quality`). It is the rollback baseline. Do not deploy the older pin `4509f198`.
 
 ### What changes on deployment
 - LISA adds goal points only when a company is in the goal's market and shows a named buying trigger. Common words no longer count.
@@ -386,3 +386,45 @@ scripts/test-env/brain-test deploy-fn --ref 38cfad7986fd9a6d845ebad3f453581f81b5
 | B5 | Spend snapshot before and after | Identical |
 
 Do not start a LISA scan. Signals already stored keep their old goal score until LISA sees them again. Live ORION acceptance follows `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md`. The budget is a rolling 30 days, so it opens gradually: about $0.008 on 2027-01-01 and $0.023 on 2027-01-02.
+
+## 16. Deployed: `857740db` on Brain TEST, 2026-12-26
+
+**B1, B2, B3 and B5 pass; B4 was skipped.** Deployed by Account 2 with the owner's approval. These results were confirmed by the owner on 2026-12-26. Function versions, build times and the full spend snapshot have not been pushed yet; Account 2 should add them here.
+
+| # | Result | Detail |
+|---|---|---|
+| B1 | Pass | All five functions: `company-brain-memory`, `daily-brief`, `lead-pipeline`, `lisa-monitor`, `pilot-chat` |
+| B2 | Pass | Company Brain and Learning load; 2 recorded decisions, unchanged |
+| B3 | Pass | Stored signals, leads and ORION cards load |
+| B4 | Skipped | Drafting a search needs a model call |
+| B5 | Pass | Spend unchanged |
+
+| Setting | State |
+|---|---|
+| Rollback baseline | `38cfad7986fd9a6d845ebad3f453581f81b5257e` for all five functions (command in section 15) |
+| LISA page reading | On, rules only, $0 model limit |
+| Production, saved data, other settings | Unchanged |
+
+**Not proven by these checks:** ORION's live wording, and the company-first question that B4 would have shown. Both need a model call.
+
+### Next: read-only preflight (Account 2)
+It reads five things from Northwind: when budget opens, the last ORION replies, the stored company order and ties, past decisions, and learned rankings. It runs in a read-only transaction and calls no model or provider.
+
+```bash
+cd ~/agentory-brain-test && git fetch origin claude/pre-apify-rc && git show origin/claude/pre-apify-rc:docs/benchmarks/orion-quality/preflight.sql > /tmp/orion-preflight.sql
+```
+
+```bash
+AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- psql -w -X -v ON_ERROR_STOP=1 -f /tmp/orion-preflight.sql
+```
+
+Commit the output as `docs/benchmarks/orion-quality/PREFLIGHT_RESULT.md`. It holds company names, fits and decisions, and no contact details or keys.
+
+| Part | What it decides |
+|---|---|
+| 1 | The first date with at least $0.02 of room, for the first three ORION questions |
+| 2 | Whether the 24 December reply is there to give feedback on |
+| 3 | The answer key for ORION's order, and whether any tied companies could swap |
+| 4, 5 | The starting point before new feedback: 2 decisions expected |
+
+Then follow `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md`. The owner's steps are in `MANUAL_TEST_GUIDE.md` in the same folder; Session 1 is free and can start now.
