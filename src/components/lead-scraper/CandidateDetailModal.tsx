@@ -15,7 +15,7 @@ import {
     Briefcase,
     GraduationCap,
     Brain,
-    Sparkles,
+    FileText,
     Building2
 } from "lucide-react";
 import { LinkedInLead } from "./LeadTable";
@@ -206,7 +206,7 @@ export const CandidateDetailModal = ({
                             {/* 1. Why this match? */}
                             <section className="space-y-4">
                                 <div className="flex items-center gap-2 mb-2">
-                                    <Sparkles className="w-5 h-5 text-[#00FF85]" />
+                                    <FileText className="w-5 h-5 text-[#00FF85]" />
                                     <h3 className="text-lg font-semibold text-foreground">Why this match?</h3>
                                 </div>
                                 <div className="bg-primary/5 border border-primary/20 rounded-xl p-6 relative overflow-hidden">

@@ -2,7 +2,7 @@
 // Purely presentational. Consumer maps its own stage state; no data fetching.
 
 import { motion } from 'framer-motion';
-import { Check, Circle, Loader2, Sparkles } from 'lucide-react';
+import { Check, Circle, Loader2, Search } from 'lucide-react';
 
 export type TimelineStatus = 'done' | 'active' | 'pending' | 'skipped';
 
@@ -25,7 +25,7 @@ export function ResearchTimeline({ stages, running }: { stages: TimelineStage[];
   return (
     <div className="relative rounded-2xl border border-border/50 bg-card/40 p-5 backdrop-blur-xl">
       <div className="mb-4 flex items-center gap-2">
-        <Sparkles className="h-3.5 w-3.5 text-primary" />
+        <Search className="h-3.5 w-3.5 text-primary" />
         <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Research Timeline</span>
       </div>
 

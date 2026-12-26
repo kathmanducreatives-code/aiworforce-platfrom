@@ -3,7 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Brain, Briefcase, MapPin, Award, ExternalLink, Sparkles } from "lucide-react";
+import { Brain, Briefcase, MapPin, Award, ExternalLink, } from "lucide-react";
 import { useCallback, KeyboardEvent } from "react";
 
 interface CandidateCardProps {

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import {
     ExternalLink,
     Briefcase,
-    Sparkles,
+    Target,
     MapPin,
     Building2,
     Eye
@@ -86,7 +86,7 @@ export const ICPLeadCard = ({ lead, onClick }: ICPLeadCardProps) => {
 
                 <div className="bg-muted/40 rounded-lg p-2.5 border border-border/50">
                     <div className="flex items-center gap-1.5 mb-1.5">
-                        <Sparkles className="w-3 h-3 text-primary" />
+                        <Target className="w-3 h-3 text-primary" />
                         <span className="text-[10px] text-primary font-medium uppercase tracking-wider">AI Signal</span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">

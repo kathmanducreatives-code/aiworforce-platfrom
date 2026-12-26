@@ -1,4 +1,5 @@
-import { ArrowRight, Clock, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock, } from 'lucide-react';
+import { uniqueAgents } from '@/data/agentProfiles';
 import { cn } from '@/lib/utils';
 import AgentAvatar from './AgentAvatar';
 import WorkflowThumbnail from './WorkflowThumbnail';
@@ -53,7 +54,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
       onClick={onSelect}
       disabled={disabled}
       className={cn(
-        'group text-left relative flex flex-col rounded-card border bg-white/[0.025] backdrop-blur-xl overflow-hidden transition-all duration-200',
+        'group text-left relative flex flex-col rounded-card border bg-white/[0.025] overflow-hidden transition-all duration-200',
         'border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]',
         !disabled && 'hover:border-white/20 hover:bg-white/[0.04] hover:-translate-y-0.5 ',
         disabled && 'opacity-60 cursor-not-allowed',
@@ -65,7 +66,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
         <div className="flex items-center gap-1.5 flex-wrap">
           {workflow.recommended && (
             <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ag-fg-2)]">
-              <Sparkles className="w-3 h-3" /> Recommended
+              Recommended
             </span>
           )}
           <StatusChip status={status} />
@@ -78,7 +79,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 border-t border-white/[0.06]">
           <div className="flex items-center -space-x-2">
-            {workflow.agents.map((a) => (
+            {uniqueAgents(workflow.agents).map((a) => (
               <AgentAvatar key={a} agentId={a} size={24} className="ring-2 ring-[#161719]" />
             ))}
           </div>

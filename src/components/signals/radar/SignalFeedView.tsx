@@ -2,6 +2,7 @@
 // state with unchanged meanings (lib/signalCardView.ts); this only lays them out. Dates are the
 // recorded event and detection dates — the brief never implies that an older event happened today.
 
+import AgentPortrait from '@/components/agents/AgentPortrait';
 import { useMemo, useState } from 'react';
 import { Check, ChevronDown, Radar, Search, SlidersHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -104,7 +105,7 @@ export default function SignalFeedView(p: Props) {
   const brief = (
       <section className="rd-surface rd-brief rd-section" aria-label={`${p.agentName}'s brief`} data-testid="lisa-brief">
         <div>
-          <p className="rd-brief__by">{p.agentAvatar ? <img src={p.agentAvatar} alt="" /> : null}{p.agentName}’s brief{p.loading || (p.error && real.length === 0) ? '' : ` · from ${real.length} recorded ${real.length === 1 ? 'signal' : 'signals'}`}</p>
+          <p className="rd-brief__by"><AgentPortrait agentId="lisa" name={p.agentName} size={22} decorative interactive={false} />{p.agentName}’s brief{p.loading || (p.error && real.length === 0) ? '' : ` · from ${real.length} recorded ${real.length === 1 ? 'signal' : 'signals'}`}</p>
           {p.loading ? (<>
             <h2 className="rd-brief__lead">Reading recorded signals…</h2>
             <p className="rd-brief__body">{p.agentName}’s brief appears once the feed has loaded.</p>

@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, PanelLeft, FileText, Sparkles, PenLine } from 'lucide-react';
+import { Plus, PanelLeft, PanelRightOpen, FileText, PenLine } from 'lucide-react';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useSignalFeed } from '@/hooks/useSignalFeed';
 import { useContentItems } from '@/hooks/useContentItems';
@@ -50,9 +50,9 @@ import ContentSourcesPanel, { type SourceNav, type CommentSource } from '@/compo
 import ScribePanel from '@/components/content/ScribePanel';
 import { useDepartmentAgentStatus } from '@/hooks/useDepartmentAgentStatus';
 import SourcePreview from '@/components/content/SourcePreview';
-import { ACCENT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/content/studioStyles';
-import { METRIC_LABEL, METRIC_STRIP, METRIC_VALUE_COMPACT } from '@/components/layout/workspaceStyles';
-import DepartmentHeader, { DEPT_ACTION } from '@/components/layout/department/DepartmentHeader';
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/content/studioStyles';
+import { resolveAgent } from '@/lib/agentResolver';
+import DepartmentHeader, { DEPT_ACTION, HeaderMetrics } from '@/components/layout/department/DepartmentHeader';
 import DepartmentEmptyState from '@/components/layout/department/DepartmentEmptyState';
 import { classifyProviderState } from '@/components/signals/ProviderBadge';
 
@@ -167,6 +167,10 @@ export default function Content() {
     awaiting: contentItems.filter((it) => it.status === 'draft' && (it.body ?? '').trim()).length,
     approved: contentItems.filter((it) => it.status === 'approved').length,
   };
+
+  // A count that has not loaded is shown as a dash, never as zero.
+  const known = (n: number) => (loading ? null : n);
+  const lyra = resolveAgent('lyra');
 
   // ---- opening things -------------------------------------------------------
 
@@ -402,34 +406,29 @@ export default function Content() {
   // ---- render ----------------------------------------------------------------
 
   return (
-    <div className="relative flex h-[calc(100vh-49px)] min-h-[560px] flex-col overflow-hidden">
-      {/* ── header: compact ─────────────────────────────────────────────── */}
-      {/* The shared department header, in its compact (toolbar) form. */}
-      <div className="shrink-0 border-b border-white/[0.06] bg-[rgba(5,7,6,0.35)] px-5 py-4 backdrop-blur-xl lg:px-7">
+    <div className="relative flex h-[calc(100dvh-168px)] min-h-[560px] flex-col overflow-hidden md:-mb-12 md:h-dvh">
+      {/* The shared workspace header and counts, at the same gutter as Signals and the Lead Library. */}
+      <div className="ws-page shrink-0 !max-w-none border-b border-[var(--ag-hairline)] !pb-4">
         <DepartmentHeader
-          compact
-          eyebrow="Growth · Content"
           title="Content"
-          description="Create and refine content with Lyra."
-          aside={
-            <dl className={`hidden md:flex ${METRIC_STRIP}`}>
-              <Stat label="Trends" value={stats.trends} />
-              <Stat label="Drafts" value={stats.drafts} />
-              <Stat label="Awaiting review" value={stats.awaiting} />
-              <Stat label="Approved" value={stats.approved} />
-            </dl>
-          }
+          description="Draft, review and refine posts and replies."
+          agent={{ name: 'Lyra', role: 'Content & Marketing', image: lyra.image, status: scribeStatus }}
           actions={
-            <button onClick={() => setCreateOpen(true)} className={`${DEPT_ACTION} px-3.5 ${PRIMARY_BUTTON}`}>
-              <Plus className="h-3.5 w-3.5" /> New content
-            </button>
+            <>
+              <button onClick={() => setScribeOverlay(true)} className={`${SECONDARY_BUTTON} !hidden lg:!inline-flex xl:!hidden`} aria-haspopup="dialog"><PanelRightOpen aria-hidden /> Open Lyra</button>
+              <button onClick={() => setCreateOpen(true)} className={PRIMARY_BUTTON}><Plus aria-hidden /> New content</button>
+            </>
           }
         />
+        <HeaderMetrics label="Content counts" items={[
+          { label: 'Trends', value: known(stats.trends) }, { label: 'Drafts', value: known(stats.drafts) },
+          { label: 'Awaiting review', value: known(stats.awaiting) }, { label: 'Approved', value: known(stats.approved) },
+        ]} />
       </div>
 
       {/* ── small screens: one area at a time ──────────────────────────── */}
       <div className="flex shrink-0 gap-1 border-b border-white/[0.06] px-4 lg:hidden" role="tablist" aria-label="Content areas">
-        {([['sources', 'Sources', PanelLeft], ['studio', 'Studio', FileText], ['scribe', 'Lyra', Sparkles]] as const).map(([id, label, Icon]) => (
+        {([['sources', 'Sources', PanelLeft], ['studio', 'Studio', FileText], ['scribe', 'Lyra', PanelRightOpen]] as const).map(([id, label, Icon]) => (
           <button key={id} role="tab" aria-selected={pane === id} onClick={() => setPane(id)}
             className="ag-tab-line inline-flex flex-1 items-center justify-center gap-1.5 py-2.5 text-[12.5px] font-medium">
             <Icon className="h-3.5 w-3.5" /> {label}
@@ -440,7 +439,7 @@ export default function Content() {
 
       <div className="flex min-h-0 flex-1">
         {/* ── SOURCES ─────────────────────────────────────────────────── */}
-        <aside className={`${pane === 'sources' ? 'flex' : 'hidden'} w-full min-w-0 flex-col px-3 py-4 lg:flex lg:w-[284px] lg:shrink-0 lg:border-r lg:border-[var(--ag-line)] lg:bg-[var(--ag-surface)] lg:backdrop-blur-xl`}>
+        <aside className={`${pane === 'sources' ? 'flex' : 'hidden'} w-full min-w-0 flex-col px-3 py-4 lg:flex lg:w-[284px] lg:shrink-0 lg:border-r lg:border-[var(--ag-line)]`}>
           <ContentSourcesPanel
             nav={nav}
             onNav={setNav}
@@ -504,15 +503,11 @@ export default function Content() {
 
         {/* ── SCRIBE / HISTORY: inline on wide screens ───────────────── */}
         <div className="hidden min-h-0 xl:flex">{scribe}</div>
-        {/* medium screens: a drawer over the Studio */}
-        <button onClick={() => setScribeOverlay(true)} aria-label="Open Lyra"
-          className={`fixed bottom-28 right-5 z-30 hidden items-center gap-1.5 rounded-full border ${ACCENT.accentBorder} bg-[#050505]/80 px-3.5 py-2 text-[12.5px] font-medium ${ACCENT.accentText}  backdrop-blur-xl lg:inline-flex xl:hidden`}>
-          <Sparkles className="h-3.5 w-3.5" /> Lyra
-        </button>
+        {/* medium screens: a drawer over the Studio, opened from the header */}
         {scribeOverlay && (
           <div className="fixed inset-0 z-40 hidden lg:block xl:hidden" onClick={() => setScribeOverlay(false)}>
-            <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-            <div className="absolute right-0 top-0 h-full bg-[rgba(8,11,10,0.92)] shadow-[-30px_0_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="absolute inset-0 bg-black/50" />
+            <div className="absolute right-0 top-0 h-full bg-[var(--ag-graphite)] shadow-[-24px_0_48px_-24px_rgba(0,0,0,0.8)]" onClick={(e) => e.stopPropagation()}>
               <ScribePanel status={scribeStatus}
                 collapsed={false}
                 onToggle={() => setScribeOverlay(false)}
@@ -567,15 +562,6 @@ export default function Content() {
           if (!res.ok) throw new Error(res.error ?? 'Lyra could not write this draft');
         }}
       />
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex flex-col-reverse justify-center gap-1.5 px-4 py-2 [&+&]:border-l [&+&]:border-white/[0.05]">
-      <dd className={METRIC_VALUE_COMPACT}>{value}</dd>
-      <dt className={METRIC_LABEL}>{label}</dt>
     </div>
   );
 }

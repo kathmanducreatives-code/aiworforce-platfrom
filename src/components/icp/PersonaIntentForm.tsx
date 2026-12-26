@@ -2,7 +2,7 @@ import { ICPFormData } from "@/types/icp";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
-import { Sparkles } from "lucide-react";
+import { Target } from "lucide-react";
 
 interface PersonaIntentFormProps {
     value: ICPFormData;
@@ -23,7 +23,7 @@ export const PersonaIntentForm = ({ value, onChange }: PersonaIntentFormProps) =
                 <CardContent className="p-6 space-y-4">
                     <div className="flex items-start gap-3">
                         <div className="p-2 rounded-lg bg-primary/20">
-                            <Sparkles className="w-5 h-5 text-primary" />
+                            <Target className="w-5 h-5 text-primary" />
                         </div>
                         <div className="space-y-1 flex-1">
                             <Label htmlFor="requirements" className="text-base font-semibold">

@@ -8,7 +8,7 @@
 // replaced by a compact progress footer. Back lives top-left.
 
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Loader2, Sparkles, Check } from 'lucide-react';
+import { ArrowLeft, Loader2, Brain, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SceneFrame } from '@/components/onboarding/SceneFrame';
 import { WorkforceCollaboration } from '@/components/onboarding/WorkforceCollaboration';
@@ -43,7 +43,7 @@ export function DraftBrainScene({ busy, onDraft, onBack }: {
             onClick={onDraft}
             className="group h-[52px] w-full gap-2 rounded-xl text-[15px] font-medium tracking-tight text-primary-foreground bg-gradient-to-b from-primary to-[hsl(var(--primary)/0.82)] shadow-[0_1px_0_hsl(var(--foreground)/0.12)_inset,0_10px_30px_-12px_hsl(var(--primary)/0.55)] transition-all duration-300 hover:-translate-y-px hover:shadow-[0_1px_0_hsl(var(--foreground)/0.15)_inset,0_14px_40px_-12px_hsl(var(--primary)/0.7),0_0_30px_hsl(var(--primary)/0.25)] active:translate-y-0"
           >
-            <Sparkles className="h-4 w-4" /> Draft my Company Brain
+            <Brain className="h-4 w-4" /> Draft my Company Brain
           </Button>
           <Button variant="ghost" size="sm" onClick={onBack} className="text-[var(--ag-fg-3)] transition-colors hover:text-foreground">
             <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
@@ -52,7 +52,7 @@ export function DraftBrainScene({ busy, onDraft, onBack }: {
       }
     >
       <div className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary/[0.04] p-4 text-sm text-foreground/80">
-        <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+        <Brain className="h-4 w-4 shrink-0 text-primary" />
         Targeting, buyers, signals, safety rules and messaging — drafted from real evidence and your own words.
       </div>
     </SceneFrame>

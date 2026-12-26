@@ -101,7 +101,7 @@ export const OUTPUT_LABEL: Record<WorkflowOutput, string> = {
 };
 
 export const CATEGORY_ICON: Record<WorkflowCategory, string> = {
-  growth: 'Sparkles',
+  growth: 'TrendingUp',
   research: 'Search',
   outreach: 'Send',
   content: 'FileText',

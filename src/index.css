@@ -2376,9 +2376,8 @@ section[id] {
   }
   /* The one selected thing in a list: lit from its leading edge. */
   .ag-selected {
-    border-color: rgb(var(--ag-emerald) / 0.26);
-    background-image: linear-gradient(90deg, rgb(var(--ag-emerald) / 0.10), rgb(var(--ag-emerald) / 0.02) 70%);
-    box-shadow: inset 2px 0 0 rgb(var(--ag-emerald) / 0.85), inset 0 1px 0 var(--ag-sheen), 0 10px 30px -18px rgb(var(--ag-emerald) / 0.45);
+    border-color: transparent;
+    background-color: rgb(255 255 255 / 0.065);
   }
   /* A floating surface's top edge catches the light. */
   .ag-edge-light {
@@ -2540,8 +2539,7 @@ section[id] {
     bottom: -1px;
     height: 1px;
     border-radius: 1px;
-    background: linear-gradient(90deg, transparent, rgb(var(--ag-emerald) / 0.9), transparent);
-    box-shadow: 0 0 8px rgb(var(--ag-emerald) / 0.7);
+    background: transparent; /* the filled segment already says which one is chosen */
   }
 
   /* ── Line tabs (a page's primary views) ───────────────────────────────── */
@@ -2555,8 +2553,7 @@ section[id] {
   .ag-tab-line[aria-selected="true"],
   .ag-tab-line[aria-current="page"] { color: rgb(var(--ag-text)); }
   .ag-tab-underline {
-    background: linear-gradient(90deg, rgb(var(--ag-emerald) / 0.2), rgb(var(--ag-emerald) / 0.95) 50%, rgb(var(--ag-emerald) / 0.2));
-    box-shadow: 0 0 10px rgb(var(--ag-emerald) / 0.55), 0 0 2px rgb(var(--ag-emerald) / 0.8);
+    background: var(--ag-fg); /* a plain line: which view is open is not a status */
   }
 
   /* ── Chips: filters and toggles ───────────────────────────────────────── */
@@ -2573,19 +2570,19 @@ section[id] {
   .ag-chip[aria-pressed="true"],
   .ag-chip[data-active="true"],
   .ag-chip[data-state="on"] {
-    color: rgb(167 243 208);
-    background-color: rgb(var(--ag-emerald) / 0.1);
-    box-shadow: inset 0 0 0 1px rgb(var(--ag-emerald) / 0.3), 0 0 16px -6px rgb(var(--ag-emerald) / 0.45);
+    color: rgb(var(--ag-text));
+    background-color: rgb(255 255 255 / 0.07);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
   }
   [data-theme="light"] .ag-chip[aria-pressed="true"],
   [data-theme="light"] .ag-chip[data-active="true"],
-  [data-theme="light"] .ag-chip[data-state="on"] { color: rgb(4 120 87); }
+  [data-theme="light"] .ag-chip[data-state="on"] { background-color: rgb(20 30 28 / 0.07); box-shadow: inset 0 0 0 1px rgb(20 30 28 / 0.25); }
 
   /* ── Badges: quiet status marks ───────────────────────────────────────── */
   /* tinted marks without outlines: the tint carries the meaning, no box is drawn around it */
   .ag-badge-accent {
-    color: #6fd8b9;
-    background-color: rgb(var(--ag-emerald) / 0.09);
+    color: var(--ag-fg-2);
+    background-color: rgb(255 255 255 / 0.06);
   }
   .ag-badge-neutral {
     color: var(--ag-fg-2, #b0b5be);
@@ -2622,24 +2619,10 @@ section[id] {
     align-items: center;
     justify-content: center;
     border-radius: 14px;
-    color: rgb(110 231 183 / 0.9);
-    background:
-      radial-gradient(120% 120% at 50% 0%, rgb(var(--ag-emerald) / 0.16), transparent 60%),
-      var(--ag-surface-raised);
-    border: 1px solid rgb(var(--ag-emerald) / 0.18);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 14px 36px -14px rgb(var(--ag-emerald) / 0.45);
+    color: var(--ag-fg-2);
+    background: var(--ag-surface-raised);
+    border: 1px solid var(--ag-hairline);
   }
-  .ag-empty-mark::after {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: -18px;
-    z-index: -1;
-    border-radius: 999px;
-    background: radial-gradient(closest-side, rgb(var(--ag-emerald) / 0.14), transparent);
-    filter: blur(6px);
-  }
-  [data-theme="light"] .ag-empty-mark { color: rgb(4 120 87); }
 
   /* ── Selectable option tiles (radio-like choices) ─────────────────────── */
   .ag-option {

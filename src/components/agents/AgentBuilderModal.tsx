@@ -7,7 +7,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { ChevronLeft, ChevronRight, X, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAgentBuilder } from '@/hooks/useAgentBuilder';
@@ -190,7 +190,7 @@ export default function AgentBuilderModal() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        className="fixed inset-0 z-[80] bg-black/80 flex items-center justify-center p-4"
         onClick={requestExit}
       >
         <motion.div
@@ -198,7 +198,7 @@ export default function AgentBuilderModal() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 220, damping: 24 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-[1280px] h-[calc(100vh-2rem)] max-h-[860px] rounded-3xl border border-border/60 bg-background/95 backdrop-blur-2xl shadow-[0_30px_120px_-20px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col"
+          className="relative w-full max-w-[1280px] h-[calc(100vh-2rem)] max-h-[860px] rounded-3xl border border-border/60 bg-background shadow-[0_30px_120px_-20px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col"
         >
           {/* close */}
           <button
@@ -320,7 +320,7 @@ export default function AgentBuilderModal() {
                         Step {step} of {TOTAL_STEPS}
                       </span>
                       <Button onClick={next}>
-                        {step < TOTAL_STEPS ? <>Next <ChevronRight className="w-4 h-4 ml-1" /></> : <>Review <Sparkles className="w-4 h-4 ml-1.5" /></>}
+                        {step < TOTAL_STEPS ? <>Next <ChevronRight className="w-4 h-4 ml-1" /></> : <>Review <ChevronRight className="w-4 h-4 ml-1.5" /></>}
                       </Button>
                     </div>
                   </>

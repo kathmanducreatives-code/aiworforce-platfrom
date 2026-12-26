@@ -1,4 +1,4 @@
-import { AlertTriangle, RefreshCw, Plug, ArrowLeftRight, Sparkles } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Plug, ArrowLeftRight, RotateCcw } from 'lucide-react';
 import { friendlyError } from './errorCopy';
 import type { DBToolCall, DBTask } from '@/lib/orchestration';
 
@@ -44,7 +44,7 @@ export default function FailureRecoveryCard({ toolCall, task }: Props) {
       actions.push({
         key: 'alt',
         label: 'Ask Orion for an alternative',
-        icon: Sparkles,
+        icon: RotateCcw,
         onClick: () => prefill('Suggest an alternative approach for this task'),
       });
   }

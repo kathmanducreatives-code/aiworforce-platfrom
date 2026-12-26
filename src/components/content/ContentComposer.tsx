@@ -25,7 +25,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X, Loader2, Radio, ChevronDown, Sparkles } from 'lucide-react';
+import { X, Loader2, Radio, ChevronDown, PenLine } from 'lucide-react';
 import type { ContentSourceType } from '@/lib/content/contentItems';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -257,7 +257,7 @@ export default function ContentComposer({
                 onClick={submit} disabled={!ready || busy}
                 className="ag-btn ag-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-[13.5px] font-medium disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}
                 {busy ? 'Lyra is thinking…' : 'Create'}
               </button>
             </div>

@@ -157,14 +157,11 @@ Deno.test("CTA says Continue when the user is already on the destination", () =>
 
 // --------------------------------------------------------------- loop guard --
 
-Deno.test("auto-open is settled per mount so closing cannot reopen the guide", async () => {
+Deno.test("the guide never opens by itself, so closing cannot reopen it", async () => {
   const src = await tourSrc();
-  assert(/settledRef\s*=\s*useRef\(false\)/.test(src), "missing the per-mount auto-open guard");
-  assert(
-    /if\s*\(open\s*\|\|\s*settledRef\.current\)\s*return;/.test(src),
-    "auto-open effect must bail once settled - otherwise close() re-enters it",
-  );
-  assert(/settledRef\.current\s*=\s*true;/.test(src), "guard is never armed");
+  assert(!/shouldAutoOpen|consumeTourPending/.test(src), "only a request may open the guide");
+  assertEquals([...src.matchAll(/setOpen\(true\)/g)].length, 1, "opened from the restart handler only");
+  assert(/addEventListener\('agentory:tour:restart'/.test(src), "it can still be started from the menus");
 });
 
 Deno.test("changing routes does not reset the step index", async () => {
@@ -175,11 +172,11 @@ Deno.test("changing routes does not reset the step index", async () => {
     !/setIndex/.test(openFeature[0]),
     "navigating from a CTA must not reset the guide to step 1",
   );
-  // setIndex(0) may only appear in auto-open and explicit restart.
+  // setIndex(0) may only appear in the explicit restart.
   assertEquals(
     [...src.matchAll(/setIndex\(0\)/g)].length,
-    2,
-    "setIndex(0) should exist only in the auto-open effect and the restart handler",
+    1,
+    "setIndex(0) should exist only in the restart handler",
   );
 });
 

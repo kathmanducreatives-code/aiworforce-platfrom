@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Sparkles, ArrowRight, CheckCircle2, RotateCcw, Pencil, ShieldCheck,
+  Brain, ArrowRight, CheckCircle2, RotateCcw, Pencil, ShieldCheck,
 } from 'lucide-react';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
 import { computeCompleteness } from '@/lib/brainCompleteness';
@@ -44,7 +44,7 @@ export default function CompanyBrainStatusCard() {
         <div className="flex flex-col lg:flex-row lg:items-center gap-4">
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <div className="h-10 w-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0">
-              <Sparkles className="h-5 w-5 text-primary" />
+              <Brain className="h-5 w-5 text-primary" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1 flex-wrap">

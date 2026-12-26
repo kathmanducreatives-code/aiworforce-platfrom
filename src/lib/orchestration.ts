@@ -111,7 +111,8 @@ export async function fetchPendingApprovals(workspaceId: string): Promise<DBAppr
     .eq('workspace_id', workspaceId)
     .eq('status', 'pending')
     .order('created_at', { ascending: false });
-  if (error) { console.error('fetchPendingApprovals', error); return []; }
+  // Thrown, not swallowed: a failed read must never look like "nothing is waiting".
+  if (error) { console.error('fetchPendingApprovals', error); throw error; }
   return (data ?? []) as unknown as DBApproval[];
 }
 
@@ -222,7 +223,7 @@ export async function fetchPlans(workspaceId: string, limit = 50): Promise<DBPla
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
     .limit(limit);
-  if (error) { console.error('fetchPlans', error); return []; }
+  if (error) { console.error('fetchPlans', error); throw error; }
   return (data ?? []) as unknown as DBPlan[];
 }
 

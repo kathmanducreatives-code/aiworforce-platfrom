@@ -263,7 +263,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
     <DialogPrimitive.Root open={open} onOpenChange={requestClose}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
-          className="fixed inset-0 z-50 bg-background/60 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+          className="fixed inset-0 z-50 bg-background/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
         />
         <DialogPrimitive.Content
           data-testid="cb-editor-dialog"
@@ -282,7 +282,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
           className={cn(
             'fixed left-1/2 top-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden',
             'w-[min(1040px,calc(100vw-32px))] max-h-[calc(100vh-72px)]',
-            'rounded-3xl border border-white/10 bg-card/70 backdrop-blur-2xl backdrop-saturate-150',
+            'rounded-3xl border border-white/10 bg-card',
             'shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)]',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200',
           )}
@@ -302,7 +302,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
           {/* Sticky header */}
           <header
             data-testid="cb-editor-header"
-            className="sticky top-0 z-10 flex items-start gap-4 border-b border-border/25 bg-card/40 px-7 py-5 backdrop-blur-xl"
+            className="sticky top-0 z-10 flex items-start gap-4 border-b border-border/25 bg-card px-7 py-5"
           >
             <div
               className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]"
@@ -397,7 +397,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
           {/* Sticky footer */}
           <footer
             data-testid="cb-editor-footer"
-            className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-border/25 bg-card/50 px-7 py-4 backdrop-blur-xl"
+            className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-border/25 bg-card px-7 py-4"
           >
             <div className="min-w-0 text-[12px] text-[var(--ag-fg-3)]">
               {backgroundUpdate ? (
@@ -476,7 +476,7 @@ export default function CompanyBrainEditDrawer({ open, section, brain, onOpenCha
 
 function FieldGroup({ title, hint, children, cols = 1 }: { title: string; hint?: string; children: ReactNode; cols?: 1 | 2 | 3 }) {
   return (
-    <section className="mb-5 rounded-2xl border border-border/30 bg-background/25 p-5 backdrop-blur-sm">
+    <section className="mb-5 rounded-2xl border border-border/30 bg-background p-5">
       <div className="mb-4 flex items-baseline justify-between gap-3">
         <h3 className="text-[13px] font-semibold uppercase tracking-[0.14em] text-foreground/85">{title}</h3>
         {hint && <p className="text-[11.5px] text-[var(--ag-fg-3)]">{hint}</p>}

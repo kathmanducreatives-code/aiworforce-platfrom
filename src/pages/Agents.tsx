@@ -58,7 +58,7 @@ export default function Agents() {
   const visible = [...canonical.slice(1), ...custom].filter(a => (filter !== 'custom' || a.custom) && `${a.name} ${a.title} ${a.capabilities.join(' ')}`.toLowerCase().includes(search.toLowerCase()));
   const pilot = canonical[0];
   return <div className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8 pb-36 space-y-8">
-    <header className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-[12.5px] font-medium text-[var(--ag-fg-3)] mb-2">Your workforce</p><h1 className="text-[32px] leading-[1.15] font-semibold tracking-[-0.028em]">AI Team</h1><p className="mt-2 text-sm text-muted-foreground">Specialists with a purpose. One coordinated team.</p></div><Button onClick={() => openAgentBuilder()}><Plus className="mr-2 h-4 w-4" />New agent</Button></header>
+    <header className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="ws-title">Agents</h1><p className="mt-2 text-sm text-muted-foreground">Specialists with a purpose. One coordinated team.</p></div><Button onClick={() => openAgentBuilder()}><Plus className="mr-2 h-4 w-4" />New agent</Button></header>
     {roster.isError && <div role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm">Saved agents could not be loaded. <button className="underline" onClick={() => roster.refetch()}>Try again</button></div>}
     <section aria-label="Workforce coordinator" className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111317]/80 p-6 lg:p-8">
       <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--ag-fg-3)] mb-6"><Network className="w-3.5 h-3.5" />Workforce coordinator</div>

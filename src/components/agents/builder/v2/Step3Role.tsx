@@ -1,5 +1,5 @@
 import { Textarea } from '@/components/ui/textarea';
-import { Lightbulb, Sparkles } from 'lucide-react';
+import { Lightbulb, } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROLE_TEMPLATES } from './constants';
 
@@ -43,7 +43,7 @@ Always return your output as JSON with...`}
 
       <div>
         <div className="flex items-center gap-1.5 text-xs uppercase tracking-widest font-bold text-muted-foreground mb-2">
-          <Sparkles className="w-3 h-3" /> Starter templates
+          Starter templates
         </div>
         <div className="flex flex-wrap gap-2">
           {ROLE_TEMPLATES.map((t) => (

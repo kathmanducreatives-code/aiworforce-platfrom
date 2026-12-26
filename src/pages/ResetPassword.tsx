@@ -57,7 +57,7 @@ const ResetPassword = () => {
 
   return (
     <div className="relative z-10 flex min-h-screen items-center justify-center p-4 text-white">
-      <Card className="w-full max-w-md border-white/10 bg-[#0D0D0D]/95 text-white shadow-2xl backdrop-blur-xl">
+      <Card className="w-full max-w-md border-white/10 bg-[#0D0D0D] text-white shadow-2xl">
         <CardHeader>
           <CardTitle className="text-2xl">Set a new password</CardTitle>
           <CardDescription className="text-white/55">

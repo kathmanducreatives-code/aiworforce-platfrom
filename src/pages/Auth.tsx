@@ -131,7 +131,7 @@ const Auth = () => {
         <ArrowLeft className="w-4 h-4" />
         Back to Home
       </Button>
-      <Card className="w-full max-w-md border-white/10 bg-[#0D0D0D]/95 text-white shadow-2xl shadow-black/40 backdrop-blur-xl">
+      <Card className="w-full max-w-md border-white/10 bg-[#0D0D0D] text-white shadow-2xl shadow-black/40">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl text-center">{headline}</CardTitle>
           <CardDescription className="text-center text-white/55">{subcopy}</CardDescription>

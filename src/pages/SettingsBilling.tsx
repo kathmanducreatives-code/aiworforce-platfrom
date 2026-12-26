@@ -1,4 +1,4 @@
-import { Check, RefreshCw, Sparkles } from 'lucide-react';
+import { Check, RefreshCw, } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/shared/PageHeader';
@@ -129,7 +129,7 @@ export default function SettingsBilling() {
         {/* Transactions */}
         <section id="history" aria-labelledby="billing-history">
           <h2 id="billing-history" className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-foreground">
-            <Sparkles className="h-4 w-4 text-[var(--ag-primary)]" /> Recent credit activity
+            Recent credit activity
           </h2>
           <div className="ag-glass overflow-hidden rounded-xl">
             {txns.length === 0 ? (

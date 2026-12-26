@@ -15,7 +15,7 @@
 
 import { useState } from "react";
 import {
-  PanelRightClose, PanelRightOpen, Sparkles, History as HistoryIcon, Loader2, ArrowUp,
+  PanelRightClose, PanelRightOpen, PenLine, History as HistoryIcon, Loader2, ArrowUp,
   Image as ImageIcon,
 } from "lucide-react";
 import type { ContentItem, ContentItemVersion } from "@/lib/content/contentItems";
@@ -51,13 +51,13 @@ export default function ScribePanel({
 
   if (collapsed) {
     return (
-      <aside className="flex h-full w-12 shrink-0 flex-col items-center gap-2 border-l border-white/[0.06] bg-[rgba(8,11,10,0.62)] py-4 backdrop-blur-2xl">
+      <aside className="flex h-full w-12 shrink-0 flex-col items-center gap-2 border-l border-white/[0.06] bg-[var(--ag-surface-raised)] py-4">
         <button onClick={onToggle} aria-label="Open Lyra panel" title="Open Lyra"
           className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:bg-white/[0.05] hover:text-foreground">
           <PanelRightOpen className="h-4 w-4" />
         </button>
         <button onClick={() => { setTab("scribe"); onToggle(); }} aria-label="Lyra" title="Lyra"
-          className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:text-foreground"><Sparkles className="h-4 w-4" /></button>
+          className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:text-foreground"><PenLine className="h-4 w-4" /></button>
         <button onClick={() => { setTab("history"); onToggle(); }} aria-label="History" title="History"
           className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:text-foreground"><HistoryIcon className="h-4 w-4" /></button>
       </aside>
@@ -79,7 +79,7 @@ export default function ScribePanel({
   };
 
   return (
-    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-white/[0.06] bg-[rgba(8,11,10,0.62)] backdrop-blur-2xl" aria-label="Lyra panel">
+    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-white/[0.06] bg-[var(--ag-obsidian)]" aria-label="Lyra panel">
       {/* identity + tabs */}
       <AgentStatus
         className="px-4 pb-3 pt-4"
@@ -125,7 +125,7 @@ export default function ScribePanel({
                     className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-left text-[13px] text-foreground/85 transition-colors hover:border-white/[0.06] hover:bg-white/[0.07] disabled:cursor-not-allowed disabled:text-[var(--ag-fg-3)] disabled:hover:border-transparent disabled:hover:bg-transparent">
                     {busy === a.id
                       ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      : a.id === "visual" ? <ImageIcon className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" /> : <Sparkles className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />}
+                      : a.id === "visual" ? <ImageIcon className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" /> : <PenLine className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />}
                     {a.label}
                   </button>
                 );

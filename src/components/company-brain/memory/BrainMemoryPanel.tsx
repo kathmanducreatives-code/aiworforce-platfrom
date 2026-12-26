@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ExternalLink, Loader2, ShieldAlert, Sparkles } from 'lucide-react';
+import { ExternalLink, Loader2, ShieldAlert, Lightbulb } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -249,7 +249,7 @@ function ProposalCard({ p, workspaceId, canEdit, onDone, contradicts }: {
   return (
     <article className="brain-memory-item" aria-label={`Suggestion: ${s.title}`}>
       <div className="flex items-start gap-2">
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Suggested: {s.title}</div>
           {correcting ? (

@@ -3,10 +3,10 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import NotificationCenter from "./shared/NotificationCenter";
 import ChatLauncher from "./dock/ChatLauncher";
-import { LogOut, Menu, X, Command } from "lucide-react";
+import { LogOut, Menu, X, Search } from "lucide-react";
 import {
   IconDashboard, IconSignals, IconAwaiting, IconLeads, IconContent,
-  IconAgents, IconCompanyBrain, IconIntegrations, IconSequences,
+  IconAgents, IconCompanyBrain, IconIntegrations, IconSequences, IconWorkflows,
 } from "./nav/NavIcons";
 import { cn } from "@/lib/utils";
 import { useOptionalChatWorkspace } from "@/contexts/ChatWorkspaceContext";
@@ -16,7 +16,7 @@ interface MobileHeaderProps {
 }
 
 const quickTabs = [
-  { to: "/dashboard", icon: IconDashboard, label: "Home" },
+  { to: "/dashboard", icon: IconDashboard, label: "Overview" },
   { to: "/signals", icon: IconSignals, label: "Signals" },
   { to: "/leads", icon: IconLeads, label: "Leads" },
   { to: "/content", icon: IconContent, label: "Content" },
@@ -24,15 +24,16 @@ const quickTabs = [
 ];
 
 const drawerItems = [
-  { to: "/dashboard", icon: IconDashboard, label: "Dashboard" },
+  { to: "/dashboard", icon: IconDashboard, label: "Overview" },
   { to: "/signals", icon: IconSignals, label: "Signals" },
   { to: "/awaiting-you", icon: IconAwaiting, label: "Awaiting You" },
-  { to: "/leads", icon: IconLeads, label: "Leads" },
+  { to: "/workflows", icon: IconWorkflows, label: "Workflows" },
+  { to: "/leads", icon: IconLeads, label: "Lead Library" },
   { to: "/content", icon: IconContent, label: "Content" },
   { to: "/agents", icon: IconAgents, label: "Agents" },
   { to: "/company-brain", icon: IconCompanyBrain, label: "Company Brain" },
   { to: "/settings/integrations", icon: IconIntegrations, label: "Integrations" },
-  { to: "/email-sequences", icon: IconSequences, label: "Email Sequences" },
+  { to: "/email-sequences", icon: IconSequences, label: "Sequences" },
 ];
 
 const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
@@ -55,10 +56,10 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
             <span className="text-sm font-bold text-foreground">Agentory</span>
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={onOpenCommandPalette} aria-label="Open command center" className="p-2 rounded-lg hover:bg-white/[0.04] transition-colors text-neutral-400 hover:text-foreground">
-              <Command className="h-4 w-4" />
+            <button onClick={onOpenCommandPalette} aria-label="Search and commands" className="p-2 rounded-lg hover:bg-white/[0.04] transition-colors text-neutral-400 hover:text-foreground">
+              <Search className="h-4 w-4" />
             </button>
-            <ChatLauncher compact />
+            <ChatLauncher />
             <NotificationCenter collapsed />
           </div>
         </div>
@@ -73,7 +74,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
                   cn(
                     "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-all duration-200",
                     isActive
-                      ? 'bg-white/[0.04] border-white/10 text-emerald-400'
+                      ? 'bg-white/[0.06] border-transparent text-foreground'
                       : 'text-neutral-400 border-transparent hover:text-foreground hover:bg-white/[0.02]'
                   )
                 }
@@ -90,12 +91,12 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
         <div className="ag-shell-panel--solid fixed inset-0 z-[60] animate-in slide-in-from-left duration-200">
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.04]">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-sm font-bold text-emerald-400">
+              <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-sm font-bold text-foreground">
                 {profile?.full_name?.[0] || 'A'}
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground leading-none">{profile?.full_name || 'Agentory'}</p>
-                <p className="text-[11px] text-[var(--ag-fg-3)] mt-1">{profile?.full_name ? 'Premium Account' : ''}</p>
+                <p className="text-[11px] text-[var(--ag-fg-3)] mt-1">Workspace</p>
               </div>
             </div>
             <button onClick={() => setMenuOpen(false)} aria-label="Close navigation menu" className="p-1.5 rounded-lg hover:bg-white/[0.04] border border-transparent hover:border-white/[0.04]">

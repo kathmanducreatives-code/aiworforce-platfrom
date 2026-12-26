@@ -3,17 +3,8 @@
  * positive states and focus. Primary actions use the shared platinum .ag-btn-primary. */
 
 .rd { --rd-max: 1180px; --rd-row-hover: rgb(255 255 255 / 0.025); color: var(--ag-fg); font-feature-settings: 'tnum' 0; }
-.rd-page { max-width: var(--rd-max); margin: 0 auto; padding: 22px 28px 64px; }
-@media (max-width: 640px) { .rd-page { padding: 14px 0 48px; } }
+.rd-page { padding-bottom: 32px; }
 
-/* ── header ─────────────────────────────────────────────── */
-.rd-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
-.rd-head__title { font-size: var(--ag-type-page); line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; margin: 0; }
-.rd-head__sub { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13.5px; color: var(--ag-fg-2); }
-.rd-head__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rd-head__actions .ag-btn { height: 34px; padding: 0 13px; font-size: 13px; border-radius: var(--ag-r-btn, 10px); display: inline-flex; align-items: center; gap: 7px; }
-.rd-agent { display: inline-flex; align-items: center; gap: 6px; color: var(--ag-fg-3); font-size: 12.5px; }
-.rd-agent img { width: 18px; height: 18px; border-radius: 999px; object-fit: cover; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14); }
 .rd-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--ag-fg-4, #5b616b); display: inline-block; flex: none; }
 .rd-dot--pos { background: var(--ag-positive); }
 .rd-dot--attn { background: var(--ag-attention); }
@@ -21,22 +12,6 @@
 .rd-dot--info { background: var(--ag-info); }
 .rd-sep { width: 1px; height: 12px; background: var(--ag-hairline-strong); display: inline-block; }
 
-/* ── metrics: one quiet row ─────────────────────────────── */
-.rd-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 0; margin: 18px 0 0; padding: 0; list-style: none; }
-.rd-metric { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 20px; border-left: 1px solid var(--ag-hairline); }
-.rd-metric:first-child { padding-left: 0; border-left: 0; }
-.rd-metric__v { font: 600 20px/1 var(--font-mono, 'Geist Mono', ui-monospace, monospace); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ag-fg); }
-.rd-metric__l { font-size: 12.5px; color: var(--ag-fg-3); }
-@media (max-width: 640px) { .rd-metric { padding: 0 12px; } .rd-metric__v { font-size: 17px; } }
-
-/* ── primary view tabs ──────────────────────────────────── */
-.rd-views { display: flex; gap: 2px; margin: 18px 0 0; border-bottom: 1px solid var(--ag-hairline); overflow-x: auto; scrollbar-width: none; }
-.rd-views::-webkit-scrollbar { display: none; }
-.rd-view { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 12px; font-size: 13.5px; font-weight: 500; color: var(--ag-fg-3); white-space: nowrap; border-radius: 8px 8px 0 0; }
-.rd-view:hover { color: var(--ag-fg-2); }
-.rd-view[aria-selected='true'] { color: var(--ag-fg); }
-.rd-view[aria-selected='true']::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ag-fg); }
-.rd-view:focus-visible { outline: 2px solid var(--ag-focus-ring, #5fd3b0); outline-offset: -2px; }
 .rd-count { font: 500 11.5px/1 var(--font-mono, 'Geist Mono', monospace); font-variant-numeric: tabular-nums; color: var(--ag-fg-3); padding: 3px 6px; border-radius: 6px; background: rgb(255 255 255 / 0.05); }
 .rd-count--attn { font-family: inherit; font-size: 12px; color: rgb(226 190 128); background: rgb(217 169 91 / 0.1); }
 
@@ -207,13 +182,6 @@
 
 /* ── phones: one row of actions, a compact 4-up metrics grid ── */
 @media (max-width: 640px) {
-  .rd-head__title { font-size: 23px; }
-  .rd-head__actions { width: 100%; flex-wrap: nowrap; gap: 6px; }
-  .rd-head__actions .ag-btn { flex: 1 1 auto; justify-content: center; padding: 0 8px; font-size: 12.5px; }
-  .rd-head__actions .ag-btn svg { display: none; }
-  .rd-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 14px; }
-  .rd-metric { flex-direction: column; align-items: flex-start; gap: 3px; padding: 0 10px; }
-  .rd-metric__l { font-size: 11.5px; line-height: 1.25; }
   .rd-brief { padding: 16px; gap: 12px; }
   .rd-brief__lead { font-size: 16px; }
   .rd-brief__body { font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

@@ -1,4 +1,4 @@
-import { ExternalLink, Building2, MapPin, User, Bookmark, Sparkles, Send } from 'lucide-react';
+import { ExternalLink, Building2, MapPin, User, Bookmark, ArrowUpRight, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { normalizeApifyItems, normalizeApifyPeople, isPeopleOutput, isLinkedinEngagementOutput, normalizeLinkedinEngagement } from './normalize';
 import RawJsonView from './RawJsonView';
@@ -73,7 +73,7 @@ function LinkedinEngagementView({ output }: { output: any }) {
                   {it.post_text && <div className="text-[12px] text-[var(--ag-fg-body)] mt-1.5 line-clamp-3">{it.post_text}</div>}
                   {it.signal_reason && (
                     <div className="text-[length:var(--ag-type-meta)] text-emerald-300/90 mt-1 flex items-center gap-1">
-                      <Sparkles className="h-3 w-3" /> {it.signal_reason}
+                      <ArrowUpRight className="h-3 w-3" /> {it.signal_reason}
                     </div>
                   )}
                   <div className="mt-2 flex items-center gap-3 text-[length:var(--ag-type-meta)]">
@@ -203,7 +203,7 @@ export default function ScoutResultsView({ output }: { output: any }) {
               <ActionRow
                 items={[
                   { label: 'Save Profile', icon: Bookmark, onClick: () => sendToPilot(`Save ${p.full_name ?? 'this profile'}${p.company ? ` at ${p.company}` : ''} as a lead`) },
-                  { label: 'Rank', icon: Sparkles, onClick: () => sendToPilot(`Rank ${p.full_name ?? 'this profile'}${p.company ? ` at ${p.company}` : ''}`) },
+                  { label: 'Rank', icon: ArrowUpRight, onClick: () => sendToPilot(`Rank ${p.full_name ?? 'this profile'}${p.company ? ` at ${p.company}` : ''}`) },
                   { label: 'Draft Outreach', icon: Send, onClick: () => sendToPilot(`Draft outreach for ${p.full_name ?? 'this profile'}${p.company ? ` at ${p.company}` : ''}`) },
                 ]}
               />
@@ -268,7 +268,7 @@ export default function ScoutResultsView({ output }: { output: any }) {
               <ActionRow
                 items={[
                   { label: 'Save Lead', icon: Bookmark, onClick: () => sendToPilot(`Save ${it.company ?? it.title ?? 'this'} as a lead`) },
-                  { label: 'Enrich', icon: Sparkles, onClick: () => sendToPilot(`Enrich ${it.company ?? it.title ?? 'this company'}${it.companyUrl ? ` (${it.companyUrl})` : ''}`) },
+                  { label: 'Enrich', icon: ArrowUpRight, onClick: () => sendToPilot(`Enrich ${it.company ?? it.title ?? 'this company'}${it.companyUrl ? ` (${it.companyUrl})` : ''}`) },
                   { label: 'Draft Outreach', icon: Send, onClick: () => sendToPilot(`Draft outreach for ${it.company ?? it.title}${it.title && it.company ? ` about the ${it.title} role` : ''}`) },
                 ]}
               />

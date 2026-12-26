@@ -100,7 +100,6 @@ export default function ConversationView({ planId }: { planId: string }) {
     <div className="flex-1 relative overflow-hidden">
       {/* Ambient emerald glow + faint grid kill the empty-black feel */}
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[640px] h-[320px] bg-emerald-500/[0.04] blur-3xl rounded-full" />
         <div
           className="absolute inset-0 opacity-[0.035]"
           style={{

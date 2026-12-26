@@ -1,17 +1,24 @@
-import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Inbox, X } from 'lucide-react';
-import { toast } from 'sonner';
-import AgentAvatar from '@/components/agents/AgentAvatar';
-import { useWorkspace } from '@/contexts/WorkspaceContext';
-import { useApprovals } from '@/hooks/useApprovals';
-import { decideApproval } from '@/lib/orchestration';
-import InfoHint from '@/components/help/InfoHint';
-import AskPilotAboutPage from '@/components/help/AskPilotAboutPage';
+// AWAITING YOU: what the workforce prepared and may not do without a yes. Nothing leaves this list on a failed read.
 import { useState } from 'react';
+import { toast } from 'sonner';
+import AgentPortrait from '@/components/agents/AgentPortrait';
+import DepartmentHeader from '@/components/layout/department/DepartmentHeader';
+import AskPilotAboutPage from '@/components/help/AskPilotAboutPage';
+import InfoHint from '@/components/help/InfoHint';
+import { lookupPublicAgent } from '@/config/agentRegistry';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
+import { useAgents } from '@/hooks/useAgents';
+import { useApprovals } from '@/hooks/useApprovals';
+import { decideApproval, type DBApproval } from '@/lib/orchestration';
+
+const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 
 export default function AwaitingYou() {
   const { workspaceId, loading: wsLoading } = useWorkspace();
-  const { approvals, loading } = useApprovals(workspaceId);
+  const { approvals, loading, error, reload } = useApprovals(workspaceId);
+  const { agents } = useAgents(workspaceId);
+  // The recorded agent first; older rows only name it at the start of the title. An unknown one is left out.
+  const agentOf = (a: DBApproval) => { const r = agents.find((x) => x.id === a.agent_id); return lookupPublicAgent(r?.slug) ?? lookupPublicAgent(r?.name) ?? lookupPublicAgent(a.title.split(/[\s:,]/)[0]); };
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
 
   const decide = async (id: string, action: 'approve' | 'reject') => {
@@ -19,13 +26,10 @@ export default function AwaitingYou() {
     try {
       await decideApproval(id, action);
       toast(action === 'approve' ? 'Approved' : 'Rejected', {
-        description: action === 'approve'
-          ? 'Your AI workforce will act on it.'
-          : 'The draft has been halted.',
+        description: action === 'approve' ? 'Your AI workforce will act on it.' : 'The draft has been halted.',
       });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Something went wrong';
-      toast.error('Failed to update', { description: msg });
+      toast.error('Your decision was not saved', { description: e instanceof Error ? e.message : 'Try again.' });
       setPendingIds((p) => { const n = new Set(p); n.delete(id); return n; });
     }
   };
@@ -34,84 +38,45 @@ export default function AwaitingYou() {
   const visible = approvals.filter((a) => !pendingIds.has(a.id));
 
   return (
-    <div className="min-h-screen bg-transparent pb-24">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500">
-        <div className="mb-8 flex items-start gap-4">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
-            <Inbox className="h-5 w-5 text-amber-400" />
+    <div className="ws-page pb-24">
+      <DepartmentHeader title="Awaiting You" description="Drafts and actions that need your decision. Nothing is sent without it." actions={<><InfoHint topic="awaiting_you" size="sm" /><AskPilotAboutPage /></>} />
+      <div data-tour="awaiting-queue" className="mt-6 max-w-[880px]">
+        {error && (
+          <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-white/[0.1] px-4 py-3 text-sm text-foreground">
+            <span>{visible.length ? 'This list could not be refreshed, so it may be out of date.' : 'Approvals did not load. There may be decisions waiting.'}</span>
+            <button type="button" onClick={reload} className="ag-btn ag-btn-secondary h-9 rounded-lg px-3 text-[13px]">Try again</button>
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-3">
-              <h1 className="text-2xl font-bold text-foreground tracking-tight flex items-center gap-2">
-                Awaiting your approval <InfoHint topic="awaiting_you" size="sm" />
-              </h1>
-              <AskPilotAboutPage />
-            </div>
-            <p className="text-sm text-muted-foreground mt-1">
-              Outreach, drafts, and risky actions wait here until you approve them. <span className="text-emerald-300/90">Draft-only</span> <InfoHint topic="draft_only" /> by default — nothing is sent automatically.{' '}
-              {isReady && `${visible.length} item${visible.length === 1 ? '' : 's'} pending.`}
-            </p>
-          </div>
-        </div>
-
-        <div data-tour="awaiting-queue" className="space-y-3">
-          <AnimatePresence>
-            {visible.map((item) => {
-              const agentName = item.title.split(' ')[0] || 'Agent';
-              return (
-                <motion.div
-                  key={item.id}
-                  layout
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: 30, transition: { duration: 0.2 } }}
-                  transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-                  className="relative flex items-center gap-4 rounded-xl border border-border bg-card/80 pl-4 pr-3 py-3.5 border-l-[3px] border-l-amber-500/70"
-                >
-                  <div className="flex items-center gap-3 shrink-0 min-w-[110px]">
-                    <AgentAvatar agentName={agentName} size="sm" />
-                    <span className="text-sm font-semibold text-foreground">{agentName}</span>
-                  </div>
-
-                  <p className="flex-1 text-sm text-muted-foreground leading-snug">
-                    {item.description ?? item.title}
-                  </p>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => decide(item.id, 'reject')}
-                      className="flex items-center gap-1.5 text-xs font-semibold py-2 px-3 rounded-lg bg-muted hover:bg-muted/80 text-foreground transition-colors"
-                    >
-                      <X className="h-3 w-3" />
-                      Reject
-                    </button>
-                    <button
-                      onClick={() => decide(item.id, 'approve')}
-                      className="ag-btn ag-btn-primary rounded-lg font-medium flex items-center gap-1.5 text-xs py-2 px-3"
-                    >
-                      <Check className="h-3 w-3" />
-                      Approve
-                    </button>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
-
-          {isReady && visible.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="rounded-xl border border-border bg-muted/20 p-12 text-center"
-            >
-              <div className="inline-flex w-12 h-12 rounded-full bg-emerald-500/10 border border-white/10 items-center justify-center mb-3">
-                <Check className="h-5 w-5 text-emerald-400" />
-              </div>
-              <p className="text-sm font-semibold text-foreground">No approvals yet</p>
-              <p className="text-xs text-muted-foreground mt-1">Drafts and risky actions wait here. Nothing is sent without your approval.</p>
-            </motion.div>
-          )}
-        </div>
+        )}
+        {!isReady && !visible.length && <p className="py-6 text-sm text-[var(--ag-fg-3)]" role="status">Loading approvals…</p>}
+        {isReady && !error && visible.length === 0 && (
+          <div className="py-10"><p className="text-[15px] font-medium text-foreground">Nothing is waiting for you</p><p className="mt-1 text-sm text-[var(--ag-fg-3)]">Drafts and risky actions appear here before anything happens.</p></div>
+        )}
+        {visible.length > 0 && (
+          <>
+            <p className="pb-2 text-[13px] text-[var(--ag-fg-3)]">{visible.length} waiting</p>
+            <ul className="border-t border-[var(--ag-hairline)]">
+              {visible.map((item) => {
+                const agent = agentOf(item);
+                return (
+                  <li key={item.id} className="flex flex-col gap-3 border-b border-[var(--ag-hairline)] py-4 sm:flex-row sm:items-center sm:gap-6">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      {agent && <AgentPortrait agentId={agent.id} name={agent.name} size={32} decorative interactive={false} />}
+                      <div className="min-w-0">
+                        <p className="text-[14.5px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{item.title}</p>
+                        {item.description && item.description !== item.title && <p className="mt-1 text-sm leading-relaxed text-[var(--ag-fg-2)] [overflow-wrap:anywhere]">{item.description}</p>}
+                        {when(item.created_at) && <p className="mt-1 text-[13px] text-[var(--ag-fg-3)]">{when(item.created_at)}</p>}
+                      </div>
+                    </div>
+                    <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex">
+                      <button type="button" onClick={() => decide(item.id, 'reject')} aria-label={`Reject: ${item.title}`} className="ag-btn ag-btn-secondary h-11 rounded-lg px-4 text-[13.5px] sm:h-9">Reject</button>
+                      <button type="button" onClick={() => decide(item.id, 'approve')} aria-label={`Approve: ${item.title}`} className="ag-btn ag-btn-primary h-11 rounded-lg px-4 text-[13.5px] sm:h-9">Approve</button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
       </div>
     </div>
   );

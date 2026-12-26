@@ -1,46 +1,50 @@
-// ONE HEADER FOR EVERY DEPARTMENT PAGE (Signals, Leads, Content).
+// THE WORKSPACE HEADER: one header for Signals, the Lead Library and Content.
 //
-//   eyebrow   "Growth · Signals" — sidebar group · page, tracked, faint emerald
-//   title     24px semibold
-//   subtitle  13.5px muted, one measure wide
-//   aside     the agent's status (AgentStatus), when the page shows it here
-//   actions   top actions, built with DEPT_ACTION / DEPT_ICON_ACTION
+//   title      24px, always at the same gutter and top edge (.ws-page)
+//   line two   what the page is for, then the agent who runs it: name, live status, and why it is blocked
+//   actions    right on desktop, their own row on a phone; built from the shared .ag-btn weights
 //
-// Spacing below the header is the caller's: it sits in different containers.
+// No breadcrumb: these are top-level pages and the sidebar already names their group. Nested pages carry
+// one through shared/PageHeader, which has the same proportions.
 
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import AgentPortrait from '@/components/agents/AgentPortrait';
+import '@/styles/workspace-page.css';
 
-/** A top action's box. Add PRIMARY_ACTION / SECONDARY_ACTION / GHOST_ACTION for its weight. */
-export const DEPT_ACTION = 'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] transition-all duration-200';
-/** An icon-only top action (export, import). */
-export const DEPT_ICON_ACTION = 'inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200';
+/** A top action's box outside this header. Add PRIMARY_ACTION / SECONDARY_ACTION / GHOST_ACTION for its weight. */
+export const DEPT_ACTION = 'inline-flex h-[34px] items-center gap-1.5 rounded-lg px-3 text-[13px]';
 
-interface Props {
-  eyebrow: string;
-  title: string;
-  description: string;
-  aside?: ReactNode;
-  actions?: ReactNode;
-  /** One line, truncated — for a header that is also a toolbar (Content). */
-  compact?: boolean;
-  className?: string;
+export interface HeaderAgent { name: string; image?: string | null; role?: string; /** Live status word; null while unknown. */ status?: string | null; /** Why it is blocked, in plain words. */ note?: string | null }
+
+export function AgentLine({ agent }: { agent: HeaderAgent }) {
+  return (
+    <span className="ws-agent" title={agent.role ? `${agent.name} · ${agent.role}` : agent.name}>
+      <AgentPortrait name={agent.name} src={agent.image} size={20} decorative interactive={false} />
+      <span><span className="ws-agent__name">{agent.name}</span>{agent.status ? ` · ${agent.status}` : ''}
+        {agent.note && <> · <span className="ws-agent__note" data-testid="atlas-block-reason">{agent.note}</span></>}</span>
+    </span>
+  );
 }
 
-export default function DepartmentHeader({ eyebrow, title, description, aside, actions, compact = false, className }: Props) {
+interface Props { title: string; description: string; agent?: HeaderAgent; actions?: ReactNode }
+
+export default function DepartmentHeader({ title, description, agent, actions }: Props) {
   return (
-    <header className={cn('flex flex-wrap items-start justify-between gap-4', compact && 'flex-nowrap items-center', className)}>
-      <div className="min-w-0 flex-1 basis-[280px]">
-        <p className="text-[12.5px] font-medium tracking-[-0.003em] text-[var(--ag-fg-3)]">{eyebrow}</p>
-        <h1 className="mt-1.5 text-[28px] font-[560] leading-[1.15] tracking-[-0.028em] text-foreground">{title}</h1>
-        <p className={cn('mt-1.5 max-w-[62ch] text-[14px] leading-relaxed text-[var(--ag-fg-2)]', compact && 'truncate')}>{description}</p>
+    <header className="ws-head">
+      <div className="ws-head__text">
+        <h1 className="ws-title">{title}</h1>
+        <p className="ws-sub"><span>{description}</span>{agent && <AgentLine agent={agent} />}</p>
       </div>
-      {(aside || actions) && (
-        <div className={cn('flex w-full flex-col items-start gap-2 sm:w-auto sm:shrink-0 sm:items-end', compact && 'w-auto flex-row items-center gap-3')}>
-          {aside}
-          {actions && <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">{actions}</div>}
-        </div>
-      )}
+      {actions && <div className="ws-actions">{actions}</div>}
     </header>
+  );
+}
+
+/** One quiet row of counts. `null` is "not known" and is shown as a dash, never as zero. */
+export function HeaderMetrics({ label, items }: { label: string; items: Array<{ label: string; value: number | string | null }> }) {
+  return (
+    <ul className="ws-metrics" aria-label={label}>
+      {items.map((m) => <li key={m.label} className="ws-metric"><span className="ws-metric__v">{m.value ?? '—'}</span><span className="ws-metric__l">{m.label}</span></li>)}
+    </ul>
   );
 }

@@ -54,6 +54,8 @@ export default function DashboardAttention({ data, onPlan, onGenerateBrief }: {
               <button type="button" className="pd-status__item" data-tone="attention" onClick={() => navigate('/awaiting-you')}>
                 <i aria-hidden />{approvals} decision{approvals === 1 ? '' : 's'} waiting on you <ArrowUpRight size={12} aria-hidden />
               </button>
+            ) : data.approvalsError ? (
+              <button type="button" className="pd-status__item" data-tone="attention" onClick={() => navigate('/awaiting-you')}><i aria-hidden />Approvals did not load <ArrowUpRight size={12} aria-hidden /></button>
             ) : (
               <span className="pd-status__item" data-tone="success"><i aria-hidden />Nothing waiting on you</span>
             )}

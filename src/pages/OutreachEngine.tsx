@@ -67,10 +67,6 @@ const OutreachEngine = () => {
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                        n8n Connected
-                    </div>
                     <Button
                         variant={isDryRun ? "destructive" : "outline"}
                         size="sm"
@@ -119,7 +115,6 @@ const OutreachEngine = () => {
                                     <Users className="h-4 w-4 text-muted-foreground" />
                                 </div>
                                 <div className="text-3xl font-bold">{stats.generated}</div>
-                                <p className="text-xs text-emerald-500 mt-1">↑ +14% from last week</p>
                             </CardContent>
                         </Card>
                         <Card>

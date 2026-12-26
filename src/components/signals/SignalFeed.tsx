@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { RefreshCw, Inbox, ListOrdered, Sparkles, CheckSquare, Square, X, Bookmark, Check, EyeOff, MessageSquare, Send, FileText, Radar, Settings2, Plus, Loader2, Filter, AlertCircle } from "lucide-react";
+import { RefreshCw, Inbox, ListOrdered, CheckSquare, Square, X, Bookmark, Check, EyeOff, MessageSquare, Send, FileText, Radar, Settings2, Plus, Loader2, Filter, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useCompanyBrain } from "@/hooks/useCompanyBrain";
@@ -831,7 +831,7 @@ function EmptyWithPrompts({ onRunRadar, scanning }: { onRunRadar?: () => void; s
         {EMPTY_PROMPTS.map((p) => (
           <button key={p} onClick={() => sendPrompt(p)}
             className="inline-flex items-center gap-1 text-[length:var(--ag-type-meta)] px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200 transition-colors">
-            <Sparkles className="h-3 w-3" /> {p}
+            {p}
           </button>
         ))}
       </div>

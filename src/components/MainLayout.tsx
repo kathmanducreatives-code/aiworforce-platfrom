@@ -3,8 +3,6 @@ import { useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import MobileHeader from "./MobileHeader";
 import CommandPalette from "./shared/CommandPalette";
-import CommandBar from "./dock/CommandBar";
-import ChatLauncher from "./dock/ChatLauncher";
 import ChatWorkspace from "./chat/workspace/ChatWorkspace";
 import AgentBuilderModal from "./agents/AgentBuilderModal";
 import RouteErrorBoundary from "./RouteErrorBoundary";
@@ -67,18 +65,12 @@ const MainLayout = ({ children }: MainLayoutProps) => {
         )}
 
         <main
-          className={`min-h-screen overflow-auto transition-[margin] [transition-duration:240ms] [transition-timing-function:cubic-bezier(0.32,0.72,0,1)] relative z-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+          className={`min-h-screen overflow-x-clip transition-[margin] [transition-duration:240ms] [transition-timing-function:cubic-bezier(0.32,0.72,0,1)] relative z-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
             isMobile ? 'ml-0 pt-[72px]' : isSidebarCollapsed ? 'ml-[64px]' : 'ml-[224px]'
           }`}
         >
-          {/* Top Command Bar */}
-          {!isMobile && location.pathname !== '/dashboard' && (
-            <div className="ag-shell-bar sticky top-0 z-30 px-6 py-2.5 flex items-center justify-end gap-2">
-              <CommandBar onOpen={() => setCommandOpen(true)} />
-              <ChatLauncher />
-            </div>
-          )}
-
+          {/* No global bar above the page: search and Workforce Chat live in the sidebar (⌘K, ⌘J), so a
+              page's own header is the first thing on it. On phones both are in MobileHeader. */}
           <div className={isMobile ? 'px-4 py-6 pb-12' : 'pb-12'}>
             <PageTransition routeKey={location.pathname}>
               <RouteErrorBoundary>

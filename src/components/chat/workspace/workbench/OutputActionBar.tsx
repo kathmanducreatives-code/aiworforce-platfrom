@@ -1,4 +1,4 @@
-import { Send, Sparkles, Mail, Bookmark, Download, RefreshCw, Plug, ArrowLeftRight } from 'lucide-react';
+import { Send, MessageSquare, Mail, Bookmark, Download, RefreshCw, Plug, ArrowLeftRight } from 'lucide-react';
 
 function prefill(text: string) {
   window.dispatchEvent(new CustomEvent('chat:prefill', { detail: text }));
@@ -31,13 +31,13 @@ export default function OutputActionBar({ agentSlug, status }: Props) {
     actions.push(
       { label: 'Retry run', icon: RefreshCw, prompt: 'Retry the last step', tone: 'danger' },
       { label: 'Reconnect tool', icon: Plug, prompt: 'Help me reconnect the failed tool', tone: 'danger' },
-      { label: 'Ask Orion for an alternative', icon: Sparkles, prompt: 'Suggest an alternative approach for this task', tone: 'danger' },
+      { label: 'Ask Orion for an alternative', icon: MessageSquare, prompt: 'Suggest an alternative approach for this task', tone: 'danger' },
       { label: 'Switch sourcing', icon: ArrowLeftRight, prompt: 'Use an alternative sourcing method', tone: 'danger' },
     );
   } else {
     if (agentSlug === 'scout' || agentSlug == null) {
       actions.push(
-        { label: 'Rank by fit', icon: Sparkles, prompt: 'Please rank the latest sourced results by fit.' },
+        { label: 'Rank by fit', icon: MessageSquare, prompt: 'Please rank the latest sourced results by fit.' },
         { label: 'Enrich top 3', icon: Send, prompt: 'Enrich the top 3 sourced results with company intel.' },
         { label: 'Draft outreach', icon: Mail, prompt: 'Draft personalized outreach for the top sourced results.' },
       );
@@ -55,7 +55,7 @@ export default function OutputActionBar({ agentSlug, status }: Props) {
     }
     if (agentSlug === 'penn') {
       actions.push(
-        { label: 'Refine tone', icon: Sparkles, prompt: 'Make the drafts shorter and more direct.' },
+        { label: 'Refine tone', icon: MessageSquare, prompt: 'Make the drafts shorter and more direct.' },
       );
     }
     actions.push(

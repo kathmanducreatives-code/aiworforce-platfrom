@@ -1,7 +1,7 @@
 import { Status } from '@/components/intelligence/primitives';
 import '@/components/intelligence/intelligence.css';
 import { useState } from 'react';
-import { Play, Settings2, ShieldCheck, AlertCircle, Sparkles, ArrowRight, ChevronDown, Info } from 'lucide-react';
+import { Play, Settings2, ShieldCheck, AlertCircle, ListChecks, ArrowRight, ChevronDown, Info } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
   capabilityLabel, isMission, missionCapabilities, missionDryRun, missionRejectedBroadening, missionRows,
@@ -216,7 +216,7 @@ export default function WorkflowConfirmationCard({ payload, conversationId, mess
   if (submitted || alreadyStarted) {
     return (
       <div className="ag-inset px-3.5 py-2.5 text-[13px] text-[var(--ag-fg)] flex items-center gap-2 max-w-[640px]">
-        <Sparkles className="h-4 w-4 text-tone-pos" />
+        <ListChecks className="h-4 w-4 text-tone-pos" />
         {startLabel(payload.workflow_name, startOutcome, submitted)}
       </div>
     );

@@ -94,7 +94,7 @@ export default function OAuthConsent() {
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card/70 backdrop-blur-xl p-8 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-2xl">
         <div className="mb-6">
           <div className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-primary font-semibold mb-2">
             Agent integration

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Brain, Search, Globe, Sparkles, Briefcase, Loader2, User, GraduationCap, Cpu, Layers, Code2, Zap } from "lucide-react";
+import { Brain, Search, Globe, Lightbulb, Briefcase, Loader2, User, GraduationCap, Cpu, Layers, Code2, Zap } from "lucide-react";
 import { INDUSTRIES } from "@/data/industries";
 import { cn } from "@/lib/utils";
 interface StrategyPreviewStepProps {
@@ -175,7 +175,7 @@ export const StrategyPreviewStep = ({
                 }} className="bg-muted/30 border-border focus-visible:ring-primary/40 min-h-[120px] resize-y font-mono text-xs leading-relaxed tracking-wide text-primary drop-shadow-[0_0_2px_hsl(var(--primary)/0.3)] selection:bg-primary/30 rounded-xl" spellCheck={false} placeholder="// Search Logic DNA will be generated here..." />
                                     <div className="absolute bottom-3 right-3">
                                         <Button size="sm" variant="secondary" className="h-7 text-xs gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/15 rounded-lg shadow-[0_0_10px_hsl(var(--primary)/0.08)]">
-                                            <Sparkles className="w-3 h-3" />
+                                            <Lightbulb className="w-3 h-3" />
                                             Refine with AI
                                         </Button>
                                     </div>
@@ -215,7 +215,7 @@ export const StrategyPreviewStep = ({
                                                 <span className="text-foreground text-xs">{value.company_size}</span>
                                             </Badge>}
                                         {value.hiringIntensity && <Badge variant="outline" className="h-8 pl-2.5 pr-3 gap-1.5 bg-accent/40 border-border rounded-lg">
-                                                <span className="text-green-400"><Sparkles className="w-3.5 h-3.5" /></span>
+                                                <span className="text-green-400"><Lightbulb className="w-3.5 h-3.5" /></span>
                                                 <span className="text-[var(--ag-fg-3)] text-xs">Hiring:</span>
                                                 <span className="text-foreground text-xs">{value.hiringIntensity}</span>
                                             </Badge>}

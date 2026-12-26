@@ -1,4 +1,4 @@
-import { Sparkles, Search, Send, FileText, Swords, Settings2, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { TrendingUp, Search, Send, FileText, Swords, Settings2, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CATEGORY_LABEL, CATEGORY_ORDER, type WorkflowCategory } from '@/lib/workflows/registry';
 
@@ -10,7 +10,7 @@ interface Props {
 }
 
 const ICON: Record<WorkflowCategory, LucideIcon> = {
-  growth: Sparkles,
+  growth: TrendingUp,
   research: Search,
   outreach: Send,
   content: FileText,

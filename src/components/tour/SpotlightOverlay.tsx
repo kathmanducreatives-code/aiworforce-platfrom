@@ -9,7 +9,7 @@ interface SpotlightOverlayProps {
 
 /**
  * Full-viewport dim with a rounded cutout around the anchor rect.
- * Cutout edges glow emerald. Clicks outside the cutout dismiss.
+ * Clicks outside the cutout dismiss.
  */
 export default function SpotlightOverlay({
   rect,
@@ -29,7 +29,7 @@ export default function SpotlightOverlay({
         exit={{ opacity: 0 }}
         onClick={onDismiss}
         aria-hidden
-        className="fixed inset-0 z-[115] bg-black/55 backdrop-blur-[2px]"
+        className="fixed inset-0 z-[115] bg-black/55"
       />
     );
   }
@@ -56,13 +56,6 @@ export default function SpotlightOverlay({
           <rect x="0" y="0" width={vw} height={vh} fill="white" />
           <rect x={x} y={y} width={w} height={h} rx={radius} ry={radius} fill="black" />
         </mask>
-        <filter id="tour-spot-glow" x="-30%" y="-30%" width="160%" height="160%">
-          <feGaussianBlur stdDeviation="6" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
       {/* Dim mask — clickable to dismiss */}
       <rect
@@ -76,7 +69,7 @@ export default function SpotlightOverlay({
         style={{ pointerEvents: 'auto', cursor: 'pointer' }}
       />
       {/* Outline ring */}
-      <motion.rect
+      <rect
         x={x}
         y={y}
         width={w}
@@ -84,13 +77,8 @@ export default function SpotlightOverlay({
         rx={radius}
         ry={radius}
         fill="none"
-        stroke="rgb(70, 198, 160)"
+        stroke="rgba(255,255,255,0.7)"
         strokeWidth="1.5"
-        opacity="0.95"
-        filter="url(#tour-spot-glow)"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0.6, 1, 0.6] }}
-        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
       />
     </motion.svg>
   );

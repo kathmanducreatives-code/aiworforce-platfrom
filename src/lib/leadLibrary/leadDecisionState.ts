@@ -326,37 +326,32 @@ export type CounterKey =
   | "replied"
   | "meetings";
 
-export function countByKey(states: LeadDecisionState[], key: CounterKey): number {
+/** One rule per stage, used for the count AND for the rows shown when it is clicked, so they always agree. */
+export function matchesCounter(s: LeadDecisionState, key: CounterKey): boolean {
   switch (key) {
-    case "all": return states.length;
+    case "all": return true;
     case "qualified":
       // Passed qualification — whatever preparation is still to do (research,
       // buyer, draft) — or already engaged. Never a watch/skip/poor-fit row.
-      return states.filter((s) =>
-        s.accountQualified === true ||
-        ["qualified", "buyer_needed", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle),
-      ).length;
+      return s.accountQualified === true ||
+        ["qualified", "buyer_needed", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle);
     case "buyer_ready":
-      return states.filter((s) =>
-        s.buyerState === "verified" &&
-        ["qualified", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle),
-      ).length;
+      return s.buyerState === "verified" &&
+        ["qualified", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle);
     case "draft_ready":
       // A draft awaiting approval is still a ready draft: the funnel narrows
       // (Draft ready ⊇ Awaiting approval), it never shows 0 above a 1.
-      return states.filter((s) =>
-        (s.outreachState === "draft_ready" || s.outreachState === "awaiting_approval") &&
-        ["draft_ready", "awaiting_approval"].includes(s.lifecycle),
-      ).length;
-    case "awaiting_approval":
-      return states.filter((s) => s.lifecycle === "awaiting_approval").length;
-    case "contacted":
-      return states.filter((s) => s.lifecycle === "contacted").length;
-    case "replied":
-      return states.filter((s) => s.lifecycle === "replied").length;
-    case "meetings":
-      return states.filter((s) => s.lifecycle === "meeting").length;
+      return (s.outreachState === "draft_ready" || s.outreachState === "awaiting_approval") &&
+        ["draft_ready", "awaiting_approval"].includes(s.lifecycle);
+    case "awaiting_approval": return s.lifecycle === "awaiting_approval";
+    case "contacted": return s.lifecycle === "contacted";
+    case "replied": return s.lifecycle === "replied";
+    case "meetings": return s.lifecycle === "meeting";
   }
+}
+
+export function countByKey(states: LeadDecisionState[], key: CounterKey): number {
+  return states.filter((s) => matchesCounter(s, key)).length;
 }
 
 // ---------- sorting ----------

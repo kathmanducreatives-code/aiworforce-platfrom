@@ -11,7 +11,7 @@ export default function CompanyBrainStrip({ visible = true }: { visible?: boolea
     <div
       className={cn(
         'relative overflow-hidden rounded-2xl px-4 py-3 mb-4',
-        'bg-white/[0.025] border border-white/[0.06] backdrop-blur-xl',
+        'bg-white/[0.025] border border-white/[0.06]',
         'flex flex-col md:flex-row md:items-center gap-3',
       )}
     >

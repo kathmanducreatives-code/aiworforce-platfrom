@@ -54,7 +54,8 @@ export default {
 				'emerald-focus': 'rgba(58, 198, 160, 0.22)',
 
 				/* — Legacy aliases — kept so unmigrated components don't break — */
-				border: 'rgba(255, 255, 255, 0.06)',
+				/* Scales with an opacity modifier: `border-border/60` is 60% of this hairline, not 60% white. */
+				border: 'rgb(var(--ag-border-ink, 255 255 255) / calc(0.08 * <alpha-value>))',
 				'border-subtle': 'rgba(255, 255, 255, 0.06)',
 				'border-accent': 'rgba(255, 255, 255, 0.14)',
 				'layer-0': '#08090A',

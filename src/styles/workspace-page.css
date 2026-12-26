@@ -1,0 +1,49 @@
+/* THE WORKSPACE PAGE: one gutter, one top edge, one header and one row of tabs for every workspace page
+ * (Signals, Lead Library, Content), so a title starts in the same place wherever you go. Neutral only. */
+:root { --ws-gutter: 28px; --ws-top: 22px; }
+@media (max-width: 767px) { :root { --ws-gutter: 0px; --ws-top: 12px; } } /* the shell pads the sides on phones */
+
+.ws-page { width: 100%; max-width: 1640px; padding: var(--ws-top) var(--ws-gutter) 0; }
+
+.ws-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.ws-head__text { min-width: 0; flex: 1 1 auto; }
+.ws-title { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: var(--ag-fg); }
+.ws-sub { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13.5px; line-height: 20px; color: var(--ag-fg-2); }
+.ws-agent { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; color: var(--ag-fg-3); }
+.ws-agent__name { color: var(--ag-fg-2); font-weight: 500; }
+.ws-agent__note { color: rgb(226 190 128); }
+.ws-sub > .ws-agent:not(:first-child)::before { content: ''; width: 1px; height: 12px; margin-right: 5px; background: var(--ag-hairline-strong); }
+.ws-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.ws-actions .ag-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
+.ws-actions .ag-btn svg { width: 14px; height: 14px; flex: none; }
+.ws-actions .ag-btn[data-icon] { width: 34px; padding: 0; }
+@media (max-width: 767px) {
+  .ws-head { flex-direction: column; }
+  .ws-actions { width: 100%; justify-content: flex-start; }
+  .ws-actions .ag-btn { height: 40px; } .ws-actions .ag-btn[data-icon] { width: 40px; }
+  .ws-sub > .ws-agent:not(:first-child)::before { display: none; }
+}
+
+/* counts: one quiet row under the header */
+.ws-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 0; margin: 16px 0 0; padding: 0; list-style: none; }
+.ws-metric { display: inline-flex; align-items: baseline; gap: 8px; padding: 0 18px; border-left: 1px solid var(--ag-hairline); }
+.ws-metric:first-child { padding-left: 0; border-left: 0; }
+.ws-metric__v { font-size: 17px; line-height: 1; font-weight: 600; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; color: var(--ag-fg); }
+.ws-metric__l { font-size: 12.5px; color: var(--ag-fg-3); }
+@media (max-width: 640px) {
+  .ws-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ws-metric { flex-direction: column; gap: 4px; padding: 0 10px; } .ws-metric__l { font-size: 12px; line-height: 1.25; }
+}
+
+/* page views: a plain two-pixel line under the one that is open */
+.ws-tabs { display: flex; gap: 2px; margin: 14px 0 0; border-bottom: 1px solid var(--ag-hairline); overflow-x: auto; scrollbar-width: none; }
+.ws-tabs::-webkit-scrollbar { display: none; }
+.ws-tab { position: relative; flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 12px; font-size: 13.5px; font-weight: 500; color: var(--ag-fg-3); white-space: nowrap; transition: color 120ms ease; }
+.ws-tab:first-child { padding-left: 0; } .ws-tab:first-child[aria-selected='true']::after { left: 0; }
+.ws-tab:hover { color: var(--ag-fg-2); }
+.ws-tab[aria-selected='true'] { color: var(--ag-fg); }
+.ws-tab[aria-selected='true']::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--ag-fg); }
+.ws-tab:focus-visible { outline: 2px solid var(--ag-focus-ring, #5fd3b0); outline-offset: -3px; border-radius: 6px; }
+.ws-tab__n { font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--ag-fg-3); }
+.ws-tab__n[data-attn] { color: rgb(226 190 128); }
+@media (max-width: 767px) { .ws-tab { height: 44px; } }

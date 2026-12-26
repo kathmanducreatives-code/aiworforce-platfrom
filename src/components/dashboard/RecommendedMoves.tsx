@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Eye, Mail, PenLine, ListOrdered, Sparkles, ArrowUpRight } from "lucide-react";
+import { Eye, Mail, PenLine, ListOrdered, ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 function sendChat(text: string) {
@@ -59,7 +59,7 @@ export default function RecommendedMoves({ brainIncomplete }: { brainIncomplete:
 
   if (brainIncomplete) {
     moves.push({
-      icon: <Sparkles className="h-4 w-4" />,
+      icon: <ArrowUpRight className="h-4 w-4" />,
       title: "Complete Company Brain",
       subtitle: "Unlock GTM and content workflows for your AI team.",
       onClick: () => navigate("/onboarding/company-brain"),

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Inbox, Mail, Eye, Sparkles, ChevronRight } from "lucide-react";
+import { Inbox, Mail, Eye, Lightbulb, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DashboardMetrics } from "./MetricsGrid";
 
@@ -45,7 +45,7 @@ export default function NeedsAttentionPanel({
   }
   if (brainIncomplete) {
     items.push({
-      icon: <Sparkles className="h-4 w-4" />,
+      icon: <Lightbulb className="h-4 w-4" />,
       title: "Company Brain incomplete",
       to: "/onboarding/company-brain",
       tone: "primary",

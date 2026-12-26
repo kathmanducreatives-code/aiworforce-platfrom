@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Target, Sparkles, ShieldCheck } from 'lucide-react';
+import { Target, ShieldCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -173,7 +173,7 @@ export default function LeadIntakeCard({ payload, conversationId }: { payload: L
           Find leads
         </Button>
         <Button size="sm" variant="outline" onClick={() => submit(true)} className="gap-1.5">
-          <Sparkles className="h-3.5 w-3.5" /> Use recommended search
+          Use recommended search
         </Button>
       </div>
       <div className="flex items-center gap-1.5 mt-2 text-[12px] text-[var(--ag-fg-3)]">

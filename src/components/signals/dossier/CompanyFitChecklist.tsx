@@ -5,9 +5,9 @@ import { FIT_LABEL, type FitRow, type FitStatus } from '@/lib/signalDossier';
 import Section from './ReportSection';
 
 const ICON: Record<FitStatus, typeof Check> = { matched: Check, failed: X, unknown: CircleHelp, not_assessed: CircleDashed };
-export function FitStatusTag({ status }: { status: FitStatus }) {
+export function FitStatusTag({ status, label }: { status: FitStatus; label?: string }) {
   const Icon = ICON[status];
-  return <span className="sd-fit" data-status={status}><Icon aria-hidden />{FIT_LABEL[status]}</span>;
+  return <span className="sd-fit" data-status={status}><Icon aria-hidden />{label ?? FIT_LABEL[status]}</span>;
 }
 
 interface Props { rows: FitRow[]; others: Array<{ text: string; result: FitStatus; by: 'ATLAS' | 'LISA' }>; brainLoaded: boolean }

@@ -1,4 +1,4 @@
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { Lightbulb, ArrowRight } from 'lucide-react';
 import { isRecommendationDispatchable, type Recommendation } from './credits';
 import { useToolAvailability } from '@/lib/workflows/useToolAvailability';
 
@@ -20,7 +20,7 @@ export default function RecommendationBanner({ rec, onRun }: Props) {
   return (
     <div className="mx-3 mt-3 rounded-lg border border-white/10 bg-gradient-to-r from-white/[0.04] to-transparent p-2.5 flex items-center gap-3">
       <div className="h-7 w-7 rounded-md border border-white/10 bg-white/[0.04] flex items-center justify-center shrink-0">
-        <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+        <Lightbulb className="h-3.5 w-3.5 text-emerald-300" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-[11px] uppercase tracking-wider text-[var(--ag-fg-3)]">

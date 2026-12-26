@@ -1,7 +1,8 @@
 import type { LeadRow } from "@/lib/leadLibrary/types";
 import { formatDistanceToNowStrict } from "date-fns";
 import { loadLocalAug } from "@/hooks/leadLibrary/useLeadLibrary";
-import { StatusPill } from "./StatusPill";
+import { History } from "lucide-react";
+import DepartmentEmptyState from "@/components/layout/department/DepartmentEmptyState";
 
 export function ActivityTab({ rows, workspaceId, onOpenLead }: { rows: LeadRow[]; workspaceId: string; onOpenLead: (id: string) => void }) {
   const aug = loadLocalAug(workspaceId);
@@ -17,7 +18,7 @@ export function ActivityTab({ rows, workspaceId, onOpenLead }: { rows: LeadRow[]
   }> = [];
 
   for (const r of rows) {
-    events.push({ id: `${r.id}-created`, at: r.createdAt, type: "Lead discovered", leadId: r.id, manual: false });
+    if (r.createdAt) events.push({ id: `${r.id}-created`, at: r.createdAt, type: "Added to the library", leadId: r.id, manual: false });
     if (r.opener?.generatedAt) events.push({ id: `${r.id}-op`, at: r.opener.generatedAt, type: "Personalized opener generated", leadId: r.id, manual: false });
   }
   for (const a of aug.activity) {
@@ -26,32 +27,21 @@ export function ActivityTab({ rows, workspaceId, onOpenLead }: { rows: LeadRow[]
 
   events.sort((a, b) => b.at.localeCompare(a.at));
 
-  if (events.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-border/60 bg-card/30 p-10 text-center">
-        <div className="text-sm text-foreground">No activity yet</div>
-        <p className="mt-1 text-xs text-muted-foreground">Activity across all leads will appear here.</p>
-      </div>
-    );
-  }
+  if (events.length === 0) return <DepartmentEmptyState className="py-16" icon={History} title="No activity yet" description="Discoveries, drafts and the statuses you set appear here." />;
 
   return (
-    <div className="rounded-xl border border-border/60 bg-card/30 divide-y divide-border/40">
-      {events.slice(0, 300).map((e) => {
-        const lead = byId.get(e.leadId);
-        return (
-          <button
-            key={e.id}
-            onClick={() => onOpenLead(e.leadId)}
-            className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-primary/5 text-sm"
-          >
-            <span className="text-foreground">{e.type}</span>
-            {lead && <span className="text-muted-foreground text-xs">· {lead.name}</span>}
-            {e.manual && <StatusPill label="Manual" tone="muted" />}
-            <span className="ml-auto text-xs text-muted-foreground">{formatDistanceToNowStrict(new Date(e.at))} ago</span>
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <ul className="lib-rows">
+        {events.slice(0, 300).map((e) => (
+          <li key={e.id}>
+            <button type="button" onClick={() => onOpenLead(e.leadId)} className="lib-line">
+              <span className="lib-line__t">{byId.get(e.leadId)?.name}<small>{e.type}{e.manual && " · set by hand"}</small></span>
+              <span title={new Date(e.at).toLocaleString()}>{formatDistanceToNowStrict(new Date(e.at))} ago</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {events.length > 300 && <p className="lib-note">Showing the latest 300 of {events.length}.</p>}
+    </>
   );
 }

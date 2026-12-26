@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { X, Sparkles, TrendingUp, Clock, ExternalLink } from 'lucide-react';
+import { X, Coins, TrendingUp, Clock, ExternalLink } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { useCreditBalance } from '@/hooks/useCreditBalance';
@@ -41,7 +41,7 @@ export default function CreditDrawer({ open, onClose }: Props) {
       <SheetContent side="right" className="w-full sm:max-w-md bg-[#070708]/95 border-l border-white/[0.06] text-foreground overflow-y-auto">
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 text-foreground">
-            <Sparkles className="h-4 w-4 text-emerald-300" /> Credits
+            <Coins className="h-4 w-4 text-emerald-300" /> Credits
           </SheetTitle>
           <SheetDescription className="text-neutral-400 text-[13px]">
             Credits are used when your AI workforce runs real work. Confirmation cards always show the estimated credits first.

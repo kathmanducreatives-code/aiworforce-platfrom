@@ -4,8 +4,7 @@ import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
 } from '@/components/ui/command';
 import {
-  LayoutDashboard, Activity, Calendar, Search, Brain, Target, TrendingUp,
-  Mail, BarChart3, Plus, Zap, Users, Loader2, Sparkles, MessageSquare,
+  Bot, Brain, Building2, Inbox, LayoutDashboard, Loader2, Mail, MessageSquare, PenLine, Plug, Radio, Users, Workflow,
 } from 'lucide-react';
 import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -22,27 +21,25 @@ interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void;
 }
 
+// The same places, names and order as the sidebar.
 const pages = [
-  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, group: 'Navigate' },
-  { label: 'Lead Scraper', path: '/lead-scraper', icon: Search, group: 'Navigate' },
-  { label: 'Deep Search', path: '/deep-search', icon: Brain, group: 'Navigate' },
-  { label: 'ICP Intelligence', path: '/icp-intelligence', icon: Target, group: 'Navigate' },
-  { label: 'Growth Signals', path: '/growth-signals', icon: TrendingUp, group: 'Navigate' },
-  { label: 'Talent Intel', path: '/talent-intel', icon: Users, group: 'Navigate' },
-  { label: 'Email Sequences', path: '/email-sequences', icon: Mail, group: 'Navigate' },
-  { label: 'Analytics', path: '/analytics', icon: BarChart3, group: 'Navigate' },
+  { label: 'Overview', path: '/dashboard', icon: LayoutDashboard },
+  { label: 'Awaiting You', path: '/awaiting-you', icon: Inbox },
+  { label: 'Workflows', path: '/workflows', icon: Workflow },
+  { label: 'Signals', path: '/signals', icon: Radio },
+  { label: 'Lead Library', path: '/leads', icon: Users },
+  { label: 'Content', path: '/content', icon: PenLine },
+  { label: 'Sequences', path: '/email-sequences', icon: Mail },
+  { label: 'Agents', path: '/agents', icon: Bot },
+  { label: 'Company Brain', path: '/company-brain', icon: Brain },
+  { label: 'Integrations', path: '/settings/integrations', icon: Plug },
 ];
 
-const quickActions = [
-  { label: 'Start Lead Scrape', path: '/lead-scraper', icon: Zap, group: 'Quick Actions' },
-];
-
+// Pressing one sends it to the workforce, so each names what it starts.
 const SUGGESTED_COMMANDS = [
-  'Source 20 SaaS founders in London',
-  "Draft outreach for today's leads",
+  'What should I do next?',
+  'Summarize the signals found this week',
   'Show me what the workforce did today',
-  'Deploy a new agent in Growth',
-  "Summarize today's intel signals",
 ];
 
 const routeAgentForQuery = (q: string) => {
@@ -167,7 +164,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
 
   const typeIcon = (type: SearchResult['type']) => {
     switch (type) {
-      case 'lead': return <Zap className="h-4 w-4 text-amber-500" />;
+      case 'lead': return <Building2 className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
@@ -175,7 +172,7 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
     <CommandDialog open={open} onOpenChange={onOpenChange}>
       <div onKeyDown={(e) => { if (e.key === 'Enter' && query.trim() && results.length === 0) { e.preventDefault(); runCommand(query); } }}>
         <CommandInput
-          placeholder="Command your workforce... try 'Source 20 SaaS founders'"
+          placeholder="Go to a page, find a lead, or tell your workforce what to do"
           value={query}
           onValueChange={(v) => { setQuery(v); if (reply) setReply(null); }}
         />
@@ -202,8 +199,8 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       <CommandList>
         {!reply && results.length === 0 && (
           <div className="px-3 py-2.5 border-b border-border">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2 px-1 flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3" /> Try a command
+            <p className="text-[12px] text-muted-foreground mb-2 px-1">
+              Ask your workforce
             </p>
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTED_COMMANDS.map((cmd) => (
@@ -257,12 +254,6 @@ const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
               <kbd className="ml-auto text-[11px] text-muted-foreground">⌘J</kbd>
             </CommandItem>
           )}
-          {quickActions.map((action) => (
-            <CommandItem key={action.path + action.label} onSelect={() => handleSelect(action.path)} className="gap-3 cursor-pointer">
-              <action.icon className="h-4 w-4 text-primary" />
-              <span>{action.label}</span>
-            </CommandItem>
-          ))}
         </CommandGroup>
         <CommandSeparator />
 

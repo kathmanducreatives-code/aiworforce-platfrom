@@ -24,7 +24,7 @@ function agentMetrics(data: PremiumDashboardData): (id: PublicAgentId) => Metric
   const metricsFor = (id: PublicAgentId): Metric[] => {
     switch (id) {
       case 'orion': return [
-        { label: 'waiting', value: data.approvalsLoading ? '…' : String(data.approvals.length) },
+        { label: 'waiting', value: data.approvalsLoading ? '…' : data.approvalsError ? '—' : String(data.approvals.length) },
         { label: 'brief', value: data.latestBrief ? (data.brief === 'current' ? 'Current' : 'Outdated') : 'No' },
       ];
       case 'atlas': return data.funnel ? [

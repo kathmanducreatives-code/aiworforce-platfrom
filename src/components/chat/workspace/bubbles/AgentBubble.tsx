@@ -6,7 +6,7 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { profileById } from '@/lib/agentDeptIndex';
 import { deptDot, deptText, deptRing } from '@/data/agentProfiles';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Loader2, ThumbsUp, ThumbsDown, Wand2 } from 'lucide-react';
+import { Loader2, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useState } from 'react';
 import OutputRenderer from '../output/OutputRenderer';
 import AmbientShimmer from '../effects/AmbientShimmer';
@@ -127,7 +127,7 @@ export default function AgentBubble({ msg }: Props) {
                         }}
                         className="ml-1 inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-primary px-2 py-0.5 rounded border border-border/60"
                         type="button"
-                      ><Wand2 className="h-3 w-3" /> Use this</button>
+                      >Use this</button>
                     </div>
                   </div>
                 </div>

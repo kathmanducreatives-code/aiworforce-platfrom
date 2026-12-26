@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Brain, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useCompanyBrain } from "@/hooks/useCompanyBrain";
 
 const REQUIRED = [
@@ -32,7 +32,7 @@ export default function BrainReadinessCard() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0">
-            <Sparkles className="h-5 w-5 text-primary" />
+            <Brain className="h-5 w-5 text-primary" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1">

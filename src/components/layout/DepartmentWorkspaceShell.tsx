@@ -11,7 +11,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { METRIC_CELL, METRIC_DIVIDER, METRIC_LABEL, METRIC_STRIP, METRIC_VALUE, PRIMARY_ACTION, SECONDARY_ACTION } from '@/components/layout/workspaceStyles';
 import DepartmentHeader, { DEPT_ACTION } from '@/components/layout/department/DepartmentHeader';
-import AgentStatus from '@/components/layout/department/AgentStatus';
 import DepartmentTabs from '@/components/layout/department/DepartmentTabs';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { MessageSquare, X } from 'lucide-react';
@@ -46,7 +45,6 @@ export interface DeptAction {
 }
 
 interface Props<T extends string = string> {
-  eyebrow: string;
   title: string;
   description: string;
   agent: DeptAgent;
@@ -64,7 +62,6 @@ interface Props<T extends string = string> {
 }
 
 export default function DepartmentWorkspaceShell<T extends string = string>({
-  eyebrow,
   title,
   description,
   agent,
@@ -82,7 +79,6 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
 }: Props<T>) {
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
-  const accent = agent.accentHex;
 
   return (
     <div className="flex min-h-screen">
@@ -91,15 +87,9 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
         <div className="mx-auto w-full max-w-[1080px] px-6 py-6 pb-32 lg:px-8 lg:py-8">
           {/* Header — shared with Leads and Content (department/DepartmentHeader). */}
           <DepartmentHeader
-            className="mb-5"
-            eyebrow={eyebrow}
             title={title}
             description={description}
-            aside={
-              <div className="rounded-xl border border-white/[0.07] bg-[rgba(12,16,15,0.6)] px-2.5 py-1.5 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl">
-                <AgentStatus size="sm" name={agent.name} role={agent.role} src={agent.avatar} status={agent.status} />
-              </div>
-            }
+            agent={{ name: agent.name, role: agent.role, image: agent.avatar, status: agent.status }}
             actions={(
               <>
                 {collapsibleRail && (
@@ -152,7 +142,7 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
           {/* Metric strip. Phones: a 2×2 grid, so labels are read in full instead of cut to "VERIF…".
               sm:h-[68px] = METRIC_STRIP_H, written literally so Tailwind generates it. */}
           {metrics.length > 0 && (
-            <div className={cn('mb-5', METRIC_STRIP, 'max-sm:grid max-sm:grid-cols-2 sm:h-[68px]')}>
+            <div className={cn('my-5', METRIC_STRIP, 'max-sm:grid max-sm:grid-cols-2 sm:h-[68px]')}>
               {metrics.map((m, i) => (
                 <div key={m.label + i} className={cn(METRIC_CELL, 'max-sm:py-3', i !== 0 && METRIC_DIVIDER, 'max-sm:[&:nth-child(odd)]:border-l-0', i >= 2 && 'max-sm:border-t max-sm:border-white/[0.05]')}>
                   <span className={cn(METRIC_LABEL, 'sm:truncate')}>{m.label}</span>
@@ -165,9 +155,7 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
           {/* Tabs */}
           {tabs && tabs.length > 0 && (
             <DepartmentTabs
-              className="mb-3"
               label="Department views"
-              layoutId="dept-tab-underline"
               tabs={tabs}
               active={activeTab}
               onChange={(id) => onTabChange?.(id)}
@@ -198,7 +186,7 @@ export default function DepartmentWorkspaceShell<T extends string = string>({
       <aside
         id="department-agent-chat"
         aria-label={`${agent.name} chat`}
-        className={cn("sticky top-0 hidden h-screen w-[360px] shrink-0 border-l border-white/[0.06] ag-shell-panel", (!collapsibleRail || railOpen) && "lg:flex lg:flex-col", "xl:w-[380px]", collapsibleRail && "h-[calc(100dvh-52px)]")}
+        className={cn("sticky top-0 hidden h-screen w-[360px] shrink-0 border-l border-white/[0.06] ag-shell-panel", (!collapsibleRail || railOpen) && "lg:flex lg:flex-col", "xl:w-[380px]", collapsibleRail && "h-dvh")}
       >
         {collapsibleRail && <div className="flex justify-end border-b border-white/[0.05] px-4 py-2">
           <button onClick={() => setRailOpen(false)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-white/[0.04] hover:text-foreground" aria-label={`Close ${agent.name} chat`}>

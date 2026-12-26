@@ -1,251 +1,198 @@
-import { Building2, SearchX } from "lucide-react";
-import { cn } from "@/lib/utils";
-import DepartmentEmptyState from "@/components/layout/department/DepartmentEmptyState";
-import { DEPT_ACTION } from "@/components/layout/department/DepartmentHeader";
-import { SECONDARY_ACTION } from "@/components/layout/workspaceStyles";
-import { useEffect, useMemo, useState } from "react";
+// THE LEAD LIBRARY: Atlas's companies as one table, and each company as a desk beside it.
+//
+// The table, its filters and the open company are the page's state, so switching companies keeps the place, the
+// tab being compared and everything that was filtered. Opening a company only reads what is already loaded.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Building2, SearchX } from "lucide-react";
 import { toast } from "sonner";
+import "@/components/signals/radar/radar.css";
+import "@/components/signals/dossier/dossier.css";
+import "@/components/leads/library/library.css";
 
 import { useLeadLibrary, loadLocalAug, saveLocalAug } from "@/hooks/leadLibrary/useLeadLibrary";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useDepartmentAgentStatus, useDepartmentAgentBlockReason } from "@/hooks/useDepartmentAgentStatus";
-import { MetricStrip, type MetricKey } from "@/components/leads/library/MetricStrip";
-import { EMPTY_FILTERS, applyFilters, type Filters } from "@/components/leads/library/FilterBar";
-import { LeadTable } from "@/components/leads/library/LeadTable";
-import { LeadDetailDrawer } from "@/components/leads/library/LeadDetailDrawer";
+import { PUBLIC_AGENTS } from "@/config/agentRegistry";
+import DepartmentTabs from "@/components/layout/department/DepartmentTabs";
+import DepartmentEmptyState from "@/components/layout/department/DepartmentEmptyState";
+import IntelligenceDesk from "@/components/signals/dossier/IntelligenceDesk";
+import DossierPanel from "@/components/signals/dossier/DossierPanel";
+import { DESK_MIN_WIDTH, useDockable } from "@/components/signals/radar/DockPanel";
+import CompanyInbox from "@/components/leads/desk/CompanyInbox";
+import CompanyIntelPanel from "@/components/leads/desk/CompanyIntelPanel";
+import { MetricStrip } from "@/components/leads/library/MetricStrip";
+import { applyFilters, EMPTY_FILTERS, runName, TABS, type Filters, type MetricKey, type SavedView, type TabId } from "@/components/leads/library/FilterBar";
+import { LeadCards, LeadTable } from "@/components/leads/library/LeadTable";
 import { BulkActionBar } from "@/components/leads/library/BulkActionBar";
 import { ListsTab } from "@/components/leads/library/ListsTab";
 import { SearchRunsTab } from "@/components/leads/library/SearchRunsTab";
 import { ActivityTab } from "@/components/leads/library/ActivityTab";
-import { downloadCsv, leadsToCsv } from "@/lib/leadLibrary/types";
-import { PremiumSkeleton } from "@/components/leads/library/premium/PremiumSkeleton";
-import { LibraryHeader } from "@/components/leads/library/LibraryHeader";
-import { AtlasStrip } from "@/components/leads/library/AtlasStrip";
-import { Toolbar, type TabId } from "@/components/leads/library/Toolbar";
+import { LibraryActions, LibraryHeader } from "@/components/leads/library/LibraryHeader";
+import { Toolbar } from "@/components/leads/library/Toolbar";
 import { Pagination } from "@/components/leads/library/Pagination";
-import {
-  deriveLeadDecisionState,
-  sortRows,
-  type LeadDecisionState,
-  type SortKey,
-} from "@/lib/leadLibrary/leadDecisionState";
+import { NameDialog, type NameAsk } from "@/components/leads/library/NameDialog";
+import { downloadCsv, leadsToCsv } from "@/lib/leadLibrary/types";
+import { deriveLeadDecisionState, matchesCounter, sortRows, type SortKey } from "@/lib/leadLibrary/leadDecisionState";
+import type { DeskTab } from "@/lib/leadLibrary/companyRecord";
 
-function matchesMetric(s: LeadDecisionState, m: MetricKey): boolean {
-  switch (m) {
-    case "all": return true;
-    case "qualified":
-      return ["qualified", "buyer_needed", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle);
-    case "buyer_ready":
-      return s.buyerState === "verified" &&
-        ["qualified", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle);
-    case "draft_ready":
-      return s.outreachState === "draft_ready" && ["draft_ready", "awaiting_approval"].includes(s.lifecycle);
-    case "awaiting_approval": return s.lifecycle === "awaiting_approval";
-    case "contacted": return s.lifecycle === "contacted";
-    case "replied": return s.lifecycle === "replied";
-    case "meetings": return s.lifecycle === "meeting";
-  }
-}
+const count = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
 
 export default function LeadLibrary() {
   const { workspaceId } = useWorkspace();
-  const { data: rows = [], isLoading, error, refetch } = useLeadLibrary();
+  const { data, isLoading, isFetching, error, refetch } = useLeadLibrary();
+  const rows = useMemo(() => data ?? [], [data]);
+  const unknown = isLoading || (!!error && rows.length === 0);
   const [params, setParams] = useSearchParams();
+  const setParam = (patch: Record<string, string | null>) => setParams((now) => {
+    const n = new URLSearchParams(now);
+    for (const [k, v] of Object.entries(patch)) if (v === null) n.delete(k); else n.set(k, v);
+    return n;
+  }, { replace: true });
 
-  const tab = (params.get("tab") as TabId) || "all";
-  const setTab = (t: TabId) => { params.set("tab", t); setParams(params, { replace: true }); };
-
+  const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "all";
+  const openId = params.get("lead");
   const [metric, setMetric] = useState<MetricKey>("all");
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortKey>("recommended");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [openLead, setOpenLead] = useState<string | null>(params.get("lead"));
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
+  const [ask, setAsk] = useState<NameAsk | null>(null);
+  const [deskTab, setDeskTab] = useState<DeskTab>("overview");
+  const [expanded, setExpanded] = useState(false);
+  // Companies with a verification or a search under way stay mounted while others are read.
+  const [held, setHeld] = useState<string[]>([]);
+  const hold = useCallback((id: string, on: boolean) => setHeld((h) => (h.includes(id) === on ? h : on ? [...h, id] : h.filter((x) => x !== id))), []);
+  const mobile = useIsMobile();
+  const wide = useDockable(DESK_MIN_WIDTH);
 
-  // Canonical decision states: computed once per row, reused everywhere so the
-  // metric strip, filters, table and drawer can never disagree.
-  const decisionByRow = useMemo(() => {
-    const m = new Map<string, ReturnType<typeof deriveLeadDecisionState>>();
-    for (const r of rows) m.set(r.id, deriveLeadDecisionState(r));
-    return m;
-  }, [rows]);
-
-  const metricFiltered = useMemo(() => {
-    const states = rows.map((r) => decisionByRow.get(r.id)!);
-    const keep = new Set(
-      rows.filter((_, i) => matchesMetric(states[i], metric)).map((r) => r.id),
-    );
-    return rows.filter((r) => keep.has(r.id));
-  }, [rows, metric, decisionByRow]);
-
-  const filtered = useMemo(() => applyFilters(metricFiltered, filters), [metricFiltered, filters]);
-  const sorted = useMemo(() => sortRows(filtered, decisionByRow, sort), [filtered, decisionByRow, sort]);
-  useEffect(() => { setPage(1); }, [filters, metric, tab, pageSize, sort]);
-
-  const total = sorted.length;
-  const pageRows = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return sorted.slice(start, start + pageSize);
-  }, [sorted, page, pageSize]);
-
+  // One decision per row, shared by the pipeline, filters, table and desk, so they can never disagree.
+  const states = useMemo(() => new Map(rows.map((r) => [r.id, deriveLeadDecisionState(r)])), [rows]);
+  const sorted = useMemo(() => sortRows(applyFilters(rows.filter((r) => matchesCounter(states.get(r.id)!, metric)), filters), states, sort), [rows, states, metric, filters, sort]);
+  useEffect(() => { setPage(1); }, [filters, metric, pageSize, sort]);
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize)), at = Math.min(page, pages);
+  const pageRows = sorted.slice((at - 1) * pageSize, at * pageSize);
   const selectedRows = useMemo(() => rows.filter((r) => selected.has(r.id)), [rows, selected]);
-  const currentLead = openLead ? rows.find((r) => r.id === openLead) ?? null : null;
 
-  const handleExportAll = () => {
-    const target = filtered.length > 0 ? filtered : rows;
-    downloadCsv(`lead-library-${Date.now()}.csv`, leadsToCsv(target));
-    toast.success(`Exported ${target.length} lead${target.length === 1 ? "" : "s"}`);
-  };
-
-  const handleCreateList = () => {
+  // ── lists and saved views: kept in this browser ──
+  const [augVersion, bump] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const aug = useMemo(() => (workspaceId ? loadLocalAug(workspaceId) : null), [workspaceId, augVersion, data]);
+  const views: SavedView[] = (aug?.savedViews ?? []).filter((v) => !!v.filters).map((v) => {
+    const f = v.filters as Partial<Filters> & { metric?: MetricKey; sort?: SortKey };
+    return { id: v.id, name: v.name, metric: f.metric ?? "all", sort: f.sort ?? "recommended", filters: Object.fromEntries(Object.entries(EMPTY_FILTERS).map(([k, d]) => [k, f[k as keyof Filters] ?? d])) as unknown as Filters };
+  });
+  // A list with no leads yet is kept as a named entry without filters.
+  const emptyLists = (aug?.savedViews ?? []).filter((v) => !v.filters).map((v) => v.name);
+  const writeViews = (fn: (v: ReturnType<typeof loadLocalAug>["savedViews"]) => ReturnType<typeof loadLocalAug>["savedViews"]) => {
     if (!workspaceId) return;
-    const name = window.prompt("Name your new list");
-    if (!name) return;
-    const aug = loadLocalAug(workspaceId);
-    aug.savedViews.push({ id: crypto.randomUUID(), name, filters: null });
-    saveLocalAug(workspaceId, aug);
-    toast.success(`List "${name}" created`);
+    const a = loadLocalAug(workspaceId); a.savedViews = fn(a.savedViews); saveLocalAug(workspaceId, a); bump((n) => n + 1);
   };
+  const createList = () => setAsk({ title: "Create a list", description: "Lists are kept in this browser. Add leads to it by selecting them.", label: "List name", button: "Create list", onDone: (name) => {
+    writeViews((v) => (v.some((x) => !x.filters && x.name === name) ? v : [...v, { id: crypto.randomUUID(), name, filters: null }])); closeLead(); setParam({ tab: "lists", lead: null }); toast.success(`List “${name}” created`);
+  } });
+  const saveView = () => setAsk({ title: "Save this view", description: "Keeps the current search, filters, stage and sort, in this browser.", label: "View name", button: "Save view", onDone: (name) => { writeViews((v) => [...v, { id: crypto.randomUUID(), name, filters: { ...filters, metric, sort } }]); toast.success(`View “${name}” saved`); } });
+  const exportAll = () => { if (!sorted.length) { toast.info("Nothing to export", { description: "No leads match this view." }); return; } downloadCsv(`lead-library-${Date.now()}.csv`, leadsToCsv(sorted)); toast.success(`Exported ${count(sorted.length)}`); };
+  const actionProps = {
+    onAddLead: () => toast.info("Adding a lead by hand is not available yet", { description: "Nothing was changed." }),
+    onImport: () => toast.info("CSV import is not available yet", { description: "Nothing was changed." }),
+    onExport: exportAll, onCreateList: createList,
+  };
+  const reset = () => { setFilters(EMPTY_FILTERS); setMetric("all"); };
 
-  const handleSaveView = () => {
-    if (!workspaceId) return;
-    const name = window.prompt("Name this view");
-    if (!name) return;
-    const aug = loadLocalAug(workspaceId);
-    aug.savedViews.push({ id: crypto.randomUUID(), name, filters });
-    saveLocalAug(workspaceId, aug);
-    toast.success(`Saved view "${name}"`);
+  // ── the open company. Closing returns to the same place in the table, on the same row. ──
+  const root = useRef<HTMLDivElement>(null);
+  const place = useRef(0);
+  const refocus = useRef<{ id: string } | { step: "Next" | "Previous" } | null>(null);
+  const scroller = () => {
+    let el: Element | null = root.current;
+    while (el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+    return el ?? document.scrollingElement!;
   };
+  const lead = openId ? rows.find((r) => r.id === openId) ?? null : null;
+  const lastOpen = useRef<string | null>(null);
+  const open = (id: string, t?: DeskTab) => {
+    lastOpen.current = id;
+    if (!lead) place.current = scroller().scrollTop;
+    if (t) setDeskTab(t);
+    const i = sorted.findIndex((r) => r.id === id);
+    if (i >= 0) setPage(Math.floor(i / pageSize) + 1);
+    setParam({ lead: id, tab: null });
+  };
+  const closeLead = () => { if (lead) refocus.current = { id: lead.id }; setExpanded(false); setDeskTab("overview"); setHeld([]); };
+  const close = () => { closeLead(); setParam({ lead: null }); };
+  const setTab = (t: TabId) => { closeLead(); refocus.current = null; setParam({ tab: t === "all" ? null : t, lead: null }); };
+  const deskOpen = wide && !!lead;
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (deskOpen !== wasOpen.current) { wasOpen.current = deskOpen; scroller().scrollTo({ top: deskOpen ? 0 : place.current, behavior: "instant" }); }
+    const f = refocus.current; refocus.current = null;
+    if (!f) return;
+    const q = "id" in f ? `[data-lead-id="${CSS.escape(f.id)}"] :is(.lib-name, .lib-row, .rd-item)` : `.sd:not([hidden]) [aria-label="${f.step} company"]`;
+    (root.current?.querySelector<HTMLElement>(q) ?? document.querySelector<HTMLElement>(q))?.focus({ preventScroll: true });
+  }, [deskOpen, openId]);
+
+  const pos = lead ? sorted.findIndex((r) => r.id === lead.id) : -1;
+  const step = (to: number, dir: "Next" | "Previous") => (sorted[to] && sorted[to].id !== lead?.id ? () => { refocus.current = { step: dir }; open(sorted[to].id); } : undefined);
+  const nav = { position: pos < 0 ? null : pos + 1, total: sorted.length, onPrev: pos > 0 ? step(pos - 1, "Previous") : undefined, onNext: step(pos + 1, "Next") };
+  const report = lead ? rows.filter((r) => r.id === lead.id || held.includes(r.id)).map((r) => (
+    <CompanyIntelPanel key={r.id} lead={r} state={states.get(r.id)!} active={r.id === lead.id} tab={deskTab} onTab={setDeskTab} nav={nav} onHold={hold}
+      expanded={wide && expanded} onToggleExpand={wide ? () => setExpanded((x) => !x) : undefined} onClose={close} back={wide ? undefined : "Back to leads"} onRefresh={() => void refetch()} refreshing={isFetching} />
+  )) : null;
 
   // Atlas's live state — the same source as his dashboard card.
   const atlasStatus = useDepartmentAgentStatus(workspaceId, "atlas");
   const atlasBlockReason = useDepartmentAgentBlockReason(workspaceId, "atlas");
+  const atlas = PUBLIC_AGENTS.atlas;
 
-  return (
-    <div className="relative h-[calc(100vh-190px)] min-h-[640px]">
-
-      <div className="h-full max-w-[1440px] mx-auto px-6 lg:px-8 pt-4 flex flex-col gap-3 min-h-0">
-        <LibraryHeader
-          onAddLead={() => toast.info("Open the Add lead dialog from your CRM import flow.")}
-          onImport={() => toast.info("CSV import — coming from the Import workflow.")}
-          onExport={handleExportAll}
-          onCreateList={handleCreateList}
-        />
-
-        <div className="grid grid-cols-1 xl:grid-cols-[420px_1fr] gap-3">
-          <AtlasStrip rows={rows} status={atlasStatus} blockReason={atlasBlockReason} />
-          <MetricStrip rows={rows} active={metric} onSelect={setMetric} />
-        </div>
-
-        <Toolbar
-          tab={tab}
-          onTab={setTab}
-          rows={rows}
-          filters={filters}
-          onFilters={setFilters}
-          onSaveView={handleSaveView}
-          sort={sort}
-          onSort={setSort}
-        />
-
-        {tab === "all" && (
-          <div className="ag-glass flex-1 min-h-0 flex flex-col rounded-xl overflow-hidden">
-            {isLoading ? (
-              <div className="p-4"><PremiumSkeleton /></div>
-            ) : error ? (
-              <div className="m-4 rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
-                Lead data could not be synchronized.{" "}
-                <button className="underline" onClick={() => refetch()}>Refresh</button>.
-              </div>
-            ) : total === 0 ? (
-              <EmptyState
-                hasRows={rows.length > 0}
-                onReset={() => setFilters(EMPTY_FILTERS)}
-              />
-            ) : (
-              <>
-                <LeadTable
-                  rows={pageRows}
-                  selected={selected}
-                  onToggle={(id) => {
-                    const n = new Set(selected);
-                    if (n.has(id)) n.delete(id); else n.add(id);
-                    setSelected(n);
-                  }}
-                  onToggleAll={(all) => setSelected(all ? new Set(pageRows.map((r) => r.id)) : new Set())}
-                  onOpen={(id) => { setOpenLead(id); params.set("lead", id); setParams(params, { replace: true }); }}
-                />
-                <Pagination
-                  page={page}
-                  pageSize={pageSize}
-                  total={total}
-                  onPage={setPage}
-                  onPageSize={setPageSize}
-                />
-              </>
-            )}
-          </div>
-        )}
-
-        {tab === "lists" && (
-          <div className="flex-1 min-h-0 overflow-auto">
-            <ListsTab rows={rows} onOpenList={(name) => {
-              setFilters(EMPTY_FILTERS);
-              setTab("all");
-              toast.info(`Filtered by list "${name}"`);
-            }} />
-          </div>
-        )}
-
-        {tab === "runs" && (
-          <div className="flex-1 min-h-0 overflow-auto">
-            <SearchRunsTab rows={rows} onOpenRun={(key) => {
-              setTab("all");
-              toast.info(`Filtered by search run ${key}`);
-            }} />
-          </div>
-        )}
-
-        {tab === "activity" && workspaceId && (
-          <div className="flex-1 min-h-0 overflow-auto">
-            <ActivityTab
-              rows={rows}
-              workspaceId={workspaceId}
-              onOpenLead={(id) => { setOpenLead(id); params.set("lead", id); setParams(params, { replace: true }); setTab("all"); }}
-            />
-          </div>
-        )}
-
-        {workspaceId && selectedRows.length > 0 && (
-          <BulkActionBar workspaceId={workspaceId} selectedRows={selectedRows} onClear={() => setSelected(new Set())} />
-        )}
-      </div>
-
-      <LeadDetailDrawer
-        lead={currentLead}
-        onClose={() => { setOpenLead(null); params.delete("lead"); setParams(params, { replace: true }); }}
-        onRefresh={() => refetch()}
-      />
-    </div>
+  const tabs = <DepartmentTabs label="Library views" tabs={TABS} active={tab} onChange={setTab} />;
+  const list = { rows: pageRows, states, selected, onOpen: open,
+    onToggle: (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+    onToggleAll: (all: boolean) => setSelected((s) => { const n = new Set(s); for (const r of pageRows) if (all) n.add(r.id); else n.delete(r.id); return n; }) };
+  const toolbar = (compact: boolean) => (
+    <Toolbar compact={compact} rows={rows} filters={filters} onFilters={setFilters} sort={sort} onSort={setSort} metric={metric} onMetric={setMetric} onReset={reset} views={views}
+      onView={(v) => { setFilters(v.filters); setMetric(v.metric); setSort(v.sort); }} onSaveView={saveView} onDeleteView={(v) => { writeViews((xs) => xs.filter((x) => x.id !== v.id)); toast.success(`View “${v.name}” deleted`); }} />
   );
-}
+  const failed = !!error && (
+    <div className="rd-notice rd-notice--neg mt-4" role="alert"><span>{rows.length ? "The library could not be refreshed. These are the last leads that loaded." : "Your leads did not load. Nothing has been lost."} <button type="button" className="underline underline-offset-2" onClick={() => void refetch()}>Try again</button></span></div>
+  );
+  const none = (
+    <DepartmentEmptyState className="px-6 py-16" icon={rows.length ? SearchX : Building2} title={rows.length ? "No leads match this view" : "No leads yet"}
+      description={rows.length ? "Clear the filters to see the whole library." : "Ask Atlas in Workforce Chat to find companies. They appear here once they are saved."}
+      actions={rows.length > 0 && <button type="button" onClick={reset} className="ag-btn ag-btn-secondary h-[34px] rounded-lg px-3 text-[13px]">Clear filters</button>} />
+  );
+  const paging = (compact: boolean) => <Pagination page={at} pageSize={pageSize} total={sorted.length} onPage={setPage} onPageSize={setPageSize} compact={compact} />;
 
-function EmptyState({ hasRows, onReset }: { hasRows: boolean; onReset: () => void }) {
   return (
-    <DepartmentEmptyState
-      className="flex-1 p-8"
-      icon={hasRows ? SearchX : Building2}
-      title={hasRows ? "No leads match this view" : "Your Lead Library is empty"}
-      description={hasRows
-        ? "Try adjusting or clearing filters to see the full library."
-        : "Ask Atlas to find accounts, or import a CSV to begin."}
-      actions={hasRows && (
-        <button onClick={onReset} className={cn(DEPT_ACTION, SECONDARY_ACTION)}>
-          Clear filters
-        </button>
+    <div ref={root} className="rd lib">
+      {deskOpen && lead ? (
+        <IntelligenceDesk selectedId={lead.id} expanded={expanded} onExpanded={setExpanded} onClose={close} listLabel="Lead list" reportLabel="Company intelligence" itemAttr="data-lead-id" testId="company-panel"
+          bar={<><h1>Lead Library</h1>{tabs}<div className="ws-actions"><LibraryActions {...actionProps} /></div></>}
+          inbox={<>{toolbar(true)}{failed}{sorted.length ? <><CompanyInbox rows={pageRows} states={states} selectedId={lead.id} onOpen={open} />{sorted.length > pageSize && paging(true)}</> : none}</>}>
+          {report}
+        </IntelligenceDesk>
+      ) : (
+        <div className="ws-page">
+          <LibraryHeader {...actionProps} agent={{ name: atlas.name, role: atlas.title, image: atlas.avatar, status: atlasStatus, note: atlasBlockReason }} />
+          <MetricStrip states={unknown ? null : [...states.values()]} active={metric} onSelect={(m) => { setMetric(m); if (tab !== "all") setTab("all"); }} />
+          {tabs}
+          <div role="tabpanel">
+            {tab === "all" && toolbar(false)}
+            {failed}
+            {isLoading ? <div className="mt-4 grid gap-2" aria-busy="true" aria-label="Loading leads">{Array.from({ length: 7 }, (_, i) => <div key={i} className="rd-skel !h-[46px] !rounded-lg" />)}</div>
+              : unknown ? null
+              : tab === "all" ? (sorted.length === 0 ? none : <>{mobile ? <LeadCards {...list} /> : <LeadTable {...list} />}{paging(false)}</>)
+              : tab === "lists" ? <ListsTab rows={rows} empty={emptyLists} onOpenList={(name) => { setMetric("all"); setFilters({ ...EMPTY_FILTERS, list: name }); setTab("all"); }} />
+              : tab === "runs" ? <SearchRunsTab rows={rows} onOpenRun={(key) => { setMetric("all"); setFilters({ ...EMPTY_FILTERS, run: key }); setTab("all"); toast.info(`Showing leads from ${runName(rows, key)}`); }} />
+              : workspaceId && <ActivityTab rows={rows} workspaceId={workspaceId} onOpenLead={(id) => open(id, "activity")} />}
+          </div>
+          {workspaceId && selectedRows.length > 0 && tab === "all" && <BulkActionBar workspaceId={workspaceId} selectedRows={selectedRows} onClear={() => setSelected(new Set())} />}
+        </div>
       )}
-    />
+      {!wide && <DossierPanel open={!!lead} onClose={close} onReturnFocus={() => { const id = lastOpen.current; if (id) root.current?.querySelector<HTMLElement>(`[data-lead-id="${CSS.escape(id)}"] :is(.lib-name, .lib-row)`)?.focus({ preventScroll: true }); }} title={lead ? `${lead.name}: company intelligence` : "Company intelligence"} description="Assessment, qualification, people, evidence and activity for one company" testId="company-panel">{report}</DossierPanel>}
+      <NameDialog ask={ask} onClose={() => setAsk(null)} />
+    </div>
   );
 }

@@ -243,6 +243,8 @@ function WorkflowOutcomes({ data }: { data: PremiumDashboardData }) {
       <BlockHead title="Workflow outcomes" aside={w.sample > 1 ? `Last ${Math.min(w.sample, PLAN_READ_CAP)} workflows` : w.sample === 1 ? 'Your one workflow' : undefined} />
       {data.plansLoading ? (
         <span className="pd-skel" style={{ width: '70%', height: 12 }} aria-label="Loading workflows" />
+      ) : data.plansError && items.length === 0 ? (
+        <p className="pd-gi__note" role="alert">Workflows did not load. Reload the page to try again.</p>
       ) : items.length === 0 ? (
         <p className="pd-gi__note">No workflows yet. Plans you approve appear here as they run and finish.</p>
       ) : (

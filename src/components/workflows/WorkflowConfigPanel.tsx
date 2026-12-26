@@ -1,6 +1,7 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useMemo, useState, useEffect } from 'react';
 import { X, Play, Wrench, ShieldCheck, ArrowRight } from 'lucide-react';
+import { uniqueAgents } from '@/data/agentProfiles';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import AgentAvatar from './AgentAvatar';
@@ -88,16 +89,16 @@ export default function WorkflowConfigPanel({ workflow, open, onClose, onRun }: 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
-        className="bg-[#0f1012]/95 backdrop-blur-2xl border border-white/[0.06] text-foreground max-w-xl p-0 overflow-hidden"
+        className="bg-[#0f1012] border border-white/[0.06] text-foreground max-w-xl p-0 overflow-hidden"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.05]">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              {workflow.agents.map((a) => (
+              {uniqueAgents(workflow.agents).map((a) => (
                 <AgentAvatar key={a} agentId={a} size={22} />
               ))}
               <span className="text-[10px] font-mono text-[var(--ag-fg-3)] uppercase tracking-wider">
-                {workflow.agents.map((a) => AGENT_BY_ID[a]?.name || a).join(' → ')}
+                {uniqueAgents(workflow.agents).map((a) => AGENT_BY_ID[a]?.name || a).join(', then ')}
               </span>
             </div>
             <DialogPrimitive.Title asChild><h2 className="text-[15px] font-medium text-foreground leading-tight truncate">{workflow.title}</h2></DialogPrimitive.Title>

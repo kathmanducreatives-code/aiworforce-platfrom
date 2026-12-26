@@ -1,6 +1,6 @@
 // Signal-specific prompt box + confirmation card. Nothing runs until Start.
 import { useState } from "react";
-import { Radar, Loader2, Sparkles, ShieldCheck } from "lucide-react";
+import { Radar, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ProviderBadge, { classifyProviderState, type ProviderState } from "./ProviderBadge";
 
@@ -77,7 +77,7 @@ export default function ScoutPromptBox({ onStart, scanning, providers, estimated
             onClick={() => openConfirm(ex)}
             className="inline-flex items-center gap-1 text-[12px] px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.02] text-neutral-300 hover:bg-white/[0.05] hover:text-neutral-100 transition-colors"
           >
-            <Sparkles className="h-3 w-3 text-emerald-300/70" /> {ex}
+            {ex}
           </button>
         ))}
       </div>

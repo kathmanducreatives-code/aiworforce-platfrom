@@ -1,4 +1,4 @@
-// Signals · Market Intelligence (Midnight Emerald redesign).
+// Signals: LISA's market intelligence.
 // Three views — Signal feed (default), Monitoring, Scan history — with one contextual panel at a time
 // (signal intelligence, plan detail, or LISA). The same hooks, filters, review writes, monitoring
 // decisions, Run once and radar scan as before the redesign; only the presentation changed.
@@ -9,6 +9,8 @@ import { Loader2, MessageSquare, Radar, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import '@/components/signals/radar/radar.css';
 import EditRadarDrawer from '@/components/signals/EditRadarDrawer';
+import DepartmentHeader, { HeaderMetrics } from '@/components/layout/department/DepartmentHeader';
+import DepartmentTabs from '@/components/layout/department/DepartmentTabs';
 import SituationStrip from '@/components/signals/SituationStrip';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
@@ -176,7 +178,7 @@ export default function Signals() {
   ));
 
   const actions = (
-    <div className="rd-head__actions">
+    <>
       <button className="ag-btn ag-btn-secondary" aria-pressed={panel?.kind === 'lisa'} onClick={() => { if (panelSignal) closeSignal(); setPanel(panel?.kind === 'lisa' ? null : { kind: 'lisa' }); }}>
         <MessageSquare className="h-3.5 w-3.5" /> Ask {lisa.name}
       </button>
@@ -184,16 +186,14 @@ export default function Signals() {
       <button className="ag-btn ag-btn-primary" onClick={() => void handleRunScan()} disabled={scanning}>
         {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}{scanning ? 'Scanning…' : 'Run radar scan'}
       </button>
-    </div>
+    </>
   );
   const views = (
-    <div className="rd-views" role="tablist" aria-label="Signals views">
-      <button role="tab" className="rd-view" aria-selected={view === 'feed'} onClick={() => setView('feed')}>Signal feed{!loading && !(error && signals.length === 0) && <span className="rd-count">{filtered.length}</span>}</button>
-      <button role="tab" className="rd-view" aria-selected={view === 'monitoring'} onClick={() => setView('monitoring')}>
-        Monitoring{awaiting > 0 ? <span className="rd-count rd-count--attn" title={`${awaiting} awaiting approval`}>{awaiting} to review</span> : planCount > 0 ? <span className="rd-count">{planCount}</span> : null}
-      </button>
-      <button role="tab" className="rd-view" aria-selected={view === 'history'} onClick={() => setView('history')}>Scan history{runs && runs.length > 0 ? <span className="rd-count">{runs.length}</span> : null}</button>
-    </div>
+    <DepartmentTabs label="Signals views" active={view} onChange={setView} tabs={[
+      { id: 'feed', label: 'Signal feed', badge: !loading && !(error && signals.length === 0) ? filtered.length : undefined },
+      awaiting > 0 ? { id: 'monitoring', label: 'Monitoring', badge: `${awaiting} to review`, attention: true, title: `${awaiting} awaiting approval` } : { id: 'monitoring', label: 'Monitoring', badge: planCount || undefined },
+      { id: 'history', label: 'Scan history', badge: runs?.length || undefined },
+    ]} />
   );
   const feed = (
     <SignalFeedView compact={deskOpen} savedBrain={savedBrain}
@@ -213,29 +213,14 @@ export default function Signals() {
     <div ref={root} className="rd flex items-start">
       {deskOpen && panelSignal ? (
         <IntelligenceDesk selectedId={panelSignal.id} expanded={expanded} onExpanded={setExpanded} onClose={closeSignal}
-          bar={<><h1>Market Intelligence</h1>{views}{actions}</>} inbox={feed}>
+          bar={<><h1>Signals</h1>{views}<div className="ws-actions">{actions}</div></>} inbox={feed}>
           {report}
         </IntelligenceDesk>
       ) : (
-      <div className="min-w-0 flex-1"><div className="rd-page">
-        <header className="rd-head">
-          <div className="min-w-0">
-            <h1 className="rd-head__title">Market Intelligence</h1>
-            <p className="rd-head__sub">
-              <span>Discover what is changing across your target market.</span>
-              <span className="rd-sep rd-hide-sm" aria-hidden />
-              <span className="rd-agent" title={`${lisa.name} · ${lisa.role}`}>
-                {lisa.image ? <img src={lisa.image} alt="" /> : null}
-                Company Brain Radar · {lisa.name}{lisaStatus ? <> · {lisaStatus}</> : null}
-              </span>
-            </p>
-          </div>
-          {actions}
-        </header>
-
-        <ul className="rd-metrics" aria-label="Signal metrics">
-          {metrics.map((m) => <li key={m.label} className="rd-metric"><span className="rd-metric__v">{loading || (error && signals.length === 0) ? '—' : m.value}</span><span className="rd-metric__l">{m.label}</span></li>)}
-        </ul>
+      <div className="min-w-0 flex-1"><div className="ws-page rd-page">
+        <DepartmentHeader title="Signals" description="What is changing across your target market." actions={actions}
+          agent={{ name: lisa.name, role: lisa.role, image: lisa.image, status: lisaStatus }} />
+        <HeaderMetrics label="Signal metrics" items={metrics.map((m) => ({ label: m.label, value: loading || (error && signals.length === 0) ? null : m.value }))} />
 
         {views}
 

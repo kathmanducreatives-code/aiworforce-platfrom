@@ -3,12 +3,13 @@
 import type { ReactNode } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 
-export default function DossierPanel({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+interface Props { /** Where focus goes when it closes; the opener by default. */ onReturnFocus?: () => void; open: boolean; onClose: () => void; children: ReactNode; title?: string; description?: string; testId?: string }
+export default function DossierPanel({ open, onClose, onReturnFocus, children, title = 'Signal intelligence', description = 'What happened, the evidence, company fit and actions for one signal', testId = 'radar-panel' }: Props) {
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="right" data-testid="radar-panel" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} className="rd w-full max-w-full border-l border-white/[0.08] p-0 outline-none sm:max-w-[760px] [&>button]:hidden">
-        <SheetTitle className="sr-only">Signal intelligence</SheetTitle>
-        <SheetDescription className="sr-only">What happened, the evidence, company fit and actions for one signal</SheetDescription>
+      <SheetContent side="right" data-testid={testId} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} onCloseAutoFocus={onReturnFocus ? (e) => { e.preventDefault(); onReturnFocus(); } : undefined} className="rd w-full max-w-full border-l border-white/[0.08] p-0 outline-none sm:max-w-[760px] [&>button]:hidden">
+        <SheetTitle className="sr-only">{title}</SheetTitle>
+        <SheetDescription className="sr-only">{description}</SheetDescription>
         {children}
       </SheetContent>
     </Sheet>

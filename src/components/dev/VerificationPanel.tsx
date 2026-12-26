@@ -99,7 +99,7 @@ export default function VerificationPanel() {
   };
 
   return (
-    <div className="fixed bottom-24 right-4 z-[55] w-[280px] rounded-xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl p-3 text-xs font-mono">
+    <div className="fixed bottom-24 right-4 z-[55] w-[280px] rounded-xl border border-border bg-card shadow-2xl p-3 text-xs font-mono">
       <div className="flex items-center justify-between mb-2 pb-2 border-b border-border/60">
         <div className="flex items-center gap-2">
           {running && <Loader2 className="h-3 w-3 animate-spin text-primary" />}

@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import '@/styles/workspace-page.css';
 
 interface Breadcrumb {
     label: string;
@@ -31,7 +32,7 @@ interface PageHeaderProps {
 }
 
 // THE PAGE HEADER: the same proportions as the department header on Signals, the Lead Library and Content
-// (layout/department/DepartmentHeader): a quiet eyebrow, a 28px editorial title, a 14px secondary line (Spatial Emerald × Titanium Glass), the
+// (layout/department/DepartmentHeader): an optional breadcrumb, the 24px title, one secondary line, the
 // page's agent or status and its actions on the right.
 const PageHeader = ({ title, subtitle, breadcrumbs, primaryAction, secondaryActions, eyebrow, aside, children }: PageHeaderProps) => {
     const navigate = useNavigate();
@@ -60,8 +61,8 @@ const PageHeader = ({ title, subtitle, breadcrumbs, primaryAction, secondaryActi
                             ))}
                         </nav>
                     )}
-                    <h1 className="mt-1.5 text-[28px] font-[560] leading-[1.15] tracking-[-0.028em] text-foreground">{title}</h1>
-                    {subtitle && <p className="mt-1.5 max-w-[62ch] text-[14px] leading-relaxed text-[var(--ag-fg-2)]">{subtitle}</p>}
+                    <h1 className="ws-title">{title}</h1>
+                    {subtitle && <p className="ws-sub max-w-[72ch]">{subtitle}</p>}
                 </div>
 
                 {(aside || primaryAction || (secondaryActions && secondaryActions.length > 0)) && (

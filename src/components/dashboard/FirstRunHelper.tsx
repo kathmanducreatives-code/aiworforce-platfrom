@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Compass, MessageSquare, X, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, Compass, MessageSquare, X, Loader2, } from 'lucide-react';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
 import { useProductTour } from '@/hooks/useProductTour';
 import { recommendFirstMove } from '@/lib/workflows/recommend';
@@ -128,8 +128,7 @@ export default function FirstRunHelper() {
   if (state.first_run_helper_dismissed) return null;
 
   return (
-    <div className="relative mb-6 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.04] via-neutral-950/40 to-transparent backdrop-blur-md overflow-hidden shadow-lg shadow-black/30">
-      <div className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full bg-emerald-500/15 blur-[100px]" />
+    <div className="relative mb-6 rounded-2xl border border-white/10 bg-[var(--ag-surface-raised)] overflow-hidden">
 
       <button
         type="button"
@@ -142,21 +141,21 @@ export default function FirstRunHelper() {
 
       <div className="relative grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 p-6 lg:p-7">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.22em] text-[var(--ag-fg-3)]">
-            <Sparkles className="h-3 w-3 text-emerald-300" /> Start here
+          <div className="flex items-center gap-2 text-[13px] text-[var(--ag-fg-3)]">
+            Start here
           </div>
           <h3 className="mt-2 text-[22px] font-bold text-white tracking-tight">
-            Start with your first AI workflow.
+            Run your first workflow
           </h3>
           <p className="mt-1.5 text-[14px] text-neutral-300 leading-relaxed max-w-2xl">
-            Based on your Company Brain, Orion recommends this first workflow to create useful activity and populate your Workbench.
+            Chosen from your Company Brain. Its results open in Workbench.
           </p>
 
           <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl bg-neutral-900/50 rounded-xl p-4 border border-white/[0.04]">
             <div className="space-y-2 text-[13px]">
               <div>
                 <span className="text-neutral-400 font-medium">Recommended workflow:</span>{' '}
-                <span className="text-emerald-300 font-semibold">{firstMove.workflowName}</span>
+                <span className="text-neutral-100 font-semibold">{firstMove.workflowName}</span>
               </div>
               <div>
                 <span className="text-neutral-400 font-medium">Why:</span>{' '}
@@ -170,8 +169,8 @@ export default function FirstRunHelper() {
             <div className="space-y-2 text-[13px] border-t md:border-t-0 md:border-l border-white/[0.06] pt-2 md:pt-0 md:pl-4">
               <div>
                 <span className="text-neutral-400 font-medium">Agent team:</span>{' '}
-                <span className="text-neutral-200 font-mono text-[12px] uppercase">
-                  {firstMove.agentTeam.map((a) => AGENT_BY_ID[a]?.name || a).join(' → ')}
+                <span className="text-neutral-200 text-[13px]">
+                  {[...new Set(firstMove.agentTeam.map((a) => AGENT_BY_ID[a]?.name || a))].join(', then ')}
                 </span>
               </div>
               <div>
@@ -180,7 +179,7 @@ export default function FirstRunHelper() {
               </div>
               <div>
                 <span className="text-neutral-400 font-medium">Estimated credits:</span>{' '}
-                <span className="text-emerald-300/90 font-mono font-semibold">~{firstMove.estimatedCredits || '5'} credits</span>
+                <span className="text-neutral-200">~{firstMove.estimatedCredits || '5'} credits</span>
               </div>
             </div>
           </div>

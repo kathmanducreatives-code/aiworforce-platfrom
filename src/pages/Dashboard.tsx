@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronDown, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Lightbulb, X } from 'lucide-react';
 import { useRecentActivity } from '@/hooks/useRecentActivity';
 import { publishWorkforcePulse } from '@/lib/workforcePulse';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
@@ -99,10 +99,10 @@ const Dashboard = () => {
           <div>
             {showFirstRun && (
               <div className="pd-card ag-emerald-glass ag-emerald-glass--elevated flex items-start gap-3 mb-4" role="status">
-                <Sparkles className="h-4 w-4 mt-0.5 shrink-0 text-[var(--ag-accent)]" aria-hidden />
+                <Lightbulb className="h-4 w-4 mt-0.5 shrink-0 text-[var(--ag-accent)]" aria-hidden />
                 <div className="flex-1 min-w-0">
-                  <div className="pd-card-title">Welcome to your AI workforce.</div>
-                  <div className="pd-body mt-0.5">Your Company Brain is ready. Orion will walk you through how Agentory works — skip anytime.</div>
+                  <div className="pd-card-title">Your Company Brain is ready.</div>
+                  <div className="pd-body mt-0.5">Ask Orion for something below, or start a workflow. The guided tour is in Help & Support.</div>
                 </div>
                 <button type="button" onClick={() => setShowFirstRun(false)} aria-label="Dismiss" className="pd-link"><X className="h-4 w-4" /></button>
               </div>

@@ -23,7 +23,7 @@ import ActivityTimeline from './ActivityTimeline';
 import RawJsonView from './RawJsonView';
 import ChatErrorBoundary from '../ChatErrorBoundary';
 import { normalizeApifyItems, normalizeApifyPeople, isPeopleOutput, normalizeAriaRankings, normalizePennDrafts } from './normalize';
-import { Loader2, FlaskConical, Table2, Sparkles, Activity } from 'lucide-react';
+import { Loader2, FlaskConical, Table2, Lightbulb, Activity } from 'lucide-react';
 
 type Tab = 'table' | 'insights' | 'activity';
 
@@ -101,7 +101,7 @@ export default function WorkbenchPanel() {
 
   const tabs: { id: Tab; label: string; icon: any }[] = [
     { id: 'table', label: leadsPanel ? 'Opportunities' : 'Table', icon: Table2 },
-    { id: 'insights', label: 'Insights', icon: Sparkles },
+    { id: 'insights', label: 'Insights', icon: Lightbulb },
     { id: 'activity', label: 'Activity', icon: Activity },
   ];
 
@@ -179,7 +179,7 @@ export default function WorkbenchPanel() {
           labelled "Qualified 10" cannot be rendered by a component that does
           not know what qualified. */}
       {!leadsPanel && (
-      <div className="flex items-center gap-0.5 px-3 border-b border-white/[0.06] bg-[#0f1012]/95 backdrop-blur sticky top-0 z-[5] shrink-0">
+      <div className="flex items-center gap-0.5 px-3 border-b border-white/[0.06] bg-[#0f1012] sticky top-0 z-[5] shrink-0">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;

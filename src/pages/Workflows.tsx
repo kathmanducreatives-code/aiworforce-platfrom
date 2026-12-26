@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Search, Workflow as WorkflowIcon, Sparkles, History, ExternalLink, X } from 'lucide-react';
+import { Search, ListChecks, History, ExternalLink, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   WORKFLOWS,
@@ -25,6 +25,7 @@ import StatStrip from '@/components/workflows/StatStrip';
 import CategoryRail from '@/components/workflows/CategoryRail';
 import FilterChips, { type WorkflowChip } from '@/components/workflows/FilterChips';
 import InfoHint from '@/components/help/InfoHint';
+import DepartmentHeader from '@/components/layout/department/DepartmentHeader';
 import AskPilotAboutPage from '@/components/help/AskPilotAboutPage';
 
 // One chip per public department. Workflows still carry their legacy backend slugs
@@ -210,26 +211,10 @@ export default function Workflows() {
     <div className="min-h-screen w-full pb-16">
       {/* No page backdrop: the shell's one ambient light is the room (AmbientBackdrop). */}
 
-      <div className="relative z-10 max-w-[1440px] mx-auto px-6 lg:px-10 pt-10 lg:pt-12 animate-fade-in">
+      <div className="relative z-10 ws-page">
         {/* Hero */}
         <header className="flex flex-col gap-5 mb-8">
-          <div className="flex items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 self-start text-[12.5px] font-medium text-[var(--ag-fg-3)]">
-              <WorkflowIcon className="w-3.5 h-3.5" /> Workflow Center
-            </div>
-            <AskPilotAboutPage />
-          </div>
-          <div className="flex flex-col gap-3 max-w-3xl">
-            <h1 className="text-[30px] lg:text-[32px] font-semibold text-foreground tracking-[-0.028em] flex items-center gap-2 leading-[1.15]">
-              Workflows <InfoHint topic="workflows" size="sm" />
-            </h1>
-            <p className="text-[15px] text-[var(--ag-fg-2)] leading-relaxed">
-              Run repeatable AI employee playbooks without writing a prompt. Pick a workflow, fill the inputs, and Agentory opens the output in Workbench.
-            </p>
-            <p className="text-[13px] text-[var(--ag-fg-3)]">
-              Pick a workflow when you want a repeatable process. Use Conversations when you want custom work.
-            </p>
-          </div>
+          <DepartmentHeader title="Workflows" description="Pick a workflow and fill in its inputs. Results open in Workbench." actions={<><InfoHint topic="workflows" size="sm" /><AskPilotAboutPage /></>} />
           <StatStrip
             recommended={chipCounts.recommended || 0}
             ready={readyCount}
@@ -279,7 +264,7 @@ export default function Workflows() {
           {/* Sidebar */}
           <aside className="col-span-12 lg:col-span-3 space-y-7">
             <div>
-              <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[var(--ag-fg-3)] mb-3 px-1">Departments</p>
+              <p className="text-[13px] text-[var(--ag-fg-3)] mb-3 px-1">Departments</p>
               <CategoryRail
                 active={cat}
                 onChange={setCat}
@@ -289,14 +274,13 @@ export default function Workflows() {
             </div>
 
             <div>
-              <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[var(--ag-fg-3)] mb-3 px-1 flex items-center gap-2">
+              <p className="text-[13px] text-[var(--ag-fg-3)] mb-3 px-1 flex items-center gap-2">
                 <History className="w-3 h-3" /> Recent runs
               </p>
               {recent.length === 0 ? (
                 <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-                  <Sparkles className="w-4 h-4 text-emerald-300/80 mb-2" />
                   <p className="text-[13px] text-neutral-400 leading-relaxed">
-                    No runs yet. Pick a workflow to start your first AI employee playbook.
+                    No runs yet. Pick a workflow to start one.
                   </p>
                 </div>
               ) : (
@@ -325,9 +309,8 @@ export default function Workflows() {
             {showFeatured && (
               <section data-tour="workflows-featured" className="animate-fade-in">
                 <div className="flex items-center gap-2 mb-4">
-                  <Sparkles className="w-4 h-4 text-emerald-400" />
                   <h2 className="text-[20px] font-semibold text-foreground tracking-tight">Start here</h2>
-                  <span className="text-[12px] font-mono text-[var(--ag-fg-3)] ml-1">Picked from your Company Brain</span>
+                  <span className="text-[13px] text-[var(--ag-fg-3)] ml-1">Picked from your Company Brain</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                   {featured.map(({ workflow: w, reason }) => (
@@ -396,7 +379,7 @@ export default function Workflows() {
             })}
 
             {filtered.length === 0 && (
-              <div className="text-center py-16 px-6 rounded-2xl border border-dashed border-white/[0.10] bg-white/[0.02] backdrop-blur-xl">
+              <div className="text-center py-16 px-6 rounded-2xl border border-dashed border-white/[0.10] bg-white/[0.02]">
                 <Search className="w-6 h-6 text-[var(--ag-fg-3)] mx-auto mb-3" />
                 <p className="text-[15px] text-foreground font-medium">No workflows match your filters</p>
                 <p className="text-[13.5px] text-neutral-400 mt-1">Try a different search or clear filters to see everything.</p>

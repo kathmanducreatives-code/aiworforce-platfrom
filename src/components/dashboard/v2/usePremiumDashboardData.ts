@@ -30,8 +30,8 @@ export function usePremiumDashboardData() {
   const { workspaceId, workspaces } = useWorkspace();
   const { data: brainRow, loading: brainLoading } = useCompanyBrain();
   const signalFeed = useSignalFeed(workspaceId, SIGNAL_READ_CAP);
-  const { approvals, loading: approvalsLoading } = useApprovals(workspaceId);
-  const { plans, loading: plansLoading } = useAllPlans(workspaceId, PLAN_READ_CAP);
+  const { approvals, loading: approvalsLoading, error: approvalsError } = useApprovals(workspaceId);
+  const { plans, loading: plansLoading, error: plansError } = useAllPlans(workspaceId, PLAN_READ_CAP);
   const leads = useLeadLibrary();
   const { states: visual, ready: visualReady, failed: visualFailed } = useAgentVisualStates(workspaceId);
   const briefs = useQuery({
@@ -77,7 +77,7 @@ export function usePremiumDashboardData() {
     workspaceId, workspaceName, now,
     brainRow, brain, brainReady, brainLoading,
     signalFeed, signals, signalItems,
-    approvals, approvalsLoading,
+    approvals, approvalsLoading, approvalsError, plansError,
     plans, plansLoading, workflows,
     leads, funnel,
     visual, visualReady, visualFailed,

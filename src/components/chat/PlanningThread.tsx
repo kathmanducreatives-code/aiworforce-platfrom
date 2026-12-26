@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
+import { ListChecks } from 'lucide-react';
 import ChatBubble from './ChatBubble';
 
 export interface PlanStep {
@@ -39,7 +39,7 @@ export default function PlanningThread({ steps, onDone }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-[var(--ag-fg-3)]">
-        <Sparkles className="h-3 w-3 text-primary" />
+        <ListChecks className="h-3 w-3 text-primary" />
         Agents are planning
       </div>
 

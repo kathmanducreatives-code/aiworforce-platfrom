@@ -8,9 +8,9 @@
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
 .brain-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
-/* the shared editorial page header (PageHeader / DepartmentHeader): a quiet eyebrow, a 28px title */
+/* the shared editorial page header (PageHeader / DepartmentHeader): a quiet eyebrow, a 24px title */
 .brain-eyebrow { font-size: 12.5px; font-weight: 500; letter-spacing: -0.003em; color: var(--ag-fg-3); }
-.brain-title { margin-top: 6px; font-size: 28px; line-height: 1.15; font-weight: 560; letter-spacing: -0.028em; color: rgb(var(--ag-text)); }
+.brain-title { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.02em; color: rgb(var(--ag-text)); }
 .brain-lede { margin-top: 6px; max-width: 620px; font-size: 13px; line-height: 1.55; color: rgb(var(--ag-text-muted)); }
 .brain-sync { font-size: var(--ag-type-meta); color: rgb(var(--ag-text-muted)); }
 

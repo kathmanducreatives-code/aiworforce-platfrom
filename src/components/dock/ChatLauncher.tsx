@@ -3,12 +3,11 @@ import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { cn } from '@/lib/utils';
 
 /**
- * The one way into Workforce Chat outside the dashboard: a compact button in the
- * top bar (desktop) or the mobile header. It replaced the floating CommandDock,
- * which sat over page content on every route. The chat itself (ChatWorkspace)
- * owns the composer; this only opens it. ⌘J does the same from anywhere.
+ * The way into Workforce Chat on a phone: an icon in the mobile header. On desktop the sidebar's
+ * Workforce Chat row does this. The chat itself (ChatWorkspace) owns the composer; this only opens
+ * it. ⌘J does the same from anywhere.
  */
-export default function ChatLauncher({ compact = false, className }: { compact?: boolean; className?: string }) {
+export default function ChatLauncher({ className }: { className?: string }) {
   const chat = useOptionalChatWorkspace();
   if (!chat) return null;
   return (
@@ -20,19 +19,12 @@ export default function ChatLauncher({ compact = false, className }: { compact?:
       aria-label="Open Workforce Chat"
       title="Workforce Chat (⌘J)"
       className={cn(
-        'group inline-flex shrink-0 items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] text-neutral-300 transition-colors',
-        'hover:border-white/20 hover:bg-white/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/40',
-        compact ? 'h-8 w-8 justify-center' : 'h-8 px-3',
+        'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors',
+        'hover:bg-white/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40',
         className,
       )}
     >
-      <MessageSquare className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-      {!compact && (
-        <>
-          <span className="text-[12px] font-medium">Workforce chat</span>
-          <kbd className="rounded border border-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] text-[var(--ag-fg-3)]">⌘J</kbd>
-        </>
-      )}
+      <MessageSquare className="h-4 w-4" aria-hidden />
     </button>
   );
 }

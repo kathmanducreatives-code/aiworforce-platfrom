@@ -25,7 +25,7 @@ Deno.test("each department reads its agent through the same identity map as task
 Deno.test("no department surface hardcodes a status; all use useDepartmentAgentStatus", async () => {
   const surfaces = [
     "src/pages/Signals.tsx", "src/pages/LeadLibrary.tsx", "src/pages/Content.tsx",
-    "src/components/layout/department/AgentStatus.tsx", "src/components/leads/library/AtlasStrip.tsx",
+    "src/components/layout/department/AgentStatus.tsx", "src/components/leads/library/LibraryHeader.tsx",
     "src/components/content/ScribePanel.tsx", "src/components/signals/radar/LisaPanel.tsx",
     "src/components/layout/DepartmentWorkspaceShell.tsx",
   ];

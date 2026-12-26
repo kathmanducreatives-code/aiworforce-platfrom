@@ -57,7 +57,7 @@ export default function WorkbenchHeader({
   const showRequestLine = !!panel && !!truncatedRequest;
 
   return (
-    <div className="relative px-4 pt-3 pb-2.5 border-b border-white/[0.06] bg-gradient-to-b from-white/[0.025] via-white/[0.01] to-transparent backdrop-blur-xl shrink-0">
+    <div className="relative px-4 pt-3 pb-2.5 border-b border-white/[0.06] bg-gradient-to-b from-white/[0.025] via-white/[0.01] to-transparent shrink-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-[10px] uppercase tracking-[0.18em] text-[var(--ag-fg-3)] font-medium">

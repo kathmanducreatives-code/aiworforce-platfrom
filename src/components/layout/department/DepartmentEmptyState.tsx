@@ -34,7 +34,7 @@ export default function DepartmentEmptyState({ icon: Icon, title, description, a
       <span className={cn(EMPTY_MARK, lg ? 'mb-5 h-11 w-11' : 'mb-3 h-10 w-10')}>
         <Icon className={lg ? 'h-5 w-5' : 'h-[18px] w-[18px]'} />
       </span>
-      {kicker && <p className="text-[12px] font-medium text-emerald-300/90">{kicker}</p>}
+      {kicker && <p className="text-[12px] font-medium text-[var(--ag-fg-3)]">{kicker}</p>}
       <p className={cn('font-semibold tracking-[-0.01em] text-foreground', lg ? 'mt-2 text-[22px]' : 'text-[14px]')}>{title}</p>
       {description && (
         <p className={cn('max-w-[46ch] text-[var(--ag-fg-3)]', lg ? 'mt-2 text-[14px] leading-relaxed' : 'mt-1 text-[12.5px]')}>{description}</p>

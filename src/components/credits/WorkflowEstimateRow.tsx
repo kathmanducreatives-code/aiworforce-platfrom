@@ -1,4 +1,4 @@
-import { Sparkles, ShieldCheck } from 'lucide-react';
+import { Coins, ShieldCheck } from 'lucide-react';
 import { formatCredits } from '@/lib/credits/ledger';
 
 interface Props {
@@ -19,7 +19,7 @@ export default function WorkflowEstimateRow({ estimatedCredits, agents, runs, ou
     <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5 space-y-2.5 text-[12.5px] text-neutral-300">
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-emerald-300">
-          <Sparkles className="h-3.5 w-3.5" />
+          <Coins className="h-3.5 w-3.5" />
           <span className="font-medium">Estimated credits</span>
         </span>
         <span className="font-mono tabular-nums text-emerald-300">

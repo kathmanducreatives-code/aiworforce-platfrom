@@ -15,7 +15,7 @@ interface Props {
 
 export function ErrorState({ title, body, nextSteps, onRetry, onContinue, continueLabel = 'Continue manually' }: Props) {
   return (
-    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.04] p-5 backdrop-blur-sm">
+    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.04] p-5">
       <div className="flex items-start gap-3">
         <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300">
           <AlertTriangle className="h-4 w-4" />

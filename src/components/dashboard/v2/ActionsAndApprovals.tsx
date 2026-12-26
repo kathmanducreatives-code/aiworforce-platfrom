@@ -86,6 +86,8 @@ export function ApprovalsCard({ data }: { data: PremiumDashboardData }) {
       </div>
       {data.approvalsLoading ? (
         <div className="space-y-3"><span className="pd-skel" style={{ width: '75%' }} /><span className="pd-skel" style={{ width: '55%' }} /></div>
+      ) : data.approvalsError && items.length === 0 ? (
+        <div className="pd-empty pd-body" role="alert"><b>Approvals did not load</b>There may be decisions waiting. Open Awaiting You to try again.</div>
       ) : items.length === 0 ? (
         <div className="pd-empty pd-body"><b>Nothing waiting on you</b>When a specialist needs approval to continue — a discovery plan, a provider call, a draft — it appears here.</div>
       ) : (

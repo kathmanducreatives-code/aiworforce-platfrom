@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChevronRight, Sparkles, AlertCircle, Target, Search, Link2 } from 'lucide-react';
+import { ChevronRight, AlertCircle, Target, Search, Link2 } from 'lucide-react';
 import type { WorkbenchData } from './useWorkbenchData';
 import type { LeadResultsPanelMeta } from '@/contexts/ChatWorkspaceContext';
 import { normalizeFirecrawl } from './normalize';
@@ -70,7 +70,7 @@ export default function InsightsView({ data, panel }: Props) {
 
   return (
     <div className="space-y-3">
-      <Card icon={Sparkles} eyebrow="What was found">
+      <Card icon={Search} eyebrow="What was found">
         <p className="text-[13px] text-[var(--ag-fg)] leading-relaxed">{found}</p>
       </Card>
 

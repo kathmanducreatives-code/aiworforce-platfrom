@@ -7,7 +7,7 @@ import { SupabaseTest } from "@/components/SupabaseTest";
 import { getMatchBadge } from "@/lib/matchBadges";
 import { supabase } from "@/lib/supabase";
 import {
-    ArrowLeft, Search, Filter, Download, Sparkles,
+    ArrowLeft, Search, Filter, Download, 
     MoreHorizontal, LayoutGrid, List, SlidersHorizontal, Share2, Loader2, Calendar, Mail, Check, Copy,
     ChevronDown
 } from "lucide-react";
@@ -524,7 +524,7 @@ const ICPResultsPage = () => {
                                                 onClick={handleFindEmails}
                                                 className="h-9 rounded-r-none gap-2"
                                             >
-                                                <Sparkles className="w-4 h-4" />
+                                                <Search className="w-4 h-4" />
                                                 Find Emails
                                             </Button>
                                             <Button
@@ -649,7 +649,7 @@ const ICPResultsPage = () => {
                                                 onClick={handleFindEmails}
                                                 className="h-9 rounded-r-none gap-2"
                                             >
-                                                <Sparkles className="w-4 h-4" />
+                                                <Search className="w-4 h-4" />
                                                 Find Emails
                                             </Button>
                                             <Button
@@ -726,7 +726,7 @@ const ICPResultsPage = () => {
                                                             className="h-7 px-2 text-primary hover:text-primary hover:bg-primary/10 -ml-2"
                                                             onClick={() => handleBulkEnrich(Array.from(selectedIds))}
                                                         >
-                                                            <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+                                                            <Search className="w-3.5 h-3.5 mr-1.5" />
                                                             Find Emails for {selectedIds.size}
                                                         </Button>
                                                     ) : (

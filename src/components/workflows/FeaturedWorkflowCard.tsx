@@ -1,4 +1,5 @@
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, } from 'lucide-react';
+import { uniqueAgents } from '@/data/agentProfiles';
 import { cn } from '@/lib/utils';
 import AgentAvatar from './AgentAvatar';
 import WorkflowThumbnail from './WorkflowThumbnail';
@@ -21,7 +22,7 @@ export default function FeaturedWorkflowCard({ workflow, status, reason, onSelec
       onClick={onSelect}
       disabled={disabled}
       className={cn(
-        'group text-left relative flex flex-col rounded-card border bg-gradient-to-br from-white/[0.04] to-white/[0.015] backdrop-blur-xl overflow-hidden transition-all duration-200',
+        'group text-left relative flex flex-col rounded-card border bg-gradient-to-br from-white/[0.04] to-white/[0.015] overflow-hidden transition-all duration-200',
         'border-white/10 ',
         !disabled && 'hover:border-white/20 hover:-translate-y-0.5 ',
         disabled && 'opacity-60 cursor-not-allowed',
@@ -31,7 +32,7 @@ export default function FeaturedWorkflowCard({ workflow, status, reason, onSelec
       <div className="flex flex-col gap-3 p-6 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ag-fg-2)]">
-            <Sparkles className="w-3 h-3" /> Start here
+            Start here
           </span>
         </div>
         <div>
@@ -44,7 +45,7 @@ export default function FeaturedWorkflowCard({ workflow, status, reason, onSelec
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 border-t border-white/[0.06]">
           <div className="flex items-center gap-2">
             <div className="flex items-center -space-x-2">
-              {workflow.agents.map((a) => (
+              {uniqueAgents(workflow.agents).map((a) => (
                 <AgentAvatar key={a} agentId={a} size={26} className="ring-2 ring-[#161719]" />
               ))}
             </div>

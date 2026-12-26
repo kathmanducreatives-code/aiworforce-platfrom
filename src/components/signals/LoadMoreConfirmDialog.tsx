@@ -1,7 +1,7 @@
 // Load-more confirmation dialog. Explicit confirm before any extra credits.
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
+
 
 interface Props {
   open: boolean;
@@ -17,7 +17,7 @@ export default function LoadMoreConfirmDialog({ open, onOpenChange, onConfirm, e
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
-            <Sparkles className="h-4 w-4 text-emerald-300" /> Load 10 more signals?
+            Load 10 more signals?
           </DialogTitle>
           <DialogDescription className="text-neutral-400">
             Lisa will scan additional sources based on your radar settings.
