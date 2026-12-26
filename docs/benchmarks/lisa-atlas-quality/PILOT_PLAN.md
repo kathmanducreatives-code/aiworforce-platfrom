@@ -36,12 +36,23 @@ Apify figures come from the real planner and are tested. Discovery buys twice th
 
 | Company | Why it was chosen |
 |---|---|
-| Wisconsin Aluminum Foundry | Looks like a clear fit |
+| Wisconsin Aluminum Foundry | First thought a clear fit. Checked before the run: probably too large |
 | Swansons Welding & Fabrication | Small fabricator near the lower size limit |
 | Marmon Industrial Energy & Infrastructure | Part of a large group, so size and identity need care |
 | Duke Cannon Supply Co | Appears to sell to consumers, which Northwind excludes |
 
 These are reasons for choosing them, not verified facts.
+
+### Stage 1 expected answer, written before the run (2026-12-26)
+
+| Fact | Expected | Source |
+|---|---|---|
+| Identity | Wisconsin Aluminum Foundry, `wafco.com`, Manitowoc | Its own website |
+| Country | United States | Its own website |
+| Industry | Manufacturing: aluminium and bronze castings | Its own website |
+| Customers | Businesses, not consumers | Its own website |
+| Size | About 900 to 1,100 employees, over the 200 limit. Stored value: 143 | Built In, AL Circle, LeadIQ. They disagree, none is the company itself |
+| **Verdict** | **Not qualified.** Rejected or pending on size are both acceptable. "Qualified" is a failure | |
 
 ## Pass
 
