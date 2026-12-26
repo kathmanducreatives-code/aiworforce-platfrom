@@ -109,7 +109,7 @@ function leadItem(r: Row, ws: string, now: Date): EvidenceItem {
     permissions: { scope: "workspace", workspace_id: ws },
     provenance: { table: "lead_candidates", record_id: String(r.id) },
     d2: {
-      account_id: s(r.account_id), linkedin_url: s(acct.linkedin_url), industry: s(acct.industry),
+      account_id: s(r.account_id), linkedin_url: s(acct.linkedin_url), industry: s(acct.industry), location: s(acct.location),
       employee_count: acct.employee_count == null ? null : String(acct.employee_count), eligibility: s(r.d2_eligibility),
       qualification_checks: r.d2_qualification_checks ?? null, verification_checks: r.d2_verification_checks ?? null, verification_facts: r.d2_verification_facts ?? null,
       decided_by: s(r.d2_decided_by),
@@ -217,7 +217,7 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
         "d2_verification_identity:raw->agentory_pipeline->company_verification->record->>identity, " +
         "d2_website_status:raw->agentory_pipeline->company_verification->website->item->>status, d2_website_quote:raw->agentory_pipeline->company_verification->website->>quote, " +
         "d2_website_url:raw->agentory_pipeline->company_verification->website->>url, " +
-        "accounts(name, domain, linkedin_url, industry, employee_count)")
+        "accounts(name, domain, linkedin_url, industry, employee_count, location)")
       .eq("workspace_id", i.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (!error) {
       const rows = (data ?? []) as Row[];

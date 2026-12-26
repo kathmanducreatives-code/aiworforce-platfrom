@@ -34,6 +34,8 @@ export interface StoredLeadD2 {
   account_id: string | null;
   linkedin_url: string | null;
   industry: string | null;
+  /** The account's stored place ("Austin, Texas"); absent on older hand-built rows. */
+  location?: string | null;
   employee_count: string | null;
   /** `raw.agentory_pipeline.statuses.qualification`: the run's eligibility word (eligible / pending / ineligible). */
   eligibility: string | null;

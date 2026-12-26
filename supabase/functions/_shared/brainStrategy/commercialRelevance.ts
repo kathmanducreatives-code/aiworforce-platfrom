@@ -16,6 +16,7 @@
 // not share one hardcoded notion of value. PURE, deterministic.
 
 import { geoRelation, industryRelation, type Relation, type TriggerType } from "./concepts.ts";
+import { sizeBandOf } from "./decisionLearning.ts";
 import type { StrategicGoal } from "./goalModel.ts";
 import type { BusinessUnderstanding } from "./businessModel.ts";
 
@@ -133,6 +134,7 @@ export function commercialRelevance(
   for (const l of ctx.learned ?? []) {
     const applies = (l.feature === "industry_family" && industryRelation(s.industry, l.key.replace(/_/g, " ")) === "within") ||
       (l.feature === "place" && geoRelation(s.location, l.key) === "within") ||
+      (l.feature === "size_band" && sizeBandOf(s.employee_count) === l.key) ||
       (l.feature === "trigger" && !!s.triggers?.includes(l.key as TriggerType));
     if (!applies) continue;
     learned += l.direction === "prefer" ? 0.5 : -0.5; lw.push(`${l.direction} ${l.label}`); lsrc = `memory ${l.memory_id}`;

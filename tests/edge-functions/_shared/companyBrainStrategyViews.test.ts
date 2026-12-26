@@ -114,7 +114,7 @@ Deno.test("W2 stamps: a separate strategy stamp; null context and contexts witho
   const c = await load();
   const s = agentStrategyStamp(c, "orion.brief", NOW);
   assertEquals(s.strategy_id, c.strategy!.strategy_id);
-  assertEquals(s.strategy_version, "bstrat1");
+  assertEquals(s.strategy_version, "bstrat2");
   assert(s.strategic_context_id?.startsWith("sctx1:"));
   assertEquals(s.goals_parsed, 1);
   assertEquals(agentStrategyStamp(null, "lisa.monitoring").understanding_level, "unavailable");

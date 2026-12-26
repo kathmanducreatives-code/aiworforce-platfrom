@@ -150,6 +150,10 @@ export interface LearningQuestion {
 
 export type Feature = "industry_family" | "place" | "size_band" | "trigger" | "persona";
 const SIZE_BANDS: Array<[string, number, number | null]> = [["1-10", 1, 10], ["11-50", 11, 50], ["51-200", 51, 200], ["201-1000", 201, 1000], ["1001+", 1001, null]];
+/** The size band a headcount falls in ("11-50"), as learning keys it; null when the size is unknown. */
+export function sizeBandOf(n: number | null | undefined): string | null {
+  return typeof n === "number" && n > 0 ? SIZE_BANDS.find(([, lo, hi]) => n >= lo && (hi === null || n <= hi))?.[0] ?? null : null;
+}
 const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60);
 const personaKey = (t: string) => {
   const x = t.toLowerCase();
@@ -168,8 +172,8 @@ export function featuresOf(e: DecisionEvent): Array<{ feature: Feature; key: str
   const places = placesIn(e.features.location);
   // The most specific recognised place only: a Kansas decision is not evidence about North America.
   if (places[0]) out.push({ feature: "place", key: places[0], label: places[0] });
-  const n = e.features.employee_count;
-  if (typeof n === "number" && n > 0) { const b = SIZE_BANDS.find(([, lo, hi]) => n >= lo && (hi === null || n <= hi)); if (b) out.push({ feature: "size_band", key: b[0], label: `${b[0]} employees` }); }
+  const band = sizeBandOf(e.features.employee_count);
+  if (band) out.push({ feature: "size_band", key: band, label: `${band} employees` });
   if (e.features.trigger) out.push({ feature: "trigger", key: e.features.trigger, label: e.features.trigger.replace(/_/g, " ") });
   const p = e.features.persona ? personaKey(e.features.persona) : null;
   if (p) out.push({ feature: "persona", key: p, label: p.replace(/_/g, " ") });

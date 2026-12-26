@@ -13,7 +13,7 @@
 // PURE.
 
 import type { SharedBrainContext } from "./companyBrainContextLoader.ts";
-import { decidedAgainst, provenanceTag, type MemoryItem } from "./brainMemoryModel.ts";
+import { decidedAgainst, matchExclusion, provenanceTag, type MemoryItem } from "./brainMemoryModel.ts";
 import type { ExclusionKind, ExclusionRef } from "./atlasExclusionScreen.ts";
 import { normalizePhrase } from "./exclusionPhrase.ts";
 import { emptyStrategy, type BrainStrategy } from "./brainStrategy/strategy.ts";
@@ -396,6 +396,27 @@ export function lisaRadarPreferences<T extends RadarPreferences>(ctx: SharedBrai
     industries: applied.has("target industries") ? [...ctx.canonical.target_customer.industries] : base.industries,
     geographies: applied.has("target geography") ? [...ctx.canonical.target_customer.geography] : base.geographies,
   };
+}
+
+/**
+ * Does the Company Brain exclude this company? One answer for every reader of a stored company:
+ *   text      free text about it (a lead's reason, a signal): approved exclusion memory only, as before;
+ *   industry  its STORED account industry, and location its stored place: approved memory AND the
+ *             exclusions stated in the profile (industries, company types, domains, keywords).
+ * Acceptance 2026-12-26: ORION matched the text alone, so a hospital whose lead text did not say
+ * "hospital" was recommended although the Brain excludes hospitals. Pure.
+ */
+export function brainExclusionFor(
+  ctx: SharedBrainContext, c: { name: string | null; domain: string | null; text?: string | null; industry?: string | null; location?: string | null },
+): string | null {
+  const byText = c.text ? matchExclusion(ctx.exclusions, { name: c.name, domain: c.domain, industry: c.text }) : null;
+  if (byText) return byText;
+  const refs = exclusionRefsOf(ctx);
+  const of = (...kinds: ExclusionKind[]) => refs.filter((r) => kinds.includes(r.kind)).map((r) => r.value);
+  return matchExclusion({
+    industries: of("industry", "company_type"), companies: of("company", "domain"), keywords: of("keyword"),
+    geographies: ctx.exclusions.geographies, items: [],
+  }, { name: c.name, domain: c.domain, industry: c.industry, location: c.location });
 }
 
 /** The canonical exclusions with their source (profile ICP or approved memory), de-duplicated. */
