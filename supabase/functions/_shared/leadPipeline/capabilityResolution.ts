@@ -18,7 +18,7 @@
 
 import type { MissionCriterion } from "../missionCriteria.ts";
 import { isControlledPhrase } from "../businessModelMatch.ts";
-import { isWorkspaceScreen } from "../candidateEligibility.ts";
+import { isConsumerExclusion, isWorkspaceScreen } from "../candidateEligibility.ts";
 
 /** What a capability can establish about a company (strategy.ts `Provable`, plus verification routes). */
 export type ProofDimension =
@@ -66,7 +66,9 @@ export function proofNeeded(c: Pick<MissionCriterion, "dimension" | "value"> & {
       if (field === "excluded_geographies") return ["headquarters"];
       if (field === "excluded_company_types") {
         const types = (Array.isArray(v?.value) ? v!.value : [v?.value]).map((x) => String(x ?? "").trim()).filter(Boolean);
-        return types.length && types.every((t) => isControlledPhrase(t)) ? ["business_model"] : ["industry"];
+        // "Consumer Retail" is outside the vocabulary, yet eligibility decides it by WHO the company sells
+        // to. Filed as an industry, its website was never read for it and no company could qualify.
+        return types.length && types.every((t) => isControlledPhrase(t) || isConsumerExclusion(t)) ? ["business_model"] : ["industry"];
       }
       return [];
     }
@@ -98,7 +100,9 @@ export function resolveRequirementRoutes(
     const by = needs.flatMap((d) => [...(proves.get(d) ?? [])]);
     const checkable = needs.length > 0 && needs.every((d) => (proves.get(d)?.length ?? 0) > 0);
     const label = String(c.label ?? c.dimension);
-    if (required && isWorkspaceScreen(c)) {
+    // A CONSUMER exclusion is not passed by industry evidence, so it takes the ordinary route below:
+    // checked by the website reading, or a question when this plan has none.
+    if (required && isWorkspaceScreen(c) && !needs.includes("business_model")) {
       return { criterionId: c.id, label, necessity: "required", dimension: String(c.dimension), needs, route: "screened", checkedBy: [],
         explanation: "your Company Brain's exclusion: a company whose industry names it is rejected; ATLAS cannot prove a company is outside an industry, so this screens and never blocks" };
     }

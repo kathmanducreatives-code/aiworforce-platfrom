@@ -8,6 +8,7 @@
 // Edge functions import this with a relative path:
 //   import { runTool } from "../_shared/toolRegistry.ts";
 
+import { toolApprovalPayload } from "./approvalResume.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hashInput } from "./hiringActorInputs.ts";
 import { paidCallInputHash } from "./paidCallInputHash.ts";
@@ -1923,6 +1924,7 @@ export async function runTool(
       title: `${ctx.agent_name ?? ctx.agent_slug} requests ${tool.name}`,
       description: `Approval required to execute ${tool.name} via ${tool.provider}.`,
       status: "pending",
+      payload: toolApprovalPayload({ tool: tool.name, provider: tool.provider, toolCallId: row?.id ?? null }),
     });
     if (row?.id) {
       await ctx.admin.from("tool_calls").update({ status: "queued" }).eq("id", row.id);

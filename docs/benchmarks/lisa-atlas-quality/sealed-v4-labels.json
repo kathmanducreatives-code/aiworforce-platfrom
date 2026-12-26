@@ -1,0 +1,1482 @@
+{
+ "note": "Labels written from the articles before any engine read them. SEALED: no engine has been run on this set. Titles, snippets and page text are other publishers' text and stay in the untracked .holdout/ folder.",
+ "frozen_at": "2026-12-26",
+ "as_of": "2026-12-26",
+ "window_days": 90,
+ "sha256": "0d3825038a8317f32e805d99900d9c60169d90df008258a2298f4fa38aa74596",
+ "rows": [
+  {
+   "category": "expansion",
+   "url": "https://www.areadevelopment.com/newsItems/10-24-2026/us-conec-hickory-north-carolina.shtml",
+   "published": "2026-10-24 12:00",
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "US Conec"
+   ],
+   "site": "usconec.com",
+   "event_date": "2026-10-24",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "url": "https://www.areadevelopment.com/newsitems/8-22-2026/solero-technologies-water-valley-mississippi.shtml",
+   "published": "2026-08-22 12:00",
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "Solero Technologies"
+   ],
+   "site": "solerotechnologies.com",
+   "event_date": "2026-08-22",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "url": "https://www.areadevelopment.com/newsitems/10-7-2026/re-build-rock-hill-south-carolina.shtml",
+   "published": "2026-10-07 12:00",
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "Re:Build Manufacturing",
+    "Re:Build"
+   ],
+   "site": "rebuildmanufacturing.com",
+   "event_date": "2026-10-07",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "url": "https://www.areadevelopment.com/newsItems/9-25-2026/the-okonite-company-orangeburg-south-carolina.shtml",
+   "published": "2026-09-25 12:00",
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "The Okonite Company",
+    "Okonite"
+   ],
+   "site": "okonite.com",
+   "event_date": "2026-09-25",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "url": "https://distributionstrategy.com/2026/09/why-distributors-are-building-branches-again-density-data-centers-and-local-control/",
+   "published": "2026-09-28T16:10:30+00:00",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "trend article, no single company",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.vehicleservicepros.com/aftermarket-business-world/news/news/55399352/grote-industries-appoints-patrick-smith-as-vice-president-of-north-american-operations",
+   "published": "Aug 20th 2026",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Grote Industries",
+    "Grote"
+   ],
+   "site": "grote.com",
+   "event_date": "2026-08-20",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": "grote-vp",
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.tdworld.com/utility-business/news/55425724/champion-fiberglass-inc-champion-fiberglass-announces-two-executive-promotions",
+   "published": "Dec 16th 2026",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Champion Fiberglass"
+   ],
+   "site": "championfiberglass.com",
+   "event_date": "2026-12-15",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://fabricatingandmetalworking.com/two-new-vice-presidents-appointed-at-royal-products/",
+   "published": "2009-02-17T00:00:00+00:00",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Royal Products"
+   ],
+   "site": "royalprod.com",
+   "event_date": "2009-02-17",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "2009 story",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://newageindustrial.com/news/new-age-industrial-announces-executive-leadership-promotions-to-drive-continued-growth",
+   "published": "2026-08-19T11:00:00.000Z",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "New Age Industrial"
+   ],
+   "site": "newageindustrial.com",
+   "event_date": "2026-08-19",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.constructionowners.com/news/bassett-mechanical-promotes-three-executives-to-support-growth-and-operations",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Bassett Mechanical"
+   ],
+   "site": "bassettmechanical.com",
+   "event_date": "2026-10-12",
+   "industry": "Contracting",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.contractormag.com/around-the-web/article/55266721/tweet-garot-promotes-hope-voigt-to-president-and-chief-operating-officer",
+   "published": "Feb 7th 2025",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Tweet Garot"
+   ],
+   "site": "tweetgarot.com",
+   "event_date": "2025-02-07",
+   "industry": "Contracting",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://pulse2.com/bartec-begins-next-leadership-chapter-with-tanja-vainio-as-ceo/",
+   "published": "2026-12-02T20:48:04+00:00",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "BARTEC"
+   ],
+   "site": "bartec.com",
+   "event_date": "2026-12-01",
+   "industry": "Manufacturing",
+   "us": 0,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://www.cbs58.com/news/area-manufacturing-company-looks-to-fill-100-positions-at-job-fair",
+   "published": null,
+   "triggers": [
+    "hiring"
+   ],
+   "names": [
+    "Generac",
+    "Generac Power Systems"
+   ],
+   "site": "generac.com",
+   "event_date": "2014-09-24",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "2014 story whose text gives no year",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://startupsmagazine.co.uk/isembard-raises-50m-series-a-to-open-25-ai-powered-factories",
+   "published": "2026-03-09T11:02:27+00:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Isembard"
+   ],
+   "site": "isembard.com",
+   "event_date": "2026-03-09",
+   "industry": "Manufacturing",
+   "us": 0,
+   "size": "unknown",
+   "story": "isembard-a",
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://www.robotics247.com/article/foundry-robotics-raises-100m-series-a-to-build-autonomous-factory-for-assembly",
+   "published": "2026-11-01T08:31:00-05:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Foundry Robotics",
+    "Foundry"
+   ],
+   "site": "foundryrobotics.ai",
+   "event_date": "2026-11-01",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": "foundry-a",
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://evertiq.com/news/2026-11-02-foundry-raises-100m-to-build-autonomous-factory-for-assembly",
+   "published": "2026-11-02T10:00:00+01:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Foundry Robotics",
+    "Foundry"
+   ],
+   "site": "foundryrobotics.ai",
+   "event_date": "2026-11-01",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": "foundry-a",
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://www.dcvelocity.com/logistics/manufacturing/foundry-robotics-raises-100-million-for-its-autonomous-factory",
+   "published": "2026-11-02T18:07:11+00:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Foundry Robotics",
+    "Foundry"
+   ],
+   "site": "foundryrobotics.ai",
+   "event_date": "2026-11-02",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": "foundry-a",
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://dealroom.co/news/149702-harmoni-raises-10m-to-retrofit-americas-old-factories-with-ai/",
+   "published": "2026-09-09T12:33:59.000Z",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Harmoni"
+   ],
+   "site": "harmoni.io",
+   "event_date": "2026-09-09",
+   "industry": "Software",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "sells to factories; is not a manufacturer in the target list",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://distributionstrategy.com/2026/06/apollo-investment-in-apex-signals-continued-consolidation-pressure-for-distributors-serving-residential-trades/",
+   "published": "2026-06-08T14:28:17+00:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Apex Service Partners",
+    "Apex"
+   ],
+   "site": "apexservicepartners.com",
+   "event_date": "2026-06-08",
+   "industry": "Field Services",
+   "us": 1,
+   "size": "over",
+   "story": "apex-apollo",
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://www.constructionowners.com/news/flint-group-sells-majority-stake-to-permira-funds-as-home-services-platform-targets-expansion",
+   "published": null,
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Flint Group"
+   ],
+   "site": null,
+   "event_date": "2026-11-05",
+   "industry": "Field Services",
+   "us": 1,
+   "size": "over",
+   "story": "flint-permira",
+   "note": "flintgrp.com is a DIFFERENT company (packaging)",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://distributionstrategy.com/2026/07/borgman-capital-acquires-cmw-equipment-expands-investment-in-construction-equipment-distribution/",
+   "published": "2026-07-23T17:47:43+00:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "CMW Equipment"
+   ],
+   "site": null,
+   "event_date": "2026-07-15",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://www.digitalcommerce360.com/2025/07/17/kkr-investment-ecommerce-distributor-supplyhouse/",
+   "published": "2025-07-17T16:43:53+00:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "SupplyHouse"
+   ],
+   "site": null,
+   "event_date": "2025-07-17",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://dallasinnovates.com/dallas-based-trinity-hunt-partners-trinity-hunt-partners-launches-hvac-distribution-platform-with-majority-stake-in-blackhawk-supply/",
+   "published": "2025-08-23T13:34:27+00:00",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Blackhawk Supply"
+   ],
+   "site": null,
+   "event_date": "2025-07-31",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.utusan.com.my/pr-newswire-en/2026/07/industrial-flow-solutions-assumes-full-manufacturing-operations-of-its-proprietary-overwatch-direct-in-line-pump-products/",
+   "published": "2026-07-20T02:28:00+00:00",
+   "triggers": [],
+   "names": [
+    "Industrial Flow Solutions"
+   ],
+   "site": "flowsolutions.com",
+   "event_date": "2026-07-20",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "takes over making an existing product: not a launch",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.mmsonline.com/articles/methods-machine-tools-debuts-four-new-innovations",
+   "published": "Mon, 14 Sep 2026 06:41:00 GMT",
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "Methods Machine Tools"
+   ],
+   "site": "methodsmachine.com",
+   "event_date": "2026-09-14",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "page also describes unrelated companies",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.controldesign.com/industry-news/news/55332313/methods-machine-tools-nakamura-tome-nt-flex-cnc-multitasking-platform",
+   "published": "Nov 26th 2025",
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "Methods Machine Tools"
+   ],
+   "site": "methodsmachine.com",
+   "event_date": "2025-11-26",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.smacna.org/news/executive-news-brief/article/2026/01/23/next-generation-vulcan-fiber-laser-elite-unveiled",
+   "published": null,
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "Lockformer",
+    "Mestek Machinery"
+   ],
+   "site": "mestekmachinery.com",
+   "event_date": "2026-01-23",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "company named only in the page",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.airframer.com/news/release/sw-north-america-announces-new-ba-space5-large-format-machining-centre-at-imts",
+   "published": null,
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "SW North America"
+   ],
+   "site": null,
+   "event_date": "2026-09-14",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://bobcat.com/na/en/company/news-media/press-releases/doosan-bobcat-ai-jobsite-innovations-ces-2026",
+   "published": "2026-08-13T14:37:49.142948217Z",
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "Doosan Bobcat",
+    "Bobcat"
+   ],
+   "site": "bobcat.com",
+   "event_date": "2025-12-11",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "page metadata says August 2026; the release is dated 11 December 2025",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://distributionstrategy.com/2026/10/distributors-expand-warehouse-robotics-to-speed-orders-and-add-capacity/",
+   "published": "2026-10-09T16:57:47+00:00",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": "robot-survey",
+   "note": "survey round-up",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://distributionstrategy.com/?p=17694",
+   "published": "2026-10-09T16:57:47+00:00",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": "robot-survey",
+   "note": "same article at a second address",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://www.mmh.com/article/bluestar_rolling_out_warehouse_robotics_solution_from_exotec/Robotics",
+   "published": null,
+   "triggers": [
+    "technology"
+   ],
+   "names": [
+    "BlueStar"
+   ],
+   "site": "bluestarinc.com",
+   "event_date": "2024-12-03",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://www.mmh.com/article/komar_distribution_services_to_launch_automated_fulfillment_center_tapping_exotecs_technology",
+   "published": null,
+   "triggers": [
+    "technology",
+    "expansion"
+   ],
+   "names": [
+    "Komar Distribution Services",
+    "Komar"
+   ],
+   "site": "komardistribution.com",
+   "event_date": "2026-03-13",
+   "industry": "Logistics",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://www.mmh.com/article/geodis_expands_agreement_with_locus_robotics_to_deploy_1000_locusbots_at_wa",
+   "published": null,
+   "triggers": [
+    "technology"
+   ],
+   "names": [
+    "GEODIS"
+   ],
+   "site": "geodis.com",
+   "event_date": "2022-08-25",
+   "industry": "Logistics",
+   "us": 0,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://erp.today/industry/industrial-manufacturing/",
+   "published": "2026-12-18T22:41:47+00:00",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "archive listing page",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://www.panorama-consulting.com/?p=271090",
+   "published": "2026-01-21T14:34:58-07:00",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "buyer guide",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://distributionstrategy.com/2026/05/medline-expands-warehouse-automation-at-colorado-distribution-center/",
+   "published": "2026-05-26T13:36:13+00:00",
+   "triggers": [
+    "technology"
+   ],
+   "names": [
+    "Medline"
+   ],
+   "site": "medline.com",
+   "event_date": "2026-05-26",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://distributionstrategy.com/2026/11/worldpac-to-open-413000-square-foot-automated-distribution-center-in-georgia/",
+   "published": "2026-11-09T10:27:37+00:00",
+   "triggers": [
+    "technology",
+    "expansion"
+   ],
+   "names": [
+    "Worldpac"
+   ],
+   "site": "worldpac.com",
+   "event_date": "2026-11-09",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://distributionstrategy.com/2026/05/van-meter-expands-minnesota-distribution-center-with-robotics-automation/",
+   "published": "2026-05-22T10:57:15+00:00",
+   "triggers": [
+    "technology",
+    "expansion"
+   ],
+   "names": [
+    "Van Meter"
+   ],
+   "site": "vanmeterinc.com",
+   "event_date": "2026-05-22",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://distributionstrategy.com/2026/06/continentals-76-million-warehouse-investment-signals-continued-push-toward-automated-distribution/",
+   "published": "2026-06-19T16:50:29+00:00",
+   "triggers": [
+    "technology",
+    "expansion"
+   ],
+   "names": [
+    "Continental"
+   ],
+   "site": "continental.com",
+   "event_date": "2026-06-19",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://erp.today/clorox-completes-sap-erp-overhaul-as-purell-acquisition-tests-integration-capacity/",
+   "published": "2026-02-13T15:38:29+00:00",
+   "triggers": [
+    "technology"
+   ],
+   "names": [
+    "Clorox",
+    "The Clorox Company"
+   ],
+   "site": "thecloroxcompany.com",
+   "event_date": "2026-02-13",
+   "industry": "Consumer",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "consumer goods: excluded",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://erp.today/epicor-insights-2026-cloud-migration-trust-kinetic/",
+   "published": "2026-05-15T16:59:43+00:00",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "vendor strategy article",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://www.dcvelocity.com/material-handling/storage/as-rs-shuttles/element-logic-and-lululemon-open-1-million-square-foot-ontario-warehouse",
+   "published": "2026-07-09T17:19:36+00:00",
+   "triggers": [
+    "technology",
+    "expansion"
+   ],
+   "names": [
+    "Lululemon"
+   ],
+   "site": null,
+   "event_date": "2026-07-09",
+   "industry": "Consumer",
+   "us": 0,
+   "size": "over",
+   "story": null,
+   "note": "consumer retail in Canada: excluded",
+   "page": true
+  },
+  {
+   "category": "technology",
+   "url": "https://www.contractormag.com/management/best-practices/article/55382583/what-contractors-get-wrong-when-choosing-field-service-software",
+   "published": "Jun 7th 2026",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "advice column",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://www.yahoo.com/news/articles/ula-hold-hiring-event-tuesday-001100773.html",
+   "published": "2026-12-11T00:11:00Z",
+   "triggers": [
+    "hiring"
+   ],
+   "names": [
+    "United Launch Alliance",
+    "ULA"
+   ],
+   "site": "ulalaunch.com",
+   "event_date": "2026-12-10",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://www.yahoo.com/news/articles/manufacturing-plant-2027-announces-hiring-213710769.html",
+   "published": "2026-12-03T21:37:10Z",
+   "triggers": [
+    "hiring",
+    "expansion"
+   ],
+   "names": [
+    "Clark Pacific"
+   ],
+   "site": "clarkpacific.com",
+   "event_date": "2026-12-03",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://www.yahoo.com/news/articles/hundreds-jobs-available-project-freebird-210000130.html",
+   "published": "2026-11-28T21:00:00Z",
+   "triggers": [],
+   "names": [],
+   "site": null,
+   "event_date": null,
+   "industry": null,
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "a project, no hiring company named",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://www.yahoo.com/news/videos/timet-host-person-jackson-county-223109341.html",
+   "published": "2026-12-02T22:31:09Z",
+   "triggers": [
+    "hiring"
+   ],
+   "names": [
+    "TIMET",
+    "Titanium Metals Corporation"
+   ],
+   "site": "timet.com",
+   "event_date": "2026-12-02",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://finance.yahoo.com/small-business/articles/vensurehr-host-hiring-event-duluth-173200575.html",
+   "published": "2026-11-23T17:32:00+00:00",
+   "triggers": [
+    "hiring"
+   ],
+   "names": [
+    "VensureHR",
+    "Vensure Employer Solutions"
+   ],
+   "site": "vensure.com",
+   "event_date": "2026-11-23",
+   "industry": "HR services",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://www.yahoo.com/news/articles/hynes-industries-holding-two-day-122809868.html",
+   "published": "2026-11-09T12:28:09Z",
+   "triggers": [
+    "hiring"
+   ],
+   "names": [
+    "Hynes Industries"
+   ],
+   "site": null,
+   "event_date": "2026-11-09",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "url": "https://finance.yahoo.com/small-business/articles/challenger-gray-christmas-hosts-41st-162600673.html",
+   "published": "2026-12-23T16:26:00+00:00",
+   "triggers": [],
+   "names": [
+    "Challenger, Gray & Christmas"
+   ],
+   "site": null,
+   "event_date": "2026-12-23",
+   "industry": "HR services",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "help for job seekers: the company is not hiring",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.prnewswire.com/news-releases/aimpoint-introduces-next-generation-3x-magnifiers-with-enhanced-performance-302972688.html",
+   "published": "2026-12-22T14:05:00Z",
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "Aimpoint"
+   ],
+   "site": null,
+   "event_date": "2026-12-22",
+   "industry": "Manufacturing",
+   "us": 0,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.prnewswire.com/news-releases/the-korea-industry-daily-woojin-plaimm-presents-two-component-and-foam-injection-molding-systems-at-ipf-japan-2026-302970608.html",
+   "published": "2026-12-18T13:00:00Z",
+   "triggers": [],
+   "names": [
+    "Woojin Plaimm"
+   ],
+   "site": null,
+   "event_date": "2026-12-18",
+   "industry": "Manufacturing",
+   "us": 0,
+   "size": "unknown",
+   "story": null,
+   "note": "trade-show exhibit",
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "url": "https://distributionstrategy.com/2026/11/uline-opens-1-25-million-square-foot-connecticut-distribution-center/",
+   "published": "2026-11-23T16:32:32+00:00",
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "Uline"
+   ],
+   "site": "uline.com",
+   "event_date": "2026-11-23",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "url": "https://prnewswire.com/news-releases/local-business-owners-open-new-navis-pack--ship-in-commerce-city-colorado-302973158.html",
+   "published": "2026-12-22T13:32:00Z",
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "Annex Brands",
+    "Navis Pack & Ship"
+   ],
+   "site": "annexbrands.com",
+   "event_date": "2026-12-22",
+   "industry": "Franchise services",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://www.prnewswire.com/news-releases/rapidflare-raises-5-7-million-to-build-the-product-intelligence-network-for-the-electronics-industry-302969045.html",
+   "published": "2026-12-16T14:07:00Z",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Rapidflare"
+   ],
+   "site": "rapidflare.ai",
+   "event_date": "2026-12-16",
+   "industry": "Software",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://prnewswire.com/news-releases/apellix-receives-federal-funding-through-nearly-90-million-us-military-manufacturing-modernization-initiative-302972433.html",
+   "published": "2026-12-21T11:32:00Z",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Apellix"
+   ],
+   "site": "apellix.com",
+   "event_date": "2026-12-21",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "public grant, not investment",
+   "page": true
+  },
+  {
+   "category": "funding",
+   "url": "https://www.prnewswire.com/news-releases/centercheck-raises-2-million-after-signing-150-customers-without-outside-funding-302967958.html",
+   "published": "2026-12-23T05:49:00Z",
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "CenterCheck"
+   ],
+   "site": "centercheck.com",
+   "event_date": "2026-12-15",
+   "industry": "Software",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "corrected release: the title does not state the event",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://prnewswire.com/news-releases/system-pavers-announces-cassi-hallam-and-brent-schaefer-as-presidents-302973273.html",
+   "published": "2026-12-22T15:00:00Z",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "System Pavers"
+   ],
+   "site": "systempavers.com",
+   "event_date": "2026-12-22",
+   "industry": "Contracting",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "residential customers",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.prnewswire.com/news-releases/ryerson-names-andrew-greiff-as-chief-operating-officer-rick-marabito-to-continue-as-president-with-expanded-role-302973971.html",
+   "published": "2026-12-22T21:11:00Z",
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Ryerson"
+   ],
+   "site": "ryerson.com",
+   "event_date": "2026-12-22",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.aftermarketnews.com/grote-appoints-patrick-smith-as-vice-president-of-north-american-operations",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Grote Industries",
+    "Grote"
+   ],
+   "site": "grote.com",
+   "event_date": "2026-08-20",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": "grote-vp",
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://rv-pro.com/grote-industries-appoints-vp-of-north-american-operations/",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Grote Industries",
+    "Grote"
+   ],
+   "site": "grote.com",
+   "event_date": "2026-08-20",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "over",
+   "story": "grote-vp",
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "funding",
+   "url": "https://www.adsgroup.org.uk/knowledge/industry-member-news/isembard-raises-50m-to-open-25-ai-powered-factories/",
+   "published": null,
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Isembard"
+   ],
+   "site": "isembard.com",
+   "event_date": "2026-03-09",
+   "industry": "Manufacturing",
+   "us": 0,
+   "size": "unknown",
+   "story": "isembard-a",
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "funding",
+   "url": "https://www.citybiz.co/article/852373/apex-service-partners-secures-strategic-minority-investment-from-apollo-funds",
+   "published": null,
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Apex Service Partners",
+    "Apex"
+   ],
+   "site": "apexservicepartners.com",
+   "event_date": "2026-06-08",
+   "industry": "Field Services",
+   "us": 1,
+   "size": "over",
+   "story": "apex-apollo",
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "funding",
+   "url": "https://finimize.com/content/permira-is-buying-into-the-booming-us-home-services-roll-up",
+   "published": null,
+   "triggers": [
+    "funding"
+   ],
+   "names": [
+    "Flint Group"
+   ],
+   "site": null,
+   "event_date": "2026-11-05",
+   "industry": "Field Services",
+   "us": 1,
+   "size": "over",
+   "story": "flint-permira",
+   "note": "the headline names the investor, not the company",
+   "page": false
+  },
+  {
+   "category": "technology",
+   "url": "https://www.inddist.com/technology-software/news/22976185/first-supply-adds-automation-capabilities-at-new-distribution-hub",
+   "published": null,
+   "triggers": [
+    "technology",
+    "expansion"
+   ],
+   "names": [
+    "First Supply"
+   ],
+   "site": "firstsupply.com",
+   "event_date": null,
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "url": "https://www.inddist.com/company-expansion-consolidation/news/22979143/north-texas-winsupply-subsidiary-opens-new-facility",
+   "published": null,
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "North Texas Winwater"
+   ],
+   "site": null,
+   "event_date": "2026-11-15",
+   "industry": "Distribution",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "the headline names only the parent",
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "url": "https://www.inddist.com/company-expansion-consolidation/news/22979424/sonepars-world-electric-adds-florida-branches",
+   "published": null,
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "World Electric"
+   ],
+   "site": null,
+   "event_date": null,
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "subsidiary acts, not the parent",
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.inddist.com/staffing-changes/news/22979250/sonepar-names-new-crawford-electric-president",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Crawford Electric"
+   ],
+   "site": null,
+   "event_date": null,
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "subsidiary acts, not the parent",
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.inddist.com/staffing-changes/news/22961244/general-fasteners-company-names-new-president",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "General Fasteners Company",
+    "General Fasteners"
+   ],
+   "site": "genfast.com",
+   "event_date": null,
+   "industry": "Distribution",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.inddist.com/staffing-changes/news/22975891/sellars-names-new-president-coo",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Sellars"
+   ],
+   "site": "sellars.com",
+   "event_date": null,
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.inddist.com/staffing-changes/news/22964591/singer-industrial-promotes-haberbosch-to-ceo",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Singer Industrial"
+   ],
+   "site": "singerindustrial.com",
+   "event_date": null,
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.inddist.com/home/press-release/13762411/ponaflex-introduces-2-new-industrial-hoses",
+   "published": null,
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "Ponaflex"
+   ],
+   "site": null,
+   "event_date": null,
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "url": "https://www.mdm.com/news/top-distributor-sectors/construction/white-cap-opens-2nd-enterprise-distribution-center-in-pa/",
+   "published": null,
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "White Cap"
+   ],
+   "site": null,
+   "event_date": null,
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.achrnews.com/articles/166886-leadership-transition-at-hvacr-distributor-sid-harveys",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Sid Harvey's",
+    "Sid Harvey"
+   ],
+   "site": null,
+   "event_date": null,
+   "industry": "Distribution",
+   "us": 1,
+   "size": "over",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "url": "https://www.woodworkingnetwork.com/news/woodworking-industry-news/laguna-tools-names-justin-cormier-vice-president-operations",
+   "published": null,
+   "triggers": [
+    "leadership_change"
+   ],
+   "names": [
+    "Laguna Tools"
+   ],
+   "site": "lagunatools.com",
+   "event_date": null,
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "url": "https://news.mecknc.gov/jga-space-defense-expand-huntersville-creating-approximately-40-new-jobs",
+   "published": null,
+   "triggers": [
+    "expansion"
+   ],
+   "names": [
+    "JGA Space & Defense"
+   ],
+   "site": null,
+   "event_date": null,
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": false
+  },
+  {
+   "category": "product_launch",
+   "url": "https://www.ien.com/new-products/product/22980163/altech-corp-tower-lights-combine-versatile-signaling-high-visibility",
+   "published": null,
+   "triggers": [
+    "product_launch"
+   ],
+   "names": [
+    "Altech Corp.",
+    "Altech"
+   ],
+   "site": "altechcorp.com",
+   "event_date": "2026-12-15",
+   "industry": "Manufacturing",
+   "us": 1,
+   "size": "unknown",
+   "story": null,
+   "note": "",
+   "page": false
+  }
+ ]
+}

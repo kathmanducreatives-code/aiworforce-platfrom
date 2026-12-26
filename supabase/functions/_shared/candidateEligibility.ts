@@ -739,7 +739,7 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
     || (!!x.source?.actor && GROUNDED_AUDIENCE_SOURCES.has(x.source.actor) && ((x as { assessment?: { validated_claims?: number } }).assessment?.validated_claims ?? 0) > 0));
   // A CONSUMER exclusion has its own evidence rule (who buys, below): "sells to consumers" is the
   // audience decision itself, not a mention to review. Mentions and labels screen the others.
-  const consumerExclusion = values.some((v) => CONSUMER_EXCLUSION.test(v));
+  const consumerExclusion = values.some(isConsumerExclusion);
   const quoted = consumerExclusion ? undefined : items.find((x) => ownQuote(x) && values.some((v) => quoteMentions(String(x.source?.excerpt ?? ""), v)));
   const quotedValue = quoted ? values.find((v) => quoteMentions(String(quoted.source.excerpt ?? ""), v))! : null;
   if (labelHit && quoted) return { ...base, result: "fail", evidence_ids: [quoted.evidence_id, labelHit.item.evidence_id], provenance: provenanceOf(quoted),
@@ -820,6 +820,8 @@ function screenWorkspaceExclusion(values: readonly string[], graph: CompanyEvide
 
 /** Exclusions decided by WHO the company sells to, not by its sector. */
 const CONSUMER_EXCLUSION = /\b(?:consumer|consumers|retail|retailers?|b2c|d2c|dtc|direct[- ]to[- ]consumer|e-?commerce)\b/i;
+/** The planner asks this too, so it buys the website reading such an exclusion is decided by. */
+export const isConsumerExclusion = (value: unknown): boolean => CONSUMER_EXCLUSION.test(String(value ?? ""));
 /** Sector labels that name no customer and no product: never enough to pass a screen. */
 const GENERIC_SECTOR = /^(?:manufacturing|manufacturer|industrial|industrials|industry|distribution|distributor|wholesale|wholesaler|wholesale trade|services|business services|other|general|commercial|products|goods|trade|trading)$/i;
 

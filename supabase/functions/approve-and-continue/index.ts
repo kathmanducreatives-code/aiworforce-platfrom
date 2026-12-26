@@ -5,6 +5,11 @@ import {
   decideApprovalAccess, parseApprovalRequest, settledAnswer, statusFor,
   type ApprovalRecord,
 } from "../_shared/approvalAuthorization.ts";
+import { isSuperseded, planResume, taskStep } from "../_shared/approvalResume.ts";
+import { describeFailure, invokeInBackground, type EdgeRuntimeLike } from "../_shared/backgroundInvoke.ts";
+import {
+  authorizeModelSpend, MODEL_SPEND_REFUSED, resolveCeiling, resolveSpendEnforcement, type SpendDb, spendRefusalMessage,
+} from "../_shared/modelSpendCeiling.ts";
 
 // USER ENDPOINT. The caller is a signed-in user; the workspace is derived from
 // the approval row, never from the request. See _shared/approvalAuthorization.ts
@@ -18,6 +23,8 @@ const cors = {
 export interface ApproveDeps {
   env: (k: string) => string | undefined;
   fetch: typeof fetch;
+  /** Injected in tests to await the background hand-off. */
+  runtime?: EdgeRuntimeLike;
 }
 
 const defaultDeps: ApproveDeps = {
@@ -62,7 +69,7 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
     // 2. LOAD THE APPROVAL server-side; 3. its workspace is the only one that counts.
     const { data: approvalRow } = await admin
       .from("approvals")
-      .select("id,workspace_id,task_plan_id,agent_id,status,payload")
+      .select("id,workspace_id,plan_id,task_plan_id,task_id,agent_id,status,payload")
       .eq("id", approvalId)
       .maybeSingle();
     const approval = (approvalRow ?? null) as ApprovalRecord | null;
@@ -82,71 +89,153 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
     if (!access.ok) return json({ error: access.error }, access.status);
     const workspaceId = access.workspaceId;
 
-    if (approval!.status !== "pending") {
-      const a = settledAnswer(approval!.status, action);
+    // 6. WHAT THIS DECISION WOULD ACT ON. Read before anything is written, and a
+    // failed read refuses: the approval stays pending and can be tried again.
+    const planId = approval!.plan_id ?? approval!.task_plan_id;
+    const taskId = approval!.task_id;
+    type PlanRow = { status: string | null; steps: unknown };
+    let plan: PlanRow | null = null;
+    let tasks: Array<{ id: string }> = [];
+    if (planId) {
+      const [p, t] = await Promise.all([
+        admin.from("task_plans").select("status,steps").eq("id", planId).eq("workspace_id", workspaceId).maybeSingle(),
+        admin.from("tasks").select("id,payload").eq("plan_id", planId).eq("workspace_id", workspaceId),
+      ]);
+      if (p.error || t.error) return json({ error: "temporarily_unavailable" }, 503);
+      plan = p.data as PlanRow | null;
+      tasks = (t.data ?? []) as typeof tasks;
+    }
+    const payloadStep = (approval!.payload ?? {}).step_index;
+    const paused = typeof payloadStep === "number" ? payloadStep : taskStep(tasks.find((t) => t.id === taskId));
+    const superseded = isSuperseded(paused, tasks);
+    const waiting = plan?.status === "awaiting_approval" && !superseded;
+
+    const status = approval!.status;
+    // Approved, but the plan was never claimed (a crash between the two writes):
+    // approving again finishes the job. Every other settled row is answered as is.
+    const unfinished = action === "approve" && status === "approved" && planId !== null && waiting;
+    if (status !== "pending" && !unfinished) {
+      const a = settledAnswer(status, action);
       return json(a.body, a.status);
     }
 
-    // 6. SETTLE — only a row that is STILL pending passes, so two racing
-    // requests cannot both continue the plan.
-    const newStatus = statusFor(action);
-    const { data: won } = await admin
-      .from("approvals")
-      .update({ status: newStatus, resolved_at: new Date().toISOString() })
-      .eq("id", approvalId)
-      .eq("workspace_id", workspaceId)
-      .eq("status", "pending")
-      .select("id");
-    if (!Array.isArray(won) || won.length === 0) {
+    const settle = async (): Promise<Response | null> => {
+      if (unfinished) return null;
+      // Only a row that is STILL pending passes, so racing requests settle once.
+      const { data: won } = await admin
+        .from("approvals")
+        .update({ status: statusFor(action), resolved_at: new Date().toISOString() })
+        .eq("id", approvalId).eq("workspace_id", workspaceId).eq("status", "pending")
+        .select("id");
+      if (Array.isArray(won) && won.length > 0) return null;
       const { data: now } = await admin.from("approvals").select("status").eq("id", approvalId).maybeSingle();
       const a = settledAnswer((now as { status?: string } | null)?.status ?? null, action);
       return json(a.body, a.status);
-    }
-
-    await admin.from("activity_feed").insert({
-      workspace_id: workspaceId,
-      task_plan_id: approval!.task_plan_id,
-      agent_id: approval!.agent_id,
-      event_type: action === "approve" ? "approved" : "rejected",
-      title: action === "approve" ? "Approved — continuing" : "Rejected — plan stopped",
-      body: action === "approve" ? "User approved. Continuing to next step." : "User rejected the output.",
-      metadata: { approval_id: approvalId, decided_by: userId },
-    });
+    };
+    // A plan moves only from the state this decision was made against, so a
+    // cancelled or finished plan is never revived and only one caller claims it.
+    const movePlan = async (from: string, patch: Record<string, unknown>): Promise<boolean> => {
+      const { data } = await admin.from("task_plans").update({ ...patch, updated_at: new Date().toISOString() })
+        .eq("id", planId).eq("workspace_id", workspaceId).eq("status", from).select("id");
+      return Array.isArray(data) && data.length > 0;
+    };
+    const moveTask = async (from: string, to: string) => {
+      if (!taskId) return;
+      await admin.from("tasks").update({ status: to })
+        .eq("id", taskId).eq("workspace_id", workspaceId).eq("status", from);
+    };
+    const note = (event_type: string, title: string, body: string, metadata: Record<string, unknown> = {}) =>
+      admin.from("activity_feed").insert({
+        workspace_id: workspaceId, plan_id: planId, task_plan_id: approval!.task_plan_id, agent_id: approval!.agent_id,
+        event_type, title, body, metadata: { approval_id: approvalId, decided_by: userId, ...metadata },
+      });
 
     if (action === "reject") {
-      if (approval!.task_plan_id) {
-        await admin.from("task_plans").update({ status: "failed" })
-          .eq("id", approval!.task_plan_id).eq("workspace_id", workspaceId);
+      const lost = await settle();
+      if (lost) return lost;
+      if (waiting) {
+        await movePlan("awaiting_approval", { status: "failed" });
+        await moveTask("awaiting_approval", "failed");
       }
+      await note("rejected", waiting ? "Rejected — plan stopped" : "Rejected", "User rejected the output.");
       return json({ ok: true, success: true, status: "rejected" });
     }
 
-    const payload = (approval!.payload ?? {}) as Record<string, unknown>;
-    const nextStep = payload.next_step as
-      | { step_index?: unknown; agent_id?: unknown; agent_name?: unknown; instruction?: unknown; needs_approval?: unknown }
-      | undefined;
-    if (nextStep) {
-      await deps.fetch(functionUrl("run-agent", deps.env), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` },
-        body: JSON.stringify({
-          task_plan_id: approval!.task_plan_id,
-          step_index: nextStep.step_index,
-          agent_id: nextStep.agent_id,
-          workspace_id: workspaceId,
-          instruction: nextStep.instruction,
-          input: payload.output,
-          needs_approval: nextStep.needs_approval,
-        }),
-      });
-      return json({ ok: true, success: true, status: "continuing", next_agent: nextStep.agent_name ?? null });
+    if (planId && superseded) {
+      return json({ error: "approval_superseded", message: "This work already continued past this step." }, 409);
+    }
+    if (planId && !waiting) {
+      return json({
+        error: "plan_not_waiting", plan_status: plan?.status ?? null,
+        message: "This work is no longer waiting for approval, so nothing was started.",
+      }, 409);
     }
 
-    if (approval!.task_plan_id) {
-      await admin.from("task_plans").update({ status: "done" })
-        .eq("id", approval!.task_plan_id).eq("workspace_id", workspaceId);
+    const resume = planResume({
+      payload: approval!.payload, planId, workspaceId, deciderId: userId, steps: plan?.steps, pausedStep: paused,
+    });
+    if (resume.kind === "refuse") return json({ error: resume.error, message: resume.message }, 409);
+
+    // 7. BUDGET, before the approval is spent. run-agent checks again; asking
+    // here keeps the approval pending instead of settling it for refused work.
+    if (resume.kind === "resume") {
+      const spend = await authorizeModelSpend({
+        db: admin as unknown as SpendDb, workspace_id: workspaceId,
+        mode: resolveSpendEnforcement(deps.env), ...resolveCeiling(deps.env),
+      });
+      if (!spend.allowed) {
+        return json({ error: MODEL_SPEND_REFUSED, reason: spend.reason, message: spendRefusalMessage(spend) }, 429);
+      }
     }
-    return json({ ok: true, success: true, status: "done" });
+
+    const lost = await settle();
+    if (lost) return lost;
+
+    if (resume.kind === "finish") {
+      if (planId) {
+        await movePlan("awaiting_approval", { status: "complete", completed_at: new Date().toISOString() });
+        await moveTask("awaiting_approval", "complete");
+      }
+      await note("approved", "Approved", "User approved. This was the last step.");
+      return json({ ok: true, success: true, status: "done" });
+    }
+
+    // 8. CLAIM THE PLAN: whoever moves it to `executing` is the only one to dispatch.
+    if (!(await movePlan("awaiting_approval", { status: "executing" }))) {
+      return json({ ok: true, success: true, status: "approved", already_settled: true });
+    }
+    await moveTask("awaiting_approval", "complete");
+    await note("approved", "Approved — continuing", "User approved. Continuing to next step.");
+
+    // In the background, like every other hand-off: run-agent answers only when
+    // the whole step has run. Its refusals are observed, never dropped.
+    invokeInBackground({
+      url: functionUrl("run-agent", deps.env),
+      token: serviceKey,
+      body: resume.body,
+      fetchImpl: deps.fetch,
+      runtime: deps.runtime,
+      log: (m, meta) => console.error("[approve-and-continue]", m, meta),
+      onFailure: async (failure) => {
+        // A 429 is refused before any task exists, so it is safe to offer again.
+        // Anything else may have started work: it is failed, never re-sent.
+        if (failure.code === "http_error" && failure.status === 429) {
+          if (await movePlan("executing", { status: "awaiting_approval" })) {
+            await moveTask("complete", "awaiting_approval");
+            await admin.from("approvals").update({ status: "pending", resolved_at: null })
+              .eq("id", approvalId).eq("workspace_id", workspaceId).eq("status", "approved");
+            await note("approval_reopened", "Not started — spending limit reached", "Approve again when there is room.");
+          }
+          return;
+        }
+        if (await movePlan("executing", { status: "failed" })) {
+          await note("plan_failed", "Next step could not be started", describeFailure(failure), {
+            stage: "approve_and_continue", next_step_index: resume.stepIndex, failure,
+          });
+        }
+      },
+    });
+    return json({ ok: true, success: true, status: "continuing", next_agent: resume.nextAgent });
   } catch (err) {
     // Detail goes to the log, never to the caller.
     console.error("[approve-and-continue] unexpected error", String(err));
