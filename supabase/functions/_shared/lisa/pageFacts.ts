@@ -156,7 +156,7 @@ export function findWebsite(name: string, markdown: string, host: string | null)
   };
   const hits = new Map<string, { excerpt: string; score: number }>();
   const add = (h: string, excerpt: string, score: number) => { const at = hits.get(h); if (!at || at.score < score) hits.set(h, { excerpt: excerpt.slice(0, 380), score }); };
-  for (const m of markdown.matchAll(/\[([^\]\[]{2,90})\]\((https?:\/\/[^)\s]+)\)/g)) {
+  for (const m of markdown.matchAll(/\[([^\][]{2,90})\]\((https?:\/\/[^)\s]+)\)/g)) {
     let u: URL; try { u = new URL(m[2]); } catch { continue; }
     const h = clean(u.hostname); if (bad(h)) continue;
     const label = compact(m[1]), root = u.pathname.replace(/\/+$/, "").split("/").filter(Boolean).length <= 1;
