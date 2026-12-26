@@ -19,6 +19,7 @@ import { useDepartmentAgentStatus } from '@/hooks/useDepartmentAgentStatus';
 import { deriveRadarBrief, type BriefSignal } from '@/lib/radarBrief';
 import { isFixtureFeedSignal, matchesCategory, matchesReview, signalCounters, signalTab, type ReviewFilter, type SignalCategoryFilter } from '@/lib/signalCardView';
 import { radarScanOutcome } from '@/lib/radarScanOutcome';
+import { brainTexts } from '@/lib/editorialText';
 import { resolveAgent } from '@/lib/agentResolver';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import SignalFeedView, { type PrimaryTab } from '@/components/signals/radar/SignalFeedView';
@@ -101,6 +102,7 @@ export default function Signals() {
     el?.focus({ preventScroll: true });
   }, [deskOpen, panel]);
 
+  const savedBrain = useMemo(() => brainTexts(brainData?.profile), [brainData]);
   const metrics = useMemo(() => {
     const c = signalCounters(signals, (id) => reviewsBySignal[id]?.status ?? null);
     return [
@@ -194,7 +196,7 @@ export default function Signals() {
     </div>
   );
   const feed = (
-    <SignalFeedView compact={deskOpen}
+    <SignalFeedView compact={deskOpen} savedBrain={savedBrain}
       agentName={lisa.name} agentAvatar={lisa.image ?? ''}
       signals={signals} filtered={filtered} loading={loading} error={error ?? null}
       brief={brief} activeMonitoring={monitoring.available ? monitoring.activeCount : null} fixtureCount={signals.filter(isFixtureFeedSignal).length}

@@ -14,8 +14,7 @@ import { asCanonicalRow, isCompetitorSignal, signalView, type SignalView } from 
 import { evidenceSources, prospectView, qualificationGaps, timingView, verificationExplanation, type SourceRow } from './lisaRealView';
 import type { CompanyBrainV2 } from './normalizeCompanyBrain';
 import type { StrategyRunView } from './strategyDiscovery';
-import { completeBrainQuotes, editorialHeadline, factualSummary, type Headline } from './editorialText';
-import { headlineWithoutCompany } from '../components/signals/radar/radarView';
+import { completeBrainQuotes, editorialHeadline, factualSummary, headlineWithoutCompany, type Headline } from './editorialText';
 import { buildSignalAtlasHandoff } from '../../supabase/functions/_shared/signalHandoff';
 
 type Raw = Record<string, unknown>;

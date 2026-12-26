@@ -206,3 +206,17 @@ export function completeBrainQuotes(text: string, saved: readonly string[]): str
   };
   return text.replace(/(goal\s+")([^"]+)(")/gi, (_a, a: string, q: string, z: string) => a + swap(q) + z).replace(/(Relates to your goal: )(.+)$/i, (_a, a: string, q: string) => a + swap(q));
 }
+
+/** "Kestrel Fabrication opens a plant" with company "Kestrel Fabrication" → "Opens a plant".
+ *  Only when the title starts with the exact company name followed by a space or ':' — otherwise the
+ *  saved title is shown as it is. */
+export function headlineWithoutCompany(title: string, company: string | null): string {
+  if (!company) return title;
+  const t = title.trim();
+  const c = company.trim();
+  if (c.length < 2 || t.length <= c.length + 3) return title;
+  if (t.slice(0, c.length).toLowerCase() !== c.toLowerCase()) return title;
+  const rest = t.slice(c.length).replace(/^\s*[:\-–—]\s*/, ' ').trimStart();
+  if (!/^[\p{L}\p{N}$]/u.test(rest)) return title;
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}

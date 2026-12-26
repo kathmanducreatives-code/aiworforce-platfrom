@@ -10,6 +10,7 @@ import type { RadarBrief } from '@/lib/radarBrief';
 import type { ReviewFilter, SignalCategoryFilter } from '@/lib/signalCardView';
 import { signalView } from '@/lib/signalCardView';
 import { signalHeadline } from '@/lib/signalDossier';
+import { completeBrainQuotes } from '@/lib/editorialText';
 import SignalRow, { type CardReview } from './SignalRow';
 import { fmtDate } from './radarView';
 
@@ -44,6 +45,8 @@ interface Props {
   selectedId: string | null; onOpen: (id: string) => void;
   scanning: boolean; onRunScan: () => void;
   situations?: React.ReactNode;
+  /** The Company Brain's own texts, to show a goal LISA quoted cut short in its full wording. */
+  savedBrain?: readonly string[];
   /** The inbox beside an open report: same signals, filters and state, one narrow column. */
   compact?: boolean;
 }
@@ -121,7 +124,7 @@ export default function SignalFeedView(p: Props) {
               <p className="rd-brief__body">
                 <span className="text-[var(--ag-fg-3)]">Highest-scored: </span><span className="text-[var(--ag-fg)]">{p.brief.topAction.company ?? top?.company ?? 'Top opportunity'}</span>
                 {top ? <> — {top.headline}{top.eventDate ? ` (event ${fmtDate(top.eventDate)})` : ''}.</> : '.'}{' '}
-                {top?.recommendedAction ?? p.brief.topAction.action}
+                {completeBrainQuotes(top?.recommendedAction ?? p.brief.topAction.action ?? '', p.savedBrain ?? [])}
               </p>
             )}
           </>)}
@@ -193,7 +196,7 @@ export default function SignalFeedView(p: Props) {
         <ul className={p.compact ? 'rd-list' : 'rd-surface rd-list'} aria-label="Recorded signals">
           {p.filtered.map((s) => (
             <li key={s.id}>
-              <SignalRow signal={s} compact={p.compact} reviewStatus={p.reviewStatusOf(s.id)} selected={p.selectedId === s.id}
+              <SignalRow signal={s} compact={p.compact} savedBrain={p.savedBrain} reviewStatus={p.reviewStatusOf(s.id)} selected={p.selectedId === s.id}
                 onOpen={() => p.onOpen(s.id)} onReview={(st) => p.onSetReview(s.id, st)} />
             </li>
           ))}

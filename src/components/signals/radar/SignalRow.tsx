@@ -8,6 +8,7 @@ import type { FeedSignal } from '@/lib/signalFeedModel';
 import { signalView } from '@/lib/signalCardView';
 import { evidenceSources } from '@/lib/lisaRealView';
 import { signalHeadline } from '@/lib/signalDossier';
+import { completeBrainQuotes } from '@/lib/editorialText';
 import { companyInitial, fmtDate, toneClass } from './radarView';
 
 export type CardReview = 'reviewed' | 'saved' | 'ignored';
@@ -18,6 +19,7 @@ interface Props {
   selected?: boolean;
   /** One line of the inbox: who, what, when, verified or not, and its review. */
   compact?: boolean;
+  savedBrain?: readonly string[];
   onOpen: () => void;
   onReview?: (status: CardReview) => void | Promise<void>;
 }
@@ -25,7 +27,7 @@ interface Props {
 export const VERIFICATION_TONE = { verified: 'positive', caution: 'attention', unknown: 'muted' } as const;
 const REVIEW_WORD: Record<string, string> = { reviewed: 'Reviewed', saved: 'Saved', ignored: 'Ignored' };
 
-export default function SignalRow({ signal, reviewStatus, selected, compact, onOpen, onReview }: Props) {
+export default function SignalRow({ signal, reviewStatus, selected, compact, savedBrain, onOpen, onReview }: Props) {
   const v = signalView(signal);
   const [busy, setBusy] = useState<CardReview | null>(null);
   const act = async (s: CardReview) => { if (!onReview) return; setBusy(s); try { await onReview(s); } finally { setBusy(null); } };
@@ -97,7 +99,7 @@ export default function SignalRow({ signal, reviewStatus, selected, compact, onO
         </div>
       </div>
 
-      {v.recommendedAction && <p className="rd-sig__why"><span className="rd-muted">Suggested: </span>{v.recommendedAction}</p>}
+      {v.recommendedAction && <p className="rd-sig__why"><span className="rd-muted">Suggested: </span>{completeBrainQuotes(v.recommendedAction, savedBrain ?? [])}</p>}
     </article>
   );
 }
