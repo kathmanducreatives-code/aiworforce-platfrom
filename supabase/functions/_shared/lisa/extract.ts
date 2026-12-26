@@ -10,7 +10,7 @@
 
 import type { DropReason, JobPosting, LisaCategory, Observation, SearchHit, WatchSubject } from "./types.ts";
 import { isRedirectUrl, isWireService, normalizeUrl } from "./sourceQuality.ts";
-import { assessCandidateName } from "./identity.ts";
+import { assessCandidateName, ROUNDUP } from "./identity.ts";
 import { datesIn } from "./eventFacts.ts";
 
 const JOB_BOARDS = ["linkedin.com", "indeed.com", "glassdoor.com", "greenhouse.io", "lever.co", "ashbyhq.com", "workable.com", "wellfound.com"];
@@ -64,8 +64,8 @@ function sentences(text: string): string[] {
 
 // ── category rules ──────────────────────────────────────────────────────────
 
-const FUNDING_VERB = /\b(raises?|raised|raising|secures?|secured|closes?|closed|lands?|landed|announces?|announced|completes?|completed|receives?|received)\b/i;
-const ROUND = /\b(pre[- ]seed|seed|series\s+[a-h]|growth (?:capital|equity|round|investment)|(?:growth )?equity investment|minority investment|venture (?:round|debt)|debt financing|credit facility|private equity investment|strategic investment|(?:state|federal|economic development|expansion) grant|grant)\b(?:\s+(?:round|funding|extension))?/i;
+const FUNDING_VERB = /\b(partners? with|invests? in|invested in|makes?|made|acquires?|acquired|backs?|backed|takes?|sells?|sold|gets?|raises?|raised|raising|secures?|secured|closes?|closed|lands?|landed|announces?|announced|completes?|completed|receives?|received)\b/i;
+const ROUND = /\b(pre[- ]seed|seed|series\s+[a-h]|growth (?:capital|equity|round|investment)|(?:growth )?equity investment|minority investment|majority investment|(?:majority|minority|controlling) (?:stake|interest)|recapitali[sz]ation|(?:strategic )?growth investment|venture (?:round|debt)|debt financing|credit facility|private equity investment|strategic investment|(?:state|federal|economic development|expansion) grant|grant)\b(?:\s+(?:round|funding|extension))?/i;
 const AMOUNT = /(?:\$|€|£|usd\s?|eur\s?)\s?(\d+(?:\.\d+)?)\s?(million|mn|m|billion|bn|b)\b/i;
 // The amount WITH its currency, as stated. A non-USD amount is never converted.
 const AMOUNT_CCY = /(\$|US\$|USD\s?|€|EUR\s?|£|GBP\s?|C\$|CAD\s?)\s?(\d+(?:\.\d+)?)\s?(million|mn|m|billion|bn|b)\b/i;
@@ -75,8 +75,9 @@ function currencyOf(sym: string): string {
   return s === "$" || s.startsWith("US") ? "USD" : s === "€" || s.startsWith("EUR") ? "EUR" : s === "£" || s.startsWith("GBP") ? "GBP" : s.startsWith("C") ? "CAD" : s;
 }
 
-const HIRING_WORDS = /\b(is hiring|are hiring|hiring spree|hires (?:about |over |more than )?\d{2,5}|plans? to hire|will hire|to hire|job openings|open roles|new jobs|recruiting|hiring)\b/i;
-const HIRING_SCALE = /\b(\d{2,5})\s+(?:new\s+)?(?:jobs|roles|positions|employees|people|engineers|hires|workers)\b|\bhire\s+(\d{2,5})\b/i;
+const HIRING_WORDS = /\b(is hiring|are hiring|hiring spree|hires (?:about |over |more than )?\d{2,5}|plans? to hire|will hire|to hire|job openings|open roles|new jobs|recruiting|hiring|(?:adds?|adding|creates?|creating|brings?|hires?) (?:about |nearly |up to |at least |more than |over |approximately |an additional |another )?\d[\d,]*(?:\+|[- ]plus)?\s+(?:[a-z-]+ ){0,3}(?:jobs|workers|employees|positions|people))\b/i;
+/** Up to three describing words may stand between the number and the noun ("100 local workers", "100-plus jobs"). */
+const HIRING_SCALE = /(?<![\d$.,])(\d{1,3},\d{3}|\d{2,5})(?:\+|[- ]plus)?\s+(?:(?:new|additional|more|full-time|local|skilled|production|manufacturing|assembly|open|job|hourly|entry-level|of its)\s+){0,3}(?:jobs|roles|positions|openings|employees|people|engineers|hires|workers|technicians|welders|machinists|drivers|electricians)\b|\bhire\s+(?:about |up to |at least |more than |over |nearly |an additional |another )?(\d{2,5})\b/i;
 const HIRING_STRUCTURE = /\b(new (?:team|department|office|hub|headquarters|plant|facility)|first (?:sales|engineering|marketing) hire|head of [a-z]+|build(?:ing)? out (?:its|a|their) [a-z]+ team)\b/i;
 const ROLE_FAMILIES: Array<[string, RegExp]> = [
   ["sales", /\b(sales|account executives?|sdrs?|bdrs?|revenue)\b/i],
@@ -87,8 +88,8 @@ const ROLE_FAMILIES: Array<[string, RegExp]> = [
   ["customer", /\b(customer success|support|service)\b/i],
 ];
 
-const EXPANSION_VERB = /\b(announc(?:es|ed|ing)? (?:a |an |its )?(?:new|planned)|opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|(?:to|will) add (?:a |an |its )?(?:new|second|third|fourth|fifth)|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing))\b/i;
-const FACILITY = /\b(manufacturing (?:plants?|facility|facilities)|production (?:plants?|facility|facilities|lines?)|factory|factories|plants?|facility|facilities|offices?|headquarters|hq|warehouses?|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
+const EXPANSION_VERB = /\b(announc(?:es|ed|ing)? (?:a |an |its )?(?:new|planned)|opens?|opened|opening|will open|to open|plans to open|(?:to|will|plans to) build|builds? (?:a |its )?new|building (?:a |its )?new|construct(?:s|ing)? (?:a |its )?new|plans? (?:for )?(?:a |an |its )?new|adds? (?:a |an |its )?new|(?:to|will) add (?:a |an |its )?(?:new|second|third|fourth|fifth)|unveils? plans|breaks? ground|broke ground|expands?|expanded|expanding|expansion|invests?|investing|relocat(?:es|ing)|brings?|adding|groundbreaking|to expand|(?:official|grand) opening)\b/i;
+const FACILITY = /\b(manufacturing (?:plants?|facility|facilities|operations?|footprint|space|building)|production (?:operations?|space)|(?:new|second|third|larger|additional|expanded) building|production (?:plants?|facility|facilities|lines?)|factory|factories|plants?|facility|facilities|offices?|headquarters|hq|warehouses?|distribution (?:center|centre|hub)|fulfil?lment (?:center|centre)|campus|site|hub|r&d (?:center|centre)|store)\b/i;
 /** FACILITY plus a plan's own site words (escaped, whole words, optional plural). */
 export function siteRegex(terms: readonly string[] | undefined): RegExp {
   const t = (terms ?? []).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[a-z][a-z &-]{1,30}$/.test(x))
@@ -107,6 +108,8 @@ const CAPACITY = /\b(adds?|added|adding|expands?|expanded|doubles?|doubled|incre
 const JOBS_ANNOUNCED = /\b(?:to|will|plans to) (?:create|add|bring) (?:about |nearly |up to |at least |more than |over |approximately )?\d[\d,]*\s+(?:new |additional |more |full-time )*(?:manufacturing |production )?jobs\b/i;
 /** "completes Utah expansion", "plans $12 million expansion": the project named only by the noun. Counts with a stated place. */
 const EXPANSION_PROJECT = /\b(?:plans?|announc(?:es|ed|ing)|completes?|completed|begins?|starts?|unveils?)\b[^.;]{0,50}\bexpansion\b/i;
+/** The size of a project, as stated: money, floor space, jobs. */
+const PROJECT_SIZE = /(?:\$|€|£)\s?\d[\d.,]*\s?(?:million|billion|mn|bn|m|b)?\b|\b\d[\d,.]*[- ](?:square[- ]f(?:ee|oo)t|sq\.? ?ft|acres?)\b|\b\d[\d,]*(?:\+|[- ]plus)?\s+(?:new |additional |more |full-time )*jobs\b/i;
 const STAGE_COMPLETED = /\b(opened|officially opens?|grand opening|ribbon[- ]cutting|began operations|begins operations|now (?:open|operational)|completed construction|has opened|cut the ribbon)\b/i;
 const STAGE_BUILDING = /\b(breaks? ground|broke ground|groundbreaking|under construction|construction (?:began|begins|is underway))\b/i;
 
@@ -191,19 +194,19 @@ function stageOf(text: string): "completed" | "under_construction" | "announced"
 }
 
 // Leadership: a CONFIRMED appointment or departure of an executive — never an open role.
-const APPOINT = /\b(appoints?|appointed|names?|named|hires?|hired|promotes?|promoted|welcomes?|announces? (?:the )?appointment of|joins? (?:[A-Z][\w.'-]+ )*as|has joined as|taps|tapped)\b/i;
+const APPOINT = /\b(appoints?|appointed|names?|named|hires?|hired|promotes?|promoted|elects?|elected|welcomes?|announces? (?:the )?appointments? of|announces? (?:[A-Z][\w.'-]+ ){2,4}(?:as |to |is )?(?:its |the )?(?:new |next )?(?=(?:president|ceo|coo|cfo|chief|vice president|general manager)\b)|joins? (?:[A-Z][\w.'-]+ )*as|has joined as|taps|tapped)\b/i;
 const DEPART = /\b(steps? down|stepped down|resigns?|resigned|retires?|retired|departs?|departed|leaves? (?:the company|its role))\b/i;
-const EXEC_ROLE = /\b(chief [a-z]+ officer|ceo|coo|cfo|cto|cro|cmo|cio|ciso|president|(?:senior )?vice president(?: of)? [a-z]+(?: [a-z]+)?|svp(?: of)? [a-z]+|vp(?: of)? [a-z]+(?: [a-z]+)?|head of [a-z]+(?: [a-z]+)?|general manager|managing director|plant manager|director of operations)\b/i;
+const EXEC_ROLE = /\b(chief [a-z]+ (?:[a-z]+ )?officer|chief executive|ceo|coo|cfo|cto|cro|cmo|cio|ciso|president|(?:senior )?vice president(?: of)? [a-z]+(?: [a-z]+)?|svp(?: of)? [a-z]+|vp(?: of)? [a-z]+(?: [a-z]+)?|head of [a-z]+(?: [a-z]+)?|general manager|managing director|plant manager|director of operations)\b/i;
 const VACANCY = /\b(is hiring|are hiring|seeking|searching for|search for (?:a|its) (?:new|next)|job opening|apply now|we'?re looking for|recruiting (?:a|an|for))\b/i;
 const REVENUE_ROLE = /\b(sales|revenue|commercial|cro|business development|go-to-market)\b/i;
 
 // Technology adoption: EXPLICIT adoption language + a named system. A skill asked for in a job ad
 // ("experience with SAP") is never an adoption.
-const ADOPT = /\b(selects?|selected|deploys?|deployed|implements?|implemented|implementing|goes live (?:with|on)|went live (?:with|on)|migrat(?:es|ed|ing) to|adopts?|adopted|rolls? out|rolled out|chooses|chose|standardi[sz]es on|completes? (?:its )?(?:migration|implementation)|partners? with)\b/i;
+const ADOPT = /\b(selects?|selected|deploys?|deployed|implements?|implemented|implementing|goes live (?:with|on)|went live (?:with|on)|migrat(?:es|ed|ing) to|adopts?|adopted|rolls? out|rolled out|chooses|chose|standardi[sz]es on|completes? (?:its )?(?:migration|implementation)|partners? with|switch(?:es|ed|ing) to|upgrad(?:es|ed|ing) to|turn(?:s|ed) to|moderni[sz](?:es|ed|ing)|streamlin(?:es|ed|ing)|(?:takes?|transforms?|grows?|scales?|improves?|unif(?:y|ies|ied)|automates?|gains?|replac(?:es|ed))\b[^.]{0,60}\bwith)\b/i;
 const TECH = /\b(ERP|CRM|MES|WMS|TMS|PLM|SAP(?: S\/4HANA)?|Oracle(?: NetSuite)?|NetSuite|Salesforce|HubSpot|Microsoft Dynamics(?: 365)?|Dynamics 365|Epicor|Infor|Plex|Odoo|Acumatica|Manhattan Associates|Blue Yonder|warehouse automation|robotic(?:s| automation)|automated (?:storage|picking)|AI platform|digital (?:twin|transformation)|IoT platform|cloud (?:platform|migration))\b/;
 const SKILL_CONTEXT = /\b(experience (?:with|in)|proficien(?:t|cy) (?:in|with)|knowledge of|familiarity with|skills?:|requirements?:|qualifications?:|years of)\b/i;
 
-const LAUNCH_VERB = /\b(launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|introduc(?:es|ed|ing)|debut(?:s|ed)?|rolls? out|rolled out|releas(?:es|ed)|announc(?:es|ed) (?:the )?(?:launch|release|availability|general availability)|now available|generally available)\b/i;
+const LAUNCH_VERB = /\b((?:expands?|expanded|adds?|added|grows?)(?=[^.]{0,80}\b(?:line-?ups?|product (?:line|range|portfolio|family|offering)s?|(?:new )?product lines?)\b)|launch(?:es|ed|ing)?|unveil(?:s|ed|ing)?|introduc(?:es|ed|ing)|debut(?:s|ed)?|rolls? out|rolled out|releas(?:es|ed)|announc(?:es|ed) (?:the )?(?:launch|release|availability|general availability)|now available|generally available)\b/i;
 const GENERIC_PAGE = /^(products?|our products|solutions|features|pricing|platform|about us|home)\b/i;
 
 
@@ -255,6 +258,10 @@ const SUBJECT_VERBS = [
   "will expand", "plans", "announces", "announced", "invests", "to invest", "will invest", "is investing", "enters", "acquires",
   "acquired", "adds", "completes", "completed", "appoints", "appointed", "names", "named", "hires", "hired", "promotes", "promoted",
   "welcomes", "continues to", "is investing in", "selects", "selected", "deploys", "deployed", "implements", "goes live", "migrates", "adopts", "partners with", "said", "says",
+  // 2026-12-26: verbs trade headlines use for the same events ("Acme Grows in Ohio", "Acme to host hiring event").
+  "grows", "is growing", "adding", "brings", "to bring", "will bring", "continues", "elects", "elected", "taps", "tapped", "begins", "starts", "celebrates",
+  "doubles", "to double", "debuts", "releases", "rolls out", "to hire", "will hire", "looks to hire", "looking to hire", "to host", "relocates", "to relocate", "is relocating",
+  "chooses", "chose", "takes", "modernizes", "modernized", "upgrades", "streamlines", "gets", "gains", "to boost", "holds", "hosts", "kicks off", "switches to", "moves to", "standardizes on",
 ];
 const SUBJECT_VERB_RE = new RegExp(String.raw`\b(?:${SUBJECT_VERBS.map((v) => v.replace(/ /g, String.raw`\s+`)).join("|")})\b`, "gi");
 const PASSIVE_APPOINTMENT = /\b(?:named|appointed|elected|promoted to|joins as)\s+(?:as\s+)?(?:the\s+|its\s+)?(?:new\s+|next\s+|interim\s+)?(?:president|ceo|coo|cfo|cto|chief\s+\w+|vice president|vp|general manager|managing director)\b/i;
@@ -268,8 +275,11 @@ const LEGAL_SUFFIX = /\s+(?:Inc|Ltd|LLC|L\.L\.C|Corp|Corporation|Co|Company|GmbH
 function stripLead(text: string): string {
   return text.trim()
     .replace(/^[A-Z][A-Z .'-]{2,40}(?:,\s*[A-Za-z. ]{2,30})?(?:,\s*[A-Z][a-z]{2,8}\.?\s+\d{1,2}(?:,\s*\d{4})?)?\s*(?:\/[^/]{2,40}\/)?\s*(?:—|–|--|-)\s*/, "")
-    .replace(/^(?:\(?[A-Z][a-z]+\)?\s*[:|]\s*)/, "");
+    .replace(/^(?:\(?(?:[A-Z][a-z]+|[A-Z]{2})\)?\s*[:|]\s*)/, "");
 }
+/** "US Farathane", "American Baler": a country word is part of a name when what follows is itself a proper name, not a category. */
+const COUNTRY_LED = (w: string[]) => w.length >= 2 && w.length <= 4 && /^(?:us|u\.s\.|american|national)$/i.test(w[0]) &&
+  w.slice(1).every((x) => !GENERIC_NAME.test(x) && assessCandidateName(x, { text: `${x} ${x}`, sourceDomain: null }).status === "candidate" && !/(?:ers|ors|ies|jobs|economy|market|plants?|factory|workers?|officials?|made|house|senate|steelmaker|\w+makers?)$/i.test(x));
 function nameBefore(text: string, at: number): string | null {
   const tokens = text.slice(0, at).trim().split(/\s+/).filter(Boolean);
   // "Lakeshore Packaging today announced", "Acme has officially opened": skip the adverbs/auxiliaries.
@@ -277,7 +287,7 @@ function nameBefore(text: string, at: number): string | null {
   const run: string[] = [];
   for (let k = tokens.length - 1; k >= 0 && run.length < 6; k--) {
     const t = tokens[k].replace(/[,:;"“”]+$/g, "").replace(/^["“[(*_#]+/, "");
-    if (/^\([^()]*\)$/.test(t)) continue; // "NGK Spark Plugs (U.S.A.) names …"
+    if (/^\([^()]*\)[,:;]?$/.test(tokens[k])) continue; // "NGK Spark Plugs (U.S.A.) names …"
     if (NOT_SUBJECT_AFTER.test(t) && run.length) return null;
     if (!t || CONNECTOR.test(t) || !NAME_TOKEN.test(t)) break;
     run.unshift(t);
@@ -294,7 +304,7 @@ function nameBefore(text: string, at: number): string | null {
   if (/^(?:(?:Inc|Ltd|LLC|Corp|Co|GmbH|KG|AG|AB|SA|SE|plc|LP|LLP)\.?\s*)+$/.test(name)) return null;
   const words = name.split(/\s+/).filter(Boolean);
   if (!words.length || words.length > 5) return null;
-  if (words.every((w) => GENERIC_NAME.test(w)) || GENERIC_NAME.test(words[0]) || /^\d/.test(name)) return null;
+  if (words.every((w) => GENERIC_NAME.test(w)) || GENERIC_NAME.test(words[0]) && !COUNTRY_LED(words) || /^\d/.test(name)) return null;
   // A description, not a name: "Family-Owned Plastics Maker", "Ohio Auto Parts Supplier".
   if (/^(?:maker|manufacturer|supplier|producer|distributor|firm|startup|business|operator|provider|giant)s?$/i.test(words[words.length - 1])) return null;
   return name;
@@ -405,7 +415,7 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const s = find(HIRING_WORDS);
     if (!s) return drop("not_an_event");
     const scale = (s.match(HIRING_SCALE) ?? text.match(HIRING_SCALE));
-    const count = scale ? Number(scale[1] ?? scale[2]) : null;
+    const count = scale ? Number((scale[1] ?? scale[2]).replace(/,/g, "")) : null;
     const structure = s.match(HIRING_STRUCTURE)?.[0] ?? text.match(HIRING_STRUCTURE)?.[0] ?? null;
     // ONE job ad is not a business development: need scale (≥ 10 roles) or a structural change.
     if (!(count !== null && count >= 10) && !structure) return drop("below_significance");
@@ -425,14 +435,17 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const startSent = facilitySent ? null : (sents.find((x) => PRODUCTION_START.test(x) && PLACE.test(x)) ?? null);
     const entrySent = facilitySent || startSent ? null : (sents.find((x) => MARKET_ENTRY.test(x) && PLACE.test(x)) ?? null);
     const jobsSent = facilitySent || startSent || entrySent ? null : (sents.find((x) => JOBS_ANNOUNCED.test(x)) ?? null);
-    const projectSent = facilitySent || startSent || entrySent || jobsSent ? null : (sents.find((x) => EXPANSION_PROJECT.test(x) && (placeIn(x) || datelineIn(x) || stateAfterVerb(x))) ?? null);
+    const projectSent = facilitySent || startSent || entrySent || jobsSent ? null : (sents.find((x) => EXPANSION_PROJECT.test(x) && (placeIn(x) || datelineIn(x) || stateAfterVerb(x) || PROJECT_SIZE.test(x))) ?? null);
     const s = facilitySent ?? startSent ?? entrySent ?? jobsSent ?? projectSent;
     if (!s) return drop("not_an_event");
     // Speculation is not an event: "considering a plant", "may open", "in talks".
     if (SPECULATION.test(s)) return drop("speculative");
     // Location from the event sentence, else from another sentence of the same hit (headline vs snippet).
     const place = placeIn(s) ?? datelineIn(s) ?? stateAfterVerb(s) ?? sents.map(placeIn).find(Boolean) ?? null;
-    if (!place) return drop("below_significance");
+    // A named company's project with its size stated ("Acme plans $12 million expansion") is an event whose
+    // place is UNKNOWN, and is stored as unknown; without a size or a confirmed name, or on a
+    // round-up page about many companies, it stays insignificant.
+    if (!place && !(PROJECT_SIZE.test(s) && identity?.status === "candidate" && !ROUNDUP.test(title))) return drop("below_significance");
     const kind = jobsSent ? "jobs_announced" : entrySent ? "market_entry" : ACQUIRES.test(s) ? "acquisition_expansion" : CAPACITY.test(s) && !/\b(new|opens?|opening|build)\b/i.test(s) ? "capacity_increase" : "new_facility";
     // The event sentence decides; when it only says "facility"/"site", the hit's other sentences do
     // ("New Facility in Cartersville" + "52,989 square feet of warehouse and distribution space").
