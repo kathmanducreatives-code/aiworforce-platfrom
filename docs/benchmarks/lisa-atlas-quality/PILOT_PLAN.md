@@ -63,14 +63,18 @@ These are reasons for choosing them, not verified facts.
 | Cause | Apify refused the first purchase: 403, "Too many outstanding invoices" |
 | Apify spend | $0. The $0.00405 reservation was released |
 | Website and model reading | Skipped, because identity was not proven |
-| Retried | No |
+| Retried | Once, after the owner reported payment. See below |
 | Saved data | The lead now records the failed check. Its stored facts and verdict did not change |
+
+**Second attempt, 15:01 UTC, after the owner reported the invoices paid:** same plan, same refusal, $0 of Apify spent, reservation released. Not retried again. The connected key was on Apify's FREE plan when it was added on 2026-12-19. Either the payment has not cleared, or it went to a different Apify account.
 
 What worked: the plan named one company, stayed under the limit, bought no contacts, released the reservation and did not guess a verdict.
 
-Two faults to fix later:
+Faults to fix later:
 - The screen says only "company records: refused". The real reason is stored but not shown.
 - The app always asks to approve $0.25 Apify and $0.10 model. The lower limit for this run needed a temporary local edit, since undone. The screen should offer a limit close to the estimate.
+- The app does not show which Apify account a key belongs to, so a billing problem is hard to trace.
+- A second attempt replaces the first attempt's released reservation in the ledger. Nothing was charged, but the first row (`88c12839`) is gone.
 
 ## Pass
 
