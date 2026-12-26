@@ -206,5 +206,7 @@ Deployed to Brain TEST on 2026-12-26, 11:45 UTC, with the owner's approval.
 | Spend, credits, scans and provider purchases | No change |
 | Saved rows: 26 signals, 10 leads, 29 plans | No change |
 | New switches | None set |
-| Saved signals and leads load for a signed-in user | **Not checked yet** |
+| Saved signals and leads load for a signed-in user | Pass: 10 leads; 24 recorded signals, 4 verified, 3 in the default feed |
+| Signed-in calls to the new `lisa-monitor` | Pass: 15 of 15 succeeded |
+| Signed-in calls to the other four functions | **Not exercised**: they start and refuse unsigned calls; using them can write data or spend |
 | Open company search still blocks with a clear question | **Not checked live**; covered by offline tests |
