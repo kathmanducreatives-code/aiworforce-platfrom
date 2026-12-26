@@ -169,3 +169,8 @@ Deno.test("the evidence view keeps the stored original beside the cleaned passag
   assertStringIncludes(card, "{s.excerpt}</pre>"); assertStringIncludes(card, "Show the original text");
   for (const f of ["dossier/SignalEvidenceCard.tsx", "dossier/IntelligenceBrief.tsx", "radar/SignalRow.tsx", "radar/SignalIntelPanel.tsx"]) assertFalse(read(f).includes("dangerouslySetInnerHTML"), f);
 });
+
+Deno.test("several investment amounts each keep their own value and qualifier", () => {
+  const s = sig({ facts: facts([{ field: "investment", value: 850000000, unit: "USD", qualifier: "at_least" }, { field: "investment", value: 55000000000, unit: "USD" }, { field: "investment", value: 55000000000, unit: "USD" }, { field: "investment", value: 2200000, unit: "EUR", qualifier: "approximate" }]) });
+  assertEquals(keyFigures(s).map((f) => `${f.label}: ${f.value}`), ["Investment: at least $850 million", "Investment: $55 billion", "Investment: about 2.2 million EUR"]);
+});

@@ -276,11 +276,17 @@ export function keyFigures(s: FeedSignal, v: SignalView = signalView(s)): KeyFig
   const one = (f: string) => facts.find((x) => x.field === f);
   if (facts.length) {
     const place = ['facility_city', 'facility_region', 'facility_country'].map(one).filter((x): x is DossierFact => !!x);
-    const inv = (Array.isArray(obj(lisaOf(s).facts).facts) ? obj(lisaOf(s).facts).facts as unknown[] : []).map(obj).find((x) => x.field === 'investment' && typeof x.value === 'number' && str(x.unit));
+    // Each amount is shortened from its own fact: an article often states several, and they are not the same money.
+    const amounts = new Map((Array.isArray(obj(lisaOf(s).facts).facts) ? obj(lisaOf(s).facts).facts as unknown[] : []).map(obj).flatMap((x): Array<[string, string]> => {
+      const unit = str(x.unit), q = QUALIFIER[String(x.qualifier)] ?? '';
+      if (x.field !== 'investment' || typeof x.value !== 'number' || !unit) return [];
+      const full = x.value.toLocaleString('en-US');
+      return [[`${q}${unit === 'USD' ? `$${full}` : `${full} ${unit}`}`, `${q}${money(x.value, unit)}`]];
+    }));
     return [
       ...(place.length ? [{ label: 'Location', value: place.map((x) => x.value).join(', '), host: hostOf(place[0].url) }] : []),
       ...facts.filter((x) => !x.field.startsWith('facility_')).map((x) => ({ label: x.label, host: hostOf(x.url),
-        value: x.field === 'investment' && inv ? `${QUALIFIER[String(inv.qualifier)] ?? ''}${money(inv.value as number, str(inv.unit)!)}` : x.value.replace(/ \(company\)$/, '') })),
+        value: (x.field === 'investment' ? amounts.get(x.value) : undefined) ?? x.value.replace(/ \(company\)$/, '') })),
     ];
   }
   for (const e of (Array.isArray(lisaOf(s).evidence) ? lisaOf(s).evidence as unknown[] : []).map(obj)) {
