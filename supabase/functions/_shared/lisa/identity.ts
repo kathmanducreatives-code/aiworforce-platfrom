@@ -18,6 +18,8 @@ import type { CandidateIdentity } from "./types.ts";
 /** Government bodies and officials announce projects; they are never the prospect. */
 // "Federal" names a government body — except in a chartered institution's legal name ("Lakeshore Federal
 // Credit Union", "First Federal Savings"), which is a commercial prospect, not the state.
+/** "KPS Capital Partners", "Mill Point Capital": named in most funding news, and not the company that got the money. */
+const INVESTOR = /\b(?:Equity|Capital|Venture|Growth)\s+(?:Partners|Management|Advisors|Group)$|\bVentures$|\bPrivate Equity$/i;
 const GOVERNMENT = /\b(administration|government|governor|governor's office|department|dept\.?|ministry|minister|agency|commission|authority|council|county|city of|state of|white house|congress|senate|legislature|mayor|municipality|economic development|development corporation|chamber of commerce|federal(?! (?:credit unions?|savings|bank|home loan bank))|officials?|lawmakers|regulators?)\b/i;
 /** Words that describe a kind of business or a corporate division, not one organisation. */
 const CATEGORY_WORDS = new Set([
@@ -70,6 +72,7 @@ export function assessCandidateName(name: string | null, ctx: { text: string; so
   if (!n) return { status: "unresolved", role_hint: "generic", reason: "no name before an event verb" };
   const w = words(n);
   if (GOVERNMENT.test(n)) return { status: "unresolved", role_hint: "government", reason: "a government body or official announces projects; it is not the prospect" };
+  if (INVESTOR.test(n)) return { status: "unresolved", role_hint: "generic", reason: `"${n}" reads as an investor announcing a deal or a fund; the company it backs is the prospect` };
   if (w.every((x) => CATEGORY_WORDS.has(x.toLowerCase().replace(/[^a-z]/g, "")))) {
     return { status: "unresolved", role_hint: "generic", reason: `"${n}" is a category or division word, not an organisation` };
   }

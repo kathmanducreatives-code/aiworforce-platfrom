@@ -30,6 +30,14 @@ export function routing() {
   }
   return out;
 }
+/** The exact company search the planner would sign for one industry, with company search ON (it is off on TEST). */
+export function companySearchPlan(industry: string, count = 10, maxApifyUsd = 0.25, min = 10) {
+  const band = { ...size, value: { min, max: 200 } };
+  const mission = compileLeadMission({ originalUserQuery: `Find ${count} US ${industry} companies with ${min}-200 employees`, requestedCount: count,
+    proposal: { ...BLANK, ...base, company_types: [industry], employee_range: { min, max: 200 }, hard_constraints: [us, band], output_intent: "companies", requested_opportunity_count: count } as never }).final_mission;
+  return planStrategy(specFromMission(mission as never, { defaultCount: count }), { providers: { leadocean: { enabled: true, connected: true, authorized: true, remaining: 900 }, apify: { enabled: true, connected: true, authorized: true } },
+    budget: { maxLeadoceanRecords: 50, maxApifyUsd }, companySearch: true, user: { allowReviewOnly: true } } as unknown as StrategyContext);
+}
 export async function simulated() {
   const d = JSON.parse(await Deno.readTextFile(new URL("../../../docs/benchmarks/discovery-baseline/baseline.json", import.meta.url)));
   const rs = d.summary as Array<Record<string, number>>;

@@ -254,7 +254,7 @@ const SUBJECT_VERBS = [
   "receives", "received", "closes", "lands", "launches", "unveils", "introduces", "expands", "expanded", "is expanding", "to expand",
   "will expand", "plans", "announces", "announced", "invests", "to invest", "will invest", "is investing", "enters", "acquires",
   "acquired", "adds", "completes", "completed", "appoints", "appointed", "names", "named", "hires", "hired", "promotes", "promoted",
-  "welcomes", "continues to", "is investing in", "selects", "selected", "deploys", "deployed", "implements", "goes live", "migrates", "adopts", "partners", "said", "says",
+  "welcomes", "continues to", "is investing in", "selects", "selected", "deploys", "deployed", "implements", "goes live", "migrates", "adopts", "partners with", "said", "says",
 ];
 const SUBJECT_VERB_RE = new RegExp(String.raw`\b(?:${SUBJECT_VERBS.map((v) => v.replace(/ /g, String.raw`\s+`)).join("|")})\b`, "gi");
 const PASSIVE_APPOINTMENT = /\b(?:named|appointed|elected|promoted to|joins as)\s+(?:as\s+)?(?:the\s+|its\s+)?(?:new\s+|next\s+|interim\s+)?(?:president|ceo|coo|cfo|cto|chief\s+\w+|vice president|vp|general manager|managing director)\b/i;
@@ -286,7 +286,12 @@ function nameBefore(text: string, at: number): string | null {
   // A brand written in lower case at the start of the headline ("stow Group opens …") is part of the name.
   if (run.length === 1 && /^(?:Group|Industries|Technologies|Systems|Holdings)$/.test(run[0]) && tokens.length === 2 && /^[a-z][a-z0-9-]{2,}$/.test(tokens[0]) && !CONNECTOR.test(tokens[0])) run.unshift(tokens[0]);
   let name = run.join(" ").replace(/^[A-Z][a-z]+-based\s+/, "").replace(/['’]s$/, "").trim();
+  // "Pittsburgh's Jennmar" or "Dave's Machining": a possessive before ONE word is a home town or a brand, and
+  // the headline alone cannot say which. Left unresolved for the source page, never guessed.
+  if (/^\p{Lu}[\p{L}.-]+['’]s\s+\S+$/u.test(name)) return null;
   name = name.replace(LEGAL_SUFFIX, "").trim();
+  // Only a legal form is left ("GmbH + Co. KG" cut at the plus sign): not a name.
+  if (/^(?:(?:Inc|Ltd|LLC|Corp|Co|GmbH|KG|AG|AB|SA|SE|plc|LP|LLP)\.?\s*)+$/.test(name)) return null;
   const words = name.split(/\s+/).filter(Boolean);
   if (!words.length || words.length > 5) return null;
   if (words.every((w) => GENERIC_NAME.test(w)) || GENERIC_NAME.test(words[0]) || /^\d/.test(name)) return null;

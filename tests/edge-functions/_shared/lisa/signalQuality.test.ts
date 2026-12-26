@@ -103,3 +103,15 @@ Deno.test("signal quality · 'completes … expansion' is an event only with a s
   assertEquals(as("expansion", "Borel & Sons completes Utah expansion"), "Borel & Sons");
   assertEquals(as("expansion", "Borel & Sons completes brand expansion"), null);
 });
+
+// From the second holdout's WRONG names (fixed after it was measured; its recorded result stays 4 of 20).
+Deno.test("signal quality · a home town or a bare legal form is never part of the name", () => {
+  assertEquals(as("leadership_change", "Dayton's Borelworks names new president"), null, "home town or brand: the page decides");
+  assertEquals(as("leadership_change", "Kevin's Natural Foods names new president"), "Kevin's Natural Foods");
+  assertEquals(as("leadership_change", "Halden GmbH + Co. KG names new CEO"), null);
+});
+Deno.test("signal quality · an investor is not the company that raised the money", () => {
+  assertEquals(as("funding", "Borel Tooling announces equity investment by Halden Capital Partners"), "Borel Tooling");
+  assertEquals(as("funding", "Halden Equity Partners Closes Fund III at $548 Million"), null);
+  assertEquals(as("funding", "Dayton's Borelworks announces equity investment by Halden Capital Partners"), null);
+});
