@@ -206,7 +206,7 @@ Deployed from `d39f43d0` between 01:56:20 and 01:56:56 UTC, one at a time; each 
 | H1 | Pass |
 | H2 | Pass: two tabs signed in, four agents Ready. Also, after the Mac slept past the session's expiry, a reload renewed the sign-in |
 | H3 | Pass: dashboard, Signals, Lead Library, an old ORION chat and its cards |
-| H4 | Partly: a saved lead opens. **The Workbench could not be tested on hosted data:** the only stored lead run is not linked to a chat. It passes locally |
+| H4 | Pass, with one simulated step: a saved lead opens, and the Workbench opens the real hosted run of 2026-12-04 (10 leads, no errors, no writes). No stored chat carries a lead-results card, so the card was added in the browser only |
 | H5 | Pass: 409 `approval_invalid`, "malformed approval token" |
 | H5b | Pass: Ignored "Trump Administration" (a USDA grant notice). 200, `features.trigger: expansion`, `identity: name_only`; Learning counts 2 decisions. The earlier decision stays empty |
 | H6, H7 | Not run: they use a model, and the meter is over its ceiling |
@@ -216,3 +216,10 @@ Spend snapshot before and after: identical. No provider, model, LISA or credit u
 H5b left two records on TEST by design: the review, and a Brain memory that tells ORION to stop briefing that signal. Undoing the Ignore in the app reverses the memory.
 
 **Found, older than this release, not changed:** the "Open Workbench" button at the top of Workforce Chat does nothing in a chat that has no lead results.
+
+### Pre-Apify readiness (2026-12-26, later)
+
+- **Gco cleanup, approved by the owner:** account `93c4d345` and contact `bdd82ab6` deleted from Northwind. No other table held either id. Search run `91c9b160`, the provider ledger and the review and decision records are unchanged. Northwind has 10 accounts, 10 contacts, 10 leads, and no account for jnj.com.
+- **Canonical frontend:** `claude/agentory-canonical` `43662544` still lacks this release's signal-review changes. Merged with `d39f43d0` in a throwaway copy (tree `5869cd12`): no conflicts, functions and migrations identical to the deployed release, 971 + 16 UI tests pass, build passes, no new type errors. Not merged.
+- **Actor build 0.0.46: not confirmed.** The actor is live, not deprecated, at the same price; its current build is 0.0.49. Apify answers questions about a specific build only with a key (`POST /v2/actors/{id}/validate-input?build=0.0.46`, which starts nothing).
+- **Two past Apify attempts are unexplained:** 2026-12-23 12:41 UTC was refused before starting (HTTP 409, released at $0, reason lost); 2026-12-25 14:03 UTC got no clear answer (up to $0.00805, still held as uncertain). A removed build would look like the first, not the second. This release records the refusal reason.
