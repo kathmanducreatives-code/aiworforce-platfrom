@@ -1,0 +1,779 @@
+{
+ "note": "Headline only. Titles are not committed; files were frozen by sha256 before measuring.",
+ "sets": {
+  "holdout-1": {
+   "sha256": "7ca33cb211a1c0213d982cf039f647b03ba5d906de7d527d5fd5a0f9f4b2fcf3",
+   "rows": 47,
+   "engines": {
+    "d39f43d0 (release)": {
+     "found": 6,
+     "of": 27,
+     "wrong": 0,
+     "reported": 6,
+     "by": {
+      "expansion": "0/9",
+      "hiring": "0/2",
+      "funding": "0/1",
+      "product_launch": "0/1",
+      "leadership_change": "6/13",
+      "technology": "0/1"
+     }
+    },
+    "6afe6ab8": {
+     "found": 7,
+     "of": 27,
+     "wrong": 1,
+     "reported": 8,
+     "by": {
+      "expansion": "1/9",
+      "hiring": "0/2",
+      "funding": "0/1",
+      "product_launch": "0/1",
+      "leadership_change": "6/13",
+      "technology": "0/1"
+     }
+    },
+    "final": {
+     "found": 11,
+     "of": 27,
+     "wrong": 0,
+     "reported": 11,
+     "by": {
+      "expansion": "2/9",
+      "hiring": "1/2",
+      "funding": "0/1",
+      "product_launch": "0/1",
+      "leadership_change": "8/13",
+      "technology": "0/1"
+     },
+     "outcomes": [
+      {
+       "url": "https://www.themanufacturer.com/articles/whirlpool-to-invest-60m-in-new-ohio-facility-creating-up-to-150-jobs/",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.woodworkingnetwork.com/news/woodworking-industry-news/tate-ornamental-plans-12-million-expansion",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://homenewsnow.com/?p=39067",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.ewweb.com/news/bulletin-board/article/55322652/ericson-manufacturing-announces-4th-generation-family-leadership-expansion-to-new-building",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.woodworkingnetwork.com/news/woodworking-industry-news/steves-sons-completes-utah-expansion-announces-new-appointments",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Steves & Sons"
+      },
+      {
+       "url": "https://www.areadevelopment.com/newsitems/6-3-2016/pride-industries-expansion-union-county-kentucky128923.shtml",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Pride Industries"
+      },
+      {
+       "url": "https://www.aerospacemanufacturinganddesign.com/news/cr-onsrud-adding-manufacturing-space-111416",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.fcsi.org/industry/member-news/krowne-announces-official-opening-of-smart-factory/",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "below_significance"
+      },
+      {
+       "url": "https://www.accessnewswire.com/newsroom/en/industrial-and-manufacturing/new-yorks-fourth-generation-ball-chain-manufacturing-co.-inc.-opens-sa-1070834",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://natlawreview.com/press-releases/white-lotus-home-targets-25-growth-new-jersey-manufacturer-expands-private",
+       "category": "expansion",
+       "kind": "event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://allamerican.org/news/mid-south-extrusion-adds-jobs",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.yahoo.com/news/articles/local-plant-breaks-ground-large-120500330.html",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "below_significance"
+      },
+      {
+       "url": "https://finance.yahoo.com/news/us-manufacturing-pipeline-grows-firms-154641131.html",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://industryweek.com/leadership/companies-executives/news/55322864/recent-investments-in-us-manufacturing-plants",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.freightwaves.com/news/from-texas-to-tennessee-manufacturers-ramp-up-us-production",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://industryweek.com/leadership/companies-executives/news/55328460/five-new-manufacturing-plant-openings-from-coast-to-coast",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.industryweek.com/leadership/companies-executives/news/55394170/5-manufacturers-break-ground-on-new-us-facilities",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.finanzen.net/nachricht/aktien/nwa-based-manufacturing-company-ushers-in-new-era-with-new-campus-and-name-14894235",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.ucbjournal.com/nashville-wire-products-to-expand-manufacturing-operations-in-tn/",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.yahoo.com/news/hennig-manufacturing-company-continues-grow-131628968.html",
+       "category": "hiring",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Hennig Manufacturing"
+      },
+      {
+       "url": "https://abc7chicago.com/post/family-run-plastics-manufacturing-company-now-hiring-in-nw-suburbs/6415914/",
+       "category": "hiring",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "below_significance"
+      },
+      {
+       "url": "https://siouxfalls.business/family-owned-manufacturer-brings-new-jobs-to-hometown-thanks-to-these-strategies/",
+       "category": "hiring",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "below_significance"
+      },
+      {
+       "url": "https://www.ktlo.com/2025/02/20/committed-to-staying-all-american-local-manufacturer-sees-growth",
+       "category": "hiring",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.citybiz.co/?p=133298",
+       "category": "funding",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.sba.gov/success-story/lyman-products-grows-connecticut-manufacturing-new-made-america-product-line",
+       "category": "product_launch",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "generic_page"
+      },
+      {
+       "url": "https://www.textileworld.com/?p=66138",
+       "category": "product_launch",
+       "kind": "other_event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.sba.gov/success-story/omni-tech-manufacturing-advances-made-america-pickleball-production-innovation",
+       "category": "product_launch",
+       "kind": "other_event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://insurancenewsnet.com/oarticle/principle-business-enterprises-continues-customer-focused-innovation-under-third-generation-leadership",
+       "category": "product_launch",
+       "kind": "other_event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.inddist.com/staffing-changes/press-release/13776733/perlick-announces-richard-palmersheim-new-president-ceo",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://businesswire.com/news/home/20240109412035/en/Riverbend-Industries-Welcomes-Brian-Kobylinski-as-New-President-and-CEO",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Riverbend Industries"
+      },
+      {
+       "url": "https://www.mmh.com/article/hamilton_caster_mfg._co._names_new_president",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Hamilton Caster & Mfg."
+      },
+      {
+       "url": "https://www.journal-news.com/news/hamilton-caster-continues-family-leadership-with-new-president-named/BBLUOQOTH5COZPVOVM3IS2NZY4/",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.mdm.com/news/operations/hamilton-caster-appoints-lippert-as-new-president/",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Hamilton Caster"
+      },
+      {
+       "url": "https://floortrendsmag.com/articles/107592-m-d-building-products-names-new-president",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "M-D Building Products"
+      },
+      {
+       "url": "https://rv-pro.com/elgin-industries-appoints-new-president-coo/",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Elgin Industries"
+      },
+      {
+       "url": "https://prnewswire.com/news-releases/us-farathane-announces-appointment-of-dave-wiskel-as-president-and-chief-executive-officer-302076884.html",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.mmh.com/article/columbus_mckinnon_names_new_chief_executive_officer",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Columbus McKinnon"
+      },
+      {
+       "url": "https://www.aftermarketnews.com/ngk-spark-plugs-u-s-a-names-new-president-and-ceo/",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://kbbonline.com/?p=95569",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Miele USA"
+      },
+      {
+       "url": "https://www.marketingweek.com/?p=76591",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.aftermarketnews.com/yanmar-america-names-new-president-coo/",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Yanmar America"
+      },
+      {
+       "url": "https://www.tirereview.com/?p=236185",
+       "category": "leadership_change",
+       "kind": "other_event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.fcsi.org/?p=71152",
+       "category": "leadership_change",
+       "kind": "other_event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.acumatica.com/blog/sheoga-hardwood-flooring-takes-their-business-next-level/",
+       "category": "technology",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://productionmachining.com/articles/family-business-finds-erp-software-tailored-to-its-needs",
+       "category": "technology",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.industryweek.com/technology-and-iiot/digital-tools/article/21279409/a-pickle-manufacturers-dilemma-is-solved-with-tech",
+       "category": "technology",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.machinedesign.com/automation-iiot/article/55274225/cases-for-implementing-cloud-based-enterprise-resource-planning-software-in-manufacturing",
+       "category": "technology",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      }
+     ],
+     "unresolvedKept": 5
+    }
+   }
+  },
+  "holdout-2": {
+   "sha256": "351147e55d7f9d78c6c91077a8d9beb64056904c3602730ac856debf87689e89",
+   "rows": 34,
+   "engines": {
+    "d39f43d0 (release)": {
+     "found": 3,
+     "of": 20,
+     "wrong": 2,
+     "reported": 5,
+     "by": {
+      "expansion": "0/4",
+      "hiring": "0/2",
+      "funding": "0/2",
+      "product_launch": "1/5",
+      "leadership_change": "2/7",
+      "technology": "0/0"
+     }
+    },
+    "6afe6ab8": {
+     "found": 4,
+     "of": 20,
+     "wrong": 2,
+     "reported": 6,
+     "by": {
+      "expansion": "0/4",
+      "hiring": "0/2",
+      "funding": "0/2",
+      "product_launch": "1/5",
+      "leadership_change": "3/7",
+      "technology": "0/0"
+     }
+    },
+    "final": {
+     "found": 4,
+     "of": 20,
+     "wrong": 0,
+     "reported": 4,
+     "by": {
+      "expansion": "0/4",
+      "hiring": "0/2",
+      "funding": "0/2",
+      "product_launch": "1/5",
+      "leadership_change": "3/7",
+      "technology": "0/0"
+     },
+     "outcomes": [
+      {
+       "url": "https://www.webull.com/news/15679030657156096",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.yahoo.com/news/articles/hitachi-expand-west-tennessee-manufacturing-100058023.html",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.trailer-bodybuilders.com/truck-bodies/news/55360817/altec-to-expand-north-carolina-facility-add-100-jobs",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.plasticstoday.com/injection-molding/aluma-form-brings-6-7m-plastics-plant-to-north-carolina",
+       "category": "expansion",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.yahoo.com/news/beshear-breaks-ground-156m-owensboro-180054139.html",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.industryselect.com/blog/top-us-manufacturing-investments-of-2026/",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.jmco.com/articles/manufacturing/north-alabama-manufacturer-21-million-expansion-100-jobs/",
+       "category": "expansion",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://fox11online.com/news/business/wisconsin-heavy-fabrication-to-add-100-plus-jobs-with-hiring-events-in-manitowoc-broadwind-assemblers-welders-manufacturing-press-brake-painters-operators-work-employees",
+       "category": "hiring",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "below_significance"
+      },
+      {
+       "url": "https://www.tradeandindustrydev.com/region/arkansas/news/ar-sediver-usa-grows-west-memphis-plans-create-40-35607",
+       "category": "hiring",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.ttnews.com/articles/dtna-mount-holly-boost-2026",
+       "category": "hiring",
+       "kind": "other_event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.cbc.ca/lite/story/1.7630775",
+       "category": "hiring",
+       "kind": "other_event",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.yahoo.com/news/articles/local-manufacturing-company-host-mass-000706424.html",
+       "category": "hiring",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "below_significance"
+      },
+      {
+       "url": "https://www.aap.com.au/aapreleases/cision20260723ae10555/",
+       "category": "funding",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://pennbizreport.com/news/32308-pittsburghs-jennmar-announces-equity-investment-by-kps-capital-partners/",
+       "category": "funding",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.investegate.co.uk/announcement/fnw/financewire-news--fnews/continuim-equity-partners-closes-oversubscrib-/9708299",
+       "category": "funding",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.bdo.com/insights/industries/manufacturing/preparing-manufacturing-portfolio-companies-for-2026-an-integration-strategy",
+       "category": "funding",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.inddist.com/operations/blog/22910228/is-private-equity-for-manufacturing-companies-the-key-to-growth",
+       "category": "funding",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.marinelink.com/amp/news/esab-launches-new-products-fabtech-542307",
+       "category": "product_launch",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.globenewswire.com/news-release/2026/01/14/3218796/0/en/ECHO-Expands-Industrial-Power-Lineup-with-Rental-Ready-Light-Towers-and-400-kVA-Generator.html",
+       "category": "product_launch",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.accessnewswire.com/newsroom/en/industrial-and-manufacturing/sangiacomo-presses-expands-press-lineup-with-high-speed-models-larger-1137797",
+       "category": "product_launch",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.streetinsider.com/Press+Releases/Powers+Equipment+Launches+KitchenKold%2C+Commercial+Kitchen+Products/26128736.html",
+       "category": "product_launch",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Powers Equipment"
+      },
+      {
+       "url": "https://www.cantechletter.com/newswires/sepac-announces-launch-of-seb-max-spring-applied-friction-brake-line-designed-for-aerospace-defense-applications/",
+       "category": "product_launch",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.smartindustry.com/industry-news/product/55357507/new-product-roundup-companies-launch-platforms-to-improve-maintenance-on-factory-floors",
+       "category": "product_launch",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.plasticstoday.com/injection-molding/engel-names-martin-weger-chief-production-officer",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.oemoffhighway.com/fluid-power/pumps-motors/hydraulic-pumps/article/22971772/alkon-corporation-alkon-corporation-names-rahul-deshmukh-ceo",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "Alkon"
+      },
+      {
+       "url": "https://www.packworld.com/trends/workforce/news/22966425/turck-turck-usa-announces-appointment-of-rob-nugent-as-new-president-and-ceo",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "TURCK USA"
+      },
+      {
+       "url": "https://www.textileworld.com/textile-world/people/2026/01/mahlo-gmbh-co-kg-names-steefan-moll-ceo/",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.nffs.org/news/metaltek-names-david-bacon-chief-executive-officer",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.processingmagazine.com/news-notes/news/55365134/bp-littleford-appoints-john-maher-as-chief-executive-officer",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "right",
+       "why": "B&P Littleford"
+      },
+      {
+       "url": "https://www.oemoffhighway.com/market-analysis/industry-news/agriculture/article/22957708/cnh-industrial-cnh-names-materazzo-chief-manufacturing-officer-worthen-chief-legal-and-compliance-officer",
+       "category": "leadership_change",
+       "kind": "event",
+       "required": true,
+       "outcome": "missed",
+       "why": "name unresolved"
+      },
+      {
+       "url": "https://www.panorama-consulting.com/?p=274870",
+       "category": "technology",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.acumatica.com/blog/cloud-erp-implementations-flexible",
+       "category": "technology",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.syspro.com/blog/what-is-erp/",
+       "category": "technology",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      },
+      {
+       "url": "https://www.plasticsmachinerymanufacturing.com/features/article/55268548/so-you-need-a-new-erp-now-what",
+       "category": "technology",
+       "kind": "no_company",
+       "required": false,
+       "outcome": "correctly ignored",
+       "why": "not_an_event"
+      }
+     ],
+     "unresolvedKept": 10
+    }
+   },
+   "firstMeasurement": {
+    "engine": "5adea55e",
+    "found": 4,
+    "of": 20,
+    "wrong": 3,
+    "reported": 7
+   }
+  }
+ },
+ "development": {
+  "d39f43d0 (release)": {
+   "found": 4,
+   "of": 31,
+   "wrong": 0
+  },
+  "6afe6ab8": {
+   "found": 10,
+   "of": 31,
+   "wrong": 0
+  },
+  "final": {
+   "found": 11,
+   "of": 31,
+   "wrong": 0
+  }
+ }
+}

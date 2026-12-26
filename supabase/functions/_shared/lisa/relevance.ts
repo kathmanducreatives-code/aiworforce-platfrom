@@ -81,7 +81,30 @@ function whyNow(s: LisaSignal, now: Date): string {
   return `Announced ${when}: ${what[s.category]}.`;
 }
 
-function nextStep(s: LisaSignal): string {
+/**
+ * PROJECT SCALE is a hint about size, never proof: at a target of ≤ 500 employees, a project of $100M+
+ * or 500+ jobs is rarely such a company. It lowers the ranking and says so; it never rejects, and the
+ * ICP assessment still says "size unknown" (investment and jobs are not a headcount).
+ */
+export const SCALE_MIN_USD_M = 100, SCALE_MIN_JOBS = 500, SCALE_TARGET_MAX = 500, SCALE_NEAR_CHARS = 200;
+export function scaleHint(s: Pick<LisaSignal, "company_name" | "title" | "evidence">, size: { max: number | null } | null | undefined): string | null {
+  if (typeof size?.max !== "number" || size.max > SCALE_TARGET_MAX) return null;
+  const t = [s.title, ...s.evidence.map((e) => e.excerpt)].join(" | ");
+  // Only the figure stated NEXT TO the company is its project: a governor's release also quotes the
+  // state's total ("won over $41 billion in private sector investments").
+  const first = s.company_name.trim().split(/\s+/)[0] ?? "";
+  const names = first.length < 2 ? [] : [...t.matchAll(new RegExp(first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"))].map((m) => m.index!);
+  const nearest = (re: RegExp, value: (m: RegExpMatchArray) => number) => [...t.matchAll(re)]
+    .map((m) => ({ v: value(m), d: Math.min(Infinity, ...names.map((n) => Math.abs(m.index! - n))) }))
+    .filter((x) => x.d <= SCALE_NEAR_CHARS).sort((x, y) => x.d - y.d)[0]?.v ?? 0;
+  const usd = nearest(/(?:\$\s?(\d+(?:\.\d+)?)\+?\s?(million|billion|[mb]n?)\b|\b(\d+(?:\.\d+)?)\s?(million|billion) (?:U\.S\. |US )?dollars\b)/gi,
+    (m) => Number(m[1] ?? m[3]) * (/^b/i.test(m[2] ?? m[4]) ? 1000 : 1));
+  if (usd >= SCALE_MIN_USD_M) return `$${usd >= 1000 ? `${usd / 1000} billion` : `${usd} million`}`;
+  const jobs = nearest(/\b(\d[\d,]*)\s+(?:new |additional |more )*jobs\b/gi, (m) => Number(m[1].replace(/,/g, "")));
+  return jobs >= SCALE_MIN_JOBS ? `${jobs.toLocaleString("en-US")} jobs` : null;
+}
+
+function nextStep(s: LisaSignal, scale: string | null): string {
   if (s.subject_type === "competitor") {
     return {
       funding: `Expect ${s.company_name} to push harder in your market — review your positioning against them and brief your team.`,
@@ -92,8 +115,11 @@ function nextStep(s: LisaSignal): string {
       technology: `Note what ${s.company_name} adopted; check how it changes their offer against yours.`,
     }[s.category];
   }
+  if (scale) return `Check how many people ${s.company_name} employs before anything else: a project of ${scale} usually means a company far larger than your target.`;
   return {
-    expansion: `Research ${s.company_name} in Leads to see whether they fit your ICP (approval required before any spend).`,
+    expansion: s.company_domain
+      ? `Ask ATLAS to check ${s.company_name} (${s.company_domain}) for size, location and industry (approval required before any spend).`
+      : `Confirm ${s.company_name}'s website first, then ask ATLAS to check size, location and industry (approval required before any spend).`,
     funding: `Consider ${s.company_name} as an account to research while budgets are being set.`,
     hiring: `Consider whether ${s.company_name}'s hiring creates a need you solve.`,
     product_launch: `Note ${s.company_name}'s launch; it may change what they buy.`,
@@ -104,8 +130,10 @@ function nextStep(s: LisaSignal): string {
 
 export function evaluateRelevance(
   s: LisaSignal, brain: SharedBrainContext | null, watch: Pick<WatchSubject, "kind" | "origin">, now: Date,
+  opts: { target_size?: { min: number | null; max: number | null } | null } = {},
 ): Relevance {
-  const base = { why_now: whyNow(s, now), suggested_action: nextStep(s), brain_fingerprint: brain?.fingerprint ?? null, brain_context_id: brain?.context_id ?? null, computed_at: now.toISOString() };
+  const scale = s.subject_type === "company" ? scaleHint(s, opts.target_size) : null;
+  const base = { why_now: whyNow(s, now), suggested_action: nextStep(s, scale), brain_fingerprint: brain?.fingerprint ?? null, brain_context_id: brain?.context_id ?? null, computed_at: now.toISOString() };
   const text = `${s.title} ${s.description} ${s.evidence.map((e) => e.excerpt).join(" ")}`;
   const place = typeof (s as unknown as { location?: string }).location === "string" ? (s as unknown as { location: string }).location : null;
   const location = place ?? (text.match(/\bin\s+([A-Z][A-Za-z.'-]+(?:[ ,]+[A-Z][A-Za-z.'-]+){0,3})/)?.[1] ?? null);
@@ -158,6 +186,8 @@ export function evaluateRelevance(
   else if (v === "self_reported") { score += 5; reasons.push("Announced by the company itself (+5)"); }
   else if (v === "single_source") { score -= 15; reasons.push("Only one independent source (−15)"); }
   else if (v === "contradicted") { score -= 40; reasons.push("Sources contradict each other (−40)"); }
+
+  if (scale) { score -= 25; reasons.push(`A project of ${scale} is unusual for your target of up to ${opts.target_size!.max} employees; company size not confirmed (−25)`); }
 
   score = Math.max(0, Math.min(100, score));
   const band: Relevance["band"] = score >= 60 ? "high" : score >= 40 ? "medium" : "low";

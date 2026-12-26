@@ -45,7 +45,7 @@ export const UNIFIED: UnifiedScenario[] = [
     categories: ["expansion", "hiring", "funding"],
     expect: {
       applied: true, narrowed: ["expansion"], narrowedWords: ["logistics", "Midwest"], never: /\bKansas\b/, link: "declared_trigger",
-      exact: { expansion: "logistics company opening a new warehouse Midwest", hiring: "manufacturer hiring expansion new jobs United States", funding: "manufacturer raises funding United States" },
+      exact: { expansion: "logistics company opening a new warehouse Midwest", hiring: "manufacturer to hire workers OR hiring new jobs United States", funding: "manufacturer receives investment OR funding United States" },
     },
   },
   {

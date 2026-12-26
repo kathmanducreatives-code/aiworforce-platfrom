@@ -47,6 +47,7 @@ import { compileHarvestCompanySearchInput, type HarvestCompanySearchInput } from
 import { companySizeBandsFor, industryIdsForVertical, industrySuggestions } from "../icpDiscoveryConstraints.ts";
 import { sliceInput, type WalkSlice } from "./discoveryWalk.ts";
 
+import { sectorOf } from "./industryEvidence.ts";
 import { oncePerLabel, proofNeeded, resolveRequirementRoutes, uncheckedQuestion, uncheckedRequired, type ProofDimension, type RequirementRoute } from "./capabilityResolution.ts";
 
 export const STRATEGY_PLANNER_VERSION = "discovery-strategy-v2" as const;
@@ -217,18 +218,25 @@ export const DISCOVERY_CAPABILITIES: Readonly<Record<string, DiscoveryCapability
   },
 } satisfies Record<string, DiscoveryCapability>);
 
+/** The REQUIRED industries the two-source rule can decide (industryEvidence.ts); [] when there are none. */
+export function requiredSectors(spec: Pick<DiscoverySpec, "requirements">): string[] {
+  return [...new Set(spec.requirements.criteria.filter((c) => c.kind === "hard" && c.dimension === "industry" && !!sectorOf(c.value)).map((c) => String(c.value)))];
+}
+
 /**
  * The capability chain a strategy runs for THIS request, in order. Apify-led
  * strategies discover BY the request's defining signal: open roles → job search,
  * posts on a topic → post search. Companies are verified BEFORE their people are
  * bought, so no record is spent on a disproven company.
  */
-export function chainFor(strategy: DiscoveryStrategyId, spec: DiscoverySpec, opts: { companySearch?: boolean } = {}): readonly string[] {
+export function chainFor(strategy: DiscoveryStrategyId, spec: DiscoverySpec, opts: { companySearch?: boolean; twoSourceIndustry?: boolean } = {}): readonly string[] {
   const kinds = new Set(spec.signals.map((x) => x.kind));
   // COMPANY-FIRST, ONLY BEHIND ITS FLAG: with no hiring or post signal, a request defined by
   // industry / size / location is discovered by company search. Off, it falls through to job
   // search exactly as before — which `judge` refuses ("names no hiring signal").
-  const companyFirst = !!opts.companySearch && !spec.wantsPeople && (spec.industry.length > 0 || spec.geography.length > 0 || !!spec.employees);
+  // With people wanted, only the LeadOcean-by-domain chain takes it: that step buys people for companies
+  // already eligible, so company search → record → people is the company-first order (2026-12-26).
+  const companyFirst = !!opts.companySearch && (!spec.wantsPeople || strategy === "apify_plus_leadocean") && (spec.industry.length > 0 || spec.geography.length > 0 || !!spec.employees);
   // A NAMED COMPANY IS FOUND BY ITS NAME, not discovered by a search for others (D1 2026-12-19).
   // So is one whose website or LinkedIn page is known, unless a signal defines the request: its record
   // is read and proven first, never a people search that takes a provider's word for the employer.
@@ -244,7 +252,9 @@ export function chainFor(strategy: DiscoveryStrategyId, spec: DiscoverySpec, opt
   // ("Exclude consumer-only companies", an industry like "B2B SaaS"): proofNeeded says which.
   // Flexible Discovery reads the website for a business-model PREFERENCE too ("B2B", a relaxed
   // "exclude consumer-only"): it ranks by it, within the same approved step.
-  const bm = spec.requirements.criteria.some((c) => (c.kind === "hard" || !!spec.flexible) && proofNeeded(c as never).includes("business_model")) ? ["apify.website_business_model"] : [];
+  const bm = spec.requirements.criteria.some((c) => (c.kind === "hard" || !!spec.flexible) && proofNeeded(c as never).includes("business_model"))
+    // TWO-SOURCE INDUSTRY (industryEvidence.ts, own switch): the same pages also answer a required plain sector.
+    || (!!opts.twoSourceIndustry && requiredSectors(spec).length > 0) ? ["apify.website_business_model"] : [];
   switch (strategy) {
     case "leadocean_only": return ["leadocean.people_search"];
     case "leadocean_plus_apify": return ["leadocean.people_search", rec];
@@ -475,6 +485,8 @@ export interface StrategyContext {
   businessModelGrounding?: boolean;
   /** LEAD_PIPELINE_COMPANY_SEARCH: company-first discovery may seed a chain with no signal. Off by default. */
   companySearch?: boolean;
+  /** LEAD_PIPELINE_TWO_SOURCE_INDUSTRY: record + own website together may prove a plain sector. Off by default. */
+  twoSourceIndustry?: boolean;
   /** Who the plan is for and under which interpretation contract: bound into the plan hash. */
   /** `signal`: the canonical signal a handoff plan is for, and whether it is a synthetic fixture (absent = no handoff; same hash as before). */
   binding?: { workspaceId: string; contractVersion: string; signal?: { id: string; fixture: boolean } | null };
@@ -669,14 +681,18 @@ export function hiringFunctions(spec: DiscoverySpec): string[] {
   return familyOnly ? [...new Set(s.roleFamilies.flatMap((f) => FAMILY_FUNCTIONS[f] ?? []))] : [];
 }
 
+/** The refusal that keeps Auto company-first (one wording: questionsFor recognises it). */
+const CONTACTS_FIRST = "buys contacts before their companies are qualified";
+
 function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: StrategyContext): StrategyCandidate {
   const refusals: string[] = [];
   const limitations: Limitation[] = [];
   const rationale: string[] = [];
   // Business-model verification reads pages with the shared grounded classifier: without the
   // model the step is not in the chain, so the requirement routes to not_checkable (a question).
-  const chain = chainFor(strategy, spec, { companySearch: ctx.companySearch }).map((id) => DISCOVERY_CAPABILITIES[id])
-    .filter((c) => c.id !== "apify.website_business_model" || ctx.businessModelGrounding === true);
+  const chain = chainFor(strategy, spec, { companySearch: ctx.companySearch, twoSourceIndustry: ctx.twoSourceIndustry }).map((id) => DISCOVERY_CAPABILITIES[id])
+    // The two-source industry reading asks no model, so it may keep the page step without one.
+    .filter((c) => c.id !== "apify.website_business_model" || ctx.businessModelGrounding === true || (!!ctx.twoSourceIndustry && requiredSectors(spec).length > 0));
   const n = spec.requestedCount;
 
   // 1 every capability in the chain must be available, its provider usable here
@@ -752,7 +768,9 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
   };
   if (spec.geography.length) need(`headquarters in ${spec.geography.join(" or ")}`, proves.has("headquarters"), true);
   if (spec.employees) need(`size ${spec.employees.min ?? "?"}–${spec.employees.max ?? "?"} employees`, proves.has("size_band"), true);
-  if (spec.industry.length) limitations.push({ code: "unverifiable_requirement", detail: `industry "${spec.industry.join(", ")}": a taxonomy label proves no industry; it narrows discovery only and leads stay needs_verification on it` });
+  const proven = ctx.twoSourceIndustry && chain.some((c) => c.id === "apify.website_business_model") && chain.some((c) => c.id === "apify.linkedin_company_record") ? requiredSectors(spec) : [];
+  if (proven.length) provable.push(`industry ${proven.join(" or ")} (company record and own website together)`);
+  if (spec.industry.some((v) => !proven.includes(String(v)))) limitations.push({ code: "unverifiable_requirement", detail: `industry "${spec.industry.join(", ")}": a taxonomy label proves no industry; it narrows discovery only and leads stay needs_verification on it` });
   // S2: an either/or group is ONE requirement, met when ANY member can be proven; its
   // members are judged below as ranking signals, never as hard requirements on their own.
   const inGroup = new Set((spec.signalAlternatives ?? []).flat());
@@ -795,11 +813,24 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
   // `allowReviewOnly` is the user's explicit, hash-bound decision to buy candidates anyway;
   // those leads stay `needs verification` on the unchecked requirement.
   const provesBy = new Map<ProofDimension, string[]>();
-  for (const c of chain) for (const d of c.proves) provesBy.set(d as ProofDimension, [...(provesBy.get(d as ProofDimension) ?? []), c.id]);
-  const requirementRoutes = resolveRequirementRoutes(spec.requirements.criteria, provesBy);
+  const site = chain.find((c) => c.id === "apify.website_business_model"), record = chain.find((c) => c.id === "apify.linkedin_company_record");
+  const sectors = ctx.twoSourceIndustry && site && record ? requiredSectors(spec) : [];
+  for (const c of chain) for (const d of c.proves) if (d !== "business_model" || ctx.businessModelGrounding === true) provesBy.set(d as ProofDimension, [...(provesBy.get(d as ProofDimension) ?? []), c.id]);
+  const requirementRoutes = resolveRequirementRoutes(spec.requirements.criteria, provesBy, sectors.length ? { industries: sectors, by: [record!.id, site!.id] } : null);
   const unchecked = uncheckedRequired(requirementRoutes);
   if (unchecked.length && !ctx.user?.allowReviewOnly) {
     refusals.push(`no lead could become qualified: ${oncePerLabel(unchecked).map((r) => `"${r.label}" (${r.explanation.replace(/^required, but /, "")})`).join("; ")} — run it as review-only, change the requirement, or cancel`);
+  }
+
+  // THE SAFE AUTOMATIC ORDER IS COMPANY FIRST, FOR EVERY REQUEST. A people search buys contacts at
+  // companies nobody has checked (Brain TEST: 10 LeadOcean contacts bought on 2026-12-04, 0 qualified).
+  // Agentory never picks that order by itself; the user still can, and the plan says what it risks.
+  if (!identified.length && discover.role === "discover_people") {
+    if (ctx.user?.strategy === strategy) {
+      limitations.push({ code: "unverified_claim", detail: "contacts are bought before their companies are checked: some will belong to companies that do not fit" });
+    } else {
+      refusals.push(`${strategy} ${CONTACTS_FIRST}; Agentory does not choose that automatically (choose it yourself to accept that, or use a company-first search)`);
+    }
   }
 
   // 4 forbidden broadening: a required filter the discovery step cannot apply
@@ -860,7 +891,7 @@ function judge(strategy: DiscoveryStrategyId, spec: DiscoverySpec, ctx: Strategy
         const max = Math.max(1, Math.min(companies, Math.ceil(n * 1.5)));
         const runs = websiteRunsFor(max);
         out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: max * WEBSITE_PAGES_PER_COMPANY, estimate: { leadoceanRecords: 0, apifyUsd: r6(runs * usd(c, max)) },
-          why: `the business model, from ≤3 of each company's own pages, for up to ${max} companies that pass every other check (${runs} run${runs === 1 ? "" : "s"} of ≤100 pages)` });
+          why: `${proven.length ? (spec.requirements.criteria.some((c) => c.kind === "hard" && proofNeeded(c as never).includes("business_model")) ? "the industry and the business model" : "the industry") : "the business model"}, from ≤3 of each company's own pages, for up to ${max} companies that pass every other check (${runs} run${runs === 1 ? "" : "s"} of ≤100 pages)` });
       } else if (c.role === "verify_company") {
         const max = Math.max(0, Math.min(100, companies - (ctx.cachedCompanyRecords ?? 0)));
         out.push({ capability: c.id, provider: c.provider, role: c.role, maxItems: Math.max(1, max), estimate: { leadoceanRecords: 0, apifyUsd: max ? usd(c, max) : 0 }, why: "identity, HQ-flagged location and declared size band for each discovered company (one batched run)" });
@@ -1037,7 +1068,13 @@ export function planStrategy(spec: DiscoverySpec, ctx: StrategyContext, advice?:
  * does not turn into a requirement question.
  */
 function questionsFor(candidates: readonly StrategyCandidate[]): string[] {
-  const viable = candidates.filter((c) => c.refusals.every((r) => r.startsWith("no lead could become qualified")) && c.refusals.length > 0);
+  // Refused only for its order: runnable the moment the user chooses it, so it still has a question to ask.
+  const contactsFirst = (r: string) => r.includes(CONTACTS_FIRST);
+  const own = candidates.filter((c) => c.refusals.length > 0 && c.refusals.every(contactsFirst));
+  if (own.length) {
+    return [`No company-first search is available for this request. ${own.map((c) => c.strategy).join(" or ")} could run, but it buys contacts before their companies are checked, so some will not fit. Choose it yourself to accept that, or add a hiring signal or a company's website so companies are checked first?`];
+  }
+  const viable = candidates.filter((c) => c.refusals.some((r) => r.startsWith("no lead could become qualified")) && c.refusals.every((r) => r.startsWith("no lead could become qualified") || contactsFirst(r)));
   if (!viable.length) return [];
   const ids = new Set(uncheckedRequired(viable[0].requirementRoutes).map((r) => r.criterionId));
   for (const c of viable.slice(1)) for (const id of [...ids]) if (!uncheckedRequired(c.requirementRoutes).some((r) => r.criterionId === id)) ids.delete(id);

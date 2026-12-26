@@ -47,6 +47,17 @@ export function lisaPlanReadiness(env: (k: string) => string | undefined, worksp
   return { lisa, fixture_mode: false, source_reading: lisa && sourceReadingEnabled(env) };
 }
 
+/**
+ * How pages are read once reading is ON (2026-12-26). `LISA_SOURCE_READING_MODE`:
+ *   unset / "model"  every page goes to the fact model (V2.2 behaviour)
+ *   "rules"          the company and its website by rules; no model is ever called
+ *   "rules_first"    rules, then the model only for a page whose company the rules could not name
+ * An unknown value is the cheapest: "rules". It never switches reading on by itself.
+ */
+export function sourceReadingMode(env: (k: string) => string | undefined): "model" | "rules" | "rules_first" {
+  const v = (env("LISA_SOURCE_READING_MODE") ?? "").trim();
+  return v === "" || v === "model" ? "model" : v === "rules_first" ? "rules_first" : "rules";
+}
 /** V2.2: bounded original-source reading (paid page reads + grounded model extraction). Default OFF. */
 export function sourceReadingEnabled(env: (k: string) => string | undefined): boolean {
   return env("LISA_SOURCE_READING_ENABLED") === "true";
@@ -122,7 +133,7 @@ export function watchFromPlan(plan: PlanRow): { ok: true; watch: WatchSubject; n
   const rolesPart = roles.length ? { roles } : {};
   // lisa-research-1: the research plan drafted with this plan (absent on legacy plans → templates).
   const research = storedResearch(sc.research, categories);
-  const researchPart = research ? { research: research.queries.map((r) => ({ category: r.category, query: r.query })), ...(research.site_terms.length ? { site_terms: research.site_terms } : {}) } : {};
+  const researchPart = research ? { research: research.queries.map((r) => ({ category: r.category, query: r.query, ...(r.variants?.length ? { variants: r.variants.map((v) => v.query) } : {}) })), ...(research.site_terms.length ? { site_terms: research.site_terms } : {}) } : {};
   const not_collected = plan.signal_categories.filter((c) => !(LISA_CATEGORIES as readonly string[]).includes(c));
   if (!categories.length) return { ok: false, reason: `LISA does not collect ${plan.signal_categories.join(", ")} yet` };
   if (plan.kind === "company") {

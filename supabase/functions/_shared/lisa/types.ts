@@ -94,7 +94,9 @@ export interface WatchSubject {
    * lisa-research-1: the APPROVED research queries stored on the plan (researchPlan.ts). When present,
    * they are the search plan — no template is consulted. Absent on legacy plans (templates run).
    */
-  research?: Array<{ category: LisaCategory; query: string }>;
+  research?: Array<{ category: LisaCategory; query: string; /** The same search for the other target industries (rotation). */ variants?: string[] }>;
+  /** Template searches step through the target industries instead of always using the first (switch, default off). */
+  rotate_industries?: boolean;
   /** Place-of-business words from the Brain ("clinic", "branch") the expansion extractor accepts for this plan. */
   site_terms?: string[];
 }

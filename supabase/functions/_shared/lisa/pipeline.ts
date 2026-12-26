@@ -17,11 +17,12 @@
 //   * A budget refusal stops collection before any query is sent.
 
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
-import { planQueries, type CollectContext } from "./collectors.ts";
-import { extract } from "./extract.ts";
+import { planQueries, rotationTurn, type CollectContext } from "./collectors.ts";
+import { companyFromHeadline, domainOf, extract } from "./extract.ts";
+import { ownSiteDomain } from "./identity.ts";
 import { evaluateRelevance } from "./relevance.ts";
 import { isStale, SIGNAL_TYPE, verify } from "./verify.ts";
-import type { DropReason, JobPostingSource, LisaCategory, LisaSignal, Observation, SearchSource, WatchSubject } from "./types.ts";
+import type { DropReason, JobPostingSource, LisaCategory, LisaSignal, Observation, SearchHit, SearchSource, WatchSubject } from "./types.ts";
 import { markSyndication, normalizeUrl } from "./sourceQuality.ts";
 import { extractJobPosting } from "./extract.ts";
 import { planJobSearch } from "./collectors.ts";
@@ -146,6 +147,7 @@ export function collectContext(brain: SharedBrainContext | null, now: Date, subj
     industries,
     geographies,
     year: now.getUTCFullYear(),
+    rotation: rotationTurn(now),
     // Jobs whose hiring is a signal — NOT buyer personas (a CEO buyer is not an AE vacancy).
     // The user's requested roles first; otherwise the Brain's watched titles.
     jobTitles: subject?.roles?.length ? [...new Set(subject.roles.map((t) => t.trim()).filter(Boolean))]
@@ -233,7 +235,10 @@ export function buildSignals(
       lifecycle_status: verification.retracted ? "retracted" : verification.level === "contradicted" ? "contradicted" : "active",
       collection_method: method, provider, processing_status: "new", watch_origin: subject.origin,
     };
-    s.relevance = evaluateRelevance(s, brain, subject, now);
+    // The page is the company's own site: its address is known for free. Set after keying, so a stored
+    // event's identity key never changes (a domain-keyed copy would be a second signal).
+    s.company_domain ??= g.obs.filter((o) => o.source_type === "company_site").map((o) => ownSiteDomain(s.company_name, o.source_domain)).find(Boolean) ?? null;
+    s.relevance = evaluateRelevance(s, brain, subject, now, { target_size: target.size });
     if (s.relevance.band === "excluded") { dropped.push({ reason: "excluded", url: s.source_url }); continue; }
     // ── V2.2: facts, timing against the requested window, and the separated assessment ──
     const milestones = factsOf(facts, "planned_milestone").map((m) => ({ what: m.what ?? "planned milestone", date: String(m.value), precision: (m.precision ?? "year") as DatePrecision }));
@@ -284,6 +289,51 @@ export function readingCandidates(subject: WatchSubject, observations: Observati
   });
 }
 
+// ── HITS WORTH ONE MORE LOOK (2026-12-26) ──────────────────────────────────────────────────────
+// "Local company looking to hire over 100 people" names nobody, and "Weidmann celebrates expansion" states
+// no place: the headline rules rightly reject both, and the article answers them. Lists, advice, price and
+// salary pages never qualify, whatever words they use.
+const LIST_OR_ADVICE = /^\W*(?:\d+|(?:the )?top|(?:the )?best|how|what|why|when|which|should|so,|is|are|tips|guide|ways)\b|\b(?:year in review|round-?up|recent (?:investments|news)|how to|guide|trends?|report finds|survey|forecast|outlook|salary|salaries|explained|vs\.?|comparison|case study|webinar|podcast|jobs in|job description|definitive|weekly|things to know|manufacturers (?:are |that are |expanding|break|ramp|plan)|firms plan|companies (?:launch|spotlight|expanding))\b|\?\s*$/i;
+const EVENT_WORDS: Record<LisaCategory, RegExp> = {
+  expansion: /\b(expan\w*|open(?:s|ed|ing)?|groundbreaking|breaks? ground|broke ground|new (?:\w+[ -]){0,3}(?:plant|facility|building|campus|office|warehouse|headquarters|factory|location|branch)|(?:invest|add|build|bring|grow)(?:s|ing)?)\b/i,
+  hiring: /\b(hir(?:e|es|ing)|new jobs|jobs|workers|job fair|recruit\w*|positions)\b/i,
+  funding: /\b(invest(?:s|ment|or)?|equity|stake|recapitali\w+|acqui\w+|fund(?:s|ing|ed)?|raises?|capital|partners with)\b/i,
+  product_launch: /\b(launch\w*|introduc\w*|unveil\w*|new (?:\w+[ -]){0,3}(?:products?|lines?|models?|series)|line-?up|debut\w*|expands?)\b/i,
+  leadership_change: /\b(president|ceo|coo|cfo|chief|leader(?:ship)?|vice president|general manager)\b/i,
+  technology: /\b(erp|crm|mes|wms|software|system|platform|automat\w*|robot\w*|go(?:es)?[- ]live|digital|cloud|acumatica|netsuite|epicor|infor|sap|oracle|dynamics)\b/i,
+};
+function looksLikeEvent(hit: SearchHit, category: LisaCategory, reason: DropReason | undefined): boolean {
+  if (!hit?.url) return false;
+  if (reason !== "not_an_event" && reason !== "below_significance") return false;
+  const title = String(hit?.title ?? "");
+  return !LIST_OR_ADVICE.test(title) && EVENT_WORDS[category].test(title);
+}
+const nearKey = (url: string | null | undefined) => `near|${normalizeUrl(url) ?? url ?? ""}`;
+function nearCandidates(near: Array<{ hit: SearchHit; category: LisaCategory }>, known: Observation[]): ReadingCandidate[] {
+  const seen = new Set(known.map((o) => normalizeUrl(o.source_url) ?? o.source_url));
+  return near.flatMap(({ hit, category }) => {
+    const raw = String(hit.url ?? ""), title = String(hit.title ?? ""), url = normalizeUrl(raw) ?? raw;
+    if (seen.has(url)) return [];
+    seen.add(url);
+    const o: Observation = { category, company_name: companyFromHeadline(title) ?? "", company_domain: null, title, description: hit.description ?? "", attributes: {},
+      event_date: null, source_url: url, fetch_url: raw, source_domain: domainOf(raw) ?? "", source_type: "news", excerpt: title, negation: null,
+      identity: { status: "unresolved", role_hint: "generic", reason: "the headline did not state the event" } };
+    return [{ key: nearKey(hit.url), obs: [o], in_scope: true, unresolved: true, maybe_old: false, near: true }];
+  });
+}
+function recoverEvent(hit: SearchHit, category: LisaCategory, subject: WatchSubject, f: EventFactsV1, lead: string): Observation | null {
+  const name = firstFact(f, "company_name");
+  if (!name || !lead) return null;
+  const o = extract({ ...hit, description: lead, published_at: hit.published_at ?? (firstFact(f, "publication_date")?.value as string | undefined) ?? null }, subject, category).observations[0];
+  if (!o) return null;
+  // Some sentence of the opening must state this kind of event about this company, by name; or the event
+  // sentence itself says "the company". The headline alone ("Local plant breaks ground") proves neither.
+  const word = String(name.value).split(/\s+/)[0].toLowerCase(), excerpt = o.excerpt.toLowerCase();
+  const said = lead.split(/(?<=[.!?])\s+/).some((x) => x.toLowerCase().includes(word) && EVENT_WORDS[category].test(x));
+  if (!said && !excerpt.includes(word) && !/\b(?:the|this) (?:company|manufacturer|business|firm|contractor|distributor|\w+maker)\b|\bit (?:will|is|plans)\b/i.test(excerpt)) return null;
+  return { ...o, company_name: String(name.value), identity: { status: "candidate", role_hint: "company", reason: "named in the original source" }, description: hit.description || o.description };
+}
+
 function bump(c: PassCounts, r: DropReason, n = 1) { c.dropped[r] = (c.dropped[r] ?? 0) + n; }
 
 async function withTimeout<T>(ms: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -301,6 +351,8 @@ export async function runPass(input: PassInput): Promise<PassResult> {
   const plan = planQueries(input.subject, collectContext(input.brain, input.now, input.subject));
   counts.queries_planned = plan.length;
   const observations: Observation[] = [];
+  /** Hits the headline rules rejected although they looked like the event (read once more, within the page cap). */
+  const near: Array<{ hit: SearchHit; category: LisaCategory }> = [];
 
   const limit = input.limit ?? 5;
   const stopNow = () => { if (input.shouldStop?.()) { input.meter?.stop("emergency_stop"); return true; } return !!input.meter?.isStopped; };
@@ -330,6 +382,7 @@ export async function runPass(input: PassInput): Promise<PassResult> {
     for (const hit of hits!) {
       const ex = extract(hit, input.subject, step.category);
       observations.push(...ex.observations);
+      if (input.reader && !ex.observations.length && looksLikeEvent(hit, step.category, ex.dropped[0]?.reason)) near.push({ hit, category: step.category });
       for (const d of ex.dropped) bump(counts, d.reason);
       const f = (counts.funnel ??= []);
       if (f.length < FUNNEL_SAMPLE_MAX) {
@@ -377,11 +430,23 @@ export async function runPass(input: PassInput): Promise<PassResult> {
   // ── V2.2: bounded original-source reading (only when a reader is wired; it is off by default) ──
   const target = targetFor(input.subject, input.brain, input.now);
   let facts: Map<string, EventFactsV1> | undefined;
-  if (input.reader && observations.length) {
+  if (input.reader && (observations.length || near.length)) {
     const maxPages = Math.max(0, Math.min(input.max_pages ?? 6, input.meter?.caps.max_pages ?? Infinity));
-    const read = await readSources({ candidates: readingCandidates(input.subject, observations, target, input.now), reader: input.reader,
+    const rules = !input.reader.model || !!input.reader.rules_first;
+    const read = await readSources({ candidates: [...readingCandidates(input.subject, observations, target, input.now), ...(rules ? nearCandidates(near, observations) : [])], reader: input.reader,
       meter: input.meter ?? null, maxPages, now: input.now, shouldStop: input.shouldStop });
     facts = read.facts;
+    // A rejected hit becomes an event only when its page names one company AND the article's own opening
+    // states the event about it, under the same rules as any headline.
+    for (const n of rules ? near : []) {
+      const f = read.facts.get(nearKey(n.hit.url)), lead = read.leads.get(nearKey(n.hit.url)) ?? "";
+      const o = f ? recoverEvent(n.hit, n.category, input.subject, f, lead) : null;
+      if (!o || !f) continue;
+      observations.push(o);
+      facts.set(groupObservations(input.subject, [o], input.now.toISOString())[0].key, f);
+      read.report.recovered = (read.report.recovered ?? 0) + 1;
+    }
+    counts.observations = observations.length;
     counts.reading = read.report;
     if (read.report.stopped) errors.push(`reading stopped: ${read.report.stopped}`);
   }

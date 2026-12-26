@@ -23,11 +23,17 @@
 // platform ledger (`signal_source_read`) before it is fetched; every model call reserves its
 // worst-case USD (full prompt + output ceiling) before it is sent. A refusal at any of these stops
 // ALL further reading in the run. A failed page or model call is NOT retried.
+//
+// WITHOUT A MODEL (2026-12-26). `model: null` reads the same pages by RULES (pageFacts.ts): the company and
+// its website only, one page credit and no model call. `rules_first` calls the model only for a page the
+// rules could not name. In both, pages go first to headlines that are unusable without them: an unconfirmed
+// company, then a hit whose headline looked like the event but did not state it, then a missing website.
 // PURE except for the injected page source and model.
 
 import type { CallBudget } from "./pipeline.ts";
 import { SCRAPE_CREDITS_PER_PAGE, type RunCostMeter } from "./costModel.ts";
 import type { PageSource } from "./providers.ts";
+import { readPageByRules } from "./pageFacts.ts";
 import type { Observation } from "./types.ts";
 import {
   buildExtractionUser, EXTRACTION_MAX_OUTPUT_TOKENS, EXTRACTION_SCHEMA, EXTRACTION_SYSTEM, type EventFactsV1, MAX_PAGE_CHARS, pageText, parseEventFacts,
@@ -35,6 +41,8 @@ import {
 
 /** The extraction prompt's fields around the page text (URL, headline, guess, note), at their largest. */
 const PROMPT_OVERHEAD_CHARS = 1_500;
+/** The most page text the rules look at (local work, no cost). */
+const MAX_RULES_CHARS = 60_000;
 import { domainOf } from "./extract.ts";
 import { normalizeUrl } from "./sourceQuality.ts";
 
@@ -50,7 +58,10 @@ export interface FactModel {
 
 export interface SourceReader {
   pages: PageSource;
-  model: FactModel;
+  /** Null = rules only: no model is ever called. */
+  model: FactModel | null;
+  /** With a model: use it only for a page whose company the rules could not name. */
+  rules_first?: boolean;
   /** Platform-credit budget for `signal_source_read` (the ledger); refusal stops reading. */
   budget: CallBudget;
   /** Facts already held for a normalised URL (read in an earlier run): reused, never re-bought. */
@@ -65,6 +76,8 @@ export interface ReadingCandidate {
   unresolved: boolean;
   /** The snippet suggests the event is older than the window (not proof). */
   maybe_old: boolean;
+  /** A hit the headline rules rejected although it looked like the event: read once more with its page. */
+  near?: boolean;
 }
 
 export interface ReadingReport {
@@ -79,6 +92,10 @@ export interface ReadingReport {
   /** Candidates not read because the page cap left no room (read in a later run, or never). */
   deferred: number;
   stopped: string | null;
+  /** Pages whose company the rules named (no model call). Absent when rules were not used. */
+  named_by_rules?: number;
+  /** Rejected hits the page showed to be an event after all. */
+  recovered?: number;
 }
 
 export const emptyReadingReport = (): ReadingReport => ({ planned: 0, pages_read: 0, cache_hits: 0, page_failures: {}, model_calls: 0,
@@ -87,8 +104,10 @@ export const emptyReadingReport = (): ReadingReport => ({ planned: 0, pages_read
 const official = (o: Observation) => o.source_type === "company_site" || o.source_type === "press_release";
 
 /** The deterministic reading order (see the header). */
-export function shortlist(cands: ReadingCandidate[], max: number): ReadingCandidate[] {
-  const tier = (c: ReadingCandidate) => !c.in_scope || c.maybe_old ? 4 : c.unresolved ? 2 : c.obs.some(official) ? 1 : 3;
+export function shortlist(cands: ReadingCandidate[], max: number, unusableFirst = false): ReadingCandidate[] {
+  const tier = (c: ReadingCandidate) => unusableFirst
+    ? (!c.in_scope || c.maybe_old ? 4 : c.near ? 2 : c.unresolved ? 1 : 3)
+    : !c.in_scope || c.maybe_old ? 4 : c.unresolved ? 2 : c.obs.some(official) ? 1 : 3;
   return [...cands].sort((a, b) => tier(a) - tier(b)
     || b.obs.length - a.obs.length
     || (a.obs.some((o) => o.event_date) ? 1 : 0) - (b.obs.some((o) => o.event_date) ? 1 : 0)
@@ -115,26 +134,31 @@ export async function readSources(i: {
   maxPages: number;
   now: Date;
   shouldStop?: () => boolean;
-}): Promise<{ facts: Map<string, EventFactsV1>; report: ReadingReport }> {
+}): Promise<{ facts: Map<string, EventFactsV1>; leads: Map<string, string>; report: ReadingReport }> {
   const report = emptyReadingReport();
   const facts = new Map<string, EventFactsV1>();
-  const picked = shortlist(i.candidates, i.maxPages);
+  const leads = new Map<string, string>();
+  const model = i.reader.model, useRules = !model || !!i.reader.rules_first;
+  // Without a model nothing is gained by re-reading an event whose company and website are both known.
+  const wanted = useRules ? i.candidates.filter((c) => c.near || c.unresolved || !c.obs.some((o) => o.company_domain || o.source_type === "company_site")) : i.candidates;
+  const picked = shortlist(wanted, i.maxPages, useRules);
+  if (useRules) { report.named_by_rules = 0; report.recovered = 0; }
   report.planned = picked.length;
-  report.deferred = Math.max(0, i.candidates.length - picked.length);
+  report.deferred = Math.max(0, wanted.length - picked.length);
   const bump = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1; };
   for (const c of picked) {
     const page = pageFor(c);
     const url = normalizeUrl(page.source_url) ?? page.source_url;
     const held = i.reader.cached?.get(url);
-    if (held) { facts.set(c.key, held); report.cache_hits++; continue; }
+    if (held && !c.near) { facts.set(c.key, held); report.cache_hits++; continue; }
     if (i.shouldStop?.() || i.meter?.isStopped) { report.stopped = "emergency_stop"; break; }
     // ── page: run meter (hard page cap + USD estimate), then the platform ledger ──
     const res = i.meter ? i.meter.reserve("firecrawl_scrape", 1) : null;
     if (res && !res.ok) { report.stopped = res.reason; break; }
     // A page is bought only if the model call that reads it (a full page, at its worst case) still fits.
-    const fullWorst = i.reader.model.worstCaseUsd(EXTRACTION_SYSTEM.length + MAX_PAGE_CHARS + JSON.stringify(EXTRACTION_SCHEMA).length + PROMPT_OVERHEAD_CHARS,
+    const fullWorst = !model ? 0 : model.worstCaseUsd(EXTRACTION_SYSTEM.length + MAX_PAGE_CHARS + JSON.stringify(EXTRACTION_SCHEMA).length + PROMPT_OVERHEAD_CHARS,
       EXTRACTION_MAX_OUTPUT_TOKENS);
-    if (res?.ok && !i.meter!.modelWouldFit(fullWorst)) { i.meter!.settle(res.id, 0, false); report.stopped = "model_budget_before_page"; break; }
+    if (model && !useRules && res?.ok && !i.meter!.modelWouldFit(fullWorst)) { i.meter!.settle(res.id, 0, false); report.stopped = "model_budget_before_page"; break; }
     const auth = await i.reader.budget.authorize(`read:${url}`);
     if (!auth.ok) { if (res?.ok) i.meter!.settle(res.id, 0, false); report.stopped = `platform: ${auth.reason}`; break; }
     // Fetch the URL as the provider returned it (normalisation can drop a "www." a site needs); cache by the normalised form.
@@ -150,22 +174,36 @@ export async function readSources(i: {
     report.pages_read++;
     const { text, truncated } = pageText(got.markdown);
     if (text.length < 200) { bump(report.page_failures, "too_little_text"); continue; }
+    if (useRules) {
+      const host = domainOf(got.final_url ?? url);
+      const read = readPageByRules({ markdown: got.markdown.slice(0, MAX_RULES_CHARS), url, host, headline: page.title, description: page.description, category: page.category,
+        headline_name: page.company_name || null, resolved: !c.unresolved && !c.near, source_class: official(page) ? "official_announcement" : page.source_type === "news" ? "independent_reporting" : "other",
+        read_at: i.now.toISOString() });
+      const named = read.facts.facts.some((f) => f.field === "company_name");
+      if (named) report.named_by_rules!++;
+      if (named || (!c.unresolved && !c.near) || !model) {
+        facts.set(c.key, read.facts); leads.set(c.key, read.lead); report.facts_kept += read.facts.facts.length;
+        continue;
+      }
+      if (c.near) continue; // the model is for an event whose company is unclear, not for a rejected hit
+    }
+    if (!model) continue;
     // ── model: worst case reserved before the call ──
     const user = buildExtractionUser({ url, text, candidate: page.identity?.status === "unresolved" ? null : page.company_name, headline: page.title });
-    const worst = i.reader.model.worstCaseUsd(EXTRACTION_SYSTEM.length + user.length + JSON.stringify(EXTRACTION_SCHEMA).length, EXTRACTION_MAX_OUTPUT_TOKENS);
+    const worst = model.worstCaseUsd(EXTRACTION_SYSTEM.length + user.length + JSON.stringify(EXTRACTION_SCHEMA).length, EXTRACTION_MAX_OUTPUT_TOKENS);
     const mres = i.meter ? i.meter.reserveModel(worst) : { ok: true as const, id: "" };
     if (!mres.ok) { report.stopped = mres.reason; break; }
-    const out = await i.reader.model.extract({ system: EXTRACTION_SYSTEM, user, schema: EXTRACTION_SCHEMA, maxTokens: EXTRACTION_MAX_OUTPUT_TOKENS });
+    const out = await model.extract({ system: EXTRACTION_SYSTEM, user, schema: EXTRACTION_SCHEMA, maxTokens: EXTRACTION_MAX_OUTPUT_TOKENS });
     const sent = out.ok || out.sent;
     if (i.meter && mres.id) i.meter.settleModel(mres.id, { sent, usd: out.usd, input_tokens: out.input_tokens, output_tokens: out.output_tokens });
     if (sent) report.model_calls++;
     if (!out.ok) { bump(report.model_failures, out.code); continue; }
     const host = domainOf(got.final_url ?? url);
-    const parsed = parseEventFacts(out.value, { text, url, host, truncated, read_at: i.now.toISOString(), model: i.reader.model.model,
+    const parsed = parseEventFacts(out.value, { text, url, host, truncated, read_at: i.now.toISOString(), model: model.model,
       source_class: official(page) ? "official_announcement" : page.source_type === "news" ? "independent_reporting" : "other" });
     report.facts_kept += parsed.facts.length;
     report.facts_rejected += Object.values(parsed.rejected).reduce((a, b) => a + b, 0);
     facts.set(c.key, parsed);
   }
-  return { facts, report };
+  return { facts, leads, report };
 }

@@ -89,6 +89,8 @@ const NEEDS_WORDS: Record<ProofDimension, string> = {
 export function resolveRequirementRoutes(
   criteria: readonly MissionCriterion[],
   proves: ReadonlyMap<ProofDimension, readonly string[]>,
+  /** Two-source industry (industryEvidence.ts): the industries this chain can decide, and the two steps that together do. */
+  twoSource: { industries: readonly string[]; by: readonly string[] } | null = null,
 ): RequirementRoute[] {
   const routes = criteria.map((c): RequirementRoute => {
     const required = c.kind === "hard";
@@ -103,6 +105,10 @@ export function resolveRequirementRoutes(
     if (!required) {
       return { criterionId: c.id, label, necessity: "preferred", dimension: String(c.dimension), needs, route: "ranked_only", checkedBy: checkable ? [...new Set(by)] : [],
         explanation: "a preference: it orders the results and never rejects a company" };
+    }
+    if (twoSource && c.dimension === "industry" && !checkable && twoSource.industries.includes(String(c.value))) {
+      return { criterionId: c.id, label, necessity: "required", dimension: "industry", needs, route: "checked", checkedBy: [...twoSource.by],
+        explanation: "required; proven only when the company record and the company's own website agree, otherwise the company stays pending" };
     }
     return checkable
       ? { criterionId: c.id, label, necessity: "required", dimension: String(c.dimension), needs, route: "checked", checkedBy: [...new Set(by)],

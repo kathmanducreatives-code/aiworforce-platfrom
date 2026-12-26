@@ -43,7 +43,7 @@ import type { CompanyBrainContext } from "../companyBrainCompiler.ts";
 import { gptStructured } from "../gptProvider.ts";
 import { routeModel } from "../gptModelRouter.ts";
 import { categoriesFrom } from "../monitoringInstructions.ts";
-import { collectorFor, industryNoun, maxFor, MAX_QUERIES_PER_PLAN } from "./collectors.ts";
+import { collectorFor, industryNoun, maxFor, MAX_QUERIES_PER_PLAN, smallExpansionQueries, smallTarget } from "./collectors.ts";
 import { LISA_CATEGORIES, type LisaCategory } from "./types.ts";
 import { daysLeft, parseGoals, type GoalInput } from "../brainStrategy/goalModel.ts";
 import { geoRelation, industryRelation } from "../brainStrategy/concepts.ts";
@@ -75,6 +75,8 @@ export interface ResearchContext {
   facility_types: string[] | null;
   /** The goal that narrows some objectives (draft time, flag-gated). Null = no goal source. */
   goal: GoalScope | null;
+  /** Draft one wording per target industry, used in turn (switch, default off). */
+  rotate_industries?: boolean;
 }
 
 /** What one Brain goal does to a plan: where it narrows the search, and what it could not. */
@@ -106,7 +108,14 @@ export interface ResearchObjective {
   /** Set when a goal narrowed this objective: the words its queries must keep. */
   scope?: { goal_id: string; segment: string | null; place: string | null };
 }
-export interface ResearchQuery { objective_id: string; category: LisaCategory; query: string; source: "brain_template" | "model" }
+export interface ResearchQuery {
+  objective_id: string; category: LisaCategory; query: string; source: "brain_template" | "model";
+  /**
+   * INDUSTRY ROTATION (2026-12-26): the same search worded for each OTHER target industry, approved with
+   * the plan. Every run still makes one search for this entry; the turn decides which wording.
+   */
+  industry?: string; variants?: Array<{ industry: string; query: string }>;
+}
 export interface ResearchPlanV1 {
   version: typeof RESEARCH_PLAN_VERSION;
   basis: "brain_template" | "model" | "mixed";
@@ -118,6 +127,8 @@ export interface ResearchPlanV1 {
   rejected: Array<{ objective_id: string | null; query: string; reason: string }>;
   /** The goal source, when one was read (applied or not) — shown in the plan and the inspector. */
   goal_scope?: GoalScope;
+  /** The industries the searches take turns through (only when more than one). */
+  rotation?: { industries: string[] };
 }
 
 // ── CONTEXT ────────────────────────────────────────────────────────────────────────────────
@@ -130,7 +141,7 @@ export function researchContextFromBrain(brain: CompanyBrainContext | null, o: {
   subject?: { name: string; domain: string | null } | null;
   industries?: string[]; geographies?: string[]; company_size?: { min: number | null; max: number | null } | null;
   roles?: string[]; goals?: string[]; facility_types?: string[] | null;
-  goal?: GoalScope | null;
+  goal?: GoalScope | null; rotate_industries?: boolean;
 }): ResearchContext {
   const b = brain;
   const cats = LISA_CATEGORIES.filter((c) => o.categories.includes(c));
@@ -160,6 +171,7 @@ export function researchContextFromBrain(brain: CompanyBrainContext | null, o: {
     categories: cats,
     facility_types: o.facility_types?.length ? [...o.facility_types] : null,
     goal: o.kind === "market" ? o.goal ?? null : null,
+    ...(o.rotate_industries && o.kind === "market" ? { rotate_industries: true } : {}),
   };
 }
 
@@ -291,6 +303,10 @@ export function subjectPhrase(industry: string): string {
   const i = clean(industry);
   if (!i) return "";
   if (/manufacturing$/i.test(i)) return industryNoun(i);
+  // An activity becomes the word headlines use for who does it: nobody writes "contracting company opens".
+  const doer = /^(?:.* )?(distribution|contracting)$/i.exec(i)?.[1].toLowerCase();
+  if (doer) return i.toLowerCase().replace(/(distribution|contracting)$/, doer === "distribution" ? "distributor" : "contractor");
+  if (/^field services?$/i.test(i)) return "field service company";
   const last = i.split(" ").pop() ?? "";
   // A plural noun names the companies ("Credit unions"); a mass noun in -ics does not ("Logistics").
   return /[a-z]{3,}s$/i.test(last) && !/(ss|us|is|ics)$/i.test(last) ? i.toLowerCase() : `${i.toLowerCase()} company`;
@@ -359,35 +375,74 @@ export function researchObjectives(c: ResearchContext): ResearchObjective[] {
   return out;
 }
 
+// The words trade headlines use for each event (quality phase 2026-12-26): "raises funding" is a start-up's
+// phrase; an established small company "receives an investment" or sells a stake.
 const GENERIC_EVENT: Record<LisaCategory, string> = {
-  expansion: "opens new location", funding: "raises funding", hiring: "hiring expansion new jobs",
-  product_launch: "launches new product OR service", leadership_change: "appoints new chief executive OR president",
-  technology: "implements new software platform",
+  expansion: "expands OR opens new location adds jobs", funding: "receives investment OR funding", hiring: "to hire workers OR hiring new jobs",
+  product_launch: "launches OR introduces new product line OR service", leadership_change: "names new president OR chief executive",
+  technology: "selects OR implements new software OR ERP system",
 };
 
 // ── QUERIES ────────────────────────────────────────────────────────────────────────────────
 
+/** At most this many industries take turns: with a weekly scan every one is searched at least monthly or so. */
+const MAX_ROTATION = 5;
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
-function templateQuery(c: ResearchContext, o: ResearchObjective): string {
+// A TRIGGER THAT IS ONLY A CATEGORY NAME ("Market expansion", "Hiring growth") is a label, not something
+// a headline says: searched verbatim it returns market reports, not companies (quality audit 2026-12-26).
+// It is searched as the event it stands for; a trigger in the customer's own words is kept as written.
+const LABEL_WORDS = new Set(["market", "expansion", "growth", "hiring", "funding", "leadership", "change", "changes", "product", "products",
+  "launch", "launches", "technology", "adoption", "recent", "business", "company"]);
+const isLabel = (e: string) => tokens(e).every((w) => LABEL_WORDS.has(w));
+const LABEL_EVENT: Record<LisaCategory, string> = {
+  expansion: "opens new facility adds jobs", funding: "receives investment OR \"growth equity\" OR \"majority stake\" OR funding", hiring: "to hire workers OR \"create jobs\" OR \"hiring event\"",
+  product_launch: "launches OR introduces new product line", leadership_change: "names new president OR CEO", technology: "selects OR implements ERP OR software OR automation system",
+};
+/** The same category's earlier objectives that use the small-company expansion wording (one phrasing each). */
+const PLANT_OR_LABEL = (o: ResearchObjective) => isLabel(o.event) || o.event === "opens new plant";
+function templateQuery(c: ResearchContext, o: ResearchObjective, objectives: readonly ResearchObjective[]): string {
   if (c.kind === "company" && c.subject) {
     const named = c.subject.domain ? `"${c.subject.name}" OR ${c.subject.domain}` : `"${c.subject.name}"`;
     return squash(`${named} ${o.event}`);
   }
-  return squash(`${nounFor(c, o.category)} ${o.event} ${geoFor(c, o.category)}`);
+  const noun = nounFor(c, o.category), place = geoFor(c, o.category), label = isLabel(o.event);
+  // D1 (2026-12-19) tuned these for a ≤ 500-employee target, but a plan drafted from the Brain skipped
+  // them: national press releases, hence large enterprises, came first again.
+  if (smallTarget(c) && noun) {
+    if (o.category === "expansion" && PLANT_OR_LABEL(o)) {
+      const nth = objectives.filter((x) => x.category === "expansion" && PLANT_OR_LABEL(x)).indexOf(o);
+      const small = smallExpansionQueries(noun, place)[nth];
+      if (small) return small;
+    }
+    if (label) return squash(`family-owned OR privately held ${noun} ${LABEL_EVENT[o.category]} ${place}`);
+  }
+  return squash(`${noun} ${label ? LABEL_EVENT[o.category] : o.event} ${place}`);
 }
 
 /** The plan with no model: Brain objectives, one query each, within the category and plan caps. */
 export function deterministicResearchPlan(c: ResearchContext, cap = MAX_QUERIES_PER_PLAN): ResearchPlanV1 {
   const objectives = researchObjectives(c);
   const queries: ResearchQuery[] = [];
+  // The industries searches take turns through: the target's own, minus anything excluded. A goal that
+  // chose one industry keeps it: only its place and wording stand.
+  const turns = c.rotate_industries ? c.industries.filter((i) => !c.excluded_terms.some((e) => overlaps(i, e))).slice(0, MAX_ROTATION) : [];
+  const rotates = turns.length > 1;
   for (const o of objectives) {
     if (queries.length >= cap) break;
-    const q = templateQuery(c, o);
+    if (rotates && !o.scope?.segment) {
+      // Each search starts at a different industry, so even a single run covers several.
+      const k = queries.length % turns.length, order = [...turns.slice(k), ...turns.slice(0, k)];
+      const all = order.map((industry) => ({ industry, query: templateQuery({ ...c, industries: [industry] }, o, objectives) }))
+        .filter((x) => x.query && !queries.some((y) => y.query === x.query));
+      if (all.length) { queries.push({ objective_id: o.id, category: o.category, query: all[0].query, source: "brain_template", industry: all[0].industry, variants: all.slice(1) }); }
+      continue;
+    }
+    const q = templateQuery(c, o, objectives);
     if (q && !queries.some((x) => x.query === q)) queries.push({ objective_id: o.id, category: o.category, query: q, source: "brain_template" });
   }
   return { version: RESEARCH_PLAN_VERSION, basis: "brain_template", model: null, objectives, queries,
     site_terms: siteTermsFrom([...objectives.filter((o) => o.category === "expansion").map((o) => o.event), ...c.triggers.declared]), rejected: [],
-    ...(c.goal ? { goal_scope: c.goal } : {}) };
+    ...(c.goal ? { goal_scope: c.goal } : {}), ...(rotates ? { rotation: { industries: turns } } : {}) };
 }
 
 // ── MODEL REFINEMENT (optional; injected generator) ────────────────────────────────────────
@@ -458,7 +513,9 @@ export function queryProblem(raw: string, c: ResearchContext, o: ResearchObjecti
   }
   // ANCHORED: about the ICP (industry / segment words) or the objective's own event words.
   const icp = hits([...c.industries, ...c.segments]);
-  const event = tokens(o.event).filter((w) => !["opens", "new", "hiring", "appoints", "implements", "raises", "launches"].includes(w));
+  // A label objective ("Market expansion") is searched as its event, so either wording is on it.
+  const anchors = o.category === "expansion" && PLANT_OR_LABEL(o) || isLabel(o.event) ? `${o.event} ${LABEL_EVENT[o.category]}` : o.event;
+  const event = tokens(anchors).filter((w) => !["opens", "new", "hiring", "appoints", "implements", "raises", "launches"].includes(w));
   const onEvent = event.length ? event.some((w) => qs.has(stem(w))) : true;
   if (!icp && !onEvent) return "not_anchored";
   if (!onEvent && o.basis.some((b) => b.field !== "category_default")) return "off_objective";
@@ -494,7 +551,7 @@ export async function refineResearchPlan(c: ResearchContext, base: ResearchPlanV
   for (const o of base.objectives) {
     const det = base.queries.filter((x) => x.objective_id === o.id);
     const mod = byObjective.get(o.id) ?? [];
-    det.forEach((d, i) => queries.push(mod[i] ? { objective_id: o.id, category: o.category, query: mod[i], source: "model" } : d));
+    det.forEach((d, i) => queries.push(mod[i] && !d.variants?.length ? { objective_id: o.id, category: o.category, query: mod[i], source: "model" } : d));
   }
   const used = queries.filter((q) => q.source === "model").length;
   return { ...base, queries, rejected, model: used ? g.model : null,
@@ -509,7 +566,9 @@ export function storedResearch(v: unknown, categories: readonly string[]): { que
   if (!r || r.version !== RESEARCH_PLAN_VERSION || !Array.isArray(r.queries)) return null;
   const queries = r.queries.filter((q): q is ResearchQuery => !!q && typeof q.query === "string" && !!q.query.trim()
     && typeof q.category === "string" && categories.includes(q.category) && !!collectorFor(q.category))
-    .map((q) => ({ objective_id: String(q.objective_id ?? ""), category: q.category, query: squash(q.query).slice(0, MAX_QUERY_CHARS), source: q.source === "model" ? "model" as const : "brain_template" as const }));
+    .map((q) => ({ objective_id: String(q.objective_id ?? ""), category: q.category, query: squash(q.query).slice(0, MAX_QUERY_CHARS), source: q.source === "model" ? "model" as const : "brain_template" as const,
+      ...(Array.isArray(q.variants) ? { variants: q.variants.filter((v) => !!v && typeof v.query === "string" && !!v.query.trim()).slice(0, MAX_ROTATION - 1)
+        .map((v) => ({ industry: clean(v.industry), query: squash(v.query).slice(0, MAX_QUERY_CHARS) })) } : {}) }));
   if (!queries.length) return null;
   const site_terms = Array.isArray(r.site_terms) ? r.site_terms.map(clean).filter((t) => SITE_NOUN.test(t)).slice(0, MAX_SITE_TERMS) : [];
   return { queries, site_terms };

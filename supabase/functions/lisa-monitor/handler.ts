@@ -49,7 +49,7 @@ import { countingBudget, firecrawlSource, ledgerBudget } from "../_shared/lisa/p
 import { toAgentSignal, weeklyDigest } from "../_shared/lisa/weekly.ts";
 import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import type { SearchSource } from "../_shared/lisa/types.ts";
-import { selectLisaSource, sourceReadingEnabled, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
+import { selectLisaSource, sourceReadingEnabled, sourceReadingMode, watchFromPlan, type PlanRow } from "../_shared/lisa/fixtureMode.ts";
 import { cachedSourceFacts } from "../_shared/lisa/reads.ts";
 import { firecrawlPageSource, type PageSource } from "../_shared/lisa/providers.ts";
 import type { FactModel, SourceReader } from "../_shared/lisa/sourceReading.ts";
@@ -58,7 +58,7 @@ import { gptLogger } from "../_shared/gptProvider.ts";
 import type { EventFactsV1 } from "../_shared/lisa/eventFacts.ts";
 import { apifyJobsSource, LISA_JOBS_KEY, LISA_SEARCH_KEY, providerReadiness } from "../_shared/lisa/providers.ts";
 import { estimateRun, PRICE_TABLE, priceFor as usdPriceFor, RunCostMeter, type RunCaps } from "../_shared/lisa/costModel.ts";
-import { planJobSearch, planQueries } from "../_shared/lisa/collectors.ts";
+import { planJobSearch, industryRotationEnabled, planQueries } from "../_shared/lisa/collectors.ts";
 import { collectContext, type PassInput } from "../_shared/lisa/pipeline.ts";
 import type { JobPostingSource, WatchSubject } from "../_shared/lisa/types.ts";
 import type { SharedBrainContext } from "../_shared/companyBrainContextLoader.ts";
@@ -110,7 +110,7 @@ export function runCaps(env: (k: string) => string | undefined): RunCaps {
     // A malformed USD cap is treated as the strictest safe value (0): nothing paid runs.
     max_usd: Number.isFinite(usd) && usd >= 0 ? usd : 0,
     max_pages: !reading ? 0 : pRaw === undefined || pRaw === "" ? DEFAULT_MAX_PAGES : Number.isInteger(p) && p >= 0 && p <= 20 ? p : 0,
-    max_model_usd: !reading ? 0 : mRaw === undefined || mRaw === "" ? DEFAULT_MAX_MODEL_USD : Number.isFinite(m) && m >= 0 && m <= 0.5 ? m : 0,
+    max_model_usd: !reading || sourceReadingMode(env) === "rules" ? 0 : mRaw === undefined || mRaw === "" ? DEFAULT_MAX_MODEL_USD : Number.isFinite(m) && m >= 0 && m <= 0.5 ? m : 0,
     max_total_usd: tRaw === undefined || tRaw === "" ? null : Number.isFinite(t) && t >= 0 && t <= 5 ? t : 0,
   };
 }
@@ -172,7 +172,8 @@ function sourceReaderFor(deps: LisaDeps, workspaceId: string, r: { run_key: stri
   const env = (k: string) => deps.env(k);
   return {
     pages: deps.pageSource ?? firecrawlPageSource(env(LISA_SEARCH_KEY), fetch),
-    model: deps.factModel ?? sharedFactModel({ now: () => now, deps: { log: gptLogger("lisa-monitor") } }),
+    model: sourceReadingMode(env) === "rules" ? null : deps.factModel ?? sharedFactModel({ now: () => now, deps: { log: gptLogger("lisa-monitor") } }),
+    rules_first: sourceReadingMode(env) === "rules_first",
     budget: ledgerBudget({ db: deps.admin as unknown as CreditDb, workspace_id: workspaceId, run_key: r.run_key,
       mode: resolveCreditEnforcement(env), scheduled: false, remainingPeriodCredits: null, price: r.price, capability: "signal_source_read" }),
     cached: r.cached ?? undefined,
@@ -329,7 +330,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
       return json({ ok: true, mode: choice.ok ? choice.mode : "unavailable", providers: ready,
         caps: runCaps(env), emergency_stop: emergencyStopped(env), schedule_enabled: env("LISA_V2_SCHEDULE_ENABLED") === "true",
         // V2.2: source reading is separately switched and capped (pages hard, model USD estimated).
-        source_reading: { enabled: sourceReadingEnabled(env), max_pages: runCaps(env).max_pages ?? 0,
+        source_reading: { enabled: sourceReadingEnabled(env), mode: sourceReadingMode(env), max_pages: runCaps(env).max_pages ?? 0,
           max_model_usd: runCaps(env).max_model_usd ?? 0, platform_credits_per_read: priceFor("signal_source_read") },
         model_usd_per_run: runCaps(env).max_model_usd ?? 0,
         prices: Object.values(PRICE_TABLE).map((e) => {
@@ -399,6 +400,7 @@ export async function handleLisa(req: Request, deps: LisaDeps): Promise<Response
     const rows = await monitoringRows(admin, r.workspace_id);
     const { watches, skipped } = effectiveWatchlist(brain, rows);
     const chosen = (r.subject_key ? watches.filter((w) => watchKey(w) === r.subject_key) : watches).slice(0, MAX_ON_DEMAND_WATCHES);
+    if (industryRotationEnabled((k) => deps.env(k))) for (const w of chosen) if (w.kind === "market") w.rotate_industries = true;
     if (!chosen.length) return json({ ok: false, error: "nothing_to_watch", skipped }, 409);
     const results: WatchRunResult[] = [];
     for (const w of chosen) {

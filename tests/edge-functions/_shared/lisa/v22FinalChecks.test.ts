@@ -175,21 +175,22 @@ async function historicalScan(subject: typeof F.MARKET, read: boolean) {
 }
 const ANY_FACILITY = { ...F.MARKET, scope: { ...F.MARKET.scope, facility_types: undefined } } as typeof F.MARKET;
 
-Deno.test("check A · cheap extraction keeps the Fastenal, stow and Nestlé hits as UNRESOLVED candidates, never discards them", () => {
-  for (const url of [STOW, FASTENAL, NESTLE]) {
+Deno.test("check A · cheap extraction never discards the Fastenal, stow and Nestlé hits: named from their headline, or kept UNRESOLVED", () => {
+  // Since 2026-12-26 all three are named from the headline itself (accented letters are part of a name).
+  for (const [url, status, name] of [[STOW, "candidate", "stow Group"], [FASTENAL, "candidate", "Fastenal"], [NESTLE, "candidate", "Nestlé USA"]] as const) {
     const ex = extract(HIST_HITS.find((h) => h.url === url)!, F.MARKET, "expansion");
     assertEquals(ex.dropped, [], url);
     assertEquals(ex.observations.length, 1, url);
-    assertEquals(ex.observations[0].identity?.status, "unresolved", url);
+    assertEquals(ex.observations[0].identity?.status, status, url);
+    assertEquals(ex.observations[0].company_name, name);
   }
   // The stow headline is a manufacturing plant; a markdown heading in the snippet no longer merges it with
   // "warehouse automation" text, which had classified it as a distribution center (out of a plants-only scope).
   assertEquals(extract(HIST_HITS.find((h) => h.url === STOW)!, F.MARKET, "expansion").observations[0].attributes.facility, "plant");
 });
 
-Deno.test("check A · plants-only plan, 6-page cap: the unresolved stow plant is read and stored only under its read name", async () => {
-  const { r, model, names } = await historicalScan(F.MARKET, true);
-  assert(readPage(model.calls, STOW), "stow is read within the page cap");
+Deno.test("check A · plants-only plan, 6-page cap: the stow plant is stored only under its real name, read or not", async () => {
+  const { r, names } = await historicalScan(F.MARKET, true);
   assert(r.counts.reading!.pages_read <= 6);
   assert(names.includes("stow Group"));
   for (const bad of MALFORMED) assertFalse(names.includes(bad), `never stored as "${bad}"`);
@@ -218,10 +219,10 @@ Deno.test("check A · Fastenal and Nestlé stay on the reading list; under the 6
   for (const bad of MALFORMED) assertFalse(names.includes(bad), `never stored as "${bad}"`);
 });
 
-Deno.test("check A · with reading OFF the same candidates are dropped as identity_unresolved, never stored", async () => {
+Deno.test("check A · with reading OFF only correctly named candidates are stored, Nestlé USA under its full name", async () => {
   const { r, model, names } = await historicalScan(ANY_FACILITY, false);
   assertEquals(model.calls.length, 0);
   assert((r.counts.dropped.identity_unresolved ?? 0) >= 3);
   for (const bad of MALFORMED) assertFalse(names.includes(bad), `never stored as "${bad}"`);
-  for (const n of ["stow Group", "Fastenal", "Nestlé USA"]) assertFalse(names.includes(n));
+  for (const n of ["stow Group", "Fastenal", "Nestlé USA"]) assert(names.includes(n), n);
 });

@@ -1,0 +1,511 @@
+{
+ "runs": [
+  {
+   "started": "2026-12-03T22:45",
+   "status": "empty",
+   "queries": [],
+   "hits": 25,
+   "new": 0,
+   "dropped": {
+    "no_company": 24,
+    "below_significance": 1
+   },
+   "usd": 0.05,
+   "error": null
+  },
+  {
+   "started": "2026-12-09T13:56",
+   "status": "partial",
+   "queries": [
+    "manufacturing company opens new plant facility United States",
+    "manufacturing new distribution center warehouse opening United States",
+    "manufacturing expands production capacity new facility United States"
+   ],
+   "hits": 20,
+   "new": 10,
+   "dropped": {
+    "stale": 1,
+    "no_company": 5,
+    "not_an_event": 2,
+    "below_significance": 1
+   },
+   "usd": 0.03,
+   "error": "persist: sanitization_rejected"
+  },
+  {
+   "started": "2026-12-09T13:56",
+   "status": "ok",
+   "queries": [
+    "manufacturing company opens new plant facility United States",
+    "manufacturing new distribution center warehouse opening United States",
+    "manufacturing expands production capacity new facility United States"
+   ],
+   "hits": 25,
+   "new": 6,
+   "dropped": {
+    "stale": 3,
+    "no_company": 6,
+    "not_an_event": 2,
+    "below_significance": 2
+   },
+   "usd": 0.03,
+   "error": null
+  },
+  {
+   "started": "2026-12-09T13:57",
+   "status": "ok",
+   "queries": [
+    "manufacturing company opens new plant facility United States",
+    "manufacturing new distribution center warehouse opening United States",
+    "manufacturing expands production capacity new facility United States"
+   ],
+   "hits": 25,
+   "new": 1,
+   "dropped": {
+    "stale": 4,
+    "no_company": 10,
+    "not_an_event": 3,
+    "below_significance": 2
+   },
+   "usd": 0.03,
+   "error": null
+  },
+  {
+   "started": "2026-12-19T06:39",
+   "status": "ok",
+   "queries": [
+    "manufacturer announces new manufacturing plant United States",
+    "manufacturer expands production capacity new facility jobs United States"
+   ],
+   "hits": 10,
+   "new": 1,
+   "dropped": {
+    "not_an_event": 5,
+    "below_significance": 2,
+    "identity_unresolved": 1
+   },
+   "usd": 0.03302,
+   "error": null
+  },
+  {
+   "started": "2026-12-19T06:53",
+   "status": "ok",
+   "queries": [
+    "manufacturer announces new manufacturing plant United States",
+    "manufacturer expands production capacity new facility jobs United States"
+   ],
+   "hits": 10,
+   "new": 1,
+   "dropped": {
+    "not_an_event": 2,
+    "below_significance": 1,
+    "redirect_not_original": 6
+   },
+   "usd": 0.02787,
+   "error": null
+  },
+  {
+   "started": "2026-12-19T07:14",
+   "status": "ok",
+   "queries": [
+    "manufacturer announces new manufacturing plant United States",
+    "manufacturer expands production capacity new facility jobs United States"
+   ],
+   "hits": 10,
+   "new": 3,
+   "dropped": {
+    "below_significance": 1,
+    "identity_unresolved": 1,
+    "redirect_not_original": 4
+   },
+   "usd": 0.04608,
+   "error": null
+  },
+  {
+   "started": "2026-12-19T07:33",
+   "status": "ok",
+   "queries": [
+    "manufacturer to invest million create jobs new facility economic development United States",
+    "family-owned OR privately held manufacturer expands plant adds jobs United States"
+   ],
+   "hits": 15,
+   "new": 3,
+   "dropped": {
+    "not_an_event": 3,
+    "below_significance": 1,
+    "identity_unresolved": 2,
+    "redirect_not_original": 6
+   },
+   "usd": 0.03292,
+   "error": null
+  }
+ ],
+ "hits_dec19": [
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-EZDrww9TCIRF",
+   "title": "Johnson & Johnson Announces New Manufacturing and ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ]
+  },
+  {
+   "url": "https://www.facebook.com/wsoctv/posts/a-china-based-automotive-parts-maker-plans-to-open-its-first-us-manufacturing-fa/1603136371853286/",
+   "title": "A China-based automotive parts maker plans to open its ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39",
+    "2026-12-19T07:14"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-G56ide1Mu9jT",
+   "title": "U.S. Manufacturing Resurgence Boosts Opportunities for ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-QPMo8lcwKKr9",
+   "title": "9 New Manufacturing Investments This Week: August 11",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-iKrXCaJiQg7r",
+   "title": "Honda to Boost U.S. Hybrid Production with New $3 Billion ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-VKrXncoLSBh6",
+   "title": "U.S. Manufacturing Resurgence Boosts Opportunities for ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ]
+  },
+  {
+   "url": "https://www.imts.com/read/article-details.cfm?articleid=2414&type=1",
+   "title": "12 New Manufacturing Investments This Week: July 20",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39",
+    "2026-12-19T07:14"
+   ],
+   "description": "When completed, the campus is expected to have the capacity to produce nearly 4.5 gigawatts of new advanced nuclear power, enough to power 3.3 million U.S. households. New Manufacturing, Production Facility Coming to Mobile County: Myer Industries LLC plans to invest $2.3 million to establish a new manufacturing headquarters and production facility in Grand Bay, Alabama, creating 24 jobs over the next four years. Composites Manufacturing: Cambium is expanding its U.S. manufacturing base with a 60,000-square-foot facility in Mooresville, North Carolina. This expansion will quadruple the domesti"
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-NGcw0I4l6hLn",
+   "title": "PG Technologies is investing nearly 85-million dollars to ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ],
+   "description": "PG Technologies is investing nearly 85-million dollars to expand its aerospace manufacturing facility in Ellisville, creating 175 new jobs in Jones County."
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-VUrzxyplp1fl",
+   "title": "Siemens Invests $200 Million in U.S. Manufacturing for ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-sDn6Av9do8sy",
+   "title": "Four Manufacturers Expanding US Facilities and Workforce ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:39"
+   ]
+  },
+  {
+   "url": "https://www.usda.gov/about-usda/news/press-releases/2026/10/22/trump-administration-announces-major-investment-american-fertilizer-manufacturing-strengthen",
+   "title": "Trump Administration Announces Major Investment in ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ],
+   "description": "# Trump Administration Announces Major Investment in American Fertilizer Manufacturing to Strengthen National Security and Support Farmers\nThe projects will support new and expanded manufacturing capacity for nitrogen, phosphorus, potassium, and sulfur fertilizers across the United States.\n\n- **AdvanSix – Virginia:** Selected for approximately $47.4 million in proposed USDA funding toward a $98.1 million project to modernize and expand an existing ammonia manufacturing facility in Hopewell, Virginia. The project is expected to produce approximately 84,000 tons of anhydrous ammonia annually.\n- "
+  },
+  {
+   "url": "https://www.facebook.com/newshour/posts/the-white-house-said-president-donald-trump-will-announce-a-new-15-billion-steel/1564331238895450/",
+   "title": "The White House said President Donald Trump will ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ]
+  },
+  {
+   "url": "https://www.jnj.com/media-center/press-releases/johnson-johnson-announces-new-manufacturing-and-r-d-investments-as-part-of-its-unprecedented-55b-u-s-commitment",
+   "title": "Johnson & Johnson Announces New Manufacturing and ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53",
+    "2026-12-19T07:14",
+    "2026-12-19T07:14"
+   ],
+   "description": "# Johnson & Johnson Announces New Manufacturing and R&D Investments as Part of its Unprecedented $55B U.S. Commitment\n## _Company continues to deliver on its largest-ever U.S. expansion, adding capacity to manufacture the vast majority of its advanced medicines in the U.S. for American patients_    _New California and Puerto Rico manufacturing and R&D investments expand $55B U.S. commitment to eight announced facilities_    _Thousands expected to benefit from workforce training and development programs across U.S. investment sites_\nDecember 1, 2026\n\nDecember 1, 2026\n\nShare\n\n- [Pinterest](https"
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-xcS4bV4CmCgf",
+   "title": "Audi to Invest $4 Billion in First US Factory in Georgia",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-H79w1yll4j0e",
+   "title": "U.S. Manufacturing Resurgence Boosts Opportunities for ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ]
+  },
+  {
+   "url": "https://investors.lockheedmartin.com/news-releases/news-release-details/lockheed-martin-expands-advanced-munitions-manufacturing-texas",
+   "title": "Lockheed Martin Expands Advanced Munitions ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ],
+   "description": "# Lockheed Martin Expands Advanced Munitions Manufacturing in Texas, Driving Thousands of New American Jobs\nOctober 14, 2026\n\n[PDF Version](https://investors.lockheedmartin.com/node/53251/pdf)\n\nDALLAS, Oct. 14, 2026 /PRNewswire/ -- Lockheed Martin (NYSE: LMT) today announced plans to create 6,000 jobs across the United States including 2,000 in Texas, as the company expands advanced manufacturing capacity to accelerate production of critical munitions.\n\n![Lockheed Martin celebrated a ribbon cutting for a nearly 200,000-square-foot expansion of a new advanced manufacturing facility that will ex"
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-LmRvEf6OmluK",
+   "title": "Manufacturing investment isn't just about buildings—it's ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-LWY4IWUa2wT6",
+   "title": "12 New Manufacturing Investments This Week: July 20",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-l0y0VIxWCdhq",
+   "title": "U.S. Manufacturing Resurgence Boosts Opportunities for ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-5yMV1SgPFkyd",
+   "title": "Industrial Production and Capacity Utilization",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T06:53"
+   ]
+  },
+  {
+   "url": "https://www.globalxetfs.com/articles/product-research/u-s-manufacturing-resurgence-boosts-opportunities-for-infrastructure-development",
+   "title": "U.S. Manufacturing Resurgence Boosts Opportunities for ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:14",
+    "2026-12-19T07:14",
+    "2026-12-19T07:33"
+   ],
+   "description": "# U.S. Manufacturing Resurgence Boosts Opportunities for Infrastructure Development\n## Conclusion: The U.S. Manufacturing Buildout Is Just Getting Started\n10. AutoTechInsight. (2025, March 28). Fuyao Glass announces $400 million investment in Illinois factory in US.\n16. BioSpace. (2025, April 22). Regeneron Announces New Investment in Manufacturing of its Industry-Leading Biologic Medicines.\n19. Carrier. (2025, May 13). Carrier Announces Additional $1 Billion Investment in U.S. Manufacturing Footprint, Advanced Cutting-Edge R&D and Workforce Expansion.\n24. Clarios. (2025, March 3). Clarios Ann # U.S. Manufacturing Resurgence Boosts Opportunities for Infrastructure Development\n## Conclusion: The U.S. Manufacturing Buildout Is Just Getting Started\n33. Eaton. (2026, September 2). Eaton expands manufacturing for modular electrical enclosures with $242+ million investment in new Arkansas facility to support the next generation of critical infrastructure development.\n38. Executive Office of the Governor. (2026, May 22). Governor Ron DeSantis Announces $600M Blue Origin Manufacturing Expansion, 500 High Wage Jobs.\n82. Merck. (2025, March 11). Merck Unveils New Facility to Increase Vaccine "
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-EywDOkdLpWei",
+   "title": "Honda to Boost U.S. Hybrid Production with New $3 Billion ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T07:14"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-JRXog8DayHb3",
+   "title": "9 New Manufacturing Investments This Week: August 11",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T07:14"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-VIT110jdA0wb",
+   "title": "More U.S. manufacturing means stronger supply chains ...",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T07:14"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-jYDcgNdu7xID",
+   "title": "Industrial Production and Capacity Utilization",
+   "published_at": null,
+   "small_query": false,
+   "runs": [
+    "2026-12-19T07:14"
+   ]
+  },
+  {
+   "url": "https://dced.pa.gov/newsroom/creating-jobs-in-armstrong-county-governor-shapiro-secures-31-7-million-investment-from-brunk-industries-to-expand-manufacturing-operations-creating-64-new-jobs/",
+   "title": "Creating Jobs in Armstrong County: Governor Shapiro ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ],
+   "description": "# Creating Jobs in Armstrong County: Governor Shapiro Secures $31.7 Million Investment from Brunk Industries to Expand Manufacturing Operations, Creating 64 New Jobs\n_Since taking office, the Shapiro Administration has competed for and won over $41 billion in private sector investments that are creating over 25,000 new jobs and driving economic growth across Pennsylvania._\n\n**Harrisburg, PA** – Today, **Governor Josh Shapiro** announced the Commonwealth has secured a $31.7 million investment from metal forming company [Brunk Industries](https://link.mediaoutreach.meltwater.com/ls/click?upn=u00"
+  },
+  {
+   "url": "https://www.facebook.com/TexasEconDev/posts/texas-leads-americas-manufacturing-resurgence-industrial-electric-mfg-iem-announ/1380499007530265/",
+   "title": "Texas leads America's #manufacturing resurgence ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-Z0rpp8P66hUX",
+   "title": "Creating Jobs in Cumberland County: Governor Shapiro ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-DSbPuym3ZpAa",
+   "title": "Jabil Brings 2200 Jobs to Marshall County with $119.2M ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.plasticsnews.com/processors/injection-molding/pn-americanmaid-plastics-fort-scott-kansas-plant/",
+   "title": "AmericanMaid housewares expands production to the Midwest",
+   "published_at": "2026-11-19",
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ],
+   "description": "AmericanMaid Plastics is adding a Fort Scott, Kan., injection and blow molding plant expected to open in April 2027, creating about 200 jobs as part of a..."
+  },
+  {
+   "url": "https://www.cantonrep.com/press-release/story/212779/autocam-medical-opens-warsaw-indiana-plant-backed-by-70-million-investment-as-hiring-ramps-toward-300-jobs/",
+   "title": "Autocam Medical Opens Warsaw, Indiana Plant Backed by $70 Million Investment as Hiring Ramps Toward 300 Jobs",
+   "published_at": "2026-11-19",
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.timesunion.com/business/article/globalfoundries-break-ground-new-fab-year-22476497.php",
+   "title": "GlobalFoundries to add third chip plant in Malta",
+   "published_at": "2026-10-20",
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.google.com/url?opi=89978449&q=CAESowEBxCJF111pSu4Cqd1ccR0quJ9Ejmyl2zys5djEKf6AEzONV00-FxenFlpPF58B5c6vFS-RuPB85M6VLaibwPxWW7ELugReC-CPrucRB1tyfnDmzyBIlt6b2uY0VDwUJiab_6XGlvY3h8SoHhPTzirOW5Kx3ryieO97NEaeVkoBnLEpG-qA7QRjBmCWR_wj8MRPOjLyqMUov3eKM3qSQDmp8_B7&sa=U&uoh=3&ved=2ahUKEwiYyL-Z-t6YA",
+   "title": "Iowa approves $246.5M in manufacturing incentives, backing 346 new jobs",
+   "published_at": "2026-09-20",
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.google.com/url?opi=89978449&q=CAESvgEBxCJF1zSyUjw3nPGwgLiBjzci52VrlIDfHNecgmeF5Emoae3yiX2jAkcqmK2m3JEynY2r-qxJCkV8Qv2vy9hS_wJ6G5YrSMUxwVs-Qb1liB32S_Avp_q51gw2XLbeqMgSFnmm7_rYHFZC_tYVqN3V7D72MjRp_63Nln8tUk2NCYlHV3wE40RSPSTPIsC0Ebbd5Sf-33btmgHSdcL7T7EYcA-Uj5snkcmrkyRKHsfTy6bsjst5STO3pzR2ol",
+   "title": "Applied Atomics Brings Advanced Nuclear Headquarters and Training Center to New Orleans",
+   "published_at": "2026-10-20",
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.facebook.com/NewarkAdvocate/posts/westerman-inc-based-in-bremen-plans-to-redevelop-a-facility-in-hebron-and-open-a/1677946094331711/",
+   "title": "Westerman Inc. to create 135 jobs in Hebron",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.facebook.com/tatereeves/videos/more-made-in-mississippi-gould-industries-is-investing-14-million-in-pike-county/2037687767106549/",
+   "title": "More Made in Mississippi! Gould Industries is investing $14 ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ],
+   "description": "The existing facility already employs over 400 workers, and the expansion will add approximately 650 more jobs. The speaker frames the project as placing ..."
+  },
+  {
+   "url": "https://www.instagram.com/reel/DVRhT-uCM0J/",
+   "title": "Kubota Manufacturing of America's newest plant marks ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-R0DeofDdlphx",
+   "title": "In the foothills of the Ohio Appalachia, Greenfield Products ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  },
+  {
+   "url": "https://www.google.com/goto?url=OPAQUE-M4Q4vMe6ZvJw",
+   "title": "New-Indy has announced it is expanding its operations ...",
+   "published_at": null,
+   "small_query": true,
+   "runs": [
+    "2026-12-19T07:33"
+   ]
+  }
+ ]
+}

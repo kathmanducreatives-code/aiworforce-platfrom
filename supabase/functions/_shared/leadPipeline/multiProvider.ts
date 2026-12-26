@@ -37,7 +37,7 @@ import { classifyDecisionMakerRole } from "../decisionMaker/roleFamily.ts";
 import { ledgeredInvoker } from "./apifyInvoker.ts";
 import { asyncLedgeredInvoker, type ApifyTransport, type RunCharge, type RunLedger } from "./apifyRuns.ts";
 import { canonicalDomain, collapseDuplicateLeads, type MergedLead } from "./identity.ts";
-import { apifyPageFetcher, checkBusinessModels, type BusinessModelFinding, type Grounder } from "./businessModelCheck.ts";
+import { apifyPageFetcher, checkBusinessModels, type BusinessModelFinding, type Grounder, type PageFetcher, type WebPage } from "./businessModelCheck.ts";
 import { COMPANY_EMPLOYEES_ACTOR_KEY, companyEmployeesInput, discoverFirmographicCompanies, discoverHiringCompanies, discoverPostingCompanies, peopleFromEmployeeRows, slugOf } from "./apifyDiscovery.ts";
 import { PIPELINE_ACTORS } from "./apifyInvoker.ts";
 import type { Signal } from "./signals.ts";
@@ -54,6 +54,7 @@ import {
 } from "./strategy.ts";
 import { rethrowPending } from "./runErrors.ts";
 import { proofNeeded } from "./capabilityResolution.ts";
+import { type IndustryFinding, labelAgrees, sectorOf, verifyIndustry } from "./industryEvidence.ts";
 
 export const STRATEGY_RUN_VERSION = "discovery-strategy-run-v1" as const;
 
@@ -429,12 +430,123 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
     // Business-model evidence read from THIS company's own site (added below) rides on the
     // record's proven identity: never admitted for a company whose identity is not proven.
     if (out.some((it) => it.dimension === "identity" && it.status === "proven")) out.push(...(siteEvidence.get(ids.key) ?? []));
+    // TWO SOURCES AGREE (industryEvidence.ts): the record's own industry item, now proven, replaces the plausible one.
+    const lifted = industryFindings.get(ids.key)?.item;
+    if (lifted) return out.map((it) => it.evidence_id === lifted.evidence_id && it.dimension === "industry" ? lifted : it);
     return out;
   };
   const siteEvidence = new Map<string, EvidenceItem[]>();
+  const industryFindings = new Map<string, IndustryFinding>();
+
+  // A company-search row may carry no website. The company's OWN record names it: used, never guessed.
+  if (jobStep.capability === "apify.linkedin_company_search") for (const c of found.companies) if (!c.domain) {
+    const id = recordOf(slugOf(c.linkedinUrl)).find((it) => it.dimension === "identity" && it.status === "proven")?.value as { domain?: string | null; linkedin_company_url?: string | null } | undefined;
+    if (id?.domain && slugOf(id.linkedin_company_url ?? null) === slugOf(c.linkedinUrl)) c.domain = id.domain;
+  }
 
   // Disproven companies get no people bought for them.
-  const firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
+  let firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
+  // 5b PROPORTIONATE BUSINESS-MODEL VERIFICATION (MRLE Phase 1, businessModelCheck.ts): only
+  // companies open on NOTHING but the business model are read, as many as the request still
+  // needs, ≤3 first-party pages each, one batched run within the step's approved worst case.
+  const bmStep = plan.steps.find((s) => s.capability === "apify.website_business_model");
+  const businessModel = new Map<string, Omit<BusinessModelFinding, "item">>();
+  // TWO-SOURCE INDUSTRY: on only when the APPROVED plan says these criteria are checked by record + website
+  // (strategy.ts; the routes are bound into the plan hash). The pages are then read BEFORE contacts are bought.
+  const sectorCriteria = new Set((plan.requirementRoutes ?? []).filter((r) => r.dimension === "industry" && r.route === "checked" && r.checkedBy.includes("apify.website_business_model")).map((r) => r.criterionId));
+  const sectors = [...new Set(spec.requirements.criteria.filter((c) => sectorCriteria.has(c.id) && !!sectorOf(c.value)).map((c) => String(c.value)))];
+  const recordFor = (l: VerifiedLead) => {
+    const items = l.company.linkedinUrl.flatMap((u) => recordOf(slugOf(u.value)));
+    const id = items.find((it) => it.dimension === "identity" && it.status === "proven")?.value as { domain?: string | null; name?: string | null } | undefined;
+    const ok = !!id && evidenceIdentity(items, { domains: l.company.domain.map((d) => d.value), linkedinUrls: l.company.linkedinUrl.map((u) => u.value) }) === "match";
+    return { item: items.find((it) => it.dimension === "industry") ?? null, identityProven: ok, name: id?.name ?? l.company.name[0]?.value ?? null, domain: ok ? id?.domain ?? null : null };
+  };
+  const readWebsites = async (leads: readonly VerifiedLead[], beforeContacts: boolean): Promise<boolean> => {
+    if (!bmStep || beforeContacts !== sectors.length > 0) return false;
+    const siteFor = (l: VerifiedLead) => (sectors.length ? recordFor(l).domain : null) ?? l.company.domain[0]?.value ?? "";
+    const required = String(spec.requirements.criteria.find((c) => c.kind === "hard" && c.dimension === "business_model")?.value ?? "B2B");
+    const eligibleNow = leads.filter((l) => l.shared?.eligibility === "eligible").length;
+    const need = spec.flexible ? spec.requestedCount : Math.max(0, spec.requestedCount - eligibleNow);
+    // An industry gap never closes on any strategy (strategy.ts: "a taxonomy label proves no
+    // industry"), so it must not hide a company from the one check that CAN still decide it:
+    // pilot rehearsal 2026-11-09 — an industry-scoped request left every company open on
+    // [business_model, industry], the website step never ran, and a homeowner-only roofer was
+    // saved as "needs verification" instead of being rejected as consumer.
+    const closable = (g: string) => g !== "industry";
+    // A requirement business-model evidence decides is not always filed as a business_model gap:
+    // "Exclude consumer-only companies" is an exclusion, which no gap names (pilot 2026-11-23 —
+    // the step was planned for it and then read no site). Such a company is read too, when
+    // every check still open on it is either one the website decides or one nothing can close.
+    const hardCrit = spec.requirements.criteria.filter((c) => c.kind === "hard");
+    const siteDecides = new Set(hardCrit.filter((c) => proofNeeded(c as never).includes("business_model")).map((c) => c.id));
+    const neverCloses = new Set(hardCrit.filter((c) => { const n = proofNeeded(c as never); return n.length === 1 && n[0] === "industry"; }).map((c) => c.id));
+    const openOnSite = (l: VerifiedLead) => {
+      const unknown = (l.shared?.checks ?? []).filter((c) => c.result === "unknown").map((c) => c.criterion_id);
+      return unknown.some((id) => siteDecides.has(id)) && unknown.every((id) => siteDecides.has(id) || neverCloses.has(id));
+    };
+    // FLEXIBLE DISCOVERY ranks by the business model (flexibleDiscovery.ts), so it reads every
+    // company still in play — eligible ones too — within the same approved step and budget.
+    // Two-source industry: pages are bought only where they could complete the proof (the record already
+    // agrees), or where a required business model must be read anyway; agreeing companies first.
+    const agrees = (l: VerifiedLead) => { const v = recordFor(l).item?.value; return sectors.some((x) => labelAgrees(sectorOf(x)!, v ? String(v) : null)); };
+    const bmRequired = siteDecides.size > 0, hardIds = new Set(hardCrit.map((c) => c.id));
+    const sectorOpen = () => leads.filter((l) => {
+      const unknown = (l.shared?.checks ?? []).filter((c) => c.result === "unknown" && hardIds.has(c.criterion_id)).map((c) => c.criterion_id);
+      return l.shared?.eligibility === "pending" && !(l.shared.disproven ?? []).length && !!siteFor(l) && unknown.length > 0
+        && unknown.every((id) => siteDecides.has(id) || neverCloses.has(id)) && (bmRequired || agrees(l));
+    }).sort((a, z) => Number(agrees(z)) - Number(agrees(a)));
+    const open = sectors.length && !spec.flexible ? sectorOpen() : spec.flexible
+      ? leads.filter((l) => l.shared?.eligibility !== "ineligible" && !(l.shared?.disproven ?? []).length && l.company.domain.length)
+      : leads.filter((l) => {
+        const gaps = (l.shared?.gaps ?? []).filter(closable);
+        return l.shared?.eligibility === "pending" && ((gaps.length === 1 && gaps[0] === "business_model") || (gaps.length === 0 && openOnSite(l)))
+          && !(l.shared.disproven ?? []).length && l.company.domain.length;
+      });
+    // ONE SITE, ONE READ. Two records of one company (two LinkedIn pages, one domain) are merged
+    // only after this step, so without this both were targeted: the same three pages were bought
+    // twice and credited to one record, and the record that survived the merge read "no readable
+    // first-party page" (pilot rehearsal 2026-11-09). Read each domain once; credit every record on it.
+    const domainOf = (l: VerifiedLead) => canonicalDomain(siteFor(l)) ?? siteFor(l);
+    const sameSite = new Map<string, string[]>();
+    for (const l of open) sameSite.set(domainOf(l), [...(sameSite.get(domainOf(l)) ?? []), l.company.key]);
+    const onePerSite = open.filter((l) => sameSite.get(domainOf(l))![0] === l.company.key);
+    const targets = onePerSite.slice(0, Math.min(Math.ceil(need * 1.5), Math.floor(bmStep.maxItems / 3))).map((l) => ({
+      companyKey: l.company.key, name: l.company.name[0]?.value ?? null, domain: siteFor(l),
+      linkedinUrl: l.company.linkedinUrl[0]?.value ?? null,
+      description: canonical.facts.get(`li:${slugOf(l.company.linkedinUrl[0]?.value) ?? ""}`)?.description ?? null,
+    }));
+    const budget = Math.max(0, Math.min(bmStep.estimate.apifyUsd, cap.apifyUsd - apifySpent));
+    // The two-source industry reading asks no model: without a business-model requirement none is called.
+    const ground: Grounder | null = sectors.length && !bmRequired ? () => Promise.resolve(null) : input.groundBusinessModel ?? (sectors.length ? () => Promise.resolve(null) : null);
+    const pages: WebPage[] = [];
+    const fetchPages: PageFetcher = async (t, o) => { const r = await apifyPageFetcher(apify, now)(t, o); pages.push(...r.pages); return r; };
+    const res = !targets.length || !ground || budget <= 0
+      ? { findings: [], spentUsd: 0, stopped: !targets.length ? null : !ground ? "website grounding is not configured" : "budget", runId: null }
+      : await checkBusinessModels(targets, required, { fetchPages, ground },
+        { maxUsd: budget, idempotencyKey: `${mission}:apify_website_content:business_model`, missionId: mission, now });
+    apifySpent += res.spentUsd;
+    const siteOfKey = new Map(targets.map((t) => [t.companyKey, canonicalDomain(t.domain) ?? t.domain]));
+    for (const f of res.findings) {
+      const { item, ...shown } = f;
+      for (const key of sameSite.get(siteOfKey.get(f.companyKey) ?? "") ?? [f.companyKey]) {
+        if (!sectors.length || bmRequired) businessModel.set(key, { ...shown, companyKey: key });
+        if (item) siteEvidence.set(key, [item]);
+      }
+    }
+    if (sectors.length) for (const l of open.filter((x) => targets.some((t) => t.domain && (canonicalDomain(t.domain) ?? t.domain) === domainOf(x)))) {
+      const mine = pages.filter((p) => canonicalDomain(p.url) === domainOf(l));
+      industryFindings.set(l.company.key, verifyIndustry(sectors, recordFor(l), mine, now()));
+    }
+    const proven = [...industryFindings.values()].filter((f) => f.status === "verified").length;
+    steps.push({ capability: bmStep.capability, provider: "apify",
+      status: !targets.length ? "not_run" : res.stopped ? "failed" : "completed",
+      reason: !targets.length ? (need ? (sectors.length ? "no company whose record supports the industry and is open on nothing else" : "no company open only on the business model") : "the requested number already qualified")
+        : res.stopped ?? (sectors.length ? `industry proven by record and website for ${proven} of ${industryFindings.size}; the rest stay pending` + (bmRequired ? "; " : "") : "") + (sectors.length && !bmRequired ? "" : `${res.findings.filter((x) => x.status === "verified_b2b").length} verified, ${res.findings.filter((x) => x.status === "likely_b2b").length} likely, ${res.findings.filter((x) => x.status === "unknown").length} unknown, ${res.findings.filter((x) => x.status === "not_b2b" || x.status === "mixed").length} not or mixed`),
+      spend: { leadoceanRecords: 0, apifyUsd: r6(res.spentUsd) } });
+    // The same engine decides again, now with the site evidence.
+    return siteEvidence.size > 0 || proven > 0;
+  };
+  if (await readWebsites(firstPass, true)) firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
   const disproven = new Set(firstPass.filter((l) => l.shared?.eligibility === "ineligible").flatMap((l) => l.company.domain.map((d) => d.value)));
   const eligibleDomains = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.domain.map((d) => d.value)));
   const eligibleSlugs = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.linkedinUrl.map((u) => slugOf(u.value))).filter(Boolean));
@@ -514,77 +626,8 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   const merged = mergeRecords([...found.companies, ...loCompanies], people);
   let leads = verifyLeads({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged, [], { now, canonicalEvidence });
 
-  // 5b PROPORTIONATE BUSINESS-MODEL VERIFICATION (MRLE Phase 1, businessModelCheck.ts): only
-  // companies open on NOTHING but the business model are read, as many as the request still
-  // needs, ≤3 first-party pages each, one batched run within the step's approved worst case.
-  const bmStep = plan.steps.find((s) => s.capability === "apify.website_business_model");
-  const businessModel = new Map<string, Omit<BusinessModelFinding, "item">>();
-  if (bmStep) {
-    const required = String(spec.requirements.criteria.find((c) => c.kind === "hard" && c.dimension === "business_model")?.value ?? "B2B");
-    const eligibleNow = leads.filter((l) => l.shared?.eligibility === "eligible").length;
-    const need = spec.flexible ? spec.requestedCount : Math.max(0, spec.requestedCount - eligibleNow);
-    // An industry gap never closes on any strategy (strategy.ts: "a taxonomy label proves no
-    // industry"), so it must not hide a company from the one check that CAN still decide it:
-    // pilot rehearsal 2026-11-09 — an industry-scoped request left every company open on
-    // [business_model, industry], the website step never ran, and a homeowner-only roofer was
-    // saved as "needs verification" instead of being rejected as consumer.
-    const closable = (g: string) => g !== "industry";
-    // A requirement business-model evidence decides is not always filed as a business_model gap:
-    // "Exclude consumer-only companies" is an exclusion, which no gap names (pilot 2026-11-23 —
-    // the step was planned for it and then read no site). Such a company is read too, when
-    // every check still open on it is either one the website decides or one nothing can close.
-    const hardCrit = spec.requirements.criteria.filter((c) => c.kind === "hard");
-    const siteDecides = new Set(hardCrit.filter((c) => proofNeeded(c as never).includes("business_model")).map((c) => c.id));
-    const neverCloses = new Set(hardCrit.filter((c) => { const n = proofNeeded(c as never); return n.length === 1 && n[0] === "industry"; }).map((c) => c.id));
-    const openOnSite = (l: VerifiedLead) => {
-      const unknown = (l.shared?.checks ?? []).filter((c) => c.result === "unknown").map((c) => c.criterion_id);
-      return unknown.some((id) => siteDecides.has(id)) && unknown.every((id) => siteDecides.has(id) || neverCloses.has(id));
-    };
-    // FLEXIBLE DISCOVERY ranks by the business model (flexibleDiscovery.ts), so it reads every
-    // company still in play — eligible ones too — within the same approved step and budget.
-    const open = spec.flexible
-      ? leads.filter((l) => l.shared?.eligibility !== "ineligible" && !(l.shared?.disproven ?? []).length && l.company.domain.length)
-      : leads.filter((l) => {
-        const gaps = (l.shared?.gaps ?? []).filter(closable);
-        return l.shared?.eligibility === "pending" && ((gaps.length === 1 && gaps[0] === "business_model") || (gaps.length === 0 && openOnSite(l)))
-          && !(l.shared.disproven ?? []).length && l.company.domain.length;
-      });
-    // ONE SITE, ONE READ. Two records of one company (two LinkedIn pages, one domain) are merged
-    // only after this step, so without this both were targeted: the same three pages were bought
-    // twice and credited to one record, and the record that survived the merge read "no readable
-    // first-party page" (pilot rehearsal 2026-11-09). Read each domain once; credit every record on it.
-    const domainOf = (l: VerifiedLead) => canonicalDomain(l.company.domain[0].value) ?? l.company.domain[0].value;
-    const sameSite = new Map<string, string[]>();
-    for (const l of open) sameSite.set(domainOf(l), [...(sameSite.get(domainOf(l)) ?? []), l.company.key]);
-    const onePerSite = open.filter((l) => sameSite.get(domainOf(l))![0] === l.company.key);
-    const targets = onePerSite.slice(0, Math.min(Math.ceil(need * 1.5), Math.floor(bmStep.maxItems / 3))).map((l) => ({
-      companyKey: l.company.key, name: l.company.name[0]?.value ?? null, domain: l.company.domain[0].value,
-      linkedinUrl: l.company.linkedinUrl[0]?.value ?? null,
-      description: canonical.facts.get(`li:${slugOf(l.company.linkedinUrl[0]?.value) ?? ""}`)?.description ?? null,
-    }));
-    const budget = Math.max(0, Math.min(bmStep.estimate.apifyUsd, cap.apifyUsd - apifySpent));
-    const ground = input.groundBusinessModel ?? null;
-    const res = !targets.length || !ground || budget <= 0
-      ? { findings: [], spentUsd: 0, stopped: !targets.length ? null : !ground ? "website grounding is not configured" : "budget", runId: null }
-      : await checkBusinessModels(targets, required, { fetchPages: apifyPageFetcher(apify, now), ground },
-        { maxUsd: budget, idempotencyKey: `${mission}:apify_website_content:business_model`, missionId: mission, now });
-    apifySpent += res.spentUsd;
-    const siteOfKey = new Map(targets.map((t) => [t.companyKey, canonicalDomain(t.domain) ?? t.domain]));
-    for (const f of res.findings) {
-      const { item, ...shown } = f;
-      for (const key of sameSite.get(siteOfKey.get(f.companyKey) ?? "") ?? [f.companyKey]) {
-        businessModel.set(key, { ...shown, companyKey: key });
-        if (item) siteEvidence.set(key, [item]);
-      }
-    }
-    steps.push({ capability: bmStep.capability, provider: "apify",
-      status: !targets.length ? "not_run" : res.stopped ? "failed" : "completed",
-      reason: !targets.length ? (need ? "no company open only on the business model" : "the requested number already qualified")
-        : res.stopped ?? `${res.findings.filter((x) => x.status === "verified_b2b").length} verified, ${res.findings.filter((x) => x.status === "likely_b2b").length} likely, ${res.findings.filter((x) => x.status === "unknown").length} unknown, ${res.findings.filter((x) => x.status === "not_b2b" || x.status === "mixed").length} not or mixed`,
-      spend: { leadoceanRecords: 0, apifyUsd: r6(res.spentUsd) } });
-    // The same engine decides again, now with the site evidence.
-    if (siteEvidence.size) leads = verifyLeads({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged, [], { now, canonicalEvidence });
-  }
+  // 5b the website step, in its usual place (with two-source industry it already ran, before any contact).
+  if (await readWebsites(leads, false)) leads = verifyLeads({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged, [], { now, canonicalEvidence });
   // 6 rank and project into the pipeline's lead shape (the ATLAS projection's input)
   const icp = icpFromSpec(spec);
   const eligibilityOf = (l: VerifiedLead): Eligibility => l.shared?.eligibility ?? "pending";
@@ -632,6 +675,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
       qualification: l.shared ? { checks: l.shared.checks, gaps: l.shared.gaps, disproven: l.shared.disproven, evidence_sources: l.shared.evidence_sources } : null,
       canonicalRecord: canonical.statuses.find((s) => s.companyKey === (slug ? `li:${slug}` : ""))?.state ?? "not_requested",
       signals: postSignals(slug), rank: r, phone: null, outreachBlockers: blockers,
+      ...(industryFindings.has(l.company.key) ? { industryCheck: (({ item: _item, ...f }) => f)(industryFindings.get(l.company.key)!) } : {}),
       ...(businessModel.has(l.company.key) ? { businessModel: businessModel.get(l.company.key)! } : {}),
       // LIKELY, COUNTED ONLY WITH PERMISSION: pending on the business model ALONE, nothing
       // disproven, and the company's own pages make it likely. Never relabelled verified.
