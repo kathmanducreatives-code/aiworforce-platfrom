@@ -46,7 +46,7 @@ export default function FeaturedWorkflowCard({ workflow, status, reason, onSelec
           <div className="flex items-center gap-2">
             <div className="flex items-center -space-x-2">
               {uniqueAgents(workflow.agents).map((a) => (
-                <AgentAvatar key={a} agentId={a} size={26} className="ring-2 ring-[#161719]" />
+                <AgentAvatar key={a} agentId={a} size={26} className="ring-2 ring-[var(--ag-elevated)]" />
               ))}
             </div>
             <span className="text-[12px] font-mono text-neutral-400">

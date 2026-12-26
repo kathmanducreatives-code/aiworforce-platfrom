@@ -658,15 +658,15 @@ All colors MUST be HSL.
      Pitch-black foundations, restrained emerald, matte vs glass contrast.
      Surfaces step up in single-digit luminance increments. */
   [data-theme="dark"] {
-    /* REFINED TITANIUM (2026-12-23), refining Obsidian Platinum. Neutral obsidian and titanium carry the
-       app; emerald (#39C4A9) is an accent for focus, active state and verified data only. */
+    /* REFINED EMERALD TITANIUM (2026-12-26): green-tinted graphite under a dark emerald light; emerald
+       (#39C4A9) marks focus, active, selected and verified. */
     /* — Obsidian layers — */
-    --space-0: #050506;
-    --space-1: #0c0d0f;
-    --space-2: #0f1012;
-    --space-3: #161719;
-    --space-4: #202226;
-    --space-5: #26282c;
+    --space-0: #040605;
+    --space-1: #0a0d0c;
+    --space-2: #0d1210;
+    --space-3: #141a18;
+    --space-4: #1c2321;
+    --space-5: #232b28;
 
     /* — Ink hierarchy (never pure white) — */
     --ink-primary: #f1f2f4;
@@ -696,30 +696,30 @@ All colors MUST be HSL.
     --skeleton-shine: rgba(255, 255, 255, 0.06);
 
     /* — Shadcn semantic tokens (HSL) — */
-    --background: 220 11% 5%;        /* #0C0D0F obsidian canvas */
+    --background: 160 13% 4.5%;      /* #0A0D0C obsidian canvas */
     --foreground: 220 10% 95%;        /* #F1F2F4 */
 
-    --card: 220 5% 9%;                /* #161719 smoked titanium */
+    --card: 160 13% 9%;               /* #141A18 smoked graphite */
     --card-foreground: 220 10% 95%;
 
-    --popover: 222 9% 14%;            /* #202226 elevated titanium */
+    --popover: 163 11% 12%;           /* #1C2321 elevated */
     --popover-foreground: 220 10% 95%;
 
-    --primary: 214 13% 91%;           /* #E4E7EB platinum: primary actions */
+    --primary: 150 11% 89%;           /* #E1E7E4 platinum: primary actions */
     --primary-foreground: 220 11% 5%;
     --primary-light: 0 0% 100%;
     --primary-dark: 210 6% 80%;
 
-    --secondary: 225 7% 11%;         /* #1A1B1E titanium control */
+    --secondary: 160 12% 10%;        /* #171D1B control */
     --secondary-foreground: 220 10% 95%;
-    --muted: 220 5% 12%;
+    --muted: 160 9% 12%;
     --muted-foreground: 219 8% 68%;  /* #A5AAB3 */
 
-    --border: 225 5% 17%;            /* #2A2B2F */
-    --input: 225 5% 17%;
+    --border: 158 7% 17%;
+    --input: 158 7% 17%;
     --ring: 168 54% 50%;             /* emerald focus */
 
-    --accent: 222 6% 15%;             /* hover fill in menus: titanium */
+    --accent: 160 9% 15%;             /* hover fill in menus */
     --accent-foreground: 220 10% 95%;
 
     --destructive: 5 58% 64%;        /* muted red */
@@ -731,13 +731,13 @@ All colors MUST be HSL.
     --chart-4: 38 62% 60%;           /* amber: warnings */
     --chart-5: 5 58% 64%;            /* muted red: failures */
 
-    --sidebar: 225 9% 7%;             /* #0F1012 matte titanium */
+    --sidebar: 156 16% 6%;            /* #0D1210 smoked graphite */
     --sidebar-foreground: 220 5% 78%;
     --sidebar-primary: 220 10% 95%;
     --sidebar-primary-foreground: 220 14% 4%;
-    --sidebar-accent: 222 6% 13%;
+    --sidebar-accent: 160 9% 13%;
     --sidebar-accent-foreground: 220 10% 95%;
-    --sidebar-border: 220 6% 13%;
+    --sidebar-border: 158 7% 13%;
     --sidebar-ring: 168 54% 50%;
   }
 
@@ -2300,15 +2300,15 @@ section[id] {
 [data-theme="dark"] {
   --ag-emerald: 57 196 169;                  /* the selective accent (#39C4A9) */
   --ag-emerald-ink: 47 156 125;
-  --ag-surface: rgb(19 20 22 / 0.86);        /* level 1: matte titanium panel */
-  --ag-surface-raised: rgb(22 23 25 / 0.94); /* level 2 base: smoked titanium (#161719) */
-  --ag-surface-float: rgb(32 34 38 / 0.97);  /* level 3: elevated titanium — dialogs, menus, popovers (#202226) */
-  --ag-line: rgb(255 255 255 / 0.07);        /* hairline */
-  --ag-line-strong: rgb(255 255 255 / 0.12);
-  --ag-sheen: rgb(255 255 255 / 0.04);       /* inner top highlight */
+  --ag-surface: rgb(15 20 18 / 0.78);        /* level 1: smoked graphite panel */
+  --ag-surface-raised: rgb(19 25 23 / 0.92); /* level 2 base */
+  --ag-surface-float: rgb(20 27 25 / 0.93);  /* level 3: dialogs, menus, popovers */
+  --ag-line: rgb(222 242 234 / 0.075);       /* hairline */
+  --ag-line-strong: rgb(222 242 234 / 0.13);
+  --ag-sheen: rgb(255 255 255 / 0.045);       /* inner top highlight */
   /* A still, neutral reflection. */
-  --ag-material-reflection: linear-gradient(180deg, rgb(255 255 255 / 0.022), transparent 40%);
-  --ag-material-reflection-float: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 45%);
+  --ag-material-reflection: linear-gradient(180deg, rgb(255 255 255 / 0.026), transparent 40%);
+  --ag-material-reflection-float: linear-gradient(180deg, rgb(255 255 255 / 0.036), transparent 45%), radial-gradient(120% 100% at 10% 0%, rgb(46 140 114 / 0.11), transparent 60%);
   --ag-fill: rgb(255 255 255 / 0.035);       /* quiet control fill */
   --ag-fill-hover: rgb(255 255 255 / 0.06);
   --ag-fill-active: rgb(255 255 255 / 0.085);
@@ -2377,7 +2377,7 @@ section[id] {
   /* The one selected thing in a list: lit from its leading edge. */
   .ag-selected {
     border-color: transparent;
-    background-color: rgb(255 255 255 / 0.065);
+    background: var(--rt-select);
   }
   /* A floating surface's top edge catches the light. */
   .ag-edge-light {
@@ -2397,7 +2397,7 @@ section[id] {
      secondary  graphite with a hairline edge
      ghost      text until hovered (tertiary)
      destructive a quiet muted-red pane
-     No gradients, no glows. Emerald appears only as the keyboard focus ring.
+     A light falls on the top edge of a filled button; no glows. Emerald is only the keyboard focus ring.
      Contrast: primary ink 17:1 on platinum; secondary text 15:1 on graphite. */
   .ag-btn {
     position: relative;
@@ -2419,8 +2419,9 @@ section[id] {
   .ag-btn-primary {
     color: var(--ag-platinum-ink, #111317);
     font-weight: 500;
-    background-color: var(--ag-platinum, #e9ebef);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 1px 2px rgb(0 0 0 / 0.4);
+    background-color: var(--ag-platinum, #e1e7e4);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.38), transparent 62%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), inset 0 0 0 1px rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.45);
   }
   .ag-btn-primary:hover:not(:disabled) { background-color: var(--ag-platinum-hover, #fff); }
   .ag-btn-primary:active:not(:disabled) { background-color: var(--ag-platinum-press, #d9dcdf); box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.12); }
@@ -2428,11 +2429,12 @@ section[id] {
   .ag-btn-secondary {
     color: var(--ag-fg, #f1f2f4);
     background-color: var(--ag-control, #1b1e22);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09), 0 1px 1px rgb(0 0 0 / 0.3);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 70%);
+    box-shadow: inset 0 0 0 1px rgb(222 242 234 / 0.095), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 1px rgb(0 0 0 / 0.3);
   }
   .ag-btn-secondary:hover:not(:disabled) {
     background-color: var(--ag-control-hover, #24282e);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 1px rgb(0 0 0 / 0.3);
+    box-shadow: inset 0 0 0 1px rgb(200 240 226 / 0.17), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 1px rgb(0 0 0 / 0.3);
   }
   .ag-btn-secondary:active:not(:disabled) { box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.1); }
 
@@ -2553,7 +2555,7 @@ section[id] {
   .ag-tab-line[aria-selected="true"],
   .ag-tab-line[aria-current="page"] { color: rgb(var(--ag-text)); }
   .ag-tab-underline {
-    background: var(--ag-fg); /* a plain line: which view is open is not a status */
+    background: var(--rt-line-active);
   }
 
   /* ── Chips: filters and toggles ───────────────────────────────────────── */
@@ -2571,8 +2573,8 @@ section[id] {
   .ag-chip[data-active="true"],
   .ag-chip[data-state="on"] {
     color: rgb(var(--ag-text));
-    background-color: rgb(255 255 255 / 0.07);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+    background-color: var(--rt-select-flat);
+    box-shadow: inset 0 0 0 1px var(--rt-select-line);
   }
   [data-theme="light"] .ag-chip[aria-pressed="true"],
   [data-theme="light"] .ag-chip[data-active="true"],

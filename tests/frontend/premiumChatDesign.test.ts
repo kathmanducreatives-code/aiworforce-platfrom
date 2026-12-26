@@ -65,8 +65,8 @@ Deno.test("conversation: every workflow card still renders; one execution path; 
 
 Deno.test("tokens and identities: proposed palette, restrained specialist accents, reduced motion, Geist", () => {
   const css = read("src/styles/agentory-chat.css");
-  for (const t of ["--ag-bg: #050506", "--ag-sidebar: #101114", "--ag-surface: #15171b", "--ag-composer: #191b20", "--ag-user: #23262c",
-    "--ag-border: #2b2e35", "--ag-text: #ecedef", "--ag-text-2: #9298a3", "--ag-accent: #39c4a9", "prefers-reduced-motion"]) {
+  for (const t of ["--ag-bg: #040605", "--ag-sidebar: #0d1210", "--ag-surface: #141a18", "--ag-composer: #171d1b", "--ag-user: #1f2725",
+    "--ag-border: #29312e", "--ag-text: #ecedef", "--ag-text-2: #9298a3", "--ag-accent: #39c4a9", "prefers-reduced-motion"]) {
     assertStringIncludes(css, t);
   }
   const type = read("src/styles/typography.css");

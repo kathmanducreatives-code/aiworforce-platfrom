@@ -80,7 +80,7 @@ export default function WorkflowCard({ workflow, status, lastRunAt, onSelect }: 
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 border-t border-white/[0.06]">
           <div className="flex items-center -space-x-2">
             {uniqueAgents(workflow.agents).map((a) => (
-              <AgentAvatar key={a} agentId={a} size={24} className="ring-2 ring-[#161719]" />
+              <AgentAvatar key={a} agentId={a} size={24} className="ring-2 ring-[var(--ag-elevated)]" />
             ))}
           </div>
           <div className="flex items-center gap-1.5 text-[12px] font-mono text-neutral-400">

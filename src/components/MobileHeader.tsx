@@ -74,7 +74,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
                   cn(
                     "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap border transition-all duration-200",
                     isActive
-                      ? 'bg-white/[0.06] border-transparent text-foreground'
+                      ? 'bg-[var(--rt-select-flat)] border-[var(--rt-select-line)] text-foreground'
                       : 'text-neutral-400 border-transparent hover:text-foreground hover:bg-white/[0.02]'
                   )
                 }
@@ -113,7 +113,7 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
                   cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium border transition-all duration-200",
                     isActive
-                      ? 'bg-white/[0.03] text-foreground border-white/[0.06] shadow-sm'
+                      ? 'bg-[var(--rt-select-flat)] text-foreground border-[var(--rt-select-line)]'
                       : 'text-neutral-400 border-transparent hover:text-foreground hover:bg-white/[0.02]'
                   )
                 }

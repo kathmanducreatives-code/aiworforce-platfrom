@@ -51,7 +51,7 @@ export default function ScribePanel({
 
   if (collapsed) {
     return (
-      <aside className="flex h-full w-12 shrink-0 flex-col items-center gap-2 border-l border-white/[0.06] bg-[var(--ag-surface-raised)] py-4">
+      <aside className="flex h-full w-12 shrink-0 flex-col items-center gap-2 border-l border-[var(--ag-line)] rt-pane py-4">
         <button onClick={onToggle} aria-label="Open Lyra panel" title="Open Lyra"
           className="rounded-lg p-2 text-[var(--ag-fg-3)] hover:bg-white/[0.05] hover:text-foreground">
           <PanelRightOpen className="h-4 w-4" />
@@ -79,7 +79,7 @@ export default function ScribePanel({
   };
 
   return (
-    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-white/[0.06] bg-[var(--ag-obsidian)]" aria-label="Lyra panel">
+    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-[var(--ag-line)] rt-pane" aria-label="Lyra panel">
       {/* identity + tabs */}
       <AgentStatus
         className="px-4 pb-3 pt-4"

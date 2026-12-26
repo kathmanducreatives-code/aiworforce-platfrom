@@ -215,7 +215,7 @@ export default function DashboardChecklist() {
   if (allCompleted || dismissed || dbState.loading || !workspaceId) return null;
 
   return (
-    <div className="mb-6 rounded-[14px] border border-white/[0.07] bg-[#111317]/70 px-5 pt-5 pb-2">
+    <div className="mb-6 rounded-[14px] border border-white/[0.07] bg-[var(--ag-surface)] px-5 pt-5 pb-2">
       <div className="flex items-center justify-between pb-3">
         <div>
           <h4 className="text-[15px] font-semibold text-[var(--ag-fg)] tracking-tight">Your first Agentory loop</h4>

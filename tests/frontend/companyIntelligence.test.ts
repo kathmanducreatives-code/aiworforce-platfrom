@@ -88,3 +88,14 @@ Deno.test("no sparkle icons, and a border's opacity modifier scales the hairline
   assertEquals(walk("src").filter((f) => /\bSparkles\b|\bWand2\b/.test(read(f))), []);
   assert(/border: 'rgb\([^']*calc\(0\.08 \* <alpha-value>\)\)'/.test(read("tailwind.config.ts")));
 });
+
+Deno.test("one atmosphere: emerald light everywhere, movement on the Overview only, stars never behind a table", () => {
+  const a = read("src/styles/agentory-ambient.css");
+  assert(/\[data-variant='dashboard'\] \.ag-ambient__pool--a \{ animation/.test(a) && !/\n {2}\.ag-ambient__pool--[ab] \{ animation/.test(a), "only the dashboard's light moves");
+  assert(/:not\(\[data-variant='dashboard'\]\) \.ag-ambient__stars \{[^}]*transparent 46%/.test(a), "stars end before the content");
+});
+
+Deno.test("a keyboard-focus outline uses a colour, never the shadow token (which draws nothing)", () => {
+  const walk = (d: string): string[] => [...Deno.readDirSync(new URL(`../../${d}`, import.meta.url))].flatMap((e) => e.isDirectory ? walk(`${d}/${e.name}`) : e.name.endsWith(".css") ? [`${d}/${e.name}`] : []);
+  assertEquals(walk("src").filter((f) => /outline:[^;}]*--ag-focus-ring/.test(read(f))), []);
+});

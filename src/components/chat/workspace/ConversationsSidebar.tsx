@@ -292,7 +292,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
 
       {/* Channels */}
       <div className="px-3 pt-3 pb-2 border-t border-white/[0.06]">
-        <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-4)] mb-1">Channels</div>
+        <div className="text-[12px] font-medium text-[var(--ag-fg-3)] mb-1">Channels</div>
         <ul className="space-y-0.5">
           {DEPTS.map((d) => {
             const active = view.kind === 'channel' && view.dept === d.id;
@@ -318,7 +318,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
 
       {/* Team */}
       <div className="px-3 py-3 border-t border-white/[0.06]">
-        <div className="text-[10px] uppercase tracking-widest text-[var(--ag-fg-4)] mb-2">Your team</div>
+        <div className="text-[12px] font-medium text-[var(--ag-fg-3)] mb-2">Your team</div>
         <div className="flex items-center gap-1.5 flex-wrap">
           {AGENT_PROFILES.map((a) => {
             const dbA = agents.find((x) => x.slug === a.id);
