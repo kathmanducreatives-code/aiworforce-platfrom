@@ -468,9 +468,9 @@ Then follow `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md`. The owner's
 |---|---|
 | Live on Brain TEST | `857740db` |
 | Five-answer ranking | `a352d67e` |
-| Account 2, `claude/execution-reliability` | `7333655c`, merged without conflicts |
+| Account 2, `claude/execution-reliability` | `34719b06`, merged without conflicts. Includes its contract section 4 fixes |
 | Account 2, `claude/lisa-atlas-quality` | `944e6b05`, merged without conflicts |
-| Not included | `claude/agentory-canonical` (`c2bb1f40`): the separate frontend release line |
+| Not included | The frontend release line: `claude/agentory-canonical` (`c2bb1f40`) and `claude/outreach-order-ui` (`f4c314a0`, renames "Fit" to "Outreach order") |
 
 ### Functions that change, and their rollback
 
@@ -480,7 +480,7 @@ The first ranking commit changed three functions: `pilot-chat`, `daily-brief` an
 |---|---|---|
 | `pilot-chat` | v47, `857740db` | Redeploy `857740db` |
 | `daily-brief` | v31, `857740db` | Redeploy `857740db` |
-| `lead-pipeline` (Account 2's eligibility change) | v34, `857740db` | Redeploy `857740db` |
+| `lead-pipeline` (Account 2's eligibility, verification limit and error message changes) | v34, `857740db` | Redeploy `857740db` |
 | `agent-collaboration` | **Not installed** at the last check, and the deploy tool does not accept it | No earlier version exists: do not deploy it, or remove it |
 | `run-lead-action`, `orchestrate`, `unlock-founders`, `run-agent`, `approve-and-continue` | Not installed, and the deploy tool does not accept them | Same. `run-agent` and `approve-and-continue` must be released together |
 | `setup-company-brain`, `run-monitoring-scan`, `provider-connections` | Not part of the 26 December release. They bundle changed shared code; their own code is unchanged | Read the installed build first. No need to redeploy for this change |

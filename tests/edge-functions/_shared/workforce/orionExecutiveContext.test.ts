@@ -153,7 +153,7 @@ Deno.test("S12 facts: balance, grants, spend by kind, prices and the verificatio
   assertStringIncludes(f.text, "Credits granted so far: 50.");
   assertStringIncludes(f.text, "provider call 14");
   assertStringIncludes(f.text, "find decision makers 2");
-  assertStringIncludes(f.text, "proposed $0.25 provider + $0.10 model per run");
+  assertStringIncludes(f.text, "proposes its own worst case, at most $0.25 provider + $0.10 model per run");
   assertStringIncludes(f.text, "never invent a price");
   assertStringIncludes(f.text, "not charged as credits");
 });

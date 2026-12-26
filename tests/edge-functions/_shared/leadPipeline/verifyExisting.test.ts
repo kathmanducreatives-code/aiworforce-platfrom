@@ -2,6 +2,7 @@
 // The REAL service, record normaliser, identity gate, website grounding, shared engine, signer,
 // ledger and persistence run; only Apify and the model are fakes at their boundary (verifyWorld.ts).
 
+import { providerProblem } from "../../../../supabase/functions/_shared/leadPipeline/runErrors.ts";
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handleVerifyRequest, parseVerifyRequest } from "../../../../supabase/functions/_shared/leadPipeline/verifyService.ts";
 import { mergeLeadUpdate } from "../../../../supabase/functions/_shared/leadPipeline/persistRows.ts";
@@ -37,7 +38,7 @@ Deno.test("verify_plan: the previous discovery's companies, their gaps, reusable
   assertEquals(v.estimate.leadoceanRecords, 0);
   assertEquals(v.estimate.firecrawlCalls, 0);
   assert(v.estimate.apifyUsd <= 0.25 && v.estimate.modelUsd <= 0.10, JSON.stringify(v.estimate));
-  assertEquals(v.caps, { apifyUsd: 0.25, modelUsd: 0.10 });
+  assertEquals(v.caps, { apifyUsd: Math.ceil(v.estimate.apifyUsd * 100 - 1e-6) / 100, modelUsd: v.estimate.modelUsd }, "the offered limits are this plan's own worst case, to the cent");
   assert(typeof p.body.approval_token === "string" && p.body.approval_token.length > 40);
   assertFalse(w.secretAsks.includes("leadocean"), "verification never asks for a LeadOcean key");
   assertEquals(w.ap.calls.length, 0, "planning buys nothing");
@@ -184,4 +185,22 @@ Deno.test("parse: bounded selections only; verification off → 404", async () =
   assertEquals(parseVerifyRequest({ action: "verify_plan", workspace_id: WS, selection: { plan_id: PLAN }, max_apify_usd: 5 }), null, "above the hard ceiling");
   const w = world();
   assertEquals((await handleVerifyRequest(planReq({ plan_id: PLAN }), { ...w.d, flags: { ...w.d.flags, verify: false } })).status, 404);
+});
+
+Deno.test("providerProblem: each refusal names its cause and next step; secrets never pass; an uncertain charge is never called free", () => {
+  const p = (detail: string, stopped = "refused") => providerProblem({ step: "company records", stopped, detail });
+  for (const [detail, code] of [
+    ["ApifyRefusal: apify refused the start (403): platform-feature-disabled — Too many outstanding invoices; refused before it ran; nothing was charged, not retried", "billing"],
+    ["ApifyRefusal: apify refused the start (402): not-enough-usage-to-run-paid-actor — x", "billing"],
+    ["ApifyRefusal: apify refused the start (401): user-or-token-not-found — User was not found or authentication token is not valid", "key_rejected"],
+    ["ApifyRefusal: apify refused the start (429): rate-limit-exceeded — slow down", "rate_limited"],
+    ["ApifyRefusal: apify refused the start (403): actor-is-not-rented — You must rent it", "actor_unavailable"],
+    ["ApifyRefusal: apify refused the start (400): invalid-input — bad field", "refused"],
+    ["ApifyRefusal: ledger refused apify_x: mission_cap", "budget"],
+  ] as const) { const r = p(detail); assertEquals([r.code, r.charged], [code, "no"], detail); assert(r.action.length > 10); }
+  assertEquals(p(p("ApifyRefusal: apify refused the start (403): platform-feature-disabled — Too many outstanding invoices; refused before it ran; nothing was charged, not retried").detail).detail, "platform-feature-disabled — Too many outstanding invoices");
+  const unsure = p("ApifyRefusal: ledger refused apify_x: charge_uncertain; an earlier start's charge is still unknown", "charge_uncertain");
+  assertEquals([unsure.code, unsure.charged], ["charge_uncertain", "unknown"]);
+  assertEquals(p("Error: apify 502", "website pages failed").charged, "unknown");
+  assertEquals(p("ApifyRefusal: apify refused the start (401): bad token=apify_api_SECRETSECRET123").detail.includes("SECRET"), false);
 });

@@ -21,6 +21,7 @@
 // place, and the verdict is computed on that merged evidence — so the stored verdict, status and
 // facts always describe the same evidence.
 
+import { providerProblem, type ProviderProblem } from "./runErrors.ts";
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import type { CanonicalCompany } from "../discoveryProviders/normalize.ts";
 import { evidenceIdentity, qualifyCompany, type SharedQualification } from "../discoveryProviders/sharedQualification.ts";
@@ -41,6 +42,14 @@ export const VERIFY_MAX_LEADS = 25;
 /** The proposed pilot limits. A plan may ask for less; never more than the hard ceilings. */
 export const VERIFY_PROPOSED_CAPS = Object.freeze({ apifyUsd: 0.25, modelUsd: 0.10 });
 export const VERIFY_HARD_CEILINGS = Object.freeze({ apifyUsd: 1, modelUsd: 0.5 });
+/**
+ * The limits offered when the person set none: this plan's own worst case, rounded up to a cent,
+ * and never above VERIFY_PROPOSED_CAPS. One $0.0174 check used to ask for a $0.25 approval.
+ */
+export function proposedCaps(est: { apifyUsd: number; modelUsd: number }): { apifyUsd: number; modelUsd: number } {
+  const cent = (v: number, max: number) => Math.min(max, Math.ceil(v * 100 - 1e-6) / 100);
+  return { apifyUsd: cent(est.apifyUsd, VERIFY_PROPOSED_CAPS.apifyUsd), modelUsd: cent(est.modelUsd, VERIFY_PROPOSED_CAPS.modelUsd) };
+}
 /**
  * The grounded classifier's worst case per company (≈3 pages ≤ 18k chars in, ≤ 1k tokens out).
  * The model call returns no receipt here, so this is an ESTIMATE, enforced as a call count:
@@ -393,6 +402,8 @@ export interface VerifyRun {
   outcomes: LeadOutcome[];
   spend: { apifyUsd: number; modelUsd: number; modelCalls: number; leadoceanRecords: 0; firecrawlCalls: 0; basis: "worst_case_estimate" };
   stopped: string[];
+  /** Provider steps that did not run or failed, each with its reason and next step. */
+  problems: ProviderProblem[];
   cacheErrors: string[];
 }
 
@@ -403,6 +414,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
   const step = new Map(input.approvedSteps.map((s) => [s.leadId, s]));
   const cacheErrors: string[] = [];
   const stopped: string[] = [];
+  const problems: ProviderProblem[] = [];
   const avail = new Map<string, Available>();
   for (const l of input.leads) {
     const a = await availableEvidence(l, input.workspaceId, needs, input.cache, now());
@@ -422,7 +434,10 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
       maxUsd: input.caps.apifyUsd, now: now(), idPrefix: `verify:${hash24}`, cache: input.cache, workspaceId: input.workspaceId, maxAgeDays: needs.recordMaxAgeDays,
     });
     apifySpent += run.spentUsd;
-    if (run.stopped) stopped.push(`company records: ${run.stopped}`);
+    if (run.stopped) {
+      stopped.push(`company records: ${run.stopped}`);
+      problems.push(providerProblem({ step: "company records", stopped: run.stopped, detail: run.detail ?? run.statuses.find((s) => s.reason && s.state !== "read")?.reason }));
+    }
     cacheErrors.push(...run.cacheErrors);
     for (const s of run.statuses) recordStatus.set(s.companyKey, { state: s.state, reason: s.reason });
     for (const l of input.leads) {
@@ -458,7 +473,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
       { maxUsd: Math.max(0, input.caps.apifyUsd - apifySpent), idempotencyKey: `verify:${hash24}:website:${siteTargets.map((l) => l.leadId).sort().join(",")}`, missionId: null, now },
     );
     apifySpent += r.spentUsd;
-    if (r.stopped) { stopped.push(`websites: ${r.stopped}`); siteFailure = r.stopped; }
+    if (r.stopped) { stopped.push(`websites: ${r.stopped}`); problems.push(providerProblem({ step: "company websites", stopped: r.stopped })); siteFailure = r.stopped; }
     for (const f of r.findings) {
       const w = toStoredWebsite(f, at);
       // Only a reading that produced evidence is kept as evidence (and cached for reuse).
@@ -516,7 +531,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
   return {
     version: VERIFY_VERSION, planHash: input.planHash, outcomes,
     spend: { apifyUsd: r6(apifySpent), modelUsd: r6(modelCalls * GROUNDING_WORST_USD), modelCalls, leadoceanRecords: 0, firecrawlCalls: 0, basis: "worst_case_estimate" },
-    stopped, cacheErrors,
+    stopped, problems, cacheErrors,
   };
 }
 

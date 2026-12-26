@@ -196,7 +196,7 @@ export function creditsFact(c: CreditState): GroundedFact[] {
       (c.adjustments ? ` ${c.adjustments} manual adjustment(s) are recorded; their direction is not shown here.` : "") +
       (c.open ? ` ${c.open} reservation(s) are still open (held, not yet spent).` : ""),
     `  - Credit prices per item: ${prices}. A LISA monitoring plan states its own credit estimate per scan on its plan card.`,
-    `  - Verifying EXISTING leads (ATLAS) is not priced in credits: it runs under provider-dollar caps the owner approves on the verification card — proposed $${VERIFY_PROPOSED_CAPS.apifyUsd.toFixed(2)} provider + $${VERIFY_PROPOSED_CAPS.modelUsd.toFixed(2)} model per run, hard ceilings $${VERIFY_HARD_CEILINGS.apifyUsd.toFixed(2)} + $${VERIFY_HARD_CEILINGS.modelUsd.toFixed(2)}. The exact worst case for a given set of leads is shown on that card; give the caps, not a made-up per-lead figure.`,
+    `  - Verifying EXISTING leads (ATLAS) is not priced in credits: it runs under provider-dollar caps the owner approves on the verification card — the plan proposes its own worst case, at most $${VERIFY_PROPOSED_CAPS.apifyUsd.toFixed(2)} provider + $${VERIFY_PROPOSED_CAPS.modelUsd.toFixed(2)} model per run unless the owner sets another limit; hard ceilings $${VERIFY_HARD_CEILINGS.apifyUsd.toFixed(2)} + $${VERIFY_HARD_CEILINGS.modelUsd.toFixed(2)}. The exact worst case for a given set of leads is shown on that card; give the caps, not a made-up per-lead figure.`,
     "  - Chat answers and drafts are model calls recorded in dollars, not charged as credits.",
     "  - Nothing is spent without the user's approval; say which card approves it.",
   ].join("\n"), "orion_executive.credits")];

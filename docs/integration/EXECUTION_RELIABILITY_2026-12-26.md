@@ -11,7 +11,7 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 | ATLAS pilot, stages 1 and 2 (saved companies) | Blocked by Apify billing. Stage 1 was approved and tried; $0 of Apify spent |
 | ATLAS pilot, stage 3 (discovery) | Not ready: needs a deployment and three switches |
 | LISA live accuracy claims | Not ready: the sealed set has not been run and five triggers have no live data |
-| Opportunity scoring | Waiting for the owner's decision on Account 1's proposal |
+| Opportunity scoring, Account 2 part | Ready for review, see [Second pass](#second-pass-contract-section-4-and-the-failed-pilot). Not deployed |
 
 ## Completed
 
@@ -29,19 +29,37 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 
 **LISA.** A new sealed set of 78 articles, with a tested scorer. No engine has read it: [SEALED_BENCHMARK.md](../benchmarks/lisa-atlas-quality/SEALED_BENCHMARK.md).
 
-**Scoring.** Account 1's proposal was reviewed, not implemented. Two changes are requested: [reply](OPPORTUNITY_SCORING_REPLY_2026-12-26.md).
+**Scoring.** Account 1 implemented its proposal at `a352d67e`. Our part is below; open points are in the [reply](OPPORTUNITY_SCORING_REPLY_2026-12-26.md).
+
+## Second pass: contract section 4 and the failed pilot
+
+**Assessment (`commercial/*`).**
+- A required rule with no check is pending. If nothing at all was checked, the company is pending, not eligible.
+- An exclusion nobody has ruled out also keeps the company pending.
+- A contradicted or retracted signal is not a trigger and is not kept as evidence. The notes say why.
+- `assessmentInputFromDiscovery` takes an optional `profile`. With it, a rule a person made mandatory that was never listed is added as pending. ORION already does this itself, so it is unaffected.
+- Field names and values are unchanged. `ranking.ts` and `projection.ts` changed only in comments.
+
+**Verification errors.** The response has a new `problems` list: provider, step, the provider's reason, what to do, and whether anything was charged. The panel shows it. An unknown charge is never called free.
+
+**Verification limits.** The default limit is now the plan's own worst case, rounded up to a cent: $0.02 Apify and $0.01 model for one company, instead of $0.25 and $0.10. A person can type other limits, up to $1.00 and $0.50. A new limit needs a new plan and a new approval. The monthly model ceiling is unchanged.
+
+**Paused tasks.** TEST has 2 plans and no paused task or approval, so nothing needs repair. If the server stops after an approval claims a plan but before the next task exists, approving again now starts that step once. It waits 15 minutes first, which is longer than a function can run. No screen offers this yet.
+
+**Screens.** On `claude/outreach-order-ui`, cut from the canonical design branch: see `docs/integration/OUTREACH_ORDER_CONTRACT_2026-12-26.md` there.
 
 ## Unresolved
 
 | Blocker | Owner |
 |---|---|
-| Account 1's proposal, and whether a provider's label may exclude a company | Owner |
+| Whether a provider's label may exclude a company | Owner |
+| An unknown exclusion can still read "prioritize for review" in ORION's module | Account 1 |
 | Apify refuses all runs: "Too many outstanding invoices" (found in pilot stage 1) | Owner, in Apify billing |
 | Pilot stages 2 and 3, companies and limits | Owner |
 | Website reading in the lead pipeline is outside the $0.25 monthly model ceiling | Owner decision, then Account 2 |
 | No stored LISA signal is linked to a saved company, so buying intent will be unknown | Account 2 |
 | Approved tool actions such as sending email have no executor. They now say so and stay unsent | Later work |
-| If the server stops between claiming a plan and starting it, the plan stays "executing" and needs a person | Later work |
+| A plan left "executing" by a server stop can now be continued by approving again, but no screen offers that button | Later work |
 | `run-agent` and `approve-and-continue` are not deployed on Brain TEST, so the approval fix has only been tested offline | Next deployment |
 | Two earlier rules still need a decision: two-source industry, and label-only industry on saved leads | Owner |
 
@@ -56,13 +74,16 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 
 ## Regression
 
-| Suite | Result |
-|---|---|
-| Backend and engine tests | 11,453, all pass (see note) |
-| Frontend tests | 958 and 16, all pass |
-| Database contract tests | 567 of 568 pass. The one failure (`fencedWrite.contract.test.ts:122`) also failed in the last release run |
-| Type check, changed functions, production build | Pass, 23 known type findings, unchanged |
-| Lint | 1,258 findings, baseline 1,259 |
-| Test merge with the design branch `7286ee7f` | No conflicts. Not merged |
+Second pass. "Trial merge" is this branch, Account 1's `a352d67e` and `claude/outreach-order-ui` together. It had no conflicts and was not kept.
 
-**Note:** five tests in `startupSourceOrdering.test.ts` fail when the file runs without certain other files. The older release checkout `04b31304` does the same. They failed in one of today's groupings and pass in the last release's grouping. This hides nothing here, but the file should set up its own state.
+| Suite | This branch | Trial merge |
+|---|---|---|
+| Backend and engine tests | 11,461, all pass (see note) | 11,482, all pass |
+| Frontend tests | 960 and 16, all pass | 1,021 and 16, all pass |
+| Database contract tests | 567 of 568 | 568 of 569 |
+| Type check, changed functions, production build | Pass, 23 known type findings | Same |
+| Lint, baseline 1,259 | 1,258 | 1,250 |
+
+The one database failure in both is `fencedWrite.contract.test.ts:122`, which also failed in the last release run.
+
+**Note:** five tests in `startupSourceOrdering.test.ts` fail when the file runs without certain other files. They failed in one of this branch's groupings and passed in two others, including the trial merge. The file should set up its own state.

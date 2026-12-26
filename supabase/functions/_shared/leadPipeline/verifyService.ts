@@ -35,7 +35,7 @@ import type { InterpretFailure, Interpreted, PipelineFlags } from "./service.ts"
 import type { PlanReplay } from "./planToken.ts";
 import {
   availableEvidence, criteriaHash, criteriaNeeds, estimate, planLead, runVerification, storedVerification, verifyPlanHash,
-  VERIFY_HARD_CEILINGS, VERIFY_MAX_LEADS, VERIFY_PROPOSED_CAPS, VERIFY_VERSION,
+  VERIFY_HARD_CEILINGS, VERIFY_MAX_LEADS, proposedCaps, VERIFY_VERSION,
   type LeadOutcome, type LeadPlan, type VerifyLead, type VerifySelection,
 } from "./verifyExisting.ts";
 
@@ -46,22 +46,24 @@ export interface VerifyRequest {
   action: "verify_plan" | "verify_run";
   workspaceId: string;
   selection: VerifySelection | null;
-  caps: { apifyUsd: number; modelUsd: number };
+  /** The limits the person set; null where they set none (the plan then proposes one from its estimate). */
+  caps: { apifyUsd: number | null; modelUsd: number | null };
   approval: { planHash: string; token: string } | null;
 }
 
-const usd = (v: unknown, dflt: number, max: number): number | null => {
-  if (v === undefined || v === null) return dflt;
+/** A limit from the request: null when none was set, undefined when it is not a usable amount. */
+const usd = (v: unknown, max: number): number | null | undefined => {
+  if (v === undefined || v === null) return null;
   const n = Number(v);
-  return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 1e6) / 1e6 : null;
+  return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 1e6) / 1e6 : undefined;
 };
 
 export function parseVerifyRequest(b: Record<string, unknown>): VerifyRequest | null {
   if (b.action !== "verify_plan" && b.action !== "verify_run") return null;
   if (typeof b.workspace_id !== "string" || !UUID.test(b.workspace_id)) return null;
-  const apifyUsd = usd(b.max_apify_usd, VERIFY_PROPOSED_CAPS.apifyUsd, VERIFY_HARD_CEILINGS.apifyUsd);
-  const modelUsd = usd(b.max_model_usd, VERIFY_PROPOSED_CAPS.modelUsd, VERIFY_HARD_CEILINGS.modelUsd);
-  if (apifyUsd === null || modelUsd === null) return null;
+  const apifyUsd = usd(b.max_apify_usd, VERIFY_HARD_CEILINGS.apifyUsd);
+  const modelUsd = usd(b.max_model_usd, VERIFY_HARD_CEILINGS.modelUsd);
+  if (apifyUsd === undefined || modelUsd === undefined) return null;
   let selection: VerifySelection | null = null;
   const s = (b.selection ?? {}) as Record<string, unknown>;
   const ids = (v: unknown) => Array.isArray(v) && v.length >= 1 && v.length <= VERIFY_MAX_LEADS && v.every((x) => typeof x === "string" && UUID.test(x))
@@ -228,7 +230,8 @@ async function verifyPlan(req: VerifyRequest, d: VerifyDeps, now: () => Date): P
   const est = estimate(plans);
   const buys = est.records + est.websites > 0;
   const apifyConnected = !!(await d.store.secret(req.workspaceId, "apify").catch(() => null));
-  const caps = req.caps;
+  const offered = proposedCaps(est);
+  const caps = { apifyUsd: req.caps.apifyUsd ?? offered.apifyUsd, modelUsd: req.caps.modelUsd ?? offered.modelUsd };
   const leadIds = sel.leads.map((l) => l.leadId).sort();
   const steps = plans.map((p) => ({ leadId: p.leadId, record: p.record, website: p.website }));
   const planHash = await verifyPlanHash({ workspaceId: req.workspaceId, leadIds, criteriaHash: cHash, steps, caps });
@@ -345,6 +348,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
         leadoceanRecords: 0, firecrawlCalls: 0,
       },
       stopped: run.stopped,
+      problems: run.problems,
       persistence: write,
       ...(run.cacheErrors.length ? { cache_errors: run.cacheErrors.slice(0, 5) } : {}),
     },

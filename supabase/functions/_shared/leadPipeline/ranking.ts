@@ -1,5 +1,10 @@
 // Transparent, configurable ranking — ordering only, never admission.
 //
+// THIS IS THE OUTREACH ORDER, NOT COMPANY FIT (shared contract, 2026-12-26). It adds points for the
+// contact's title, a listed phone, industry words and signals, to choose whom to look at first.
+// projection.ts stores it in `lead_candidates.fit_score` (the column name is historical) and its
+// explanation in `reason`. Neither may be read as company fit, confidence or evidence.
+//
 //   eligibility  the shared engine's verdict (evaluateEligibility). Only an
 //                `eligible` lead enters the outreach queue; `pending` leads are
 //                ranked in a separate review list; `ineligible` leads are not

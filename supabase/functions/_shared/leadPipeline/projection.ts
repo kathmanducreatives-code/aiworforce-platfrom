@@ -78,6 +78,7 @@ export function projectPipelineLead(l: PipelineLead, ctx: { workspaceId: string;
       ...(ctx.signalId ? { signal_id: ctx.signalId } : {}),
       lead_type: "lead_pipeline",
       status: l.statuses.qualification === "eligible" ? "qualified" : "new",
+      // OUTREACH ORDER (ranking.ts), never company fit. The column name is historical.
       fit_score: l.rank.score, priority: null,
       reason: l.rank.explanation,
       // A contact whose role rests on a provider's claim is verified before anything else.

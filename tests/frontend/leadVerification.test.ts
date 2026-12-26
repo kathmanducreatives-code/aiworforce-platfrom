@@ -4,7 +4,7 @@
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handleVerifyRequest, parseVerifyRequest } from "../../supabase/functions/_shared/leadPipeline/verifyService.ts";
 import { detectVerifyIntent } from "../../supabase/functions/_shared/leadPipeline/verifyIntent.ts";
-import { planVerification, readVerifyPlan, readVerifyRun, runVerification, factWords } from "../../src/lib/leadVerification.ts";
+import { planVerification, readLimit, readVerifyPlan, readVerifyRun, runVerification, factWords } from "../../src/lib/leadVerification.ts";
 import type { Invoke } from "../../src/lib/strategyDiscovery.ts";
 import { PLAN, WS, world } from "../fixtures/verifyWorld.ts";
 
@@ -40,7 +40,9 @@ Deno.test("panel data: the plan and run views are the server's own figures; zero
   const plan = p.value!;
   assertEquals(plan.status, "ready");
   assertEquals(plan.companies.length, 5);
-  assertEquals(plan.caps, { apifyUsd: 0.25, modelUsd: 0.10 });
+  // No limit was typed: the server offers its own worst case, rounded up to a cent.
+  assert(plan.caps.apifyUsd >= plan.estimate.apifyUsd && plan.caps.apifyUsd < plan.estimate.apifyUsd + 0.01, JSON.stringify(plan.caps));
+  assertEquals(plan.maxCaps, { apifyUsd: 1, modelUsd: 0.5 });
   assertEquals([plan.estimate.leadoceanRecords, plan.estimate.firecrawlCalls], [0, 0]);
   assert(plan.never.includes("LeadOcean records"));
   assertEquals((bodies[0] as Record<string, unknown>).action, "verify_plan");
@@ -71,4 +73,41 @@ Deno.test("panel data: a server refusal is shown as the server said it; an unrea
   assertStringIncludes(other.error!, "not ATLAS discovery leads in this workspace");
   assertEquals(readVerifyPlan({ status: "ready" }), null);
   assertEquals(readVerifyRun({ status: "completed", counts: {} }), null);
+});
+
+Deno.test("limits: a typed limit is the signed limit; one below the worst case is blocked and buys nothing; bad amounts are refused in words", async () => {
+  const w = world();
+  const { invoke, bodies } = invokeFor(w.d);
+  const one = { lead_ids: [w.rows[0].leadId] };
+  const p = await planVerification(invoke, WS, one);
+  assert(p.ok);
+  assertEquals(p.value!.caps, { apifyUsd: 0.02, modelUsd: 0.01 }, "one company asks for cents, not $0.25");
+  assertEquals("max_apify_usd" in (bodies[0] as object), false);
+  const typed = await planVerification(invoke, WS, one, { apifyUsd: 0.03, modelUsd: 0.01 });
+  assert(typed.ok);
+  assertEquals([typed.value!.status, typed.value!.caps.apifyUsd], ["ready", 0.03]);
+  const low = await planVerification(invoke, WS, one, { apifyUsd: 0.001 });
+  assert(low.ok);
+  assertEquals([low.value!.status, low.value!.approvalToken], ["blocked", null]);
+  assertStringIncludes(low.value!.blockedReason!, "exceeds the $0.001 limit");
+  assertEquals(w.ap.calls.length, 0);
+  assertEquals(readLimit("0.03", 1), { ok: true, value: 0.03 });
+  for (const [t, max] of [["", 1], ["abc", 1], ["-1", 1], ["2", 1]] as const) assertEquals(readLimit(t, max).ok, false, t);
+});
+
+const INVOICE = "apify refused the start (403): platform-feature-disabled — Too many outstanding invoices";
+Deno.test("a provider refusal is shown with its reason, that nothing was charged, and what to do (pilot stage 1)", async () => {
+  const w = world({ refuse: INVOICE });
+  const { invoke } = invokeFor(w.d);
+  const p = await planVerification(invoke, WS, { lead_ids: [w.rows[0].leadId] });
+  const r = await runVerification(invoke, WS, p.value!);
+  assert(r.ok && r.value!.kind === "done", JSON.stringify(r));
+  const v = (r.value as { kind: "done"; view: NonNullable<ReturnType<typeof readVerifyRun>> }).view;
+  assertEquals([v.status, v.counts.pending, v.spend.estimated.apifyUsd], ["partial", 1, 0]);
+  assertEquals(v.problems, [{ provider: "Apify", step: "company records", detail: "platform-feature-disabled — Too many outstanding invoices",
+    action: "Check billing in the Apify account whose key is connected to this workspace, then plan again.", charged: "no" }]);
+  // A server from before this change sends no `problems`: the stored step reason is shown instead.
+  const old = readVerifyRun({ status: "partial", counts: { pending: 1 }, results: { qualified: [], rejected: [], pending: [{ steps: [{ step: "record", outcome: "failed", reason: `x (${INVOICE})` }] }] }, spend: {}, stopped: ["company records: refused"] })!;
+  assertStringIncludes(old.problems[0].detail, "Too many outstanding invoices");
+  assertEquals(old.problems[0].charged, "unknown");
 });

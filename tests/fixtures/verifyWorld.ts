@@ -6,7 +6,7 @@ import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handleVerifyRequest, parseVerifyRequest, type VerifyDeps } from "../../supabase/functions/_shared/leadPipeline/verifyService.ts";
 import { persistVerification, mergeLeadUpdate, type VerificationStore } from "../../supabase/functions/_shared/leadPipeline/persistRows.ts";
 import { memoryEvidenceCache } from "../../supabase/functions/_shared/leadPipeline/evidenceCache.ts";
-import { ledgeredInvoker } from "../../supabase/functions/_shared/leadPipeline/apifyInvoker.ts";
+import { ApifyRefusal, ledgeredInvoker } from "../../supabase/functions/_shared/leadPipeline/apifyInvoker.ts";
 import { modelGrounder } from "../../supabase/functions/_shared/leadPipeline/businessModelCheck.ts";
 import { planSigner } from "../../supabase/functions/_shared/leadPipeline/planToken.ts";
 import { memoryLedger } from "../../supabase/functions/_shared/discoveryProviders/budget.ts";
@@ -50,9 +50,10 @@ const record = (c: Co): CompanyRecord => ({ id: `li-${c.slug}`, name: c.name, li
   employeeCount: 85, employeeCountRange: { start: 51, end: 200 }, industries: [{ name: c.industry }],
   locations: [{ headquarter: true, city: "Austin", country: "US", parsed: { text: "Austin, United States", countryFull: "United States" } }], companyType: "Privately Held" });
 
-function fakeApify(o: { failPages?: boolean; recordOverrides?: Record<string, CompanyRecord> } = {}) {
+function fakeApify(o: { failPages?: boolean; refuse?: string; recordOverrides?: Record<string, CompanyRecord> } = {}) {
   const calls: { actor: string; key: string; urls: string[] }[] = [];
   const invoke: ActorInvoker = (actor, input, opts) => {
+    if (o.refuse) return Promise.reject(new ApifyRefusal(o.refuse));
     if (actor === "apify_linkedin_company_details") {
       const urls = input.companies as string[];
       calls.push({ actor, key: opts.idempotencyKey, urls });
@@ -87,7 +88,7 @@ const fakeModel = (calls: string[]) => (req: { messages: { content: string }[] }
 
 type Row = VerifyLead & { workspaceId: string; contactId: string | null };
 /** `recordOverrides`: per company slug, fields replacing the recorded LinkedIn company record (e.g. no headcount). */
-export function world(o: { failPages?: boolean; apifyConnected?: boolean; fingerprint?: () => string; criteria?: unknown[]; recordOverrides?: Record<string, CompanyRecord> } = {}) {
+export function world(o: { failPages?: boolean; refuse?: string; apifyConnected?: boolean; fingerprint?: () => string; criteria?: unknown[]; recordOverrides?: Record<string, CompanyRecord> } = {}) {
   const rows: Row[] = COS.map((c, i) => ({
     workspaceId: WS, leadId: `00000000-0000-4000-8000-00000000000${i + 1}`, accountId: `10000000-0000-4000-8000-00000000000${i + 1}`, contactId: `20000000-0000-4000-8000-00000000000${i + 1}`,
     status: "new", planId: PLAN, leadType: "lead_pipeline", name: c.name, domain: c.site, linkedinUrl: c.slug ? `https://www.linkedin.com/company/${c.slug}` : null,

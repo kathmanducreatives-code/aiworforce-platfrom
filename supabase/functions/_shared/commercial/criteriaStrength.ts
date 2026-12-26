@@ -97,3 +97,20 @@ export function resolveStrengths(criteria: readonly CriterionInput[], profile: R
     return { ...base, strength: "mandatory" as const, basis: basis as StrengthBasis };
   });
 }
+
+/** Dimensions whose criteria answer the same Brain rule. */
+const ANSWERED_BY: Readonly<Record<string, readonly string[]>> = {
+  geography: ["geography", "headquarters", "presence"], headquarters: ["headquarters", "geography"],
+};
+/**
+ * The rules a PERSON made mandatory in the Company Brain that no given criterion covers. They used
+ * to be simply absent, so an assessment over the other rules read "meets every mandatory rule".
+ */
+export function uncheckedMandatory(criteria: readonly StrengthCriterion[], profile: Record<string, unknown> | null | undefined): StrengthCriterion[] {
+  const have = new Set(criteria.filter((c) => c.strength === "mandatory").map((c) => c.dimension));
+  return resolveStrengths(
+    Object.keys(brainStrengths(profile)).filter((d) => !(ANSWERED_BY[d] ?? [d]).some((x) => have.has(x)))
+      .map((d) => ({ id: `brain:unchecked:${d}`, kind: "hard", dimension: d, label: d.replace(/_/g, " "), source: "company_brain_policy" })),
+    profile,
+  ).filter((c) => c.strength === "mandatory");
+}

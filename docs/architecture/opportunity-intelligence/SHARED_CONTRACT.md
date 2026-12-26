@@ -1,6 +1,6 @@
 # Shared contract for Account 2
 
-**Status: both accounts' work is integrated on `claude/pre-apify-rc`, not deployed. Sections 4 and 7 list what is still requested from Account 2.** Context: [PROPOSAL.md](PROPOSAL.md).
+**Status: both accounts' work is integrated on `claude/pre-apify-rc`, not deployed. Section 7 lists what is still requested from Account 2.** Context: [PROPOSAL.md](PROPOSAL.md).
 
 ## 1. Meaning of existing fields
 
@@ -43,6 +43,8 @@ It is computed when read and is not stored as a column. ORION's recommendation c
 
 ## 4. Requested from Account 2
 
+**Answered by Account 2.** The three backend rows are done and integrated (`34719b06`). The screens are done on `claude/outreach-order-ui` (`f4c314a0`), which belongs to the frontend release line and is not merged here.
+
 | Area | Request | Needed for |
 |---|---|---|
 | Lead Library, Company Intelligence Desk | Rename "Account fit" / "Fit" to "Outreach order", including the filter and sort. Remove the strong, good, soft and poor bands from it | Users not being misled |
@@ -67,6 +69,7 @@ It is computed when read and is not stored as a column. ORION's recommendation c
 
 | Your point | Result |
 |---|---|
+| ORION quotes the old proposed verification limit as fixed | **Done.** It now says the plan proposes its own worst case, at most those amounts |
 | An unanswered exclusion must not reach "prioritize for review" | **Done**, with your example as a test (all rules pass, consumer retail unknown, ATLAS pending) |
 | A provider's label should lead to "qualify further", not "exclude" | **Owner's decision.** The stricter behaviour stays until then. Your sample found 16 of 75 labels wrong, so some good companies may be hidden |
 
@@ -79,6 +82,5 @@ Your measurements, recorded here because they limit what ORION can show: of 25 s
 | `leadPipeline` contact lookup and rediscovery | Skip companies the team rejected: `loadTeamRejections` in `_shared/teamRejections.ts` is ready to call. **Needed before any paid contact lookup** |
 | `OrionCardFeedback.tsx` | Reject, accept, then reject again on one card sends the first request key again, so the last click is lost. Use a new key when the verdict changes. **Matters more now that the click removes a company** |
 | `decisionEvents.ts` text | "Noted for learning" should also say that the company is no longer recommended until "Good fit" |
-| `commercial/companyAssessment.ts`, `commercial/discoveryBridge.ts`, screen labels, ranking comment | As in section 4 |
 
-Your frontend change in `src/lib/orchestration.ts` is on the release branch. The frontend line (`claude/agentory-canonical`) was not merged here and should take that change when it is.
+Your frontend change in `src/lib/orchestration.ts` is on the release branch. The frontend line (`claude/agentory-canonical`, and `claude/outreach-order-ui` cut from it) was not merged here and should take that change when it is.

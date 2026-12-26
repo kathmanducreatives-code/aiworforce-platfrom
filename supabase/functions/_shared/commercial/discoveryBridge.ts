@@ -18,7 +18,8 @@
 
 import type { CriterionInput } from "./criteriaStrength.ts";
 import type { CommercialIn, CompanyAssessmentInput, CriterionCheckIn, EvidenceRef, PersonIn, SignalIn } from "./companyAssessment.ts";
-import type { StrengthCriterion } from "./criteriaStrength.ts";
+import { isDisproven } from "./companyAssessment.ts";
+import { uncheckedMandatory, type StrengthCriterion } from "./criteriaStrength.ts";
 import { authorityForEvidence, type AuthorityClaim, type AuthorityField } from "../evidenceAuthority.ts";
 
 export const DISCOVERY_BRIDGE_VERSION = "discovery-bridge-d2-1" as const;
@@ -77,6 +78,7 @@ interface SavedCheck { criterion_id: string; dimension: string; result: "pass" |
 export interface HandoffSignal {
   id: string; workspace_id: string; signal_type: string; source_url: string | null;
   occurred_at?: string | null; occurred_at_basis?: string | null; is_fixture?: boolean;
+  lifecycle_status?: string | null;
   normalized_value?: Record<string, unknown> | null;
 }
 
@@ -135,6 +137,11 @@ export interface BridgeInput {
   signal: HandoffSignal | null;
   account_id: string;
   criteria: readonly StrengthCriterion[];
+  /**
+   * The Company Brain. When given, a rule a person marked mandatory that `criteria` does not list is
+   * added with no check, so the assessment says "pending" instead of leaving the rule out.
+   */
+  profile?: Record<string, unknown> | null;
   buyer_personas: readonly string[];
   people?: readonly PersonIn[];
   commercial?: CommercialIn;
@@ -153,6 +160,9 @@ export function assessmentInputFromDiscovery(b: BridgeInput): BridgeOutput {
   const now = b.now ?? new Date();
   if (ver.version === VERIFIED_BY && ver.stale === true) notes.push("the ATLAS verification is stale: its checks count as provider-reported until the company is verified again");
   let verifiedProven = 0;
+  const missing = b.profile ? uncheckedMandatory(b.criteria, b.profile) : [];
+  const criteria = [...b.criteria, ...missing];
+  if (missing.length) notes.push(`required but never checked: ${missing.map((c) => c.label).join(", ")}`);
   const evidence = new Map<string, EvidenceRef>();
   const outChecks: CriterionCheckIn[] = [];
   for (const c of checks) {
@@ -182,7 +192,7 @@ export function assessmentInputFromDiscovery(b: BridgeInput): BridgeOutput {
   const factValue = obj(obj(obj(obj(b.row.account.raw).agentory_pipeline).company_facts).industry).value;
   const factLabels = Array.isArray(factValue) ? factValue.map(String) : typeof factValue === "string" ? [factValue] : [];
   const label = [...new Set([str(b.row.account.industry), ...factLabels].filter((x): x is string => !!x))].join(" | ");
-  for (const c of b.criteria) {
+  for (const c of criteria) {
     if (c.strength !== "excluded" || !label) continue;
     const key = c.id.replace(/^exclusion:industry:/, "");
     const re = EXCLUSION_LABELS[key];
@@ -206,15 +216,17 @@ export function assessmentInputFromDiscovery(b: BridgeInput): BridgeOutput {
     const lisa = obj(obj(s.normalized_value).lisa);
     const level = str(obj(lisa.verification).level) ?? "unverified";
     const read = obj(lisa.facts);
+    const disproven = isDisproven(level) || isDisproven(s.lifecycle_status);
+    if (disproven) notes.push(`signal ${s.id} is ${isDisproven(s.lifecycle_status) ? s.lifecycle_status : level}: it is not a buying trigger`);
     const evIds: string[] = [];
-    if (s.source_url) {
+    if (s.source_url && !disproven) {
       const id = `lisa:${s.id}`;
       evidence.set(id, { id, kind: str(read.read_at) ? "lisa_source_read" : "lisa_signal", url: s.source_url, observed_at: str(read.read_at) ?? null, excerpt: str(lisa.title) });
       evIds.push(id);
     }
     const prospect = str(obj(lisa.assessment).prospect_status);
     const basis = str(s.occurred_at_basis);
-    signals.push({
+    if (!disproven) signals.push({
       id: s.id, kind: str(lisa.category) ?? s.signal_type,
       event_date: basis === "unknown" ? null : (str(lisa.event_date) ?? str(s.occurred_at)?.slice(0, 10) ?? null), date_basis: basis,
       verification: LEVEL_TO_D2[level] ?? "unverified", in_scope: true, prospect_status: prospect, evidence_ids: evIds,
@@ -227,7 +239,7 @@ export function assessmentInputFromDiscovery(b: BridgeInput): BridgeOutput {
     input: {
       workspace_id: b.row.lead_candidate.workspace_id, account_id: b.account_id,
       company: { name: b.row.account.name, domain: b.row.account.domain },
-      criteria: b.criteria, checks: outChecks, evidence: [...evidence.values()], signals,
+      criteria, checks: outChecks, evidence: [...evidence.values()], signals,
       people: b.people ?? [], buyer_personas: b.buyer_personas,
       commercial: b.commercial ?? { state: "none" },
       user_decision: b.user_decision ?? { state: "none" },
