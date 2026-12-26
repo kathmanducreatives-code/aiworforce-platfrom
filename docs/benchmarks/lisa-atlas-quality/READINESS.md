@@ -4,6 +4,8 @@
 Offline work and read-only hosted checks. No Agentory provider was called. No flag, budget, migration or production change.
 The holdout headlines came from the coding assistant's own web search, not from Firecrawl or Apify.
 
+> **Superseded in part by [IMPROVEMENT_2026-12-26.md](IMPROVEMENT_2026-12-26.md):** the two-source rule and the Distribution and Contracting codes are now built (sections 1 and 2), and searching industries in turn is available (section 3). **Do not use the release manifest in section 8;** its live versions and rollback targets are out of date.
+
 ## Verdict
 
 **Not ready for open discovery.** On headlines it had never seen, LISA found 11 of 47 events (23%). ATLAS has still never qualified a real company.
@@ -131,6 +133,8 @@ There is no direct channel, so this section is the handoff. **It has not been ac
 - **Not changed here:** goal matching, Company Brain, ORION.
 
 ## 8. TEST release manifest (not deployed)
+
+**Outdated. Use section 5 of IMPROVEMENT_2026-12-26.md.** Kept as a record.
 
 **TEST runs the release `d39f43d0` on all five functions.** An approved deployment of `6afe6ab8` was stopped partway on 2026-12-26. The three functions it had updated were rolled back the same day at 06:15 UTC, with the owner's approval. No spend change.
 
