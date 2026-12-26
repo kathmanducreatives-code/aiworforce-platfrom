@@ -1,0 +1,1615 @@
+{
+ "note": "Labels written from the articles before any engine read them. Headlines, snippets and page text are other publishers' text and stay in the untracked .holdout/ folder.",
+ "frozen_at": "2026-12-26",
+ "sha256": "e8f8d9a6747ee3325a93c50c5db4c73994cd9028193bd53cb632b10e88875b43",
+ "pages_sha256": "28f500f11642ba2123db08c20b70bd5f0c78e02134420ae2834865bc3d617a24",
+ "rows": [
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://lexingtoncountyusa.sc.gov/?p=72525",
+   "names": [
+    "Hoffman & Hoffman"
+   ],
+   "sites": [
+    "hoffman-hoffman.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://governor.nc.gov/news/press-releases/2025/11/25/environmental-air-systems-expand-randolph-county-adding-300-jobs-and-20-million-investment",
+   "names": [
+    "Environmental Air Systems"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.areadevelopment.com/newsitems/12-19-2025/hoffman-hoffman-lexington-county-south-carolina.shtml",
+   "names": [
+    "Hoffman & Hoffman"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/10/f-w-webb-opens-140000-square-foot-facility-to-expand-buffalo-business/",
+   "names": [
+    "F.W. Webb",
+    "FW Webb",
+    "F.W. Webb Company"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/12/city-electric-supply-reaches-86-canadian-branches-after-35-years/",
+   "names": [
+    "City Electric Supply"
+   ],
+   "sites": [],
+   "required": 0,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.utahbusiness.com/press-releases/2026/07/28/packer-fastener-opens-new-distribution-center-salt-lake-city-supply-chain/",
+   "names": [
+    "Packer Fastener"
+   ],
+   "sites": [
+    "packerfastener.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://themachinemaker.com/news/turner-supply-expands-into-atlanta-with-acquisition-of-progressive-supply/",
+   "names": [
+    "Turner Supply"
+   ],
+   "sites": [
+    "turnersupply.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://tedmag.com/?p=208073",
+   "names": [
+    "Winsupply of East Jacksonville",
+    "Winsupply"
+   ],
+   "sites": [
+    "winsupply.com",
+    "company.winsupply.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.webull.com/news/15576877253329920",
+   "names": [
+    "The Macomb Group",
+    "Macomb Group"
+   ],
+   "sites": [
+    "macombgroup.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://siteselection.com/project-bulletin-december-21-2026-plymouth-wisconsin-kinston-north-carolina-brazos-county-texas/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://plantservices.com/industry-news/news/55337354/foxconn-to-spend-173-million-on-new-kentucky-plant",
+   "names": [
+    "Foxconn",
+    "Foxconn Technology",
+    "Hon Hai Technology Group"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.fox5atlanta.com/news/siemens-spending-185m-new-jackson-county-manufacturing-hub",
+   "names": [
+    "Siemens"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://plantservices.com/industry-news/news/55340089/bad-boy-mowers-to-build-new-105-million-alabama-tractor-plant",
+   "names": [
+    "Bad Boy Mowers"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.themanufacturer.com/articles/hdi-america-invests-47m-in-candler-county/",
+   "names": [
+    "HDI America"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.industryweek.com/leadership/companies-executives/news/55358567/four-manufacturers-expanding-us-facilities-and-workforce-in-2026",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.yahoo.com/news/perfecto-tool-build-90-000-035900339.html",
+   "names": [
+    "Perfecto Tool"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.tradeandindustrydev.com/region/kentucky/news/ky-process-machinery-breaks-ground-115-million-35096",
+   "names": [
+    "Process Machinery"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.shawlocal.com/kane-county-chronicle/2025/05/08/st-charles-based-compact-industries-breaks-ground-on-warehouse-expansion",
+   "names": [
+    "Compact Industries"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://thebusinessnews.com/?p=28961",
+   "names": [
+    "Eck Industries"
+   ],
+   "sites": [
+    "eckindustries.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://briefglance.com/articles/midlands-manufacturing-engine-inside-the-case-systems-bostontec-build",
+   "names": [
+    "Case Systems",
+    "BOSTONtec",
+    "Case Systems & BOSTONtec"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.taylorpress.net/article/11078,durcon-expansion-to-bring-more-space-jobs",
+   "names": [
+    "Durcon"
+   ],
+   "sites": [
+    "durcon.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.cranehotline.com/articles/nelson-manufacturing-company-breaks-ground-on-new-expansion",
+   "names": [
+    "Nelson Manufacturing",
+    "Nelson Manufacturing Company"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://fox17online.com/news/local-news/grandville-hudsonville-jenison/soundoff-signal-breaks-ground-on-new-85-000-square-foot-facility-in-hudsonville",
+   "names": [
+    "SoundOff Signal"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://hoar.com/resources/news/hoar-construction-opens-san-angelo-office-expands-west-texas-presence/",
+   "names": [
+    "Hoar Construction"
+   ],
+   "sites": [
+    "hoar.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://coloradobiz.com/bryan-construction-opens-alabama-office-southeast/",
+   "names": [
+    "Bryan Construction"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://www.ocbj.com/oc-homepage/new-england-general-contractor-expands-into-oc/",
+   "names": [
+    "Suffolk Construction",
+    "Suffolk"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://www.constructionowners.com/news/lease-crutcher-lewis-opens-permanent-bend-office-to-expand-central-oregon-construction-operations",
+   "names": [
+    "Lease Crutcher Lewis"
+   ],
+   "sites": [
+    "lewisbuilds.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://communityimpact.com/sponsored/top-400-contractor-crossland-construction-opens-san-marcos-office-amid-rapid-growth/",
+   "names": [
+    "Crossland Construction"
+   ],
+   "sites": [
+    "crossland.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://mauinow.com/2025/08/07/general-contractor-swinerton-builders-opens-new-permanent-office-on-maui/",
+   "names": [
+    "Swinerton Builders",
+    "Swinerton"
+   ],
+   "sites": [
+    "swinerton.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://virginiabusiness.com/rosendin-hanover-county-expansion-250-jobs",
+   "names": [
+    "Rosendin",
+    "Rosendin Electric"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://www.opportunitylouisiana.gov/news/faith-technologies-incorporated-to-power-northeast-louisiana-growth-with-80-5-million-investment",
+   "names": [
+    "Faith Technologies Incorporated",
+    "Faith Technologies",
+    "FTI"
+   ],
+   "sites": [
+    "faithtechinc.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://www.jobsohio.com/newsroom/news-press/northwest-ohio-welding-company-expanding-creating-new-jobs",
+   "names": [
+    "Arc Solutions"
+   ],
+   "sites": [
+    "fabxindustries.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "FieldServices",
+   "url": "https://www.areadevelopment.com/newsitems/8-28-2026/arc-solutions-hicksville-ohio.shtml",
+   "names": [
+    "Arc Solutions"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Contracting",
+   "url": "https://www.faithtechinc.com/news-and-insights/news/fti-expands-in-el-paso-creating-200-jobs/",
+   "names": [
+    "Faith Technologies Incorporated",
+    "Faith Technologies",
+    "FTI"
+   ],
+   "sites": [
+    "faithtechinc.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Contracting",
+   "url": "https://www.tradeandindustrydev.com/region/pennsylvania/news/pa-lighthouse-electric-co-invest-43-million-expand-36713",
+   "names": [
+    "Lighthouse Electric",
+    "Lighthouse Electric Company",
+    "Lighthouse Electric Co"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://www.wcax.com/2026/05/28/vt-electrical-manufacturer-celebrates-expansion-set-create-new-jobs/",
+   "names": [
+    "Weidmann Electrical Technology",
+    "Weidmann"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://www.wtoc.com/2026/04/22/georgia-transformer-expansion-rincon-bring-400-jobs/?outputType=amp",
+   "names": [
+    "Georgia Transformer",
+    "Georgia Transformer Manufacturing",
+    "Virginia Transformer"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://www.yahoo.com/news/articles/local-company-looking-hire-over-185128567.html",
+   "names": [
+    "Astro Shapes"
+   ],
+   "sites": [
+    "astroshapes.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://www.live5news.com/2025/07/23/manufacturing-facility-looking-hire-dozens-north-charleston-job-fair/?outputType=amp",
+   "names": [
+    "SHL Medical"
+   ],
+   "sites": [
+    "shl-medical.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://www.yahoo.com/news/articles/alstom-hire-120-additional-employees-035900180.html",
+   "names": [
+    "Alstom"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://www.newschannel5.com/news/state/tennessee/wilson-county/bridgetown-natural-foods-expanding-wilson-county-workforce-with-100-jobs-still-open",
+   "names": [
+    "Bridgetown Natural Foods"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "FieldServices",
+   "url": "https://fieldnation.com/resources/the-definitive-guide-to-field-service-trends-in-2026",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "hiring",
+   "industry": "FieldServices",
+   "url": "https://www.servicetitan.com/blog/field-service-technician-salary",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/12/distributors-promote-insiders-to-ceo-as-growth-and-acquisition-strategies-take-priority/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/11/ws-building-materials-names-new-president-as-two-executives-prepare-to-retire/",
+   "names": [
+    "WS Building Materials"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/12/private-equity-investor-pressure-and-operating-problems-reshape-distributor-leadership/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://www.bluebookservices.com/nickey-gregory-company-names-new-president-as-founder-retires/",
+   "names": [
+    "Nickey Gregory Company",
+    "Nickey Gregory"
+   ],
+   "sites": [
+    "nickeygregory.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Contracting",
+   "url": "https://www.webull.com/news/15673844724597760",
+   "names": [
+    "ACCO Engineered Systems"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Contracting",
+   "url": "https://www.contractormag.com/book-of-giants/news/55370807/andy-j-egan-co-names-chris-weaver-president",
+   "names": [
+    "Andy J. Egan Co.",
+    "Andy J. Egan"
+   ],
+   "sites": [
+    "andyegan.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Contracting",
+   "url": "https://www.constructionowners.com/news/comfort-systems-usa-names-new-chief-operating-officer-and-strategy-executive",
+   "names": [
+    "Comfort Systems USA"
+   ],
+   "sites": [
+    "comfortsystemsusa.com",
+    "investors.comfortsystemsusa.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Contracting",
+   "url": "https://www.constructionowners.com/news/murray-company-sets-2027-leadership-transition-with-ryan-cavanaugh-as-ceo",
+   "names": [
+    "Murray Company",
+    "Murray"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Contracting",
+   "url": "https://southlandind.com/article/southland-industries-curtis-harbour-named-president-mechanical-contractors-association",
+   "names": [
+    "Southland Industries"
+   ],
+   "sites": [
+    "southlandind.com"
+   ],
+   "required": 0,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "leadership_change",
+   "industry": "FieldServices",
+   "url": "https://www.webull.com/news/16018498253890560",
+   "names": [
+    "Comfort Temp",
+    "Comfort Temp Company"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "Manufacturing",
+   "url": "https://cvc.com/media/news/2026/cvc-catalyst-to-acquire-majority-stake-in-willowwood-from-blue-sea-capital-the-arbogast-family-and-management/",
+   "names": [
+    "WillowWood",
+    "WillowWood Holdings"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "Manufacturing",
+   "url": "https://peprofessional.com/2026/07/odyssey-acquires-majority-stake-in-family-owned-transpak/",
+   "names": [
+    "TransPak"
+   ],
+   "sites": [
+    "transpak.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "Manufacturing",
+   "url": "https://www.nhbr.com/?p=191404",
+   "names": [
+    "Velcro Companies"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "Manufacturing",
+   "url": "https://sgbonline.com/uvex-group-sold-to-pe-firm/",
+   "names": [
+    "Uvex Group",
+    "Uvex"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/08/kelso-invests-in-bdi-to-fund-expansion-acquisitions/",
+   "names": [
+    "BDI",
+    "Bearing Distributors",
+    "Bearing Distributors Inc"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/05/private-equity-targets-technical-distributor-flow-control-group-with-new-investment/",
+   "names": [
+    "Flow Control Group"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "Distribution",
+   "url": "https://distributionstrategy.com/2026/11/distributor-deals-rebound-in-third-quarter-but-year-to-date-activity-remains-below-2025/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "funding",
+   "industry": "FieldServices",
+   "url": "https://dallasinnovates.com/?p=278135",
+   "names": [
+    "FieldPulse"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.canadianminingjournal.com/?p=1003779141",
+   "names": [
+    "Armstrong Fluid Technologies",
+    "Armstrong Fluid Technology"
+   ],
+   "sites": [
+    "armstrongfluidtechnology.com"
+   ],
+   "required": 0,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.constructionowners.com/ca/press-release/baileigh-industrial-introduces-wide-belt-sanders-and-new-dust-collectors",
+   "names": [
+    "Baileigh Industrial"
+   ],
+   "sites": [
+    "baileigh.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.webdisclosure.com/article/valworx-inc-nasdaq-valworx-expands-stainless-steel-product-line-1EtbPFPtflB",
+   "names": [
+    "Valworx"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.webull.com/news/15735630191354880",
+   "names": [
+    "American Packaging Corporation",
+    "American Packaging"
+   ],
+   "sites": [
+    "americanpackaging.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.thepacker.com/news/industry/packaging-companies-spotlight-new-product-offerings",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://pressroom.boschtools.com/2026-06-01-Bosch-Power-Tools-Expands-Jobsite-Solutions-with-39-New-Products-Across-Core-Categories",
+   "names": [
+    "Bosch Power Tools",
+    "Bosch"
+   ],
+   "sites": [
+    "boschtools.com",
+    "pressroom.boschtools.com",
+    "bosch.com",
+    "bosch.us"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://finviz.com/news/381265/paslode-launches-new-universal-heavy-duty-stapling-solutions-for-pros",
+   "names": [
+    "Paslode"
+   ],
+   "sites": [
+    "paslode.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.protoolreviews.com/best-new-tools-2026/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.slashgear.com/2133344/dewalt-tools-for-concrete-construction-2026/",
+   "names": [
+    "DeWalt"
+   ],
+   "sites": [
+    "dewalt.com"
+   ],
+   "required": 0,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "technology",
+   "industry": "Distribution",
+   "url": "https://vai.net/resources/newsroom/vai-to-power-operations-for-newly-merged-distribution-giant-imperial-brady",
+   "names": [
+    "Imperial Brady"
+   ],
+   "sites": [
+    "imperialdade.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "technology",
+   "industry": "Distribution",
+   "url": "https://www.priority-software.com/resources/distribution-erp-implementation/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "technology",
+   "industry": "Manufacturing",
+   "url": "https://www.aptean.com/en-US/resources/pressroom/press-release/merenda-foods-live-business-central-aptean",
+   "names": [
+    "Merenda Foods"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "technology",
+   "industry": "Distribution",
+   "url": "https://www.autostoresystem.com/news/kardex-to-deliver-south-africas-first-ever-autostore-system-at-goldwagen-national-distribution-centre",
+   "names": [
+    "Goldwagen"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "technology",
+   "industry": "Distribution",
+   "url": "https://www.robotics247.com/article/kardex-powered-autostore-automation-modernizes-warren-cat-parts-fulfillment/autostore",
+   "names": [
+    "Warren CAT",
+    "Warren CAT parts"
+   ],
+   "sites": [
+    "warrencat.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": true
+  },
+  {
+   "category": "technology",
+   "industry": "Contracting",
+   "url": "https://www.servicetitan.com/press/servicetitan-powers-canopy-services-growth-across-the-roofing-industry",
+   "names": [
+    "Canopy Services"
+   ],
+   "sites": [
+    "canopyserve.com"
+   ],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "technology",
+   "industry": "Contracting",
+   "url": "https://www.servicetitan.com/press/2026-roofing-exterior-market-report",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": true
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://www.gptx.org/Newsroom/Houk-Air-Conditioning-Opens-Headquarters-in-Grand-Prairie",
+   "names": [
+    "Houk Air Conditioning"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://ded.mo.gov/press-room/jarrell-contracting-expanding-hazelwood",
+   "names": [
+    "Jarrell Contracting"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "hiring",
+   "industry": "Contracting",
+   "url": "https://www.metaintro.com/blog/helix-electric-jackson-county-alabama-160-jobs",
+   "names": [
+    "Helix Electric"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "hiring",
+   "industry": "Manufacturing",
+   "url": "https://johnsoncountypost.com/2026/02/04/panasonic-de-soto-job-fair-279119/",
+   "names": [
+    "Panasonic",
+    "Panasonic Energy"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.issa.com/?p=41188",
+   "names": [
+    "Grainger"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "FieldServices",
+   "url": "https://www.issa.com/?p=64737",
+   "names": [
+    "Marsden",
+    "Marsden Services"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.businessobserverfl.com/news/2026/nov/20/steel-fabricator-plans-expansion/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "FieldServices",
+   "url": "https://www.businessobserverfl.com/news/2026/oct/05/manatee-hvac-plumbing-company-names-new-ceo/",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://m.drinksint.com/news/fullstory.php/aid/12102/.html",
+   "names": [
+    "RNDC"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.designnews.com/manufacturing/manufacturers-that-are-expanding-in-the-united-states",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.specialchem.com/plastics/news/polyplastics-develops-long-fiber-thermoplastic-grades-made-of-recycled-pp",
+   "names": [
+    "Polyplastics"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://asianews.network/innomotics-unveils-motor-integrated-line-at-sps-2026/",
+   "names": [
+    "Innomotics"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "technology",
+   "industry": "Distribution",
+   "url": "https://www.supplychain247.com/article/kenco_goes_live_with_autostore_solution_at_dc_in_jeffersonville_indiana/Kenco",
+   "names": [
+    "Kenco"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "technology",
+   "industry": "Distribution",
+   "url": "https://www.mmh.com/article/amazon_plans_to_deploy_autostore_robotics_solutions_for_fulfillment",
+   "names": [
+    "Amazon"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.inddist.com/home/news/22977946/winsupply-expands-in-central-ohio",
+   "names": [
+    "Winsupply"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.inddist.com/company-expansion-consolidation/news/22971006/packer-fastener-adds-salt-lake-city-distribution-center",
+   "names": [
+    "Packer Fastener"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.inddist.com/company-expansion-consolidation/news/22976577/all-state-fastener-opens-new-ohio-distribution-hub",
+   "names": [
+    "All State Fastener"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Distribution",
+   "url": "https://www.businesswire.com/news/home/20260203917702/en/Turner-Supply-Acquires-Progressive-Supply-Expanding-Presence-into-Atlanta-Market",
+   "names": [
+    "Turner Supply"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.plasticstoday.com/automotive-mobility/us-farathane-invests-22m-in-port-huron-expansion",
+   "names": [
+    "US Farathane"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.plasticstoday.com/automotive-mobility/robin-industries-expands-ohio-manufacturing-footprint",
+   "names": [
+    "Robin Industries"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.plasticstoday.com/automotive-mobility/nissen-chemitec-brings-181-jobs-to-jasper",
+   "names": [
+    "Nissen Chemitec"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Manufacturing",
+   "url": "https://www.plasticstoday.com/compounding/polyfil-usa-breaks-ground-on-12m-manufacturing-expansion",
+   "names": [
+    "Polyfil USA",
+    "Polyfil"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://www.mdm.com/news/top-distributor-sectors/hvacr/msupply-promotes-cco-to-company-president/",
+   "names": [
+    "mSupply"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://www.mdm.com/news/top-distributor-sectors/fasteners/sphere-1-names-new-president-eventual-ceo-successor/",
+   "names": [
+    "Sphere 1"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://www.mdm.com/news/top-distributor-sectors/building-materials-construction/abc-supplys-lw-supply-taps-new-president/",
+   "names": [
+    "L&W Supply",
+    "ABC Supply’s L&W Supply"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://www.inddist.com/staffing-changes/news/22961061/househasson-names-northern-tool-exec-as-new-ceo",
+   "names": [
+    "House-Hasson"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "Distribution",
+   "url": "https://www.mdm.com/tech-operations/operations/staffing-changes/wajax-taps-master-group-leader-as-new-ceo/",
+   "names": [
+    "Wajax"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "FieldServices",
+   "url": "https://www.globenewswire.com/news-release/2026/03/02/3247772/0/en/TurnPoint-Services-Appoints-Greg-Bochicchio-as-Chief-Executive-Officer.html",
+   "names": [
+    "TurnPoint Services"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "leadership_change",
+   "industry": "FieldServices",
+   "url": "https://www.streetinsider.com/PRNewswire/Cascade+Residential+Services+Appoints+Michael+Zabrocki+as+Chief+Operating+Officer/26519030.html",
+   "names": [
+    "Cascade Residential Services"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "funding",
+   "industry": "Distribution",
+   "url": "https://www.mdm.com/news/mergers-acquisitions/bdi-receives-growth-investment-from-kelso-company/",
+   "names": [
+    "BDI"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "funding",
+   "industry": "Distribution",
+   "url": "https://www.inddist.com/mergers-acquisitions/article/22958264/southerncarlson-returns-to-private-equity",
+   "names": [
+    "SouthernCarlson"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "funding",
+   "industry": "Distribution",
+   "url": "https://www.mdm.com/top-distributor-sectors/construction/nefco-sold-from-one-pe-firm-to-another/",
+   "names": [
+    "NEFCO"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "funding",
+   "industry": "Distribution",
+   "url": "https://www.mdm.com/news/mergers-acquisitions/mill-point-capital-to-acquire-total-safety-supplies-solutions/",
+   "names": [
+    "Total Safety Supplies & Solutions",
+    "Total Safety"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "funding",
+   "industry": "Manufacturing",
+   "url": "https://peprofessional.com/2026/06/cvc-catalyst-acquires-majority-stake-in-willowwood/",
+   "names": [
+    "WillowWood"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "funding",
+   "industry": "FieldServices",
+   "url": "https://www.citybiz.co/article/upsmith-raises-10-million-series-a",
+   "names": [
+    "UpSmith"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 0,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "funding",
+   "industry": "Contracting",
+   "url": "https://www.webull.com/news/15774323100625920",
+   "names": [
+    "Exterior Solutions Group",
+    "Roof Restoration Group"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "product_launch",
+   "industry": "Manufacturing",
+   "url": "https://www.plasticstoday.com/packaging/chevron-phillips-unveils-new-blown-film-resin",
+   "names": [
+    "Chevron Phillips",
+    "Chevron Phillips Chemical"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "hiring",
+   "industry": "Contracting",
+   "url": "https://www.jmco.com/articles/manufacturing/ermco-west-valley-facility-expansion-500-jobs/",
+   "names": [
+    "ERMCO"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 1,
+   "page": false
+  },
+  {
+   "category": "expansion",
+   "industry": "Contracting",
+   "url": "https://www.citybiz.co/?p=936529",
+   "names": [
+    "Skyline Construction"
+   ],
+   "sites": [],
+   "required": 1,
+   "fits": 1,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "technology",
+   "industry": "Manufacturing",
+   "url": "https://sdcexec.com/sourcing-procurement/erp/news/22965862/rootstock-software-rootstock-software-launches-erp-solution-for-midmarket-manufacturers-and-distributors",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": false
+  },
+  {
+   "category": "technology",
+   "industry": "Distribution",
+   "url": "https://www.finanzen.net/nachricht/aktien/open-sky-group-celebrates-successful-go-live-of-cloud-based-warehouse-and-labor-management-systems-14883446",
+   "names": [],
+   "sites": [],
+   "required": 0,
+   "fits": 0,
+   "big": 0,
+   "page": false
+  }
+ ]
+}
