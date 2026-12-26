@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-26. **Branch:** `claude/lisa-atlas-quality`. **Code commit:** `38cfad7986fd9a6d845ebad3f453581f81b5257e`.
 **Baseline:** `dedf8900` (`4509f198` merged with the deployed ORION and Company Brain release `2e604109`).
-Offline work only. No deployment, flag, budget, migration, provider, model or production change.
+The evaluation was offline. The candidate was deployed to Brain TEST afterwards, with approval (section 8). No flag, budget, migration, provider, model or production change.
 
 ## 1. Verdict
 
@@ -118,7 +118,9 @@ The full run was on `fe4fca12`. The final commit only removes an unneeded charac
 - **`evidenceAuthority.ts`:** one new rule, `two_source_industry`.
 - **Goal matching:** not changed. The request in READINESS.md section 7 is still open: a match should need the goal's trigger and market, not a shared common word.
 
-## 5. Deployment manifest (not deployed)
+## 5. Deployment manifest
+
+**Deployed 2026-12-26; see section 8.** The table shows the state before that deployment.
 
 | Function | Live on TEST | Candidate | Roll back to |
 |---|---|---|---|
@@ -138,11 +140,11 @@ The live column is from the last recorded deployment check. Confirm it with `dep
 | Switch | Effect | Cost |
 |---|---|---|
 | `AGENTORY_LISA_INDUSTRY_ROTATION` | Industries take turns | None |
-| `LISA_SOURCE_READING_ENABLED` with `LISA_SOURCE_READING_MODE=rules` | Reads unresolved articles | Up to $0.03 a run |
+| `LISA_SOURCE_READING_MODE=rules` | Reads unresolved articles by rules, with no model | Up to $0.03 a run |
 | `LEAD_PIPELINE_TWO_SOURCE_INDUSTRY` | Two-source rule | About $0.013 more for 5 companies |
 | `LEAD_PIPELINE_COMPANY_SEARCH` | Company-first discovery | $0.061 for 5 companies |
 
-Set the mode to `rules` **before** enabling page reading. With no mode set, reading uses a paid model.
+**Correction:** page reading itself is already on for TEST. `LISA_SOURCE_READING_ENABLED` has been `true` since 2026-12-11. With no mode set, it uses a paid model, as before this release: at most 6 pages and $0.03 of model spend a run. The mode was set to `rules` after deployment, which removes that model cost (section 8).
 
 Deploy, only after approval:
 
@@ -184,3 +186,29 @@ scripts/test-env/brain-test deploy-fn --ref 8b49289d --confirm jekgwafobrzamoupe
 - This set is now used up. The next claim needs a new one.
 
 Outcomes per article are in `fresh-results.json`. Publishers' text is not committed.
+
+## 8. Deployment record
+
+Deployed to Brain TEST on 2026-12-26, 11:45 UTC, with the owner's approval.
+
+| Function | Version | Commit |
+|---|---|---|
+| company-brain-memory | v28 | `38cfad79` |
+| daily-brief | v29 | `38cfad79` |
+| lead-pipeline | v32 | `38cfad79` |
+| lisa-monitor | v34 | `38cfad79` |
+| pilot-chat | v45 | `38cfad79` |
+
+| Check | Result |
+|---|---|
+| Deployed bundles match the candidate | Pass, all five |
+| Functions start; calls without sign-in are refused | Pass, all five |
+| Spend, credits, scans and provider purchases | No change |
+| Saved rows: 26 signals, 10 leads, 29 plans | No change |
+| New switches | None set at deployment |
+| Saved signals and leads load for a signed-in user | Pass: 10 leads; 24 recorded signals, 4 verified, 3 in the default feed |
+| Signed-in calls to the new `lisa-monitor` | Pass: 15 of 15 succeeded |
+| Signed-in calls to the other four functions | **Not exercised**: they start and refuse unsigned calls; using them can write data or spend |
+| Open company search still blocks with a clear question | **Not checked live**; covered by offline tests |
+
+**Setting changed the same day, with the owner's approval:** `LISA_SOURCE_READING_MODE=rules`. It was not set before. The running function reports mode `rules`, a $0 model limit and at most 6 pages a run. No other setting changed, and nothing was spent. To undo it, remove that one setting; page reading then uses the paid model again.
