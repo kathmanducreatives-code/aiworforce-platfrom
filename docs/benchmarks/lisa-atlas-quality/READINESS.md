@@ -87,6 +87,8 @@ Two sets, 81 real headlines, 47 events to find. Each was labelled and its hash r
 - **Not all misses are final.** In set 2, 10 of the 16 misses are kept as "company not confirmed" and would go to page reading. Whether reading resolves them is unmeasured.
 - **Limits:** one labeller; web headlines, not Firecrawl results; event dates not checked. Both sets are now used up, so the next claim needs a new set.
 
+The headlines stay in the untracked `.holdout/` folder of the worktree `~/Projects/agentory-quality`, because they are other publishers' text. Hashes, addresses and outcomes are in `holdout-results.json`.
+
 ## 5. Company websites: why 5 of 21
 
 A website is stored only when the article is on the company's own site. For the other 16 companies, no recorded text contains an address that spells the company's name, and page text was never stored. **Looser matching cannot raise this number; it could only guess.**
@@ -116,7 +118,7 @@ Seven of the 33 companies in the recorded hits also sit behind Google links that
 | Cost | under $0.06 per useful signal | baseline first; no target until one is measured |
 | Repeat purchases | 0 | 0 |
 
-The targets are proposals. With 50 companies the ranges will still be wide. ATLAS spend for 50 companies is up to about $0.61 (50 × $0.0121 worst case), and website checks add to that. Each stage in REPORT.md section 7 needs its own approval.
+The targets are proposals. With 50 companies the ranges will still be wide. Each ATLAS batch is held under a $0.25 cap, so two batches cost at most $0.50, and website checks add to that. Each stage in REPORT.md section 7 needs its own approval.
 
 ## 7. For Account 1: goal matching
 
