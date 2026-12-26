@@ -1,6 +1,6 @@
 # Pre-Apify release candidate (2026-12-25)
 
-Status: **ready for owner approval. Nothing is deployed.** Target when approved: Brain TEST `jekgwafobrzamoupehnn` only.
+Status: **deployed to Brain TEST `jekgwafobrzamoupehnn` on 2026-12-26 with the owner's approval** (results in section 12). Nothing in production.
 Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models $0. No secret, flag, ceiling, migration or hosted data was changed.
 
 ## 1. What is released
@@ -187,3 +187,32 @@ Kept apart because neither comes from this release.
 - The dashboard header says "No live work" while statuses are Unknown.
 - `/auth` shows the sign-in form to someone already signed in until a sign-in event arrives.
 - A plan can list "Company to qualify" twice.
+
+## 12. Deployment and hosted results (2026-12-26)
+
+Deployed from `d39f43d0` between 01:56:20 and 01:56:56 UTC, one at a time; each stamp and its 401 were checked before the next.
+
+| Function | Before | Now |
+|---|---|---|
+| `company-brain-memory` | v23 | v24 |
+| `daily-brief` | v25 | v26 |
+| `pilot-chat` | v42 | v43 |
+| `lead-pipeline` | v28 | v29 |
+
+`deploy-status` reports all four as the same bundle as `d39f43d0`. Before deploying it reported them as the same bundle as `8b49289d`, so the rollback in section 5 restores exactly what was there.
+
+| # | Result |
+|---|---|
+| H1 | Pass |
+| H2 | Pass: two tabs signed in, four agents Ready. Also, after the Mac slept past the session's expiry, a reload renewed the sign-in |
+| H3 | Pass: dashboard, Signals, Lead Library, an old ORION chat and its cards |
+| H4 | Partly: a saved lead opens. **The Workbench could not be tested on hosted data:** the only stored lead run is not linked to a chat. It passes locally |
+| H5 | Pass: 409 `approval_invalid`, "malformed approval token" |
+| H5b | Pass: Ignored "Trump Administration" (a USDA grant notice). 200, `features.trigger: expansion`, `identity: name_only`; Learning counts 2 decisions. The earlier decision stays empty |
+| H6, H7 | Not run: they use a model, and the meter is over its ceiling |
+
+Spend snapshot before and after: identical. No provider, model, LISA or credit use.
+
+H5b left two records on TEST by design: the review, and a Brain memory that tells ORION to stop briefing that signal. Undoing the Ignore in the app reverses the memory.
+
+**Found, older than this release, not changed:** the "Open Workbench" button at the top of Workforce Chat does nothing in a chat that has no lead results.
