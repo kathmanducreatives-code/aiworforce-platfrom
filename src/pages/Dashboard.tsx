@@ -1,33 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronDown, Lightbulb, X } from 'lucide-react';
 import { useRecentActivity } from '@/hooks/useRecentActivity';
 import { publishWorkforcePulse } from '@/lib/workforcePulse';
 import type { ActivityItem } from '@/lib/activity/activityFeedModel';
-import CompanyBrainStrip from '@/components/workforce/CompanyBrainStrip';
-import FirstRunHelper from '@/components/dashboard/FirstRunHelper';
-import DashboardChecklist from '@/components/dashboard/DashboardChecklist';
-import AgentPortrait from '@/components/agents/AgentPortrait';
 import { setComposerDraft } from '@/lib/chat/composerDraft';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { usePremiumDashboardData } from '@/components/dashboard/v2/usePremiumDashboardData';
 import DashboardHeader from '@/components/dashboard/v2/DashboardHeader';
 import DashboardComposer from '@/components/dashboard/v2/DashboardComposer';
-import OrionExecutiveCard from '@/components/dashboard/v2/OrionExecutiveCard';
-import YourPriorities from '@/components/dashboard/v2/YourPriorities';
 import WorkforceGrid from '@/components/dashboard/v2/WorkforceGrid';
-import GrowthIntelligence from '@/components/dashboard/v2/GrowthIntelligence';
+import BusinessIntelligence from '@/components/dashboard/v2/BusinessIntelligence';
+import OnboardingStrip from '@/components/dashboard/v2/OnboardingStrip';
 import '@/components/dashboard/v2/premium-dashboard.css';
 
 /** Hidden compatibility ids display as their department (registry PUBLIC_ALIASES). */
 const DISPLAY_AGENT: Partial<Record<ActivityItem['agent'], ActivityItem['agent']>> = { pilot: 'orion', mira: 'lyra' };
 
 /**
- * THE DASHBOARD — a business-intelligence command center.
+ * THE OVERVIEW — who works for you, one place to ask them, and what matters now.
  *
  *   First viewport: A header · F the four agents (large portraits) · B the workforce composer
- *   Below the fold: D ORION (what matters) · E what needs you (compact) ·
- *                   Growth Intelligence (what is happening: leads · signals · workflows | activity) · Ask Orion
+ *   Then:           setup, while any is left (one line) · Business intelligence (one compact surface, four tabs)
  *
  * Every section reads the workspace's own records through the hooks the rest of
  * the app uses; nothing is sample data, nothing here starts work on its own.
@@ -35,7 +28,7 @@ const DISPLAY_AGENT: Partial<Record<ActivityItem['agent'], ActivityItem['agent']
 const Dashboard = () => {
   const data = usePremiumDashboardData();
   const { workspaceId } = data;
-  const activityFeed = useRecentActivity(workspaceId, 8);
+  const activityFeed = useRecentActivity(workspaceId, 20);
   const activity = useMemo(
     () => activityFeed.items.map((i) => (DISPLAY_AGENT[i.agent] ? { ...i, agent: DISPLAY_AGENT[i.agent]! } : i)),
     [activityFeed.items],
@@ -73,7 +66,7 @@ const Dashboard = () => {
 
   const location = useLocation();
   const navigate = useNavigate();
-  const [showFirstRun, setShowFirstRun] = useState<boolean>(Boolean((location.state as { firstRun?: boolean } | null)?.firstRun));
+  const [showFirstRun] = useState<boolean>(Boolean((location.state as { firstRun?: boolean } | null)?.firstRun));
   useEffect(() => {
     if (showFirstRun && location.state) navigate(location.pathname, { replace: true, state: null });
   }, [showFirstRun, location, navigate]);
@@ -89,48 +82,12 @@ const Dashboard = () => {
 
         <div id="pd-composer"><DashboardComposer data={data} draft={draft} /></div>
 
-        {/* a quiet cue that the business intelligence continues below */}
-        <button type="button" className="pd-scroll-cue" onClick={() => document.getElementById('pd-intel')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })}>
-          Business intelligence <ChevronDown size={14} aria-hidden />
-        </button>
+        <OnboardingStrip data={data} justFinished={showFirstRun} />
 
-        {(showFirstRun || (!data.brainLoading && !data.brainReady)) && (
-          <div>
-            {showFirstRun && (
-              <div className="pd-card ag-emerald-glass ag-emerald-glass--elevated flex items-start gap-3 mb-4" role="status">
-                <Lightbulb className="h-4 w-4 mt-0.5 shrink-0 text-[var(--ag-accent)]" aria-hidden />
-                <div className="flex-1 min-w-0">
-                  <div className="pd-card-title">Your Company Brain is ready.</div>
-                  <div className="pd-body mt-0.5">Ask Orion for something below, or start a workflow. The guided tour is in Help & Support.</div>
-                </div>
-                <button type="button" onClick={() => setShowFirstRun(false)} aria-label="Dismiss" className="pd-link"><X className="h-4 w-4" /></button>
-              </div>
-            )}
-            <CompanyBrainStrip visible={!data.brainLoading && !data.brainReady} />
-          </div>
-        )}
-
-        {/* ── Below the fold: business intelligence, an editorial page — open headings and hairlines, no stacked cards.
-             Priority order: what ORION says → what needs you → what is happening. ── */}
-        <div id="pd-intel" className="pd-intel">
-          <OrionExecutiveCard data={data} />
-        </div>
-
-        <YourPriorities data={data} onPlan={plan} />
-
-        {/* Onboarding helpers keep their own visibility rules (each renders nothing once done or dismissed). */}
-        <div className="pd-helpers empty:hidden"><FirstRunHelper /><DashboardChecklist /></div>
-
-        <GrowthIntelligence data={data} activity={activity} activityState={activityFeed.state} live={activityFeed.live} onRetry={activityFeed.retry} />
-
-        <div className="pd-ask">
-          <button type="button" className="pd-ask__btn" onClick={askOrion} disabled={!workspaceId}>
-            <AgentPortrait agentId="orion" size={20} decorative interactive={false} />
-            <span>Ask Orion about these numbers</span>
-            <ArrowRight size={14} aria-hidden />
-          </button>
-          <span className="pd-meta">Opens Workforce Chat with a prepared question — nothing is sent until you press Send.</span>
-        </div>
+        <BusinessIntelligence
+          data={data} activity={activity} activityState={activityFeed.state} live={activityFeed.live}
+          onRetryActivity={activityFeed.retry} onPlan={plan} onAskOrion={askOrion}
+        />
       </div>
     </div>
   );

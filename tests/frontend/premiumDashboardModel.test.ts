@@ -151,30 +151,34 @@ Deno.test("signal chart days: a capped read leaves the days before it unknown, n
   assertEquals(days.reduce((a, d) => a + d.count, 0), 5);
 });
 
-Deno.test("lower dashboard: one Growth Intelligence surface; no KPI grid, workforce repeat, or empty panels", () => {
+Deno.test("below the composer: one workspace with four tabs, and setup in one line", () => {
+  const v2 = (f: string) => read(`src/components/dashboard/v2/${f}.tsx`);
   const page = read("src/pages/Dashboard.tsx");
-  assert(page.includes("<GrowthIntelligence"), "the analytical surface is on the page");
-  assert(page.includes("<YourPriorities"), "approvals and recommendations stay on the page");
-  assertFalse(/KpiCards|<WorkforceDetail|<ActivityCard|<GrowthCard|<MemoryReviewStrip/.test(page), "the removed boxes are gone");
-  assert(page.indexOf("<OrionExecutiveCard") < page.indexOf("<GrowthIntelligence"), "Orion explains, then the surface shows");
+  assert(page.includes("<BusinessIntelligence") && page.includes("<OnboardingStrip"));
+  assertFalse(/KpiCards|<WorkforceDetail|<ActivityCard|<GrowthIntelligence|<YourPriorities|<FirstRunHelper|<DashboardChecklist|<MemoryReviewStrip/.test(page), "the stacked sections are gone");
   // Ask Orion reuses the composer hand-off: prefilled, Orion chosen, nothing sent.
   assert(page.includes("setComposerDraft({ agent: 'orion' })") && page.includes("setDraft(") && page.includes("chat.setView({ kind: 'agent', slug: 'orion' })"), "a fresh Orion view, never the last open thread");
   assertFalse(/sendAgentCommand|invokeFunction|pilot-chat/.test(page), "the dashboard sends nothing on its own");
 
-  const gi = read("src/components/dashboard/v2/GrowthIntelligence.tsx");
-  assertFalse(/pd-card|pd-kpi/.test(gi), "nothing inside the surface gets its own card");
-  assert(gi.includes("signalDays(") && gi.includes("coverage !== 'none'"), "unknown days are not drawn");
-  assert(gi.includes("Lead Library could not be read") && gi.includes("Signals could not be read"), "an unreadable source is never drawn as zero");
-  assert(/TIMELINE_LIMIT = 6/.test(gi), "four to six recent items");
+  const shell = v2("BusinessIntelligence");
+  for (const label of ["Executive brief", "Priorities", "Performance", "Activity"]) assert(shell.includes(`label: '${label}'`));
+  assert(shell.includes('role="tablist"') && shell.includes('role="tabpanel"') && shell.includes("aria-expanded={open}"));
+  const tabs = ["BusinessIntelligence", "ExecutiveTab", "PrioritiesTab", "PerformanceTab", "ActivityTab", "OnboardingStrip", "PriorityInspector"].map(v2).join("\n");
+  assertFalse(tabs.includes("AgentPortrait"), "agents are letters and names here, never photographs");
 
-  const att = read("src/components/dashboard/v2/YourPriorities.tsx");
-  assert(att.includes("decision") && att.includes("'/awaiting-you'"), "pending approvals are always named and linked");
-  assert(att.includes("could not be read"), "an unread source is named, never shown as nothing to do");
-  assert(att.includes("['brain-memory-pending', data.workspaceId]"), "memory suggestions share the review strip's query");
-  const model = read("src/lib/dashboard/priorities.ts");
-  assert(model.includes("'memory suggestion'") && /key: 'memory', category: 'recommended'/.test(model) && !/remembered/.test(att + model), "suggestions are never presented as decisions");
+  const perf = v2("PerformanceTab");
+  assert(perf.includes("signalDays(") && perf.includes("coverage !== 'none'"), "unknown days are not drawn");
+  assert(perf.includes("Lead Library could not be read") && perf.includes("Signals could not be read") && perf.includes("Workflows could not be read"), "an unreadable source is never drawn as zero");
+  assert(perf.includes("this is not a funnel"), "overlapping stages are not presented as a funnel");
 
-  const orion = read("src/components/dashboard/v2/OrionExecutiveCard.tsx");
-  assert(orion.includes("No brief generated yet") && orion.includes("Generate executive brief"), "no brief → said plainly, with one action");
-  assert(orion.includes("Read the full brief"), "the full-brief expansion is kept");
+  const prio = v2("PrioritiesTab"), state = read("src/hooks/usePriorities.ts"), model = read("src/lib/dashboard/priorities.ts");
+  assert(prio.includes("'/awaiting-you'") && prio.includes("could not be read"), "pending approvals are linked; an unread source is named");
+  assert(/waiting: .*approvals\.length/.test(state), "the tab counts pending approvals, as the sidebar does");
+  assert(state.includes("['brain-memory-pending', data.workspaceId]"), "memory suggestions share the review strip's query");
+  assert(/key: 'memory', category: 'recommended'/.test(model), "suggestions are never presented as decisions");
+
+  const orion = v2("ExecutiveTab");
+  assert(orion.includes("No brief yet") && orion.includes("Brief me") && orion.includes("<BriefDetail"), "said plainly, one action, and the full brief in place");
+  const setup = v2("OnboardingStrip") + read("src/hooks/useFirstWorkflow.ts");
+  assert(setup.includes("safetyNote") && setup.includes("estimatedCredits") && setup.includes("workflowLaunchCommand("), "cost, safety and the costed Start card are kept");
 });

@@ -62,3 +62,8 @@ export function decideResult(): Promise<{ data: unknown; error: unknown }> {
   const d = P.get('decide') ?? 'ok', status = d === 'denied' ? 403 : d === 'conflict' ? 409 : 500;
   return new Promise((res) => setTimeout(() => res(d === 'ok' ? { data: { ok: true }, error: null } : { data: null, error: Object.assign(new Error('non-2xx'), { context: new Response(JSON.stringify({ error: d }), { status }) }) }), 300));
 }
+export const extraActivity = (ws: string) => LOAD !== 'heavy' ? [] : ([
+  ['ag-atlas', 'plan_complete', 'plan-4', 26], ['ag-orion', 'plan_created', 'plan-2', 3.1], ['ag-lyra', 'awaiting_approval', 'plan-3', 6], ['ag-orion', 'plan_failed', 'px1', 8.6], ['ag-atlas', 'approved', 'plan-4', 30], ['ag-orion', 'plan_failed', 'plan-5', 51], ['ag-orion', 'plan_created', 'px2', 31], ['ag-lisa', 'plan_complete', 'plan-1', 1.4],
+] as const).map(([agent_id, event_type, plan_id, h], i) => ({ id: `ex-${i}`, workspace_id: ws, plan_id, agent_id, event_type, title: event_type, body: null, metadata: {}, created_at: ago(h) }));
+/** Heavy: the sample signals spread over the last two weeks, so the day chart has something to draw. */
+export const spreadSignals = <T extends object>(xs: T[]): T[] => LOAD !== 'heavy' ? xs : [0.2, 0.9, 1.1, 1.2, 3, 5, 5.4, 8, 11, 12.5].map((d, i) => ({ ...xs[i % xs.length], id: `spread-${i}`, created_at: ago(d * 24) }));

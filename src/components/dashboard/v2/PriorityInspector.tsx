@@ -3,7 +3,6 @@
 // plans by the Signals page's own plan panel (monitoring_plan_decide). Nothing here runs or buys anything.
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronDown, ChevronUp, Loader2, X } from 'lucide-react';
-import AgentPortrait from '@/components/agents/AgentPortrait';
 import DossierPanel from '@/components/signals/dossier/DossierPanel';
 import ReportSection from '@/components/signals/dossier/ReportSection';
 import PlanDetailPanel from '@/components/signals/radar/PlanDetailPanel';
@@ -14,6 +13,7 @@ import type { useApprovalDecision } from '@/hooks/useApprovalDecision';
 import { fetchActivityForPlan, fetchPlan, fetchTasksForPlan, type DBApproval, type DBTask } from '@/lib/orchestration';
 import { CONFIDENCE_LABEL } from '@/lib/orion/executiveBrief';
 import { CATEGORY_LABEL, fullTime, type PriorityItem } from '@/lib/dashboard/priorities';
+import AgentMark from './AgentMark';
 import ExecutiveRecords from './ExecutiveRecords';
 
 const STEP: Record<string, string> = { pending: 'Not started', running: 'Running', ready: 'Paused', awaiting_approval: 'Awaiting approval', complete: 'Done', completed: 'Done', done: 'Done', partial: 'Partly done', failed: 'Failed', skipped: 'Skipped', blocked: 'Refused' };
@@ -73,7 +73,7 @@ function Detail({ item, approval, decision, onClose, onNavigate, onPrompt }: Pro
     <>
       <div className="sd-body">
         <header className="sd-head">
-          <p className="ex-by">{agent && <AgentPortrait agentId={agent.id} name={agent.name} size={22} decorative interactive={false} />}{agent && <span>{agent.name}</span>}<span className="ex-by__meta">{CATEGORY_LABEL[item.category]}</span></p>
+          <p className="ex-by">{agent && <AgentMark agent={agent.id} />}{agent && <span>{agent.name}</span>}<span className="ex-by__meta">{CATEGORY_LABEL[item.category]}</span></p>
           <h2 className="sd-title" data-long={item.title.length > 60 || undefined}>{item.title}</h2>
           <dl className="sd-dates">
             <div data-tone={item.status.tone}><dt>{item.category === 'recommended' ? 'Source' : 'Status'}</dt><dd>{item.status.label}</dd></div>

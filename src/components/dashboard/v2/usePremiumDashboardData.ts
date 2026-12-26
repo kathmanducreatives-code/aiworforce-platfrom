@@ -29,7 +29,7 @@ export const PLAN_READ_CAP = 50;
  */
 export function usePremiumDashboardData() {
   const { workspaceId, workspaces } = useWorkspace();
-  const { data: brainRow, loading: brainLoading } = useCompanyBrain();
+  const { data: brainRow, loading: brainLoading, error: brainError } = useCompanyBrain();
   const signalFeed = useSignalFeed(workspaceId, SIGNAL_READ_CAP);
   const { approvals, loading: approvalsLoading, error: approvalsError, reload: reloadApprovals } = useApprovals(workspaceId);
   const { plans, loading: plansLoading, error: plansError } = useAllPlans(workspaceId, PLAN_READ_CAP);
@@ -89,7 +89,7 @@ export function usePremiumDashboardData() {
 
   return {
     workspaceId, workspaceName, now,
-    brainRow, brain, brainReady, brainLoading,
+    brainRow, brain, brainReady, brainLoading, /** The last read failed: not known is not incomplete. */ brainFailed: !!brainError && !brainRow,
     signalFeed, signals, signalItems,
     approvals, approvalsLoading, approvalsError, reloadApprovals, plansError, accounts, signalRecords,
     plans, plansLoading, workflows,

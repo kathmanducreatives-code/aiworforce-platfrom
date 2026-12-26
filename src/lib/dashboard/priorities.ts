@@ -3,13 +3,12 @@
 // Pure and deterministic, like premiumDashboardModel.ts: it takes rows the app already reads and says what
 // needs a person, why, and what records stand behind it. It invents no score, limit, date or agent.
 //
-//   decision    — cannot proceed without an explicit yes (approvals, monitoring plans awaiting approval)
+//   decision    — cannot proceed without an explicit yes: pending approvals, the count the sidebar shows
 //   attention   — something already went wrong or is blocked (setup, failed and stalled workflows, stopped monitoring)
-//   recommended — optional, evidence-backed next steps; never worded as an approval
+//   recommended — optional next steps; a drafted monitoring plan is one, because nothing waits for it
 //
 // ORDER. Approvals store no urgency, deadline or value, so there is nothing to rank them by except how long
-// they have waited: longest first, the order Orion uses. They come before monitoring plans, because an approval
-// holds up work already asked for and an unapproved plan holds up nothing. Attention: what blocks other work first, then failed,
+// they have waited: longest first, the order Orion uses. Attention: what blocks other work first, then failed,
 // then stalled, newest first. Recommended: Orion's own order from a CURRENT brief, then the existing
 // `recommendedActions` rules in their existing order.
 import {
@@ -126,14 +125,8 @@ function decisions(input: PrioritiesInput): PriorityItem[] {
       action: { label: 'Review request', route: '/awaiting-you', prompt: null },
     };
   });
-  const monitoring = input.monitoring.filter((m) => m.status === 'draft').map((m): PriorityItem => ({
-    ...base, key: `monitoring:${m.id}`, category: 'decision', kind: 'monitoring', refId: m.id, records: [], agent: 'lisa',
-    title: `Decide on monitoring plan: ${m.title}`, context: 'Nothing is searched until you approve it.',
-    status: { label: 'Not started', tone: 'attention' }, at: m.created_at, atLabel: 'Drafted', spend: input.monitoringSpend(m.id),
-    why: null, action: { label: 'Review plan', route: '/signals?view=monitoring', prompt: null },
-  }));
   const longestWait = (a: PriorityItem, b: PriorityItem) => (ms(a.at) || Number.MAX_VALUE) - (ms(b.at) || Number.MAX_VALUE) || (a.key < b.key ? -1 : 1);
-  return [...approvals.sort(longestWait), ...monitoring.sort(longestWait)];
+  return approvals.sort(longestWait);
 }
 
 function attention(input: PrioritiesInput): { items: PriorityItem[]; older: number } {
@@ -229,6 +222,16 @@ function fromWorkspace(input: PrioritiesInput): PriorityItem[] {
   }));
 }
 
+/** Plans Lisa drafted: running one needs approval, but no work is waiting for it. Newest first. */
+function draftedMonitoring(input: PrioritiesInput): PriorityItem[] {
+  return input.monitoring.filter((m) => m.status === 'draft').map((m): PriorityItem => ({
+    ...base, key: `monitoring:${m.id}`, category: 'recommended', kind: 'monitoring', refId: m.id, records: [], agent: 'lisa',
+    title: `Review monitoring plan: ${m.title}`, context: 'Drafted by Lisa. Nothing is searched unless you approve it.',
+    status: { label: 'Not started', tone: 'neutral' }, at: m.created_at, atLabel: 'Drafted', spend: input.monitoringSpend(m.id),
+    why: null, action: { label: 'Review plan', route: '/signals?view=monitoring', prompt: null },
+  })).sort((a, b) => ms(b.at) - ms(a.at));
+}
+
 export function buildPriorities(input: PrioritiesInput): Priorities {
   const need = attention(input);
   const orion = input.brief === 'current' ? fromOrion(input.latestBrief) : [];
@@ -238,7 +241,7 @@ export function buildPriorities(input: PrioritiesInput): Priorities {
     status: { label: 'From your agents', tone: 'neutral' }, why: 'Nothing an agent suggests is used until someone on your team approves it.',
     next: 'Accept or decline each suggestion in Company Brain.', action: { label: 'Open Company Brain', route: '/company-brain#brain-memory', prompt: null },
   }] : [];
-  const items = [...decisions(input), ...need.items, ...orion, ...fromWorkspace(input), ...memory];
+  const items = [...decisions(input), ...need.items, ...orion, ...fromWorkspace(input), ...draftedMonitoring(input), ...memory];
   const count = (c: PriorityCategory) => items.filter((i) => i.category === c).length;
   return { items, counts: { decision: count('decision'), attention: count('attention'), recommended: count('recommended') }, olderAttention: need.older };
 }

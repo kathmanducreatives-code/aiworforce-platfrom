@@ -38,7 +38,7 @@ Deno.test("1. every column the UI selects exists in production and in the genera
 
 Deno.test("2. neither reader asks for a column the table does not have", async () => {
   const read = (p: string) => Deno.readTextFile(new URL(`../../src/${p}`, import.meta.url));
-  for (const p of ["hooks/useLeadResults.ts", "components/dashboard/DashboardChecklist.tsx"]) {
+  for (const p of ["hooks/useLeadResults.ts", "hooks/useSetupProgress.ts"]) {
     const src = await read(p);
     const at = src.indexOf(".from('lead_enrichments'");
     assert(at > 0, `${p} still reads lead_enrichments`);

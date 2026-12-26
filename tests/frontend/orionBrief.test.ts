@@ -102,12 +102,13 @@ Deno.test("requesting a brief calls daily-brief for the dashboard surface; error
 Deno.test("the dashboard mounts Orion's brief with the workspace", () => {
   // Premium dashboard: the compact ORION card reads the same per-workspace history the panel does.
   const dash = read("src/pages/Dashboard.tsx");
-  assert(dash.includes("import OrionExecutiveCard from '@/components/dashboard/v2/OrionExecutiveCard';"));
-  assert(/<OrionExecutiveCard data=\{data\}/.test(dash));
+  assert(/<BusinessIntelligence\s+data=\{data\}/.test(dash));
+  const shell = read("src/components/dashboard/v2/BusinessIntelligence.tsx");
+  assert(/<ExecutiveTab data=\{data\}/.test(shell) && shell.includes("?? 'brief'"), "Orion's brief is the default tab");
   const data = read("src/components/dashboard/v2/usePremiumDashboardData.ts");
   assert(data.includes("['orion-briefs', workspaceId]"), "history is keyed per workspace");
-  const card = read("src/components/dashboard/v2/OrionExecutiveCard.tsx");
-  assert(/useEffect\(\(\) => \{ setFocus\(null\); setFailure\(null\); \}, \[data\.workspaceId\]\)/.test(card), "view resets on workspace switch");
+  const card = read("src/components/dashboard/v2/ExecutiveTab.tsx");
+  assert(/useEffect\(\(\) => \{ setFailure\(null\); \}, \[data\.workspaceId\]\)/.test(card), "view resets on workspace switch");
   assert(card.includes("onNavigate={(r) => navigate(r)}"));
   assert(card.includes("Out of date"), "an old brief is labelled, never presented as current");
   // The full panel still exists for the expanded view's body.

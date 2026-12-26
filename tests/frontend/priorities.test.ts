@@ -23,13 +23,13 @@ Deno.test('an empty workspace has no priorities', () => {
   assertEquals([p.items.length, p.olderAttention], [0, 0]);
 });
 
-Deno.test('decisions come first: paused work by longest wait, then monitoring plans', () => {
+Deno.test('decisions are the pending approvals, longest wait first; a drafted monitoring plan is a recommendation', () => {
   const p = buildPriorities(input({
     approvals: [approval('new', 1), approval('old', 50)], monitoring: [{ id: 'm', status: 'draft', title: 'Watch', created_at: ago(20) }, { id: 'x', status: 'active', title: 'Live', created_at: ago(90) }],
     plans: [plan('f', 'failed', 3)],
   }));
-  assertEquals(p.items.map((i) => i.key), ['approval:old', 'approval:new', 'monitoring:m', 'workflow:f']);
-  assertEquals(p.counts, { decision: 3, attention: 1, recommended: 0 });
+  assertEquals(p.items.map((i) => i.key), ['approval:old', 'approval:new', 'workflow:f', 'monitoring:m']);
+  assertEquals(p.counts, { decision: 2, attention: 1, recommended: 1 });
 });
 
 Deno.test('a spending limit is shown only when it is stored, never read from words', () => {
@@ -80,10 +80,10 @@ Deno.test('an incomplete Company Brain is a blocker; memory suggestions are only
 });
 
 Deno.test('the page decides only through the existing protected paths, and only on a click', () => {
-  const ui = ['YourPriorities', 'PriorityInspector'].map((f) => read(`src/components/dashboard/v2/${f}.tsx`)).join('\n');
+  const ui = ['PrioritiesTab', 'PriorityInspector'].map((f) => read(`src/components/dashboard/v2/${f}.tsx`)).join('\n');
   assert(read('src/hooks/useApprovalDecision.ts').includes("import { decideApproval } from '@/lib/orchestration'"));
   assertFalse(/supabase|functions\.invoke|\.rpc\(|invokeFunction/.test(ui), 'no other way to approve, write or spend');
-  const orion = read('src/components/dashboard/v2/OrionExecutiveCard.tsx');
+  const orion = read('src/components/dashboard/v2/ExecutiveTab.tsx');
   assertEquals(orion.match(/requestExecutiveBrief\(/g)?.length, 1);
   assertFalse(/useEffect\([^;]*generate/.test(orion), 'opening the Overview never asks for a brief');
 });
