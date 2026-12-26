@@ -39,7 +39,10 @@ export function parseApprovalRequest(body: unknown):
 export interface ApprovalRecord {
   id: string;
   workspace_id: string | null;
+  /** What run-agent and the tool registry write. `task_plan_id` is the older column. */
+  plan_id?: string | null;
   task_plan_id: string | null;
+  task_id?: string | null;
   agent_id: string | null;
   status: string | null;
   payload: Record<string, unknown> | null;

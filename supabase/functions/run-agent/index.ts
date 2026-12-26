@@ -4,6 +4,7 @@
 // Input:  { plan_id | task_plan_id, step_index, agent_slug | agent_id,
 //           workspace_id, user_id, instruction, input?, needs_approval? }
 
+import { stepApprovalRow } from "../_shared/approvalResume.ts";
 import { brainReadinessV2Enabled } from "../_shared/companyBrainGate.ts";
 import { contractMissionIntegrity } from "../_shared/missionContract/chatMission.ts";
 import { contractOf, runtimeBrainGatesFromContract } from "../_shared/missionContract/authority.ts";
@@ -8939,29 +8940,6 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
     } catch (e) { console.warn("[run-agent] provenance handoff guard failed:", e); }
   }
 
-  if (needs_approval) {
-    await supabase.from("approvals").insert({
-      workspace_id,
-      plan_id,
-      task_id: task.id,
-      agent_id: agent.id,
-      title: `${agent.name} needs approval`,
-      description: instruction,
-      status: "pending",
-    });
-    await supabase.from("activity_feed").insert({
-      workspace_id,
-      plan_id,
-      agent_id: agent.id,
-      event_type: "awaiting_approval",
-      title: `${agent.name} awaiting approval`,
-      body: `${agent.name}'s output needs your review before continuing.`,
-      metadata: { step_index, task_id: task.id },
-    });
-    await supabase.from("task_plans").update({ status: "awaiting_approval" }).eq("id", plan_id);
-    return json({ success: true, task_id: task.id, status: "awaiting_approval" });
-  }
-
   // Phase 4.2 — inference→search threading. When Hawk (competitor discovery)
   // hands off to Scout's LinkedIn search, parse Hawk's inferred competitors from
   // its output and inject them into Scout's tool_input (queries + discovery
@@ -9009,6 +8987,33 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
     } catch (e) {
       console.warn("[run-agent] inferred-competitor threading failed:", e);
     }
+  }
+
+  // AFTER the guards and the query threading above, so the approval snapshots
+  // exactly the hand-off this chain would have made (approvalResume.ts).
+  if (needs_approval) {
+    // The plan first: an approval someone can see must have a plan that waits.
+    await supabase.from("task_plans").update({ status: "awaiting_approval" }).eq("id", plan_id);
+    const { error: approvalErr } = await supabase.from("approvals").insert(stepApprovalRow({
+      workspaceId: workspace_id, planId: plan_id ?? null, taskId: task.id, agentId: agent.id, agentName: agent.name,
+      description: instruction ?? null, stepIndex: step_index as number, nextStep, input: handoffInput,
+      toolInput: nextToolInput, executionMode: execution_mode_body ?? null, userId: taskUserId,
+    }));
+    if (approvalErr) {
+      // Without the row nobody could ever approve it: say so instead of waiting for ever.
+      await supabase.from("task_plans").update({ status: "failed" }).eq("id", plan_id);
+      return json({ success: false, task_id: task.id, error: "approval_save_failed" }, 500);
+    }
+    await supabase.from("activity_feed").insert({
+      workspace_id,
+      plan_id,
+      agent_id: agent.id,
+      event_type: "awaiting_approval",
+      title: `${agent.name} awaiting approval`,
+      body: `${agent.name}'s output needs your review before continuing.`,
+      metadata: { step_index, task_id: task.id },
+    });
+    return json({ success: true, task_id: task.id, status: "awaiting_approval" });
   }
 
   if (nextStep) {

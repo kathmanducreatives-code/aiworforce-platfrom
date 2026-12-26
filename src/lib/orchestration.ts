@@ -413,7 +413,13 @@ export async function decideApproval(approvalId: string, action: 'approve' | 're
   const { data, error } = await supabase.functions.invoke('approve-and-continue', {
     body: { approval_id: approvalId, action },
   });
-  if (error) throw error;
+  if (error) {
+    // The server says why (spending limit, work already stopped); the client's
+    // own message is only "non-2xx status code".
+    const res = (error as { context?: unknown }).context;
+    const detail = res instanceof Response ? await res.clone().json().catch(() => null) : null;
+    throw typeof detail?.message === 'string' ? new Error(detail.message) : error;
+  }
   return data as { ok: boolean };
 }
 

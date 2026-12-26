@@ -46,6 +46,8 @@ function world() {
       { workspace_id: WS_A, user_id: VIEWER_A, role: "viewer" },
     ],
     activity_feed: [],
+    tasks: [],
+    lead_model_calls: [],
     task_plans: [{ id: PLAN_A, workspace_id: WS_A, status: "awaiting_approval" }, { id: PLAN_B, workspace_id: WS_B, status: "awaiting_approval" }],
   };
   const log: string[] = [];
@@ -93,7 +95,7 @@ function world() {
     throw new Error(`unsupported ${method}`);
   };
 
-  const env = (k: string) => ({ SUPABASE_URL: URL_, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE } as Record<string, string>)[k];
+  const env = (k: string) => ({ SUPABASE_URL: URL_, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MODEL_SPEND_CEILING_USD: "0.25", MODEL_SPEND_PERIOD_DAYS: "30" } as Record<string, string>)[k];
   const call = (body: unknown, token?: string) => handleApproveAndContinue(new Request(`${URL_}/functions/v1/approve-and-continue`, {
     method: "POST",
     headers: { "content-type": "application/json", ...(token !== undefined ? { Authorization: `Bearer ${token}` } : {}) },
@@ -189,7 +191,7 @@ Deno.test("valid member APPROVE with no next step → approved, plan done, decid
   assertEquals(r.status, 200);
   assertEquals((await r.json()).status, "done");
   assertEquals(w.approval(APPROVAL_A).status, "approved");
-  assertEquals(w.tables.task_plans.find((p) => p.id === PLAN_A)!.status, "done");
+  assertEquals(w.tables.task_plans.find((p) => p.id === PLAN_A)!.status, "complete");
   assertEquals(w.tables.task_plans.find((p) => p.id === PLAN_B)!.status, "awaiting_approval");
   assertEquals((w.tables.activity_feed[0].metadata as Row).decided_by, USER_A);
 });
@@ -260,7 +262,7 @@ Deno.test("decisions: unknown roles refused, missing workspace is not found, set
 
 Deno.test("an unexpected failure answers 500 without leaking internals", async () => {
   const w = world();
-  const env = (k: string) => ({ SUPABASE_URL: URL_, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE } as Record<string, string>)[k];
+  const env = (k: string) => ({ SUPABASE_URL: URL_, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, MODEL_SPEND_CEILING_USD: "0.25", MODEL_SPEND_PERIOD_DAYS: "30" } as Record<string, string>)[k];
   const boom: typeof fetch = () => Promise.reject(new Error("db password=hunter2 exploded"));
   const r = await handleApproveAndContinue(new Request(`${URL_}/x`, {
     method: "POST", headers: { Authorization: "Bearer jwt-user-a" }, body: JSON.stringify(body(APPROVAL_A, "approve")),
