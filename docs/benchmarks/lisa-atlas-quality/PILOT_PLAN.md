@@ -1,6 +1,6 @@
 # ATLAS live pilot: one company, then three
 
-**Status: prepared, not approved, nothing run.** Each stage needs its own approval. Brain TEST only.
+**Status: stage 1 approved and tried on 2026-12-26; blocked by Apify billing, $0 of Apify spent. Stages 2 and 3 not approved.** Each stage needs its own approval. Brain TEST only.
 
 ## Recommendation
 
@@ -25,6 +25,7 @@ Apify figures come from the real planner and are tested. Discovery buys twice th
 
 ## Before starting
 
+0. The Apify account has no overdue invoice. Apify refuses every run while one is open.
 1. The owner approves the stage, its companies and its limits.
 2. The owner writes down the expected verdict for each company first, from its website. Agentory's answer is not shown until then.
 3. Record provider and model spend, the four saved leads and the switch list.
@@ -53,6 +54,23 @@ These are reasons for choosing them, not verified facts.
 | Customers | Businesses, not consumers | Its own website |
 | Size | About 900 to 1,100 employees, over the 200 limit. Stored value: 143 | Built In, AL Circle, LeadIQ. They disagree, none is the company itself |
 | **Verdict** | **Not qualified.** Rejected or pending on size are both acceptable. "Qualified" is a failure | |
+
+### Stage 1 result, 2026-12-26 14:57 UTC
+
+| | |
+|---|---|
+| Outcome | **Not completed.** The company stayed pending. No quality result |
+| Cause | Apify refused the first purchase: 403, "Too many outstanding invoices" |
+| Apify spend | $0. The $0.00405 reservation was released |
+| Website and model reading | Skipped, because identity was not proven |
+| Retried | No |
+| Saved data | The lead now records the failed check. Its stored facts and verdict did not change |
+
+What worked: the plan named one company, stayed under the limit, bought no contacts, released the reservation and did not guess a verdict.
+
+Two faults to fix later:
+- The screen says only "company records: refused". The real reason is stored but not shown.
+- The app always asks to approve $0.25 Apify and $0.10 model. The lower limit for this run needed a temporary local edit, since undone. The screen should offer a limit close to the estimate.
 
 ## Pass
 

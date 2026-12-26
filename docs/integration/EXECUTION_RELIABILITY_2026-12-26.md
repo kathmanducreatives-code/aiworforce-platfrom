@@ -1,6 +1,6 @@
 # Execution reliability and discovery validation, 26 December 2026
 
-Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed, bought, enabled or changed on TEST. Production was not accessed.
+Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed, bought or enabled. Pilot stage 1, approved later the same day, recorded one failed check on one saved lead on TEST. Production was not accessed.
 
 ## Release readiness
 
@@ -8,7 +8,7 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 |---|---|
 | Approval lifecycle fix | Ready for review. Not deployed |
 | ATLAS consumer-exclusion fix and qualification tests | Ready for review. Not deployed |
-| ATLAS pilot, stages 1 and 2 (saved companies) | Ready to approve. No deployment or switch needed |
+| ATLAS pilot, stages 1 and 2 (saved companies) | Blocked by Apify billing. Stage 1 was approved and tried; $0 of Apify spent |
 | ATLAS pilot, stage 3 (discovery) | Not ready: needs a deployment and three switches |
 | LISA live accuracy claims | Not ready: the sealed set has not been run and five triggers have no live data |
 | Opportunity scoring | Waiting for the owner's decision on Account 1's proposal |
@@ -36,7 +36,8 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 | Blocker | Owner |
 |---|---|
 | Account 1's proposal, and whether a provider's label may exclude a company | Owner |
-| Pilot stages, companies and limits | Owner |
+| Apify refuses all runs: "Too many outstanding invoices" (found in pilot stage 1) | Owner, in Apify billing |
+| Pilot stages 2 and 3, companies and limits | Owner |
 | Website reading in the lead pipeline is outside the $0.25 monthly model ceiling | Owner decision, then Account 2 |
 | No stored LISA signal is linked to a saved company, so buying intent will be unknown | Account 2 |
 | Approved tool actions such as sending email have no executor. They now say so and stay unsent | Later work |
