@@ -389,7 +389,7 @@ Do not start a LISA scan. Signals already stored keep their old goal score until
 
 ## 16. Deployed: `857740db` on Brain TEST, 2026-12-26
 
-**B1, B2, B3 and B5 pass; B4 was skipped.** Deployed by Account 2 with the owner's approval. These results were confirmed by the owner on 2026-12-26. Function versions, build times and the full spend snapshot have not been pushed yet; Account 2 should add them here.
+**B1, B2, B3 and B5 pass; B4 was skipped.** Deployed by Account 2 with the owner's approval. These results were confirmed by the owner on 2026-12-26. Function versions, build times and spend snapshots are below.
 
 | # | Result | Detail |
 |---|---|---|
@@ -407,7 +407,34 @@ Do not start a LISA scan. Signals already stored keep their old goal score until
 
 **Not proven by these checks:** ORION's live wording, and the company-first question that B4 would have shown. Both need a model call.
 
-### Next: read-only preflight (Account 2)
+### Deployed versions
+Read from Brain TEST at 12:29 UTC. Every bundle was built at 2026-12-26 12:03:50 UTC, and `deploy-status` found all five identical to a fresh build of `857740db`.
+
+| Function | Version | Live since (UTC) | Build stamp |
+|---|---|---|---|
+| `company-brain-memory` | v30 | 2026-12-26 12:03:53 | `857740db`, response header |
+| `daily-brief` | v31 | 2026-12-26 12:03:56 | `857740db`, response header |
+| `lead-pipeline` | v34 | 2026-12-26 12:04:02 | `857740db`, response header |
+| `lisa-monitor` | v36 | 2026-12-26 12:04:05 | `857740db`, inside the bundle (it sends no header) |
+| `pilot-chat` | v47 | 2026-12-26 12:04:11 | `857740db`, response header |
+
+### Spend before and after
+| Measure | Before, 12:00 UTC | After, 12:06 UTC |
+|---|---|---|
+| Model spend, rolling 30 days | $0.2631 | $0.2631 |
+| Room under the $0.25 limit | -$0.0131 | -$0.0131 |
+| Model calls since 11:45 | 0 | 0 |
+| `lead-pipeline` model calls in the logs since 11:45 | 0 | 0 |
+| Platform credits: balance / reserved | 19 / 0 | 19 / 0 |
+| LISA scans since 11:45 | 0 | 0 |
+| Apify and LeadOcean purchases since 11:45 | 0 | 0 |
+| LeadOcean records left | 953 | 953 |
+
+Row counts in every table and all settings were also identical before and after.
+
+### Read-only preflight (Account 2)
+**Done 2026-12-26 12:29 UTC:** `docs/benchmarks/orion-quality/PREFLIGHT_RESULT.md`. Tier 1 can start from 2027-01-02 14:42 UTC and Tier 2 from about 2027-01-08, if no other model calls are made. All ten companies are unverified, and only size feedback can change their order.
+
 It reads five things from Northwind: when budget opens, the last ORION replies, the stored company order and ties, past decisions, and learned rankings. It runs in a read-only transaction and calls no model or provider.
 
 ```bash
