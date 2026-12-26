@@ -52,3 +52,16 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 - `src/lib/orchestration.ts` changed slightly, to show the server's message. The design branch should take this when it merges.
 - Rollback for the functions now on TEST: `857740db`.
 
+
+## Regression
+
+| Suite | Result |
+|---|---|
+| Backend and engine tests | 11,453, all pass (see note) |
+| Frontend tests | 958 and 16, all pass |
+| Database contract tests | 567 of 568 pass. The one failure (`fencedWrite.contract.test.ts:122`) also failed in the last release run |
+| Type check, changed functions, production build | Pass, 23 known type findings, unchanged |
+| Lint | 1,258 findings, baseline 1,259 |
+| Test merge with the design branch `7286ee7f` | No conflicts. Not merged |
+
+**Note:** five tests in `startupSourceOrdering.test.ts` fail when the file runs without certain other files. The older release checkout `04b31304` does the same. They failed in one of today's groupings and pass in the last release's grouping. This hides nothing here, but the file should set up its own state.
