@@ -1,7 +1,7 @@
 # LISA and ATLAS quality benchmark, before Apify activation
 
 **Date:** 2026-12-26. **Branch:** `claude/lisa-atlas-quality`, from `60c39596`. **Hosted release measured:** `d39f43d0` on Brain TEST.
-Nothing was scanned, bought, deployed, migrated or switched on. Hosted reads were read-only.
+At the time of this benchmark nothing was scanned, bought, deployed, migrated or switched on. Three functions were deployed afterwards (READINESS.md section 8). Hosted reads were read-only.
 
 ## 1. Verdict
 
@@ -10,7 +10,7 @@ Nothing was scanned, bought, deployed, migrated or switched on. Hosted reads wer
 - **LISA:** 5 of the 25 hosted signals (20%) were worth a company check. That is $0.056 per useful signal.
 - **ATLAS:** the safety rules hold in offline tests, but no real company has ever been qualified. The 10 hosted leads are all pending, so the live cost per qualified company is **undefined**.
 - **Fixed on this branch, not deployed:** five LISA problems and one ATLAS problem (section 5).
-- **Largest open limit:** a strict request that requires "manufacturing" always blocks, because no approved step can prove an industry.
+- **Largest open limit:** discovery blocks a strict "manufacturing" request. The company record does return the declared industry, but only the check of an already saved lead may use it as proof. See [READINESS.md](READINESS.md), which also has the independent holdout result.
 
 ### How to read the numbers
 
@@ -102,7 +102,7 @@ Market signals never stored a website, even when the source page **was** the com
 
 ### Still open
 
-1. No approved step can prove an industry, so strict manufacturing requests block.
+1. No approved **discovery** step can prove an industry, so strict manufacturing requests block. Checking saved leads can (corrected 2026-12-26, see READINESS.md section 1).
 2. Seven of the 33 companies in the recorded hits were lost because their only link was an opaque Google redirect. Three are small. Fix: resolve the address when the page is read.
 3. Six companies present in the replay are still not reported. East Penn and Nestlé are too old for the 180-day window, and John Deere names no plant. La-Z-Boy, nVent and GlobalFoundries are real misses.
 4. Only the first Brain industry is searched. Distribution, Field Services and Contracting are not.
