@@ -5,7 +5,7 @@ import { editorialHeadline, factualSummary, headlineWithoutCompany, splitSentenc
 import type { EvidenceRef, ExecutiveBrief } from './executiveBrief';
 
 /** What the workspace's own signal record says, when it can still be read. */
-export interface SignalFacts { headline: string; happened: string | null; whyItMatters: string | null; whyNow: string | null; verified: boolean }
+export interface SignalFacts { headline: string; /** Without the company's name: only for use beside it. */ short: string; happened: string | null; whyItMatters: string | null; whyNow: string | null; verified: boolean }
 
 export interface BriefStory {
   key: string;
@@ -33,7 +33,8 @@ export function storyCompany(title: string, evidence: readonly EvidenceRef[]): s
   for (const e of evidence) {
     for (const sep of [': ', ' — ']) {
       const cut = title.length - e.title.length - sep.length;
-      if (cut > 0 && title.endsWith(sep + e.title)) return title.slice(0, cut);
+      // With no company on record the brief repeats the event ("event: event"); that is not a name.
+      if (cut > 0 && title.endsWith(sep + e.title) && title.slice(0, cut) !== e.title) return title.slice(0, cut);
     }
     // A lead's record is named after the company.
     if (e.kind === 'lead') return e.title;
@@ -64,7 +65,7 @@ export function briefStories(b: ExecutiveBrief, facts: (signalId: string) => Sig
     const evidence = [...new Map(g.parts.flatMap((p) => p.evidence).filter((e) => e.kind !== 'brain').map((e) => [refKey(e), e])).values()];
     const signal = evidence.find((e) => e.kind === 'signal');
     const f = signal ? facts(signal.id) : null;
-    const event = signal ? f?.headline ?? headlineWithoutCompany(editorialHeadline(signal.title, { company: g.company }).text, g.company) : null;
+    const event = signal ? (g.company ? f?.short : f?.headline) ?? headlineWithoutCompany(editorialHeadline(signal.title, { company: g.company }).text, g.company) : null;
     const first = g.parts[0];
     const headline = event ?? (evidence.some((e) => e.kind === 'lead') && g.company ? 'Already in your Lead Library' : first.title);
     const says = (s: string | null | undefined): string | null => {

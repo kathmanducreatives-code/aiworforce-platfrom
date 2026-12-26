@@ -38,8 +38,8 @@ export default function OrionBriefing({ data, open, onToggle }: { data: PremiumD
     const byId = new Map(data.signalItems.map((s) => [s.id, s]));
     return briefStories(brief, (id): SignalFacts | null => {
       const s = byId.get(id); if (!s) return null;
-      const v = signalView(s), d = dossierBrief(s, v);
-      return { headline: signalHeadline(s, v).short, happened: d.happened, whyItMatters: d.whyItMatters, whyNow: d.whyNow, verified: s.show_by_default === true };
+      const v = signalView(s), d = dossierBrief(s, v), h = signalHeadline(s, v);
+      return { headline: h.text, short: h.short, happened: d.happened, whyItMatters: d.whyItMatters, whyNow: d.whyNow, verified: s.show_by_default === true };
     });
   }, [brief, data.signalItems]);
   const words = useMemo(() => (brief ? briefHeadline(brief, stories) : null), [brief, stories]);

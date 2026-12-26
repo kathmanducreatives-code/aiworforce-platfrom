@@ -32,8 +32,13 @@ Deno.test("live approvals are never retold from an old brief", () => {
 Deno.test("what is not recorded stays unknown", () => {
   const s = briefStories(brief(TWO))[0];
   assertEquals([s.whyNow, s.verified], [null, null]);
-  const known = briefStories(brief(TWO), (id) => id === "s1" ? { headline: "Opens a plant", happened: null, whyItMatters: null, whyNow: "Hiring starts in March.", verified: false } : null).find((x) => x.company === "Halden Works")!;
+  const known = briefStories(brief(TWO), (id) => id === "s1" ? { headline: "Halden Works opens a plant", short: "Opens a plant", happened: null, whyItMatters: null, whyNow: "Hiring starts in March.", verified: false } : null).find((x) => x.company === "Halden Works")!;
   assertEquals([known.whyNow, known.verified, known.headline], ["Hiring starts in March.", false, "Opens a plant"]);
+});
+
+Deno.test("the name is dropped from a headline only where the company is shown beside it", () => {
+  const facts = () => ({ headline: "Jabil to open a facility", short: "To open a facility", happened: null, whyItMatters: null, whyNow: null, verified: false });
+  assertEquals(briefStories(brief([signal("s1", null, "Jabil to open a facility")]), facts).find((x) => x.evidence.some((e) => e.kind === "signal"))!.headline, "Jabil to open a facility");
 });
 
 Deno.test("companies are never merged on a guess", () => {
