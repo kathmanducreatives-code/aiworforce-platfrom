@@ -132,17 +132,17 @@ There is no direct channel, so this section is the handoff. **It has not been ac
 
 ## 8. TEST release manifest (not deployed)
 
-**TEST currently runs a mix.** An earlier approved deployment was stopped partway. Three functions had already been updated.
+**TEST runs the release `d39f43d0` on all five functions.** An approved deployment of `6afe6ab8` was stopped partway on 2026-12-26. The three functions it had updated were rolled back the same day at 06:15 UTC, with the owner's approval. No spend change.
 
 | Function | Live now | In this release | Roll back to |
 |---|---|---|---|
-| company-brain-memory | `6afe6ab8` | `4509f198` | `d39f43d0` |
-| daily-brief | `6afe6ab8` | `4509f198` | `d39f43d0` |
-| lead-pipeline | `6afe6ab8` | `4509f198` | `d39f43d0` |
-| lisa-monitor | `8b49289d` | `4509f198` | `8b49289d` |
+| company-brain-memory | `d39f43d0` | `4509f198` | `d39f43d0` |
+| daily-brief | `d39f43d0` | `4509f198` | `d39f43d0` |
+| lead-pipeline | `d39f43d0` | `4509f198` | `d39f43d0` |
+| lisa-monitor | `8b49289d` (same bundle as `d39f43d0`) | `4509f198` | `8b49289d` |
 | pilot-chat | `d39f43d0` | `4509f198` | `d39f43d0` |
 
-- **Effect of the mix:** the live lead-pipeline refuses contact-first searches and asks the user. Company search is off, so open company searches are blocked. LISA's scanning fixes are not live.
+- **Effect of the rollback:** Auto on TEST can again propose buying contacts before their companies are checked. Each plan still needs the owner's approval. None of this branch's fixes are live.
 - **Not included:** migrations, secrets, flags, budgets, frontend, `agent-collaboration` (not installed on TEST).
 - **Flags stay as they are:** `LEAD_PIPELINE_COMPANY_SEARCH` off.
 
@@ -152,7 +152,7 @@ Deploy, only after approval:
 scripts/test-env/brain-test deploy-fn --ref 4509f19800b0dffc5e7d66a98625baedc9526631 --confirm jekgwafobrzamoupehnn company-brain-memory daily-brief lead-pipeline lisa-monitor pilot-chat
 ```
 
-Roll back, only after approval. The first line also undoes today's partial deployment:
+Roll back that deployment, only after approval:
 
 ```bash
 scripts/test-env/brain-test deploy-fn --ref d39f43d0 --confirm jekgwafobrzamoupehnn company-brain-memory daily-brief lead-pipeline pilot-chat
