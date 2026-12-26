@@ -3,6 +3,8 @@ import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.t
 import { companySearchPlan } from "../../../../scripts/dev/quality-benchmark/atlas.ts";
 import { scoreVolume, share } from "../../../../scripts/dev/quality-benchmark/volume.ts";
 import { matchBusinessModel } from "../../../../supabase/functions/_shared/businessModelMatch.ts";
+import { industryIdsForVertical } from "../../../../supabase/functions/_shared/icpDiscoveryConstraints.ts";
+import { linkedinIndustryLabel } from "../../../../supabase/functions/_shared/linkedinIndustryTaxonomy.ts";
 import { readPipelineFlags } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
 
 const step = (p: ReturnType<typeof companySearchPlan>, id: string) => p.steps.find((s) => s.capability === id);
@@ -32,12 +34,23 @@ Deno.test("company search · the priced worst case never exceeds the approved ca
   assertEquals(companySearchPlan("Manufacturing", 10).estimate.apifyUsd, 0.12105);
 });
 
-Deno.test("company search · an industry without a reviewed code is refused, never searched wider", () => {
-  for (const v of ["Distribution", "Contracting"]) {
+Deno.test("company search · all four Brain sectors have reviewed codes; anything else is refused, never searched wider", () => {
+  const ids = (v: string) => (step(companySearchPlan(v), "apify.linkedin_company_search")?.input as { industryIds?: string[] } | undefined)?.industryIds;
+  assertEquals(ids("Manufacturing"), ["25"]);
+  assertEquals(ids("Distribution"), ["133", "1187", "49", "1178"]);
+  assertEquals(ids("Field Services"), ["122", "2247", "453"]);
+  assertEquals(ids("Contracting"), ["48", "413", "435", "453"]);
+  for (const v of ["Film distribution", "Government contractors", "Craft brewing"]) {
     const p = companySearchPlan(v);
     assertEquals([v, p.status, p.estimate.apifyUsd], [v, "blocked", 0]);
   }
-  assertEquals(companySearchPlan("Field Services").status, "ready");
+});
+
+Deno.test("industry codes · a phrase that sells TO a sector never searches the sector", () => {
+  const labels = (v: string) => industryIdsForVertical(v).map(linkedinIndustryLabel);
+  for (const v of ["software for manufacturers", "manufacturing software", "field service software"]) assertEquals([v, labels(v)], [v, ["Software Development", "Technology, Information and Internet"]]);
+  for (const v of ["manufacturing consultants", "oil field services", "contract lawyers", "IT contractors"]) assertEquals([v, labels(v)], [v, []]);
+  assertEquals(labels("contract manufacturing"), ["Manufacturing"]);
 });
 
 Deno.test("industry label · LinkedIn files car dealers under manufacturing, so the label alone is not proof", () => {

@@ -146,6 +146,13 @@ const VOCABULARY_TO_LABELS: ReadonlyArray<readonly [RegExp, readonly string[]]> 
     ["Automation Machinery Manufacturing", "Industrial Machinery Manufacturing"]],
   [/\brobotics?\b/i, ["Robotics Engineering"]],
   [/\bmanufactur\w*/i, ["Manufacturing"]],
+  // The plain sectors, reviewed 2026-12-26. Whole phrase only: "software distribution", "film distribution",
+  // "government contractors" and "contract lawyers" are other markets and stay unmapped. Four codes each, so
+  // code × size-band slices stay inside one discovery walk. LinkedIn's label still proves nothing by itself.
+  [/^\s*(?:wholesale )?(?:distribution|distributors?|wholesalers?)(?: companies| businesses| firms)?\s*$/i,
+    ["Wholesale", "Wholesale Machinery", "Wholesale Building Materials", "Wholesale Hardware, Plumbing, Heating Equipment"]],
+  [/^\s*(?:trade )?contract(?:ing|ors?)(?: companies| businesses| firms)?\s*$/i,
+    ["Construction", "Nonresidential Building Construction", "Specialty Trade Contractors", "Building Equipment Contractors"]],
   // Trades and distribution (ATLAS company-first discovery, 2026-11-20). Narrow on purpose:
   // "commercial contracting" / "general contractors", not "contract" (a contract lawyer);
   // "industrial distribution" / "MRO supply", not "distribution" alone (software resellers).
@@ -153,9 +160,17 @@ const VOCABULARY_TO_LABELS: ReadonlyArray<readonly [RegExp, readonly string[]]> 
     ["Construction", "Nonresidential Building Construction", "Specialty Trade Contractors"]],
   [/\b((industrial|mro) (distribut\w*|suppl(y|ier|iers|ies))|industrial distributors?)\b/i,
     ["Wholesale Machinery", "Wholesale Building Materials", "Wholesale Hardware, Plumbing, Heating Equipment"]],
-  [/\b(commercial )?field[- ]services?\b/i,
+  [/(?<!\b(?:oil|gas|energy)[- ])\bfield[- ]services?\b/i,
     ["Facilities Services", "Commercial and Industrial Machinery Maintenance", "Building Equipment Contractors"]],
 ]);
+
+/**
+ * A phrase that SELLS TO a sector is not in it: "software for manufacturers", "field service software",
+ * "manufacturing consultants". It used to search the sector itself beside (or instead of) its own market.
+ */
+const SERVES_A_SECTOR = /\b(?:software|saas|apps?|platforms?|consult\w*|staffing|recruit\w*|marketing|advertising|agenc(?:y|ies)|insurance|training|lawyers?|attorneys)\b/i;
+const SECTOR_LABELS = new Set(["Manufacturing", "Wholesale", "Construction", "Facilities Services", "Commercial and Industrial Machinery Maintenance",
+  "Building Equipment Contractors", "Nonresidential Building Construction", "Specialty Trade Contractors"]);
 
 const STOPWORDS = new Set([
   "and", "or", "the", "a", "an", "of", "for", "with", "in", "to", "small",
@@ -183,10 +198,12 @@ export function industryIdsForVertical(vertical: string): string[] {
   const exact = LINKEDIN_INDUSTRY_BY_LABEL.get(v.toLowerCase());
   if (exact) return [exact];
 
+  const servesSector = SERVES_A_SECTOR.test(v);
   const out = new Set<string>();
   for (const [re, labels] of VOCABULARY_TO_LABELS) {
     if (!re.test(v)) continue;
     for (const label of labels) {
+      if (servesSector && SECTOR_LABELS.has(label)) continue;
       const id = LINKEDIN_INDUSTRY_BY_LABEL.get(label.toLowerCase());
       if (id) out.add(id);
     }
@@ -201,7 +218,7 @@ export function industryIdsForVertical(vertical: string): string[] {
   if (vt.size === 0) return [];
   for (const [id, label] of LINKEDIN_INDUSTRIES) {
     const lt = tokens(label);
-    if (lt.length === 0) continue;
+    if (lt.length === 0 || (servesSector && SECTOR_LABELS.has(label))) continue;
     if (lt.every((t) => vt.has(t))) out.add(id);
   }
   return [...out];
