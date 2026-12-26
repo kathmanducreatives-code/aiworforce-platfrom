@@ -10,7 +10,8 @@ import type { Invoke, Result } from './strategyDiscovery';
 
 export type VerifySelection = { plan_id: string } | { lead_ids: string[] } | { account_ids: string[] } | { pending_batch: { limit: number } };
 
-export const VERIFY_DEFAULT_CAPS = { apifyUsd: 0.25, modelUsd: 0.10 } as const;
+/** Limits the person typed. Left out, the server proposes one just above the plan's own worst case. */
+export interface VerifyCaps { apifyUsd?: number; modelUsd?: number }
 export const VERIFY_MAX_COMPANIES = 25;
 
 export interface VerifyGap { criterionId: string; dimension: string; reason: string }
@@ -32,6 +33,8 @@ export interface VerifyPlanView {
   providers: { provider: string; step: string; key: string }[];
   estimate: { apifyUsd: number; modelUsd: number; records: number; websites: number; leadoceanRecords: number; firecrawlCalls: number; lines: string[] };
   caps: { apifyUsd: number; modelUsd: number };
+  /** The most the server accepts for one check; null from an older server. */
+  maxCaps: { apifyUsd: number; modelUsd: number } | null;
   never: string[];
 }
 
@@ -43,12 +46,15 @@ export interface VerifyCompanyResult {
   steps: { step: string; outcome: string; reason: string | null }[];
   failedChecks: { criterionId: string; result: string; reason: string }[];
 }
+/** A provider step that did not run or failed. `charged: 'no'` only when the server said so. */
+export interface VerifyProblem { provider: string; step: string; detail: string; action: string | null; charged: 'no' | 'unknown' }
 export interface VerifyRunView {
   status: 'completed' | 'partial';
   counts: { qualified: number; pending: number; rejected: number };
   results: VerifyCompanyResult[];
   spend: { estimated: { apifyUsd: number; modelUsd: number }; reserved: { apifyUsd: number }; actual: { apifyUsd: number | null }; caps: { apifyUsd: number; modelUsd: number }; leadoceanRecords: number; firecrawlCalls: number };
   stopped: string[];
+  problems: VerifyProblem[];
   updated: number | null;
 }
 export type VerifyRunOutcome = { kind: 'done'; view: VerifyRunView } | { kind: 'running'; note: string };
@@ -93,6 +99,7 @@ export function readVerifyPlan(b: unknown): VerifyPlanView | null {
     providers: Array.isArray(v.providers) ? v.providers.filter(isObj).map((p) => ({ provider: String(p.provider ?? ''), step: String(p.step ?? ''), key: String(p.key ?? '') })) : [],
     estimate: { apifyUsd, modelUsd, records: num(est.records) ?? 0, websites: num(est.websites) ?? 0, leadoceanRecords: num(est.leadoceanRecords) ?? 0, firecrawlCalls: num(est.firecrawlCalls) ?? 0, lines: strs(est.lines) },
     caps: { apifyUsd: capA, modelUsd: capM },
+    maxCaps: isObj(v.max_caps) && num(v.max_caps.apifyUsd) !== null && num(v.max_caps.modelUsd) !== null ? { apifyUsd: num(v.max_caps.apifyUsd)!, modelUsd: num(v.max_caps.modelUsd)! } : null,
     never: strs(v.never),
   };
 }
@@ -102,6 +109,28 @@ const fact = (f: unknown): VerifyFact => {
   const value = typeof o.value === 'string' ? o.value : o.value == null ? null : JSON.stringify(o.value);
   return { status: String(o.status ?? 'unknown'), value, note: str(o.reason) ?? str(o.note) };
 };
+
+/**
+ * Provider steps that did not run, in the provider's own words. A server without `problems` still
+ * stored each failed step's reason, so the cause is shown either way and never only "refused".
+ */
+function problemsOf(b: Record<string, unknown>, results: VerifyCompanyResult[]): VerifyProblem[] {
+  if (Array.isArray(b.problems)) {
+    return b.problems.filter(isObj).map((p) => ({ provider: str(p.provider) ?? 'Provider', step: str(p.step) ?? 'check', detail: str(p.detail) ?? 'no reason was given',
+      action: str(p.action), charged: p.charged === 'no' ? 'no' as const : 'unknown' as const }));
+  }
+  const seen = new Set<string>();
+  return results.flatMap((r) => r.steps.filter((s) => s.outcome === 'failed' && s.reason)).filter((s) => !seen.has(s.reason!) && seen.add(s.reason!))
+    .map((s) => ({ provider: 'Provider', step: s.step === 'record' ? 'company records' : 'company websites', detail: s.reason!, action: null, charged: 'unknown' as const }));
+}
+
+/** What the person typed as a limit: a usable amount, or the reason it is not one. */
+export function readLimit(text: string, max: number | null): { ok: true; value: number } | { ok: false; error: string } {
+  const n = Number(text.trim().replace(/^\$/, ''));
+  if (!text.trim() || !Number.isFinite(n) || n < 0) return { ok: false, error: 'Enter an amount in dollars, such as 0.03.' };
+  if (max !== null && n > max) return { ok: false, error: `The most one check may use is $${max.toFixed(2)}.` };
+  return { ok: true, value: n };
+}
 
 export function readVerifyRun(b: unknown): VerifyRunView | null {
   if (!isObj(b) || !isObj(b.counts) || !isObj(b.results) || !isObj(b.spend)) return null;
@@ -133,12 +162,14 @@ export function readVerifyRun(b: unknown): VerifyRunView | null {
     spend: { estimated: { apifyUsd: num(est.apifyUsd) ?? 0, modelUsd: num(est.modelUsd) ?? 0 }, reserved: { apifyUsd: num(res.apifyUsd) ?? 0 }, actual: { apifyUsd: num(act.apifyUsd) },
       caps: { apifyUsd: num(caps.apifyUsd) ?? 0, modelUsd: num(caps.modelUsd) ?? 0 }, leadoceanRecords: num(s.leadoceanRecords) ?? 0, firecrawlCalls: num(s.firecrawlCalls) ?? 0 },
     stopped: strs(b.stopped),
+    problems: problemsOf(b, results),
     updated: num(persistence.updated),
   };
 }
 
-export async function planVerification(invoke: Invoke, workspaceId: string, selection: VerifySelection, caps = VERIFY_DEFAULT_CAPS): Promise<Result<VerifyPlanView>> {
-  const { data, error } = await invoke<unknown>('lead-pipeline', { action: 'verify_plan', workspace_id: workspaceId, selection, max_apify_usd: caps.apifyUsd, max_model_usd: caps.modelUsd });
+export async function planVerification(invoke: Invoke, workspaceId: string, selection: VerifySelection, caps: VerifyCaps = {}): Promise<Result<VerifyPlanView>> {
+  const { data, error } = await invoke<unknown>('lead-pipeline', { action: 'verify_plan', workspace_id: workspaceId, selection,
+    ...(caps.apifyUsd !== undefined ? { max_apify_usd: caps.apifyUsd } : {}), ...(caps.modelUsd !== undefined ? { max_model_usd: caps.modelUsd } : {}) });
   if (error) { const e = await errorOf(error, 'The verification plan could not be prepared.'); return { ok: false, error: e.error, code: e.code, stage: 'plan' }; }
   const view = readVerifyPlan(data);
   return view ? { ok: true, value: view } : { ok: false, error: 'The verification plan came back in a form this page cannot read; nothing was approved.', stage: 'plan' };

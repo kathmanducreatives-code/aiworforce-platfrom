@@ -29,7 +29,7 @@ const STEPS = [
 
 type Row = Record<string, unknown>;
 
-function world(o: { spent?: number; ceiling?: string | null; runAgent?: () => Response | Promise<Response>; failRead?: string; stepIndex?: number; user?: string } = {}) {
+function world(o: { spent?: number; ceiling?: string | null; runAgent?: () => Response | Promise<Response>; failRead?: string; stepIndex?: number; user?: string; now?: () => number } = {}) {
   const at = o.stepIndex ?? 0;
   const next = STEPS[at + 1] ?? null;
   const t: Record<string, Row[]> = {
@@ -86,7 +86,7 @@ function world(o: { spent?: number; ceiling?: string | null; runAgent?: () => Re
   const decide = async (action = "approve", who = "owner", id = APPROVAL) => {
     const r = await handleApproveAndContinue(new Request(`${URL_}/x`, {
       method: "POST", headers: { Authorization: `Bearer ${who}` }, body: JSON.stringify({ approval_id: id, action }),
-    }), { env, fetch: fake, runtime: { waitUntil: (p: Promise<unknown>) => { pending.push(p); } } });
+    }), { env, fetch: fake, now: o.now, runtime: { waitUntil: (p: Promise<unknown>) => { pending.push(p); } } });
     return { status: r.status, body: await r.json() as Row };
   };
   const settle = async () => { while (pending.length) await pending.shift(); };
@@ -160,6 +160,33 @@ Deno.test("an approval recorded just before a crash is finished by approving aga
   assertEquals((await w.decide()).body.status, "continuing");
   await w.settle(); await w.decide(); await w.settle();
   assertEquals(w.calls.length, 1);
+});
+
+Deno.test("a server stop after the plan was claimed: approving again starts the lost step, once, and only when nothing can still be starting it", async () => {
+  const T = Date.parse("2026-12-26T12:00:00Z"), at = (min: number) => new Date(T - min * 60_000).toISOString();
+  const stuck = (min: number | null) => {
+    const w = world({ now: () => T });
+    w.approval().status = "approved"; w.t.tasks[0].status = "complete";
+    Object.assign(w.plan(), { status: "executing", updated_at: min === null ? null : at(min) });
+    return w;
+  };
+  // Two people press at once: one hand-off.
+  const w = stuck(20);
+  const both = await Promise.all([w.decide(), w.decide("approve", "mate")]); await w.settle();
+  assertEquals([both.map((r) => r.status), w.calls.length, w.calls[0].agent_slug, w.calls[0].user_id], [[200, 200], 1, "aria", OWNER]);
+  await w.decide(); await w.settle();
+  assertEquals(w.calls.length, 1); // the next step now exists
+  // Too recent, no readable time, or the next step already saved: answered as settled, nothing sent.
+  for (const v of [stuck(14), stuck(null)]) {
+    assertEquals((await v.decide()).body.already_settled, true); await v.settle();
+    assertEquals([v.calls.length, v.plan().status], [0, "executing"]);
+  }
+  const started = stuck(60); started.t.tasks.push({ id: "t2", plan_id: PLAN, workspace_id: WS, status: "running", payload: { step_index: 1 } });
+  assertEquals((await started.decide()).body.already_settled, true); await started.settle();
+  assertEquals(started.calls.length, 0);
+  // Rejecting an approval that was already approved still changes nothing.
+  const no = stuck(20);
+  assertEquals([(await no.decide("reject")).status, no.plan().status], [409, "executing"]);
 });
 
 // ── CANCELLATION AND REJECTION ───────────────────────────────────────────────

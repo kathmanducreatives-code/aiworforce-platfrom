@@ -92,3 +92,46 @@ export function apifyErrorMessage(body: string): string {
   } catch { /* not JSON */ }
   return safeProviderMessage(type || message ? [type, message].filter(Boolean).join(" — ") : body);
 }
+
+// ── WHAT A PERSON CAN DO ABOUT IT (pilot stage 1, 2026-12-26) ────────────────────────────────
+// Apify refused a check with "Too many outstanding invoices"; the screen said only "company
+// records: refused". A provider problem now travels as one plain message with its next step.
+export type ProviderProblemCode = "billing" | "key_rejected" | "rate_limited" | "actor_unavailable" | "budget" | "charge_uncertain" | "refused" | "failed";
+export interface ProviderProblem {
+  provider: string; step: string; code: ProviderProblemCode;
+  /** The provider's own words, made safe (`safeProviderMessage`). */
+  detail: string;
+  /** What to do next, in plain words. */
+  action: string;
+  /** Whether anything may have been charged by the failed call. */
+  charged: "no" | "unknown";
+}
+const PROBLEM_ACTION: Record<ProviderProblemCode, string> = {
+  billing: "Check billing in the Apify account whose key is connected to this workspace, then plan again.",
+  key_rejected: "Connect a working Apify key in Integrations, then plan again.",
+  rate_limited: "Wait a few minutes, then plan again.",
+  actor_unavailable: "The provider tool is not available to this Apify account. Check its access in Apify.",
+  budget: "Raise the limit for this check, or select fewer companies.",
+  charge_uncertain: "Check this run in Apify before trying again: it may have been charged.",
+  refused: "Nothing ran. Fix the cause, then plan again.",
+  failed: "Plan again later. Completed steps are not bought twice.",
+};
+/** One failed or refused provider step, classified from its already-safe reason. */
+export function providerProblem(i: { step: string; stopped: string; detail?: string | null; provider?: string }): ProviderProblem {
+  // Only the provider's words: the wrapping ("ApifyRefusal: … (403):", "; nothing was charged") is ours.
+  const raw = safeProviderMessage(i.detail || i.stopped);
+  const status = Number(/refused the start \((\d{3})\)/.exec(raw)?.[1] ?? 0);
+  const said = raw.replace(/^.*?refused the start \(\d{3}\):\s*/, "").replace(/^\w+(?:Refusal|Error|Failed):\s*/, "")
+    .replace(/;\s*(?:refused before it ran|counted at|an earlier start).*$/, "").trim();
+  const refused = /ApifyRefusal|refused the start/.test(raw) || i.stopped === "refused";
+  const code: ProviderProblemCode =
+    i.stopped === "budget" || /ledger refused .*(?:budget|cap|ceiling|limit)|exceeds the remaining|worst case .* exceeds/i.test(raw) ? "budget"
+    : i.stopped === "charge_uncertain" || /charge_uncertain/.test(raw) ? "charge_uncertain"
+    : status === 402 || /invoice|billing|payment|not-enough-usage|usage[- ]hard[- ]limit|platform-feature-disabled|insufficient/i.test(said) ? "billing"
+    : status === 401 || /token.*(?:invalid|not valid)|user-or-token-not-found|authentication/i.test(said) ? "key_rejected"
+    : status === 429 || /rate[- ]limit/i.test(said) ? "rate_limited"
+    : /not-rented|actor-is-not|not found/i.test(said) || status === 404 ? "actor_unavailable"
+    : refused ? "refused" : "failed";
+  return { provider: i.provider ?? "Apify", step: i.step, code, detail: said || "no reason was given", action: PROBLEM_ACTION[code],
+    charged: code === "budget" || refused && code !== "charge_uncertain" ? "no" : "unknown" };
+}

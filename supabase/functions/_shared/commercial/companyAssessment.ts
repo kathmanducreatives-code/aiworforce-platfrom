@@ -34,6 +34,8 @@ export interface SignalIn {
   verification: "verified" | "corroborated" | "self_reported" | "unverified" | string;
   in_scope: boolean; prospect_status?: string | null; evidence_ids: string[];
 }
+/** Sources disagree about the event, or it was withdrawn (LISA `verification.level` / `lifecycle_status`). */
+export const isDisproven = (level: string | null | undefined): boolean => level === "contradicted" || level === "retracted";
 export interface PersonIn { name: string | null; title: string | null; source: string; company_domain: string | null; evidence_ids: string[]; verified?: boolean }
 export interface CommercialIn {
   state: "none" | "current" | "stale" | "failed" | "not_assessed_budget";
@@ -132,6 +134,8 @@ export function assessCompany(i: CompanyAssessmentInput): CompanyAssessmentD2 {
       // For an exclusion, "fail" means the company MATCHES the excluded value.
       if (result === "fail" && ch!.basis === "proven") excluded = { criterion_id: c.id, label: c.label, evidence_ids: ev };
       else if (result === "fail") { providerOnlyFailure = true; pending.push({ criterion_id: c.id, label: c.label, reason: `possible exclusion reported by a provider: ${ch!.reason}` }); }
+      // An exclusion nobody has ruled out keeps the company pending, as ATLAS eligibility does.
+      else if (result === "unknown") pending.push({ criterion_id: c.id, label: c.label, reason: ch?.reason || "not ruled out yet" });
       continue;
     }
     if (c.strength === "mandatory") {
@@ -146,11 +150,16 @@ export function assessCompany(i: CompanyAssessmentInput): CompanyAssessmentD2 {
       status: result === "pass" ? "aligned" : result === "fail" ? "deviation" : "unknown" });
   }
 
+  // NOTHING CHECKED IS NOT "ELIGIBLE". With no gate rule and no established check there is nothing to pass.
+  if (!excluded && !failed.length && !passed.length && !pending.length && !alignment.some((a) => a.status !== "unknown")) {
+    pending.push({ criterion_id: "eligibility:unchecked", label: "required rules", reason: "no required rule has been checked for this company" });
+  }
   const status: CompanyAssessmentD2["eligibility"]["status"] = excluded || failed.length ? "ineligible" : pending.length ? "pending" : "eligible";
   const basis: CheckBasis = status === "ineligible" ? "proven" : providerOnlyFailure ? "provider_reported" : "proven";
 
+  // A contradicted or retracted event evidences nothing: it is never a trigger, not even an unverified one.
   const triggers = i.signals
-    .filter((s) => s.in_scope && s.prospect_status !== "not_a_prospect")
+    .filter((s) => !isDisproven(s.verification) && s.in_scope && s.prospect_status !== "not_a_prospect")
     .map((s) => ({ id: s.id, kind: s.kind, event_date: s.event_date, date_basis: s.date_basis, verification: s.verification, evidence_ids: refs(s.evidence_ids) }))
     .filter((s) => s.evidence_ids.length > 0);
   const verifiedTrigger = triggers.some((s) => s.verification === "verified" || s.verification === "corroborated");

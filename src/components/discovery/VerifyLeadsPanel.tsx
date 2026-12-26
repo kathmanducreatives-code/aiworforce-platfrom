@@ -10,8 +10,8 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { invokeFunction } from '@/lib/agentoryApi';
 import type { Invoke } from '@/lib/strategyDiscovery';
 import {
-  factWords, planVerification, runVerification, usd,
-  type VerifyPlanView, type VerifyRunView, type VerifySelection,
+  factWords, planVerification, readLimit, runVerification, usd,
+  type VerifyCaps, type VerifyPlanView, type VerifyRunView, type VerifySelection,
 } from '@/lib/leadVerification';
 
 const invoke = invokeFunction as unknown as Invoke;
@@ -29,18 +29,29 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
+  const [limits, setLimits] = useState({ apify: '', model: '' });
+  const [limitError, setLimitError] = useState<string | null>(null);
   const inFlight = useRef(false);
   const key = JSON.stringify(selection);
 
-  const makePlan = async () => {
+  const makePlan = async (caps?: VerifyCaps) => {
     if (!workspaceId) { setError('Choose a workspace first.'); setState('idle'); return; }
-    setState('planning'); setError(null); setRun(null); setApproved(false); setNote(null);
-    const r = await planVerification(call, workspaceId, selection);
-    if (r.ok) setPlan(r.value); else { setPlan(null); setError(r.error); }
+    setState('planning'); setError(null); setRun(null); setApproved(false); setNote(null); setLimitError(null);
+    const r = await planVerification(call, workspaceId, selection, caps);
+    if (r.ok) { setPlan(r.value); setLimits({ apify: String(r.value.caps.apifyUsd), model: String(r.value.caps.modelUsd) }); } else { setPlan(null); setError(r.error); }
     setState('idle');
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void makePlan(); }, [key, workspaceId]);
+
+  // A limit is part of the signed approval, so a new one needs a new plan before anything can run.
+  const limitsChanged = !!plan && (Number(limits.apify) !== plan.caps.apifyUsd || Number(limits.model) !== plan.caps.modelUsd || !limits.apify.trim() || !limits.model.trim());
+  const updateLimits = () => {
+    const a = readLimit(limits.apify, plan?.maxCaps?.apifyUsd ?? null), m = readLimit(limits.model, plan?.maxCaps?.modelUsd ?? null);
+    if (a.ok === false) { setLimitError(`Apify limit: ${a.error}`); return; }
+    if (m.ok === false) { setLimitError(`Model limit: ${m.error}`); return; }
+    void makePlan({ apifyUsd: a.value, modelUsd: m.value });
+  };
 
   const execute = async () => {
     if (!plan || !workspaceId || inFlight.current) return;
@@ -93,17 +104,29 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
               <p className="mt-0.5 tabular-nums">Apify {usd(plan.estimate.apifyUsd)} · model {usd(plan.estimate.modelUsd)} — limits {usd(plan.caps.apifyUsd)} / {usd(plan.caps.modelUsd)}</p>
             </div>
           </div>
+          {plan.status !== 'nothing_to_buy' && (
+            <form className="flex flex-wrap items-end gap-3 text-[13px]" onSubmit={(e) => { e.preventDefault(); updateLimits(); }} data-testid="verify-limits">
+              {([['apify', 'Apify limit ($)'], ['model', 'Model limit ($)']] as const).map(([k, label]) => (
+                <label key={k} className="flex flex-col gap-1 text-[var(--ag-fg-3)]">{label}
+                  <input type="text" inputMode="decimal" className="h-8 w-28 rounded-lg border border-[var(--ag-hairline)] bg-transparent px-2 tabular-nums text-[var(--ag-fg)]" value={limits[k]}
+                    disabled={state !== 'idle'} onChange={(e) => { setLimits((l) => ({ ...l, [k]: e.target.value })); setApproved(false); setLimitError(null); }} data-testid={`verify-limit-${k}`} />
+                </label>
+              ))}
+              <Button type="submit" size="sm" variant="outline" className="h-8 rounded-lg text-[13px]" disabled={!limitsChanged || state !== 'idle'} data-testid="verify-update-limits">Update plan</Button>
+              {limitError && <p className="basis-full text-tone-attn" role="alert">{limitError}</p>}
+            </form>
+          )}
           <p className="text-[var(--ag-fg-3)]"><span className="text-tone-neg/90">Will never:</span> {plan.never.join(', ')}. LeadOcean records: {plan.estimate.leadoceanRecords}. Firecrawl calls: {plan.estimate.firecrawlCalls}.</p>
           {plan.status === 'blocked' && <p className="text-tone-attn" role="alert">{plan.blockedReason}</p>}
           {plan.status === 'nothing_to_buy' && <p>All needed evidence is already on file and still valid: verifying costs $0.</p>}
           {plan.status !== 'blocked' && (
             <div className="ag-card__foot">
               <label className="flex min-w-0 flex-1 items-start gap-2 text-[13px]">
-                <input type="checkbox" className="mt-[3px]" checked={approved} onChange={(e) => setApproved(e.target.checked)} data-testid="verify-approve" />
-                <span>I approve up to {usd(plan.caps.apifyUsd)} Apify and {usd(plan.caps.modelUsd)} model spend for these {plan.companies.length} companies.</span>
+                <input type="checkbox" className="mt-[3px]" checked={approved} disabled={limitsChanged} onChange={(e) => setApproved(e.target.checked)} data-testid="verify-approve" />
+                <span>I approve up to {usd(plan.caps.apifyUsd)} Apify and {usd(plan.caps.modelUsd)} model spend for {plan.companies.length === 1 ? 'this company' : `these ${plan.companies.length} companies`}.</span>
               </label>
               <div className="ag-card__actions">
-                <Button size="sm" className="ag-btn ag-btn-primary h-8 rounded-lg px-4 text-[13px]" disabled={!approved || state !== 'idle'} onClick={execute} data-testid="verify-run">
+                <Button size="sm" className="ag-btn ag-btn-primary h-8 rounded-lg px-4 text-[13px]" disabled={!approved || limitsChanged || state !== 'idle'} onClick={execute} data-testid="verify-run">
                   {state === 'running' ? <><Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />Verifying…</> : 'Verify'}
                 </Button>
               </div>
@@ -115,7 +138,14 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
       {run && (
         <div className="mt-4 space-y-3" data-testid="verify-results">
           <p><span className={VERDICT_TONE.qualified}>{run.counts.qualified} qualified</span> · <span className={VERDICT_TONE.pending}>{run.counts.pending} pending review</span> · <span className={VERDICT_TONE.rejected}>{run.counts.rejected} rejected</span>
-            {run.status === 'partial' && <span className="text-tone-attn"> · partial: {run.stopped.join('; ')}</span>}</p>
+            {run.status === 'partial' && !run.problems.length && <span className="text-tone-attn"> · partial: {run.stopped.join('; ')}</span>}</p>
+          {run.problems.map((p) => (
+            <div key={`${p.step}:${p.detail}`} className="ag-inset px-3 py-2" role="alert" data-testid="verify-problem">
+              <p className="font-medium text-tone-attn">{p.provider} did not complete the {p.step} check</p>
+              <p>Reason: {p.detail}{/[.!?]$/.test(p.detail) ? '' : '.'}{p.charged === 'no' ? ' Nothing was charged for it.' : ''}</p>
+              {p.action && <p className="text-[var(--ag-fg-3)]">{p.action}</p>}
+            </div>
+          ))}
           <ul className="ag-inset max-h-80 divide-y divide-[var(--ag-hairline)] overflow-auto">
             {run.results.map((r) => (
               <li key={r.leadId} className="px-3 py-2">
@@ -128,7 +158,7 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
             ))}
           </ul>
           <p className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)] tabular-nums">Spend — estimated: Apify {usd(run.spend.estimated.apifyUsd)}, model {usd(run.spend.estimated.modelUsd)} · reserved: Apify {usd(run.spend.reserved.apifyUsd)} · actual (Apify receipts): {usd(run.spend.actual.apifyUsd)} · LeadOcean {run.spend.leadoceanRecords} · Firecrawl {run.spend.firecrawlCalls}{run.updated !== null ? ` · ${run.updated} leads updated` : ''}</p>
-          <Button size="sm" variant="outline" className="h-8 rounded-lg text-[13px]" onClick={makePlan}>Plan again</Button>
+          <Button size="sm" variant="outline" className="h-8 rounded-lg text-[13px]" onClick={() => void makePlan()}>Plan again</Button>
         </div>
       )}
     </div>

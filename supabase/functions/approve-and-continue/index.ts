@@ -5,7 +5,7 @@ import {
   decideApprovalAccess, parseApprovalRequest, settledAnswer, statusFor,
   type ApprovalRecord,
 } from "../_shared/approvalAuthorization.ts";
-import { isSuperseded, planResume, taskStep } from "../_shared/approvalResume.ts";
+import { isLostHandoff, isSuperseded, planResume, taskStep } from "../_shared/approvalResume.ts";
 import { describeFailure, invokeInBackground, type EdgeRuntimeLike } from "../_shared/backgroundInvoke.ts";
 import {
   authorizeModelSpend, MODEL_SPEND_REFUSED, resolveCeiling, resolveSpendEnforcement, type SpendDb, spendRefusalMessage,
@@ -25,6 +25,7 @@ export interface ApproveDeps {
   fetch: typeof fetch;
   /** Injected in tests to await the background hand-off. */
   runtime?: EdgeRuntimeLike;
+  now?: () => number;
 }
 
 const defaultDeps: ApproveDeps = {
@@ -93,12 +94,12 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
     // failed read refuses: the approval stays pending and can be tried again.
     const planId = approval!.plan_id ?? approval!.task_plan_id;
     const taskId = approval!.task_id;
-    type PlanRow = { status: string | null; steps: unknown };
+    type PlanRow = { status: string | null; steps: unknown; updated_at: string | null };
     let plan: PlanRow | null = null;
     let tasks: Array<{ id: string }> = [];
     if (planId) {
       const [p, t] = await Promise.all([
-        admin.from("task_plans").select("status,steps").eq("id", planId).eq("workspace_id", workspaceId).maybeSingle(),
+        admin.from("task_plans").select("status,steps,updated_at").eq("id", planId).eq("workspace_id", workspaceId).maybeSingle(),
         admin.from("tasks").select("id,payload").eq("plan_id", planId).eq("workspace_id", workspaceId),
       ]);
       if (p.error || t.error) return json({ error: "temporarily_unavailable" }, 503);
@@ -109,11 +110,16 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
     const paused = typeof payloadStep === "number" ? payloadStep : taskStep(tasks.find((t) => t.id === taskId));
     const superseded = isSuperseded(paused, tasks);
     const waiting = plan?.status === "awaiting_approval" && !superseded;
+    const lost = action === "approve" && planId !== null && isLostHandoff({
+      approval: approval!.status, plan: plan?.status ?? null, superseded, paused, updatedAt: plan?.updated_at ?? null,
+      now: (deps.now ?? Date.now)(),
+    });
 
     const status = approval!.status;
     // Approved, but the plan was never claimed (a crash between the two writes):
-    // approving again finishes the job. Every other settled row is answered as is.
-    const unfinished = action === "approve" && status === "approved" && planId !== null && waiting;
+    // approving again finishes the job. So does a claimed plan whose next step was
+    // never started (`lost`). Every other settled row is answered as is.
+    const unfinished = action === "approve" && status === "approved" && planId !== null && (waiting || lost);
     if (status !== "pending" && !unfinished) {
       const a = settledAnswer(status, action);
       return json(a.body, a.status);
@@ -151,8 +157,8 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
       });
 
     if (action === "reject") {
-      const lost = await settle();
-      if (lost) return lost;
+      const settled = await settle();
+      if (settled) return settled;
       if (waiting) {
         await movePlan("awaiting_approval", { status: "failed" });
         await moveTask("awaiting_approval", "failed");
@@ -164,7 +170,7 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
     if (planId && superseded) {
       return json({ error: "approval_superseded", message: "This work already continued past this step." }, 409);
     }
-    if (planId && !waiting) {
+    if (planId && !waiting && !lost) {
       return json({
         error: "plan_not_waiting", plan_status: plan?.status ?? null,
         message: "This work is no longer waiting for approval, so nothing was started.",
@@ -188,8 +194,8 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
       }
     }
 
-    const lost = await settle();
-    if (lost) return lost;
+    const settled = await settle();
+    if (settled) return settled;
 
     if (resume.kind === "finish") {
       if (planId) {
@@ -201,11 +207,20 @@ export async function handleApproveAndContinue(req: Request, deps: ApproveDeps =
     }
 
     // 8. CLAIM THE PLAN: whoever moves it to `executing` is the only one to dispatch.
-    if (!(await movePlan("awaiting_approval", { status: "executing" }))) {
+    // A lost hand-off is re-claimed on the exact time that was read, so of two
+    // people pressing at once only one matches.
+    const claimed = lost
+      ? await (async () => {
+        const { data } = await admin.from("task_plans").update({ updated_at: new Date((deps.now ?? Date.now)()).toISOString() })
+          .eq("id", planId).eq("workspace_id", workspaceId).eq("status", "executing").eq("updated_at", plan!.updated_at!).select("id");
+        return Array.isArray(data) && data.length > 0;
+      })()
+      : await movePlan("awaiting_approval", { status: "executing" });
+    if (!claimed) {
       return json({ ok: true, success: true, status: "approved", already_settled: true });
     }
     await moveTask("awaiting_approval", "complete");
-    await note("approved", "Approved — continuing", "User approved. Continuing to next step.");
+    await note("approved", lost ? "Continuing after an interruption" : "Approved — continuing", lost ? "The next step had not started. Starting it now." : "User approved. Continuing to next step.");
 
     // In the background, like every other hand-off: run-agent answers only when
     // the whole step has run. Its refusals are observed, never dropped.

@@ -124,6 +124,24 @@ export const taskStep = (task: unknown): number | null => {
 };
 
 /**
+ * How long a claimed plan with no next task is left alone. Longer than any
+ * function can live (the hand-off waits inside one), so nothing is still about
+ * to start it.
+ */
+export const LOST_HANDOFF_MS = 15 * 60_000;
+
+/**
+ * Was the hand-off lost? The approval was recorded and the plan claimed, but the
+ * server stopped before run-agent saved the next task, which is the first thing
+ * it writes. An unreadable time is never "lost": nothing is re-sent on a guess.
+ */
+export function isLostHandoff(i: { approval: string | null; plan: string | null; superseded: boolean; paused: number | null; updatedAt: string | null; now: number }): boolean {
+  const at = i.updatedAt ? Date.parse(i.updatedAt) : NaN;
+  return i.approval === "approved" && i.plan === "executing" && !i.superseded && i.paused !== null
+    && Number.isFinite(at) && i.now - at >= LOST_HANDOFF_MS;
+}
+
+/**
  * Has the plan already run past the step this approval paused? A second
  * approval row for one step must neither start the next step again nor fail it.
  */
