@@ -69,7 +69,7 @@
 .rd-sig { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 14px; padding: 16px 18px; border-radius: 14px; transition: background-color 160ms ease; }
 .rd-sig:hover { background: var(--rd-row-hover); }
 .rd-sig[data-selected='true'] { background: var(--rt-select); }
-.rd-mono-mark { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font: 600 14px/1 var(--font-sans, Geist, system-ui); color: var(--ag-fg-2); background: linear-gradient(160deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); grid-row: span 4; align-self: start; }
+.rd-mono-mark { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font: 600 14px/1 var(--font-sans, Geist, system-ui); color: var(--ag-fg-2); background: rgb(255 255 255 / 0.045); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); grid-row: span 4; align-self: start; }
 .rd-sig__top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; font-size: 13px; }
 .rd-sig__company { font-weight: 600; color: var(--ag-fg); font-size: 14px; }
 .rd-sig__cat { color: var(--ag-fg-3); }

@@ -1,81 +1,86 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
+import { signalHeadline } from '@/lib/signalDossier';
+import { signalView } from '@/lib/signalCardView';
+import { shortDate } from '@/lib/dashboard/priorities';
+import { safeSourceUrl } from '@/lib/orion/executiveBrief';
 import { signalDays, type SignalDay } from '@/lib/dashboard/premiumDashboardModel';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 import { PLAN_READ_CAP, SIGNAL_READ_CAP } from './usePremiumDashboardData';
 
 const CHART_DAYS = 14;
 
-/**
- * PERFORMANCE: counts of stored records, from the reads the Lead Library, Signals and Workflows make. Each
- * figure says what it counts. The lead stages are current states that can overlap, so they are never drawn or
- * described as a funnel. A source that could not be read says so; it is never a zero.
- */
-export default function PerformanceTab({ data, waiting, open, onAskOrion }: { data: PremiumDashboardData; waiting: number | null; open: boolean; onAskOrion: () => void }) {
-  const { funnel: f, signals: s } = data;
-  const leads = data.leads.isLoading;
-  const plus = s?.capped ? '+' : '';
-  const figures: { label: string; value: string | null; about: string; loading: boolean }[] = [
-    { label: 'Discovered accounts', value: f && String(f.discovered), about: 'in the Lead Library now', loading: leads },
-    { label: 'Qualified accounts', value: f && String(f.qualified), about: 'passed qualification', loading: leads },
-    { label: 'Verified buyers', value: f && String(f.buyerReady), about: 'among qualified accounts', loading: leads },
-    { label: 'Market signals', value: s && `${s.total}${plus}`, about: s ? `recorded to date, ${s.verified}${plus} verified` : 'recorded to date', loading: data.signalFeed.loading },
-  ];
-  return (
-    <>
-      <dl className="bi-figures">
-        {figures.map((x) => (
-          <div key={x.label}><dt>{x.label}</dt><dd>{x.loading ? <i className="bi-skelbar" aria-label="Loading" /> : x.value ?? <span className="bi-unread">Could not be read</span>}</dd><dd className="bi-quiet">{x.about}</dd></div>
-        ))}
-      </dl>
-      {open && (
-        <div className="bi-detail">
-          <div className="bi-cols">
-            <LeadStates data={data} />
-            <SignalChart data={data} />
-          </div>
-          <WorkflowOutcomes data={data} waiting={waiting} />
-          <footer className="bi-foot"><span>Opens Workforce Chat with a prepared question. Nothing is sent until you press Send.</span><button type="button" className="bi-link" onClick={onAskOrion} disabled={!data.workspaceId}>Ask Orion about these numbers<ArrowRight aria-hidden /></button></footer>
-        </div>
-      )}
-    </>
-  );
-}
+/** What is behind each figure: the stored records themselves, from the reads the Lead Library, Signals and Workflows make. */
 
-function Head({ title, link, onOpen }: { title: string; link?: string; onOpen?: () => void }) {
-  return <h3>{title}{link && <button type="button" className="bi-link" onClick={onOpen}>{link}<ArrowRight aria-hidden /></button>}</h3>;
-}
-
-function LeadStates({ data }: { data: PremiumDashboardData }) {
-  const navigate = useNavigate();
-  const { funnel, leads } = data;
-  const total = funnel?.discovered ?? 0;
-  const rows = funnel ? ([['Qualified', funnel.qualified], ['Buyer verified', funnel.buyerReady], ['Draft ready', funnel.draftReady], ['Contacted', funnel.contacted]] as const) : [];
+/** Signals by day, then the newest ones with their sources. */
+export function SignalsDetail({ data }: { data: PremiumDashboardData }) {
+  const latest = [...data.signalItems].sort((a, b) => ((a.created_at ?? '') < (b.created_at ?? '') ? 1 : -1)).slice(0, 5);
   return (
-    <section className="bi-block" data-block="leads">
-      <Head title="Lead qualification" link="Lead Library" onOpen={() => navigate('/leads')} />
-      {leads.isLoading ? <div className="bi-skel" aria-label="Loading lead qualification"><i style={{ width: '80%' }} /><i style={{ width: '60%' }} /></div>
-        : leads.isError || !funnel ? <p className="bi-quiet">The Lead Library could not be read, so no counts are shown.</p>
-          : total === 0 ? <p className="bi-quiet">No accounts in the Lead Library yet.</p>
-            : (
-              <>
-                <ul className="bi-bars">
-                  {rows.map(([label, n]) => <li key={label}><span>{label}</span><i aria-hidden><i style={{ width: `${(n / total) * 100}%` }} /></i><b>{n}<small> of {total}</small></b></li>)}
+    <div className="bi-cols">
+      <SignalChart data={data} />
+      <section className="bi-block">
+        <Head title="Latest recorded" />
+        {data.signalFeed.loading ? <div className="bi-skel" aria-label="Loading signals"><i style={{ width: '80%' }} /><i style={{ width: '64%' }} /></div>
+          : !data.signals ? <p className="bi-quiet">Signals could not be read, so none are listed.</p>
+            : !latest.length ? <p className="bi-quiet">Nothing recorded yet. A scan runs only when you approve or start one.</p>
+              : (
+                <ul className="bi-records">
+                  {latest.map((s) => {
+                    const v = signalView(s), h = signalHeadline(s, v);
+                    return (
+                      <li key={s.id}>
+                        <b>{v.company && !h.text.includes(v.company) ? `${v.company}: ${h.text}` : h.text}</b>
+                        <p><span data-tone={s.show_by_default ? 'positive' : undefined}>{s.show_by_default ? 'Verified' : 'Not verified'}</span>{shortDate(s.created_at) && <span>Recorded {shortDate(s.created_at)}</span>}{safeSourceUrl(s.source_url) && <a href={safeSourceUrl(s.source_url)!} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Source for ${h.text}, opens in a new tab`}>Source<ExternalLink aria-hidden /></a>}</p>
+                      </li>
+                    );
+                  })}
                 </ul>
-                <p className="bi-quiet">Where accounts stand now. One account can count in more than one line, so this is not a funnel.</p>
-              </>
-            )}
-    </section>
+              )}
+      </section>
+    </div>
   );
 }
 
-/* ── Market signals ─────────────────────────────────────────────────────── */
+/** Company fit on one side, contact on the other: a qualified company is not a reachable one. */
+export function AccountsDetail({ data }: { data: PremiumDashboardData }) {
+  const navigate = useNavigate();
+  const { funnel: f, leads } = data;
+  if (leads.isLoading) return <div className="bi-skel" role="status" aria-label="Loading accounts"><i style={{ width: '60%' }} /><i style={{ width: '48%' }} /></div>;
+  if (leads.isError || !f) return <p className="bi-quiet">The Lead Library could not be read, so no counts are shown.</p>;
+  if (!f.discovered) return <p className="bi-quiet">No accounts in the Lead Library yet.</p>;
+  const fit = (data.accounts ?? []).filter((a) => a.qualified);
+  const bar = (label: string, n: number, of: number) => <li key={label}><span>{label}</span><i aria-hidden><i style={{ width: `${of ? (n / of) * 100 : 0}%` }} /></i><b>{n}<small> of {of}</small></b></li>;
+  return (
+    <div className="bi-cols">
+      <div>
+        <section className="bi-block"><Head title="Company fit" /><ul className="bi-bars">{bar('Qualified', f.qualified, f.discovered)}</ul></section>
+        <section className="bi-block"><Head title="Contact and outreach" /><ul className="bi-bars">{bar('Buyer verified', f.buyerReady, f.qualified)}{bar('Draft ready', f.draftReady, f.qualified)}{bar('Contacted', f.contacted, f.qualified)}</ul>
+          <p className="bi-quiet">Among qualified accounts, as they stand now. These are separate facts, not steps of a funnel.</p></section>
+      </div>
+      <section className="bi-block">
+        <Head title="Qualified accounts" />
+        {!fit.length ? <p className="bi-quiet">None of the {f.discovered} accounts has passed qualification yet.</p> : (
+          <ul className="bi-records">
+            {fit.slice(0, 5).map((a) => (
+              <li key={a.id}><button type="button" onClick={() => navigate(`/leads?lead=${encodeURIComponent(a.id)}`)}><b>{a.name}</b><ArrowRight aria-hidden /></button><p>{a.detail && <span>{a.detail}</span>}<span data-tone={a.buyerVerified ? 'positive' : undefined}>{a.buyerVerified ? 'Buyer verified' : 'No verified buyer'}</span></p></li>
+            ))}
+            {fit.length > 5 && <li className="bi-quiet">and {fit.length - 5} more in the Lead Library</li>}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
 
+function Head({ title }: { title: string }) {
+  return <h3>{title}</h3>;
+}
+
+/* ── Signals by day ── */
 const dayLabel = (start: number, opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) => new Date(start).toLocaleDateString([], opts);
 
 function SignalChart({ data }: { data: PremiumDashboardData }) {
-  const navigate = useNavigate();
   const { signals } = data;
   const days = useMemo(
     () => (signals ? signalDays(data.signalItems.map((s) => ({ created_at: s.created_at, verified: s.show_by_default })), data.now, CHART_DAYS, signals.capped) : []),
@@ -107,7 +112,7 @@ function SignalChart({ data }: { data: PremiumDashboardData }) {
 
   return (
     <div className="bi-block" data-block="signals">
-      <Head title={`Market signals, last ${CHART_DAYS} days`} link="Signals" onOpen={() => navigate('/signals')} />
+      <Head title={`Market signals, last ${CHART_DAYS} days`} />
       {data.signalFeed.loading ? (
         <span className="pd-skel block" style={{ width: '100%', height: 84 }} aria-label="Loading signals" />
       ) : !signals ? (
@@ -180,8 +185,7 @@ function ChartDay({ day, max, active, onEnter, align }: { day: SignalDay; max: n
 
 /* ── Workflow outcomes ──────────────────────────────────────────────────── */
 
-function WorkflowOutcomes({ data, waiting }: { data: PremiumDashboardData; waiting: number | null }) {
-  const navigate = useNavigate();
+export function WorkflowOutcomes({ data }: { data: PremiumDashboardData }) {
   const w = data.workflows;
   // Each workflow is in exactly one of these. Approvals are requests, not workflows, so they are named apart.
   const items: [string, number, string?][] = [
@@ -190,12 +194,11 @@ function WorkflowOutcomes({ data, waiting }: { data: PremiumDashboardData; waiti
   const shown = items.filter(([, n]) => n > 0);
   return (
     <section className="bi-block bi-outcomes" data-block="workflows">
-      <Head title={w.sample > 1 ? `Workflow outcomes, latest ${Math.min(w.sample, PLAN_READ_CAP)}` : 'Workflow outcomes'} link="Workflows" onOpen={() => navigate('/workflows')} />
+      <Head title={w.sample > 1 ? `Workflow outcomes, latest ${Math.min(w.sample, PLAN_READ_CAP)}` : 'Workflow outcomes'} />
       {data.plansLoading ? <div className="bi-skel" aria-label="Loading workflows"><i style={{ width: '50%' }} /></div>
         : data.plansError ? <p className="bi-quiet">Workflows could not be read, so no outcomes are shown.</p>
           : !shown.length ? <p className="bi-quiet">No workflows yet.</p>
             : <ul>{shown.map(([label, n, tone]) => <li key={label} data-tone={tone}><b>{n}</b> {label}</li>)}</ul>}
-      {!!waiting && <button type="button" className="bi-link" onClick={() => navigate('/awaiting-you')}>{waiting} {waiting === 1 ? 'approval request' : 'approval requests'} waiting<ArrowRight aria-hidden /></button>}
     </section>
   );
 }

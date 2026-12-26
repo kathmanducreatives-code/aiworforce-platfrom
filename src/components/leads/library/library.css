@@ -30,7 +30,7 @@
 /* the table */
 .lib-tablebox { container: lib / inline-size; margin-top: 12px; border-top: 1px solid var(--ag-hairline); }
 .lib-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 13px; }
-.lib-table th { position: sticky; top: 0; z-index: 5; height: 36px; padding: 0 12px; text-align: left; font-size: 12.5px; font-weight: 500; color: var(--ag-fg-3); white-space: nowrap; background: rgb(9 15 13 / 0.94); box-shadow: inset 0 -1px 0 var(--ag-hairline); }
+.lib-table th { position: sticky; top: 0; z-index: 5; height: 36px; padding: 0 12px; text-align: left; font-size: 12.5px; font-weight: 500; color: var(--ag-fg-3); white-space: nowrap; background: rgb(17 18 20 / 0.97); box-shadow: inset 0 -1px 0 var(--ag-hairline); }
 .lib-table td { height: 54px; padding: 7px 12px; vertical-align: middle; box-shadow: inset 0 -1px 0 var(--ag-hairline); color: var(--ag-fg-2); }
 .lib-table :is(th, td):first-child { padding-left: 4px; } .lib-table :is(th, td):last-child { padding-right: 4px; }
 .lib-table tbody tr { cursor: pointer; } .lib-table tbody tr:hover td { background: var(--rt-row-hover); }

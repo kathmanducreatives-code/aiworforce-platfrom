@@ -80,10 +80,10 @@ Deno.test('an incomplete Company Brain is a blocker; memory suggestions are only
 });
 
 Deno.test('the page decides only through the existing protected paths, and only on a click', () => {
-  const ui = ['PrioritiesTab', 'PriorityInspector'].map((f) => read(`src/components/dashboard/v2/${f}.tsx`)).join('\n');
+  const ui = ['PrioritiesList', 'PriorityInspector'].map((f) => read(`src/components/dashboard/v2/${f}.tsx`)).join('\n');
   assert(read('src/hooks/useApprovalDecision.ts').includes("import { decideApproval } from '@/lib/orchestration'"));
   assertFalse(/supabase|functions\.invoke|\.rpc\(|invokeFunction/.test(ui), 'no other way to approve, write or spend');
-  const orion = read('src/components/dashboard/v2/ExecutiveTab.tsx');
+  const orion = read('src/components/dashboard/v2/OrionBriefing.tsx');
   assertEquals(orion.match(/requestExecutiveBrief\(/g)?.length, 1);
   assertFalse(/useEffect\([^;]*generate/.test(orion), 'opening the Overview never asks for a brief');
 });

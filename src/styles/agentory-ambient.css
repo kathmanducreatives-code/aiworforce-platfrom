@@ -5,8 +5,8 @@
  * Every surface in the app is lit by this and nothing else: cards, panes and bars only let it through
  * (refined-titanium.css). It is the same room on every page.
  *
- * The light moves, and only the light: two layers wander on 44s and 60s loops, by transform alone, so each frame is
- * a composite and never a repaint. Loops start and end at rest in the same place, so there is no reset to see.
+ * The light moves, and only the light: two layers wander on 44s and 60s loops and, out of step, ease by about a
+ * tenth in strength. Transform and opacity alone, so each frame is a composite and never a repaint. Loops start and end at rest in the same place, so there is no reset to see.
  * It is still under reduced motion and while the tab is hidden. The stars are static images and do not move.
  */
 :root {
@@ -22,7 +22,7 @@
 .ag-ambient { position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none; contain: strict; background: var(--ag-room); }
 
 /* each layer reaches past the view, so its movement never brings an edge into sight */
-.ag-ambient__light { position: absolute; inset: -12%; will-change: transform; }
+.ag-ambient__light { position: absolute; inset: -12%; will-change: transform, opacity; }
 .ag-ambient__light--a { background: var(--ag-light-a); }
 .ag-ambient__light--b { background: var(--ag-light-b); }
 
@@ -47,12 +47,12 @@
   .ag-ambient[data-paused] .ag-ambient__light { animation-play-state: paused; }
 }
 @keyframes ag-room-a {
-  0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1); }
-  50% { transform: translate3d(5%, 3.5%, 0) scale(1.07); }
+  0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1); opacity: 1; }
+  50% { transform: translate3d(5%, 3.5%, 0) scale(1.07); opacity: 0.9; }
 }
 @keyframes ag-room-b {
-  0%, 100% { transform: translate3d(4%, 2.5%, 0) scale(1.06); }
-  50% { transform: translate3d(-5%, -3%, 0) scale(1); }
+  0%, 100% { transform: translate3d(4%, 2.5%, 0) scale(1.06); opacity: 0.88; }
+  50% { transform: translate3d(-5%, -3%, 0) scale(1); opacity: 1; }
 }
 
 /* One background: where the app shell mounts this light, the legacy layer is not drawn. */

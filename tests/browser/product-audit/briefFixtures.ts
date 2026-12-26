@@ -1,5 +1,5 @@
 // FICTIONAL briefs for the design preview. `?brief=` picks the state:
-//   none (default) | ready | plain (AI wording skipped) | stale | thin (nothing recorded) | partial (a source unread)
+//   none (default) | ready | long (stale, long wording, raw markdown, as stored on TEST) | plain (AI wording skipped) | stale | thin (nothing recorded) | partial (a source unread)
 // and, when a brief is asked for: `?ask=` ok (default) | slow | fail | denied | limit.
 // The brief comes from the REAL builder over fictional rows, and is stored as `daily-brief` stores it
 // (its `brain` replaced by the version stamp), so the page is tested against the true shape.
@@ -13,12 +13,17 @@ const WS = '00000000-0000-4000-8000-000000000001';
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const item = (kind: ExecItem['kind'], table: string, id: string, title: string, h: number, route: string, score: number, reasons: string[], o: Partial<ExecItem> = {}): ExecItem =>
   ({ kind, table, id, title, occurred_at: ago(h), route, detail: null, account_id: null, account_name: null, score, reasons, source_confidence: null, category: null, ...o });
+const LONG_SIGNALS = [
+  item('signal', 'signal_events', 'lg-1', 'Inside Information: Halden Works to open a factory in Virginia, USA', 330, '/signals', 84, ['in your target industry'], { account_name: 'Halden Works', source_confidence: 'medium', source_url: 'https://halden-works.example/investors', detail: '# Inside Information: Halden Works to open a factory in Virginia, USA\n\n**Halden Works Oy** will open its first U.S. factory in 2027. The site is expected to employ [120 people](https://halden-works.example/jobs) within two years. Further details follow.' }),
+  item('signal', 'signal_events', 'lg-2', 'Marlow Pharma to invest 2.2 billion dollars in its largest U.S. manufacturing expansion', 336, '/signals', 80, ['in your target geography'], { account_name: 'Marlow Pharma', source_confidence: 'low', source_url: 'https://news.example/marlow', detail: 'Marlow Pharma to invest 2.2 billion dollars in its largest U.S. manufacturing expansion' }),
+  item('signal', 'signal_events', 'lg-3', 'Breaks ground on a packaging line', 340, '/signals', 50, ['recent expansion'], { account_name: 'Orchard Foods', source_confidence: 'low' }),
+];
 function context(hoursOld: number, ws: string): ExecutiveContext {
   const thin = BRIEF === 'thin';
   return {
     workspace_id: ws, generated_at: ago(hoursOld), window_days: 7,
     brain: { usable: true, company: 'Northwind (preview)', description: null, icp: 'US manufacturers with 10–500 employees', industries: ['Manufacturing'], competitors: [], goal: null, missing: [] },
-    signals: thin ? [] : [
+    signals: thin ? [] : BRIEF === 'long' ? LONG_SIGNALS : [
       item('signal', 'signal_events', 'sig-1', 'Opens a 180,000-square-foot plant in Fort Wayne', 30, '/signals', 86, ['in your target industry', 'confirmed by two independent sources'], { account_name: 'Ardent Valve & Fittings', source_confidence: 'high', source_url: 'https://ardent-valve.example/news' }),
       item('signal', 'signal_events', 'sig-2', 'Closes a $38M Series B', 52, '/signals', 71, ['recent funding'], { account_name: 'Lumen Ridge Energy', source_confidence: 'medium' }),
       item('signal', 'signal_events', 'sig-3', 'Names a chief revenue officer', 80, '/signals', 64, ['leadership change'], { account_name: 'Pell & Rowe Distribution', source_confidence: 'high' }) ],
@@ -36,11 +41,11 @@ export function makeBrief(ws = WS, hoursOld = 0.02) {
   const worded = BRIEF !== 'plain' && b.priorities.length > 0;
   return {
     ...b, synthesis: { mode: worded ? 'model' : 'deterministic', model: worded ? 'preview' : null, rejected_reason: null },
-    ...(worded ? { summary: 'Work is paused on a company search that needs your decision. Kestrel Fabrication is the strongest opportunity this week, and Ardent Valve & Fittings has just opened a plant in your target market.' } : {}),
+    ...(worded ? { summary: BRIEF === 'long' ? 'Recent market signals highlight significant manufacturing expansions by Halden Works and Marlow Pharma in the United States, which may create openings for your planning software. Both events are reported by a single source and have not been checked further.' : 'Work is paused on a company search that needs your decision. Kestrel Fabrication is the strongest opportunity this week, and Ardent Valve & Fittings has just opened a plant in your target market.' } : {}),
     brain: { agent: 'orion', brain_context_id: 'preview', brain_fingerprint: 'preview', brain_status: 'ready' },
   };
 }
-export const briefRows = (ws: string) => BRIEF === 'none' ? [] : [{ id: 'brief-1', workspace_id: ws, type: 'executive_brief', created_at: ago(BRIEF === 'stale' ? 60 : 1.2), raw: makeBrief(ws, BRIEF === 'stale' ? 60 : 1.2) }];
+export const briefRows = (ws: string) => BRIEF === 'none' ? [] : [{ id: 'brief-1', workspace_id: ws, type: 'executive_brief', created_at: ago(BRIEF === 'stale' ? 60 : BRIEF === 'long' ? 336 : 1.2), raw: makeBrief(ws, BRIEF === 'stale' ? 60 : BRIEF === 'long' ? 336 : 1.2) }];
 export function askBrief(ws: string): Promise<{ data: unknown; error: unknown }> {
   const http = (status: number, error: string) => ({ data: null, error: Object.assign(new Error('Edge Function returned a non-2xx status code'), { context: new Response(JSON.stringify({ error }), { status }) }) });
   if (ASK === 'slow') return new Promise(() => {});

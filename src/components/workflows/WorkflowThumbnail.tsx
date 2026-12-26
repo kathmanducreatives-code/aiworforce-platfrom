@@ -22,7 +22,8 @@ function WorkflowThumbnailImpl({ workflow, height = 112, className }: Props) {
       className={`relative w-full overflow-hidden rounded-t-card border-b border-white/[0.06] ${className || ''}`}
       style={{
         height,
-        background: `radial-gradient(120% 80% at 50% 0%, ${accent.glow} 0%, rgba(0,0,0,0) 60%), linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0))`,
+        // No light of its own: the card is lit by the room (AmbientBackdrop).
+        background: 'rgb(255 255 255 / 0.015)',
       }}
     >
       {/* Faint grid underlay */}
@@ -37,8 +38,6 @@ function WorkflowThumbnailImpl({ workflow, height = 112, className }: Props) {
       <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-200 opacity-90 group-hover:opacity-100">
         <Glyph variant={variant} color={accent.hex} />
       </div>
-      {/* top sheen */}
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
     </div>
   );
 }

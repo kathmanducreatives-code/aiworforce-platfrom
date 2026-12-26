@@ -13,7 +13,7 @@
   /* surface */
   /* Obsidian Platinum v2: neutral graphite (#0D0F12), a touch translucent so the room's light reaches its edge; no blur */
   /* graphite that lets a trace of the room's light through; a titanium edge, brighter at the top */
-  --sb-bg: linear-gradient(180deg, rgb(255 255 255 / 0.018), transparent 30%), rgb(16 18 20 / 0.97);
+  --sb-bg: rgb(16 17 19 / 0.97);
   --sb-edge: rgba(255, 255, 255, 0.06);
   --sb-divider: rgba(255, 255, 255, 0.05);
 

@@ -21,6 +21,9 @@ export const SIGNAL_READ_CAP = 100;
 /** How many recent plans the workflow counts are computed from. */
 export const PLAN_READ_CAP = 50;
 
+/** Fit (`qualified`) and contact (`buyerVerified`) are separate facts and are shown separately. */
+export type DashboardAccount = AccountLike & { qualified: boolean; buyerVerified: boolean };
+
 /**
  * Everything the premium dashboard shows, from the SAME workspace-scoped reads
  * the rest of the app makes (React Query keys are shared with the Lead Library
@@ -65,11 +68,12 @@ export function usePremiumDashboardData() {
   }, [leads.data]);
 
   // The accounts behind the funnel's counts, by the same rules, so a recommendation can show its records.
-  const accounts: AccountLike[] | null = useMemo(() => leads.data?.map((row) => {
+  const accounts: DashboardAccount[] | null = useMemo(() => leads.data?.map((row) => {
     const s = deriveLeadDecisionState(row);
     return {
       id: row.id, name: row.name, detail: [row.industry, row.location].filter(Boolean).join(' · ') || null, at: row.updatedAt ?? null,
       needsBuyer: matchesCounter(s, 'qualified') && !matchesCounter(s, 'buyer_ready'), draftReady: matchesCounter(s, 'draft_ready'),
+      qualified: matchesCounter(s, 'qualified'), buyerVerified: matchesCounter(s, 'buyer_ready'),
     };
   }) ?? null, [leads.data]);
 

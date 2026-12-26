@@ -15,7 +15,7 @@ Deno.test("MainLayout mounts the backdrop once; no page mounts its own", () => {
   assert(!/background/.test(canvas), "the canvas paints no background");
 });
 
-Deno.test("the light moves slowly, transform-only, and holds still for reduced motion and hidden tabs", () => {
+Deno.test("the light moves slowly, by position and slight strength only, and holds still for reduced motion and hidden tabs", () => {
   const tsx = read("src/components/layout/AmbientBackdrop.tsx");
   assert(!/requestAnimationFrame|setInterval|framer-motion|motion\.div/.test(tsx), "no JS animation");
   assert(tsx.includes("visibilitychange") && tsx.includes("data-paused"));
@@ -24,7 +24,9 @@ Deno.test("the light moves slowly, transform-only, and holds still for reduced m
   assertEquals(durations.length, 2, "only the two light layers move");
   for (const d of durations) assert(d >= 40 && d <= 60, `loop ${d}s is 40–60s`);
   for (const kf of css.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)) {
-    for (const m of kf[1].matchAll(/([a-z-]+):/g)) assertEquals(m[1], "transform");
+    // Both are compositor-only. The dimming is small enough that any moment looks like the still page.
+    for (const m of kf[1].matchAll(/([a-z-]+):/g)) assert(["transform", "opacity"].includes(m[1]), m[1]);
+    for (const m of kf[1].matchAll(/opacity:\s*([\d.]+)/g)) assert(Number(m[1]) >= 0.85, `opacity ${m[1]} would read as a pulse`);
     assert(/0%, 100% \{/.test(kf[1]), "a loop ends where it began");
   }
   assert(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", css.indexOf("animation:")) !== -1);
