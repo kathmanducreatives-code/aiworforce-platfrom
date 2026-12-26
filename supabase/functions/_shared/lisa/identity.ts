@@ -40,6 +40,11 @@ const AGENCY = /^(?:NASA|EPA|FDA|USDA|OSHA|DOE|DOD|DOT|DOL|GSA|SBA|NIST|NAM|FEMA
 /** An article about many companies has no one subject: "5 Manufacturers Break Ground", "New Product Roundup". */
 export const ROUNDUP = /^\W*(?:\d+|two|three|four|five|six|seven|eight|nine|ten|the \d+|top)\s+(?:\p{L}+\s+){0,3}(?:manufacturers|companies|firms|plants?|factories|openings|investments|projects|distributors|contractors|businesses|ways|things)\b|\bround-?up\b|\byear in review\b|\b(?:manufacturers|companies|firms) (?:launch|break|ramp|plan|expand|announce|invest|are)\b|\brecent (?:investments|expansions|news)\b|^\W*new (?:u\.?s\.? )?(?:manufacturing |industrial )?(?:plants|factories|facilities|operations) (?:announced|unveiled|opening|coming)\b/iu;
 
+/** Grammar and leftovers no company is called: "We're", "Million Alabama Factory", two sentences run together. */
+const NOT_A_NAME = /^(?:(?:we|i|you|they|it|he|she|who|what|that|there|here|let)['’](?:re|ve|ll|s|d|m)|we|our|they|you)\b|^(?:million|billion|trillion)\b|\p{L}{6,}\.\s+\p{L}/iu;
+/** A trade body whose officers and reports make news. It is not a company to sell to. */
+const TRADE_BODY = /\b(?:(?<!savings )association|federation|chamber of commerce|trade council|society of|institute of)\b/i;
+
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
 const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -77,6 +82,12 @@ export function assessCandidateName(name: string | null, ctx: { text: string; so
   const n = String(name ?? "").trim();
   if (!n) return { status: "unresolved", role_hint: "generic", reason: "no name before an event verb" };
   const w = words(n);
+  if (NOT_A_NAME.test(n)) return { status: "unresolved", role_hint: "generic", reason: `"${n}" is part of a sentence, not a name` };
+  if (TRADE_BODY.test(n)) return { status: "unresolved", role_hint: "generic", reason: `"${n}" is a trade body, not a company` };
+  // "X acquires a majority stake in Y": X is the buyer; Y is the company the money went to.
+  if (new RegExp(`(?:^|[.:]\\s+)${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*\\([^)]{1,40}\\))?\\s+(?:(?:has|have|to|agrees?|agreed|will|today)\\s+){0,3}(?:acquires?|acquired|buys?|bought|takes?|took|makes?|made)\\s+(?:an?\\s+)?(?:new\\s+|significant\\s+)?(?:majority|minority|controlling|strategic|equity)\\s+(?:stake|interest|investment)\\b`, "i").test(ctx.text)) {
+    return { status: "unresolved", role_hint: "generic", reason: `"${n}" is the buyer of a stake; the company it invests in is the prospect` };
+  }
   if (GOVERNMENT.test(n)) return { status: "unresolved", role_hint: "government", reason: "a government body or official announces projects; it is not the prospect" };
   if (INVESTOR.test(n)) return { status: "unresolved", role_hint: "generic", reason: `"${n}" reads as an investor announcing a deal or a fund; the company it backs is the prospect` };
   if (w.every((x) => CATEGORY_WORDS.has(x.toLowerCase().replace(/[^a-z]/g, "")))) {

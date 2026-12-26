@@ -89,6 +89,8 @@ function findCompany(p: PageInput, sents: string[], text: string): Found | null 
     if (assessCandidateName(name, { text: `${name} ${name}`, sourceDomain: null }).status !== "candidate") return;
     // The outlet's own name is not the subject, except on the company's own site or its wire release.
     if (site.length >= 3 && (compact(name) === site || site.startsWith(compact(name)) && compact(name).length >= 6) && !p.headline.toLowerCase().includes(w[0].toLowerCase())) return;
+    // A software vendor's newsroom announces its customer: on its own site the vendor is not who adopted anything.
+    if (p.category === "technology" && site.length >= 3 && compact(name) === site && !new RegExp(`${esc(name)}\\s+(?:${SUBJECT_VERBS.technology})\\b`, "iu").test(p.headline)) return;
     if (isPerson(name, text)) return;
     const k = compact(name), at = found.get(k), pos = Math.max(0, 6 - i) / 3; // the lead names the subject
     if (at) { at.score += weight * 0.5; at.subject ||= subject; } else found.set(k, { name, score: weight + pos, excerpt: sents[i], first: i, subject });

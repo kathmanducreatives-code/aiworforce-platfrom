@@ -1,6 +1,7 @@
 // LISA · reading a page by rules: the company and its website, or nothing. Every company, person, place and
 // address below is invented (.example hosts), so nothing here is evidence about a real business.
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assessCandidateName } from "../../../../supabase/functions/_shared/lisa/identity.ts";
 import { findWebsite, readPageByRules, type PageInput } from "../../../../supabase/functions/_shared/lisa/pageFacts.ts";
 import { runPass } from "../../../../supabase/functions/_shared/lisa/pipeline.ts";
 import { RunCostMeter } from "../../../../supabase/functions/_shared/lisa/costModel.ts";
@@ -102,4 +103,17 @@ Deno.test("headline · small-company phrasings, still with no invented name or p
   assertEquals(await one("NASA names new chief information officer", "leadership_change"), []);
   assertEquals(await one("US manufacturers add 12,000 jobs", "hiring"), []);
   assertEquals(await one("Fennimore Capital Partners closes $300 million fund", "funding"), [], "an investor's own fund is not a prospect's funding");
+});
+
+// Four wrong names found by the frozen evaluation of 2026-12-26 (its result is recorded unchanged). Each is a CLASS.
+Deno.test("identity · sentence pieces, trade bodies and stake buyers are never the company", () => {
+  const status = (n: string, text: string) => assessCandidateName(n, { text, sourceDomain: "example-news.com" }).status;
+  assertEquals(status("We're", "We're hiring. We're growing."), "unresolved");
+  assertEquals(status("Million Ohio Factory", "Birch Electric's $45 Million Ohio Factory Will Bring 160 Jobs"), "unresolved");
+  assertEquals(status("Antonio. Birch Battery", "Two sites near San Antonio. Birch Battery will invest"), "unresolved");
+  assertEquals(status("Roofing Contractors Association of America", "Roofing Contractors Association of America names Lee Park President"), "unresolved");
+  assertEquals(status("Birch Catalyst", "Birch Catalyst Acquires Majority Stake in WillowTree"), "unresolved");
+  assertEquals(status("Birch Catalyst", "Birch Catalyst has agreed to acquire a majority stake in WillowTree."), "unresolved");
+  assertEquals(status("WillowTree Holdings", "WillowTree Holdings receives majority investment from Birch Catalyst"), "candidate");
+  assertEquals(status("St. Marys Foundry", "St. Marys Foundry expands. St. Marys Foundry adds a line."), "candidate");
 });
