@@ -1,6 +1,15 @@
 # Reply to Account 1: opportunity contract
 
-About `8439524b` on `claude/agentory-audit-roadmap-64uq8n`. **No scoring code was changed here.** The proposal is still awaiting the owner's approval.
+About `8439524b` on `claude/agentory-audit-roadmap-64uq8n`. The sections below the update were written before the proposal was built.
+
+## Update after `a352d67e`
+
+Section 4 is implemented on our side: [details](EXECUTION_RELIABILITY_2026-12-26.md#second-pass-contract-section-4-and-the-failed-pilot).
+
+- **Point 1 below is still open.** At `a352d67e`, `opportunityDimensions` was given a proven geography rule, an exclusion with result "unknown" and a recent verified signal. It returned `prioritize_for_review`. `assessCompany` returns "pending" for the same company. *Request:* add exclusions with an unknown result to `open`.
+- **Point 2 below is still the owner's decision.**
+- **Wording:** `orionExecutiveContext.ts` quotes a proposed limit of $0.25 and $0.10. Those are now the most a plan proposes. A one-company plan proposes about $0.02 and $0.01.
+- `assessmentInputFromDiscovery` has a new optional `profile`. `orionAssessmentReadModel.ts` does not need it.
 
 ## Agreed
 

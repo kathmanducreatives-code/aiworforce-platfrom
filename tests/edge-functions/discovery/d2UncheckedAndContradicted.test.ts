@@ -79,8 +79,7 @@ Deno.test("the stored field contract is unchanged: a real verification writes th
   const plan = await handleVerifyRequest(planReq({ lead_ids: [w.rows[0].leadId] }), w.d);
   const run = await handleVerifyRequest(runReq(plan), w.d);
   assertEquals(run.status, 200);
-  // deno-lint-ignore no-explicit-any
-  const p = (w.rows[0].leadRaw as any).agentory_pipeline;
+  const p = (w.rows[0].leadRaw as { agentory_pipeline: { company_verification: { checks: { result: string }[] } } }).agentory_pipeline;
   const checks = p.company_verification.checks;
   assert(checks.length > 0);
   for (const c of checks) {
