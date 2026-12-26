@@ -181,7 +181,10 @@ Deno.test("approved context steers ORION; waiting, rejected and retracted contex
   assert(g.memory_id, JSON.stringify(g));
   const d = await orion(t, true);
   assertEquals(order(d).slice(0, 3), ["Golf Software", "Bravo Freight", "Cargo Works"], "the priority's companies lead their tie");
-  assertStringIncludes(recommendationFact(d.recommendations!).text, 'serves your goal "Win logistics customers in Ohio"');
+  // This Brain declares no buying triggers, so nobody "serves" the goal; the funding event is not denied either.
+  const fact = recommendationFact(d.recommendations!).text;
+  assertStringIncludes(fact, 'is in the market of your goal "Win logistics customers in Ohio"');
+  assertEquals([/no current buying trigger for it is stored/, /its current event is not one your goal or Company Brain names/].map((re) => (fact.match(new RegExp(re, "g")) ?? []).length), [1, 1], "Bravo Freight has no event; Cargo Works has one of a kind nobody named");
   assertEquals(offered(d).sort(), offered(base).sort());
   await memoryWrite(t.ws, t.owner, "retract", { memory_id: g.memory_id, expected_version: 1, reason: "done" });
   assertEquals(shown(await orion(t, true)), shown(base), "retracted: no effect");

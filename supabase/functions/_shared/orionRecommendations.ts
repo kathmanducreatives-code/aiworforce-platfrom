@@ -440,15 +440,18 @@ export function whyNowText(w: WhyNow): string {
 const BASIS_TEXT = { stated: "the team told us", inferred: "Agentory noticed" } as const;
 const GOAL_VERB = { served: "serves your goal", market: "is in the market of your goal", unproven: "may relate to your goal" } as const;
 /** The goals it serves by the shared contract; the learned preferences only when they ordered it (the switch). */
-function strategicText(f: StrategicFit): string {
+function strategicText(f: StrategicFit, now: WhyNow): string {
+  // A stored current event of a kind nobody named as a trigger is not "no event": say which it is.
+  const gap = now.status === "recent" || now.status === "this_quarter"
+    ? "its current event is not one your goal or Company Brain names as a buying trigger" : "no current buying trigger for it is stored";
   const goals = f.goals.length
-    ? f.goals.map((g) => `${GOAL_VERB[g.level]} "${g.text.slice(0, 120)}" (matches ${g.matched.join(", ")}${g.level === "market" ? "; no current buying trigger for it is stored" : ""}${g.not_known.length ? `; not known: ${g.not_known.join(", ")}` : ""}${g.deadline ? `; due ${g.deadline}${g.days_left != null ? `, ${g.days_left} days left` : ""}` : ""})`).join("; ")
+    ? f.goals.map((g) => `${GOAL_VERB[g.level]} "${g.text.slice(0, 120)}" (matches ${g.matched.join(", ")}${g.level === "market" ? `; ${gap}` : ""}${g.not_known.length ? `; not known: ${g.not_known.join(", ")}` : ""}${g.deadline ? `; due ${g.deadline}${g.days_left != null ? `, ${g.days_left} days left` : ""}` : ""})`).join("; ")
     : "serves no stated Company Brain goal on what is stored about it";
   const learned = !f.shown ? [] : f.learned.map((l) => `ranked ${l.direction === "prefer" ? "higher" : "lower"} by your approved preference "${l.label}"${l.basis ? ` (${BASIS_TEXT[l.basis]})` : ""}`);
   return [goals, ...learned].join("; ");
 }
 export function whyItMattersText(c: RecommendationCard): string {
-  if (c.strategic_fit) return `${c.why_it_matters.eligibility}${refText(c.why_it_matters.refs)}; ${strategicText(c.strategic_fit)}`;
+  if (c.strategic_fit) return `${c.why_it_matters.eligibility}${refText(c.why_it_matters.refs)}; ${strategicText(c.strategic_fit, c.why_now)}`;
   const goals = c.why_it_matters.goals.length
     ? c.why_it_matters.goals.map((g) => `your goal "${g.goal.slice(0, 120)}" (shares: ${g.shared.join(", ")})`).join("; ")
     : "no stored Company Brain goal mentions what is stored about it";
