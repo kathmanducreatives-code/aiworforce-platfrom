@@ -12,6 +12,8 @@ import { resultFromSavedLead } from "../../../supabase/functions/_shared/collab/
 import { renderMemoryForPrompt } from "../../../supabase/functions/_shared/memoryReader.ts";
 import { loadWorkspaceFacts } from "../../../supabase/functions/_shared/orionWorkspaceFacts.ts";
 import { retrieveEvidence } from "../../../supabase/functions/_shared/evidence/retrieve.ts";
+import { type DimensionInput, opportunityDimensions } from "../../../supabase/functions/_shared/opportunityDimensions.ts";
+import { loadTeamRejections, teamRejectionText } from "../../../supabase/functions/_shared/teamRejections.ts";
 import type { EvidenceItem } from "../../../supabase/functions/_shared/evidence/model.ts";
 
 const NOW = new Date("2026-12-26T12:00:00Z"), WS = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -112,14 +114,66 @@ Deno.test("the person decides the next step only: a blocked contact is a review,
   assertEquals([blocked.card.next_action.paid, blocked.row.dimensions!.buyer_suitability.level], [false, "matches_verified"]);
 });
 
-Deno.test("a lead the team closed is excluded, unless ATLAS has a verdict of its own", async () => {
-  const decide = async (status: string, atlas: Record<string, unknown> = {}) => { const e = await retrieved(discoveryLead({ status, ...atlas }));
-    return buildRecommendations({ table: buildLeadTable([e], [e]), sample: [e], all: [e], goals: [], now: NOW })[0]; };
-  const closed = await decide("rejected");
-  assertEquals([closed.dimensions.decision.action, closed.recommendable], ["exclude", false]);
-  assertStringIncludes(closed.not_recommended_because!, "closed by your team");
-  assertFalse((await decide("rejected", { atlas_verdict: "qualified", atlas_verified_at: "2026-12-24T00:00:00Z" })).dimensions.decision.action === "exclude");
-  assertEquals((await decide("new")).dimensions.decision.action, "qualify_further");
+const QUALIFIED = { atlas_verdict: "qualified", atlas_verified_at: "2026-12-24T00:00:00Z" };
+const cardFor = async (over: Record<string, unknown>, rejected?: () => string | null) => { const e = await retrieved(discoveryLead(over));
+  return buildRecommendations({ table: buildLeadTable([e], [e]), sample: [e], all: [e], goals: [], now: NOW, rejected })[0]; };
+
+Deno.test("a closed lead stays closed when ATLAS says qualified; only ATLAS's own out-of-date rejection is checked again", async () => {
+  for (const atlas of [{}, QUALIFIED, { ...QUALIFIED, atlas_verdict: "pending" }]) {
+    for (const status of ["rejected", "disqualified", "dismissed", "archived"]) {
+      const c = await cardFor({ status, ...atlas });
+      assertEquals([c.dimensions.decision.action, c.recommendable], ["exclude", false], `${status} ${JSON.stringify(atlas)}`);
+      assertStringIncludes(c.not_recommended_because!, `its saved status is "${status}"`);
+    }
+  }
+  const stale = await cardFor({ status: "rejected", atlas_verdict: "rejected", atlas_verified_at: "2026-06-01T00:00:00Z" });
+  assertEquals(stale.dimensions.decision.action, "qualify_further");
+  assertEquals((await cardFor({ status: "new" })).dimensions.decision.action, "qualify_further");
+});
+
+Deno.test("a person's rejection beats ATLAS's qualified verdict on the card, and without it the company is offered", async () => {
+  const no = "rejected by a person on your team on 2026-12-25";
+  const c = await cardFor({ status: "qualified", ...QUALIFIED }, () => no);
+  assertEquals([c.recommendable, c.dimensions.decision.action, c.dimensions.company_fit.level, c.not_recommended_because], [false, "exclude", "not_eligible", `not actionable: ${no}`]);
+  assert((await cardFor({ status: "qualified", ...QUALIFIED }, () => null)).recommendable);
+});
+
+const answer = (over: Partial<DimensionInput>) => opportunityDimensions({ excluded_by: null, atlas: { verdict: null, stale: false },
+  rules: [{ label: "industry", strength: "mandatory", result: "met", basis: "proven" }, { label: "company size", strength: "mandatory", result: "met", basis: "proven" }],
+  signals: [{ status: "recent", verification: "verified", summary: "opened a plant" }], buyer: { title: null, personas: [], role_verified: false }, contact: { on_file: false, readiness: null }, ...over });
+const EXCLUSION = { label: "excluded company type (Consumer Retail)", strength: "excluded", basis: "provider_reported" } as const;
+
+Deno.test("an unanswered exclusion, or ATLAS's own pending verdict, keeps a company out of 'prioritize for review'", () => {
+  const rules = answer({}).decision.action === "prioritize_for_review" ? [{ label: "industry", strength: "mandatory", result: "met", basis: "proven" } as const] : [];
+  assertEquals(rules.length, 1, "without either, the same company is prioritized");
+  const open = answer({ rules: [...rules, { ...EXCLUSION, result: "unknown" }] });
+  assertEquals([open.decision.action, open.evidence_confidence.level], ["qualify_further", "partly_verified"]);
+  assertStringIncludes(open.decision.why, "Consumer Retail");
+  assertEquals(answer({ rules: [...rules, { ...EXCLUSION, result: "met", basis: "proven" }] }).decision.action, "prioritize_for_review", "answered: not excluded");
+  assertEquals(answer({ rules: [...rules, { ...EXCLUSION, result: "unknown" }], atlas: { verdict: "qualified", stale: false } }).decision.action, "prioritize_for_review", "ATLAS's current verdict settles it");
+  const pending = answer({ atlas: { verdict: "pending", stale: false } });
+  assertEquals([pending.decision.action, pending.decision.why], ["qualify_further", "ATLAS verification is pending: not every criterion is confirmed"]);
+});
+
+const events = (rows: Array<[string, string, string, string]>) => rows.map(([subject_kind, subject_ref, outcome, decided_at], n) => ({ id: `d${n}`, subject_kind, subject_ref, outcome, decided_at }));
+Deno.test("team rejections: the latest decision about the company stands; a read that fails is not 'none'", async () => {
+  const t = await loadTeamRejections(db({ brain_decision_events: events([
+    ["recommendation", "kestrel.example", "rejected", "2026-01-02T10:00:00Z"], ["recommendation", "lifted.example", "rejected", "2026-12-01T10:00:00Z"],
+    ["account", "A9", "accepted", "2026-12-02T10:00:00Z"]]), lead_candidates: [] }), WS);
+  assertEquals(t.of({ domain: "https://www.Kestrel.example/about" })?.at, "2026-01-02T10:00:00.000Z", "it does not expire");
+  assertEquals(t.of({ domain: "lifted.example", account_ids: ["A9"] }), null, "a later Good fit on the same company lifts it");
+  assertEquals([t.readable, t.of({ domain: "other.example" })], [true, null]);
+  // One decision on a lead reaches every other record of that account.
+  const byLead = await loadTeamRejections(db({ brain_decision_events: events([["lead", "L1", "rejected", "2026-12-02T10:00:00Z"]]), lead_candidates: [{ id: "L1", account_id: "A1" }] }), WS);
+  assert(byLead.of({ lead_ids: ["L2"], account_ids: ["A1"] }));
+  // A decision saved in Company Brain memory counts the same.
+  const saved = [{ scope: "account", scope_ref: "A1", value: { outcome: "rejected" }, updated_at: "2026-12-03T00:00:00Z" }] as never;
+  assert((await loadTeamRejections(db({}), WS, saved)).of({ account_ids: ["A1"] }));
+  const failing = (error: unknown) => { const q: Record<string, unknown> = { then: (f: (v: unknown) => unknown) => Promise.resolve({ data: null, error }).then(f) };
+    for (const k of ["select", "eq", "in", "order", "limit", "lte"]) q[k] = () => q; return { from: () => q } as never; };
+  const down = await loadTeamRejections(failing({ message: "timeout" }), WS);
+  assertEquals([down.readable, teamRejectionText(down, { domain: "x.example" })], [false, "your team's earlier rejections could not be read just now"]);
+  assert((await loadTeamRejections(failing({ code: "PGRST205", message: "Could not find the table" }), WS)).readable, "not installed here: no decisions to read");
 });
 
 Deno.test("no prompt, card or fallback says a fit number, and the panel gets the answers apart", () => {

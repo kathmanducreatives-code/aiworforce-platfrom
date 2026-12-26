@@ -344,7 +344,7 @@ function e2eTables(): Record<string, Row[]> {
     conversations: [{ id: CONVERSATION, workspace_id: WORKSPACE, user_id: "user-1", title: "New chat", created_at: "2026-12-07T09:00:00Z" }],
     messages: [], workspace_members: [{ id: "wm", workspace_id: WORKSPACE, user_id: "user-1", role: "owner" }],
     company_brain: [{ id: "cb", workspace_id: WORKSPACE, onboarding_completed: true, updated_at: "2026-12-01T09:00:00Z", profile: BRAIN }],
-    company_brain_memory: [], company_brain_revisions: [], company_brain_memory_proposals: [],
+    company_brain_memory: [], company_brain_revisions: [], company_brain_memory_proposals: [], brain_decision_events: [],
     lead_candidates: D1_LEADS.map((l, i) => ({ ...l, workspace_id: WORKSPACE, account_id: `a${i}` })) as Row[], accounts: [], contacts: [], outreach_drafts: [], saved_outputs: [], content_item: [],
     lisa_scan_runs: [], monitoring_subjects: [], monitoring_plans: [], signal_events: D1_SIGNALS.map((s) => ({ ...s, workspace_id: WORKSPACE })) as Row[], signal_event_evidence: [], signals: [],
     request_understanding_log: [], tasks: [], approvals: [], workspace_provider_connections: [],

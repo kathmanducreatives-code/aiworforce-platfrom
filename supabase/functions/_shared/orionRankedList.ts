@@ -66,7 +66,7 @@ export interface LeadRow {
   tier: 0 | 1 | 2;
   /** The Company Brain exclusion this company matches (withExclusions); it is listed but never recommended. */
   excluded_by?: string | null;
-  /** Proven to fail a required rule on its stored checks, or closed by the team: also tier 2. */
+  /** Rejected or closed by the team, or proven to fail a required rule on its stored checks: also tier 2. */
   ineligible_because?: string | null;
   /** [E#] of the LISA event(s) behind this lead (hand-off `signal_id`), within `refs`. */
   trigger_refs: number[];

@@ -151,12 +151,12 @@ All eight scenarios pass through the real ORION path, and changing only the pers
 | `memoryReader.ts` keeps its order; only its prompt text changed | That order picks who to contact for "draft outreach to the top 5", which is its real purpose. Pilot's prompt no longer shows it as `fit_score` or repeats its explanation |
 | `agent-collaboration/handler.ts` also changed | It reads the fields that now set the hand-off's confidence |
 | `decision.next` and the reported-phone input were dropped | The card's next step already carries the first. Nothing used the second |
-| A lead with a rejected or closed status and no ATLAS verdict is excluded | This covers "team rejection". When ATLAS has a verdict, that verdict stands |
+| A lead with a rejected or closed status and no ATLAS verdict is excluded | This covers "team rejection". **Corrected on integration:** a person's decision or a closed status now beats a positive ATLAS verdict too (section 9) |
 | Long ties are written as "tied with 9 others" | Ten names on each of ten rows add nothing |
 
 ### Still using the outreach order, on purpose
 
-- "Draft outreach to the top N" and "enrich the top N" in chat pick leads in this order and pass its explanation to the draft writer.
+- "Draft outreach to the top N" and "enrich the top N" in chat pick leads in this order and pass its explanation to the draft writer. Since section 9, only from companies that may be contacted.
 - The Lead Library and Company Intelligence screens still say "Account fit" until Account 2 relabels them ([contract](SHARED_CONTRACT.md), section 4).
 
 ### Existing tests that changed
@@ -188,6 +188,39 @@ The three changed functions pass `deno check`. No paid call was made.
 
 ### Before a release
 
-- Functions that change: `pilot-chat`, `daily-brief`, `agent-collaboration`. No migration, secret or flag.
-- The live acceptance answer key records the old order and must be redone.
+- Functions that change: see `RELEASE_CANDIDATE.md` section 17. No migration, secret or flag.
+- The live acceptance answer key is redone: `docs/benchmarks/orion-quality/MANUAL_TEST_GUIDE.md`.
 - Rollback is a redeploy of `857740db`.
+
+## 9. Found and fixed on integration
+
+The acceptance criteria in section 6 and the limits in section 7 are unchanged. Checking them against a real database found cases the first version did not meet.
+
+| Found | Now |
+|---|---|
+| ORION never read a person's "Not a fit". Only learning did | The latest decision about a company stands. "Not a fit" excludes it until "Good fit" |
+| A positive ATLAS verdict overrode a closed lead | A closed lead stays out. The one exception is ATLAS's own out-of-date rejection, which is checked again |
+| An exclusion nobody had checked could still reach "prioritize for review" (raised by Account 2) | "Qualify further", unless ATLAS currently says qualified. A current pending ATLAS verdict also gives "qualify further" |
+| No outreach or enrichment path checked eligibility | One gate, `companyGate.ts`, used before every selection |
+
+### The gate
+
+It uses ORION's own ranking rules, so there is one definition of "out": a Company Brain exclusion, a person's rejection, a closed lead, a current ATLAS rejection, or a required rule proven to fail. An unverified company is not out. **If the records cannot be read, nothing starts.**
+
+| Path | When a company is out |
+|---|---|
+| Chat: draft outreach, enrich, enrich and draft, find decision-makers | Skipped. "Top 5" means the top 5 that may be contacted, in outreach order. The reply names who was left out |
+| `orchestrate`, outreach on named leads | Refused before a plan exists |
+| `run-lead-action`: research, find decision-makers, find contact details, draft | Refused before anything is charged. The message names the company |
+| `unlock-founders` | Refused before credits are reserved |
+| PENN draft saving | That draft is dropped; the others keep their own lead |
+| Daily brief (shows companies, starts nothing) | A company a person rejected is left out |
+| ORION to ATLAS hand-off | Refused for a company a person rejected |
+
+### Limits added
+
+- `lead-pipeline` (Account 2) has its own eligibility check. It does not read "Not a fit" yet: requested in the [contract](SHARED_CONTRACT.md).
+- A company known only by name is matched on the exact name or LinkedIn page. A different spelling with no LinkedIn page is not recognised.
+- Chat-requested outreach stops at `orchestrate` with "mission_not_compiled" in the current mission mode, before this change as well. So the gate there protects any request that does carry a mission.
+- The daily brief ranks a company that matches an approved exclusion lower and says why; it does not remove it, as before. It does not check exclusions written only in the Company Brain profile. Nothing can be sent or bought from the brief without passing the gate.
+- A decision applies to a company by domain or saved account. A company with neither cannot be matched.

@@ -3,6 +3,7 @@
 // Input: { message, workspace_id, conversation_id? }
 // Auth:  verify_jwt = true (user identity needed for conversations.user_id)
 
+import { type Blocked, contactableLeads, GATE_UNAVAILABLE, nobodyLeftText, skippedText } from "../_shared/companyGate.ts";
 import { orionExecutiveEnabledFor } from "../_shared/orionExecutiveContext.ts";
 import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
 import { freezeCriteria } from "../_shared/missionCriteriaReader.ts";
@@ -1240,6 +1241,8 @@ interface DelegateArgs {
    * the plan and answers a repeat with the plan it already made.
    */
   idempotencyKey?: string | null;
+  /** Remembered companies left out of this work because they may not be contacted (companyGate.ts). */
+  skipped?: readonly Blocked[];
 }
 
 /**
@@ -1448,9 +1451,10 @@ async function delegateToOrchestrate(a: DelegateArgs): Promise<Response> {
     else if (executionMode === "outreach") modeNote = ` (outreach mode — I'll draft messages for the top ${Math.min(5, a.toolInput.max_results)}; nothing will be sent without your approval.)`;
   }
 
-  const announce = stepsCount > 0
+  const skippedNote = a.skipped?.length ? ` I left out ${skippedText(a.skipped)}.` : "";
+  const announce = (stepsCount > 0
     ? `I created a ${stepsCount}-step plan: ${chain}.${approvalNote}${connectorNote}${modeNote}`
-    : `On it. ${planSummary}`;
+    : `On it. ${planSummary}`) + skippedNote;
 
   const planTitle: string = (orchBody?.plan_title || planSummary || "Execution plan").toString().slice(0, 140);
   const announceMetadata = planId
@@ -3864,12 +3868,14 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
               "outreach");
           }
           const n = plan.count ?? extractTopN(message, 5);
-          const top = memory.lead_candidates.slice(0, n);
+          const pick = await contactableLeads(admin, workspaceId, memory.lead_candidates);
+          if (!pick.leads.length) return await replyAndReturn(pick.ok ? nobodyLeftText(pick.skipped) : GATE_UNAVAILABLE, { followup: "nobody_contactable", reused_memory: true });
+          const top = pick.leads.slice(0, n);
           const seed = top
             .map((l, i) => `${i + 1}. ${l.contact?.full_name ?? l.account?.name ?? "Lead"}${
               l.account?.domain ? ` (${l.account.domain})` : ""} — ${l.reason ?? ""}`)
             .join("\n");
-          return await delegateToOrchestrate({
+          return await delegateToOrchestrate({ skipped: pick.skipped,
             admin, SUPABASE_URL, SUPABASE_ANON_KEY, authHeader,
             conversationId, workspaceId,
             instruction:
@@ -4606,10 +4612,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       return await showWorkflowConfirmation(message, conversationId!, workspaceId, admin, replyMeta(), "outreach");
     }
     const n = extractTopN(message, 5);
-    const top = memory.lead_candidates.slice(0, n);
+    const pick = await contactableLeads(admin, workspaceId, memory.lead_candidates);
+    if (!pick.leads.length) return await replyAndReturn(pick.ok ? nobodyLeftText(pick.skipped) : GATE_UNAVAILABLE, { followup: "nobody_contactable", reused_memory: true });
+    const top = pick.leads.slice(0, n);
     const urls = top.map((l) => l.account?.domain).filter(Boolean).map((d) => `https://${d}`);
     const seed = top.map((l, i) => `${i + 1}. ${l.contact?.full_name ?? l.account?.name ?? "Lead"}${l.account?.domain ? ` (${l.account.domain})` : ""} — ${l.reason ?? ""}`).join("\n");
-    return await delegateToOrchestrate({
+    return await delegateToOrchestrate({ skipped: pick.skipped,
       admin, SUPABASE_URL, SUPABASE_ANON_KEY, authHeader, conversationId, workspaceId,
       instruction: `Enrich, then draft outreach for these ${top.length} remembered leads. Analyze their company websites first, then write personalized drafts. Do not source new leads. Approval is required before sending.\n\nWebsites: ${urls.join(", ") || "(none on file)"}\n\n${seed}`,
       toolInput: {
@@ -4681,7 +4689,9 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         return await showWorkflowConfirmation(message, conversationId!, workspaceId, admin, replyMeta(), "outreach");
       }
       const n = extractTopN(message, 5);
-      const top = memory.lead_candidates.slice(0, n);
+      const pick = await contactableLeads(admin, workspaceId, memory.lead_candidates);
+      if (!pick.leads.length) return await replyAndReturn(pick.ok ? nobodyLeftText(pick.skipped) : GATE_UNAVAILABLE, { followup: "nobody_contactable", reused_memory: true });
+      const top = pick.leads.slice(0, n);
       // Draft-outreach gate: personalized outreach needs a real contact. If these
       // are account opportunities (no decision-maker attached), don't fabricate a
       // recipient — point the user to find contacts first (or a generic template).
@@ -4700,7 +4710,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           return `${i + 1}. ${who}${ctx} — ${l.reason ?? ""}`;
         })
         .join("\n");
-      return await delegateToOrchestrate({
+      return await delegateToOrchestrate({ skipped: pick.skipped,
         admin,
         SUPABASE_URL,
         SUPABASE_ANON_KEY,
@@ -4754,7 +4764,9 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         return await showWorkflowConfirmation(message, conversationId!, workspaceId, admin, replyMeta(), "url_analysis");
       }
       const n = extractTopN(message, 3);
-      const top = memory.lead_candidates.slice(0, n);
+      const pick = await contactableLeads(admin, workspaceId, memory.lead_candidates);
+      if (!pick.leads.length) return await replyAndReturn(pick.ok ? nobodyLeftText(pick.skipped) : GATE_UNAVAILABLE, { followup: "nobody_contactable", reused_memory: true });
+      const top = pick.leads.slice(0, n);
       const urls = top
         .map((l) => l.account?.domain)
         .filter(Boolean)
@@ -4763,7 +4775,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       const seedSummary = top
         .map((l, i) => `${i + 1}. ${l.account?.name ?? l.contact?.full_name ?? "Lead"}${l.account?.domain ? ` (${l.account.domain})` : ""}`)
         .join("\n");
-      return await delegateToOrchestrate({
+      return await delegateToOrchestrate({ skipped: pick.skipped,
         admin,
         SUPABASE_URL,
         SUPABASE_ANON_KEY,
@@ -4828,7 +4840,12 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
   // the people-search actor is off — never invents contacts. Must precede lead
   // intake (which would otherwise treat "find decision-makers" as a new search).
   if (isFindContactsRequest(message)) {
-    const accountLeads = memory.lead_candidates.filter((l) => !l.contact); // account opportunities (no contact yet)
+    const withoutContact = memory.lead_candidates.filter((l) => !l.contact); // account opportunities (no contact yet)
+    const pick = await contactableLeads(admin, workspaceId, withoutContact);
+    if (withoutContact.length && !pick.leads.length) {
+      return await replyAndReturn(pick.ok ? nobodyLeftText(pick.skipped) : GATE_UNAVAILABLE, { followup: "nobody_contactable", reused_memory: true });
+    }
+    const accountLeads = pick.leads;
     if (accountLeads.length === 0) {
       return await replyAndReturn(
         "I don't have account opportunities in this conversation to find contacts for yet. Source companies first (e.g. \"find 5 companies hiring GTM roles in the US\"), then I'll find decision-makers at them.",
@@ -4872,7 +4889,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
     
     const queries = buildContactSearchQueries(accounts, persona, { maxQueries: Math.min(10, accounts.length * 2) });
     
-    return await delegateToOrchestrate({
+    return await delegateToOrchestrate({ skipped: pick.skipped,
       admin, SUPABASE_URL, SUPABASE_ANON_KEY, authHeader, conversationId, workspaceId,
       instruction: `Find decision-makers (${persona.personas.slice(0, 3).join(", ")}) at these companies: ${accounts.map((a) => a.company).join(", ")}. Attach each contact to its company. Do not invent contacts.`,
       toolInput: {

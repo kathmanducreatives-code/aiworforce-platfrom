@@ -35,6 +35,8 @@ export interface RetrieveInput {
    * other callers (daily-brief) are unchanged.
    */
   perSourceLimit?: number;
+  /** Only these lead records (companyGate.ts), instead of the newest ones. */
+  leadIds?: readonly string[];
 }
 
 export type SourceStatus = "ok" | "empty" | "unavailable" | "skipped";
@@ -209,7 +211,7 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
   }
 
   try {
-    const { data, error } = await db.from("lead_candidates")
+    let leadQ = db.from("lead_candidates")
       // D1: the verification verdict and the LISA event behind a hand-off lead (never the whole raw).
       .select("id, account_id, contact_id, lead_type, status, reason, created_at, signal_id, " + LEAD_SOURCE_SIGNAL + ", plan_id, atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verified_at:raw->agentory_pipeline->company_verification->>verified_at, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, " +
         // D2 read model: the stored checks and facts, by named path (never the whole raw).
@@ -224,7 +226,9 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
         // The person on file: the title only (buyer match), never a name or a number.
         "contact_verification:raw->agentory_pipeline->contact_verification->>status, outreach_readiness:raw->agentory_pipeline->statuses->>outreachReadiness, contacts(title), " +
         "accounts(name, domain, linkedin_url, industry, employee_count, location)")
-      .eq("workspace_id", i.workspaceId).order("created_at", { ascending: false }).limit(100);
+      .eq("workspace_id", i.workspaceId);
+    if (i.leadIds) leadQ = leadQ.in("id", [...i.leadIds]);
+    const { data, error } = await leadQ.order("created_at", { ascending: false }).limit(100);
     if (!error) {
       const rows = (data ?? []) as Row[];
       // D1 · THE LISA EVENT BEHIND A HAND-OFF LEAD. The ATLAS hand-off records the event on its
@@ -281,7 +285,8 @@ export async function retrieveEvidence(db: EvidenceDb, i: RetrieveInput): Promis
   const scoped = i.subject && (i.subject.name || i.subject.domain)
     ? own.filter((x) => concerns(x, i.subject!) || (x.source_type === "company_brain" && !x.subject.name))
     : own;
-  const ranked = rankEvidence(dedupeEvidence(scoped));
+  // Named leads are all returned: a second record of one company is a question asked, not a repeat.
+  const ranked = rankEvidence(i.leadIds ? [...scoped.filter((x) => x.source_type === "lead"), ...dedupeEvidence(scoped.filter((x) => x.source_type !== "lead"))] : dedupeEvidence(scoped));
   if (i.perSourceLimit) {
     const cap = Math.min(Math.max(i.perSourceLimit, 1), 100);
     const seen: Record<string, number> = {};

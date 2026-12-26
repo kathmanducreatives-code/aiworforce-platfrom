@@ -29,7 +29,7 @@ export interface RuleStanding {
 }
 export interface TriggerIn { status: "recent" | "this_quarter" | "old" | "undated" | "none"; verification: VerificationClass | null; summary: string | null }
 export interface DimensionInput {
-  /** Company Brain exclusion, or the team's own rejection, in words: always first. */
+  /** Company Brain exclusion, or the team's own rejection, in words: always first, whatever ATLAS says. */
   excluded_by: string | null;
   atlas: { verdict: "qualified" | "pending" | "rejected" | null; stale: boolean };
   rules: readonly RuleStanding[];
@@ -75,10 +75,13 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   const out = i.excluded_by ? i.excluded_by
     : current && i.atlas.verdict === "rejected" ? "rejected by ATLAS verification"
     : provenFail.length ? `proven to fail: ${names(provenFail).join(", ")}` : null;
-  // An unknown EXCLUSION is not listed as open: today's engine leaves most of them unknown until verification.
-  const open = mandatory.filter((r) => known(r) === "unknown" || (known(r) === "met" && r.basis !== "proven"));
   const verified = current && i.atlas.verdict === "qualified";
-  const eligible = !out && !conflicts.length && !i.atlas.stale && !reportedFail.length && !open.length && (verified || mandatory.some((r) => !r.identity));
+  const pending = current && i.atlas.verdict === "pending";
+  // An exclusion nobody has answered is open too: "we don't know that it is excluded" is not "it is not
+  // excluded". Only ATLAS's own current "qualified" settles it.
+  const unanswered = verified ? [] : i.rules.filter((r) => r.strength === "excluded" && known(r) === "unknown");
+  const open = [...mandatory.filter((r) => known(r) === "unknown" || (known(r) === "met" && r.basis !== "proven")), ...unanswered];
+  const eligible = !out && !conflicts.length && !i.atlas.stale && !pending && !reportedFail.length && !open.length && (verified || mandatory.some((r) => !r.identity));
 
   // 2. COMPANY FIT: what is known, whoever is on file.
   const fitRules = i.rules.filter((r) => r.strength !== "excluded" && !r.identity);
@@ -97,6 +100,7 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   const m = mandatory.filter((r) => !r.identity), proven = m.filter((r) => known(r) !== "unknown" && r.basis === "proven");
   const conf: Dim<ConfidenceLevel> = conflicts.length ? { level: "conflicting", why: `sources disagree on ${names(conflicts).join(", ")}` }
     : i.atlas.stale ? { level: "stale", why: "the ATLAS verification is out of date" }
+    : unanswered.length && m.length && proven.length === m.length ? { level: "partly_verified", why: `every required rule is proven, but not whether it is ${names(unanswered).join(", ")}` }
     : (m.length ? proven.length === m.length : verified) ? { level: "verified", why: "every required rule rests on proven evidence" }
     : proven.length ? { level: "partly_verified", why: `${proven.length} of ${m.length} required rules proven` }
     : met.length || miss.length || reportedFail.length ? { level: "reported_only", why: "only a data provider says so" }
@@ -125,7 +129,8 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   const decision: OpportunityDimensions["decision"] = out ? { action: "exclude", why: out }
     : !eligible ? { action: "qualify_further", why: conflicts.length || i.atlas.stale ? conf.why
         : reportedFail.length ? `check the reported failure: ${names(reportedFail).join(", ")}`
-        : open.length ? `required but not proven: ${names(open).join(", ")}` : "no required rule has been checked" }
+        : open.length ? `required but not proven: ${names(open).join(", ")}`
+        : pending ? "ATLAS verification is pending: not every criterion is confirmed" : "no required rule has been checked" }
     : intent.level === "confirmed" || intent.level === "reported" ? { action: "prioritize_for_review", why: `eligible, with a current reason to act: ${intent.why}` }
     : { action: "research", why: `eligible, but ${intent.why}` };
 

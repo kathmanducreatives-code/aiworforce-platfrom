@@ -130,6 +130,8 @@ export interface RecommendationInput {
   buyerPersonas?: readonly string[];
   /** Company Brain exclusion matcher (brainMemoryModel `matchExclusion` bound to the workspace). */
   excluded?: (c: ExclusionSubject) => { label: string } | null;
+  /** The team's own rejection of this company, in words (teamRejections.ts). No agent verdict lifts it. */
+  rejected?: (r: LeadRow) => string | null;
   /** D2 read model per lead record id (orionAssessmentReadModel.ts). */
   assessments?: ReadonlyMap<string, OrionAssessmentView>;
   /** W3 shadow: the Brain strategy (SharedBrainContext.strategy). Absent → no shadow is recorded. */
@@ -271,8 +273,12 @@ function assessmentOf(r: LeadRow, i: RecommendationInput): OrionAssessmentView |
   const w = (a: OrionAssessmentView) => a.eligibility.checks_from === "atlas_verification" ? 0 : a.eligibility.status === "ineligible" ? 1 : a.eligibility.checks_from === "discovery_run" ? 2 : 3;
   return r.lead_ids.map((id) => i.assessments?.get(id)).filter((x): x is OrionAssessmentView => !!x).sort((a, b) => w(a) - w(b))[0] ?? null;
 }
-/** A status a person (not ATLAS) closed the lead with. */
-const TEAM_CLOSED = /^(?:rejected|disqualified|dismissed|archived)$/i;
+/** A status that closes a lead. ATLAS writes only "rejected", and only beside its own rejected verdict. */
+export const TEAM_CLOSED = /^(?:rejected|disqualified|dismissed|archived)$/i;
+/** Closed whatever ATLAS says, except its own out-of-date rejection: that one is checked again. */
+const closedText = (r: LeadRow) => (TEAM_CLOSED.test(r.status) && !(/^rejected$/i.test(r.status) && r.verdict === "rejected") ? `its saved status is "${r.status.toLowerCase()}"` : null);
+/** Why a tier 2 company is never offered. */
+export const whyOut = (r: LeadRow) => r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"` : r.ineligible_because ?? "rejected by ATLAS verification";
 
 /** The five answers for one row, from the records already retrieved. */
 function dimensionsFor(r: LeadRow, i: RecommendationInput): OpportunityDimensions {
@@ -283,7 +289,7 @@ function dimensionsFor(r: LeadRow, i: RecommendationInput): OpportunityDimension
   const signals = why.status === "none" ? signalsFor(r, i).map((x) => ({ status: "none" as const, verification: x.s.verification, summary: x.s.content.slice(0, 160) }))
     : [{ status: why.status, verification: why.verification as EvidenceItem["verification"] | null, summary: why.summary }];
   return opportunityDimensions({
-    excluded_by: r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"` : (r.verdict === "not_verified" && TEAM_CLOSED.test(r.status) ? `closed by your team (${r.status.toLowerCase()})` : null),
+    excluded_by: r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"` : i.rejected?.(r) ?? closedText(r),
     atlas: { verdict: r.verdict === "not_verified" ? null : r.verdict, stale: r.verification_stale },
     rules: assessmentOf(r, i)?.rules ?? [], signals,
     buyer: { title: person?.title ?? null, personas, role_verified: person?.role_verified === true },
@@ -315,9 +321,7 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
     const d = r.dimensions!;
     const recommendable = offered.has(r); // tier 2 (excluded, rejected, proven ineligible) is never offered
     const because = recommendable ? null
-      : r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"`
-      : r.ineligible_because ? `not actionable: ${r.ineligible_because}`
-      : r.tier === 2 ? "rejected by ATLAS verification"
+      : r.tier === 2 ? (r.ineligible_because && !r.excluded_by ? `not actionable: ${whyOut(r)}` : whyOut(r))
       : "another company is verified eligible; this one is not (yet)";
     // triggerFor never uses a synthetic signal; a synthetic lead or assessment marks the card.
     const synthetic = !!a?.synthetic || i.all.some((e) => e.synthetic && e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));

@@ -25,6 +25,7 @@ import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import { toAgentSignal, type AgentSignal } from "../_shared/lisa/weekly.ts";
 import { assessForOrion } from "../_shared/collab/lisaToOrion.ts";
 import { atlasPreflight, buildAtlasResearchHandoff } from "../_shared/collab/orionToAtlas.ts";
+import { loadTeamRejections, teamRejectionText } from "../_shared/teamRejections.ts";
 import { buildLyraHandoff, draftFromBrief, type LyraContentBrief } from "../_shared/collab/lisaToLyra.ts";
 import { handoffStatusFor, normalizeAtlasResult, type AtlasResearchResult } from "../_shared/collab/atlasToOrion.ts";
 import { atlasFitProposal, submitProposals } from "../_shared/collab/brainFeedback.ts";
@@ -205,6 +206,8 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
           const contract = brain ? atlasView(brain, now) : null;
           const pre = atlasPreflight(opp, contract);
           if (!pre.ok) { results.push({ kind, outcome: pre.reason, id: null, status: null, detail: pre.detail }); continue; }
+          const no = teamRejectionText(await loadTeamRejections(admin, r.workspace_id, brain?.decisions ?? []), { domain: opp.company.domain });
+          if (no) { results.push({ kind, outcome: "rejected_account", id: null, status: null, detail: `Not sent to ATLAS: ${no}.` }); continue; }
           results.push({ kind, ...(await proposeHandoff(admin, buildAtlasResearchHandoff(r.workspace_id, opp, contract!))) });
         } else {
           results.push({ kind, ...(await proposeHandoff(admin, buildLyraHandoff(r.workspace_id, s, opp, brain ? lyraView(brain) : null,

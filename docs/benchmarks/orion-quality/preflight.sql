@@ -27,16 +27,24 @@ select to_char(m.created_at at time zone 'utc', 'YYYY-MM-DD HH24:MI') as utc,
  where c.workspace_id = :'ws' and m.role = 'assistant' and (m.metadata ? 'orion_ranked_list' or m.metadata ? 'orion_goal_order')
  order by m.created_at desc limit 12;
 
-\echo == 3. Saved companies in stored order. Only rows with tie_size above 1 can ever swap places.
-\echo ==    (tier: 0 verified, 1 not verified or pending, 2 rejected. ORION also moves Company Brain exclusions to 2 and an out-of-date verification to 1.)
+\echo == 3. Saved companies and what can separate them. ORION ties companies whose five answers are equal.
+\echo ==    (tier: 0 verified, 1 not verified or pending, 2 out. ORION also moves Company Brain exclusions to 2 and an out-of-date verification to 1.)
+\echo ==    (outreach_score is the discovery order: title, phone, industry words. ORION does not rank by it. team_decision: "rejected" takes the company out.)
 with latest as (
-  select distinct on (a.id) a.name, a.domain, a.industry, a.location, a.employee_count, l.fit_score, l.status,
+  select distinct on (a.id) a.id, a.name, a.domain, a.industry, a.location, a.employee_count, l.fit_score as outreach_score, l.status, l.signal_id is not null as signal_on_lead,
          l.raw->'agentory_pipeline'->'company_verification'->>'verdict' as verdict,
          l.raw->'agentory_pipeline'->'company_verification'->>'verified_at' as verified_at
     from public.lead_candidates l join public.accounts a on a.id = l.account_id and a.workspace_id = l.workspace_id
    where l.workspace_id = :'ws' order by a.id, l.created_at desc
-), tiered as (select case verdict when 'qualified' then 0 when 'rejected' then 2 else 1 end as tier, * from latest)
-select *, count(*) over (partition by tier, fit_score) as tie_size from tiered order by tier, fit_score desc nulls last, name;
+), decided as (
+  select t.*, (select e.outcome from public.brain_decision_events e where e.workspace_id = :'ws' and (
+           (e.subject_kind = 'recommendation' and e.subject_ref = t.domain) or (e.subject_kind = 'account' and e.subject_ref = t.id::text)
+           or (e.subject_kind = 'lead' and e.subject_ref in (select l2.id::text from public.lead_candidates l2 where l2.account_id = t.id and l2.workspace_id = :'ws')))
+         order by e.decided_at desc limit 1) as team_decision from latest t
+)
+select case when team_decision = 'rejected' or status in ('disqualified','dismissed','archived') or verdict = 'rejected' then 2 when verdict = 'qualified' then 0 else 1 end as tier,
+       name, domain, industry, location, employee_count, status, verdict, verified_at, signal_on_lead, team_decision, outreach_score
+  from decided order by tier, name;
 
 \echo == 4. What the team has already decided
 select to_char(decided_at at time zone 'utc', 'YYYY-MM-DD HH24:MI') as utc, subject_kind, subject_ref, outcome, features

@@ -19,6 +19,7 @@
 // A BROWSER PRESENTING A SERVICE-ROLE TOKEN IS REFUSED, as in continue-workflow:
 // this endpoint exists so the frontend never needs one.
 
+import { GATE_UNAVAILABLE, gateCompany } from "../_shared/companyGate.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decideWorkspaceAccess } from "../_shared/workspaceAccessGuard.ts";
 import {
@@ -193,6 +194,12 @@ Deno.serve(async (req) => {
       detail: "this run never resolved a company identity to search against",
     });
   }
+
+  // An excluded, rejected or proven-ineligible company is never paid for (companyGate.ts), however good
+  // the run that found it looked. Before the reservation: nothing is charged.
+  const gated = await gateCompany(admin, { workspaceId, name: identity?.company_name ?? row.company_name, linkedinUrl: companyUrl });
+  if (!gated.ok) return json({ error: "company_check_unavailable", message: GATE_UNAVAILABLE }, 503);
+  if (gated.why) return json({ error: "company_not_contactable", message: `Nothing was unlocked or charged: ${gated.why}.` }, 409);
 
   // The roles the run itself was looking for, so an unlock finds the same kind
   // of person the mission was about.

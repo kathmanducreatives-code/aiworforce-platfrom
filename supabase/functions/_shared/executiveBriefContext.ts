@@ -33,6 +33,7 @@ import { normalizeCompanyBrain } from "./normalizeCompanyBrain.ts";
 import type { BrainSnapshot, ExecItem, ExecutiveContext, MemoryInfluence } from "./executiveBrief.ts";
 import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from "./companyBrainContextLoader.ts";
 import { orionView, type OrionBrainView } from "./companyBrainAgentViews.ts";
+import { loadTeamRejections, teamRejectionText } from "./teamRejections.ts";
 import { canonicalDomain, matchExclusion } from "./brainMemoryModel.ts";
 
 /** The slice of supabase-js this module uses. A fake implements it in tests. */
@@ -287,6 +288,9 @@ export async function collectExecutiveContext(
   const shared: SharedBrainContext | null = loaded && loaded.ok ? loaded.context : null;
   if (!shared || shared.warnings.includes("brain_unavailable")) unavailable.push("company_brain");
   const memory: OrionBrainView | null = shared ? orionView(shared, nowDate) : null;
+  // A company a person rejected ("Not a fit") is left out of the brief, whatever an agent concluded.
+  const team = await loadTeamRejections(db, workspaceId, shared?.decisions ?? [], BRIEF_LIMITS.memory);
+  if (!team.readable) unavailable.push("team_decisions");
   const brain = brainSnapshot(shared && shared.status !== "missing" ? shared.effective_profile : null,
     shared?.onboarding_completed === true, shared);
   const goals = (memory?.goals ?? []).map((g) => ({ text: g.text, tokens: goalTokens(g.text) })).filter((g) => g.tokens.length);
@@ -414,7 +418,8 @@ export async function collectExecutiveContext(
     if (!id) continue;
     if (CLOSED_LEAD.test(String(r.status ?? ""))) continue;
     const accountId = s(r.account_id);
-    if (memory && (memory.rejected_lead_refs.has(id) || (accountId && memory.rejected_lead_refs.has(accountId)))) {
+    if ((memory && (memory.rejected_lead_refs.has(id) || (accountId && memory.rejected_lead_refs.has(accountId)))) ||
+      teamRejectionText(team, { lead_ids: [id], account_ids: [accountId], domain: s(accountId ? accounts.get(accountId)?.domain : null) })) {
       influence("You rejected this lead", "decision", "left out of the brief", `lead_candidates:${id}`);
       continue;
     }
