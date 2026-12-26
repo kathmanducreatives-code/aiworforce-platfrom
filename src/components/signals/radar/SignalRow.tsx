@@ -2,12 +2,13 @@
 // way in (View intelligence). Every field comes from the shared presenter (lib/signalCardView.ts);
 // review actions are compact icon buttons that write the same review as before.
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowRight, BookmarkCheck, Check, EyeOff, FlaskConical } from 'lucide-react';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import { signalView } from '@/lib/signalCardView';
 import { evidenceSources } from '@/lib/lisaRealView';
-import { companyInitial, fmtDate, headlineWithoutCompany, toneClass } from './radarView';
+import { signalHeadline } from '@/lib/signalDossier';
+import { companyInitial, fmtDate, toneClass } from './radarView';
 
 export type CardReview = 'reviewed' | 'saved' | 'ignored';
 
@@ -15,6 +16,8 @@ interface Props {
   signal: FeedSignal;
   reviewStatus?: string | null;
   selected?: boolean;
+  /** One line of the inbox: who, what, when, verified or not, and its review. */
+  compact?: boolean;
   onOpen: () => void;
   onReview?: (status: CardReview) => void | Promise<void>;
 }
@@ -22,14 +25,29 @@ interface Props {
 export const VERIFICATION_TONE = { verified: 'positive', caution: 'attention', unknown: 'muted' } as const;
 const REVIEW_WORD: Record<string, string> = { reviewed: 'Reviewed', saved: 'Saved', ignored: 'Ignored' };
 
-export default function SignalRow({ signal, reviewStatus, selected, onOpen, onReview }: Props) {
+export default function SignalRow({ signal, reviewStatus, selected, compact, onOpen, onReview }: Props) {
   const v = signalView(signal);
   const [busy, setBusy] = useState<CardReview | null>(null);
   const act = async (s: CardReview) => { if (!onReview) return; setBusy(s); try { await onReview(s); } finally { setBusy(null); } };
   const sources = evidenceSources(signal);
   const tone = toneClass(VERIFICATION_TONE[v.verification.tone as keyof typeof VERIFICATION_TONE] ?? 'muted');
-  const headline = headlineWithoutCompany(v.title, v.company);
+  const headline = useMemo(() => signalHeadline(signal).short, [signal]);
   const date = v.eventDate ? `Event ${fmtDate(v.eventDate)}` : v.detectedAt ? `Detected ${fmtDate(v.detectedAt)}` : 'Date unknown';
+
+  if (compact) {
+    const review = reviewStatus && reviewStatus !== 'new' ? REVIEW_WORD[reviewStatus] ?? reviewStatus : null;
+    return (
+      <button type="button" className="rd-item" data-testid="signal-card" data-signal-id={v.id} data-store={v.store} data-category={v.category} data-selected={selected || undefined}
+        aria-current={selected || undefined} onClick={onOpen}>
+        <span className="rd-item__top"><b>{v.company ?? 'Company not identified'}</b><span>{fmtDate(v.eventDate ?? v.detectedAt) ?? 'Date unknown'}</span></span>
+        <span className="rd-item__title" title={headline}>{headline}</span>
+        <span className="rd-item__meta">
+          <span className={`rd-dot rd-dot--${tone}`} aria-hidden /><span className="rd-item__status">{v.isFixture ? 'Test fixture' : v.verification.label}</span>
+          {review && <span data-testid="review-status">{review}</span>}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <article

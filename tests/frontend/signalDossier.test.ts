@@ -3,10 +3,7 @@
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { normalizeSignalEventRow } from "../../src/lib/signalEventProjection.ts";
 import { normalizeCompanyBrain } from "../../src/lib/normalizeCompanyBrain.ts";
-import {
-  atlasFromRun, atlasLeadFilter, companyFit, dossierBrief, dossierSources, eventConfidence, handoffCheck, marketRelevance, otherFindings, prospectFit, quotedFacts,
-  readAtlasLead, sourceStandingLine, type FitRow,
-} from "../../src/lib/signalDossier.ts";
+import { atlasFromRun, atlasLeadFilter, companyFit, dossierBrief, dossierSources, eventConfidence, handoffCheck, marketRelevance, otherFindings, prospectFit, quotedFacts, readAtlasLead, sourceStandingLine, type FitRow, signalHeadline, signalReport, keyFigures, sourceTypeLine } from "../../src/lib/signalDossier.ts";
 import { assess } from "../../supabase/functions/_shared/lisa/assessment.ts";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -138,4 +135,37 @@ Deno.test("the dossier shows the plan's warnings and the LeadOcean review-only n
 Deno.test("a refused run shows the server's reason, not only that it stopped", () => {
   const ui = Deno.readTextFileSync(new URL("../../src/components/signals/dossier/QualificationPlanPanel.tsx", import.meta.url));
   assert(/phase === 'refused' && f\.error && .*strategy-refusal-reason/.test(ui));
+});
+
+Deno.test("report: the stored words, edited; facts, LISA's reading and gaps stay apart", () => {
+  const goal = "Win multi-site manufacturers in the Midwest that are adding a second or third facility in 2027";
+  const s = sig({ title: "Kestrel Fabrication opens a second plant in ...", description: "Kestrel Fabrication opens a second plant in Dayton. It adds **150 jobs**. Work beg", evidence: [OWN],
+    verification: { level: "self_reported", independent_sources: 0 },
+    relevance: { band: "high", score: 82, reasons: ["Matches your target industry: Manufacturing (+20)", `Relates to your goal: ${goal.slice(0, 60)} (+10)`],
+      why_it_matters: `Relevant because it is in Manufacturing, an industry you sell to, and it relates to your goal "${goal.slice(0, 60)}".`, why_now: "It opened this month." } });
+  const h = signalHeadline(s), r = signalReport(s, [goal]);
+  assertEquals([h.text, h.short, h.restored], ["Kestrel Fabrication opens a second plant in Dayton", "Opens a second plant in Dayton", true]);
+  assertEquals([r.summary, r.shortened], ["It adds 150 jobs.", true]);
+  assertEquals(r.interpretation, ["It opened this month."], "a sentence that only lists the links below it is not said twice");
+  assertEquals(r.alignment, [{ label: "Target industry", value: "Manufacturing" }, { label: "Goal", value: goal }]);
+  assertEquals(sourceTypeLine(dossierSources(s)), "Company announcement");
+  // LISA saying anything more keeps her whole sentence.
+  const more = sig({ relevance: { band: "high", score: 1, reasons: ["Matches your target industry: Manufacturing (+20)"], why_it_matters: "Relevant because it is in Manufacturing, an industry you sell to, and it doubles their sites." } });
+  assertEquals(signalReport(more, []).interpretation.length, 1);
+});
+
+Deno.test("report: a headline that cannot be completed says so; figures are only what a source states", () => {
+  const s = sig({ title: "Kestrel closes a round led by ...", description: null, evidence: [{ ...OWN, excerpt: "", attributes: { amount_m: 38, currency: "USD", round: "series_b" } }] }, { signal_type: "recent_funding", signal_category: "growth" });
+  const r = signalReport(s, []);
+  assert(signalHeadline(s).text.endsWith("…") && r.limits.some((x) => x.includes("headline was stored incomplete")));
+  assertEquals(r.summary, null);
+  assertEquals(keyFigures(s).map((f) => [f.label, f.value, f.host]), [["Amount", "$38 million", "kestrel-fab.example"], ["Round", "Series B", "kestrel-fab.example"]]);
+  assertEquals(keyFigures(sig({ evidence: [OWN] })), [], "nothing stated: no figures section");
+});
+
+Deno.test("the evidence view keeps the stored original beside the cleaned passage, and nothing is ever set as HTML", () => {
+  const read = (f: string) => Deno.readTextFileSync(new URL(`../../src/components/signals/${f}`, import.meta.url));
+  const card = read("dossier/SignalEvidenceCard.tsx");
+  assertStringIncludes(card, "{s.excerpt}</pre>"); assertStringIncludes(card, "Show the original text");
+  for (const f of ["dossier/SignalEvidenceCard.tsx", "dossier/IntelligenceBrief.tsx", "radar/SignalRow.tsx", "radar/SignalIntelPanel.tsx"]) assertFalse(read(f).includes("dangerouslySetInnerHTML"), f);
 });
