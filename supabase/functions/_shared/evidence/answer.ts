@@ -10,7 +10,7 @@
 // facts and their verification labels are fixed here.
 
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
-import { matchExclusion } from "../brainMemoryModel.ts";
+import { brainExclusionFor } from "../companyBrainAgentViews.ts";
 import { VERIFICATION_LABEL, type EvidenceItem, type EvidenceSourceType } from "./model.ts";
 import type { RetrieveResult, SourceStatus } from "./retrieve.ts";
 
@@ -73,7 +73,7 @@ function line(e: EvidenceItem): string {
 
 function excludedBy(brain: SharedBrainContext | null, e: EvidenceItem): string | null {
   if (!brain) return null;
-  return matchExclusion(brain.exclusions, { name: e.subject.name, domain: e.subject.domain, industry: e.content });
+  return brainExclusionFor(brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, location: e.d2?.location });
 }
 
 export function composeStructuredAnswer(i: {
@@ -116,7 +116,7 @@ export function composeStructuredAnswer(i: {
     }
   } else if (i.kind === "rejection") {
     const lead = leads.find((e) => /\b(rejected|disqualified|dismissed|excluded)\b/i.test(e.content)) ?? leads[0];
-    const ex = lead ? excludedBy(brain, lead) : (brain && i.subject ? matchExclusion(brain.exclusions, i.subject) : null);
+    const ex = lead ? excludedBy(brain, lead) : (brain && i.subject ? brainExclusionFor(brain, { name: i.subject.name ?? null, domain: i.subject.domain ?? null }) : null);
     if (lead) used = [lead];
     executive = !lead && !ex
       ? `I have no saved lead record for ${subjectName ?? "that company"}, so I cannot say why it was rejected.`

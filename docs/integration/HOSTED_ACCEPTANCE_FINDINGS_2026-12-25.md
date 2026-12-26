@@ -1,5 +1,7 @@
 # Hosted acceptance findings at `8b49289d`
 
+> **Update 2026-12-26:** the release candidate was repinned to `d39f43d0` and deployed to Brain TEST. See `ORION_BRAIN_ACCEPTANCE_2026-12-26.md` for what followed.
+
 **Date:** 2026-12-25. **For:** Codex and Account 2.
 **Base of these fixes:** `d632f982` (`claude/pre-apify-acceptance-fixes`), which is itself on `8b49289d`.
 

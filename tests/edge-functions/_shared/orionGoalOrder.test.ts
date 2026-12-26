@@ -206,7 +206,7 @@ Deno.test("W6 record: positions and scores only, bounded; none without a strateg
 Deno.test("W6 wiring: the evidence context applies it after the table and the cards; pilot-chat records it; D2 untouched", () => {
   const read = (p: string) => Deno.readTextFileSync(new URL(`../../../supabase/functions/${p}`, import.meta.url));
   const ec = read("_shared/orionEvidenceContext.ts");
-  assert(/applyGoalOrder\(lead_table, built, \{ enabled: orderOn \}\)/.test(ec));
+  assert(/applyGoalOrder\(ruled, built, \{ enabled: orderOn \}\)/.test(ec));
   assert(ec.includes("lead_table: ordered.table, recommendations: ordered.cards"), "the ranked-list contract and the cards use the same order");
   assert(read("pilot-chat/index.ts").includes("...(orionGoalOrderMeta(evidenceDigest?.goal_order) ?? {})"));
   for (const f of ["_shared/commercial/opportunityScore.ts", "_shared/commercial/companyAssessment.ts", "_shared/orionAssessmentReadModel.ts", "_shared/orionRankedList.ts"]) {

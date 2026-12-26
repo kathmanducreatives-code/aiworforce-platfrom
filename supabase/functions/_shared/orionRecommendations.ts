@@ -24,7 +24,7 @@
 
 import type { EvidenceItem } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
-import { recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+import { excludeRows, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
 import type { OrionAssessmentView } from "./orionAssessmentReadModel.ts";
 import { COMPANY_RECORD_ACTOR } from "./leadPipeline/canonical.ts";
 import { DM_HARD_CAPS } from "./commercial/accountDecisionMakers.ts";
@@ -108,6 +108,9 @@ export interface StrategicFit {
   shown: boolean;
 }
 
+/** What an exclusion is checked against: the stored text, and the account's own industry and place. */
+export interface ExclusionSubject { name: string; domain: string | null; text: string; industry: string | null; location: string | null }
+
 export interface RecommendationInput {
   table: LeadTable;
   /** The [E#] sample, in order (refs number into it). */
@@ -116,13 +119,13 @@ export interface RecommendationInput {
   all: readonly EvidenceItem[];
   goals: readonly BrainGoal[];
   /** Company Brain exclusion matcher (brainMemoryModel `matchExclusion` bound to the workspace). */
-  excluded?: (c: { name: string; domain: string | null; industry: string }) => { label: string } | null;
+  excluded?: (c: ExclusionSubject) => { label: string } | null;
   /** D2 read model per lead record id (orionAssessmentReadModel.ts). */
   assessments?: ReadonlyMap<string, OrionAssessmentView>;
   /** W3 shadow: the Brain strategy (SharedBrainContext.strategy). Absent → no shadow is recorded. */
   strategy?: BrainStrategy | null;
   /** Stored D2 facts per lead record id (industry, employee count) for the shadow's subject. */
-  leadFacts?: ReadonlyMap<string, { industry: string | null; employee_count: string | null }>;
+  leadFacts?: ReadonlyMap<string, StoredFacts>;
   /** W3 shadow on each card (default true when a strategy is given). W6 strategic_fit is always built from a strategy. */
   shadow?: boolean;
   now: Date;
@@ -237,19 +240,34 @@ function eligibilityLine(r: LeadRow, a: OrionAssessmentView | null): string {
   return ELIGIBILITY(r);
 }
 
+type StoredFacts = { industry: string | null; employee_count: string | null; location?: string | null };
+const leadTextOf = (r: LeadRow, i: RecommendationInput) =>
+  i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).map((e) => e.content).join(" ");
+const factsOf = (r: LeadRow, i: RecommendationInput): StoredFacts | null => r.lead_ids.map((id) => i.leadFacts?.get(id)).find((f) => !!f) ?? null;
+
+/** The table with the Company Brain exclusions on it, so the ranked list and the cards agree. */
+export function withExclusions(i: RecommendationInput): LeadTable {
+  if (!i.excluded) return i.table;
+  return excludeRows(i.table, (r) => {
+    const f = factsOf(r, i);
+    const hit = i.excluded!({ name: r.name, domain: r.domain, text: `${leadTextOf(r, i)} ${triggerFor(r, i).summary ?? ""}`, industry: f?.industry ?? null, location: f?.location ?? null });
+    return hit?.label ?? null;
+  });
+}
+
 /** One card per company in the ranked-list table, in its order. */
 export function buildRecommendations(i: RecommendationInput): RecommendationCard[] {
-  const offered = new Set(recommendableRows(i.table));
-  return i.table.rows.map((r) => {
-    const leadText = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).map((e) => e.content).join(" ");
+  const table = withExclusions(i);
+  const offered = new Set(recommendableRows(table));
+  return table.rows.map((r) => {
+    const leadText = leadTextOf(r, i);
     const why = triggerFor(r, i);
     const a = r.lead_ids.map((id) => i.assessments?.get(id)).find((x): x is OrionAssessmentView => !!x) ?? null;
-    const ex = i.excluded?.({ name: r.name, domain: r.domain, industry: `${leadText} ${why.summary ?? ""}` }) ?? null;
     // D2 never re-ranks (the table's order stands), but a company D2 proves NOT actionable is never offered.
     const d2Blocked = !!a && a.eligibility.checks_from !== "none" && !a.actionable;
-    const recommendable = offered.has(r) && !ex && !d2Blocked;
+    const recommendable = offered.has(r) && !d2Blocked;
     const because = recommendable ? null
-      : ex ? `excluded by your Company Brain rule "${ex.label}"`
+      : r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"`
       : r.tier === 2 ? "rejected by ATLAS verification"
       : d2Blocked ? `not actionable on its stored checks (${a!.eligibility.text})`
       : "another company is verified eligible; this one is not (yet)";
@@ -259,7 +277,7 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
     const links = goalLinks(i.goals, companyText);
     const subj = {
       ref: `card-${r.position}`, text: companyText, summary: why.summary,
-      facts: r.lead_ids.map((id) => i.leadFacts?.get(id)).find((f) => !!f) ?? null,
+      facts: factsOf(r, i),
     };
     const goal_shadow = i.strategy && i.shadow !== false ? orionGoalShadow(i.strategy, links, subj) : null;
     const strategic_fit = i.strategy ? strategicFitFor(i.strategy, subj, i.now) : null;
@@ -283,7 +301,7 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
 export function orionGoalShadow(
   strategy: BrainStrategy,
   links: readonly GoalLink[],
-  c: { ref: string; text: string; summary: string | null; facts: { industry: string | null; employee_count: string | null } | null },
+  c: CardFacts,
 ): GoalShadowRecord | null {
   try {
     return shadowGoalRecord(strategy, cardSubject(c), (g) => links.find((l) => l.goal === g.text && l.source === g.source)?.shared ?? null);
@@ -292,12 +310,12 @@ export function orionGoalShadow(
   }
 }
 
-type CardFacts = { ref: string; text: string; summary: string | null; facts: { industry: string | null; employee_count: string | null } | null };
+type CardFacts = { ref: string; text: string; summary: string | null; facts: StoredFacts | null };
 /** The relevance subject of a card: stored D2 facts first, else the card text; a range ("50-200") is not a count. */
 function cardSubject(c: CardFacts): RelevanceSubject {
   const n = c.facts?.employee_count ? Number(String(c.facts.employee_count).replace(/[^\d]/g, "")) : NaN;
   return {
-    ref: c.ref, industry: c.facts?.industry || c.text, location: c.text,
+    ref: c.ref, industry: c.facts?.industry || c.text, location: c.facts?.location || c.text,
     employee_count: Number.isFinite(n) && n > 0 && !/[-–]/.test(String(c.facts?.employee_count)) ? n : null,
     triggers: triggerTypesIn(c.summary),
   };

@@ -144,5 +144,10 @@ export async function resolveDecisionSubject(
   const d = normalizeDomain(ref);
   if (!d) return { ok: false, reason: "not_found" };
   const a = await accountByDomain(d);
-  return a ? { ok: true, subject_ref: d, features: featuresFromRecords({ account: a }) } : { ok: false, reason: "not_found" };
+  if (!a) return { ok: false, reason: "not_found" };
+  // "Strong buying trigger" on a card is about the LISA event its newest lead came from (the hand-off).
+  const l = await one(db.from("lead_candidates").select(`id, signal_id, ${LEAD_SOURCE_SIGNAL}`).eq("workspace_id", workspaceId).eq("account_id", a.id)
+    .order("created_at", { ascending: false }).limit(1));
+  const s = await signal(leadSourceSignalId(l));
+  return { ok: true, subject_ref: d, features: featuresFromRecords({ account: a, signal: s }) };
 }
