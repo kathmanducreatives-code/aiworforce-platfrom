@@ -15,17 +15,20 @@
 // per workspace (defaults below, overridable, normalised) so a logistics seller and a SaaS seller do
 // not share one hardcoded notion of value. PURE, deterministic.
 
-import { geoRelation, industryRelation, type Relation, type TriggerType } from "./concepts.ts";
+import { geoRelation, industryRelation, type TriggerType } from "./concepts.ts";
+import { matchGoal, type GoalLevel } from "./goalMatch.ts";
 import { sizeBandOf } from "./decisionLearning.ts";
 import type { StrategicGoal } from "./goalModel.ts";
 import type { BusinessUnderstanding } from "./businessModel.ts";
 
 export interface RelevanceSubject {
   ref: string;
+  /** Default "company". A competitor is matched only against competitor-monitoring goals. */
+  kind?: "company" | "competitor";
   industry?: string | null;
   location?: string | null;
   employee_count?: number | null;
-  /** Trigger types evidenced for the subject (from verified/corroborated signals only). */
+  /** Trigger types evidenced for the subject, current ones only (the caller drops old, undated and contradicted events). */
   triggers?: TriggerType[];
   /** Days since the newest evidenced trigger. */
   trigger_age_days?: number | null;
@@ -46,7 +49,7 @@ export interface RelevanceResult {
   ref: string;
   score: number;
   factors: RelevanceFactor[];
-  goals_served: Array<{ goal_id: string; text: string; matched: string[]; /** W6: this goal's dimensions we could not decide. */ unknown?: string[] }>;
+  goals_served: Array<{ goal_id: string; text: string; /** goalMatch.ts: only "served" means market AND trigger. */ level: Exclude<GoalLevel, "no">; matched: string[]; /** W6: this goal's dimensions we could not decide. */ unknown?: string[] }>;
   /** W6: the approved learned preferences that applied (ranking only). */
   learned_applied?: Array<{ label: string; direction: "prefer" | "deprioritize"; basis: "stated" | "inferred" | null }>;
   /** Dimensions we could not decide (shown as "not known", never counted against). */
@@ -66,30 +69,6 @@ export function resolveWeights(override?: Partial<Record<string, unknown>> | nul
   return w;
 }
 
-function goalMatch(g: StrategicGoal, s: RelevanceSubject): { matched: string[]; refuted: boolean; unknown: string[] } {
-  const matched: string[] = [], unknown: string[] = [];
-  let refuted = false;
-  const rel = (r: Relation, label: string) => { if (r === "within") matched.push(label); else if (r === "outside") refuted = true; else unknown.push(label); };
-  if (g.targets.industries.length) {
-    const rs = g.targets.industries.map((i) => industryRelation(s.industry, i.label));
-    rel(rs.includes("within") ? "within" : rs.every((r) => r === "outside") ? "outside" : "unknown", `industry (${g.targets.industries.map((i) => i.label).join(" / ")})`);
-  }
-  if (g.targets.places.length) {
-    const rs = g.targets.places.map((p) => geoRelation(s.location, p));
-    rel(rs.includes("within") ? "within" : rs.every((r) => r === "outside") ? "outside" : "unknown", `place (${g.targets.places.join(" / ")})`);
-  }
-  if (g.targets.company_size) {
-    const n = s.employee_count, { min, max } = g.targets.company_size;
-    if (typeof n !== "number") unknown.push("size");
-    else rel((min == null || n >= min) && (max == null || n <= max) ? "within" : "outside", `size (${min ?? 0}-${max ?? "∞"})`);
-  }
-  if (g.triggers.length) {
-    const hit = g.triggers.filter((t) => s.triggers?.includes(t));
-    if (hit.length) matched.push(`trigger (${hit.join(", ")})`);
-  }
-  return { matched, refuted, unknown };
-}
-
 export function commercialRelevance(
   s: RelevanceSubject,
   ctx: { goals: StrategicGoal[]; understanding: BusinessUnderstanding; learned?: LearnedRanking[]; weights?: Partial<Record<string, unknown>> | null },
@@ -99,17 +78,15 @@ export function commercialRelevance(
   const unknowns = new Set<string>();
   const goals_served: RelevanceResult["goals_served"] = [];
 
-  // GOAL: the best-served acquisition-type goal. A goal any of whose stated dimensions is refuted does not count.
+  // GOAL: the best-served goal, by the one goal-match contract (goalMatch.ts).
   let best = 0, bestWhy = "no goal with a recognisable target", bestSrc = "—";
   for (const g of ctx.goals) {
-    if (g.objective === "monitor_competitors" || g.objective === "build_pipeline_content" || g.objective === "hire") continue;
-    const m = goalMatch(g, s);
+    const m = matchGoal(g, s, ctx.understanding);
     m.unknown.forEach((u) => unknowns.add(u));
-    if (m.refuted || !m.matched.length) continue;
-    goals_served.push({ goal_id: g.id, text: g.text, matched: m.matched, unknown: m.unknown });
-    const stated = m.matched.length + m.unknown.length;
-    const frac = stated ? m.matched.length / stated : 0;
-    if (frac > best) { best = frac; bestWhy = `serves "${g.text}" on ${m.matched.join(", ")}${m.unknown.length ? ` (not known: ${m.unknown.join(", ")})` : ""}`; bestSrc = g.source; }
+    if (m.level === "no") continue;
+    goals_served.push({ goal_id: g.id, text: g.text, level: m.level, matched: m.matched, unknown: m.unknown });
+    const frac = m.matched.length / (m.matched.length + m.unknown.length);
+    if (frac > best) { best = frac; bestWhy = `${m.level === "served" ? "serves" : m.level === "market" ? "is in the market of" : "may relate to"} "${g.text}" on ${m.matched.join(", ")}${m.unknown.length ? ` (not known: ${m.unknown.join(", ")})` : ""}`; bestSrc = g.source; }
   }
   factors.push({ factor: "goal", points: Math.round(W.goal * best * 10) / 10, max: W.goal, why: bestWhy, source: bestSrc });
 

@@ -62,6 +62,8 @@ export interface EvidenceItem {
    * mean the lead was never verified. `signal_id` links a hand-off lead to the LISA event behind it.
    */
   atlas?: { verdict: "qualified" | "pending" | "rejected" | null; verified_at: string | null; stale: boolean; signal_id: string | null };
+  /** LISA signals only: the stored event category (expansion, funding, …). Read, never guessed from the text. */
+  event_type?: string;
   /**
    * Lead items only: the stored fields D2 reads (orionAssessmentReadModel.ts), as named JSON paths —
    * never the whole raw. Absent when the row predates them or the read did not carry them.

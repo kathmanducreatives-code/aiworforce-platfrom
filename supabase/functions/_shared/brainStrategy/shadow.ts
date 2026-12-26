@@ -5,7 +5,10 @@
 // module runs the concept match beside it and records, per goal, where they disagree. Callers only
 // STORE the record: nothing here changes what a card, a score, a reason or a prompt says.
 //
-// Verdicts per goal:
+// 2026-12-26: LISA and ORION now USE the contract in goalMatch.ts (gshadow2). The record keeps the
+// retired word rule beside it, so the change stays measurable on real runs.
+//
+// Verdicts per goal ("concept" = in the goal's market, with or without a trigger):
 //   both          the word rule and the concept match agree the subject serves the goal
 //   lexical_only  a shared word, but concepts do not support it (often: same word, refuted place/size)
 //   concept_only  concepts match with no shared word ("Fort Scott, Kan." serves a "Midwest" goal)
@@ -19,7 +22,7 @@
 import { commercialRelevance, type RelevanceSubject } from "./commercialRelevance.ts";
 import type { BrainStrategy } from "./strategy.ts";
 
-export const BRAIN_SHADOW_VERSION = "gshadow1";
+export const BRAIN_SHADOW_VERSION = "gshadow2";
 export const BRAIN_SHADOW_FLAG = "AGENTORY_BRAIN_SHADOW";
 
 export type ShadowVerdict = "both" | "lexical_only" | "concept_only" | "neither";
@@ -59,7 +62,7 @@ export function shadowGoalRecord(
   const rel = commercialRelevance(subject, { goals: strategy.goals, understanding: strategy.understanding, learned: strategy.learned });
   const rows = strategy.goals.map((g): ShadowGoalRow => {
     const words = lexical({ text: g.text, source: g.source }) ?? [];
-    const cs = rel.goals_served.find((x) => x.goal_id === g.id);
+    const cs = rel.goals_served.find((x) => x.goal_id === g.id && x.level !== "unproven");
     const verdict: ShadowVerdict = words.length && cs ? "both" : words.length ? "lexical_only" : cs ? "concept_only" : "neither";
     return { goal_ref: goalRef(g.id), verdict, shared_words: [...new Set(words)].slice(0, 8), concept_matched: cs?.matched ?? [] };
   });
@@ -67,7 +70,7 @@ export function shadowGoalRecord(
 }
 
 /**
- * LISA's word rule, verbatim from lisa/relevance.ts: a goal "relates" when any of its words of 5+
+ * The word rule LISA used until 2026-12-26 (kept for the comparison only): a goal "relates" when any of its words of 5+
  * letters appears in the event text. Returns those words.
  */
 export function lisaLexicalGoalWords(goalText: string, eventText: string): string[] {

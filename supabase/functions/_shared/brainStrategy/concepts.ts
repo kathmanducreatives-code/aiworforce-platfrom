@@ -6,7 +6,7 @@
 // strategic layer concepts instead of words:
 //
 //   · industries   — the EXISTING family taxonomy (companyIcpFilter.industryFamilies), reused,
-//                    never a second vocabulary;
+//                    never a second vocabulary; read here by whole word, plus the segments it lacks;
 //   · places       — a small hierarchy (US states → US regions → United States → North America;
 //                    countries → Nordics / DACH / Europe / EU …) so "within" can be decided;
 //   · triggers     — event types (the six LISA categories plus declared extensions), recognised
@@ -16,9 +16,8 @@
 // UNKNOWN IS NOT A NEGATIVE. Every relation returns `within | outside | unknown`; "outside" is
 // only claimed when both sides are recognised and disjoint. PURE, deterministic, no I/O, no model.
 
-import { industryFamilies } from "../companyIcpFilter.ts";
+import { INDUSTRY_FAMILIES } from "../companyIcpFilter.ts";
 
-export { industryFamilies };
 export type Relation = "within" | "outside" | "unknown";
 
 const lc = (s: string | null | undefined) => String(s ?? "").toLowerCase();
@@ -101,8 +100,9 @@ export function ancestors(place: string): string[] {
 }
 
 function stateFromAbbrev(text: string): string | null {
-  // "Fort Scott, Kan." / "Columbus, OH" — an abbreviation counts only after a comma.
-  const m = text.match(/,\s*([A-Za-z]{2,5})\.?(?:\s|$|,)/g) ?? [];
+  // "Fort Scott, Kan." / "Columbus, OH" — an abbreviation counts only after a comma, and in a sentence
+  // only when written as one: ", in 2026" is not Indiana and ", or" is not Oregon.
+  const m = (/^[a-z .'-]+,\s*[a-z]{2}$/.test(text.trim()) ? text.trim().match(/,\s*[a-z]{2}$/g) : text.match(/,\s*([A-Z]{2}|[A-Z][a-z]{2,4})\.?(?=\s|$|,)/g)) ?? [];
   for (const hit of m) {
     const ab = hit.replace(/[,.\s]/g, "").toLowerCase();
     for (const [state, abbr] of Object.entries(US_STATES)) if (abbr.includes(ab)) return state;
@@ -112,15 +112,19 @@ function stateFromAbbrev(text: string): string | null {
 
 /** The recognised places a text names, most specific first (deduplicated). Empty = none recognised. */
 export function placesIn(text: string | null | undefined): string[] {
-  const t = ` ${words(text ?? "")} `;
+  const raw = String(text ?? ""), t = ` ${words(raw)} `;
+  // For the country names only: "Latin America" is not the United States.
+  const c1 = t.replace(/\b(north|south|latin|central) america(n|s)?\b/g, " ");
   const found: string[] = [];
-  const has = (k: string) => new RegExp(`(^|[^a-z])${k.replace(/[.]/g, "\\.")}([^a-z]|$)`).test(t);
+  const has = (k: string, x = t) => new RegExp(`(^|[^a-z])${k.replace(/[.]/g, "\\.")}([^a-z]|$)`).test(x);
+  // Two letters: "US expansion", "US$70m" or the whole value; "join us" is a pronoun.
+  const abbr = (a: string) => lc(raw).trim() === a || new RegExp(`(^|[^A-Za-z])${a.toUpperCase()}([^A-Za-z]|$)`).test(raw);
   for (const [city, state] of Object.entries(CITY_HINTS)) if (has(city)) found.push(state);
   for (const s of Object.keys(US_STATES)) if (has(s)) found.push(s);
   const ab = stateFromAbbrev(text ?? "");
   if (ab) found.push(ab);
   for (const r of Object.keys(US_REGIONS)) if (has(r)) found.push(r);
-  for (const [c, aliases] of Object.entries(COUNTRY_ALIASES)) if (has(c) || aliases.some((a) => a.length > 2 ? has(a) : new RegExp(`(^|\\s)${a}(\\s|$)`).test(` ${lc(text)} `.replace(/[(),]/g, " ")))) found.push(c);
+  for (const [c, aliases] of Object.entries(COUNTRY_ALIASES)) if (has(c) || aliases.some((a) => a.length > 2 ? has(a, c1) : abbr(a))) found.push(c);
   for (const g of Object.keys(COUNTRY_GROUPS)) if (has(g)) found.push(g);
   for (const [alias, g] of Object.entries(GROUP_ALIASES)) if (has(alias)) found.push(g);
   for (const members of Object.values(COUNTRY_GROUPS)) for (const c of members) if (has(c)) found.push(c);
@@ -140,6 +144,29 @@ export function geoRelation(place: string | null | undefined, target: string): R
 }
 
 // ── industries ──────────────────────────────────────────────────────────────────────────────────
+// ATLAS compares provider LABELS with that taxonomy by substring. Here the text is also a goal or a
+// headline, where a substring misreads ("ai" in "maintenance", "tech" in "technician"), so short tokens
+// must be whole words and long ones must start a word.
+const SEGMENTS: Array<[string, RegExp]> = [
+  // A "distribution center" is a building any company may open, not an industry.
+  ["distribution", /\b(distributors?|wholesal(e|er|ers|ing)|distribution(?! (cent(er|re)|facilit|hub|warehouse|network|site))|industrial suppl(y|ies))\b/],
+  ["field_services", /\b(field[- ]services?|hvac|plumb(er|ers|ing)|electricians?|electrical (contractors?|services?)|heating (and|&) (air|cooling)|air conditioning|pest control|landscap(ing|ers?)|roof(ing|ers?)|home services|facilit(y|ies) (maintenance|services))\b/],
+  ["logistics", /\b(truck transportation|haulage|motor carriers?|3pl)\b/],
+  ["construction", /\b(contractors?|contracting|home ?builders?)\b/],
+];
+const esc = (k: string) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const FAMILY_RE: Array<[string, RegExp]> = INDUSTRY_FAMILIES.map(({ family, tokens }) =>
+  [family, new RegExp(`\\b(${tokens.map((k) => k.length <= 5 || k === "hospital" ? `${esc(k)}s?\\b` : esc(k)).join("|")})`)]);
+// "construction procurement AI", "government contracting software": the words before a software noun say
+// who the vendor sells to, not what it is.
+const SOFTWARE_FOR = /\b(?:(?!(?:and|or|for|in|of|to|the|a|with|as) )[a-z&-]+ ){1,3}(?=(?:software|platform|saas|app|ai)\b)/g;
+
+/** The industry families a text evidences. Empty = not known. */
+export function industryFamilies(text: string | null | undefined): string[] {
+  const t = words(text ?? "").replace(SOFTWARE_FOR, "");
+  return [...new Set([...FAMILY_RE, ...SEGMENTS].filter(([, re]) => re.test(t)).map(([f]) => f))];
+}
+
 /** Same family = within; both recognised and disjoint = outside; otherwise unknown. */
 export function industryRelation(subject: string | null | undefined, target: string): Relation {
   const a = industryFamilies(subject), b = industryFamilies(target);
@@ -159,7 +186,7 @@ const TRIGGER_PATTERNS: Array<[TriggerType, RegExp]> = [
   ["funding", /\b(rais(e|ed|es|ing)|funding|series [a-f]|seed round|investment round|venture|private equity|ipo|grant)\b/],
   ["hiring", /\b(hir(e|es|ed|ing)|recruit|job (posting|opening)s?|headcount|open roles?|staffing up)\b/],
   ["product_launch", /\b(launch(es|ed|ing)?|new product|release[sd]?|unveil)\b/],
-  ["leadership_change", /\b(new (ceo|cfo|cio|cto|coo|vp|head|director|leader(ship)?)|appoint(s|ed|ment)?|named .* (ceo|cfo|cio|cto|coo)|leadership change|executive hire)\b/],
+  ["leadership_change", /\b(new (ceo|cfo|cio|cto|coo|vp|head|director|leaders?(hip)?)|appoint(s|ed|ing|ments?)?|named .* (ceo|cfo|cio|cto|coo)|leadership changes?|executive hire)\b/],
   ["technology", /\b(migrat(e|ing|ion)|implement(s|ing|ation)?|adopt(s|ing|ion)?|erp|crm|digital transformation|moving to (the )?cloud|tech stack|new system)\b/],
   ["acquisition", /\b(acquir(e|es|ed|ing)|acquisition|merger|merg(e|es|ed|ing))\b/],
   ["partnership", /\b(partner(s|ship)?( with)?|alliance|joint venture)\b/],

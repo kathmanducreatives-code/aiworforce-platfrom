@@ -20,11 +20,11 @@ import { businessUnderstanding, type BusinessUnderstanding } from "./businessMod
 import { parseGoals, type GoalInput, type StrategicGoal } from "./goalModel.ts";
 import type { LearnedRanking } from "./commercialRelevance.ts";
 
-export const STRATEGY_VERSION = "bstrat2";
+export const STRATEGY_VERSION = "bstrat3";
 
 export interface BrainStrategy {
   version: typeof STRATEGY_VERSION;
-  /** `bstrat2-` + hash of (context_id, version): same Brain + same parser = same id. */
+  /** `bstrat3-` + hash of (context_id, version): same Brain + same parser = same id. */
   strategy_id: string;
   goals: StrategicGoal[];
   understanding: BusinessUnderstanding;

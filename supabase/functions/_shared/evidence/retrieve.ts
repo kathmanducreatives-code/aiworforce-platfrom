@@ -152,6 +152,7 @@ function signalItem(r: Row, ws: string, now: Date): EvidenceItem {
     id: `lisa_signal:${r.id}`, workspace_id: ws, source_type: "lisa_signal",
     source_url: url, published_at: published, retrieved_at: retrieved,
     subject: { name: s(company.name) ?? s(nv.company_name) ?? s(r.subject_key), domain: s(company.domain) ?? ownSiteDomain(url, s(company.name) ?? s(nv.company_name)) },
+    ...(s(lisa.category) ? { event_type: s(lisa.category)! } : {}),
     content: `${synthetic ? "TEST FIXTURE (synthetic, not market evidence): " : ""}${desc ? `${title} — ${desc}` : title}`,
     ...(synthetic ? { synthetic: true } : {}),
     verification: applyFreshness(cls, "lisa_signal", { published_at: published, retrieved_at: retrieved }, now),

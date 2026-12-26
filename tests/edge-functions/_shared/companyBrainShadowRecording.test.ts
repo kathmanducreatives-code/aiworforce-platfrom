@@ -85,19 +85,23 @@ function orionInput(b: SharedBrainContext, strategy: boolean): RecommendationInp
     ...(strategy ? { strategy: strategyOf(b), leadFacts: new Map([["L1", { industry: "Truck Transportation", employee_count: "120" }]]) } : {}),
   };
 }
-// W6 adds `strategic_fit` beside the shadow; with its switch off it is record-only too (never in any text).
+// `strategic_fit` is the card's goal text; with the W6 switch off it orders nothing.
 const strip = <T extends { goal_shadow?: unknown; strategic_fit?: { shown: boolean } }>(c: T) => {
   assert(!c.strategic_fit?.shown);
   const { goal_shadow: _g, strategic_fit: _f, ...rest } = c; return rest;
 };
 
-Deno.test("W3 ORION: cards record the goal shadow; every rendered, prompted and stored view is byte-identical", async () => {
+Deno.test("W3 ORION: the shadow record never reaches a rendered, prompted or stored view; the goal text is the shared contract's", async () => {
   const b = await brain();
-  const off = buildRecommendations(orionInput(b, false));
+  const off = buildRecommendations({ ...orionInput(b, true), shadow: false });
   const on = buildRecommendations(orionInput(b, true));
+  const why = recommendationView(on).map((c) => c.why_it_matters);
+  assert(why[0].includes('serves your goal "Win logistics customers in the Midwest by March"'), why[0]);
+  assert(why[1].includes("serves no stated Company Brain goal") && !why[1].includes("shares"), why[1]);
+  assert(why[2].includes("is in the market of your goal") && why[2].includes("no current buying trigger"), why[2]);
   assert(off.every((c) => c.goal_shadow === undefined));
   assert(on.every((c) => c.goal_shadow !== undefined));
-  assertEquals(on.map(strip), off);
+  assertEquals(on.map(strip), off.map(strip));
   assertEquals(recommendationFact(on).text, recommendationFact(off).text, "the prompt fact does not change");
   assertEquals(renderRecommendations(on), renderRecommendations(off));
   assertEquals(JSON.stringify(recommendationView(on)), JSON.stringify(recommendationView(off)), "the panel's stored view does not change");

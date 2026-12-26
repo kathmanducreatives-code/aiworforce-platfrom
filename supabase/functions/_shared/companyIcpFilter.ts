@@ -73,7 +73,7 @@ function hasAny(text: string, terms: string[]): boolean {
 // contradicts a SaaS ICP. "Software Development" does not — it is the same
 // family, stated at a coarser grain, and the honest answer is UNKNOWN so
 // enrichment or semantic classification can resolve it.
-const INDUSTRY_FAMILIES: ReadonlyArray<{ family: string; tokens: readonly string[] }> = [
+export const INDUSTRY_FAMILIES: ReadonlyArray<{ family: string; tokens: readonly string[] }> = [
   { family: "software", tokens: [
     "saas", "software as a service", "software", "software development", "computer software",
     "information technology", "it services", "internet", "technology", "tech", "platform",

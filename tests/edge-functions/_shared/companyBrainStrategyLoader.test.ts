@@ -80,7 +80,7 @@ Deno.test("W1 loader: every context carries a strategy built from what it serves
   assert(r.ok);
   const s = r.context.strategy!;
   assertEquals(s.version, STRATEGY_VERSION);
-  assert(/^bstrat2-[a-p]{8}$/.test(s.strategy_id), s.strategy_id);
+  assert(/^bstrat3-[a-p]{8}$/.test(s.strategy_id), s.strategy_id);
   assertEquals(s.goals.map((g) => g.source), ["profile goals.gtm", r.context.goals[1].source]);
   assertEquals(s.goals[0].objective, "acquire_customers");
   assertEquals(s.goals[0].targets.places, ["ohio"]);

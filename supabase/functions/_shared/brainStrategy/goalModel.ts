@@ -123,6 +123,12 @@ function namedOf(text: string): string[] {
   return [...new Set(out)];
 }
 
+/**
+ * The goal without its own verb: "Acquire 20 customers" and "Expand into Texas" say what WE will do,
+ * not that prospects were acquired or are expanding.
+ */
+const eventText = (text: string) => text.replace(/^\s*(?:(?:we|our (?:goal|aim|priority) is) (?:want |need |plan )?(?:to )?|to )?(?:acquire|open|expand|hire|launch|raise|recruit|release|adopt|implement|partner with|merge)\b/i, " ");
+
 /** A goal as the loader holds it. `written_at`: when a person wrote it (ISO), when known. */
 export interface GoalInput { text: string; source: string; written_at?: string | null }
 
@@ -138,7 +144,7 @@ export function parseGoal(g: GoalInput, now: Date = new Date()): StrategicGoal {
   return {
     id: `goal:${fnv(`${g.source}|${lc(text)}`)}`, text, source: g.source, objective,
     targets: { industries, places, company_size, named_companies },
-    triggers: triggerTypesIn(text), metric: metricOf(text), horizon: anchoredHorizon(text, g.written_at, now), confidence,
+    triggers: triggerTypesIn(eventText(text)), metric: metricOf(text), horizon: anchoredHorizon(text, g.written_at, now), confidence,
   };
 }
 

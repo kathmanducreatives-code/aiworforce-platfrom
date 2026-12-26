@@ -90,7 +90,7 @@ Deno.test("W6 switch: off unless AGENTORY_ORION_GOAL_ORDER is explicitly on", ()
   for (const v of ["true", "1", "on", "ON"]) assertEquals(goalOrderEnabled(() => v), true);
 });
 
-Deno.test("W6 off: the order, every card text, the prompt fact and the panel are byte-identical; only a record says what would move", async () => {
+Deno.test("W6 off: the order, tiers and offers are today's; the goal text follows the shared contract; only a record says what would move", async () => {
   const b = await brain();
   const i = input(b);
   const cards = buildRecommendations(i);
@@ -98,9 +98,10 @@ Deno.test("W6 off: the order, every card text, the prompt fact and the panel are
   const r = applyGoalOrder(i.table, cards, { enabled: false });
   assert(r.table === i.table && r.cards === cards, "nothing is rebuilt when off");
   assertEquals(names(r.cards), names(plain));
-  assertEquals(recommendationFact(r.cards).text, recommendationFact(plain).text);
-  assertEquals(renderRecommendations(r.cards), renderRecommendations(plain));
-  assertEquals(recommendationView(r.cards), recommendationView(plain));
+  const noGoal = (cs: readonly RecommendationCard[]) => recommendationView(cs).map(({ why_it_matters: _w, ...v }) => v);
+  assertEquals(noGoal(r.cards), noGoal(plain), "only the goal text differs from a card without a strategy");
+  assert(!recommendationFact(r.cards).text.includes("are ordered by your Company Brain goals"), "no claim of an order that was not used");
+  assert(!renderRecommendations(r.cards).includes("approved preference"));
   assertEquals(r.cards.map((c) => stripFit({ ...c, goal_shadow: undefined } as RecommendationCard)), plain.map((c) => stripFit({ ...c, goal_shadow: undefined } as RecommendationCard)));
   assertEquals(r.record!.applied, false);
   assertEquals(r.record!.moved, 3, "Buckeye and Cedar would move up past Alamo");
@@ -134,8 +135,9 @@ Deno.test("W6 on: the card names the goal served by concept, with the deadline; 
   const r = applyGoalOrder(i.table, buildRecommendations(i), { enabled: true });
   const card = (n: string) => r.cards.find((c) => c.name === n)!;
   const buck = whyItMattersText(card("Buckeye Logistics"));
-  assertStringIncludes(buck, 'serves your goal "Win logistics customers in the Midwest by March"');
+  assertStringIncludes(buck, 'is in the market of your goal "Win logistics customers in the Midwest by March"');
   assertStringIncludes(buck, "place (midwest)");
+  assertStringIncludes(buck, "no current buying trigger for it is stored");
   assertStringIncludes(buck, "due 2027-03-31, 97 days left");
   assertStringIncludes(whyItMattersText(card("Alamo Logistics")), "serves no stated Company Brain goal");
   for (const c of r.cards) assert(!whyItMattersText(c).includes("shares:"), c.name);

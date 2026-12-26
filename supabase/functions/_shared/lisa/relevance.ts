@@ -18,7 +18,9 @@ import { normalizeCompany } from "./sourceQuality.ts";
 import type { LisaCategory, LisaSignal, Relevance, WatchSubject } from "./types.ts";
 import { strategyOf } from "../companyBrainAgentViews.ts";
 import { brainShadowEnabled, lisaLexicalGoalWords, shadowGoalRecord, type GoalShadowRecord } from "../brainStrategy/shadow.ts";
-import type { TriggerType } from "../brainStrategy/concepts.ts";
+import { placesIn, type TriggerType } from "../brainStrategy/concepts.ts";
+import { matchGoal } from "../brainStrategy/goalMatch.ts";
+import type { RelevanceSubject } from "../brainStrategy/commercialRelevance.ts";
 
 const lc = (s: string) => s.toLowerCase();
 const US_STATES = ["alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"];
@@ -138,8 +140,10 @@ export function evaluateRelevance(
       const country = foreignCountry(location ?? text, brain.canonical.target_customer.geography);
       if (country) { score -= 15; reasons.push(`Outside your target geography: ${country} is not in ${brain.canonical.target_customer.geography.join(", ")} (−15)`); }
     }
-    const goal = brain.goals.find((g) => g.text.split(/[^a-z0-9]+/i).some((w) => w.length >= 5 && lc(text).includes(lc(w))));
-    if (goal) { score += 10; reasons.push(`Relates to your goal: ${goal.text.slice(0, 60)} (+10)`); matters.push(`it relates to your goal "${goal.text.slice(0, 60)}"`); }
+    // The shared contract (brainStrategy/goalMatch.ts): the goal's market AND one of its buying triggers.
+    const strategy = strategyOf(brain), subject = goalSubject(s, text, location);
+    const goal = strategy.goals.map((g) => ({ text: g.text, m: matchGoal(g, subject, strategy.understanding) })).find((x) => x.m.level === "served");
+    if (goal) { score += 10; reasons.push(`Relates to your goal: ${goal.text.slice(0, 60)} — ${goal.m.matched.join(", ")} (+10)`); matters.push(`it relates to your goal "${goal.text.slice(0, 60)}"`); }
   } else {
     reasons.push("No Company Brain: relevance to your business is not known");
   }
@@ -166,16 +170,19 @@ export function evaluateRelevance(
   return { ...base, score, band, reasons, excluded_by: null, why_it_matters, ...(goal_shadow ? { goal_shadow } : {}) };
 }
 
+/** The event as the goal contract reads it. The category IS the trigger type; a contradicted event evidences nothing. */
+function goalSubject(s: LisaSignal, text: string, location: string | null): RelevanceSubject {
+  return { ref: s.dedupe_key ?? s.company_name, kind: s.subject_type, industry: text, location: placesIn(location).length ? location : text,
+    triggers: s.verification.level === "contradicted" ? [] : [s.category as TriggerType] };
+}
+
 /**
- * W4 shadow: LISA's goal rule (any 5+-letter goal word in the event text) beside the concept match.
- * The event category IS the trigger type. Recorded only; never throws.
+ * W4 shadow: the retired word rule (any 5+-letter goal word in the event text) beside the contract. Recorded only; never throws.
  */
 export function lisaGoalShadow(brain: SharedBrainContext, s: LisaSignal, text: string, location: string | null): GoalShadowRecord | null {
   if (!brainShadowEnabled()) return null;
   try {
-    return shadowGoalRecord(strategyOf(brain), {
-      ref: s.dedupe_key ?? s.company_name, industry: text, location: location ?? text, triggers: [s.category as TriggerType],
-    }, (g) => lisaLexicalGoalWords(g.text, text));
+    return shadowGoalRecord(strategyOf(brain), goalSubject(s, text, location), (g) => lisaLexicalGoalWords(g.text, text));
   } catch {
     return null;
   }

@@ -226,7 +226,7 @@ Deno.test("unified research · R5 one LISA vocabulary: search planning reads tri
   // Where the strategy concepts (ranking/explanation only) read differently, search planning does not use them.
   const src = Deno.readTextFileSync(new URL("../../../../supabase/functions/_shared/lisa/researchPlan.ts", import.meta.url));
   assertFalse(/triggerTypesIn/.test(src), "researchPlan.ts never reads the strategy trigger vocabulary");
-  assertEquals(triggerTypesIn("Appointing a new CISO"), [], "known difference: concepts miss it, LISA reads leadership_change");
+  assertEquals(triggerTypesIn("Appointing a new CISO"), ["leadership_change"], "both read it alike since the goal contract");
   assertEquals(triggerCategory("Appointing a new CISO"), "leadership_change");
 });
 
