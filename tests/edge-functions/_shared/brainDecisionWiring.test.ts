@@ -69,6 +69,7 @@ function fakeDb(rows: Record<string, Array<Record<string, unknown>>>, log: Q[]):
         select(c: string) { q.cols = c; return b; },
         eq(c: string, v: unknown) { q.eqs.push([c, v]); return b; },
         in(c: string, vs: unknown[]) { q.ins = [c, vs]; return b; },
+        order() { return b; },
         limit() { return b; },
         then(res: (v: unknown) => unknown) {
           const data = (rows[table] ?? []).filter((r) => q.eqs.every(([c, v]) => r[c] === v) && (!q.ins || q.ins[1].includes(r[q.ins[0]])));

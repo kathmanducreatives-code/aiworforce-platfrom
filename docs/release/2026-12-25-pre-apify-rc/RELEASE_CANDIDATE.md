@@ -1,5 +1,7 @@
 # Pre-Apify release candidate (2026-12-25)
 
+> **Next candidate, not deployed: `2e604109`** (section 13). It adds the ORION and Company Brain acceptance fixes. Sections 1 to 12 describe `d39f43d0`, which is what Brain TEST runs.
+
 Status: **deployed to Brain TEST `jekgwafobrzamoupehnn` on 2026-12-26 with the owner's approval** (results in section 12). Nothing in production.
 Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models $0. No secret, flag, ceiling, migration or hosted data was changed.
 
@@ -14,7 +16,7 @@ Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models 
 | Contents | `8b49289d` + industry synonyms and test fix (`58e5f419`) + Refined Titanium (`097780cd`) + `d632f982` + browser-acceptance fixes (`4dc51f20`) + signal-decision fixes (`44ecf99d`, merged without conflicts in `d39f43d0`) |
 | Frontend | Not hosted: it runs locally against Brain TEST. This branch has Refined Titanium **without** the signal dossier. The owner chose to include the dossier in the design session (2026-12-25), which merges this commit into `claude/agentory-canonical`; that merge needs its own regression and browser pass before it replaces this frontend. |
 
-Later commits on this branch change documentation only. Deploy the SHA above.
+The SHA above is what is deployed. For the next deployment use section 13.
 
 **Repinned 2026-12-25** from `4dc51f20` to `d39f43d0`, on the owner's instruction. Between the two, the only function code that differs is `_shared/brainStrategy/decisionSubject.ts` and `decisionActions.ts`, bundled only by `company-brain-memory`. The browser code differs in `useSignalReviews.ts` and `signalReviews.ts`, which `claude/agentory-canonical` must also take.
 
@@ -223,3 +225,94 @@ H5b left two records on TEST by design: the review, and a Brain memory that tell
 - **Canonical frontend:** `claude/agentory-canonical` now contains `d39f43d0` (at `c7dbc498`, local only, not pushed), with functions and migrations identical to the deployed release. The design session reports its regression passed; an earlier trial merge here passed 971 + 16 UI tests and the build.
 - **Actor build 0.0.46: available.** The owner ran Apify's free input check for that build with their own key on 2026-12-26 and reported it valid. No run was started. The current build is 0.0.49; the pin stays at 0.0.46.
 - **Two past Apify attempts are unexplained:** 2026-12-23 12:41 UTC was refused before starting (HTTP 409, released at $0, reason lost); 2026-12-25 14:03 UTC got no clear answer (up to $0.00805, still held as uncertain). A removed build does not explain the first, since 0.0.46 is available. This release records the refusal reason.
+
+## 13. Next candidate: ORION and Company Brain acceptance fixes (not deployed)
+
+| | |
+|---|---|
+| Deploy SHA | **`2e604109a5c672ba066a715694b7aff61278febb`** |
+| Contents | `d39f43d0` + `febffbbd` (merged without conflicts) + the test-fixture fix already on this branch |
+| Functions to deploy | `company-brain-memory`, then `pilot-chat` |
+| Migrations, secrets, flags, frontend | None |
+| Details and evidence | `docs/integration/ORION_BRAIN_ACCEPTANCE_2026-12-26.md` |
+
+**Why before a paid pilot:** on `d39f43d0` ORION chat can recommend a company the Company Brain excludes, when only the stored account's industry or place shows the match.
+
+**Why two functions:** eleven bundle a changed file. In the other nine (`agent-collaboration`, `daily-brief`, `lead-pipeline`, `lisa-monitor`, `orchestrate`, `run-agent`, `run-monitoring-scan`, `run-radar-scan`, `workforce-dashboard`) no decision or visible text changes while `AGENTORY_BRAIN_STRATEGY_PROMPT` is off; only their recorded strategy changes (version `bstrat2`, and default triggers left out), and nothing compares the versions. `deploy-status` will show those nine as different: expected. Deploy them before turning that flag on.
+
+### Regression on `2e604109`
+| Suite | Result |
+|---|---|
+| Edge functions | 11,330 passed, 0 failed |
+| Database contracts, Brain and ORION | 147 passed, 0 failed (PostgREST 12.2.3) |
+| Function type check | Pass (`pilot-chat`, `company-brain-memory`, `daily-brief`, `lead-pipeline`, `lisa-monitor`, `run-agent`) |
+
+Run on `febffbbd`, whose code differs only by the test fixture: all 568 database contracts, 958 + 16 frontend tests (984 with the fixes on canonical `c7dbc498`), types 23, lint 1,258. The production build passed on canonical.
+
+### Deploy (only after approval)
+`deploy-status` must first show both functions at `d39f43d0`. If not, stop.
+
+```bash
+scripts/test-env/brain-test deploy-status --ref 2e604109a5c672ba066a715694b7aff61278febb company-brain-memory pilot-chat
+```
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref 2e604109a5c672ba066a715694b7aff61278febb --confirm jekgwafobrzamoupehnn company-brain-memory
+```
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref 2e604109a5c672ba066a715694b7aff61278febb --confirm jekgwafobrzamoupehnn pilot-chat
+```
+
+### Rollback
+Triggers are those in section 5. No database step.
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9d12e --confirm jekgwafobrzamoupehnn pilot-chat company-brain-memory
+```
+
+### Hosted no-spend checks
+| # | Step | Pass |
+|---|---|---|
+| A1 | Stamps and unauthenticated POST for both functions | `2e604109`, 401 |
+| A2 | Open the Company Brain page and its Learning panel | Loads; the decision count is unchanged |
+| A3 | Open an old ORION chat with cards | Loads; no 5xx |
+| A4 | Spend snapshot before and after | Identical |
+
+Whether ORION's live answers respect an exclusion needs a model, so it waits for the budget (about 2027-01-01). Do not create artificial feedback in Northwind for these checks.
+
+## 14. Deployed: `2e604109` on Brain TEST, 2026-12-26
+
+**A1 to A4 pass. No rollback trigger occurred.** Only the two functions in section 13 were deployed, one at a time.
+
+| Function | Before | After | Build stamp |
+|---|---|---|---|
+| `company-brain-memory` | v26, `d39f43d0` | v27 | `2e604109a5c672ba066a715694b7aff61278febb@2026-12-26T06:24:43Z` |
+| `pilot-chat` | v43, `d39f43d0` | v44 | `2e604109a5c672ba066a715694b7aff61278febb@2026-12-26T06:25:04Z` |
+
+Unchanged: `daily-brief` v28 and `lead-pipeline` v31 at `d39f43d0`; `lisa-monitor` v33 at `8b49289d`, the same bundle as `d39f43d0`. Before this deployment, `company-brain-memory`, `daily-brief` and `lead-pipeline` had briefly run `6afe6ab8`; they were rolled back to `d39f43d0` at 06:15 UTC.
+
+**Before deploying:** both functions matched `d39f43d0`; `d39f43d0` is an ancestor; `accounts.location`, which the new code reads, exists on TEST.
+
+| # | Result | Evidence |
+|---|---|---|
+| A1 | Pass | Both stamps show `2e604109`; signed-out POST returns 401 on both |
+| A2 | Pass | Company Brain page loads. Learning panel, read-only check: "Based on 2 decisions from the last 120 days", no pattern yet. The request returned 200. Decisions 2 before and after; feedback 0, memory 3, proposals 3, history 3, requests 3, all unchanged |
+| A3 | Pass | The 24 December ORION chat loads with all 10 recommendation cards and its sources. No 5xx in the function logs from 06:24:40 to 06:38 UTC |
+| A4 | Pass | The full spend snapshots before and after are identical |
+
+**Spend snapshot, before and after** (since 2026-12-25 00:00 UTC)
+
+| Item | Value |
+|---|---|
+| Model meter, 30 days | $0.2631 of $0.25; 0 calls, $0.00 since |
+| Platform credits | 19, 0 reserved |
+| LISA runs since | 0 |
+| Provider ledger | Apify: 1 uncertain, up to $0.00805 (from 25 December). LeadOcean: 1 settled, 2 records |
+| LeadOcean remaining | 953 |
+| New signals or leads | 0 |
+
+**Limits of these checks**
+- A3 reads stored messages. No signed-in message was sent to `pilot-chat`, because that needs a model. ORION's live handling of exclusions is still untested on TEST.
+- A2 and A3 used the interface at `60c39596`. The canonical copy on port 8105 fails on the Company Brain page with a duplicate-React error. Its dev server's package cache was overwritten by another local server; no TEST function had been called when it failed.
+- The interface calls `tool-availability` and `integration-readiness`, which return 404 because they are not installed on TEST. This is not part of this change.

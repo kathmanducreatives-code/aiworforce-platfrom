@@ -16,6 +16,7 @@
 // Nothing is inferred beyond the Brain's own words: no trigger is invented for a business that
 // declared none (the gap says so instead). PURE, deterministic, no model.
 
+import { SAAS_FUNDING_TRIGGERS, SAAS_HIRING_TRIGGERS } from "../companyBrainCompiler.ts";
 import { COLLECTED_TRIGGERS, triggerTypesIn, type TriggerType } from "./concepts.ts";
 
 type Rec = Record<string, unknown>;
@@ -54,7 +55,11 @@ export function businessUnderstanding(canonical: unknown, facts: ReadonlyArray<{
   const positioning = rec(c.positioning);
   const target = rec(c.target_customer);
   const personas = rec(c.buyer_personas);
-  const triggers = rec(c.triggers);
+  // The compiler adds search defaults for a software seller (raised funding, SDR roles). They widen a
+  // search; they are not events this business said make its customers buy, so they are left out here.
+  const compiled = rec(c.triggers), stated = new Set([...strs(compiled.declared), ...strs(c.jobs_to_watch)]);
+  const own = (field: string, defaults: readonly string[]) => strs(compiled[field]).filter((p) => stated.has(p) || !defaults.includes(p));
+  const triggers: Rec = { ...compiled, hiring: own("hiring", SAAS_HIRING_TRIGGERS), funding: own("funding", SAAS_FUNDING_TRIGGERS) };
 
   // Canonical shapes: company_summary {product_name, category, description, value_prop, target_outcome};
   // positioning {promise, proof_themes, …}; the richer V2 positioning (offer, use_cases,

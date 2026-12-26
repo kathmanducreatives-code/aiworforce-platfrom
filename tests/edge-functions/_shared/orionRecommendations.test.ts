@@ -105,7 +105,7 @@ Deno.test("a not-yet-verified workspace: every unrejected company may be offered
 
 Deno.test("a Company Brain exclusion makes a verified company not recommendable, and says which rule", () => {
   const ex: Parameters<typeof matchExclusion>[0] = { companies: [], industries: ["food packaging"], geographies: [], keywords: [], items: [] };
-  const cards = buildRecommendations(input({ excluded: (c) => { const h = matchExclusion(ex, c); return h ? { label: h } : null; } }));
+  const cards = buildRecommendations(input({ excluded: (c) => { const h = matchExclusion(ex, { ...c, industry: c.text }); return h ? { label: h } : null; } }));
   const river = cards.find((c) => c.name === "Riverbend Plastics")!;
   assertFalse(river.recommendable);
   assertStringIncludes(river.not_recommended_because!, "excluded by your Company Brain rule");

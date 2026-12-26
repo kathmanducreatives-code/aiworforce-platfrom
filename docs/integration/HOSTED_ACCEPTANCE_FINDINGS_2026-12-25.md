@@ -1,9 +1,29 @@
 # Hosted acceptance findings at `8b49289d`
 
+> **Update 2026-12-26:** the release candidate was repinned to `d39f43d0` and deployed to Brain TEST. See `ORION_BRAIN_ACCEPTANCE_2026-12-26.md` for what followed.
+
 **Date:** 2026-12-25. **For:** Codex and Account 2.
 **Base of these fixes:** `d632f982` (`claude/pre-apify-acceptance-fixes`), which is itself on `8b49289d`.
 
 Nothing was deployed, migrated, enabled or paid for. This session has no read access to Brain TEST (SQL and logs both answer "permission denied"), so hosted facts below are marked **to check**, with the query to run.
+
+## 0. Update: hosted result and release candidate
+
+**Hosted check passed at the UI level** (owner, Northwind TEST, `8b49289d`). Ignoring the unreviewed Framery signal returned HTTP 200 and moved the count from 0 to 1. No reason was given, no pattern was suggested, "Send for review" stayed disabled, and credits stayed at 19. Recording works on TEST, so the earlier zero most likely means no counted verdict had been given; Q1 can confirm it. **Q1–Q3 are still pending.**
+
+That decision was recorded by the old code. Events are append-only, so it will not gain a company or trigger from the fixes.
+
+**`4dc51f20` does not contain `44ecf99d`:** both branch from `d632f982`. They are merged, without conflicts, at:
+
+`d39f43d05369ac38cd4140de44a8121a77f9d12e` on `claude/agentory-audit-roadmap-64uq8n`
+
+- Against `claude/pre-apify-rc` (`f937d9fa`), it differs only in the ten files of `44ecf99d`. `claude/pre-apify-rc` can fast-forward to it.
+- **The release manifest pins `4dc51f20`. Deploying that SHA leaves these fixes out.** Account 2 or Codex needs to change the pinned SHA in `RELEASE_CANDIDATE.md` (sections 1, 3, 4 and the stamps in 4 and 6). This session did not edit that file.
+- The function list and order do not change. Only `company-brain-memory` bundles the server fix, and it is already in the release. No migration, secret or flag.
+- The review-writer and failure-logging fixes are frontend only. They must also reach `claude/agentory-canonical`, if that becomes the frontend.
+- Regression on the merge: edge 11,330 / 0 failed; frontend 958 + 16 / 0 failed; tsc 23; eslint 1,258; build ok. Ten database contract files pass, including `fencedWrite` on PostgREST 12.2.3. The full contract suite was not rerun on the merge.
+
+**After deploying, one $0 check:** Save or Ignore an unreviewed LISA signal. The response should include `identity`, and `features.trigger` should be LISA's category.
 
 ## 1. Learning count stays at zero
 
@@ -35,7 +55,7 @@ The response now carries `identity`: `account`, `domain_matched`, `domain_unmatc
 
 **`tool-availability`:** the function is in the repo but was not deployed on Brain TEST when that was last recorded (acceptance plan §10). The browser reports it as a CORS error and the app falls back to built-in defaults, so tool status on TEST is a default, not a reading.
 - `d632f982` stops every component repeating the failed call.
-- Deploying it is Codex's decision. It needs a signed-in user, reads only whether keys are present, and calls no provider.
+- The release manifest (section 9) recommends not deploying it yet: it reads global keys, not each workspace's connection. It needs a signed-in user, reads only whether keys are present, and calls no provider.
 - It checks `FIRECRAWL_API_KEY`, not LISA's `LISA_FIRECRAWL_API_KEY`, so it can say Firecrawl is not configured while LISA can use it.
 
 **Auth lock:** `Auth.tsx` awaited a query inside `onAuthStateChange`, which can wait on the lock its caller holds until auth-js takes the lock over after 5 seconds. `d632f982` fixes this and retries a stolen lock. Added here: saving a review reads the local session instead of making a `getUser()` network call under the lock. RLS still requires `user_id = auth.uid()`. The cause is from reading the code and auth-js; the warning was not reproduced in a browser.

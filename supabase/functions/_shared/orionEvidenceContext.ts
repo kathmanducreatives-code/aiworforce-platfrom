@@ -17,7 +17,6 @@
 // Feature-flagged by the caller (AGENTORY_ORION_EVIDENCE_CONTEXT); off by default.
 
 import type { SharedBrainContext } from "./companyBrainContextLoader.ts";
-import { matchExclusion } from "./brainMemoryModel.ts";
 import { VERIFICATION_LABEL, type EvidenceItem } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
 import { retrieveEvidence, type EvidenceDb } from "./evidence/retrieve.ts";
@@ -26,9 +25,9 @@ import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, t
 import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
 import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
-import { applyGoalOrder, buildRecommendations, goalOrderEnabled, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
+import { applyGoalOrder, buildRecommendations, goalOrderEnabled, withExclusions, type ExclusionSubject, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
 import { orionAssessmentFor, type OrionAssessmentView } from "./orionAssessmentReadModel.ts";
-import { strategyOf } from "./companyBrainAgentViews.ts";
+import { brainExclusionFor, strategyOf } from "./companyBrainAgentViews.ts";
 import { brainShadowEnabled } from "./brainStrategy/shadow.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
@@ -293,7 +292,7 @@ export function buildOrionEvidenceDigest(i: {
   const display: OrionEvidenceDisplayItem[] = [];
   i.items.forEach((e, n) => {
     const who = e.subject.name ?? e.subject.domain ?? "workspace";
-    const ex = i.brain ? matchExclusion(i.brain.exclusions, { name: e.subject.name, domain: e.subject.domain, industry: e.content }) : null;
+    const ex = i.brain ? brainExclusionFor(i.brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, location: e.d2?.location }) : null;
     const src = host(e.source_url) ?? e.provenance.table;
     const ageDays = ageInDays(e.published_at ?? e.retrieved_at, i.now);
     const historical = isHiring(e) && ageDays != null && ageDays > HIRING_CURRENT_DAYS;
@@ -420,17 +419,20 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
     }
     // W3 shadow (record only): the Brain strategy and each lead's stored D2 facts, so every card can
     // carry the word-vs-concept goal comparison. AGENTORY_BRAIN_SHADOW=false switches it off.
-    const leadFacts = new Map<string, { industry: string | null; employee_count: string | null }>();
-    for (const e of got.items) if (e.source_type === "lead" && e.d2) leadFacts.set(e.provenance.record_id, { industry: e.d2.industry, employee_count: e.d2.employee_count });
+    const leadFacts = new Map<string, { industry: string | null; employee_count: string | null; location?: string | null }>();
+    for (const e of got.items) if (e.source_type === "lead" && e.d2) leadFacts.set(e.provenance.record_id, { industry: e.d2.industry, employee_count: e.d2.employee_count, location: e.d2.location ?? null });
     // W6: goal-aware order inside ties. AGENTORY_ORION_GOAL_ORDER=true applies it; otherwise (shadow on)
     // only what WOULD move is recorded. Either way eligibility, tiers and stored fits are untouched.
     const shadowOn = brainShadowEnabled(), orderOn = goalOrderEnabled();
     const strategy = got.brain && (shadowOn || orderOn) ? strategyOf(got.brain) : null;
-    const built = buildRecommendations({
+    const recInput = {
       table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, assessments, strategy, leadFacts, shadow: shadowOn,
-      excluded: got.brain ? (c) => { const hit = matchExclusion(got.brain!.exclusions, c); return hit ? { label: hit } : null; } : undefined,
-    });
-    const ordered = applyGoalOrder(lead_table, built, { enabled: orderOn });
+      excluded: got.brain ? (c: ExclusionSubject) => { const hit = brainExclusionFor(got.brain!, c); return hit ? { label: hit } : null; } : undefined,
+    };
+    // The ranked list carries the exclusions too, so its rules, check and fallback never offer an excluded company.
+    const ruled = withExclusions(recInput);
+    const built = buildRecommendations({ ...recInput, table: ruled });
+    const ordered = applyGoalOrder(ruled, built, { enabled: orderOn });
     return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table: ordered.table, recommendations: ordered.cards, goal_order: ordered.record };
   } catch (e) {
     console.warn("[orion-evidence] unavailable", e instanceof Error ? e.message : String(e));
