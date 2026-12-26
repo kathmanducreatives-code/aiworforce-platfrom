@@ -1,0 +1,757 @@
+{
+ "note": "Labels written before the goal-matching code existed. Headlines are publishers' text and are not stored; `url` is a short pointer to the source.",
+ "frozen_at": "2026-12-26",
+ "sha256": "be2a4064c9253a7f5c5826b09e6a34205cd8620adcdaa0592fde747845e15e57",
+ "goals": {
+  "northwind": "Acquire 20 new B2B customers in the United States within the next 90 days.",
+  "field_texas": "Win 15 field service customers in Texas within 90 days",
+  "mfg_midwest": "Win 10 manufacturing customers in the Midwest that are appointing new leaders",
+  "monitor": "Monitor competitors for pricing changes, product launches, new funding and market expansion."
+ },
+ "rule": "yes: the headline states a target industry, a place inside the target market, and an event type that is a buying trigger. unproven: right industry and trigger, but the place is not stated precisely enough. no: anything else.",
+ "rows": [
+  {
+   "id": "h01",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "alabama",
+   "category": "expansion",
+   "url": "wboc.com/article_2b819a52",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h02",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "alabama",
+   "category": "expansion",
+   "url": "wboc.com/article_28f6d86e",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h03",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "washington",
+   "category": "expansion",
+   "url": "achrnews.com/articles/154955",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h04",
+   "industries": [
+    "field"
+   ],
+   "place": "pennsylvania",
+   "category": "expansion",
+   "url": "achrnews.com/articles/154827",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h05",
+   "industries": [
+    "field"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "webull.com/news/15271332499891200",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "yes",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h06",
+   "industries": [
+    "field"
+   ],
+   "place": null,
+   "category": "expansion",
+   "url": "tullahomanews.com/?p=106176",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "unproven",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h07",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "colorado",
+   "category": "expansion",
+   "url": "achrnews.com/articles/154028",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h08",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "achrnews.com/articles/164339",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "yes",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h09",
+   "industries": [
+    "field"
+   ],
+   "place": "colorado",
+   "category": "expansion",
+   "url": "franchise.org/2026/08",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h10",
+   "industries": [
+    "dist",
+    "mfg"
+   ],
+   "place": "ohio",
+   "category": "expansion",
+   "url": "mdm.com/park-ohios-supply-technologies",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h11",
+   "industries": [
+    "dist"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "mdm.com/?p=177276",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h12",
+   "industries": [
+    "dist"
+   ],
+   "place": "ohio",
+   "category": "expansion",
+   "url": "mdm.com/?p=361765",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h13",
+   "industries": [
+    "dist"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "mdm.com/distributor-wire-cable",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h14",
+   "industries": [
+    "dist"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "mdm.com/lonestar-electric-plans-el-paso-dc",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h15",
+   "industries": [
+    "contract"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "constructionowners.com/harper",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h16",
+   "industries": [
+    "contract"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "briefglance.com/hensel-phelps",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h17",
+   "industries": [
+    "contract"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "constructionbriefing.com/8049517",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h18",
+   "industries": [
+    "contract"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "finance.yahoo.com/155602925",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h19",
+   "industries": [
+    "mfg"
+   ],
+   "place": "wisconsin",
+   "category": "leadership_change",
+   "url": "biztimes.com/delavan-based-microprecision",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "yes",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h20",
+   "industries": [
+    "mfg"
+   ],
+   "place": "united states",
+   "category": "leadership_change",
+   "url": "webull.com/news/15503239685678080",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "unproven",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h21",
+   "industries": [
+    "mfg"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "pulse2.com/precision-production",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "unproven",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h22",
+   "industries": [
+    "mfg"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "biospace.com/vantedge",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "unproven",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h23",
+   "industries": [
+    "mfg"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "automation.com/greene-tweed",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "unproven",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h24",
+   "industries": [
+    "mfg"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "kbew98country.com/181349",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "unproven",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h25",
+   "industries": [
+    "other"
+   ],
+   "place": "ohio",
+   "category": "expansion",
+   "url": "newsroom.clevelandclinic.org/2026/06/11",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h26",
+   "industries": [
+    "other"
+   ],
+   "place": "california",
+   "category": "expansion",
+   "url": "vitals.sutterhealth.org/?p=50285",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h27",
+   "industries": [
+    "other"
+   ],
+   "place": "florida",
+   "category": "expansion",
+   "url": "wsvn.com/mount-sinai",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h28",
+   "industries": [
+    "other"
+   ],
+   "place": "alabama",
+   "category": "expansion",
+   "url": "fox10tv.com/2026/08/11",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h29",
+   "industries": [
+    "other"
+   ],
+   "place": "pennsylvania",
+   "category": "expansion",
+   "url": "healthcaredesignmagazine.com/163766",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h30",
+   "industries": [
+    "other"
+   ],
+   "place": null,
+   "category": "funding",
+   "url": "securityweek.com/socradar",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h31",
+   "industries": [
+    "other"
+   ],
+   "place": null,
+   "category": "funding",
+   "url": "citybiz.co/?p=885138",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h32",
+   "industries": [
+    "other"
+   ],
+   "place": "united states",
+   "category": "funding",
+   "url": "intelligentcio.com/emergent",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h33",
+   "industries": [
+    "other"
+   ],
+   "place": "united states",
+   "category": "funding",
+   "url": "businessnewsaustralia.com/procurepro",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h34",
+   "industries": [
+    "other"
+   ],
+   "place": null,
+   "category": "funding",
+   "url": "siliconangle.com/2026/01/15",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h35",
+   "industries": [
+    "mfg"
+   ],
+   "place": "poland",
+   "category": "expansion",
+   "url": "danfoss.com/opens-new-plant-in-poland",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h36",
+   "industries": [
+    "mfg"
+   ],
+   "place": "germany",
+   "category": "expansion",
+   "url": "mercomindia.com/sma-solar",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h37",
+   "industries": [
+    "mfg"
+   ],
+   "place": "india",
+   "category": "expansion",
+   "url": "krones.com/opens-new-plant-in-india",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h38",
+   "industries": [
+    "mfg"
+   ],
+   "place": "india",
+   "category": "expansion",
+   "url": "steelorbis.com/sms-group",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h39",
+   "industries": [
+    "mfg"
+   ],
+   "place": "poland",
+   "category": "expansion",
+   "url": "daikin.eu/poland",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h40",
+   "industries": [
+    "mfg"
+   ],
+   "place": "poland",
+   "category": "expansion",
+   "url": "aftermarketnews.com/henniges",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h41",
+   "industries": [
+    "mfg"
+   ],
+   "place": "wisconsin",
+   "category": null,
+   "url": "fleetequipmentmag.com/stoughton",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h42",
+   "industries": [
+    "mfg"
+   ],
+   "place": null,
+   "category": null,
+   "url": "pressroom.pella.com/spirit-of-giving",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h43",
+   "industries": [
+    "mfg"
+   ],
+   "place": null,
+   "category": null,
+   "url": "woodworkingnetwork.com/kolbe",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h44",
+   "industries": [
+    "other"
+   ],
+   "place": "united states",
+   "category": "expansion",
+   "url": "merca20.com/daves",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h45",
+   "industries": [
+    "other"
+   ],
+   "place": "illinois",
+   "category": "expansion",
+   "url": "costar.com/294753241",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h46",
+   "industries": [
+    "other"
+   ],
+   "place": "california",
+   "category": "expansion",
+   "url": "nrn.com/jollibee",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h47",
+   "industries": [
+    "other"
+   ],
+   "place": "united states",
+   "category": "expansion",
+   "url": "chainstoreage.com/freddys",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h48",
+   "industries": [
+    "contract",
+    "field"
+   ],
+   "place": null,
+   "category": "hiring",
+   "url": "biztimes.com/faith-technologies-to-hire-800",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "unproven",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "h49",
+   "industries": [
+    "contract",
+    "field"
+   ],
+   "place": "texas",
+   "category": "hiring",
+   "url": "constructiondive.com/733505",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "yes",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  }
+ ]
+}
