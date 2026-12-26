@@ -1,0 +1,545 @@
+{
+ "note": "Labels written after the contract was written and committed, before it read these headlines. Headlines are publishers' text and are not stored; `url` is a short pointer to the source.",
+ "frozen_at": "2026-12-26",
+ "sha256": "2f24591e2934c3d34f2dedbddbdb49a36ba86975cef2943c87ac077aa80cd4d3",
+ "goals": {
+  "northwind": "Acquire 20 new B2B customers in the United States within the next 90 days.",
+  "field_texas": "Win 15 field service customers in Texas within 90 days",
+  "mfg_midwest": "Win 10 manufacturing customers in the Midwest that are appointing new leaders",
+  "monitor": "Monitor competitors for pricing changes, product launches, new funding and market expansion."
+ },
+ "rule": "yes: the headline states a target industry, a place inside the target market, and an event type that is a buying trigger. unproven: right industry and trigger, but the place is not stated precisely enough. no: anything else.",
+ "rows": [
+  {
+   "id": "k01",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "florida",
+   "category": "leadership_change",
+   "url": "businessobserverfl.com/2026/oct/05",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k02",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "streetinsider.com/26519030",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k03",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "florida",
+   "category": "expansion",
+   "url": "finance.yahoo.com/134500256",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k04",
+   "industries": [
+    "field"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "webull.com/news/16018498253890560",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k05",
+   "industries": [
+    "field"
+   ],
+   "place": "united states",
+   "category": "leadership_change",
+   "url": "prnewswire.com/301546810",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k06",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "florida",
+   "category": "leadership_change",
+   "url": "achrnews.com/articles/154794",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k07",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "contractingbusiness.com/55311689",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k08",
+   "industries": [
+    "field"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "achrnews.com/articles/140946",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k09",
+   "industries": [
+    "field",
+    "contract"
+   ],
+   "place": "tennessee",
+   "category": "leadership_change",
+   "url": "achrnews.com/articles/163954",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k10",
+   "industries": [
+    "field"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "phcppros.com/articles/24193",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k11",
+   "industries": [
+    "mfg"
+   ],
+   "place": "ohio",
+   "category": "expansion",
+   "url": "plasticstoday.com/robin-industries",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k12",
+   "industries": [
+    "mfg"
+   ],
+   "place": "michigan",
+   "category": "expansion",
+   "url": "plasticstoday.com/us-farathane",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k13",
+   "industries": [
+    "mfg"
+   ],
+   "place": "michigan",
+   "category": "expansion",
+   "url": "manufacturing.net/22936536",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k14",
+   "industries": [
+    "mfg"
+   ],
+   "place": "michigan",
+   "category": "expansion",
+   "url": "plantservices.com/55328329",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k15",
+   "industries": [
+    "mfg"
+   ],
+   "place": "michigan",
+   "category": "expansion",
+   "url": "michigan.gov/2026/08/05",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k16",
+   "industries": [
+    "other"
+   ],
+   "place": "united states",
+   "category": null,
+   "url": "whitehouse.gov/2026/08",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k17",
+   "industries": [
+    "dist"
+   ],
+   "place": null,
+   "category": "leadership_change",
+   "url": "mdm.com/vallen-appoints-key-execs",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k18",
+   "industries": [
+    "other"
+   ],
+   "place": "georgia",
+   "category": "expansion",
+   "url": "webull.com/news/15707082825155584",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k19",
+   "industries": [
+    "other"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "news.tamus.edu/?p=4682",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k20",
+   "industries": [
+    "other"
+   ],
+   "place": "saudi arabia",
+   "category": "expansion",
+   "url": "yahoo.com/105327444",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k21",
+   "industries": [
+    "other"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "seekingalpha.com/pr/20299011",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k22",
+   "industries": [
+    "other"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "tamuk.edu/2026/09",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k23",
+   "industries": [
+    "contract"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "hoar.com/san-angelo",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k24",
+   "industries": [
+    "contract"
+   ],
+   "place": "north carolina",
+   "category": "expansion",
+   "url": "businesswire.com/20260602833071",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k25",
+   "industries": [
+    "contract"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "communityimpact.com/crossland",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k26",
+   "industries": [
+    "contract"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "crossland.com/san-marcos",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k27",
+   "industries": [
+    "contract"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "constructionowners.com/mckinstry",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k28",
+   "industries": [
+    "contract"
+   ],
+   "place": "texas",
+   "category": "expansion",
+   "url": "perishablenews.com/?p=435279",
+   "labels": {
+    "northwind": "yes",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k29",
+   "industries": [
+    "contract"
+   ],
+   "place": null,
+   "category": "expansion",
+   "url": "prnewswire.com/302250537",
+   "labels": {
+    "northwind": "unproven",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k30",
+   "industries": [
+    "mfg"
+   ],
+   "place": "mexico",
+   "category": "expansion",
+   "url": "mexiconewsdaily.com/volvo",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k31",
+   "industries": [
+    "mfg"
+   ],
+   "place": "vietnam",
+   "category": "expansion",
+   "url": "linkedin.com/molex",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k32",
+   "industries": [
+    "mfg"
+   ],
+   "place": "mexico",
+   "category": "expansion",
+   "url": "themanufacturer.com/leon",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k33",
+   "industries": [
+    "mfg"
+   ],
+   "place": "mexico",
+   "category": "expansion",
+   "url": "mexiconewsdaily.com/bobcat",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k34",
+   "industries": [
+    "mfg"
+   ],
+   "place": "mexico",
+   "category": "expansion",
+   "url": "aftermarketnews.com/zc-rubbers",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  },
+  {
+   "id": "k35",
+   "industries": [
+    "mfg"
+   ],
+   "place": "mexico",
+   "category": "expansion",
+   "url": "freightwaves.com/chinese-manufacturer",
+   "labels": {
+    "northwind": "no",
+    "field_texas": "no",
+    "mfg_midwest": "no",
+    "monitor": "no"
+   }
+  }
+ ]
+}
