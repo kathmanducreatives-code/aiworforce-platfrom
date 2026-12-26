@@ -83,3 +83,23 @@ Deno.test("signal quality · benchmark floor: recorded hits never regress", asyn
   const h = await hostedScorecard();
   assertEquals([h.signals, h.useful, h.wrongName, h.websiteStored], [25, 5, 5, 1], "the hosted record is history: it does not change");
 });
+
+// Headline SHAPES that the first independent holdout exposed (companies below are invented).
+const as = (category: string, title: string) => {
+  const x = extract({ url: "https://news.example.org/a", title, description: "", published_at: "2026-12-01" }, S, category as "expansion");
+  const o = x.observations[0];
+  return o && o.identity?.status !== "unresolved" ? o.company_name : null;
+};
+Deno.test("signal quality · an infinitive or a place is never the company", () => {
+  assertEquals(as("expansion", "Ohio Firm Investing $17 Million to Boost Output, Will Add 21 New Jobs at Plant"), null);
+  assertEquals(as("hiring", "Borel Tooling continues to grow in Cedar Park, hires 200 workers"), "Borel Tooling");
+});
+Deno.test("signal quality · a person named to a post at a company yields the company, never the person", () => {
+  assertEquals(as("leadership_change", "Jörg Bauer Named New President of Halden Pumps"), "Halden Pumps");
+  assertEquals(as("leadership_change", "Ana Ruiz Named CEO"), null);
+  assertEquals(as("leadership_change", "Halden Pumps Names New President"), "Halden Pumps");
+});
+Deno.test("signal quality · 'completes … expansion' is an event only with a stated place", () => {
+  assertEquals(as("expansion", "Borel & Sons completes Utah expansion"), "Borel & Sons");
+  assertEquals(as("expansion", "Borel & Sons completes brand expansion"), null);
+});

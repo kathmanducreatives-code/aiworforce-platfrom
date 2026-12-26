@@ -64,8 +64,8 @@ function sentences(text: string): string[] {
 
 // ── category rules ──────────────────────────────────────────────────────────
 
-const FUNDING_VERB = /\b(raises?|raised|raising|secures?|secured|closes?|closed|lands?|landed|announces?|announced|completes?|completed)\b/i;
-const ROUND = /\b(pre[- ]seed|seed|series\s+[a-h]|growth (?:capital|equity|round|investment)|venture (?:round|debt)|debt financing|credit facility|private equity investment|strategic investment|(?:state|federal|economic development|expansion) grant|grant)\b(?:\s+(?:round|funding|extension))?/i;
+const FUNDING_VERB = /\b(raises?|raised|raising|secures?|secured|closes?|closed|lands?|landed|announces?|announced|completes?|completed|receives?|received)\b/i;
+const ROUND = /\b(pre[- ]seed|seed|series\s+[a-h]|growth (?:capital|equity|round|investment)|(?:growth )?equity investment|minority investment|venture (?:round|debt)|debt financing|credit facility|private equity investment|strategic investment|(?:state|federal|economic development|expansion) grant|grant)\b(?:\s+(?:round|funding|extension))?/i;
 const AMOUNT = /(?:\$|€|£|usd\s?|eur\s?)\s?(\d+(?:\.\d+)?)\s?(million|mn|m|billion|bn|b)\b/i;
 // The amount WITH its currency, as stated. A non-USD amount is never converted.
 const AMOUNT_CCY = /(\$|US\$|USD\s?|€|EUR\s?|£|GBP\s?|C\$|CAD\s?)\s?(\d+(?:\.\d+)?)\s?(million|mn|m|billion|bn|b)\b/i;
@@ -75,7 +75,7 @@ function currencyOf(sym: string): string {
   return s === "$" || s.startsWith("US") ? "USD" : s === "€" || s.startsWith("EUR") ? "EUR" : s === "£" || s.startsWith("GBP") ? "GBP" : s.startsWith("C") ? "CAD" : s;
 }
 
-const HIRING_WORDS = /\b(is hiring|are hiring|hiring spree|plans? to hire|will hire|to hire|job openings|open roles|new jobs|recruiting|hiring)\b/i;
+const HIRING_WORDS = /\b(is hiring|are hiring|hiring spree|hires (?:about |over |more than )?\d{2,5}|plans? to hire|will hire|to hire|job openings|open roles|new jobs|recruiting|hiring)\b/i;
 const HIRING_SCALE = /\b(\d{2,5})\s+(?:new\s+)?(?:jobs|roles|positions|employees|people|engineers|hires|workers)\b|\bhire\s+(\d{2,5})\b/i;
 const HIRING_STRUCTURE = /\b(new (?:team|department|office|hub|headquarters|plant|facility)|first (?:sales|engineering|marketing) hire|head of [a-z]+|build(?:ing)? out (?:its|a|their) [a-z]+ team)\b/i;
 const ROLE_FAMILIES: Array<[string, RegExp]> = [
@@ -105,6 +105,8 @@ const ACQUIRES = /\b(acquires?|acquired|completes? (?:the )?acquisition of|compl
 const CAPACITY = /\b(adds?|added|adding|expands?|expanded|doubles?|doubled|increases?|increased)\b[^.]{0,40}\b(capacity|production lines?|square feet|sq\.? ft)\b/i;
 /** "Westerman Inc. to create 135 jobs in Hebron": how small manufacturers' projects are usually headlined. */
 const JOBS_ANNOUNCED = /\b(?:to|will|plans to) (?:create|add|bring) (?:about |nearly |up to |at least |more than |over |approximately )?\d[\d,]*\s+(?:new |additional |more |full-time )*(?:manufacturing |production )?jobs\b/i;
+/** "completes Utah expansion", "plans $12 million expansion": the project named only by the noun. Counts with a stated place. */
+const EXPANSION_PROJECT = /\b(?:plans?|announc(?:es|ed|ing)|completes?|completed|begins?|starts?|unveils?)\b[^.;]{0,50}\bexpansion\b/i;
 const STAGE_COMPLETED = /\b(opened|officially opens?|grand opening|ribbon[- ]cutting|began operations|begins operations|now (?:open|operational)|completed construction|has opened|cut the ribbon)\b/i;
 const STAGE_BUILDING = /\b(breaks? ground|broke ground|groundbreaking|under construction|construction (?:began|begins|is underway))\b/i;
 
@@ -252,11 +254,14 @@ const SUBJECT_VERBS = [
   "receives", "received", "closes", "lands", "launches", "unveils", "introduces", "expands", "expanded", "is expanding", "to expand",
   "will expand", "plans", "announces", "announced", "invests", "to invest", "will invest", "is investing", "enters", "acquires",
   "acquired", "adds", "completes", "completed", "appoints", "appointed", "names", "named", "hires", "hired", "promotes", "promoted",
-  "selects", "selected", "deploys", "deployed", "implements", "goes live", "migrates", "adopts", "partners", "said", "says",
+  "welcomes", "continues to", "is investing in", "selects", "selected", "deploys", "deployed", "implements", "goes live", "migrates", "adopts", "partners", "said", "says",
 ];
 const SUBJECT_VERB_RE = new RegExp(String.raw`\b(?:${SUBJECT_VERBS.map((v) => v.replace(/ /g, String.raw`\s+`)).join("|")})\b`, "gi");
+const PASSIVE_APPOINTMENT = /\b(?:named|appointed|elected|promoted to|joins as)\s+(?:as\s+)?(?:the\s+|its\s+)?(?:new\s+|next\s+|interim\s+)?(?:president|ceo|coo|cfo|cto|chief\s+\w+|vice president|vp|general manager|managing director)\b/i;
 const CONNECTOR = /^(?:as|and|with|for|in|at|of|to|the|after|while|from|by|on|amid|why|how|when|where|what|says?|report|exclusive|breaking|update|watch|video|photos?)$/i;
-const NAME_TOKEN = /^(?:[A-Z][A-Za-z0-9&'’.-]*|&|[A-Z0-9]{2,})$/;
+const NAME_TOKEN = /^(?:\p{Lu}[\p{L}0-9&'’.-]*|&|[A-Z0-9]{2,})$/u;
+/** A run right after one of these is an infinitive or a place, never the subject: "to Boost Output, Will Add", "in Machesney Park, hires". */
+const NOT_SUBJECT_AFTER = /^(?:to|in|near)$/;
 const GENERIC_NAME = /^(?:the|a|an|new|top|report|breaking|update|exclusive|governor|gov\.?|mayor|state|county|city|officials?|company|companies|manufacturers?|manufacturing|firms?|businesses|startups?|investors?|industry|sector|us|u\.s\.|america|american|local|regional|national|global|ceo|president|it|this|that|these|they|we)$/i;
 const LEGAL_SUFFIX = /\s+(?:Inc|Ltd|LLC|L\.L\.C|Corp|Corporation|Co|Company|GmbH|AB|AS|plc|LP|LLP|Holdings)\.?$/i;
 /** Strip a wire dateline ("FORT WAYNE, Ind. — ", "CHICAGO, Dec. 2, 2026 /PRNewswire/ -- ") and "X-based " prefixes. */
@@ -272,6 +277,8 @@ function nameBefore(text: string, at: number): string | null {
   const run: string[] = [];
   for (let k = tokens.length - 1; k >= 0 && run.length < 6; k--) {
     const t = tokens[k].replace(/[,:;"“”]+$/g, "").replace(/^["“[(*_#]+/, "");
+    if (/^\([^()]*\)$/.test(t)) continue; // "NGK Spark Plugs (U.S.A.) names …"
+    if (NOT_SUBJECT_AFTER.test(t) && run.length) return null;
     if (!t || CONNECTOR.test(t) || !NAME_TOKEN.test(t)) break;
     run.unshift(t);
     if (/[,:;]$/.test(tokens[k - 1] ?? "")) break;
@@ -290,6 +297,12 @@ function nameBefore(text: string, at: number): string | null {
 /** The company a market-wide hit is about: the capitalised subject of an event verb in the headline or a snippet sentence. */
 export function companyFromHeadline(title: string): string | null {
   const text = stripLead(String(title ?? "").replace(/\s+/g, " "));
+  // "Jane Doe named CEO of Acme Plastics": the person is the grammatical subject, the company follows "of".
+  const passive = text.match(PASSIVE_APPOINTMENT);
+  if (passive) {
+    const after = text.slice((passive.index ?? 0) + passive[0].length).match(/^[^.;]{0,60}?\b(?:of|at)\s+((?:\p{Lu}[\p{L}0-9&'’.-]*|&)(?:\s+(?:\p{Lu}[\p{L}0-9&'’.-]*|&)){0,4})/u)?.[1] ?? null;
+    return after ? nameBefore(after, after.length) : null;
+  }
   for (const m of text.matchAll(SUBJECT_VERB_RE)) {
     if (!m.index) continue;
     const name = nameBefore(text, m.index);
@@ -407,7 +420,8 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
     const startSent = facilitySent ? null : (sents.find((x) => PRODUCTION_START.test(x) && PLACE.test(x)) ?? null);
     const entrySent = facilitySent || startSent ? null : (sents.find((x) => MARKET_ENTRY.test(x) && PLACE.test(x)) ?? null);
     const jobsSent = facilitySent || startSent || entrySent ? null : (sents.find((x) => JOBS_ANNOUNCED.test(x)) ?? null);
-    const s = facilitySent ?? startSent ?? entrySent ?? jobsSent;
+    const projectSent = facilitySent || startSent || entrySent || jobsSent ? null : (sents.find((x) => EXPANSION_PROJECT.test(x) && (placeIn(x) || datelineIn(x) || stateAfterVerb(x))) ?? null);
+    const s = facilitySent ?? startSent ?? entrySent ?? jobsSent ?? projectSent;
     if (!s) return drop("not_an_event");
     // Speculation is not an event: "considering a plant", "may open", "in talks".
     if (SPECULATION.test(s)) return drop("speculative");

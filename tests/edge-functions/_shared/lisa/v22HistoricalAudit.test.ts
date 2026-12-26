@@ -57,7 +57,7 @@ Deno.test("historical · identity: no headline fragment, announcer or roundup pa
   }
   // Pinned: what the real hits now yield (snippet-only, as V2.1 ran). Each is a company named by its source.
   assertEquals(names, ["Bayer", "Continental", "DTNA", "East Penn Manufacturing", "Fastenal", "Framery", "Future Form", "Jabil",
-    "John Deere", "Johnson & Johnson", "Kenda's Martin Wheel", "Mayville Engineering", "Myer Industries", "Oobotic", "Wagner Logistics", "stow Group"]);
+    "John Deere", "Johnson & Johnson", "Kenda's Martin Wheel", "Mayville Engineering", "Myer Industries", "Nestlé USA", "Oobotic", "Wagner Logistics", "stow Group"]);
   // Quality audit 2026-12-26: Fastenal, John Deere (its own deere.com release), Johnson & Johnson, Martin
   // Wheel and stow Group were lost to "U.S." ending a sentence, an unread verb ("to Break Ground"), a
   // state used as an adjective and a lower-case brand word. Each is named by its own source.
@@ -150,7 +150,7 @@ Deno.test("historical · scope: a manufacturing plants plan never asks for wareh
 Deno.test("historical · the real hits replay without crashing (two state-only expansions, the first folded)", async () => {
   const r = await replay({ ...F.MARKET, scope: { ...F.MARKET.scope, facility_types: undefined } });
   assertEquals(r.status, "ok");
-  assertEquals(r.signals.length, 16);
+  assertEquals(r.signals.length, 17); // + Nestlé USA, named since accented letters are read
 });
 
 Deno.test("historical · read-time canonicalisation of the 17 STORED rows: Bayer folds, nothing else does, nothing is written", () => {
