@@ -1,6 +1,6 @@
 # Pre-Apify release candidate (2026-12-25)
 
-> **Next candidate, not deployed: `2e604109`** (section 13). It adds the ORION and Company Brain acceptance fixes. Sections 1 to 12 describe `d39f43d0`, which is what Brain TEST runs.
+> **Next candidate, not deployed: `857740db`** (section 15). It combines ORION goal matching with the improved LISA/ATLAS engine. Brain TEST runs `2e604109` for `company-brain-memory` and `pilot-chat`, `d39f43d0` for `daily-brief` and `lead-pipeline`, and `8b49289d` for `lisa-monitor` (section 14).
 
 Status: **deployed to Brain TEST `jekgwafobrzamoupehnn` on 2026-12-26 with the owner's approval** (results in section 12). Nothing in production.
 Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models $0. No secret, flag, ceiling, migration or hosted data was changed.
@@ -16,7 +16,7 @@ Spend while preparing this: Apify $0, LeadOcean 0 records, Firecrawl $0, models 
 | Contents | `8b49289d` + industry synonyms and test fix (`58e5f419`) + Refined Titanium (`097780cd`) + `d632f982` + browser-acceptance fixes (`4dc51f20`) + signal-decision fixes (`44ecf99d`, merged without conflicts in `d39f43d0`) |
 | Frontend | Not hosted: it runs locally against Brain TEST. This branch has Refined Titanium **without** the signal dossier. The owner chose to include the dossier in the design session (2026-12-25), which merges this commit into `claude/agentory-canonical`; that merge needs its own regression and browser pass before it replaces this frontend. |
 
-The SHA above is what is deployed. For the next deployment use section 13.
+The SHA above is what is deployed. For the next deployment use section 15.
 
 **Repinned 2026-12-25** from `4dc51f20` to `d39f43d0`, on the owner's instruction. Between the two, the only function code that differs is `_shared/brainStrategy/decisionSubject.ts` and `decisionActions.ts`, bundled only by `company-brain-memory`. The browser code differs in `useSignalReviews.ts` and `signalReviews.ts`, which `claude/agentory-canonical` must also take.
 
@@ -316,3 +316,81 @@ Unchanged: `daily-brief` v28 and `lead-pipeline` v31 at `d39f43d0`; `lisa-monito
 - A3 reads stored messages. No signed-in message was sent to `pilot-chat`, because that needs a model. ORION's live handling of exclusions is still untested on TEST.
 - A2 and A3 used the interface at `60c39596`. The canonical copy on port 8105 fails on the Company Brain page with a duplicate-React error. Its dev server's package cache was overwritten by another local server; no TEST function had been called when it failed.
 - The interface calls `tool-availability` and `integration-readiness`, which return 404 because they are not installed on TEST. This is not part of this change.
+
+## 15. Next candidate: goal matching and the improved LISA/ATLAS engine (not deployed)
+
+| | |
+|---|---|
+| Deploy SHA | **`857740dbd4aa00b429e433dae9bdab5a85e8a17d`** |
+| Contents | `04b31304` + ORION and goal matching (`6e1eda34`) + LISA/ATLAS (`14941d5b`, code `38cfad79`), merged without conflicts |
+| Functions to deploy | `company-brain-memory`, `daily-brief`, `lead-pipeline`, `lisa-monitor`, `pilot-chat` |
+| Migrations, secrets, flags, frontend | None |
+| Details | `docs/benchmarks/goal-matching/REPORT.md`, `docs/benchmarks/lisa-atlas-quality/IMPROVEMENT_2026-12-26.md` |
+
+**This replaces the pins `38cfad79` and `4509f198`** in the LISA/ATLAS documents. They lack the goal-matching fixes. Do not deploy them.
+
+### What changes on deployment
+- LISA adds goal points only when a company is in the goal's market and shows a named buying trigger. Common words no longer count.
+- ORION's cards use the same rule, the stored event type and the event's age.
+- LISA reads headlines better, and large projects rank lower for small-company targets.
+- ATLAS uses reviewed industry codes, and Agentory no longer chooses a search that buys contacts before checking their companies.
+
+**Company-first behaviour:** some searches that ran before will now stop and ask. That is intended.
+
+### Switches: leave all of them as they are
+`AGENTORY_ORION_GOAL_ORDER`, `AGENTORY_LISA_INDUSTRY_ROTATION`, `LEAD_PIPELINE_TWO_SOURCE_INDUSTRY`, `LEAD_PIPELINE_COMPANY_SEARCH`, `LISA_SOURCE_READING_ENABLED`, `LISA_SOURCE_READING_MODE`, `AGENTORY_BRAIN_STRATEGY_PROMPT`.
+
+Page reading without `LISA_SOURCE_READING_MODE=rules` uses a paid model. Confirm that `LISA_SOURCE_READING_ENABLED` is not set before deploying.
+
+### Not deployed with it
+Twelve other functions bundle a changed file. `agent-collaboration` re-scores signals with the new rule but was not installed on TEST at the last check. The rest (`continue-workflow`, `enqueue-lead-mission`, `orchestrate`, `provider-connections`, `provider-discovery`, `resume-stalled-leads`, `run-agent`, `run-monitoring-scan`, `run-radar-scan`, `unlock-founders`, `workforce-dashboard`) will show as different in `deploy-status`: expected. The new industry codes reach them only when they are next deployed.
+
+### Regression on `857740db`
+| Suite | Result |
+|---|---|
+| Edge functions | 11,399 passed, 0 failed |
+| Database contracts (all 59 files) | 568 passed, 0 failed |
+| Frontend | 958 passed, plus 16 Node; 0 failed |
+| Types / lint | 23 / 1,258, the existing baseline |
+| Function type check | Pass for all 17 functions that bundle a changed file |
+| Goal-matching holdouts | Unchanged: 9 of 9 and 7 of 7 claims right; 45% and 44% found |
+| LISA development replay | 21 of 26 found, 0 wrong names |
+
+All offline. ORION's live wording, LISA's live reach and ATLAS's real qualification rate are not measured.
+
+### Deploy (only after approval)
+`deploy-status` must first show the live revisions listed at the top of this file. If not, stop.
+
+```bash
+scripts/test-env/brain-test deploy-status --ref 857740dbd4aa00b429e433dae9bdab5a85e8a17d company-brain-memory daily-brief lead-pipeline lisa-monitor pilot-chat
+```
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref 857740dbd4aa00b429e433dae9bdab5a85e8a17d --confirm jekgwafobrzamoupehnn company-brain-memory daily-brief lead-pipeline lisa-monitor pilot-chat
+```
+
+### Rollback
+Triggers: those in section 5, any charge, or saved leads or signals that do not load. No database step.
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref 2e604109a5c672ba066a715694b7aff61278febb --confirm jekgwafobrzamoupehnn company-brain-memory pilot-chat
+```
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref d39f43d05369ac38cd4140de44a8121a77f9d12e --confirm jekgwafobrzamoupehnn daily-brief lead-pipeline
+```
+
+```bash
+scripts/test-env/brain-test deploy-fn --ref 8b49289df142c5d3763280def69d0fb29b1fe2fc --confirm jekgwafobrzamoupehnn lisa-monitor
+```
+
+### Hosted no-spend checks
+| # | Step | Pass |
+|---|---|---|
+| B1 | Stamps and signed-out POST for all five functions | `857740db`, 401 |
+| B2 | Open the Company Brain page and its Learning panel | Loads; decision count unchanged |
+| B3 | Open saved signals, leads and an old ORION chat with cards | Load; no 5xx |
+| B4 | Draft, but do not approve, an open company search | Stops with a clear question. Skip it if drafting needs a model call |
+| B5 | Spend snapshot before and after | Identical |
+
+Do not start a LISA scan. Signals already stored keep their old goal score until LISA sees them again. Live ORION acceptance follows `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md` after the budget resets (about 2027-01-01).

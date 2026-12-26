@@ -5,7 +5,7 @@
 ## Part A: ORION reply quality
 
 **Before**
-1. The release with the goal contract is on Brain TEST (`pilot-chat`, `lisa-monitor`, `company-brain-memory`, `agent-collaboration`).
+1. The release with the goal contract is on Brain TEST (`RELEASE_CANDIDATE.md` section 15).
 2. The meter has reset. Record the spend and call counts.
 3. Agree a stop amount. Suggested: stop at $0.10 of model spend. ORION's replies use model budget only; approve no ATLAS or LISA step.
 

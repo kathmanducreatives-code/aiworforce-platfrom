@@ -111,6 +111,6 @@ Trial merge with `claude/lisa-atlas-quality` (`282d9246`): no conflicts, edge te
 
 - **Behaviour changes in** `pilot-chat` (cards, order), `lisa-monitor` (goal points and reasons) `company-brain-memory` (which industry a decision is filed under) and `agent-collaboration` (re-scores signals for the weekly LISA reports).
 - Ten more functions bundle a changed file without using the changed behaviour; all 14 type-check.
-- Best shipped with Account 2's next LISA/ATLAS release, because both change `lisa-monitor`.
-- No migration, secret or flag. Rollback: redeploy those functions from `2e604109` (`lisa-monitor` from `8b49289d`; check the deployed revision of `agent-collaboration` first).
+- **Release:** combined with the LISA/ATLAS work and pinned at `857740db`; see `RELEASE_CANDIDATE.md` section 15 for the functions, checks and rollback. `agent-collaboration` was not installed on TEST at the last check, so it is not in that deployment.
+- No migration, secret or flag.
 - Goal scores stored on existing signals keep the old rule until LISA sees them again.
