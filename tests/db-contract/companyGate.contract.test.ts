@@ -8,6 +8,8 @@ import { captured, restoreServe } from "./lib/captureServe.ts";
 import { mintJwt, REST_URL, sql, uuid } from "./lib/harness.ts";
 import { as, key, memoryWrite, opts, person, team, type Person } from "./lib/brainMemory.ts";
 import { contactableLeads, gateCompany, gateLeads } from "../../supabase/functions/_shared/companyGate.ts";
+import { ExclusionIndex } from "../../supabase/functions/_shared/leadPipeline/exclusions.ts";
+import { loadExistingRecords, loadRejectedCompanies } from "../../supabase/functions/_shared/leadPipeline/history.ts";
 import { loadTeamRejections } from "../../supabase/functions/_shared/teamRejections.ts";
 import { recordDecisionAction, type ServiceDb } from "../../supabase/functions/_shared/brainStrategy/decisionActions.ts";
 import { parseLeadMissionDeterministic } from "../../supabase/functions/_shared/leadMission.ts";
@@ -60,7 +62,7 @@ async function lead(ws: string, name: string, o: { industry?: string; status?: s
     values (${ws}, ${name}, ${domainOf(name)}, ${o.industry ?? "Logistics"}, 'Columbus, Ohio', '120', ${linkedin(name)}) returning id`;
   const raw = { ...READY, company: name, ...(o.verdict ? { agentory_pipeline: { company_verification: { verdict: o.verdict, verified_at: new Date(Date.now() - (o.verifiedDaysAgo ?? 1) * 86_400_000).toISOString(), ...(o.checks ? { checks: o.checks } : {}) } } } : {}) };
   const [l] = await sql`insert into public.lead_candidates (workspace_id, account_id, status, fit_score, reason, raw)
-    values (${ws}, ${a.id}, ${o.status ?? "new"}, 60, 'stored', ${sql.json(raw)}) returning id`;
+    values (${ws}, ${a.id}, ${o.status ?? "new"}, 60, 'stored', ${sql.json(raw as never)}) returning id`;
   return { id: l.id as string, account: a.id as string, name };
 }
 const svc = async () => await as("service_role") as never;
@@ -216,4 +218,24 @@ Deno.test("unlock-founders: a paid founder lookup is refused before credits are 
   }
   await call(unlockFounders, s.t.owner, { task_id: await task("Bravo Freight"), company_key: "c1", unlock_type: "founder_unlock" });
   assert(rpcs.includes("credits_reserve"), "the gate let the allowed company through");
+});
+
+Deno.test("ATLAS discovery: a rejected company is known by its LinkedIn page even past the first 1,000 saved companies", opts, async () => {
+  const t = await team(PROFILE), db = await svc(), now = new Date();
+  await sql`insert into public.accounts (workspace_id, name, domain) select ${t.ws}, 'Filler ' || n, 'filler' || n || '.example' from generate_series(1, 1100) n`;
+  const no = await lead(t.ws, "Declined Freight", { verdict: "qualified" });
+  // The last page: rows are read in id order.
+  await sql`update public.lead_candidates set account_id = null where id = ${no.id}`;
+  const last = "ffffffff-ffff-4fff-bfff-" + crypto.randomUUID().slice(-12);
+  await sql`update public.accounts set id = ${last} where id = ${no.account}`;
+  await sql`update public.lead_candidates set account_id = ${last} where id = ${no.id}`;
+  await decide(t.ws, t.editor, "Declined Freight", "rejected");
+  const ask = async () => {
+    const records = await loadExistingRecords(db, t.ws, now), rejections = await loadRejectedCompanies(db, t.ws, now);
+    assertEquals([rejections.readable, records.filter((r) => r.kind === "account").length], [true, 1101]);
+    return new ExclusionIndex(records, () => now, rejections).company({ domains: [], linkedinUrls: [linkedin("Declined Freight")], providerIds: [] }).rejectedByTeam;
+  };
+  assert(await ask(), "found by its LinkedIn page; the decision is stored under its website");
+  await decide(t.ws, t.owner, "Declined Freight", "accepted");
+  assertEquals(await ask(), null, "Good fit brings it back");
 });

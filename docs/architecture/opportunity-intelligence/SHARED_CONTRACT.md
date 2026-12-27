@@ -1,6 +1,6 @@
 # Shared contract for Account 2
 
-**Status: both accounts' work is integrated on `claude/pre-apify-rc`, not deployed. Section 7 lists what is still requested from Account 2.** Context: [PROPOSAL.md](PROPOSAL.md).
+**Status: both accounts' work is integrated on `claude/pre-apify-rc`, not deployed. Section 7 records the requests between the accounts and their results.** Context: [PROPOSAL.md](PROPOSAL.md).
 
 ## 1. Meaning of existing fields
 
@@ -75,12 +75,15 @@ It is computed when read and is not stored as a column. ORION's recommendation c
 
 Your measurements, recorded here because they limit what ORION can show: of 25 stored TEST signals, none is linked to a saved company, 15 have no date, none has a second source and 5 have a wrong name. Goal matching accepted a common word in 16 of 25.
 
-### Still requested, all in files you own
+### Requested in your files: all done (`dc1328e4`)
 
-| Area | Request |
+| Area | Result |
 |---|---|
-| `leadPipeline` contact lookup and rediscovery | Skip companies the team rejected: `loadTeamRejections` in `_shared/teamRejections.ts` is ready to call. **Needed before any paid contact lookup** |
-| `OrionCardFeedback.tsx` | Reject, accept, then reject again on one card sends the first request key again, so the last click is lost. Use a new key when the verdict changes. **Matters more now that the click removes a company** |
-| `decisionEvents.ts` text | "Noted for learning" should also say that the company is no longer recommended until "Good fit" |
+| `leadPipeline` contact lookup and rediscovery | **Done.** Rejected companies are skipped before any purchase and not saved again. If the decisions cannot be read, nothing runs. A company known only by name still needs one lookup to identify it |
+| Checking saved leads | Left out when Agentory picks the companies. A company a person selects is still checked (your record of the owner's decision) |
+| `OrionCardFeedback.tsx` | **Done.** A changed verdict gets a new key, so the last click stands |
+| `decisionEvents.ts` text | **Done** |
+
+Nothing is open between the two accounts.
 
 Your frontend change in `src/lib/orchestration.ts` is on the release branch. The frontend line (`claude/agentory-canonical`, and `claude/outreach-order-ui` cut from it) was not merged here and should take that change when it is.
