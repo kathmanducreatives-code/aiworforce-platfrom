@@ -82,13 +82,8 @@ async function loadVerifyLeads(admin: SupabaseClient, ws: string, sel: VerifySel
   const batched = sel.kind === "plan" && !!sel.batch;
   const { data, error } = await q.order("created_at", { ascending: batched }).limit(sel.kind === "pending_batch" ? 100 : batched ? VERIFY_BATCH_SCAN : 26);
   if (error) throw new Error(`leads read: ${error.message}`);
-  let rows = (data ?? []) as { id: string; account_id: string | null; contact_id: string | null; status: string; plan_id: string | null; lead_type: string | null; raw: Record<string, unknown> | null; signal_id?: string | null }[];
-  if (sel.kind === "pending_batch") {
-    // A bounded batch from ONE discovery (each discovery has its own criteria): the most recent.
-    const planOf = (r: typeof rows[number]) => r.plan_id ?? ((r.raw?.agentory_pipeline as { plan_id?: string } | undefined)?.plan_id ?? null);
-    const latest = rows.map(planOf).find((x) => !!x) ?? null;
-    rows = rows.filter((r) => planOf(r) === latest).slice(0, sel.limit);
-  }
+  const rows = (data ?? []) as { id: string; account_id: string | null; contact_id: string | null; status: string; plan_id: string | null; lead_type: string | null; raw: Record<string, unknown> | null; signal_id?: string | null }[];
+  // A pending batch: the newest first; the service (pickPendingBatch) drops rejected companies, then takes one discovery's batch.
   const accountIds = [...new Set(rows.map((r) => r.account_id).filter((x): x is string => !!x))];
   const { data: accs, error: aerr } = accountIds.length
     ? await admin.from("accounts").select("id, name, domain, linkedin_url, industry, employee_count, location, raw").eq("workspace_id", ws).in("id", accountIds)
@@ -235,6 +230,7 @@ Deno.serve(withBuildStamp(async (req) => {
         userId: auth.userId, flags: { ...flags, verify: ["1", "true", "yes", "on", "enabled"].includes((env("LEAD_PIPELINE_VERIFY_ENABLED") ?? "").trim().toLowerCase()) },
         store: deps.store,
         loadLeads: (ws, sel) => loadVerifyLeads(admin, ws, sel),
+        teamRejections: deps.teamRejections,
         loadDiscovery: async (ws, planId) => {
           const { data, error } = await admin.from("task_plans").select("user_instruction, created_at").eq("workspace_id", ws).eq("id", planId).maybeSingle();
           if (error || !data) return null;

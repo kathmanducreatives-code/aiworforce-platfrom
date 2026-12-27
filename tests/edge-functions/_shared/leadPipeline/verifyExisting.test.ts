@@ -4,7 +4,7 @@
 
 import { providerProblem } from "../../../../supabase/functions/_shared/leadPipeline/runErrors.ts";
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { handleVerifyRequest, parseVerifyRequest } from "../../../../supabase/functions/_shared/leadPipeline/verifyService.ts";
+import { handleVerifyRequest, pickPendingBatch, parseVerifyRequest } from "../../../../supabase/functions/_shared/leadPipeline/verifyService.ts";
 import { mergeLeadUpdate } from "../../../../supabase/functions/_shared/leadPipeline/persistRows.ts";
 import type { CompanyVerification } from "../../../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
 import { CRITERIA, NOW, OTHER, PLAN, QUERY, WS, planReq, runReq, world, type PlanCompany, type Res, type RunCompany } from "../../../fixtures/verifyWorld.ts";
@@ -203,4 +203,55 @@ Deno.test("providerProblem: each refusal names its cause and next step; secrets 
   assertEquals([unsure.code, unsure.charged], ["charge_uncertain", "unknown"]);
   assertEquals(p("Error: apify 502", "website pages failed").charged, "unknown");
   assertEquals(p("ApifyRefusal: apify refused the start (401): bad token=apify_api_SECRETSECRET123").detail.includes("SECRET"), false);
+});
+
+// ── Companies the team rejected (owner's decision, 2026-12-27) ──────────────
+
+/** Rejects the first `n` companies of the world, by the account the decision was stored on. */
+function rejecting(w: ReturnType<typeof world>, n: number, readable = true) {
+  const out = w.rows.slice(0, n).map((r) => r.accountId);
+  let asked = 0;
+  w.d.teamRejections = () => { asked++; return Promise.resolve({ readable, of: (c) => readable && (c.account_ids ?? []).some((a) => out.includes(a!)) ? { at: "2026-12-20T00:00:00.000Z" } : null }); };
+  return { out, asked: () => asked };
+}
+const accountsOf = (r: { body: unknown }) => ((r.body as { verification: { companies: { account_id: string }[] } }).verification.companies).map((c) => c.account_id);
+const leftOutOf = (r: { body: unknown }) => (r.body as { verification: { rejected_by_team?: { lead_id: string }[] } }).verification.rejected_by_team;
+
+Deno.test("team rejection: a discovery and the pending ones leave rejected companies out, say so, and buy nothing for them", async () => {
+  const w = world(), t = rejecting(w, 1);
+  const p = await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res;
+  assertEquals([p.status, accountsOf(p).length, leftOutOf(p)!.map((x) => x.lead_id)], [200, 4, [w.rows[0].leadId]]);
+  const r = await handleVerifyRequest(runReq(p), w.d) as Res;
+  assertEquals(r.status, 200);
+  assert(!w.writes.some((x) => x.id === w.rows[0].leadId || x.id === t.out[0]), "the rejected company is untouched");
+  // The batch is filled AFTER leaving them out, so rejected companies never use up its places.
+  const w2 = world(); rejecting(w2, 2);
+  const b = await handleVerifyRequest(planReq({ pending_batch: { limit: 2 } }), w2.d) as Res;
+  assertEquals(accountsOf(b), [w2.rows[2].accountId, w2.rows[3].accountId]);
+  const c = await handleVerifyRequest(planReq({ plan_id: PLAN, batch: 10 }), w2.d) as Res;
+  assertEquals([accountsOf(c).length, (c.body as unknown as { verification: { batch: unknown } }).verification.batch], [3, { size: 3, remaining: 3, after_this: 0 }]);
+});
+
+Deno.test("team rejection: a company a person selects is still checked", async () => {
+  for (const sel of ["lead_ids", "account_ids"] as const) {
+    const w = world(), t = rejecting(w, 1);
+    const p = await handleVerifyRequest(planReq({ [sel]: [sel === "lead_ids" ? w.rows[0].leadId : w.rows[0].accountId] }), w.d) as Res;
+    assertEquals([p.status, accountsOf(p), leftOutOf(p), t.asked()], [200, [w.rows[0].accountId], undefined, 0], sel);
+  }
+});
+
+Deno.test("team rejection: nothing left to check, or decisions that cannot be read, plan nothing", async () => {
+  const w = world(); rejecting(w, 5);
+  const all = await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res;
+  assertEquals([all.status, all.body.code], [409, "all_rejected_by_team"]);
+  assertEquals(((await handleVerifyRequest(planReq({ plan_id: PLAN, batch: 5 }), w.d)) as Res).body.code, "nothing_left");
+  const u = world(); rejecting(u, 0, false);
+  const r = await handleVerifyRequest(planReq({ pending_batch: { limit: 5 } }), u.d) as Res;
+  assertEquals([r.status, r.body.code, u.ap.calls.length], [503, "rejections_unavailable", 0]);
+});
+
+Deno.test("pending batch: one discovery at a time, the newest that still has a company to check", () => {
+  const l = (leadId: string, planId: string) => ({ leadId, planId, leadRaw: {} }) as never;
+  assertEquals(pickPendingBatch([l("a", "new"), l("b", "old"), l("c", "new"), l("d", "new")], 2).map((x) => x.leadId), ["a", "c"]);
+  assertEquals(pickPendingBatch([], 2), []);
 });

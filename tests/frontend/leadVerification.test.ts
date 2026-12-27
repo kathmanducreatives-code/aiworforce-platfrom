@@ -111,3 +111,13 @@ Deno.test("a provider refusal is shown with its reason, that nothing was charged
   assertStringIncludes(old.problems[0].detail, "Too many outstanding invoices");
   assertEquals(old.problems[0].charged, "unknown");
 });
+
+Deno.test("companies the team rejected are named as left out of the plan", async () => {
+  const w = world();
+  w.d.teamRejections = () => Promise.resolve({ readable: true, of: (c) => c.account_ids?.includes(w.rows[0].accountId) ? { at: "2026-12-20T00:00:00.000Z" } : null });
+  const p = await planVerification(invokeFor(w.d).invoke, WS, { plan_id: PLAN });
+  assert(p.ok, p.ok ? "" : p.error);
+  assertEquals([p.value!.companies.length, p.value!.rejectedByTeam], [4, [w.rows[0].name!]]);
+  const none = await planVerification(invokeFor(world().d).invoke, WS, { plan_id: PLAN });
+  assertEquals(none.ok && none.value.rejectedByTeam, []);
+});

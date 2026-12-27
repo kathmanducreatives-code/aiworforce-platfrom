@@ -26,6 +26,8 @@ export interface VerifyPlanView {
   approvalToken: string | null;
   discovery: { request: string | null; createdAt: string | null };
   companies: VerifyCompanyPlan[];
+  /** Left out because the team marked them "Not a fit" (only when Agentory picked the companies). */
+  rejectedByTeam: string[];
   gapSummary: Record<string, number>;
   criteria: { id: string; label: string; source: string }[];
   criteriaChanges: { added: string[]; removed: string[] };
@@ -92,6 +94,7 @@ export function readVerifyPlan(b: unknown): VerifyPlanView | null {
       leadId: String(c.lead_id ?? ''), accountId: String(c.account_id ?? ''), name: str(c.name), domain: str(c.domain),
       record: String(c.record ?? ''), website: String(c.website ?? ''), reused: strs(c.reused), blockers: strs(c.blockers), gaps: gaps(c.gaps),
     })),
+    rejectedByTeam: Array.isArray(v.rejected_by_team) ? v.rejected_by_team.filter(isObj).map((c) => str(c.name) ?? str(c.domain) ?? 'a company') : [],
     gapSummary: isObj(v.gap_summary) ? Object.fromEntries(Object.entries(v.gap_summary).filter(([, n]) => typeof n === 'number')) as Record<string, number> : {},
     criteria: Array.isArray(v.criteria) ? v.criteria.filter(isObj).map((c) => ({ id: String(c.id ?? ''), label: String(c.label ?? c.id ?? ''), source: String(c.source ?? '') })) : [],
     criteriaChanges: { added: strs(changes.added), removed: strs(changes.removed) },

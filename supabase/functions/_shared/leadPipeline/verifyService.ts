@@ -18,6 +18,7 @@
 // discovery, outreach, or the platform Apify token (the WORKSPACE's own Apify connection only).
 // Off (404) unless LEAD_PIPELINE_ENABLED, the workspace allowlist and LEAD_PIPELINE_VERIFY_ENABLED.
 
+import type { TeamRejections } from "../teamRejections.ts";
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import type { ConnectionStore } from "../discoveryProviders/connections.ts";
 import type { MissionCriterion } from "../missionCriteria.ts";
@@ -99,6 +100,8 @@ export interface VerifyDeps {
   store: Pick<ConnectionStore, "memberRole" | "secret">;
   /** THIS workspace's lead_pipeline leads for the selection (service read, after the membership check). */
   loadLeads(workspaceId: string, selection: VerifySelection): Promise<VerifyLead[]>;
+  /** The companies this workspace's team rejected (history.ts). Asked only when Agentory picks the companies. */
+  teamRejections?(workspaceId: string): Promise<TeamRejections>;
   /** The original discovery request of one of THIS workspace's task_plans rows. */
   loadDiscovery(workspaceId: string, planId: string): Promise<{ instruction: string; createdAt: string | null } | null>;
   interpret(query: string, workspaceId: string, requestedCount: number | null): Promise<Interpreted | InterpretFailure>;
@@ -159,6 +162,15 @@ export function pickVerificationBatch(leads: readonly VerifyLead[], limit: numbe
   return { picked: ordered.slice(0, limit), remaining: ordered.length };
 }
 
+/** The newest discovery that still has a company to check, at most `limit` of its companies. PURE. */
+export function pickPendingBatch(leads: readonly VerifyLead[], limit: number): VerifyLead[] {
+  const latest = leads.map(planIdOf).find((x) => !!x) ?? null;
+  return leads.filter((l) => planIdOf(l) === latest).slice(0, limit);
+}
+
+/** Companies left out of an automatic pick because a person marked them "Not a fit". */
+export interface LeftOut { lead_id: string; name: string | null; domain: string | null; rejected_at: string }
+
 const planIdOf = (l: VerifyLead) => l.planId ?? ((l.leadRaw?.agentory_pipeline as { plan_id?: unknown } | undefined)?.plan_id as string | undefined) ?? null;
 const storedCriterionIds = (leads: readonly VerifyLead[]) => [...new Set(leads.flatMap((l) =>
   (((l.leadRaw?.agentory_pipeline as { qualification?: { checks?: { criterion_id?: string }[] } } | undefined)?.qualification?.checks) ?? [])
@@ -175,13 +187,31 @@ async function gate(req: VerifyRequest, d: VerifyDeps): Promise<Res | null> {
 }
 
 /** The leads and their ONE discovery. Missing ids are refused without saying whose they are. */
-async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps, now: Date = new Date()): Promise<{ ok: true; leads: VerifyLead[]; planId: string; batch: { size: number; remaining: number } | null } | { ok: false; res: Res }> {
+async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps, now: Date = new Date()): Promise<{ ok: true; leads: VerifyLead[]; planId: string; batch: { size: number; remaining: number } | null; leftOut: LeftOut[] } | { ok: false; res: Res }> {
   let leads = (await d.loadLeads(req.workspaceId, selection)).filter((l) => l.leadType === "lead_pipeline");
   let batch: { size: number; remaining: number } | null = null;
+  // WHO PICKED? A company a person selected is checked, whatever was decided before. When Agentory
+  // picks (a discovery, or the pending ones), a company the team rejected is left out: no spend on it.
+  const leftOut: LeftOut[] = [];
+  const automatic = selection.kind === "plan" || selection.kind === "pending_batch";
+  const readAll = selection.kind !== "plan" || !!selection.batch || leads.length <= VERIFY_MAX_LEADS;
+  if (automatic && readAll && leads.length && d.teamRejections) {
+    const team = await d.teamRejections(req.workspaceId);
+    if (!team.readable) return { ok: false, res: { status: 503, body: { error: "your team's earlier rejections could not be read just now, so nothing was planned and nothing was charged; try again", code: "rejections_unavailable" } } };
+    leads = leads.filter((l) => {
+      const no = team.of({ lead_ids: [l.leadId], account_ids: [l.accountId], domain: l.domain });
+      if (no) leftOut.push({ lead_id: l.leadId, name: l.name, domain: l.domain, rejected_at: no.at });
+      return !no;
+    });
+    if (!leads.length && !(selection.kind === "plan" && selection.batch)) {
+      return { ok: false, res: { status: 409, body: { error: 'your team marked every one of these companies "Not a fit", so there is nothing to check; to check one anyway, select it yourself', code: "all_rejected_by_team", rejected_by_team: leftOut } } };
+    }
+  }
+  if (selection.kind === "pending_batch") leads = pickPendingBatch(leads, selection.limit);
   if (selection.kind === "plan" && selection.batch) {
     const p = pickVerificationBatch(leads.filter((l) => planIdOf(l) === selection.planId), selection.batch, now);
     if (!p.picked.length) return { ok: false, res: { status: 200, body: { status: "complete", code: "nothing_left", error: null,
-      verification: { discovery: { plan_id: selection.planId }, batch: { size: 0, remaining: 0 } },
+      verification: { discovery: { plan_id: selection.planId }, batch: { size: 0, remaining: 0 }, ...(leftOut.length ? { rejected_by_team: leftOut } : {}) },
       message: "every company of this discovery already has a verdict or a current verification; nothing to plan" } } };
     leads = p.picked;
     batch = { size: p.picked.length, remaining: p.remaining };
@@ -199,7 +229,7 @@ async function loadSelected(req: { workspaceId: string }, selection: VerifySelec
       ? `the selected companies come from ${plans.length} different discoveries, each with its own criteria; verify one discovery at a time`
       : "the selected companies have no recorded discovery request to verify against", code: "mixed_discoveries" } } };
   }
-  return { ok: true, leads, planId: plans[0], batch };
+  return { ok: true, leads, planId: plans[0], batch, leftOut };
 }
 
 export async function handleVerifyRequest(req: VerifyRequest, d: VerifyDeps): Promise<Res> {
@@ -258,6 +288,7 @@ async function verifyPlan(req: VerifyRequest, d: VerifyDeps, now: () => Date): P
         // BATCHED: this plan covers `size` of the `remaining` companies still awaiting a verdict.
         // After this batch runs, plan again with the same selection for the next one.
         ...(sel.batch ? { batch: { ...sel.batch, after_this: sel.batch.remaining - sel.batch.size } } : {}),
+        ...(sel.leftOut.length ? { rejected_by_team: sel.leftOut } : {}),
         companies: plans.map((p) => ({ lead_id: p.leadId, account_id: p.accountId, name: p.name, domain: p.domain, record: p.record, website: p.website, reused: p.reused, blockers: p.blockers, gaps: p.gaps })),
         gap_summary: { geography: gapCount("geography"), company_size: gapCount("company_size"), industry: gapCount("industry"), exclusion: gapCount("exclusion"), business_model: gapCount("business_model") },
         criteria: criteria.filter((c) => c.kind === "hard").map((c) => ({ id: c.id, dimension: c.dimension, label: c.label, source: c.source })),

@@ -58,6 +58,12 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 - Matching uses the website, LinkedIn page or provider id, on the saved account or any of its leads. The decisions come from Account 1's `loadTeamRejections`, unchanged.
 - Found while doing this: workspace history was read in one request, which the API can cap at 1,000 rows. It is now read page by page.
 
+**Checking saved leads (owner's decision, 27 December).**
+- When Agentory picks the companies (a whole discovery, its batches, or the pending ones), rejected companies are left out before the batch is filled. The plan lists them in `rejected_by_team` and the panel names them.
+- A company a person selects is still checked.
+- If every company is rejected, or the decisions cannot be read, nothing is planned.
+- The decision is read when the plan is made. A company rejected after that is still checked if the plan is then approved.
+
 **Card feedback.** Reject, accept, reject again is now three decisions, so the last click stands. A double-click is still one. Each new decision also gets its own "Why?" key, which had the same fault.
 
 **Wording.** "Not a fit" now answers: This company won't be recommended again until someone marks it "Good fit".
@@ -66,7 +72,6 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 
 | Blocker | Owner |
 |---|---|
-| Checking saved leads (`verify_plan`) can still include a company the team rejected. It buys no contacts | Account 2 |
 | Apify refuses all runs: "Too many outstanding invoices" (found in pilot stage 1) | Owner, in Apify billing |
 | Pilot stages 2 and 3, companies and limits | Owner |
 | Website reading in the lead pipeline is outside the $0.25 monthly model ceiling | Owner decision, then Account 2 |

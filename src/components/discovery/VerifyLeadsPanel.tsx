@@ -80,6 +80,9 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
             <div><dt className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Evidence reused</dt><dd className="mt-0.5 text-[20px] font-semibold tabular-nums text-[var(--ag-fg)]">{plan.reusedEvidence}</dd></div>
             <div><dt className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Open gaps</dt><dd className="mt-1 text-[13px] text-[var(--ag-fg)]">{Object.entries(plan.gapSummary).filter(([, n]) => n > 0).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(', ') || 'None'}</dd></div>
           </dl>
+          {plan.rejectedByTeam.length > 0 && (
+            <p data-testid="verify-left-out">Left out because your team marked {plan.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit”: {plan.rejectedByTeam.slice(0, 5).join(', ')}{plan.rejectedByTeam.length > 5 ? ` and ${plan.rejectedByTeam.length - 5} more` : ''}. To check one anyway, select it yourself.</p>
+          )}
           {(plan.criteriaChanges.added.length > 0 || plan.criteriaChanges.removed.length > 0) && (
             <p className="text-tone-attn">Criteria changed since discovery: {[...plan.criteriaChanges.added.map((x) => `+${x}`), ...plan.criteriaChanges.removed.map((x) => `−${x}`)].join(', ')}</p>
           )}

@@ -132,7 +132,7 @@ export function world(o: { failPages?: boolean; refuse?: string; apifyConnected?
     loadLeads: (ws: string, sel: VerifySelection) => {
       const mine = rows.filter((r) => r.workspaceId === ws);
       const pick = sel.kind === "lead_ids" ? mine.filter((r) => sel.ids.includes(r.leadId)) : sel.kind === "account_ids" ? mine.filter((r) => sel.ids.includes(r.accountId))
-        : sel.kind === "plan" ? mine.filter((r) => r.planId === sel.planId) : mine.filter((r) => r.status === "new").slice(0, sel.limit);
+        : sel.kind === "plan" ? mine.filter((r) => r.planId === sel.planId) : mine.filter((r) => r.status === "new");
       return Promise.resolve(structuredClone(pick));
     },
     loadDiscovery: (ws, id) => Promise.resolve(ws === WS && id === PLAN ? { instruction: QUERY, createdAt: "2026-12-03T10:00:00Z" } : null),
