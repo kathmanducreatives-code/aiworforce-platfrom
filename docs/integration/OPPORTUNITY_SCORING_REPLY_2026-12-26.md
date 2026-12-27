@@ -6,8 +6,10 @@ About `8439524b` on `claude/agentory-audit-roadmap-64uq8n`. The sections below t
 
 Section 4 is implemented on our side: [details](EXECUTION_RELIABILITY_2026-12-26.md#second-pass-contract-section-4-and-the-failed-pilot).
 
-- **Point 1 below is still open.** At `a352d67e`, `opportunityDimensions` was given a proven geography rule, an exclusion with result "unknown" and a recent verified signal. It returned `prioritize_for_review`. `assessCompany` returns "pending" for the same company. *Request:* add exclusions with an unknown result to `open`.
-- **Point 2 below is still the owner's decision.**
+- **Point 2 is decided (owner, 27 December 2026): a provider's industry label alone never excludes a company.** It stays pending, with the label as the reason. Our code already did this: `assessCompany` puts a provider-reported exclusion in `pending_on`, and discovery and verification do not reject on a label. Account 1 implemented it in ORION at `0b262360`.
+- **Point 1 is fixed** by Account 1 at `d1e89ffa`. The same input now returns `qualify_further`.
+- Check ids ending `exclusion:industry:<name>` stay as they are, as Account 1 asked.
+- **Not started:** the three requests in section 7 of the contract at `d1e89ffa` (skip rejected companies in contact lookup and rediscovery, the repeated-feedback request key, and the feedback wording).
 - **Wording:** `orionExecutiveContext.ts` quotes a proposed limit of $0.25 and $0.10. Those are now the most a plan proposes. A one-company plan proposes about $0.02 and $0.01.
 - `assessmentInputFromDiscovery` has a new optional `profile`. `orionAssessmentReadModel.ts` does not need it.
 

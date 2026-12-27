@@ -52,8 +52,7 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 
 | Blocker | Owner |
 |---|---|
-| Whether a provider's label may exclude a company | Owner |
-| An unknown exclusion can still read "prioritize for review" in ORION's module | Account 1 |
+| Contact lookup and rediscovery do not yet skip companies the team rejected. Needed before any paid contact lookup | Account 2 |
 | Apify refuses all runs: "Too many outstanding invoices" (found in pilot stage 1) | Owner, in Apify billing |
 | Pilot stages 2 and 3, companies and limits | Owner |
 | Website reading in the lead pipeline is outside the $0.25 monthly model ceiling | Owner decision, then Account 2 |
