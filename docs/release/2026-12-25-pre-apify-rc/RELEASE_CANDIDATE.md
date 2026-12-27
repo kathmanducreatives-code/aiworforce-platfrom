@@ -494,20 +494,20 @@ Deploying only these three is enough for ORION, the brief and chat. No migration
 
 ### Combined regression
 
-Run on `15a88576`. Only this section was added after it.
+Run on `0b262360`, which adds the owner's label rule (`PROPOSAL.md`, section 10) to `15a88576`. Only this section was changed after it.
 
-| Check | `857740db` | `15a88576` |
+| Check | `857740db` | `0b262360` |
 |---|---|---|
-| Edge tests | 11,399 | 11,493 passed, 0 failed |
-| Database contract tests (real Postgres and PostgREST) | 568 | 581 passed, 0 failed, 61 files |
+| Edge tests | 11,399 | 11,494 passed, 0 failed |
+| Database contract tests (real Postgres and PostgREST) | 568 | 582 passed, 0 failed, 61 files |
 | Frontend | 958 + 16 | 960 + 16 passed, 0 failed |
 | Deployment safety tests | Not recorded | 341 passed, 0 failed |
-| Type check of 20 functions, including all 13 affected | Not comparable | Pass |
+| Type check of 20 functions, including all 16 affected | Not comparable | Pass |
 | Type errors in the frontend project | 23 | 23 |
 | Lint errors | 1,258 | 1,258 |
 | Goal holdouts | 9/9 and 7/7 right | 9/9 and 7/7 right |
 | LISA replay | 21/26, 0 wrong names | 21/26, 0 wrong names |
-| Ranking scenarios | Not applicable | 8/8; changing only the contact moves 0 of 31 companies |
-| Largest function bundle | Not recorded | `run-agent`, 3.35 MB (limit 4 MB) |
+| Ranking scenarios | Not applicable | 8/8; changing only the contact moves 0 of 32 companies |
+| Largest function bundle | Not recorded | `run-agent`, 3.36 MB (limit 4 MB) |
 
 `fencedWrite.contract.test.ts:122`, which fails in Account 2's environment, passes here. No paid call was made.
