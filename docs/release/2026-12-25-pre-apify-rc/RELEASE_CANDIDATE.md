@@ -494,13 +494,13 @@ Deploying only these three is enough for ORION, the brief and chat. No migration
 
 ### Combined regression
 
-Run on `0b262360`, which adds the owner's label rule (`PROPOSAL.md`, section 10) to `15a88576`. Only this section was changed after it.
+Run on `e6cf5b51`, which holds the owner's label rule (`PROPOSAL.md`, section 10) and Account 2's `dc1328e4`. Only this section was changed after it.
 
-| Check | `857740db` | `0b262360` |
+| Check | `857740db` | `e6cf5b51` |
 |---|---|---|
-| Edge tests | 11,399 | 11,494 passed, 0 failed |
-| Database contract tests (real Postgres and PostgREST) | 568 | 582 passed, 0 failed, 61 files |
-| Frontend | 958 + 16 | 960 + 16 passed, 0 failed |
+| Edge tests | 11,399 | 11,508 passed, 0 failed |
+| Database contract tests (real Postgres and PostgREST) | 568 | 583 passed, 0 failed, 61 files |
+| Frontend | 958 + 16 | 963 + 16 passed, 0 failed |
 | Deployment safety tests | Not recorded | 341 passed, 0 failed |
 | Type check of 20 functions, including all 16 affected | Not comparable | Pass |
 | Type errors in the frontend project | 23 | 23 |
