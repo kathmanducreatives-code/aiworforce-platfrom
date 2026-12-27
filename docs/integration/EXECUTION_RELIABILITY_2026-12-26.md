@@ -92,7 +92,7 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 
 ## Regression, third pass (27 December, with Account 1's `d1e89ffa` merged)
 
-Backend 11,504, frontend 962 and 16: all pass. Database contracts 581 of 582, with the same known failure as below. Type findings 23, lint 1,258, function checks and production build pass.
+Backend 11,508, frontend 963 and 16: all pass. Database contracts 581 of 582, with the same known failure as below. Type findings 23, lint 1,258, function checks and production build pass.
 
 `companyGate.contract.test.ts:63` (Account 1) has a type error, so its group only runs with `--no-check`. Its tests pass that way.
 
