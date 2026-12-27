@@ -3,6 +3,7 @@
 // content, screening, brief) with tool + approval metadata, then deterministic
 // expansion to guarantee depth. Tool availability is annotated, never faked.
 
+import { GATE_UNAVAILABLE, gateLeads, skippedText } from "../_shared/companyGate.ts";
 import { criteriaOf } from "../_shared/missionCriteriaReader.ts";
 import { type GuardDb, legacyExecutionGuard, referencedTaskIds } from "../_shared/legacyExecutionGuard.ts";
 import { bindEffectPrincipal, type EffectPrincipalDb, installEffectFence, withEffectScope } from "../_shared/effectFence.ts";
@@ -1150,6 +1151,11 @@ async function handleOrchestrate(req: Request): Promise<Response> {
       // The Hawk step instruction carries the lead domains as URLs so run-agent
       // scrapes them; Penn then drafts from the enriched context. Approval-gated.
       const enrichFirst = !!(tool_input as { needs_enrichment?: boolean }).needs_enrichment;
+      // The named leads may not include an excluded, rejected or proven-ineligible company. Pilot already
+      // leaves them out; any other caller is refused here, before a plan, a task or a spend exists.
+      const gated = await gateLeads(admin, { workspaceId: workspace_id, leadIds: built.lead_candidate_ids });
+      if (!gated.ok) return json({ error: "company_check_unavailable", details: GATE_UNAVAILABLE }, 503);
+      if (gated.blocked.size) return json({ error: "companies_not_contactable", details: skippedText([...gated.blocked.values()]) }, 409);
       const steps: Step[] = [];
       if (enrichFirst) {
         const hawkStep = mkStep(0, "hawk", "Enrich leads (Firecrawl)",

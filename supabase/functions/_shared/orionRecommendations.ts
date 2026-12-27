@@ -25,8 +25,11 @@
 
 import type { EvidenceItem } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
-import { excludeRows, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+import { ruledOutByAtlas } from "./companyBrainAgentViews.ts";
+import { compareRows, excludeRows, maybeText, withDimensions, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+import { personaFor } from "./commercial/companyAssessment.ts";
 import type { OrionAssessmentView } from "./orionAssessmentReadModel.ts";
+import { dimensionsText, levelText, opportunityDimensions, type OpportunityDimensions } from "./opportunityDimensions.ts";
 import { COMPANY_RECORD_ACTOR } from "./leadPipeline/canonical.ts";
 import { DM_HARD_CAPS } from "./commercial/accountDecisionMakers.ts";
 import { shadowGoalRecord, summarizeShadow, type GoalShadowRecord, type ShadowSummary } from "./brainStrategy/shadow.ts";
@@ -36,7 +39,7 @@ import { daysLeft } from "./brainStrategy/goalModel.ts";
 import { industryFamilies, placesIn, TRIGGER_TYPES, triggerTypesIn, type TriggerType } from "./brainStrategy/concepts.ts";
 import type { GoalLevel } from "./brainStrategy/goalMatch.ts";
 
-export const ORION_RECOMMENDATIONS_VERSION = "orion-recommendations-v2" as const;
+export const ORION_RECOMMENDATIONS_VERSION = "orion-recommendations-v3" as const;
 
 const DAY = 86_400_000;
 export const TRIGGER_RECENT_DAYS = 30;
@@ -87,6 +90,8 @@ export interface RecommendationCard {
   next_action: NextAction;
   /** D2 for this company, read from its stored lead (orionAssessmentReadModel.ts); null when none was built. */
   assessment: OrionAssessmentView | null;
+  /** The five separate answers and the decision (opportunityDimensions.ts): what orders the list. */
+  dimensions: OpportunityDimensions;
   /** Synthetic test data anywhere in the card: never real market intelligence. */
   synthetic: boolean;
   /**
@@ -104,7 +109,7 @@ export interface RecommendationCard {
 
 export interface StrategicFit {
   strategy_id: string;
-  /** commercialRelevance score (0-100): orders only among companies with the SAME tier and stored fit. */
+  /** commercialRelevance score (0-100): orders only among companies the stored evidence does not separate. */
   score: number;
   goals: Array<{ text: string; source: string; level: Exclude<GoalLevel, "no">; matched: string[]; not_known: string[]; deadline: string | null; days_left: number | null }>;
   learned: Array<{ label: string; direction: "prefer" | "deprioritize"; basis: "stated" | "inferred" | null }>;
@@ -113,7 +118,9 @@ export interface StrategicFit {
 }
 
 /** What an exclusion is checked against: the stored text, and the account's own industry and place. */
-export interface ExclusionSubject { name: string; domain: string | null; text: string; industry: string | null; location: string | null }
+export interface ExclusionSubject { name: string; domain: string | null; text: string; industry: string | null; location: string | null;
+  /** Excluded industries ATLAS's current verification checked and ruled out. */
+  ruled_out: string[] }
 
 export interface RecommendationInput {
   table: LeadTable;
@@ -122,8 +129,12 @@ export interface RecommendationInput {
   /** Every retrieved item (signals outside the sample still count as triggers). */
   all: readonly EvidenceItem[];
   goals: readonly BrainGoal[];
-  /** Company Brain exclusion matcher (brainMemoryModel `matchExclusion` bound to the workspace). */
-  excluded?: (c: ExclusionSubject) => { label: string } | null;
+  /** The Company Brain's buyer personas, for the buyer answer. */
+  buyerPersonas?: readonly string[];
+  /** Company Brain exclusion matcher (`brainExclusionFor` bound to the workspace). "reported" is not proof: verify first. */
+  excluded?: (c: ExclusionSubject) => { label: string; basis?: "stated" | "reported" } | null;
+  /** The team's own rejection of this company, in words (teamRejections.ts). No agent verdict lifts it. */
+  rejected?: (r: LeadRow) => string | null;
   /** D2 read model per lead record id (orionAssessmentReadModel.ts). */
   assessments?: ReadonlyMap<string, OrionAssessmentView>;
   /** W3 shadow: the Brain strategy (SharedBrainContext.strategy). Absent → no shadow is recorded. */
@@ -178,15 +189,22 @@ const sameCompany = (e: EvidenceItem, r: LeadRow) =>
   (!!r.domain && !!e.subject.domain && host(e.subject.domain) === host(r.domain)) || (!!e.subject.name && norm(e.subject.name) === norm(r.name));
 const ms = (iso: string | null | undefined) => { const t = iso ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : null; };
 
+type LinkedSignal = { s: EvidenceItem; link: "handoff" | "same_company" };
+/** Every non-synthetic signal about the company, contradicted ones included. */
+function signalsFor(r: LeadRow, i: RecommendationInput): LinkedSignal[] {
+  const ids = new Set(i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).map((e) => e.atlas?.signal_id).filter((x): x is string => !!x));
+  return i.all.filter((e) => e.source_type === "lisa_signal" && !e.synthetic)
+    .flatMap((s): LinkedSignal[] => ids.has(s.provenance.record_id) ? [{ s, link: "handoff" }] : sameCompany(s, r) ? [{ s, link: "same_company" }] : []);
+}
+
 function triggerFor(r: LeadRow, i: RecommendationInput): WhyNow {
-  const leadSignalIds = new Set(i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id))
-    .map((e) => e.atlas?.signal_id).filter((x): x is string => !!x));
-  const signals = i.all.filter((e) => e.source_type === "lisa_signal" && !e.synthetic && e.verification !== "contradicted");
-  const linked = signals.filter((s) => leadSignalIds.has(s.provenance.record_id)).map((s) => ({ s, link: "handoff" as const }));
-  const about = signals.filter((s) => !leadSignalIds.has(s.provenance.record_id) && sameCompany(s, r)).map((s) => ({ s, link: "same_company" as const }));
   const dated = (s: EvidenceItem) => ms(s.published_at) ?? ms(s.retrieved_at) ?? 0;
-  // The hand-off event first (it is why the lead exists), then the most recent other signal.
-  const pick = linked.sort((a, b) => dated(b.s) - dated(a.s))[0] ?? about.sort((a, b) => dated(b.s) - dated(a.s))[0];
+  // A CURRENT event beats the older one that created the lead; between current ones, the better
+  // sourced, then the hand-off event (it is why the lead exists), then the newest.
+  const current = (s: EvidenceItem) => { const at = ms(s.published_at); return at != null && i.now.getTime() - at < (TRIGGER_CURRENT_DAYS + 1) * DAY; };
+  const rank = (x: LinkedSignal) => [current(x.s) ? 0 : 1, current(x.s) && x.s.verification !== "verified" ? 1 : 0, x.link === "handoff" ? 0 : 1];
+  const pick = signalsFor(r, i).filter((x) => x.s.verification !== "contradicted")
+    .sort((a, b) => { const p = rank(a), q = rank(b); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2] || dated(b.s) - dated(a.s); })[0];
   if (!pick) return { status: "none", date: null, date_basis: null, at_least: false, age_days: null, verification: null, summary: null, refs: [], link: null };
   const s = pick.s;
   const event = ms(s.published_at);
@@ -206,20 +224,22 @@ function triggerFor(r: LeadRow, i: RecommendationInput): WhyNow {
 // ── next action ─────────────────────────────────────────────────────────────────────────────────
 const VERIFY_COST = { estimated_usd: VERIFY_RECORD_USD, cost_note: `company record ≤ $${VERIFY_RECORD_USD.toFixed(5)} (worst case); website reading, if needed, is priced before approval` };
 const LISA_COST = { estimated_usd: null, cost_note: "a LISA scan spends Firecrawl credit and model budget; its caps are shown before approval" };
-function nextAction(r: LeadRow, recommendable: boolean, why: WhyNow, a: OrionAssessmentView | null): NextAction {
+function nextAction(r: LeadRow, recommendable: boolean, why: WhyNow, a: OrionAssessmentView | null, d: OpportunityDimensions): NextAction {
   if (!recommendable) return { department: null, action: "none: not a recommendation", requires_approval: false, paid: false, estimated_usd: null, cost_note: null };
   if (r.verification_stale) return { department: "ATLAS", action: `re-verify ${r.name}: its ATLAS verification is past its freshness window`, requires_approval: true, paid: true, ...VERIFY_COST };
-  // D2 speaks only where checks are stored; with none, ATLAS's stored verdict stands alone.
-  const d2Open = !!a && a.eligibility.checks_from !== "none" && a.eligibility.status !== "eligible";
-  // Eligibility already proven on stored evidence (ATLAS's own checks on the company record): no re-verify.
-  const d2Proven = !!a && a.eligibility.checks_from !== "none" && a.eligibility.status === "eligible" && a.eligibility.basis === "proven";
-  if ((r.verdict !== "qualified" && !d2Proven) || d2Open) {
-    const on = d2Open && a!.eligibility.status === "pending" ? ` (${a.eligibility.text.replace(/^pending: /, "open: ")})` : "";
-    return { department: "ATLAS", action: `verify ${r.name} against your Company Brain's required rules before anyone approaches it${on}`, requires_approval: true, paid: true, ...VERIFY_COST };
+  if (d.decision.action === "qualify_further") {
+    const open = !r.possible_exclusion && a && a.eligibility.checks_from !== "none" && a.eligibility.status === "pending" ? a.eligibility.text.replace(/^pending: /, "open: ") : d.decision.why;
+    return { department: "ATLAS", action: `verify ${r.name} against your Company Brain's required rules before anyone approaches it (${open})`, requires_approval: true, paid: true, ...VERIFY_COST };
   }
   if (why.status === "none") return { department: "LISA", action: `research ${r.name} for a buying trigger (an event that makes now the right time)`, requires_approval: true, paid: true, ...LISA_COST };
   if (why.status === "old" || why.status === "undated") {
     return { department: "LISA", action: `check ${r.name} for a newer, dated trigger: the stored one ${why.status === "old" ? "is not current" : "has no event date"}`, requires_approval: true, paid: true, ...LISA_COST };
+  }
+  if (d.decision.action === "research") {
+    return { department: "LISA", action: `check ${r.name}'s stored event against another source: nothing confirms it yet`, requires_approval: true, paid: true, ...LISA_COST };
+  }
+  if (d.contact_readiness.level === "blocked") {
+    return { department: null, action: `review the outreach blocker stored for ${r.name}'s contact before going further`, requires_approval: false, paid: false, estimated_usd: null, cost_note: null };
   }
   return { department: "ATLAS", action: `find the decision-maker at ${r.domain ?? r.name} whose role matches your buyer persona (then LYRA drafts an approach for your review; nothing is sent)`,
     requires_approval: true, paid: true, estimated_usd: DM_HARD_CAPS.maxUsd, cost_note: `≤ $${DM_HARD_CAPS.maxUsd.toFixed(2)} per company (hard cap), ≤ ${DM_HARD_CAPS.maxPeople} people; owner or admin approval` };
@@ -236,7 +256,10 @@ const ELIGIBILITY = (r: LeadRow) => {
 
 /** The eligibility line: ATLAS's stored verdict; where there is none, what D2 proved from the run's own checks. */
 function eligibilityLine(r: LeadRow, a: OrionAssessmentView | null): string {
+  if (r.possible_exclusion && r.tier !== 2) return `${maybeText(r.possible_exclusion)}: ATLAS has not checked that exclusion, so eligibility is not confirmed`;
   if (r.verdict === "not_verified" && a && a.eligibility.checks_from === "discovery_run") {
+    // Knowing WHICH company it is meets no required rule.
+    if (a.eligibility.status === "eligible" && !a.rules.some((x) => x.strength === "mandatory" && !x.identity)) return "ATLAS's discovery run confirmed which company it is; no required rule has been checked";
     return a.eligibility.status === "eligible"
       ? `ATLAS's discovery run found it meets every mandatory Company Brain rule on ${a.eligibility.basis === "proven" ? "the company record" : "provider-reported evidence"} (no separate verification record)`
       : `ATLAS's discovery run: ${a.eligibility.text}`;
@@ -249,31 +272,65 @@ const leadTextOf = (r: LeadRow, i: RecommendationInput) =>
   i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).map((e) => e.content).join(" ");
 const factsOf = (r: LeadRow, i: RecommendationInput): StoredFacts | null => r.lead_ids.map((id) => i.leadFacts?.get(id)).find((f) => !!f) ?? null;
 
-/** The table with the Company Brain exclusions on it, so the ranked list and the cards agree. */
-export function withExclusions(i: RecommendationInput): LeadTable {
-  if (!i.excluded) return i.table;
-  return excludeRows(i.table, (r) => {
-    const f = factsOf(r, i);
-    const hit = i.excluded!({ name: r.name, domain: r.domain, text: `${leadTextOf(r, i)} ${triggerFor(r, i).summary ?? ""}`, industry: f?.industry ?? null, location: f?.location ?? null });
-    return hit?.label ?? null;
+/** The assessment that speaks for a company with several records: a current ATLAS one, then a proven failure, then any with checks. */
+function assessmentOf(r: LeadRow, i: RecommendationInput): OrionAssessmentView | null {
+  const w = (a: OrionAssessmentView) => a.eligibility.checks_from === "atlas_verification" ? 0 : a.eligibility.status === "ineligible" ? 1 : a.eligibility.checks_from === "discovery_run" ? 2 : 3;
+  return r.lead_ids.map((id) => i.assessments?.get(id)).filter((x): x is OrionAssessmentView => !!x).sort((a, b) => w(a) - w(b))[0] ?? null;
+}
+/** A status that closes a lead. ATLAS writes only "rejected", and only beside its own rejected verdict. */
+export const TEAM_CLOSED = /^(?:rejected|disqualified|dismissed|archived)$/i;
+/** Closed whatever ATLAS says, except its own out-of-date rejection: that one is checked again. */
+const closedText = (r: LeadRow) => (TEAM_CLOSED.test(r.status) && !(/^rejected$/i.test(r.status) && r.verdict === "rejected") ? `its saved status is "${r.status.toLowerCase()}"` : null);
+/** Why a tier 2 company is never offered. */
+export const whyOut = (r: LeadRow) => r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"` : r.ineligible_because ?? "rejected by ATLAS verification";
+
+/** The five answers for one row, from the records already retrieved. */
+function dimensionsFor(r: LeadRow, i: RecommendationInput): OpportunityDimensions {
+  const people = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id) && e.person).map((e) => e.person!);
+  const personas = i.buyerPersonas ?? [];
+  const person = people.find((p) => personaFor(p.title, personas)) ?? people.find((p) => p.title) ?? people[0] ?? null;
+  const why = triggerFor(r, i);
+  const signals = why.status === "none" ? signalsFor(r, i).map((x) => ({ status: "none" as const, verification: x.s.verification, summary: x.s.content.slice(0, 160) }))
+    : [{ status: why.status, verification: why.verification as EvidenceItem["verification"] | null, summary: why.summary }];
+  return opportunityDimensions({
+    excluded_by: r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"` : i.rejected?.(r) ?? closedText(r),
+    atlas: { verdict: r.verdict === "not_verified" ? null : r.verdict, stale: r.verification_stale },
+    rules: [...(assessmentOf(r, i)?.rules ?? []), ...(r.possible_exclusion ? [{ label: `your exclusion "${r.possible_exclusion}"`, strength: "excluded" as const, result: "not_met" as const, basis: "provider_reported" as const }] : [])], signals,
+    buyer: { title: person?.title ?? null, personas, role_verified: person?.role_verified === true },
+    contact: { on_file: !!person, readiness: person?.readiness ?? null },
   });
+}
+
+/**
+ * The table ORION ranks by: the Company Brain exclusions first, then each company's dimensions, so
+ * the list, its reply check, the fallback text and the cards agree. An exclusion that rests only on a
+ * provider's label or on text marks the company "verify first" instead of excluding it.
+ */
+export function rankTable(i: RecommendationInput): LeadTable {
+  const hits = new Map(!i.excluded ? [] : i.table.rows.map((r) => {
+    const f = factsOf(r, i);
+    const ruled_out = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).flatMap(ruledOutByAtlas);
+    return [r.name + r.lead_ids.join(), i.excluded!({ name: r.name, domain: r.domain, text: `${leadTextOf(r, i)} ${triggerFor(r, i).summary ?? ""}`, industry: f?.industry ?? null, location: f?.location ?? null, ruled_out })] as const;
+  }));
+  const hitOf = (r: LeadRow) => hits.get(r.name + r.lead_ids.join()) ?? null;
+  const marked = { ...i.table, rows: i.table.rows.map((r) => hitOf(r)?.basis === "reported" ? { ...r, possible_exclusion: hitOf(r)!.label } : r) };
+  const t = excludeRows(marked, (r) => { const h = hitOf(r); return h && h.basis !== "reported" ? h.label : null; });
+  return withDimensions(t, (r) => dimensionsFor(r, i));
 }
 
 /** One card per company in the ranked-list table, in its order. */
 export function buildRecommendations(i: RecommendationInput): RecommendationCard[] {
-  const table = withExclusions(i);
+  const table = rankTable(i);
   const offered = new Set(recommendableRows(table));
   return table.rows.map((r) => {
     const leadText = leadTextOf(r, i);
     const why = triggerFor(r, i);
-    const a = r.lead_ids.map((id) => i.assessments?.get(id)).find((x): x is OrionAssessmentView => !!x) ?? null;
-    // D2 never re-ranks (the table's order stands), but a company D2 proves NOT actionable is never offered.
-    const d2Blocked = !!a && a.eligibility.checks_from !== "none" && !a.actionable;
-    const recommendable = offered.has(r) && !d2Blocked;
+    const a = assessmentOf(r, i);
+    const d = r.dimensions!;
+    const recommendable = offered.has(r); // tier 2 (excluded, rejected, proven ineligible) is never offered
     const because = recommendable ? null
-      : r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"`
-      : r.tier === 2 ? "rejected by ATLAS verification"
-      : d2Blocked ? `not actionable on its stored checks (${a!.eligibility.text})`
+      : r.tier === 2 ? (r.ineligible_because && !r.excluded_by ? `not actionable: ${whyOut(r)}` : whyOut(r))
+      : r.possible_exclusion ? `${maybeText(r.possible_exclusion)}: ATLAS verifies it first`
       : "another company is verified eligible; this one is not (yet)";
     // triggerFor never uses a synthetic signal; a synthetic lead or assessment marks the card.
     const synthetic = !!a?.synthetic || i.all.some((e) => e.synthetic && e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));
@@ -289,8 +346,8 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
       position: r.position, name: r.name, domain: r.domain, recommendable, not_recommended_because: because,
       why_it_matters: { eligibility: eligibilityLine(r, a), goals: links, refs: r.refs },
       why_now: why,
-      next_action: nextAction(r, recommendable, why, a),
-      assessment: a, synthetic,
+      next_action: nextAction(r, recommendable, why, a, d),
+      assessment: a, dimensions: d, synthetic,
       ...(goal_shadow ? { goal_shadow } : {}),
       ...(strategic_fit ? { strategic_fit } : {}),
     };
@@ -351,10 +408,10 @@ export function strategicFitFor(strategy: BrainStrategy, c: CardFacts, now: Date
 }
 
 // ── W6: goal-aware order (a tie-break only) ──────────────────────────────────────────────────────
-// The ranked-list contract (orionRankedList.ts) orders by ATLAS verification tier, then stored fit.
-// Rows with the SAME tier and the SAME stored fit are a tie the checker lets swap. W6 orders inside
+// The ranked-list contract (orionRankedList.ts) orders by verification tier, then the dimensions.
+// Rows the stored evidence does not separate (compareRows = 0) are a tie the checker lets swap. W6 orders inside
 // those ties by strategic relevance (concept goals, declared triggers, approved learned preferences).
-// It never moves a company across a tier or past a different stored fit, never adds or drops one,
+// It never moves a company across a tier or past a better decision, company fit, intent or evidence, never adds or drops one,
 // and never changes eligibility, exclusions or D2. Equal relevance keeps the existing order.
 export const ORION_GOAL_ORDER_VERSION = "orion-goal-order-1" as const;
 export const ORION_GOAL_ORDER_FLAG = "AGENTORY_ORION_GOAL_ORDER";
@@ -382,12 +439,12 @@ export interface GoalOrderRecord {
 export function applyGoalOrder(table: LeadTable, cards: RecommendationCard[], opts: { enabled: boolean }):
   { table: LeadTable; cards: RecommendationCard[]; record: GoalOrderRecord | null } {
   const fit0 = cards.find((c) => c.strategic_fit)?.strategic_fit;
-  if (!fit0 || cards.length !== table.rows.length) return { table, cards, record: null };
+  if (!fit0 || cards.length !== table.rows.length || cards.some((c, k) => c.name !== table.rows[k].name)) return { table, cards, record: null };
   const order: number[] = [];
   let ties = 0;
   for (let i = 0; i < table.rows.length;) {
     let j = i + 1;
-    while (j < table.rows.length && table.rows[j].tier === table.rows[i].tier && table.rows[j].fit === table.rows[i].fit) j++;
+    while (j < table.rows.length && compareRows(table.rows[j], table.rows[i]) === 0) j++;
     const group = Array.from({ length: j - i }, (_, k) => i + k);
     if (group.length > 1) {
       ties++;
@@ -482,10 +539,11 @@ export function recommendationFact(cards: readonly RecommendationCard[], opts: {
     `${c.position}. ${c.name}`,
     `   Why it matters: ${whyItMattersText(c)}`,
     `   Why now: ${whyNowText(c.why_now)}`,
+    `   ${dimensionsText(c.dimensions)}`,
     `   ${assessmentText(c.assessment)}`,
     `   Next step: ${nextActionText(c.next_action)}`,
   ].join("\n"));
-  const withheld = cards.filter((c) => !c.recommendable && c.not_recommended_because?.startsWith("excluded"));
+  const withheld = cards.filter((c) => !c.recommendable && /^(?:excluded|not actionable)/.test(c.not_recommended_because ?? ""));
   return workspaceFact([
     `RECOMMENDATION CARDS (${shown.length} of ${offered.length} recommendable companies, in ranked-list order; built from stored records, nothing assessed anew).`,
     ...lines,
@@ -498,10 +556,11 @@ export function recommendationFact(cards: readonly RecommendationCard[], opts: {
       "- A goal link is a shared word, not proof: say \"relates to your goal …\", never that the company will meet it.",
     ]),
     ...(shown.some((c) => c.strategic_fit?.shown) ? [
-      "- Companies with the same verification and stored fit are ordered by your Company Brain goals and approved preferences: ranking only, never eligibility.",
+      "- Companies the stored evidence does not separate are ordered by your Company Brain goals and approved preferences: ranking only, never eligibility.",
     ] : []),
     "- Why now: give the trigger's date and its basis. An older trigger is not current; with no trigger, say there is none — never invent urgency.",
     "- Next step: name the department and say when it needs the user's approval or spends credit. Nothing is contacted or sent: the furthest step is a draft for review.",
+    "- Company fit, evidence, buying intent, buyer and contact are separate answers. A job title or a phone number is never a reason a COMPANY fits. Say \"not known\" where the card does; it is not a negative.",
     "- Keep eligibility, product fit, the opportunity score and decision-maker readiness apart. Eligibility is not a sales qualification; never call a company \"qualified\" or a strong fit. Product fit is only what its line says.",
     "- A [SYNTHETIC TEST DATA] card is never real market intelligence: say so if you mention it.",
   ].join("\n"), "orion_recommendations.cards");
@@ -552,11 +611,18 @@ export interface RecommendationCardView {
   /** Only when the D2 score is valid (eligibility not ineligible, synthetic flagged in the text). */
   opportunity: { score: number; tier: string; capped: boolean; text: string } | null;
   buyer: { status: string; text: string } | null;
+  /** Added 2026-12-26 (optional for older clients): the five separate answers and the decision. */
+  dimensions?: Record<"company_fit" | "evidence_confidence" | "buying_intent" | "buyer_suitability" | "contact_readiness", { level: string; label: string; why: string }> & { decision: { action: string; label: string; why: string } };
   why_it_matters: string;
   why_now: { status: string; date: string | null; date_basis: string | null; age_days: number | null; verification: string | null; text: string };
   refs: number[];
   next_step: { department: string | null; action: string; requires_approval: boolean; paid: boolean; estimated_usd: number | null; cost_note: string | null };
 }
+const viewDimensions = (d: OpportunityDimensions): NonNullable<RecommendationCardView["dimensions"]> => {
+  const v = (x: { level: string; why: string }) => ({ level: x.level, label: levelText(x.level), why: x.why });
+  return { company_fit: v(d.company_fit), evidence_confidence: v(d.evidence_confidence), buying_intent: v(d.buying_intent), buyer_suitability: v(d.buyer_suitability),
+    contact_readiness: v(d.contact_readiness), decision: { action: d.decision.action, label: levelText(d.decision.action), why: d.decision.why } };
+};
 export function recommendationView(cards: readonly RecommendationCard[], opts: { count?: number | null } = {}): RecommendationCardView[] {
   const offered = cards.filter((c) => c.recommendable);
   const shown = [...(opts.count ? offered.slice(0, opts.count) : offered), ...cards.filter((c) => !c.recommendable)].slice(0, 12);
@@ -571,6 +637,7 @@ export function recommendationView(cards: readonly RecommendationCard[], opts: {
       opportunity: a && a.opportunity.valid && a.opportunity.score != null && a.opportunity.tier
         ? { score: a.opportunity.score, tier: a.opportunity.tier, capped: !!a.opportunity.capped, text: a.opportunity.explanation } : null,
       buyer: a ? { status: a.buyer_fit.status, text: a.buyer_fit.text } : null,
+      dimensions: viewDimensions(c.dimensions),
       why_it_matters: whyItMattersText(c),
       why_now: { status: c.why_now.status, date: c.why_now.date, date_basis: c.why_now.date_basis, age_days: c.why_now.age_days, verification: c.why_now.verification, text: whyNowText(c.why_now) },
       refs: [...new Set([...c.why_it_matters.refs, ...c.why_now.refs])].sort((x, y) => x - y),
@@ -589,6 +656,7 @@ export function renderRecommendations(cards: readonly RecommendationCard[], opts
       `${n + 1}. ${c.name}${c.domain ? ` (${c.domain})` : ""}`,
       `   - Why it matters: ${whyItMattersText(c)}`,
       `   - Why now: ${whyNowText(c.why_now)}`,
+      `   - ${dimensionsText(c.dimensions)}`,
       `   - ${assessmentText(c.assessment)}`,
       `   - Next step: ${nextActionText(c.next_action)}`,
     ].join("\n")),

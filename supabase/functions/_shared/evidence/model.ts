@@ -54,8 +54,8 @@ export interface EvidenceItem {
   provenance: { table: string; record_id: string };
   /** SYNTHETIC test fixture (fixture-mode signal): never market evidence, whatever its class. */
   synthetic?: boolean;
-  /** A lead's stored fit score, as ATLAS saved it (lead items only). Read, never computed here. */
-  score?: number | null;
+  /** Lead items only: the stored person, for buyer and contact answers. Never used to order companies. */
+  person?: { title: string | null; role_verified: boolean; readiness: string | null };
   /**
    * D1 (lead items only): what ATLAS's company verification stored for this lead, read as it is —
    * never inferred from the lead's status, which a discovery update or a person can set. Null fields

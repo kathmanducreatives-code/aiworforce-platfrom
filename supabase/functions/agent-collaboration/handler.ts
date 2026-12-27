@@ -25,6 +25,7 @@ import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
 import { toAgentSignal, type AgentSignal } from "../_shared/lisa/weekly.ts";
 import { assessForOrion } from "../_shared/collab/lisaToOrion.ts";
 import { atlasPreflight, buildAtlasResearchHandoff } from "../_shared/collab/orionToAtlas.ts";
+import { loadTeamRejections, teamRejectionText } from "../_shared/teamRejections.ts";
 import { buildLyraHandoff, draftFromBrief, type LyraContentBrief } from "../_shared/collab/lisaToLyra.ts";
 import { handoffStatusFor, normalizeAtlasResult, type AtlasResearchResult } from "../_shared/collab/atlasToOrion.ts";
 import { atlasFitProposal, submitProposals } from "../_shared/collab/brainFeedback.ts";
@@ -205,6 +206,8 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
           const contract = brain ? atlasView(brain, now) : null;
           const pre = atlasPreflight(opp, contract);
           if (!pre.ok) { results.push({ kind, outcome: pre.reason, id: null, status: null, detail: pre.detail }); continue; }
+          const no = teamRejectionText(await loadTeamRejections(admin, r.workspace_id, brain?.decisions ?? []), { domain: opp.company.domain });
+          if (no) { results.push({ kind, outcome: "rejected_account", id: null, status: null, detail: `Not sent to ATLAS: ${no}.` }); continue; }
           results.push({ kind, ...(await proposeHandoff(admin, buildAtlasResearchHandoff(r.workspace_id, opp, contract!))) });
         } else {
           results.push({ kind, ...(await proposeHandoff(admin, buildLyraHandoff(r.workspace_id, s, opp, brain ? lyraView(brain) : null,
@@ -238,7 +241,8 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
       if (h.kind !== "atlas_research") return json({ error: "not_found" }, 404);
       if (!["approved", "queued", "running"].includes(h.status)) return json({ ok: true, status: h.status, synced: false, reason: "already_final" });
       const { data: leads } = await admin.from("lead_candidates")
-        .select("id, status, reason, fit_score, created_at, account_id, accounts(domain, name)")
+        .select("id, status, reason, created_at, account_id, accounts(domain, name), " +
+          "atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, checks:raw->agentory_pipeline->qualification->checks")
         .eq("workspace_id", r.workspace_id).order("created_at", { ascending: false }).limit(200);
       const result = resultFromSavedLead(h as unknown as LinkableHandoff, (leads ?? []) as SavedLeadRow[]);
       if (!result) return json({ ok: true, status: h.status, synced: false, reason: "no_saved_result_yet" });

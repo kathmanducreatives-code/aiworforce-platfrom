@@ -17,6 +17,7 @@ function makeFake() {
     signal_events: [],
   };
   function builder(name: string) {
+    tables[name] ??= []; // a table with no rows in this test
     const state: any = { table: name, filters: [], _select: null };
     const b: any = {
       insert(row: any) {

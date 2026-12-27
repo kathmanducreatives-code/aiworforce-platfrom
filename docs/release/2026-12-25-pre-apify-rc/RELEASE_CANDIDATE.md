@@ -449,7 +449,7 @@ cd ~/agentory-brain-test && git fetch origin claude/pre-apify-rc && git show ori
 AGENTORY_TEST_CONF=$HOME/.config/agentory/brain-test-db.conf scripts/test-env/agentory-test-env run -- psql -w -X -v ON_ERROR_STOP=1 -f /tmp/orion-preflight.sql
 ```
 
-Commit the output as `docs/benchmarks/orion-quality/PREFLIGHT_RESULT.md`. It holds company names, fits and decisions, and no contact details or keys.
+Commit the output as `docs/benchmarks/orion-quality/PREFLIGHT_RESULT.md`. It holds company names, outreach scores and decisions, and no contact details or keys.
 
 | Part | What it decides |
 |---|---|
@@ -459,3 +459,55 @@ Commit the output as `docs/benchmarks/orion-quality/PREFLIGHT_RESULT.md`. It hol
 | 4, 5 | The starting point before new feedback: 2 decisions expected |
 
 Then follow `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md`. The owner's steps are in `MANUAL_TEST_GUIDE.md` in the same folder; Session 1 is free and can start now.
+
+## 17. Next candidate: five-answer ranking with Account 2's reliability work
+
+**Status: integrated and tested. Not deployed; deployment needs a new approval.** Any deploy instruction that names `a352d67e` is withdrawn: that commit ignores "Not a fit" (`docs/architecture/opportunity-intelligence/PROPOSAL.md`, section 9).
+
+| Part | Commit |
+|---|---|
+| Live on Brain TEST | `857740db` |
+| Five-answer ranking | `a352d67e` |
+| Account 2, `claude/execution-reliability` | `34719b06`, merged without conflicts. Includes its contract section 4 fixes |
+| Account 2, `claude/lisa-atlas-quality` | `944e6b05`, merged without conflicts |
+| Not included | The frontend release line: `claude/agentory-canonical` (`c2bb1f40`) and `claude/outreach-order-ui` (`f4c314a0`, renames "Fit" to "Outreach order") |
+
+### Functions that change, and their rollback
+
+The first ranking commit changed three functions: `pilot-chat`, `daily-brief` and `agent-collaboration`. With Account 2's work, the company gate and the label rule (`PROPOSAL.md`, section 10), 16 now bundle a changed file.
+
+| Function | Last recorded on Brain TEST | Rollback |
+|---|---|---|
+| `pilot-chat` | v47, `857740db` | Redeploy `857740db` |
+| `daily-brief` | v31, `857740db` | Redeploy `857740db` |
+| `lead-pipeline` (Account 2's eligibility, verification limit and error message changes) | v34, `857740db` | Redeploy `857740db` |
+| `agent-collaboration` | **Not installed** at the last check, and the deploy tool does not accept it | No earlier version exists: do not deploy it, or remove it |
+| `run-lead-action`, `orchestrate`, `unlock-founders`, `run-agent`, `approve-and-continue` | Not installed, and the deploy tool does not accept them | Same. `run-agent` and `approve-and-continue` must be released together |
+| `setup-company-brain`, `run-monitoring-scan`, `provider-connections` | Not part of the 26 December release. They bundle changed shared code; their own code is unchanged | Read the installed build first. No need to redeploy for this change |
+| `provider-discovery` | Not recorded | Same |
+
+`company-brain-memory`, `lisa-monitor` and `run-radar-scan` bundle the file that holds the label rule (`companyBrainAgentViews.ts`) but never call that rule, so they behave the same and can stay at `857740db`.
+
+**So the TEST deployment would be `pilot-chat`, `daily-brief` and `lead-pipeline`, all with rollback `857740db`.** These versions come from Codex's records of 26 December (section 16). This session cannot read Brain TEST, so Codex must confirm them with `deploy-status` just before deploying. If any differs, use the build it reports as the rollback.
+
+Deploying only these three is enough for ORION, the brief and chat. No migration, secret, flag or budget change.
+
+### Combined regression
+
+Run on `0b262360`, which adds the owner's label rule (`PROPOSAL.md`, section 10) to `15a88576`. Only this section was changed after it.
+
+| Check | `857740db` | `0b262360` |
+|---|---|---|
+| Edge tests | 11,399 | 11,494 passed, 0 failed |
+| Database contract tests (real Postgres and PostgREST) | 568 | 582 passed, 0 failed, 61 files |
+| Frontend | 958 + 16 | 960 + 16 passed, 0 failed |
+| Deployment safety tests | Not recorded | 341 passed, 0 failed |
+| Type check of 20 functions, including all 16 affected | Not comparable | Pass |
+| Type errors in the frontend project | 23 | 23 |
+| Lint errors | 1,258 | 1,258 |
+| Goal holdouts | 9/9 and 7/7 right | 9/9 and 7/7 right |
+| LISA replay | 21/26, 0 wrong names | 21/26, 0 wrong names |
+| Ranking scenarios | Not applicable | 8/8; changing only the contact moves 0 of 32 companies |
+| Largest function bundle | Not recorded | `run-agent`, 3.36 MB (limit 4 MB) |
+
+`fencedWrite.contract.test.ts:122`, which fails in Account 2's environment, passes here. No paid call was made.

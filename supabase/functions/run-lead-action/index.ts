@@ -29,6 +29,7 @@
 // doing the same job in a new file. A caller cannot tell the difference except
 // by the URL.
 
+import { GATE_UNAVAILABLE, gateLeads, skippedText } from "../_shared/companyGate.ts";
 import { type GuardDb, legacyExecutionGuard, referencedPlanId, referencedTaskIds } from "../_shared/legacyExecutionGuard.ts";
 import { bindEffectPrincipal, effectScope, type EffectPrincipalDb, installEffectFence } from "../_shared/effectFence.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -216,6 +217,17 @@ Deno.serve((req) => effectScope.run({ principal: null }, async () => {
   if (leadIds.some((id: string) => !ownedIds.has(id))) {
     await supabase.from("tasks").update({ status: "failed", error_message: "lead_not_in_workspace" }).eq("id", task.id);
     return json({ success: false, task_id: task.id, error: "lead_not_in_workspace", message: "Those rows aren't in this workspace." }, 403);
+  }
+
+  // EXCLUDED, REJECTED AND PROVEN-INELIGIBLE COMPANIES ARE NOT WORKED ON, whoever pressed the button:
+  // no research, people search, contact lookup or draft, and nothing is charged. The same gate ORION uses.
+  const gated = await gateLeads(supabase, { workspaceId: workspace_id, leadIds });
+  if (!gated.ok || gated.blocked.size) {
+    const error = gated.ok ? "companies_not_contactable" : "company_check_unavailable";
+    await supabase.from("tasks").update({ status: "failed", error_message: error }).eq("id", task.id);
+    return json({ success: false, task_id: task.id, error,
+      message: gated.ok ? `Nothing was started or charged. Remove these from your selection: ${skippedText([...gated.blocked.values()])}.` : GATE_UNAVAILABLE,
+    }, gated.ok ? 409 : 503);
   }
 
   const toolCtx = {

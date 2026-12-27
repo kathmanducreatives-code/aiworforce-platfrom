@@ -182,7 +182,14 @@ export function renderMemoryForPrompt(m: ConversationMemory): string {
   if (!m.has_any_memory) {
     return `<conversation_memory>\n(empty — no prior signals, leads, or drafts in this conversation.)\n</conversation_memory>`;
   }
-  return `<conversation_memory>\n${JSON.stringify(m, null, 2)}\n</conversation_memory>`;
+  // A discovery lead's `fit_score` and `reason` are the OUTREACH order (contact title, phone flag). They
+  // still choose the "top N" above, but a prompt must not read them as company fit.
+  const leads = m.lead_candidates.map((l) => {
+    if (l.lead_type !== "lead_pipeline") return l;
+    const { fit_score, reason: _r, ...rest } = l;
+    return { ...rest, outreach_order_not_company_fit: fit_score };
+  });
+  return `<conversation_memory>\n${JSON.stringify({ ...m, lead_candidates: leads }, null, 2)}\n</conversation_memory>`;
 }
 
 // Follow-up heuristic: should we route the user message against memory rather

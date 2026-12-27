@@ -7,7 +7,7 @@ import type { MemoryItem } from "../../../supabase/functions/_shared/brainMemory
 import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from "../../../supabase/functions/_shared/companyBrainContextLoader.ts";
 import { buildLeadTable, checkRankedList, recommendable, renderLeadTable } from "../../../supabase/functions/_shared/orionRankedList.ts";
 import {
-  applyGoalOrder, buildRecommendations, goalOrderEnabled, ORION_GOAL_ORDER_FLAG, orionGoalOrderMeta, recommendationFact, recommendationView,
+  applyGoalOrder, buildRecommendations, rankTable, goalOrderEnabled, ORION_GOAL_ORDER_FLAG, orionGoalOrderMeta, recommendationFact, recommendationView,
   renderRecommendations, whyItMattersText, type RecommendationCard, type RecommendationInput,
 } from "../../../supabase/functions/_shared/orionRecommendations.ts";
 import { strategyOf } from "../../../supabase/functions/_shared/companyBrainAgentViews.ts";
@@ -64,21 +64,23 @@ const base = (id: string, type: EvidenceItem["source_type"], name: string, domai
   subject: { name, domain }, content, verification: "single_source", confidence: "medium",
   permissions: { scope: "workspace", workspace_id: A }, provenance: { table: type === "lead" ? "lead_candidates" : "signal_events", record_id: id },
 });
-const lead = (id: string, name: string, fit: number, content: string, verdict: "qualified" | "pending" = "qualified"): EvidenceItem => ({
-  ...base(id, "lead", name, `${id.toLowerCase()}.example`, `${content} (fit ${fit})`), score: fit, verification: "inference",
-  atlas: { verdict, verified_at: "2026-12-20T10:00:00Z", stale: false, signal_id: null },
+const lead = (id: string, name: string, content: string, verdict: "qualified" | "pending" = "qualified"): EvidenceItem => ({
+  ...base(id, "lead", name, `${id.toLowerCase()}.example`, content), verification: "inference",
+  atlas: { verdict, verified_at: "2026-12-20T10:00:00Z", stale: false, signal_id: id === "L1" ? "S1" : null },
 });
-// Delta (fit 40) is alone at the top. Alamo (Texas), Buckeye (Ohio) and Cedar (no place) tie at fit 30,
-// alphabetical today. Midway (Ohio, fit 50) is not verified: a lower tier, whatever its fit.
+// Delta has a current event and is alone at the top. Nothing separates Alamo (Texas), Buckeye (Ohio) and
+// Cedar (no place): a tie, alphabetical without the switch. Midway (Ohio) is not verified: a lower tier.
 const ALL = [
-  lead("L1", "Delta Freight", 40, "Lead qualified logistics company in Dallas, Texas"),
-  lead("L2", "Alamo Logistics", 30, "Lead qualified logistics company in Austin, Texas"),
-  lead("L3", "Buckeye Logistics", 30, "Lead qualified logistics company in Columbus, Ohio"),
-  lead("L4", "Cedar Logistics", 30, "Lead qualified logistics company"),
-  lead("L5", "Midway Logistics", 50, "Lead logistics company in Toledo, Ohio", "pending"),
+  lead("L1", "Delta Freight", "Lead qualified logistics company in Dallas, Texas"),
+  lead("L2", "Alamo Logistics", "Lead qualified logistics company in Austin, Texas"),
+  lead("L3", "Buckeye Logistics", "Lead qualified logistics company in Columbus, Ohio"),
+  lead("L4", "Cedar Logistics", "Lead qualified logistics company"),
+  lead("L5", "Midway Logistics", "Lead logistics company in Toledo, Ohio", "pending"),
+  { ...base("S1", "lisa_signal", "Delta Freight", null, "Delta Freight opens a depot"), published_at: "2026-12-15T00:00:00Z" },
 ];
 function input(b: SharedBrainContext | null, all = ALL, strategy = true): RecommendationInput {
-  return { table: buildLeadTable(all, all), sample: all, all, goals: b?.goals ?? [], now: NOW, ...(b && strategy ? { strategy: strategyOf(b) } : {}) };
+  const i = { table: buildLeadTable(all, all), sample: all, all, goals: b?.goals ?? [], now: NOW, ...(b && strategy ? { strategy: strategyOf(b) } : {}) };
+  return { ...i, table: rankTable(i) };
 }
 const names = (cs: readonly { name: string }[]) => cs.map((c) => c.name);
 const stripFit = (c: RecommendationCard) => { const { strategic_fit: _f, ...rest } = c; return rest; };
@@ -108,22 +110,22 @@ Deno.test("W6 off: the order, tiers and offers are today's; the goal text follow
   assertEquals(r.record!.rows.map((x) => [x.from, x.to]), [[3, 2], [4, 3], [2, 4]]);
 });
 
-Deno.test("W6 on: the Midwest company comes first INSIDE the tie; nothing crosses a tier or a stored fit; the contract still holds", async () => {
+Deno.test("W6 on: the Midwest company comes first INSIDE the tie; nothing crosses a tier or a better decision; the contract still holds", async () => {
   const b = await brain();
   const i = input(b);
   const r = applyGoalOrder(i.table, buildRecommendations(i), { enabled: true });
   // Buckeye matches the goal's segment AND place; Cedar matches the segment, place not known; Alamo's
-  // Texas rules the Midwest goal out. Delta (higher fit) and Midway (lower tier) do not move.
+  // Texas rules the Midwest goal out. Delta (a current event) and Midway (lower tier) do not move.
   assertEquals(names(r.table.rows), ["Delta Freight", "Buckeye Logistics", "Cedar Logistics", "Alamo Logistics", "Midway Logistics"]);
   assertEquals(names(r.cards), names(r.table.rows));
   assertEquals(r.table.rows.map((x) => x.position), [1, 2, 3, 4, 5]);
   assertEquals(r.cards.map((x) => x.position), [1, 2, 3, 4, 5]);
-  assertEquals(r.table.rows.map((x) => [x.tier, x.fit]), [[0, 40], [0, 30], [0, 30], [0, 30], [1, 50]], "tiers and stored fits in the same places");
+  assertEquals(r.table.rows.map((x) => [x.tier, x.dimensions!.decision.action]), [[0, "prioritize_for_review"], [0, "research"], [0, "research"], [0, "research"], [1, "qualify_further"]], "tiers and decisions in the same places");
   assertEquals(new Set(recommendable(r.table).map((x) => x.name)), new Set(recommendable(i.table).map((x) => x.name)), "same companies offered");
   assertEquals(r.cards.map((c) => [c.name, c.recommendable]).sort(), buildRecommendations(i).map((c) => [c.name, c.recommendable]).sort());
   const reply = renderLeadTable(r.table, { all: true });
   assertEquals(checkRankedList(reply, r.table, { all: true, sampleSize: ALL.length }).violations, []);
-  // And the checker still refuses a cross-fit swap.
+  // And the checker still refuses a swap across decisions.
   const wrong = { ...r.table, rows: [r.table.rows[1], r.table.rows[0], ...r.table.rows.slice(2)].map((x, k) => ({ ...x, position: k + 1 })) };
   assert(checkRankedList(renderLeadTable(wrong, { all: true }), r.table, { all: true, sampleSize: ALL.length }).violations.length > 0);
   assertEquals(r.record!.applied, true);
@@ -149,9 +151,9 @@ Deno.test("W6 on: the card names the goal served by concept, with the deadline; 
 Deno.test("W6: unknown is never a penalty — an unknown place ranks above a refuted one, below a proven match", async () => {
   const b = await brain();
   const three = [
-    lead("L2", "Alamo Logistics", 30, "Lead qualified logistics company in Austin, Texas"),
-    lead("L4", "Cedar Logistics", 30, "Lead qualified logistics company"),
-    lead("L3", "Buckeye Logistics", 30, "Lead qualified logistics company in Columbus, Ohio"),
+    lead("L2", "Alamo Logistics", "Lead qualified logistics company in Austin, Texas"),
+    lead("L4", "Cedar Logistics", "Lead qualified logistics company"),
+    lead("L3", "Buckeye Logistics", "Lead qualified logistics company in Columbus, Ohio"),
   ];
   const i = input(b, three);
   const r = applyGoalOrder(i.table, buildRecommendations(i), { enabled: true });
@@ -159,7 +161,7 @@ Deno.test("W6: unknown is never a penalty — an unknown place ranks above a ref
   const cedar = whyItMattersText(r.cards[1]);
   assertStringIncludes(cedar, "not known: place (midwest)");
   // Equal relevance keeps today's order.
-  const same = [lead("L6", "Elm Logistics", 30, "Lead qualified logistics company"), lead("L4", "Cedar Logistics", 30, "Lead qualified logistics company")];
+  const same = [lead("L6", "Elm Logistics", "Lead qualified logistics company"), lead("L4", "Cedar Logistics", "Lead qualified logistics company")];
   const si = input(b, same);
   const sr = applyGoalOrder(si.table, buildRecommendations(si), { enabled: true });
   assertEquals(names(sr.table.rows), names(si.table.rows));

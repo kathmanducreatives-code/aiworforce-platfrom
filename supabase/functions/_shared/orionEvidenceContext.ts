@@ -25,9 +25,10 @@ import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, t
 import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
 import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
-import { applyGoalOrder, buildRecommendations, goalOrderEnabled, withExclusions, type ExclusionSubject, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
-import { orionAssessmentFor, type OrionAssessmentView } from "./orionAssessmentReadModel.ts";
-import { brainExclusionFor, strategyOf } from "./companyBrainAgentViews.ts";
+import { applyGoalOrder, buildRecommendations, goalOrderEnabled, rankTable, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
+import { gateInputs } from "./companyGate.ts";
+import { loadTeamRejections, type TeamRejections } from "./teamRejections.ts";
+import { brainExclusionFor, ruledOutByAtlas, strategyOf } from "./companyBrainAgentViews.ts";
 import { brainShadowEnabled } from "./brainStrategy/shadow.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
@@ -157,7 +158,7 @@ export interface OrionEvidenceDigest {
   items: OrionEvidenceDisplayItem[];
   /** R1.1: authoritative totals and named-account lookup (rendered BEFORE the evidence). */
   workspace?: WorkspaceFacts | null;
-  /** Every retrieved lead, one row per account, in stored-fit order (orionRankedList.ts). */
+  /** Every retrieved lead, one row per account, in ranked order (orionRankedList.ts). */
   lead_table?: LeadTable;
   /** Why it matters / why now / next step for each row of `lead_table` (orionRecommendations.ts). */
   recommendations?: RecommendationCard[];
@@ -282,6 +283,8 @@ function atlasLabel(e: EvidenceItem): string {
 export function buildOrionEvidenceDigest(i: {
   items: readonly EvidenceItem[];
   brain: SharedBrainContext | null;
+  /** The team's own rejections: a rejected company's evidence says so. */
+  team?: TeamRejections;
   sources: Record<string, string>;
   now: Date;
   /** How many records the retrieval returned before selection (for the sample notice). */
@@ -292,7 +295,8 @@ export function buildOrionEvidenceDigest(i: {
   const display: OrionEvidenceDisplayItem[] = [];
   i.items.forEach((e, n) => {
     const who = e.subject.name ?? e.subject.domain ?? "workspace";
-    const ex = i.brain ? brainExclusionFor(i.brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, location: e.d2?.location }) : null;
+    const ex = i.brain ? brainExclusionFor(i.brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, location: e.d2?.location, ruled_out: ruledOutByAtlas(e) }) : null;
+    const no = i.team?.of({ lead_ids: e.source_type === "lead" ? [e.provenance.record_id] : [], account_ids: [e.d2?.account_id], domain: e.subject.domain }) ?? null;
     const src = host(e.source_url) ?? e.provenance.table;
     const ageDays = ageInDays(e.published_at ?? e.retrieved_at, i.now);
     const historical = isHiring(e) && ageDays != null && ageDays > HIRING_CURRENT_DAYS;
@@ -302,7 +306,9 @@ export function buildOrionEvidenceDigest(i: {
         (historical ? (e.source_type === "lead"
           ? `. HISTORICAL: this lead was saved ${ageDays} days ago and the hiring is at least that old; not proof the role is open today`
           : `. HISTORICAL hiring evidence (at least ${ageDays} days old): not proof the role is open today; re-check before treating it as active`) : "") +
-        (ex ? `. EXCLUDED by the Company Brain (${ex}): do not recommend pursuing it.` : ""),
+        (ex?.basis === "stated" ? `. EXCLUDED by the Company Brain (${ex.label}): do not recommend pursuing it.` : "") +
+        (ex?.basis === "reported" ? `. MAY MATCH a Company Brain exclusion (${ex.label}): only a stored label or text says so, which is not proof. ATLAS must verify it first; call it neither excluded nor eligible.` : "") +
+        (no ? `. REJECTED by a person on the user's team on ${no.at.slice(0, 10)}: do not recommend pursuing it, whatever ATLAS concluded.` : ""),
       `evidence.${e.id}`,
     ));
     const when = e.published_at ?? e.retrieved_at;
@@ -312,7 +318,7 @@ export function buildOrionEvidenceDigest(i: {
       verification_label: VERIFICATION_LABEL[e.verification], date: when ? when.slice(0, 10) : null,
       age_days: Number.isFinite(t) ? calendarDaysBetween(when, i.now) : null,
       source_type: e.source_type, source_host: host(e.source_url),
-      source_url: e.source_url && /^https?:\/\//.test(e.source_url) ? e.source_url : null, excluded_by: ex,
+      source_url: e.source_url && /^https?:\/\//.test(e.source_url) ? e.source_url : null, excluded_by: ex?.basis === "stated" ? ex.label : null,
     });
     if (e.subject.name && !subjects.some((s) => norm(s.name) === norm(e.subject.name))) {
       subjects.push({ name: e.subject.name, domain: e.subject.domain });
@@ -348,7 +354,7 @@ export const ORION_BUSINESS_ANSWER_SHAPE = [
   "COUNTS AND ABSENCES:",
   "- Every count comes from WORKSPACE TOTALS. Never count the [E#] items and call that a total.",
   "- Accounts and lead candidates are different things: say which one a number refers to.",
-  "- Keep three answers apart: a count that is 0 ('0 saved contacts'), data that is not recorded ('no fit score is stored on any lead'), and data that could not be read ('could not be read — retrieval failed'). Never turn a failed read into a zero.",
+  "- Keep three answers apart: a count that is 0 ('0 saved contacts'), data that is not recorded ('no event date is recorded for it'), and data that could not be read ('could not be read — retrieval failed'). Never turn a failed read into a zero.",
   "- A company listed under COMPANIES NAMED IN THE QUESTION exists in this workspace; report what is and is not stored about it. Never say a named company has 'no record' when it is listed there.",
   "",
   "CITATIONS: cite an [E#] or [S#] only next to a claim that record itself supports. Give a signal's date as recorded (event date, or observed date when no event date is recorded).",
@@ -399,38 +405,28 @@ export async function loadOrionEvidenceDigest(db: EvidenceDb, i: {
       : [];
     const workspace = loaded ? { ...loaded, facts: [...loaded.facts, ...brainWarningFact(got.brain?.profile), ...executiveFacts] } : null;
     const selected = selectEvidenceForQuestion(got.items, i.message, ORION_EVIDENCE_MAX_ITEMS, now, i.executive ? { task: i.task ?? null } : null);
+    // A person's own rejection comes before anything an agent concluded; unreadable is said, and nothing is offered.
+    const team = await loadTeamRejections(db, i.workspaceId, got.brain?.decisions ?? []);
     const d = buildOrionEvidenceDigest({
-      items: selected,
-      brain: got.brain, sources: got.sources, now,
+      items: selected, team,
+      brain: got.brain, sources: team.readable ? got.sources : { ...got.sources, team_decisions: "unavailable" }, now,
       retrieved: got.items.length,
     });
-    const lead_table = buildLeadTable(got.items, selected);
+    const held = buildLeadTable(got.items, selected);
     // The cards read the SAME membership-checked retrieval: the Brain's goals and exclusions of
     // this workspace, its leads and signals. Nothing else is read.
-    // D2 per lead, from what each lead stores (Account 2's bridge + assessment + score; no model, $0).
-    const profile = (got.brain?.effective_profile ?? got.brain?.profile ?? null) as Record<string, unknown> | null;
-    const personas = Array.isArray(profile?.buyer_personas) ? (profile!.buyer_personas as unknown[]).map(String).filter(Boolean) : [];
-    const assessments = new Map<string, OrionAssessmentView>();
-    for (const e of got.items) {
-      if (e.source_type !== "lead" || !e.d2) continue;
-      const sig = e.atlas?.signal_id ? got.items.find((x) => x.source_type === "lisa_signal" && x.provenance.record_id === e.atlas!.signal_id) ?? null : null;
-      try { assessments.set(e.provenance.record_id, orionAssessmentFor({ lead: e, d2: e.d2, signal: sig, profile, buyerPersonas: personas, now })); }
-      catch { /* a malformed stored row is shown without an assessment, never guessed */ }
-    }
+    const gate = gateInputs({ items: got.items, brain: got.brain, team, now });
     // W3 shadow (record only): the Brain strategy and each lead's stored D2 facts, so every card can
     // carry the word-vs-concept goal comparison. AGENTORY_BRAIN_SHADOW=false switches it off.
-    const leadFacts = new Map<string, { industry: string | null; employee_count: string | null; location?: string | null }>();
-    for (const e of got.items) if (e.source_type === "lead" && e.d2) leadFacts.set(e.provenance.record_id, { industry: e.d2.industry, employee_count: e.d2.employee_count, location: e.d2.location ?? null });
     // W6: goal-aware order inside ties. AGENTORY_ORION_GOAL_ORDER=true applies it; otherwise (shadow on)
-    // only what WOULD move is recorded. Either way eligibility, tiers and stored fits are untouched.
+    // only what WOULD move is recorded. Either way eligibility, tiers and the five answers are untouched.
     const shadowOn = brainShadowEnabled(), orderOn = goalOrderEnabled();
     const strategy = got.brain && (shadowOn || orderOn) ? strategyOf(got.brain) : null;
     const recInput = {
-      table: lead_table, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, assessments, strategy, leadFacts, shadow: shadowOn,
-      excluded: got.brain ? (c: ExclusionSubject) => { const hit = brainExclusionFor(got.brain!, c); return hit ? { label: hit } : null; } : undefined,
+      table: held, sample: selected, all: got.items, goals: got.brain?.goals ?? [], now, strategy, shadow: shadowOn, ...gate,
     };
-    // The ranked list carries the exclusions too, so its rules, check and fallback never offer an excluded company.
-    const ruled = withExclusions(recInput);
+    // The ranked list carries the exclusions and the five answers too, so its rules, check and fallback never offer an excluded company.
+    const ruled = rankTable(recInput);
     const built = buildRecommendations({ ...recInput, table: ruled });
     const ordered = applyGoalOrder(ruled, built, { enabled: orderOn });
     return { ...d, workspace, retrieval_ms: Date.now() - t0, lead_table: ordered.table, recommendations: ordered.cards, goal_order: ordered.record };

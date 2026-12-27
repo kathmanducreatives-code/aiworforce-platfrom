@@ -1,5 +1,7 @@
 # ORION preflight result: Brain TEST, Northwind
 
+> **Historical record for `857740db`.** The facts, spend and dates below stay valid. The expected order in section 3 does not apply to the next release, which ignores this fit score: there all ten companies are one tie. Use `MANUAL_TEST_GUIDE.md` for that release.
+
 **Run:** 2026-12-26 12:29 UTC, with `preflight.sql` from `8614ee3b`, in a read-only transaction that rolled back.
 **Release:** `857740db` on all five functions. Nothing was written, spent, deployed or changed.
 The owner is running Session 1 separately. **No feedback from it was stored yet.** Run parts 4 and 5 again after Session 1.

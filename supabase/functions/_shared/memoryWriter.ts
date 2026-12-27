@@ -5,6 +5,7 @@
 // never propagate to the caller, so tool/agent execution is never broken by
 // a memory write error.
 
+import { gateLeads } from "./companyGate.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { matchCompetitors } from "./competitorRegistry.ts";
 import { classifyConversationType } from "./competitorDiscovery.ts";
@@ -1245,11 +1246,20 @@ async function writePennDrafts(ctx: AgentResultCtx): Promise<void> {
     leadIds = (ls ?? []) as LeadRef[];
   }
 
+  // The order above is the outreach order (or the caller's list): it says who is first, never who may be
+  // contacted. Excluded, rejected and proven-ineligible companies get no draft (companyGate.ts).
+  const gated = await gateLeads(ctx.admin, { workspaceId: ctx.workspace_id, leadIds: leadIds.map((l) => l.id) });
+  if (!gated.ok) {
+    console.warn("[memoryWriter] draft persistence blocked: exclusions and earlier rejections could not be checked");
+    return;
+  }
+
   let blocked = 0;
   for (let i = 0; i < drafts.length; i++) {
     const d = drafts[i];
     if (!d.body || !d.body.trim()) continue;
     const link = leadIds[i] ?? null;
+    if (link && gated.blocked.has(link.id)) { blocked++; continue; }
 
     // Global draft gate: a draft may be persisted ONLY for a real persisted lead
     // that is contact-ready with canonical decision `contact`. This blocks drafts
@@ -1292,7 +1302,7 @@ async function writePennDrafts(ctx: AgentResultCtx): Promise<void> {
       raw: d,
     });
   }
-  if (blocked > 0) console.warn(`[memoryWriter] draft gate blocked ${blocked}/${drafts.length} draft(s): not contact-ready / no persisted lead`);
+  if (blocked > 0) console.warn(`[memoryWriter] draft gate blocked ${blocked}/${drafts.length} draft(s): excluded or rejected company / not contact-ready / no persisted lead`);
 }
 
 // ---------- Scribe content/reports ----------
