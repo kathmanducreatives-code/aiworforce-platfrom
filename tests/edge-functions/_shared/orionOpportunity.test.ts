@@ -214,3 +214,15 @@ Deno.test("the conversation memory in Pilot's prompt never calls the outreach or
   assertStringIncludes(text, "Opened a plant");
   assertEquals(memory.lead_candidates[0].fit_score, 87, "the stored order still picks who to contact first");
 });
+
+Deno.test("an exclusion only a label points to: verify first, never excluded, never called verified, and gone once settled", () => {
+  const rule = (basis: "proven" | "provider_reported") => ({ label: 'your exclusion "industry Staffing"', strength: "excluded" as const, result: "not_met" as const, basis });
+  const met = { label: "company size", strength: "mandatory" as const, result: "met" as const, basis: "proven" as const };
+  const recent = [{ status: "recent" as const, verification: "verified" as const, summary: "opens a plant" }];
+  const of = (rules: DimensionInput["rules"]) => answer({ rules, signals: recent, atlas: { verdict: "qualified", stale: false } });
+  assertEquals([of([met]).decision.action, of([met]).order_key[0]], ["prioritize_for_review", 0]);
+  const label = of([met, rule("provider_reported")]);
+  assertEquals([label.decision.action, label.order_key[0], label.evidence_confidence.level], ["qualify_further", 1, "partly_verified"]);
+  assertStringIncludes(label.decision.why, 'verify first: it may match your exclusion "industry Staffing", but only a stored label or text says so');
+  assertEquals(of([met, rule("proven")]).decision.action, "exclude", "ATLAS's own proof still excludes");
+});

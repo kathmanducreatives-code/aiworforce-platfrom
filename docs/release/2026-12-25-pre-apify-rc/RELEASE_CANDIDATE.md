@@ -474,7 +474,7 @@ Then follow `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md`. The owner's
 
 ### Functions that change, and their rollback
 
-The first ranking commit changed three functions: `pilot-chat`, `daily-brief` and `agent-collaboration`. With Account 2's work and the company gate, 13 now bundle a changed file.
+The first ranking commit changed three functions: `pilot-chat`, `daily-brief` and `agent-collaboration`. With Account 2's work, the company gate and the label rule (`PROPOSAL.md`, section 10), 16 now bundle a changed file.
 
 | Function | Last recorded on Brain TEST | Rollback |
 |---|---|---|
@@ -486,7 +486,7 @@ The first ranking commit changed three functions: `pilot-chat`, `daily-brief` an
 | `setup-company-brain`, `run-monitoring-scan`, `provider-connections` | Not part of the 26 December release. They bundle changed shared code; their own code is unchanged | Read the installed build first. No need to redeploy for this change |
 | `provider-discovery` | Not recorded | Same |
 
-`company-brain-memory` and `lisa-monitor` do not change and stay at `857740db`.
+`company-brain-memory`, `lisa-monitor` and `run-radar-scan` bundle the file that holds the label rule (`companyBrainAgentViews.ts`) but never call that rule, so they behave the same and can stay at `857740db`.
 
 **So the TEST deployment would be `pilot-chat`, `daily-brief` and `lead-pipeline`, all with rollback `857740db`.** These versions come from Codex's records of 26 December (section 16). This session cannot read Brain TEST, so Codex must confirm them with `deploy-status` just before deploying. If any differs, use the build it reports as the rollback.
 

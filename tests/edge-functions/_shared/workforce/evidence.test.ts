@@ -173,7 +173,7 @@ Deno.test("answer: rejection explains the recorded decision and the Brain exclus
   const subject = { name: "Cloudnova Software", domain: "cloudnova.example" };
   const r = await retrieveEvidence(db(TABLES), { workspaceId: WS, userId: USER, now: NOW, subject });
   const a = composeStructuredAnswer({ kind: "rejection", subject, retrieved: r });
-  assertStringIncludes(a.executive_answer, "excludes industry Software");
+  assertStringIncludes(a.executive_answer, 'may also match your Company Brain exclusion "industry Software", but only a stored label or text says so');
   assertStringIncludes(a.executive_answer, "outside the manufacturing ICP");
 });
 

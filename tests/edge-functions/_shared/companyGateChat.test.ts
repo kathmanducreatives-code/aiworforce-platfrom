@@ -52,7 +52,7 @@ for (const a of ASKS) {
     for (const no of ["Alpha", "alphafreight", "Casino", "00000000-0000-4000-8000-000000000000", "00000000-0000-4000-8000-000000000002"]) assert(!sent[0].includes(no), `${no} was sent: ${sent[0]}`);
     assert(sent[0].includes("bravofreight.example") || sent[0].includes("Bravo Freight"));
     assert(sent[0].includes("deltafreight.example") || sent[0].includes("Delta Freight"), "an unverified company is still allowed");
-    assertStringIncludes(out.content, "I left out Alpha Freight (rejected by a person on your team on 2026-12-20); Casino Group (excluded by your Company Brain rule \"industry Gambling\")");
+    assertStringIncludes(out.content, "I left out Alpha Freight (rejected by a person on your team on 2026-12-20); Casino Group (it may match your Company Brain exclusion \"industry Gambling\", but only a stored label or text says so: verify it with ATLAS first)");
   });
   Deno.test(`chat · ${a.name}: nobody left, or the check cannot run: nothing starts`, async () => {
     const none = await ask(a.message, { contact: a.contact, rejected: COMPANIES.map(([n]) => n) });

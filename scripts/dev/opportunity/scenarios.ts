@@ -8,6 +8,8 @@ export interface CCompany {
   size?: "ok" | "bad" | "conflict"; sizeBy?: Known; hq?: "ok" | "bad"; hqBy?: Known; label?: string | null;
   title?: string | null; phone?: boolean | null; roleVerified?: boolean; blocked?: boolean;
   verdict?: "qualified" | "pending" | "rejected"; stale?: boolean; excluded?: string;
+  /** The exclusion only a provider's label points to: verify first, never excluded (owner rule, 2026-12-27). */
+  labelled?: string;
   /** The provider's employee count: read by learned preferences only. */
   employees?: string;
   signals?: Array<{ type: string; title: string; days: number | null; level: "corroborated" | "single_source" | "contradicted"; handoff?: boolean }>;
@@ -39,12 +41,13 @@ export const COMPARISONS: CScenario[] = [
   { id: "unsuitable-with-contact", asks: "A founder with a listed phone must not lift a company that fails, or is reported to fail, a required rule.",
     companies: [
       { name: "Bigfield Industries", ...ok, size: "bad", ...FOUNDER, signals: [plant("Bigfield Industries", 5)] },
-      { name: "Fern & Fig Goods", ...FOUNDER, label: "Retail", excluded: "industry consumer retail" },
+      { name: "Fern & Fig Goods", ...FOUNDER, label: "Consumer Retail", labelled: "industry consumer retail" },
+      { name: "Quayside Outlet Group", ...FOUNDER, label: "Metal Manufacturing", excluded: "company Quayside Outlet Group" },
       { name: "Overline Fabrication", size: "bad", sizeBy: "reported", label: "Metal Manufacturing", ...FOUNDER },
       { name: "Redfern Tooling", size: "ok", sizeBy: "reported", label: "Metal Manufacturing" },
     ],
-    above: [["Redfern Tooling", "Overline Fabrication"], ["Overline Fabrication", "Bigfield Industries"], ["Overline Fabrication", "Fern & Fig Goods"]],
-    action: { "Bigfield Industries": "exclude", "Fern & Fig Goods": "exclude", "Overline Fabrication": "qualify_further", "Redfern Tooling": "qualify_further" } },
+    above: [["Redfern Tooling", "Overline Fabrication"], ["Overline Fabrication", "Bigfield Industries"], ["Redfern Tooling", "Fern & Fig Goods"], ["Fern & Fig Goods", "Bigfield Industries"], ["Fern & Fig Goods", "Quayside Outlet Group"]],
+    action: { "Bigfield Industries": "exclude", "Fern & Fig Goods": "qualify_further", "Quayside Outlet Group": "exclude", "Overline Fabrication": "qualify_further", "Redfern Tooling": "qualify_further" } },
   { id: "unverified-strong-signal", asks: "A fresh, corroborated event does not replace verification, but it decides which unverified company to check first.",
     companies: [
       { name: "Harbor Fasteners", ...verified },

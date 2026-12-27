@@ -404,19 +404,45 @@ export function lisaRadarPreferences<T extends RadarPreferences>(ctx: SharedBrai
  *   industry  its STORED account industry, and location its stored place: approved memory AND the
  *             exclusions stated in the profile (industries, company types, domains, keywords).
  * Acceptance 2026-12-26: ORION matched the text alone, so a hospital whose lead text did not say
- * "hospital" was recommended although the Brain excludes hospitals. Pure.
+ * "hospital" was recommended although the Brain excludes hospitals.
+ *
+ * WHAT THE MATCH RESTS ON decides what it does (owner rule, 2026-12-27):
+ *   stated    the company itself, its website, a keyword in its name, or its stored place: EXCLUDED;
+ *   reported  an industry or keyword found only in a provider's label or in free text: NOT PROOF (16 of
+ *             75 labels were wrong), so the company is verified first. ATLAS's own current check of
+ *             that exclusion (`ruled_out`, see `ruledOutByAtlas`) settles it. Pure.
  */
+export interface ExclusionHit { label: string; basis: "stated" | "reported" }
+const exclusionKey = (v: string) => normalizePhrase(v).split(" ").filter((w) => w !== "and").join(" ");
 export function brainExclusionFor(
-  ctx: SharedBrainContext, c: { name: string | null; domain: string | null; text?: string | null; industry?: string | null; location?: string | null },
-): string | null {
-  const byText = c.text ? matchExclusion(ctx.exclusions, { name: c.name, domain: c.domain, industry: c.text }) : null;
-  if (byText) return byText;
+  ctx: SharedBrainContext, c: { name: string | null; domain: string | null; text?: string | null; industry?: string | null; location?: string | null; ruled_out?: readonly string[] },
+): ExclusionHit | null {
   const refs = exclusionRefsOf(ctx);
   const of = (...kinds: ExclusionKind[]) => refs.filter((r) => kinds.includes(r.kind)).map((r) => r.value);
-  return matchExclusion({
-    industries: of("industry", "company_type"), companies: of("company", "domain"), keywords: of("keyword"),
-    geographies: ctx.exclusions.geographies, items: [],
-  }, { name: c.name, domain: c.domain, industry: c.industry, location: c.location });
+  const none = { industries: [], companies: [], keywords: [], geographies: [], items: [] };
+  const stated = matchExclusion({ ...none, companies: of("company", "domain"), keywords: of("keyword"), geographies: ctx.exclusions.geographies },
+    { name: c.name, domain: c.domain, location: c.location });
+  if (stated) return { label: stated, basis: "stated" };
+  const settled = new Set((c.ruled_out ?? []).map(exclusionKey));
+  const open = (xs: readonly string[]) => xs.filter((x) => !settled.has(exclusionKey(x)));
+  const reported = (c.text ? matchExclusion({ ...none, industries: open(ctx.exclusions.industries), keywords: ctx.exclusions.keywords }, { industry: c.text }) : null)
+    ?? matchExclusion({ ...none, industries: open(of("industry", "company_type")), keywords: of("keyword") }, { industry: c.industry });
+  return reported ? { label: reported, basis: "reported" } : null;
+}
+
+/**
+ * The excluded industries a lead's CURRENT ATLAS verification checked and ruled out, from the ids of its
+ * stored checks (missionContract/brain.ts `…exclusion:industry:<slug>`). A rule added after that
+ * verification has no check, so a "qualified" verdict alone never settles it.
+ */
+export function ruledOutByAtlas(e: { atlas?: { verdict: string | null; stale?: boolean } | null; d2?: { verification_checks: unknown } | null }): string[] {
+  if (!e.atlas?.verdict || e.atlas.stale) return [];
+  let checks = e.d2?.verification_checks;
+  if (typeof checks === "string") { try { checks = JSON.parse(checks); } catch { return []; } }
+  return (Array.isArray(checks) ? checks : []).flatMap((c: { criterion_id?: unknown; result?: unknown } | null) => {
+    const m = /exclusion:industry:(.+)$/.exec(String(c?.criterion_id ?? ""));
+    return m && c?.result === "pass" ? [m[1]] : [];
+  });
 }
 
 /** The canonical exclusions with their source (profile ICP or approved memory), de-duplicated. */

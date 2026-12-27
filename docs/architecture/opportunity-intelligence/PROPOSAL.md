@@ -224,3 +224,24 @@ It uses ORION's own ranking rules, so there is one definition of "out": a Compan
 - Chat-requested outreach stops at `orchestrate` with "mission_not_compiled" in the current mission mode, before this change as well. So the gate there protects any request that does carry a mission.
 - The daily brief ranks a company that matches an approved exclusion lower and says why; it does not remove it, as before. It does not check exclusions written only in the Company Brain profile. Nothing can be sent or bought from the brief without passing the gate.
 - A decision applies to a company by domain or saved account. A company with neither cannot be matched.
+
+## 10. A provider's label means "verify first"
+
+**Owner's decision, 27 December 2026.** ORION used to exclude a company when the provider's industry label matched a Company Brain exclusion. Account 2 found 16 of 75 labels wrong. Discovery already treats such a label as a reason to review.
+
+| What matches the exclusion | Result |
+|---|---|
+| The company itself, its website, a keyword in its name, or its stored place | **Excluded**, as before |
+| Only an industry label, lead text or news text | **Qualify further.** The label is the reason. ORION calls it neither excluded nor eligible |
+| ATLAS's current check proves the match | **Excluded** |
+| ATLAS's current check rules that exclusion out | Cleared |
+
+- **An older "qualified" verdict does not clear it.** ATLAS must have checked that same exclusion, so a rule added later is checked again.
+- **Outreach and paid lookups wait** until ATLAS has checked the company. "Good fit" does not replace that check.
+- Such a company ranks below other unverified companies, because its label counts against it.
+
+**Limits**
+
+- ATLAS checks excluded industries, not excluded keywords. A label that matches only an excluded *keyword* stays "verify first" until the rule changes.
+- The stored place still excludes, although it can also come from a provider. The decision covered industry labels.
+- LISA's own screening of news events is unchanged.

@@ -2,6 +2,8 @@
 
 **After implementation (2026-12-26):** the same scenarios run through the real ORION path give 8 of 8 as expected, and changing only the person on file moves 0 of 31 companies. Every decision and level matches the "Proposed" columns below. Repeat it with `deno run --allow-env scripts/dev/opportunity/compare.ts`; the same checks run in `tests/edge-functions/_shared/orionOpportunity.test.ts`.
 
+**Changed on 27 December 2026** by the owner's decision on provider labels ([proposal](PROPOSAL.md), section 10): Fern & Fig Goods, matched only by its label, is now "qualify further" instead of "exclude". A company excluded by name (Quayside Outlet Group) was added, so the report now covers 32 companies.
+
 The rest of this file is the record made before the change, so "today" means release `857740db`. Fictional companies; no model, provider or network call. "Today" runs the real code at `857740db`. "score" is the stored `fit_score`. The learning order is switched on in both, so a preference has every chance to misbehave.
 
 ### strong-fit-no-contact

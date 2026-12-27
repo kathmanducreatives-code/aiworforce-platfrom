@@ -32,7 +32,7 @@ It is computed when read and is not stored as a column. ORION's recommendation c
 ## 3. Rules both accounts follow
 
 1. Exclusions and proven failures of required rules come first. Nothing below can undo them.
-2. A provider's claim alone never makes a company eligible and never fails a required rule. **It can still exclude:** ORION matches Company Brain exclusions against the stored industry label. Whether that should become "qualify further" is the owner's open decision (section 7).
+2. A provider's claim alone never makes a company eligible, never fails a required rule and never excludes. **Owner's decision, 27 December 2026:** when only a stored label or text matches a Company Brain exclusion, the answer is "qualify further", with the label as the reason. A match on the company itself, its website, a keyword in its name or its stored place still excludes.
 3. Unknown is shown as unknown. It is not a failure or a zero.
 4. Title, phone and email never affect company fit, confidence, intent, decision or position.
 5. Approved preferences order only companies with equal `order_key`.
@@ -71,7 +71,7 @@ It is computed when read and is not stored as a column. ORION's recommendation c
 |---|---|
 | ORION quotes the old proposed verification limit as fixed | **Done.** It now says the plan proposes its own worst case, at most those amounts |
 | An unanswered exclusion must not reach "prioritize for review" | **Done**, with your example as a test (all rules pass, consumer retail unknown, ATLAS pending) |
-| A provider's label should lead to "qualify further", not "exclude" | **Owner's decision.** The stricter behaviour stays until then. Your sample found 16 of 75 labels wrong, so some good companies may be hidden |
+| A provider's label should lead to "qualify further", not "exclude" | **Done**, by the owner's decision. ATLAS's current check of that exclusion clears it (criterion id ending `exclusion:industry:<name>`, result `pass`), so please keep those ids. `companyGate.ts` holds outreach and paid lookups until then |
 
 Your measurements, recorded here because they limit what ORION can show: of 25 stored TEST signals, none is linked to a saved company, 15 have no date, none has a second source and 5 have a wrong name. Goal matching accepted a common word in 16 of 25.
 

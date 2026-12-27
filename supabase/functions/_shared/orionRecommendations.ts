@@ -25,7 +25,8 @@
 
 import type { EvidenceItem } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
-import { compareRows, excludeRows, withDimensions, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+import { ruledOutByAtlas } from "./companyBrainAgentViews.ts";
+import { compareRows, excludeRows, maybeText, withDimensions, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
 import { personaFor } from "./commercial/companyAssessment.ts";
 import type { OrionAssessmentView } from "./orionAssessmentReadModel.ts";
 import { dimensionsText, levelText, opportunityDimensions, type OpportunityDimensions } from "./opportunityDimensions.ts";
@@ -117,7 +118,9 @@ export interface StrategicFit {
 }
 
 /** What an exclusion is checked against: the stored text, and the account's own industry and place. */
-export interface ExclusionSubject { name: string; domain: string | null; text: string; industry: string | null; location: string | null }
+export interface ExclusionSubject { name: string; domain: string | null; text: string; industry: string | null; location: string | null;
+  /** Excluded industries ATLAS's current verification checked and ruled out. */
+  ruled_out: string[] }
 
 export interface RecommendationInput {
   table: LeadTable;
@@ -128,8 +131,8 @@ export interface RecommendationInput {
   goals: readonly BrainGoal[];
   /** The Company Brain's buyer personas, for the buyer answer. */
   buyerPersonas?: readonly string[];
-  /** Company Brain exclusion matcher (brainMemoryModel `matchExclusion` bound to the workspace). */
-  excluded?: (c: ExclusionSubject) => { label: string } | null;
+  /** Company Brain exclusion matcher (`brainExclusionFor` bound to the workspace). "reported" is not proof: verify first. */
+  excluded?: (c: ExclusionSubject) => { label: string; basis?: "stated" | "reported" } | null;
   /** The team's own rejection of this company, in words (teamRejections.ts). No agent verdict lifts it. */
   rejected?: (r: LeadRow) => string | null;
   /** D2 read model per lead record id (orionAssessmentReadModel.ts). */
@@ -225,7 +228,7 @@ function nextAction(r: LeadRow, recommendable: boolean, why: WhyNow, a: OrionAss
   if (!recommendable) return { department: null, action: "none: not a recommendation", requires_approval: false, paid: false, estimated_usd: null, cost_note: null };
   if (r.verification_stale) return { department: "ATLAS", action: `re-verify ${r.name}: its ATLAS verification is past its freshness window`, requires_approval: true, paid: true, ...VERIFY_COST };
   if (d.decision.action === "qualify_further") {
-    const open = a && a.eligibility.checks_from !== "none" && a.eligibility.status === "pending" ? a.eligibility.text.replace(/^pending: /, "open: ") : d.decision.why;
+    const open = !r.possible_exclusion && a && a.eligibility.checks_from !== "none" && a.eligibility.status === "pending" ? a.eligibility.text.replace(/^pending: /, "open: ") : d.decision.why;
     return { department: "ATLAS", action: `verify ${r.name} against your Company Brain's required rules before anyone approaches it (${open})`, requires_approval: true, paid: true, ...VERIFY_COST };
   }
   if (why.status === "none") return { department: "LISA", action: `research ${r.name} for a buying trigger (an event that makes now the right time)`, requires_approval: true, paid: true, ...LISA_COST };
@@ -253,6 +256,7 @@ const ELIGIBILITY = (r: LeadRow) => {
 
 /** The eligibility line: ATLAS's stored verdict; where there is none, what D2 proved from the run's own checks. */
 function eligibilityLine(r: LeadRow, a: OrionAssessmentView | null): string {
+  if (r.possible_exclusion && r.tier !== 2) return `${maybeText(r.possible_exclusion)}: ATLAS has not checked that exclusion, so eligibility is not confirmed`;
   if (r.verdict === "not_verified" && a && a.eligibility.checks_from === "discovery_run") {
     // Knowing WHICH company it is meets no required rule.
     if (a.eligibility.status === "eligible" && !a.rules.some((x) => x.strength === "mandatory" && !x.identity)) return "ATLAS's discovery run confirmed which company it is; no required rule has been checked";
@@ -291,7 +295,7 @@ function dimensionsFor(r: LeadRow, i: RecommendationInput): OpportunityDimension
   return opportunityDimensions({
     excluded_by: r.excluded_by ? `excluded by your Company Brain rule "${r.excluded_by}"` : i.rejected?.(r) ?? closedText(r),
     atlas: { verdict: r.verdict === "not_verified" ? null : r.verdict, stale: r.verification_stale },
-    rules: assessmentOf(r, i)?.rules ?? [], signals,
+    rules: [...(assessmentOf(r, i)?.rules ?? []), ...(r.possible_exclusion ? [{ label: `your exclusion "${r.possible_exclusion}"`, strength: "excluded" as const, result: "not_met" as const, basis: "provider_reported" as const }] : [])], signals,
     buyer: { title: person?.title ?? null, personas, role_verified: person?.role_verified === true },
     contact: { on_file: !!person, readiness: person?.readiness ?? null },
   });
@@ -299,14 +303,18 @@ function dimensionsFor(r: LeadRow, i: RecommendationInput): OpportunityDimension
 
 /**
  * The table ORION ranks by: the Company Brain exclusions first, then each company's dimensions, so
- * the list, its reply check, the fallback text and the cards agree.
+ * the list, its reply check, the fallback text and the cards agree. An exclusion that rests only on a
+ * provider's label or on text marks the company "verify first" instead of excluding it.
  */
 export function rankTable(i: RecommendationInput): LeadTable {
-  const t = !i.excluded ? i.table : excludeRows(i.table, (r) => {
+  const hits = new Map(!i.excluded ? [] : i.table.rows.map((r) => {
     const f = factsOf(r, i);
-    const hit = i.excluded!({ name: r.name, domain: r.domain, text: `${leadTextOf(r, i)} ${triggerFor(r, i).summary ?? ""}`, industry: f?.industry ?? null, location: f?.location ?? null });
-    return hit?.label ?? null;
-  });
+    const ruled_out = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).flatMap(ruledOutByAtlas);
+    return [r.name + r.lead_ids.join(), i.excluded!({ name: r.name, domain: r.domain, text: `${leadTextOf(r, i)} ${triggerFor(r, i).summary ?? ""}`, industry: f?.industry ?? null, location: f?.location ?? null, ruled_out })] as const;
+  }));
+  const hitOf = (r: LeadRow) => hits.get(r.name + r.lead_ids.join()) ?? null;
+  const marked = { ...i.table, rows: i.table.rows.map((r) => hitOf(r)?.basis === "reported" ? { ...r, possible_exclusion: hitOf(r)!.label } : r) };
+  const t = excludeRows(marked, (r) => { const h = hitOf(r); return h && h.basis !== "reported" ? h.label : null; });
   return withDimensions(t, (r) => dimensionsFor(r, i));
 }
 
@@ -322,6 +330,7 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
     const recommendable = offered.has(r); // tier 2 (excluded, rejected, proven ineligible) is never offered
     const because = recommendable ? null
       : r.tier === 2 ? (r.ineligible_because && !r.excluded_by ? `not actionable: ${whyOut(r)}` : whyOut(r))
+      : r.possible_exclusion ? `${maybeText(r.possible_exclusion)}: ATLAS verifies it first`
       : "another company is verified eligible; this one is not (yet)";
     // triggerFor never uses a synthetic signal; a synthetic lead or assessment marks the card.
     const synthetic = !!a?.synthetic || i.all.some((e) => e.synthetic && e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));

@@ -208,7 +208,7 @@ Deno.test("approved context steers ORION; waiting, rejected and retracted contex
   assertEquals(shown(await orion(t, true)), shown(base), "retracted: no effect");
 });
 
-Deno.test("an exclusion holds even when only the stored account shows it, in the cards, the list, the reply check and the fallback", opts, async () => {
+Deno.test("only the stored account shows it: a place excludes, an industry label means verify first, in the cards, the list, the reply check and the fallback", opts, async () => {
   const t = await team(PROFILE), other = await team(PROFILE);
   for (const ws of [t.ws, other.ws]) {
     await lead(ws, { name: "Mercy Group", industry: "Hospitals and Health Care", fit: 90, verdict: "qualified", ...US });
@@ -220,16 +220,20 @@ Deno.test("an exclusion holds even when only the stored account shows it, in the
   await memoryWrite(t.ws, t.owner, "set", exclusion("geography", "Texas"));
   const d = await orion(t);
   assertEquals(offered(d), ["Bravo Freight"]);
-  assertEquals(card(d, "Mercy Group").not_recommended_because, 'excluded by your Company Brain rule "industry Hospitals"');
+  assertStringIncludes(card(d, "Mercy Group").not_recommended_because!, 'it may match your Company Brain exclusion "industry Hospitals", but only a stored label or text says so');
+  assertEquals([card(d, "Mercy Group").dimensions.decision.action, card(d, "Lonestar Freight").dimensions.decision.action], ["qualify_further", "exclude"]);
+  assert(!/verified it meets/.test(card(d, "Mercy Group").why_it_matters.eligibility), "ATLAS's older verdict never checked this rule");
   assertEquals(card(d, "Lonestar Freight").not_recommended_because, 'excluded by your Company Brain rule "geography Texas"');
-  assertEquals(card(d, "Lucky Group").not_recommended_because, 'excluded by your Company Brain rule "industry Gambling"', "stated in the profile, not in memory");
-  assertEquals(d.items.filter((i) => i.excluded_by).map((i) => i.subject).sort(), ["Lonestar Freight", "Lucky Group", "Mercy Group"], "the evidence says so too");
-  // A reply that offers an excluded company is caught, and the text shown instead does not offer it.
+  assertStringIncludes(card(d, "Lucky Group").not_recommended_because!, '"industry Gambling"', "stated in the profile, not in memory");
+  assertEquals(d.items.filter((i) => i.excluded_by).map((i) => i.subject).sort(), ["Lonestar Freight"], "the evidence says so too");
+  // A reply that offers an excluded or unconfirmed company is caught, and the text shown instead does not offer it.
   const rules = { all: false, count: 2, sampleSize: d.items.length };
-  assert(checkRankedList("1. Mercy Group\n2. Bravo Freight", d.lead_table!, rules).violations.some((v) => v.includes("excluded by the Company Brain")));
+  assert(checkRankedList("1. Mercy Group\n2. Bravo Freight", d.lead_table!, rules).violations.some((v) => v.includes("NOT CONFIRMED")));
+  assert(checkRankedList("1. Lonestar Freight\n2. Bravo Freight", d.lead_table!, rules).violations.some((v) => v.includes("excluded by the Company Brain")));
   const text = renderLeadTable(d.lead_table!, rules);
   assertStringIncludes(text, "1. **Bravo Freight**");
-  assertStringIncludes(text, "Not recommended (excluded by your Company Brain): Lonestar Freight (geography Texas), Lucky Group (industry Gambling), Mercy Group (industry Hospitals).");
+  assertStringIncludes(text, "Not recommended (excluded by your Company Brain): Lonestar Freight (geography Texas).");
+  assertStringIncludes(text, 'Not recommended until ATLAS verifies them: Lucky Group (may match your exclusion "industry Gambling"), Mercy Group (may match your exclusion "industry Hospitals").');
   assertEquals(offered(await orion(other)).sort(), ["Bravo Freight", "Lonestar Freight", "Mercy Group"], "the other workspace has only its own profile rule");
 });
 

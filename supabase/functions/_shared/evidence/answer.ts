@@ -10,7 +10,7 @@
 // facts and their verification labels are fixed here.
 
 import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
-import { brainExclusionFor } from "../companyBrainAgentViews.ts";
+import { brainExclusionFor, type ExclusionHit, ruledOutByAtlas } from "../companyBrainAgentViews.ts";
 import { VERIFICATION_LABEL, type EvidenceItem, type EvidenceSourceType } from "./model.ts";
 import type { RetrieveResult, SourceStatus } from "./retrieve.ts";
 
@@ -71,9 +71,9 @@ function line(e: EvidenceItem): string {
   return `${who}: ${e.content.slice(0, 220)} — ${VERIFICATION_LABEL[e.verification]} · ${date(e.published_at ?? e.retrieved_at)} · ${src}`;
 }
 
-function excludedBy(brain: SharedBrainContext | null, e: EvidenceItem): string | null {
+function excludedBy(brain: SharedBrainContext | null, e: EvidenceItem): ExclusionHit | null {
   if (!brain) return null;
-  return brainExclusionFor(brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, location: e.d2?.location });
+  return brainExclusionFor(brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, location: e.d2?.location, ruled_out: ruledOutByAtlas(e) });
 }
 
 export function composeStructuredAnswer(i: {
@@ -120,9 +120,9 @@ export function composeStructuredAnswer(i: {
     if (lead) used = [lead];
     executive = !lead && !ex
       ? `I have no saved lead record for ${subjectName ?? "that company"}, so I cannot say why it was rejected.`
-      : ex
-        ? `${subjectName ?? lead?.subject.name} was left out because your Company Brain excludes ${ex}.${lead ? ` ATLAS's record: ${lead.content}.` : ""}`
-        : `ATLAS's record says: ${lead!.content}.`;
+      : ex?.basis === "stated"
+        ? `${subjectName ?? lead?.subject.name} was left out because your Company Brain excludes ${ex.label}.${lead ? ` ATLAS's record: ${lead.content}.` : ""}`
+        : `ATLAS's record says: ${lead!.content}.${ex ? ` It may also match your Company Brain exclusion "${ex.label}", but only a stored label or text says so, so ATLAS would verify that first.` : ""}`;
   } else if (i.kind === "priority") {
     const ranked = [...signals.filter(current), ...leads.filter((e) => /\b(new|qualified|pending)\b/i.test(e.content))]
       .filter((e) => !excludedBy(brain, e));
@@ -150,7 +150,7 @@ export function composeStructuredAnswer(i: {
   why = !brain
     ? "Your Company Brain is not set up, so I cannot judge fit against your goals."
     : firstEx
-      ? `It conflicts with your Company Brain: excluded ${firstEx}.`
+      ? (firstEx.basis === "stated" ? `It conflicts with your Company Brain: excluded ${firstEx.label}.` : `It may match your Company Brain exclusion "${firstEx.label}"; ATLAS has not confirmed it.`)
       : used.length
         ? `${icp ? `Judged against your ICP (${icp.slice(0, 140)}). ` : ""}${used.some((e) => e.verification === "verified") ? "At least one item is verified." : "None of it is independently verified yet."}`
         : "There is nothing on record to weigh yet.";

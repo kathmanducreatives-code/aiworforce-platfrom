@@ -3,7 +3,9 @@
 // Outreach keeps its own ORDER (contact title, phone); this decides only who is OUT. It is ORION's gate
 // (rankTable), not a second one: a company ORION may never offer is one nothing here selects:
 // a Company Brain exclusion, a person's rejection or a closed lead, a current ATLAS rejection, or a
-// required rule proven to fail. Unknown or unverified is NOT out. Reads only, $0, no model.
+// required rule proven to fail. Unknown or unverified is NOT out. One thing WAITS: a company that a stored
+// label or text says may match an exclusion is verified by ATLAS before anyone is contacted or looked up.
+// Reads only, $0, no model.
 //
 // Records that cannot be read stop the work (`ok: false`): "could not check" never means "allowed".
 import { brainExclusionFor } from "./companyBrainAgentViews.ts";
@@ -11,7 +13,7 @@ import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from 
 import type { EvidenceItem } from "./evidence/model.ts";
 import { retrieveEvidence, type EvidenceDb } from "./evidence/retrieve.ts";
 import { orionAssessmentFor, type OrionAssessmentView } from "./orionAssessmentReadModel.ts";
-import { buildLeadTable, type LeadRow } from "./orionRankedList.ts";
+import { buildLeadTable, type LeadRow, maybeText } from "./orionRankedList.ts";
 import { type ExclusionSubject, rankTable, type RecommendationInput, TEAM_CLOSED, whyOut } from "./orionRecommendations.ts";
 import { loadTeamRejections, tableMissing, type TeamRejections, teamRejectionText } from "./teamRejections.ts";
 
@@ -35,7 +37,7 @@ export function gateInputs(i: { items: readonly EvidenceItem[]; brain: SharedBra
   }
   return {
     buyerPersonas, assessments, leadFacts,
-    excluded: i.brain ? (c: ExclusionSubject) => { const hit = brainExclusionFor(i.brain!, c); return hit ? { label: hit } : null; } : undefined,
+    excluded: i.brain ? (c: ExclusionSubject) => brainExclusionFor(i.brain!, c) : undefined,
     rejected: (r: LeadRow) => teamRejectionText(i.team, { lead_ids: r.lead_ids, account_ids: r.lead_ids.map((id) => accountOf.get(id)), domain: r.domain }),
   };
 }
@@ -85,7 +87,7 @@ export async function gateLeads(db: EvidenceDb, i: { workspaceId: string; leadId
         if (row && !company && items.some((e) => e.source_type === "lead" && e.provenance.record_id === id && (e.subject.name || e.subject.domain))) return { ok: false };
         if (row && !items.some((e) => e.source_type === "lead" && e.provenance.record_id === id)) return { ok: false };
         const why = !row ? "it is not a saved lead in this workspace"
-          : company ? (company.tier === 2 ? whyOut(company) : null)
+          : company ? (company.tier === 2 ? whyOut(company) : company.possible_exclusion ? `${maybeText(company.possible_exclusion)}: verify it with ATLAS first` : null)
           // A lead with no company on file: only its own record can close it.
           : TEAM_CLOSED.test(String(row.status)) ? `its saved status is "${row.status}"` : teamRejectionText(team, { lead_ids: [id], account_ids: [row.account_id] });
         if (why) blocked.set(id, { id, company: company?.name ?? "That lead", why });
@@ -108,7 +110,7 @@ export async function gateCompany(db: EvidenceDb, i: { workspaceId: string; name
     const brain = loaded.ok ? loaded.context : null;
     if (!brain || !(await brainReadable(db, i.workspaceId, brain))) return { ok: false };
     const hit = brainExclusionFor(brain, { name: i.name, domain: null });
-    if (hit) return { ok: true, why: `excluded by your Company Brain rule "${hit}"` };
+    if (hit) return { ok: true, why: `excluded by your Company Brain rule "${hit.label}"` };
     const accounts = () => db.from("accounts").select("id, domain").eq("workspace_id", i.workspaceId);
     const found = await Promise.all([
       ...(i.name ? [accounts().ilike("name", i.name.trim().replace(/[\\%_]/g, (c) => `\\${c}`)).limit(50)] : []),

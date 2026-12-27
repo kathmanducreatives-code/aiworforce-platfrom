@@ -55,10 +55,10 @@ const domainOf = (n: string) => `${n.toLowerCase().replace(/[^a-z]+/g, "")}.exam
 const linkedin = (n: string) => `https://www.linkedin.com/company/${n.toLowerCase().replace(/[^a-z]+/g, "-")}`;
 const READY = { canonical_final_decision: "contact", contact_ready: true, source_url: "https://news.example/a", evidence_url: "https://news.example/b",
   decision_maker_profile_url: "https://linkedin.com/in/decision-maker", provider_provenance: { verified: true, level: "person" } };
-async function lead(ws: string, name: string, o: { industry?: string; status?: string; verdict?: string; account?: string } = {}) {
+async function lead(ws: string, name: string, o: { industry?: string; status?: string; verdict?: string; account?: string; checks?: unknown[]; verifiedDaysAgo?: number } = {}) {
   const [a] = o.account ? [{ id: o.account }] : await sql`insert into public.accounts (workspace_id, name, domain, industry, location, employee_count, linkedin_url)
     values (${ws}, ${name}, ${domainOf(name)}, ${o.industry ?? "Logistics"}, 'Columbus, Ohio', '120', ${linkedin(name)}) returning id`;
-  const raw = { ...READY, company: name, ...(o.verdict ? { agentory_pipeline: { company_verification: { verdict: o.verdict, verified_at: new Date(Date.now() - 86_400_000).toISOString() } } } : {}) };
+  const raw = { ...READY, company: name, ...(o.verdict ? { agentory_pipeline: { company_verification: { verdict: o.verdict, verified_at: new Date(Date.now() - (o.verifiedDaysAgo ?? 1) * 86_400_000).toISOString(), ...(o.checks ? { checks: o.checks } : {}) } } } : {}) };
   const [l] = await sql`insert into public.lead_candidates (workspace_id, account_id, status, fit_score, reason, raw)
     values (${ws}, ${a.id}, ${o.status ?? "new"}, 60, 'stored', ${sql.json(raw)}) returning id`;
   return { id: l.id as string, account: a.id as string, name };
@@ -87,7 +87,7 @@ Deno.test("the gate: every reason, the outreach order kept, the other records of
   const pick = await contactableLeads(db, s.t.ws, given);
   assertEquals([pick.ok, pick.leads.map((l) => l.name)], [true, ["Unchecked Freight", "Bravo Freight"]], "the order given, minus the blocked; unverified is not blocked");
   const why = new Map(pick.skipped.map((b) => [b.id, b.why]));
-  assertStringIncludes(why.get(s.casino.id)!, 'Company Brain rule "industry Gambling"');
+  assertStringIncludes(why.get(s.casino.id)!, 'may match your Company Brain exclusion "industry Gambling", but only a stored label or text says so: verify it with ATLAS first');
   assertStringIncludes(why.get(s.turnedDown.id)!, "rejected by a person on your team on ");
   assertStringIncludes(why.get(s.sibling.id)!, "rejected by a person on your team on ", "a second record of the same company");
   assertStringIncludes(why.get(s.failed.id)!, "rejected by ATLAS");
@@ -102,6 +102,26 @@ Deno.test("the gate: every reason, the outreach order kept, the other records of
   assertEquals((await contactableLeads(db, s.t.ws, [s.turnedDown, s.sibling])).leads.length, 2, "a later Good fit lifts it");
   await memoryWrite(s.t.ws, s.t.owner, "set", { kind: "preference", category: "exclusions", fact_key: "exclusion.company:bravo freight", value_type: "object", value: { type: "company", value: "Bravo Freight" } });
   assertEquals((await contactableLeads(db, s.t.ws, [s.good])).leads, [], "an exclusion approved in Company Brain memory");
+});
+
+Deno.test("a label that names an exclusion waits for ATLAS, and only ATLAS's current check of that exclusion clears it", opts, async () => {
+  const t = await team(PROFILE), db = await svc();
+  const check = (id: string, result: string) => ({ criterion_id: id, dimension: "exclusion", result, reason: "the company's own website", actor: "firecrawl", evidence: [{ evidence_id: "w1", actor: "firecrawl", url: "https://site.example", observed_at: new Date().toISOString() }] });
+  const casino = { industry: "Gambling Facilities and Casinos", verdict: "qualified" };
+  const cleared = await lead(t.ws, "Cleared Freight", { ...casino, checks: [check("brain:exclusion:industry:gambling", "pass")] });
+  const held = [
+    await lead(t.ws, "Older Rule Freight", { ...casino, checks: [check("brain:exclusion:industry:crypto", "pass")] }),
+    await lead(t.ws, "Undecided Freight", { ...casino, verdict: "pending", checks: [check("brain:exclusion:industry:gambling", "unknown")] }),
+    await lead(t.ws, "Outdated Freight", { ...casino, verifiedDaysAgo: 200, checks: [check("brain:exclusion:industry:gambling", "pass")] }),
+    await lead(t.ws, "Unverified Freight", { industry: casino.industry }),
+  ];
+  const pick = await contactableLeads(db, t.ws, [cleared, ...held]);
+  assertEquals([pick.ok, pick.leads.map((l) => l.name), pick.skipped.length], [true, ["Cleared Freight"], 4]);
+  assert(pick.skipped.every((b) => b.why.includes("verify it with ATLAS first")), JSON.stringify(pick.skipped));
+  await decide(t.ws, t.owner, "Unverified Freight", "accepted");
+  assertEquals((await contactableLeads(db, t.ws, [held[3]])).leads, [], "Good fit is an opinion about fit; it does not answer the exclusion");
+  await memoryWrite(t.ws, t.owner, "set", { kind: "preference", category: "exclusions", fact_key: "exclusion.company:cleared freight", value_type: "object", value: { type: "company", value: "Cleared Freight" } });
+  assertStringIncludes((await contactableLeads(db, t.ws, [cleared])).skipped[0].why, "excluded by your Company Brain rule", "naming the company itself still excludes it");
 });
 
 Deno.test("a company known only by name or LinkedIn page is weighed the same", opts, async () => {

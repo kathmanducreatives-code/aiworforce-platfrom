@@ -83,7 +83,7 @@ Deno.test({ name: "ORION evidence (real DB): non-member refused with nothing rea
   assertFalse((await retrieveEvidence(db, { workspaceId: t.ws, userId: outsider.id })).ok);
 }});
 
-Deno.test({ name: "ORION evidence (real DB): the pilot flag and workspace scope gate the digest; excluded company marked", ...opts, fn: async () => {
+Deno.test({ name: "ORION evidence (real DB): the pilot flag and workspace scope gate the digest; possible exclusion marked", ...opts, fn: async () => {
   const { t, other } = await pilot();
   const db = (await as("service_role")) as unknown as EvidenceDb;
   const args = { task: "complex_company_qa", workspaceId: t.ws, userId: t.owner.id, message: "Which opportunities best match our ICP?" };
@@ -93,7 +93,7 @@ Deno.test({ name: "ORION evidence (real DB): the pilot flag and workspace scope 
   assert(d && d.cited_ids.length > 0);
   const text = d!.facts.map((f) => f.text).join("\n");
   assertStringIncludes(text, "Kestrel Fabrication");
-  assertStringIncludes(text, "EXCLUDED by the Company Brain (industry Software)");
+  assertStringIncludes(text, "MAY MATCH a Company Brain exclusion (industry Software)");
   assertFalse(text.includes("Zephyr"));
   assert(typeof d!.retrieval_ms === "number");
   // Out of pilot scope → nothing, even for a real member of that workspace.

@@ -75,7 +75,10 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   const out = i.excluded_by ? i.excluded_by
     : current && i.atlas.verdict === "rejected" ? "rejected by ATLAS verification"
     : provenFail.length ? `proven to fail: ${names(provenFail).join(", ")}` : null;
-  const verified = current && i.atlas.verdict === "qualified";
+  // An exclusion only a label or free text points to is not proof, so it never excludes; it does keep the
+  // company from counting as verified until ATLAS has checked it.
+  const maybeExcluded = reportedFail.filter((r) => r.strength === "excluded");
+  const verified = current && i.atlas.verdict === "qualified" && !maybeExcluded.length;
   const pending = current && i.atlas.verdict === "pending";
   // An exclusion nobody has answered is open too: "we don't know that it is excluded" is not "it is not
   // excluded". Only ATLAS's own current "qualified" settles it.
@@ -90,8 +93,9 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
     : verified && !fitRules.length ? "strong"
     : !met.length ? (miss.length ? "weak" : "unknown")
     : !unk.length && !miss.length ? "strong" : "partial";
+  const failedRules = reportedFail.filter((r) => r.strength !== "excluded");
   const fitWhy = out ?? (fitRules.length || reportedFail.length
-    ? [met.length && `matches ${names(met).join(", ")}`, reportedFail.length && `reported to fail ${names(reportedFail).join(", ")}`,
+    ? [met.length && `matches ${names(met).join(", ")}`, failedRules.length && `reported to fail ${names(failedRules).join(", ")}`, maybeExcluded.length && `may match ${names(maybeExcluded).join(", ")}`,
       miss.filter((r) => !reportedFail.includes(r)).length && `outside your preference: ${names(miss.filter((r) => !reportedFail.includes(r))).join(", ")}`,
       unk.length && `not known: ${names(unk).join(", ")}`].filter(Boolean).join("; ")
     : verified ? "ATLAS verified every required rule" : "nothing about the company has been checked");
@@ -101,6 +105,7 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   const conf: Dim<ConfidenceLevel> = conflicts.length ? { level: "conflicting", why: `sources disagree on ${names(conflicts).join(", ")}` }
     : i.atlas.stale ? { level: "stale", why: "the ATLAS verification is out of date" }
     : unanswered.length && m.length && proven.length === m.length ? { level: "partly_verified", why: `every required rule is proven, but not whether it is ${names(unanswered).join(", ")}` }
+    : maybeExcluded.length && m.length && proven.length === m.length ? { level: "partly_verified", why: `every required rule is proven, but not whether it matches ${names(maybeExcluded).join(", ")}` }
     : (m.length ? proven.length === m.length : verified) ? { level: "verified", why: "every required rule rests on proven evidence" }
     : proven.length ? { level: "partly_verified", why: `${proven.length} of ${m.length} required rules proven` }
     : met.length || miss.length || reportedFail.length ? { level: "reported_only", why: "only a data provider says so" }
@@ -128,7 +133,8 @@ export function opportunityDimensions(i: DimensionInput): OpportunityDimensions 
   // 7. THE DECISION. The card's next step carries it out (orionRecommendations.ts nextAction).
   const decision: OpportunityDimensions["decision"] = out ? { action: "exclude", why: out }
     : !eligible ? { action: "qualify_further", why: conflicts.length || i.atlas.stale ? conf.why
-        : reportedFail.length ? `check the reported failure: ${names(reportedFail).join(", ")}`
+        : reportedFail.length ? [maybeExcluded.length && `verify first: it may match ${names(maybeExcluded).join(", ")}, but only a stored label or text says so`,
+          failedRules.length && `check the reported failure: ${names(failedRules).join(", ")}`].filter(Boolean).join("; ")
         : open.length ? `required but not proven: ${names(open).join(", ")}`
         : pending ? "ATLAS verification is pending: not every criterion is confirmed" : "no required rule has been checked" }
     : intent.level === "confirmed" || intent.level === "reported" ? { action: "prioritize_for_review", why: `eligible, with a current reason to act: ${intent.why}` }

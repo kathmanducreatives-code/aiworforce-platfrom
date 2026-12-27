@@ -66,6 +66,8 @@ export interface LeadRow {
   tier: 0 | 1 | 2;
   /** The Company Brain exclusion this company matches (withExclusions); it is listed but never recommended. */
   excluded_by?: string | null;
+  /** The exclusion a stored label or text points to without proof: never tier 0, never called verified, until ATLAS checks it. */
+  possible_exclusion?: string | null;
   /** Rejected or closed by the team, or proven to fail a required rule on its stored checks: also tier 2. */
   ineligible_because?: string | null;
   /** [E#] of the LISA event(s) behind this lead (hand-off `signal_id`), within `refs`. */
@@ -117,7 +119,8 @@ export function withDimensions(t: LeadTable, of: (r: LeadRow) => OpportunityDime
   return { ...t, rows: ordered(t.rows.map((r) => {
     const dimensions = of(r);
     const out = dimensions.decision.action === "exclude";
-    return { ...r, dimensions, tier: out ? 2 as const : r.tier,
+    return { ...r, dimensions, tier: out ? 2 as const : r.possible_exclusion && r.tier === 0 ? 1 as const : r.tier,
+      ...(r.possible_exclusion ? { supports_verified: false, supports_qualified: false } : {}),
       ...(out && !r.excluded_by && !(r.verdict === "rejected" && !r.verification_stale) ? { ineligible_because: dimensions.decision.why } : {}) };
   })) };
 }
@@ -162,10 +165,13 @@ export function buildLeadTable(all: readonly EvidenceItem[], sample: readonly Ev
 const tiedWith = (t: LeadTable, r: LeadRow) => (r.tie ? t.rows.filter((o) => o !== r && compareRows(o, r) === 0).map((o) => o.name) : []);
 /** A long tie is said by its size: ten names on each of ten rows say nothing more. */
 const tieText = (t: LeadTable, r: LeadRow) => { const w = tiedWith(t, r); return !w.length ? "" : ` (tied with ${w.length > 3 ? `${w.length} others` : w.join(", ")})`; };
+/** The one sentence for a match that is not proof. */
+export const maybeText = (label: string) => `it may match your Company Brain exclusion "${label}", but only a stored label or text says so`;
 const VERDICT_TEXT = (r: LeadRow) => {
   if (r.excluded_by) return `EXCLUDED by the Company Brain (${r.excluded_by}) — never recommend`;
   if (r.ineligible_because) return `NOT ELIGIBLE (${r.ineligible_because}) — never recommend`;
   const on = r.verified_at ? ` on ${r.verified_at.slice(0, 10)}` : "";
+  if (r.possible_exclusion && r.tier !== 2) return `NOT CONFIRMED: ${maybeText(r.possible_exclusion)} — ATLAS verifies it first; say so, and call it neither excluded nor eligible`;
   if (r.verdict === "not_verified") return "not verified by ATLAS";
   if (r.verification_stale) return `ATLAS verification STALE (${r.verdict}${on}; older than its freshness window) — not current`;
   if (r.verdict === "qualified") return `ATLAS verified eligible${on}`;
@@ -364,7 +370,7 @@ export function renderLeadTable(t: LeadTable, opts: { all: boolean; total?: numb
     ...(count && !shown.length ? [`None of the held companies can be recommended: ${excluded.length || ineligible.length ? "each one is excluded, not eligible or was rejected by ATLAS verification" : rejected.length ? "every one was rejected by ATLAS verification" : "none is held"}.`] : []),
     ...(count && shown.length < count && shown.length ? [`Only ${shown.length} ${shown.length === 1 ? "company can" : "companies can"} be recommended of the ${count} asked for.`] : []),
     ...(cut ? [`${cut.inside.name} is tied with ${cut.outside.map((o) => o.name).join(", ")}, which ${cut.outside.length === 1 ? "is" : "are"} not shown: the stored record does not separate them.`] : []),
-    ...(unverified.length ? [`Not recommended until ATLAS verifies them: ${unverified.map((r) => `${r.name}${r.verdict === "pending" ? " (pending)" : r.verification_stale ? " (verification stale)" : ""}`).join(", ")}.`] : []),
+    ...(unverified.length ? [`Not recommended until ATLAS verifies them: ${unverified.map((r) => `${r.name}${r.possible_exclusion ? ` (may match your exclusion "${r.possible_exclusion}")` : r.verdict === "pending" ? " (pending)" : r.verification_stale ? " (verification stale)" : ""}`).join(", ")}.`] : []),
     ...(!opts.all && rejected.length ? [`Not recommended (rejected by ATLAS verification): ${rejected.map((r) => r.name).join(", ")}.`] : []),
     ...(!opts.all && ineligible.length ? [`Not recommended (not eligible): ${ineligible.map((r) => `${r.name} (${r.ineligible_because})`).join(", ")}.`] : []),
     ...(!opts.all && excluded.length ? [`Not recommended (excluded by your Company Brain): ${excluded.map((r) => `${r.name} (${r.excluded_by})`).join(", ")}.`] : []),
