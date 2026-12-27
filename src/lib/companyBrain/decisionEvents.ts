@@ -47,10 +47,24 @@ export function cardFeedbackAllowed(c: { synthetic: boolean; domain: string | nu
   return canEditBrain && !c.synthetic && !!c.domain;
 }
 
+export type Verdict = 'accepted' | 'rejected';
+
+/**
+ * The request key for a click on a verdict. The same verdict again (a double-click, a retry) keeps its
+ * key and stays one decision; a CHANGED verdict gets a new one, so reject → accept → reject records
+ * three decisions and the last click stands.
+ */
+export function verdictKey(last: { outcome: Verdict; key: string } | null, outcome: Verdict, newKey: () => string): { outcome: Verdict; key: string } {
+  return last?.outcome === outcome ? last : { outcome, key: newKey() };
+}
+
 /** The toast after a recorded decision; the reason when nothing was recorded. */
-export function decisionResultText(r: { recorded: true; features: Record<string, unknown> } | { recorded: false; reason: string }): string {
+export function decisionResultText(r: { recorded: true; features: Record<string, unknown> } | { recorded: false; reason: string }, outcome: Verdict): string {
   if (r.recorded) {
     const line = featureLine(r.features);
+    if (outcome === 'rejected') {
+      return `This company won't be recommended again until someone marks it "Good fit".${line ? ` Noted for learning: ${line}. Any pattern is suggested for your review first.` : ''}`;
+    }
     return line ? `Noted for learning: ${line}. Any pattern is suggested for your review first.` : 'Noted. This record has no stored details to learn from yet.';
   }
   const reason = (r as { reason?: string }).reason;

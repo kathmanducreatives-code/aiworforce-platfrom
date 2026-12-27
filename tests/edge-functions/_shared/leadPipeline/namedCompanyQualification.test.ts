@@ -523,3 +523,18 @@ Deno.test("D5 · a request with anything beyond the hand-off's task is read by t
   assertEquals([known(c)?.companies, unsupportedOf(c).length], [["AmericanMaid Plastics Inc."], 1]);
   assertEquals(h.ap.calls.length, 0);
 });
+
+Deno.test("team rejection: a company asked for by name that the team rejected gets no record purchase, is not saved, and the summary says why", async () => {
+  const go = async (rejected: boolean) => {
+    const h = harness(reading({ named: HARBOR_NAMED, unsupported: [{ span: "against our ICP" }] }), { byName: { "Harbor Molding Inc.": [HARBOR] } });
+    h.d.teamRejections = () => Promise.resolve({ readable: true, of: (c) => rejected && c.domain === "harbormolding.example" ? { at: "2026-12-20T00:00:00.000Z" } : null });
+    const p = await plan(h, Q_ICP);
+    const r = await run(h, Q_ICP, p.plan!, p.body.approval_token);
+    return { h, r, calls: h.ap.calls.filter((c) => c.actor === "apify_linkedin_company_details").length };
+  };
+  const kept = await go(false), out = await go(true);
+  assertEquals([kept.r.status, out.r.status], [200, 200], JSON.stringify(out.r.body).slice(0, 400));
+  assertEquals([kept.calls, kept.h.written.length], [2, 1], "control: lookup, record, saved");
+  assertEquals([out.calls, out.h.written.length], [1, 0], "only the lookup that found out which company it is");
+  assertStringIncludes((out.r.body.outcome as { summary: string }).summary, 'your team marked it "Not a fit"');
+});

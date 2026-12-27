@@ -1578,3 +1578,62 @@ Deno.test("Brain TEST (LeadOcean only): an approval naming more records than the
   assert(r.spend.leadoceanRecords <= plan.estimate.leadoceanRecords);
   assertEquals(r.spend.apifyUsd, 0);
 });
+
+// ── A person's rejection (2026-12-27) ───────────────────────────────────────
+
+/** The team rejected exactly these (domain → when); keyed by domain or account id. */
+const rejectedTeam = (keys: string[]) => ({ readable: true, of: (c: { domain?: string | null; account_ids?: ReadonlyArray<string | null | undefined> }) =>
+  keys.includes(c.domain ?? "") || (c.account_ids ?? []).some((a) => !!a && keys.includes(a)) ? { at: "2026-12-20T00:00:00.000Z" } : null });
+
+Deno.test("team rejection: a company found again is dropped before its record or its people are bought, and is reported", async () => {
+  const spec = Q.foundersAtHiring();
+  const plan = planStrategy(spec, CTX);
+  // The control: without a rejection Northwind is the one company whose people are bought.
+  const control = await execute(spec, plan);
+  assert(JSON.stringify(control.ap.calls[1].input).includes("northwind"));
+  assertEquals(control.r.rejectedByTeam, undefined);
+  const { r, lo, ap } = await execute(spec, plan, { existing: new ExclusionIndex([], NOW, rejectedTeam(["northwind.example"])) });
+  assertFalse(JSON.stringify(ap.calls[1].input).includes("northwind"), "no company record bought");
+  assertEquals(lo.calls.length, 0, "no people bought: the only eligible company is rejected");
+  assertFalse("northwind.example" in byDomain(r), "in no lane, so never saved again");
+  assertEquals(r.rejectedByTeam!.map((x) => [x.domain, x.rejectedAt]), [["northwind.example", "2026-12-20T00:00:00.000Z"]]);
+  assertStringIncludes(r.steps[0].reason!, "1 rejected by your team");
+});
+
+Deno.test("team rejection: a decision stored on the account holds when only the LinkedIn page matches", async () => {
+  const spec = Q.foundersAtHiring();
+  const plan = planStrategy(spec, CTX);
+  const account = { leadId: "L1", accountId: "A1", leadIds: ["L1"], kind: "account" as const, companyDomain: null, companyLinkedinUrl: "https://www.linkedin.com/company/northwind" };
+  const { r } = await execute(spec, plan, { existing: new ExclusionIndex([account], NOW, rejectedTeam(["A1"])) });
+  assertEquals(r.rejectedByTeam!.map((x) => x.domain), ["northwind.example"]);
+  // The same saved company, not rejected, is still worked on.
+  const { r: kept } = await execute(spec, plan, { existing: new ExclusionIndex([account], NOW, rejectedTeam([])) });
+  assert("northwind.example" in byDomain(kept));
+});
+
+Deno.test("team rejection: LeadOcean-led discovery buys no company record for a rejected company", async () => {
+  const spec = Q.foundersIcpA(4);
+  const plan = planStrategy(spec, CONTACTS_FIRST_CTX);
+  const { r, ap } = await execute(spec, plan, { existing: new ExclusionIndex([], NOW, rejectedTeam(["acmesaas.example"])) });
+  assert(ap.calls.length === 1 && !JSON.stringify(ap.calls[0].input).includes("acmesaas"), JSON.stringify(ap.calls));
+  assertFalse("acmesaas.example" in byDomain(r));
+  assertEquals(r.rejectedByTeam!.map((x) => x.domain), ["acmesaas.example"]);
+});
+
+Deno.test("team rejection: decisions that cannot be read stop the run before any provider is called", async () => {
+  const s = sdeps({ teamRejections: () => Promise.resolve({ readable: false, of: () => null }) });
+  const plan = await handleStrategyRequest(sreq({ action: "strategy_plan" }), s.d);
+  const p = plan.body.plan as StrategyPlan;
+  const r = await handleStrategyRequest(sreq({ action: "strategy_run", approval: { plan_hash: p.planHash, apify_usd: p.estimate.apifyUsd, leadocean_records: p.estimate.leadoceanRecords, token: plan.body.approval_token } }), s.d);
+  assertEquals([r.status, r.body.code], [503, "rejections_unavailable"]);
+  assertEquals(s.written.length, 0);
+});
+
+Deno.test("team rejection: a company named by its LinkedIn page is skipped before even the lookup is bought", async () => {
+  const spec = { ...Q.hiringAE(), signals: [], identifiedCompanies: [{ value: "https://www.linkedin.com/company/northwind", name: "Northwind Ledger", domain: "northwind.example", linkedinUrl: "https://www.linkedin.com/company/northwind" }] } as DiscoverySpec;
+  const plan = planStrategy(spec, { ...CTX, user: { strategy: "apify_only", allowReviewOnly: true } });
+  assertEquals([plan.status, plan.steps[0]?.capability], ["ready", "apify.company_lookup"], plan.blockedReason ?? "");
+  assert((await execute(spec, plan)).ap.calls.length > 0, "control: the lookup is bought");
+  const { r, ap } = await execute(spec, plan, { existing: new ExclusionIndex([], NOW, rejectedTeam(["northwind.example"])) });
+  assertEquals([ap.calls.length, r.spend.apifyUsd, r.steps[0].status, r.rejectedByTeam!.length], [0, 0, "skipped", 1]);
+});

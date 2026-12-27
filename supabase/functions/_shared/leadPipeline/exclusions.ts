@@ -6,6 +6,9 @@
 //   CRM relationship  customer / partner / open deal: never queued for outreach
 //   outreach hold     do-not-contact, opted out, bounced, recently contacted:
 //                     outreach readiness is BLOCKED with the hold's reason
+//   team rejection    a person said "Not a fit" (teamRejections.ts) and nobody has
+//                     said "Good fit" since: nothing is bought for the company and
+//                     it is not offered again, whatever a provider or ATLAS says
 //
 // Identity is matched on identifiers only (company domain / LinkedIn slug /
 // provider id; person LinkedIn slug / provider person id). A name alone never
@@ -13,12 +16,16 @@
 
 import { companyLinkedInSlug, normalizeDomain } from "../decisionMaker/companyIdentity.ts";
 import { personLinkedInSlug } from "../decisionMaker/personProfile.ts";
+import type { TeamRejections } from "../teamRejections.ts";
 
 export type HoldReason = "do_not_contact" | "opted_out" | "bounced" | "recently_contacted" | "legal_hold" | "other";
 
 export interface ExistingRecord {
   /** Agentory's own id for the lead / account / contact. */
   leadId: string | null;
+  /** The account and every lead of it: what a team decision may be stored on. */
+  accountId?: string | null;
+  leadIds?: readonly string[];
   kind: "account" | "contact" | "lead_candidate";
   companyDomain?: string | null;
   companyLinkedinUrl?: string | null;
@@ -36,11 +43,13 @@ export interface ExclusionVerdict {
   /** Blocks outreach (not discovery): a CRM relationship or an active hold. */
   blocksOutreach: boolean;
   reasons: string[];
+  /** When the team rejected this company; null when it did not, or said "Good fit" since. */
+  rejectedByTeam: { at: string } | null;
 }
 
 export class ExclusionIndex {
   private byKey = new Map<string, ExistingRecord[]>();
-  constructor(records: readonly ExistingRecord[], private now: () => Date = () => new Date()) {
+  constructor(records: readonly ExistingRecord[], private now: () => Date = () => new Date(), private team: TeamRejections | null = null) {
     for (const r of records) for (const k of this.keysOf(r)) this.byKey.set(k, [...(this.byKey.get(k) ?? []), r]);
   }
 
@@ -69,7 +78,7 @@ export class ExclusionIndex {
       ...(crm ? [`${scope} has a CRM relationship: ${crm}`] : []),
       ...holds.map((h) => `${scope} outreach hold: ${h.reason}${h.until ? ` until ${h.until.slice(0, 10)}` : ""}`),
     ];
-    return { existingLeadIds: ids, crmRelationship: crm, holds, blocksOutreach: !!crm || holds.length > 0, reasons };
+    return { existingLeadIds: ids, crmRelationship: crm, holds, blocksOutreach: !!crm || holds.length > 0, reasons, rejectedByTeam: null };
   }
 
   company(c: { domains: string[]; linkedinUrls: string[]; providerIds: string[] }): ExclusionVerdict {
@@ -78,7 +87,20 @@ export class ExclusionIndex {
       ...c.linkedinUrls.map((u) => companyLinkedInSlug(u)).filter(Boolean).map((s) => `co:li:${s}`),
       ...c.providerIds.map((id) => `co:id:${id}`),
     ];
-    return this.verdict(keys.flatMap((k) => this.byKey.get(k) ?? []), "company");
+    const hits = keys.flatMap((k) => this.byKey.get(k) ?? []);
+    return { ...this.verdict(hits, "company"), rejectedByTeam: this.teamRejection(c.domains, hits) };
+  }
+
+  /** All the company's stored records are asked together, so the latest decision on any of them stands. */
+  private teamRejection(domains: readonly string[], hits: readonly ExistingRecord[]): { at: string } | null {
+    if (!this.team) return null;
+    const refs = { lead_ids: hits.flatMap((h) => h.leadIds ?? []), account_ids: hits.map((h) => h.accountId) };
+    const known = [...new Set([...domains, ...hits.map((h) => h.companyDomain)].map((d) => normalizeDomain(d ?? null)).filter((d): d is string => !!d))];
+    for (const domain of known.length ? known : [null]) {
+      const no = this.team.of({ ...refs, domain });
+      if (no) return no;
+    }
+    return null;
   }
 
   person(p: { linkedinUrls: string[]; providerIds: string[] }): ExclusionVerdict {

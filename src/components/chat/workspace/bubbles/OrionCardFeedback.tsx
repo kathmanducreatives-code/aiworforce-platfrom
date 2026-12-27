@@ -1,7 +1,8 @@
 // ORION card feedback (W7, 2026-12-24): "Good fit" / "Not a fit" tells the Company Brain what a person
 // thinks of a REAL company. It records one decision event (the server reads the company's stored
 // details); a pattern across many decisions is only PROPOSED for review on the Company Brain page.
-// It never changes the recommendation list, approves, contacts or spends.
+// "Not a fit" also takes this one company out of recommendations, outreach and paid lookups until
+// someone says "Good fit" (teamRejections.ts). It never approves, contacts or spends.
 //
 // F1 (2026-12-25): after the verdict, an OPTIONAL "Why?" — chips from a closed list and a short note.
 // A chip is evidence about that one feature; the note is never counted. Words in the note only
@@ -14,7 +15,7 @@ import {
   MemoryWriteError, newIdempotencyKey, recordDecisionEvent, sendDecisionFeedback, writeMemory, type FeedbackSuggestions,
 } from '@/lib/companyBrain/memoryApi';
 import { buildAddPayload } from '@/lib/companyBrain/memoryView';
-import { cardFeedbackAllowed, decisionResultText, MAX_CHIPS, NOTE_MAX, REASON_CHIPS, reasonLabel, toggleChip } from '@/lib/companyBrain/decisionEvents';
+import { cardFeedbackAllowed, decisionResultText, MAX_CHIPS, NOTE_MAX, REASON_CHIPS, reasonLabel, toggleChip, verdictKey, type Verdict } from '@/lib/companyBrain/decisionEvents';
 import { brainCorrectionsIn, suggestReasons } from '../../../../../supabase/functions/_shared/brainStrategy/feedbackLexicon';
 import type { OrionCardView } from '@/lib/chat/orionRecommendations';
 
@@ -36,16 +37,19 @@ export default function OrionCardFeedback({ c }: { c: OrionCardView }) {
   const [note, setNote] = useState('');
   const [why, setWhy] = useState<{ busy: boolean; sent: boolean; text: string | null }>({ busy: false, sent: false, text: null });
   const [saved, setSaved] = useState<Record<string, string>>({});
-  // One key per verdict per card: a double-click is one decision. One key per "Why?" submission too.
-  const keys = useRef({ accepted: newIdempotencyKey(), rejected: newIdempotencyKey(), why: newIdempotencyKey() });
+  // A double-click is one decision; a changed verdict is a new one (verdictKey). Each decision has its own "Why?" key.
+  const verdict = useRef<{ outcome: Verdict; key: string } | null>(null);
+  const keys = useRef({ why: newIdempotencyKey() });
   const offered = useMemo(() => state.chosen ? suggestReasons(note, state.chosen).filter((r) => !chips.includes(r)) : [], [note, chips, state.chosen]);
   const corrections = useMemo(() => brainCorrectionsIn(note), [note]);
   if (!workspaceId || !cardFeedbackAllowed(c, canEditBrain)) return null;
 
   const send = async (outcome: 'accepted' | 'rejected') => {
     setState({ busy: true, chosen: outcome, text: null, decisionId: null });
-    const r = await recordDecisionEvent(workspaceId, { subjectKind: 'recommendation', subjectRef: c.domain!, outcome, surface: 'orion_card', idempotencyKey: keys.current[outcome] });
-    setState({ busy: false, chosen: r.recorded ? outcome : null, text: decisionResultText(r), decisionId: r.recorded ? r.id || null : null });
+    const last = verdict.current = verdictKey(verdict.current, outcome, newIdempotencyKey);
+    const r = await recordDecisionEvent(workspaceId, { subjectKind: 'recommendation', subjectRef: c.domain!, outcome, surface: 'orion_card', idempotencyKey: last.key });
+    keys.current.why = newIdempotencyKey();
+    setState({ busy: false, chosen: r.recorded ? outcome : null, text: decisionResultText(r, outcome), decisionId: r.recorded ? r.id || null : null });
     setChips([]); setNote(''); setWhy({ busy: false, sent: false, text: null });
   };
   const sendWhy = async () => {

@@ -2,7 +2,7 @@
 // suggestions read. Pure.
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  basisLabel, cardFeedbackAllowed, decisionResultText, evidenceLine, featureLine, learnedSentence, MAX_CHIPS, NOTE_MAX, REASON_CHIPS, reasonLabel,
+  basisLabel, cardFeedbackAllowed, decisionResultText, evidenceLine, featureLine, learnedSentence, MAX_CHIPS, NOTE_MAX, REASON_CHIPS, reasonLabel, verdictKey,
   signalReviewDecision, toggleChip,
 } from "../../src/lib/companyBrain/decisionEvents.ts";
 import { FEEDBACK_REASONS, MAX_REASONS, reasonFitsOutcome } from "../../supabase/functions/_shared/brainStrategy/decisionLearning.ts";
@@ -28,9 +28,9 @@ Deno.test("ORION feedback: real companies only, editors only", () => {
 Deno.test("messages say what was recorded and that nothing applies without review", () => {
   assertEquals(featureLine({ industry: "Logistics", location: "Columbus, OH", employee_count: 120, trigger: "product_launch" }),
     "Logistics · Columbus, OH · 120 employees · product launch");
-  assert(decisionResultText({ recorded: true, features: { industry: "Logistics" } }).includes("suggested for your review first"));
-  assert(decisionResultText({ recorded: false, reason: "unavailable" }).includes("not enabled"));
-  assert(decisionResultText({ recorded: false, reason: "not_found" }).includes("not in your stored accounts"));
+  assert(decisionResultText({ recorded: true, features: { industry: "Logistics" } }, "accepted").includes("suggested for your review first"));
+  assert(decisionResultText({ recorded: false, reason: "unavailable" }, "rejected").includes("not enabled"));
+  assert(decisionResultText({ recorded: false, reason: "not_found" }, "rejected").includes("not in your stored accounts"));
   assert(learnedSentence({ direction: "deprioritize", label: "software" }).includes("nobody is excluded"));
   assertEquals(formatValue("object", { feature: "industry_family", key: "software", direction: "deprioritize", label: "software" }),
     "Rank software lower (ordering only; nobody is added or removed)");
@@ -68,4 +68,20 @@ Deno.test("F1 learning panel: suggestions say what they rest on; the evidence li
   assert(evidenceLine({ explained: 0, unexplained: 10, explanations: {}, baseline_rejection_rate: 0.9, feedback_available: false })
     .includes("you rejected 90% of recent unexplained decisions, so no single kind of company stands out"));
   assert(evidenceLine({ explained: 0, unexplained: 1, explanations: {}, baseline_rejection_rate: 1, feedback_available: false }).endsWith("Reasons are not enabled on this environment yet."));
+});
+
+Deno.test("reject → accept → reject is three decisions; a double-click or a retry is one", () => {
+  let n = 0;
+  const key = () => `k${++n}`;
+  const a = verdictKey(null, "rejected", key), again = verdictKey(a, "rejected", key);
+  const b = verdictKey(again, "accepted", key), c = verdictKey(b, "rejected", key);
+  assertEquals([a.key, again.key, b.key, c.key], ["k1", "k1", "k2", "k3"]);
+});
+
+Deno.test("'Not a fit' says the company is out until someone says 'Good fit'; 'Good fit' does not", () => {
+  const out = "won't be recommended again until someone marks it \"Good fit\"";
+  assert(decisionResultText({ recorded: true, features: { industry: "Logistics" } }, "rejected").includes(out));
+  assert(decisionResultText({ recorded: true, features: {} }, "rejected").includes(out), "also with nothing stored to learn from");
+  assertEquals(decisionResultText({ recorded: true, features: { industry: "Logistics" } }, "accepted").includes("recommended"), false);
+  assertEquals(decisionResultText({ recorded: false, reason: "error" }, "rejected").includes(out), false, "nothing recorded, nothing promised");
 });

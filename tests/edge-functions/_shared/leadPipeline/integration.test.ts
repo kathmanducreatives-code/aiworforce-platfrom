@@ -134,3 +134,19 @@ Deno.test("service: an approved run writes eligible + pending leads; existing Le
   assert(byDomain["acmesaas.example"].lead_candidate.reason.startsWith("Eligible;"));
   assertEquals((r.body.spend as { leadoceanRecords: number }).leadoceanRecords, 5);
 });
+
+Deno.test("service: a company the team rejected gets no signals or phone lookup and is not saved; unreadable decisions stop the run", async () => {
+  const team = (readable: boolean) => () => Promise.resolve({ readable, of: (c: { domain?: string | null }) => readable && c.domain === "acmesaas.example" ? { at: "2026-12-20T00:00:00.000Z" } : null });
+  const go = async (d: PipelineDeps) => {
+    const plan = await handleLeadPipeline(req({ action: "plan" }), d);
+    return await handleLeadPipeline(req({ action: "run", approval: { plan_hash: (plan.body.plan as { planHash: string }).planHash, leadocean_records: 15, canonical_max_usd: 0.03, signals_max_usd: 0.05, phone_lookups: 0 } }), d);
+  };
+  const ap = apifyMock(), a = deps({ teamRejections: team(true), apifyFor: () => ({ apify: ap.invoke, apifyRuns: null }) });
+  const r = await go(a.d);
+  assertEquals(r.status, 200);
+  assertFalse(a.written.some((w) => w.account.domain === "acmesaas.example"));
+  assertFalse(JSON.stringify(ap.calls).includes("acmesaas"), "nothing bought for it");
+  assert(String(r.body.rejectedByTeamText).includes('Mark a company "Good fit" to bring it back'));
+  const b = deps({ teamRejections: team(false) });
+  assertEquals([(await go(b.d)).status, b.lo.calls.length, b.written.length], [503, 0, 0]);
+});

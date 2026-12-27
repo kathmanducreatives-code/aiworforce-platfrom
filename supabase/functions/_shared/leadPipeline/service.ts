@@ -58,8 +58,9 @@ import type { CheckpointStore } from "./checkpoint.ts";
 import { RunPending, spendBasis } from "./apifyRuns.ts";
 import { safeProviderMessage } from "./runErrors.ts";
 import { ExclusionIndex, type ExistingRecord } from "./exclusions.ts";
+import type { TeamRejections } from "../teamRejections.ts";
 import { configureIcp, ICPS, type IcpConfig, type IcpId } from "./icp.ts";
-import { runLeadPipeline, worstCase, type PipelineApprovals, type PipelineLead, type PipelineRun } from "./pipeline.ts";
+import { runLeadPipeline, worstCase, type PipelineApprovals, type PipelineLead, type PipelineRun, type TeamRejectedCompany } from "./pipeline.ts";
 import { projectPipelineLead, type PipelineRow } from "./projection.ts";
 import type { GenerateJsonFn } from "../intelligence/plannerWrapper.ts";
 import type { ProviderId } from "../discoveryProviders/types.ts";
@@ -124,6 +125,8 @@ export interface PipelineDeps {
   ledger: UsageLedger;
   checkpoints: CheckpointStore;
   loadExisting(workspaceId: string): Promise<ExistingRecord[]>;
+  /** The companies this workspace's team rejected (history.ts). Read before anything is bought; unreadable = nothing runs. */
+  teamRejections?(workspaceId: string): Promise<TeamRejections>;
   leadoceanFor(apiKey: string): { adapter: DiscoveryAdapter; deps: AdapterDeps };
   /**
    * WORKSPACE-SCOPED APIFY (ATLAS provider readiness, 2026-12-10). Builds the Apify clients from ONE
@@ -168,6 +171,16 @@ export function saveOutcome(runStatus: string, runReason: string | null, persist
 }
 
 const ADMIN = new Set(["owner", "admin"]);
+/** "Could not check" never means "nobody was rejected": refused before any provider call. */
+const REJECTIONS_UNREADABLE = { status: 503, body: { error: "your team's earlier rejections could not be read just now, so nothing ran and nothing was charged; try again", stage: "execution", code: "rejections_unavailable" } };
+/** The run's own summary says who the team kept out: otherwise a skipped company looks like "not found". */
+const withTeamRejections = <T extends { summary: string }>(xs: readonly TeamRejectedCompany[] | undefined, o: T): T =>
+  xs?.length ? { ...o, summary: `${o.summary} ${teamRejectedText(xs)}` } : o;
+/** For the user: who was left out because a person rejected them, and how to undo it. */
+export function teamRejectedText(xs: readonly TeamRejectedCompany[]): string {
+  const names = xs.map((x) => x.name ?? x.domain ?? "a company");
+  return `Skipped because your team marked ${xs.length === 1 ? "it" : "them"} "Not a fit": ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}. Mark a company "Good fit" to bring it back.`;
+}
 const SIGNAL_PLAN = { collect: { companyPosts: true, jobs: true, founderPosts: false }, maxPostsPerSubject: 5, maxJobsPerCompany: 5, windowDays: 60 };
 
 export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -201,10 +214,12 @@ export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps):
   if (buysApify && !apifyKey) {
     return { status: 409, body: { error: "Apify is not connected for this workspace: connect your own Apify key in Integrations → Lead data providers, then approve again — nothing ran", stage: "execution", code: "apify_not_connected" } };
   }
+  const team = req.action === "run" ? await d.teamRejections?.(req.workspaceId) ?? null : null;
+  if (team && !team.readable) return REJECTIONS_UNREADABLE;
   const base = {
     workspaceId: req.workspaceId, walkId: req.walkId, icp, connections, approvals,
     leadocean: lo?.adapter ?? null, leadoceanDeps: lo?.deps ?? null, apify: apifyKey ? d.apifyFor(apifyKey, req.workspaceId).apify : null, ledger: d.ledger, checkpoints: d.checkpoints,
-    existing: new ExclusionIndex(req.action === "run" ? await d.loadExisting(req.workspaceId) : [], now), now,
+    existing: new ExclusionIndex(req.action === "run" ? await d.loadExisting(req.workspaceId) : [], now, team), now,
     evidenceCache: d.evidenceCache ?? null,
   };
   const dry = await runLeadPipeline({ ...base, dryRun: true });
@@ -229,6 +244,7 @@ export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps):
       status: saved.status, reason: saved.reason, spend: run.spend, funnel: run.funnel, yield: run.yield, estimates: run.estimates,
       discovery: run.discovery, canonical: run.canonical, signals: run.signals && { spentUsd: run.signals.spentUsd, stopped: run.signals.stopped }, phones: run.phones,
       queue: run.queue, review: run.review, excludedCount: run.excluded.length, written: saved.written,
+      ...(run.rejectedByTeam ? { rejectedByTeam: run.rejectedByTeam, rejectedByTeamText: teamRejectedText(run.rejectedByTeam) } : {}),
       ...(persistedRows ? { persistence: { inserted: persistedRows.written, updated: persistedRows.updated, failed: persistedRows.failed, failures: persistedRows.rows.filter((x) => x.action === "failed") } } : {}),
     },
   };
@@ -664,13 +680,15 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
     commercialTermsConfirmed: f.commercialTerms.leadocean, remainingCredits: lo?.usage?.remaining ?? null,
     recentFailures: lo && lo.status !== "connected" ? 1 : 0, restrictions: lo?.usage?.restrictions ?? [],
   }];
+  const team = await d.teamRejections?.(req.workspaceId) ?? null;
+  if (team && !team.readable) return REJECTIONS_UNREADABLE;
   const run: StrategyRun | RunPending = await runDiscoveryStrategy({
     workspaceId: req.workspaceId, walkId: req.walkId, spec, plan,
     approval: { planHash: req.approval.planHash, leadoceanRecords: req.approval.leadoceanRecords, apifyUsd: req.approval.apifyUsd, approvedBy: d.userId, approvedAt: now().toISOString() },
     // G3: a provider with no step in the APPROVED plan is never handed to the executor, so it
     // cannot be called — zero calls, zero records, zero charges — whatever the executor does.
     leadocean: key ? d.leadoceanFor(key).adapter : null, apify: apifyClients?.apify ?? null, connections,
-    ledger: d.ledger, checkpoints: d.checkpoints, existing: new ExclusionIndex(await d.loadExisting(req.workspaceId), now), now,
+    ledger: d.ledger, checkpoints: d.checkpoints, existing: new ExclusionIndex(await d.loadExisting(req.workspaceId), now, team), now,
     evidenceCache: d.evidenceCache ?? null,
     // CANCELLATION: re-read before the next purchase (a cancel during discovery stops the record buy).
     cancelled: d.walks && walkSlice ? () => d.walks!.load(req.workspaceId, req.walkId).then((w) => !!w?.cancelled, () => false) : null,
@@ -739,12 +757,13 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
       stage: "execution", code: "completed", budget: budgetView,
       ...(walkSlice ? { walk: walkView(walkAfter ?? walk, walkSlice, walkPos), ...(walkSaved ? { walkWarning: walkSaved } : {}) } : {}),
       ...(run.alreadyInWorkspace?.length ? { alreadyInWorkspace: run.alreadyInWorkspace } : {}),
+      ...(run.rejectedByTeam?.length ? { rejectedByTeam: run.rejectedByTeam, rejectedByTeamText: teamRejectedText(run.rejectedByTeam) } : {}),
       ...(run.alreadyRuledOut ? { alreadyRuledOut: run.alreadyRuledOut } : {}),
       ...(run.cancelledAt ? { cancelledAt: run.cancelledAt } : {}),
       // Where the saved leads appear: the Workbench Leads table for this plan (null = not linked).
       workbench: runPlanId ? { planId: runPlanId } : null,
       // What the REQUEST got (outcome.ts): only qualified companies count toward the number asked for.
-      outcome: flexibleOutcome(matches, spec.requestedCount, missionOutcome({
+      outcome: withTeamRejections(run.rejectedByTeam, flexibleOutcome(matches, spec.requestedCount, missionOutcome({
         requested: spec.requestedCount, qualified: counted ?? run.queue.length,
         // A likely match the user permitted counts (labelled); it is not also "pending".
         pending: matches ? matches.length - counted! : run.review.filter((l) => l.statuses.qualification === "pending" && !l.acceptedAsLikely).length, rejected: run.excluded.length,
@@ -755,7 +774,7 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
         // Async runs (Phase C) report Apify's own receipt; run-sync reports none (estimate).
         spend: { ...run.spend, basis: charged?.basis ?? "estimate" },
         saved: { failed: saved.failed, attempted: projected.length },
-      })),
+      }))),
       mergedCompanies: run.mergedCompanies ?? [],
       // FLEXIBLE DISCOVERY: the original request, what was relaxed, and every company's match tier
       // with each attribute verified / inferred / unknown and its sources (flexibleDiscovery.ts).

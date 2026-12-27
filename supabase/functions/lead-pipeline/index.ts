@@ -35,7 +35,7 @@ import { contractModeDeps } from "../_shared/leadPipeline/contractModeDeps.ts";
 import { supabaseEvidenceCache } from "../_shared/leadPipeline/evidenceCache.ts";
 import { discoveryWalksEnabled, supabaseWalkStore } from "../_shared/leadPipeline/discoveryWalk.ts";
 import { supabaseCheckpointStore } from "../_shared/leadPipeline/checkpoint.ts";
-import { loadExistingRecords } from "../_shared/leadPipeline/history.ts";
+import { loadExistingRecords, loadRejectedCompanies } from "../_shared/leadPipeline/history.ts";
 import { pipelineApifyInvoker } from "../_shared/leadPipeline/apifyInvoker.ts";
 import { leadSourceSignalId } from "../_shared/leadPipeline/leadSignal.ts";
 import { apifyHttpTransport, asyncLedgeredInvoker, supabaseRunLedger } from "../_shared/leadPipeline/apifyRuns.ts";
@@ -171,6 +171,8 @@ Deno.serve(withBuildStamp(async (req) => {
     userId: auth.userId, flags, discoveryFlags: readFlags(env),
     store: supabaseConnectionStore(admin), ledger: supabaseLedger(admin, workspaceId), checkpoints: supabaseCheckpointStore(admin),
     loadExisting: (ws: string) => loadExistingRecords(admin, ws, new Date()),
+    // A company a person marked "Not a fit" is never bought or offered again until someone says "Good fit".
+    teamRejections: (ws: string) => loadRejectedCompanies(admin, ws, new Date()),
     leadoceanFor: (apiKey: string) => { const d = { apiKey, fetch: f }; return { adapter: leadOceanAdapter(d), deps: d }; },
     // The key and the ledger are bound to the SAME workspace the service authorised.
     // V5 PHASE C: asynchronous runs — start, record the run id on its reservation, poll, read

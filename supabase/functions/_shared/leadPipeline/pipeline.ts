@@ -187,6 +187,9 @@ export interface PipelineInput {
   phoneCall?: Parameters<typeof enrichPhones>[0]["call"];
 }
 
+/** A found company a person had said is "Not a fit". */
+export interface TeamRejectedCompany { name: string | null; linkedinUrl: string | null; domain: string | null; rejectedAt: string }
+
 export interface PipelineRun {
   version: typeof PIPELINE_VERSION;
   status: "completed" | "dry_run" | "blocked" | "partial";
@@ -201,6 +204,8 @@ export interface PipelineRun {
   queue: PipelineLead[];
   review: PipelineLead[];
   excluded: PipelineLead[];
+  /** Companies the team rejected: found again, dropped before anything more was bought, not saved. */
+  rejectedByTeam?: TeamRejectedCompany[];
   funnel: FunnelCounts;
   estimates: CandidateEstimate[];
   yield: YieldReport;
@@ -279,9 +284,17 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
     });
   }
 
+  // 3a A PERSON'S REJECTION STANDS until someone says "Good fit": no record, signal or phone is bought.
+  const rejectedByTeam: TeamRejectedCompany[] = [];
+  const found = run.leads.filter((l) => {
+    const no = history.get(l.company.key)?.company.rejectedByTeam;
+    if (no) rejectedByTeam.push({ name: first(l.company.name), linkedinUrl: first(l.company.linkedinUrl), domain: first(l.company.domain), rejectedAt: no.at });
+    return !no;
+  });
+
   // 3b screening: a lead its own discovery row contradicts gets no paid verification.
   const screened = new Map<string, string[]>();
-  for (const l of run.leads) {
+  for (const l of found) {
     if (l.status === "rejected" && l.rejectionBasis === "provider_reported" && !priorCompanies.has(l.company.key)) {
       screened.set(l.company.key, l.checks.filter((c) => c.outcome === "contradicted").map((c) => `${c.label}: ${c.note} (provider-reported, unverified)`));
     }
@@ -297,15 +310,15 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
   const runs = ar ? asyncLedgeredInvoker(ar.transport, ar.ledger, scope, { deadlineMs: ar.deadlineMs, now: ar.now, sleep: ar.sleep }) : null;
   const apify = runs ?? (timed ? ledgeredInvoker(timed, input.ledger, scope) : null);
   let canonical: CanonicalRun | null = null;
-  let leads = run.leads;
+  let leads = found;
   if (input.approvals.canonicalMaxUsd != null) {
-    const targets = run.leads.filter((l) => !screened.has(l.company.key) && l.status !== "rejected" && !priorCompanies.has(l.company.key))
+    const targets = found.filter((l) => !screened.has(l.company.key) && l.status !== "rejected" && !priorCompanies.has(l.company.key))
       .map((l) => ({ companyKey: l.company.key, linkedinUrl: first(l.company.linkedinUrl) ?? "" }));
     canonical = await readCompanyRecordsCached(targets, apify, { maxUsd: input.approvals.canonicalMaxUsd, now: now(), idPrefix: missionId, cache: input.evidenceCache ?? null, workspaceId: input.workspaceId });
     if (canonical.evidence.size) {
       const merged: MergeResult = {
-        companies: run.leads.map((l) => l.company),
-        people: run.leads.flatMap((l) => l.contacts.map((c) => c.person)),
+        companies: found.map((l) => l.company),
+        people: found.flatMap((l) => l.contacts.map((c) => c.person)),
         stats: { companyRows: 0, personRows: 0, companiesMerged: 0, peopleMerged: 0, identityConflicts: 0 },
       };
       const ev = canonical.evidence;
@@ -464,6 +477,7 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
     signals: signalRun ? { spentUsd: signalRun.spentUsd, stopped: signalRun.stopped, statuses: signalRun.statuses, skipped: signalSkipped } : null,
     phones: phones ? { recordsCharged: phones.recordsCharged, stopped: phones.stopped, skipped: phones.skipped } : null,
     queue: out.filter((x) => x.rank.lane === "queue"), review: out.filter((x) => x.rank.lane === "review"), excluded: out.filter((x) => x.rank.lane === "excluded"),
+    ...(rejectedByTeam.length ? { rejectedByTeam } : {}),
     funnel, estimates, checkpoint: next,
     yield: yieldReport({
       funnel, leadoceanRecords: leadoceanRecords + (phones?.recordsCharged ?? 0), apifyUsd, usdPerLeadOceanRecord: input.usdPerLeadOceanRecord ?? null,
