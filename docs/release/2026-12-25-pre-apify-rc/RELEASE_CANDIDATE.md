@@ -522,7 +522,28 @@ The rule, the precedence and Account 2's questions are in `docs/architecture/opp
 |---|---|
 | Live on Brain TEST | `857740db` |
 | Base: Account 2's candidate | `323e0c3c` (code `9fd0d092`) |
-| Shared rule and ORION | The commit that added this section |
+| Shared rule and ORION | `112044f7` |
 | ATLAS | The patch: 12 source files, 2 test files, 1 golden file |
 
 Do not deploy `a352d67e`, `3c69319f` or `9fd0d092` instead. The functions to deploy stay `pilot-chat`, `daily-brief` and `lead-pipeline`, with rollback `857740db`. The final commit needs its own approval. No migration, secret, flag or budget change.
+
+### Combined regression
+
+Both runs are of the whole suite. Only documentation was changed after `112044f7`.
+
+| Check | `112044f7` | With the ATLAS patch |
+|---|---|---|
+| Edge tests | 11,538 passed, 0 failed | 11,566 passed, 0 failed |
+| Database contract tests, 61 files | 584 passed, 0 failed | 584 passed, 0 failed |
+| Frontend | 963 + 16 passed, 0 failed | 963 + 16 passed, 0 failed |
+| Deployment safety tests | 341 passed, 0 failed | 341 passed, 0 failed |
+| Type check of 20 functions | Pass | Pass |
+| Type errors in the frontend project / lint errors | 23 / 1,258 | 23 / 1,258 |
+| LISA replay | 21/26, 0 wrong names | Same |
+| Ranking scenarios | 8/8; changing only the contact moves 0 of 32 companies | Same |
+
+No paid call was made. To confirm that the patch was applied exactly as tested, run this straight after applying it to `112044f7`. It must print `747ce7d9eee3f7f694fcec90d2f8b93cfa875b14`:
+
+```bash
+git write-tree
+```
