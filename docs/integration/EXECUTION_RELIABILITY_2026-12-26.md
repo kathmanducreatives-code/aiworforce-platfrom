@@ -48,11 +48,25 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 
 **Screens.** On `claude/outreach-order-ui`, cut from the canonical design branch: see `docs/integration/OUTREACH_ORDER_CONTRACT_2026-12-26.md` there.
 
+## Third pass, 27 December 2026: Account 1's requests
+
+**Rejected companies are skipped in ATLAS discovery.**
+- When discovery finds a company the team marked "Not a fit", it buys no company record, website, people, signal or phone lookup for it, and does not save it again.
+- A company named by its website or LinkedIn page is skipped before the first lookup. One known only by name needs that one lookup to be identified.
+- "Good fit" makes the company available again the next time a search finds it. The run's summary names who was skipped.
+- If the decisions cannot be read, the run stops with `rejections_unavailable` before any provider is called.
+- Matching uses the website, LinkedIn page or provider id, on the saved account or any of its leads. The decisions come from Account 1's `loadTeamRejections`, unchanged.
+- Found while doing this: workspace history was read in one request, which the API can cap at 1,000 rows. It is now read page by page.
+
+**Card feedback.** Reject, accept, reject again is now three decisions, so the last click stands. A double-click is still one. Each new decision also gets its own "Why?" key, which had the same fault.
+
+**Wording.** "Not a fit" now answers: This company won't be recommended again until someone marks it "Good fit".
+
 ## Unresolved
 
 | Blocker | Owner |
 |---|---|
-| Contact lookup and rediscovery do not yet skip companies the team rejected. Needed before any paid contact lookup | Account 2 |
+| Checking saved leads (`verify_plan`) can still include a company the team rejected. It buys no contacts | Account 2 |
 | Apify refuses all runs: "Too many outstanding invoices" (found in pilot stage 1) | Owner, in Apify billing |
 | Pilot stages 2 and 3, companies and limits | Owner |
 | Website reading in the lead pipeline is outside the $0.25 monthly model ceiling | Owner decision, then Account 2 |
@@ -71,7 +85,13 @@ Branch `claude/execution-reliability`, based on `c185dda8`. Nothing was deployed
 - Rollback for the functions now on TEST: `857740db`.
 
 
-## Regression
+## Regression, third pass (27 December, with Account 1's `d1e89ffa` merged)
+
+Backend 11,504, frontend 962 and 16: all pass. Database contracts 581 of 582, with the same known failure as below. Type findings 23, lint 1,258, function checks and production build pass.
+
+`companyGate.contract.test.ts:63` (Account 1) has a type error, so its group only runs with `--no-check`. Its tests pass that way.
+
+## Regression, second pass
 
 Second pass. "Trial merge" is this branch, Account 1's `a352d67e` and `claude/outreach-order-ui` together. It had no conflicts and was not kept.
 
