@@ -8,6 +8,7 @@ import { captured, restoreServe } from "./lib/captureServe.ts";
 import { mintJwt, REST_URL, sql, uuid } from "./lib/harness.ts";
 import { as, key, memoryWrite, opts, person, team, type Person } from "./lib/brainMemory.ts";
 import { contactableLeads, gateCompany, gateLeads } from "../../supabase/functions/_shared/companyGate.ts";
+import { loadCompanyExclusions } from "../../supabase/functions/_shared/companyExclusions.ts";
 import { ExclusionIndex } from "../../supabase/functions/_shared/leadPipeline/exclusions.ts";
 import { loadExistingRecords, loadRejectedCompanies } from "../../supabase/functions/_shared/leadPipeline/history.ts";
 import { loadTeamRejections } from "../../supabase/functions/_shared/teamRejections.ts";
@@ -124,6 +125,25 @@ Deno.test("a label that names an exclusion waits for ATLAS, and only ATLAS's cur
   assertEquals((await contactableLeads(db, t.ws, [held[3]])).leads, [], "Good fit is an opinion about fit; it does not answer the exclusion");
   await memoryWrite(t.ws, t.owner, "set", { kind: "preference", category: "exclusions", fact_key: "exclusion.company:cleared freight", value_type: "object", value: { type: "company", value: "Cleared Freight" } });
   assertStringIncludes((await contactableLeads(db, t.ws, [cleared])).skipped[0].why, "excluded by your Company Brain rule", "naming the company itself still excludes it");
+});
+
+Deno.test("established exclusions and possible ones, read once for ORION, outreach and ATLAS", opts, async () => {
+  const t = await team(PROFILE), db = await svc();
+  const rule = (type: string, value: string) => memoryWrite(t.ws, t.owner, "set", { kind: "preference", category: "exclusions", fact_key: `exclusion.${type}:${value.toLowerCase()}`, value_type: "object", value: { type, value } });
+  // The saved place is "Columbus, Ohio": a claim until ATLAS has verified the headquarters.
+  const l = await lead(t.ws, "Placed Freight", { verdict: "qualified" }), twin = await lead(t.ws, "Twin Freight", { verdict: "qualified" });
+  await rule("geography", "Ohio"); await rule("company", "Twin Freight LLC"); await rule("company", "gone.example");
+  const why = Object.fromEntries((await contactableLeads(db, t.ws, [l, twin])).skipped.map((b) => [b.id, b.why]));
+  assertStringIncludes(why[l.id], 'may match your Company Brain exclusion "geography Ohio"');
+  assertStringIncludes(why[twin.id], 'close to your Company Brain exclusion "company Twin Freight LLC", but it may be a different company');
+  const prove = (hq: string) => sql`update public.lead_candidates set raw = jsonb_set(raw, '{agentory_pipeline,company_verification,facts}', ${sql.json({ headquarters: { value: hq, status: "verified" } })}) where id = ${l.id}`;
+  await prove("Columbus, Ohio, United States");
+  assertStringIncludes((await contactableLeads(db, t.ws, [l])).skipped[0].why, 'excluded by your Company Brain rule "geography Ohio"');
+  await prove("Austin, Texas, United States");
+  assertEquals((await contactableLeads(db, t.ws, [l])).leads.length, 1, "a verified headquarters elsewhere settles it");
+  const x = await loadCompanyExclusions(db, t.ws);
+  assertEquals([x.readable, x.places, x.of({ name: "Any", domain: "eu.gone.example" })?.basis, x.of({ name: "Twin Freight", domain: null })?.basis, x.of({ name: "Bravo Freight", domain: "bravofreight.example" })],
+    [true, ["Ohio"], "stated", "reported", null]);
 });
 
 Deno.test("a company known only by name or LinkedIn page is weighed the same", opts, async () => {

@@ -204,6 +204,9 @@ function verdictFor(raw: string, e: string, r: string): GeoVerdict {
   return "unresolvable";
 }
 
+/** Can this resolver place the requirement itself (a country, region or state), not only find its words? */
+export const isKnownPlace = (r: string): boolean => { const n = normalizeGeo(r); return !!GEO_SCOPES[n] || !!regionRequirement(n); };
+
 /**
  * Is `established` inside the required geography (any of `required`)?
  *   match         a positive match for at least one requirement

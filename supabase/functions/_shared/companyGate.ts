@@ -9,13 +9,14 @@
 //
 // Records that cannot be read stop the work (`ok: false`): "could not check" never means "allowed".
 import { brainExclusionFor } from "./companyBrainAgentViews.ts";
+import { brainReadable } from "./companyExclusions.ts";
 import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from "./companyBrainContextLoader.ts";
 import type { EvidenceItem } from "./evidence/model.ts";
 import { retrieveEvidence, type EvidenceDb } from "./evidence/retrieve.ts";
 import { orionAssessmentFor, type OrionAssessmentView } from "./orionAssessmentReadModel.ts";
-import { buildLeadTable, type LeadRow, maybeText } from "./orionRankedList.ts";
+import { buildLeadTable, type LeadRow, maybeText, settleText } from "./orionRankedList.ts";
 import { type ExclusionSubject, rankTable, type RecommendationInput, TEAM_CLOSED, whyOut } from "./orionRecommendations.ts";
-import { loadTeamRejections, tableMissing, type TeamRejections, teamRejectionText } from "./teamRejections.ts";
+import { loadTeamRejections, type TeamRejections, teamRejectionText } from "./teamRejections.ts";
 
 type GateInputs = Required<Pick<RecommendationInput, "buyerPersonas" | "assessments" | "leadFacts">> & Pick<RecommendationInput, "excluded" | "rejected">;
 
@@ -45,14 +46,6 @@ export function gateInputs(i: { items: readonly EvidenceItem[]; brain: SharedBra
 export interface Blocked { id: string; company: string; why: string }
 export type GateResult = { ok: true; blocked: Map<string, Blocked> } | { ok: false };
 const MAX_LEADS = 100;
-
-/** Memory that failed to read hides approved exclusions; memory that is not installed holds none. */
-async function brainReadable(db: EvidenceDb, workspaceId: string, brain: SharedBrainContext | null): Promise<boolean> {
-  if (!brain || brain.warnings.includes("brain_unavailable")) return false;
-  if (!brain.warnings.includes("memory_unavailable")) return true;
-  const { error } = await db.from("company_brain_memory").select("id").eq("workspace_id", workspaceId).limit(1);
-  return tableMissing(error);
-}
 
 /** The caller has already authorized the workspace. Every other record of the same accounts is weighed too. */
 export async function gateLeads(db: EvidenceDb, i: { workspaceId: string; leadIds: readonly string[]; now?: Date }): Promise<GateResult> {
@@ -87,7 +80,7 @@ export async function gateLeads(db: EvidenceDb, i: { workspaceId: string; leadId
         if (row && !company && items.some((e) => e.source_type === "lead" && e.provenance.record_id === id && (e.subject.name || e.subject.domain))) return { ok: false };
         if (row && !items.some((e) => e.source_type === "lead" && e.provenance.record_id === id)) return { ok: false };
         const why = !row ? "it is not a saved lead in this workspace"
-          : company ? (company.tier === 2 ? whyOut(company) : company.possible_exclusion ? `${maybeText(company.possible_exclusion)}: verify it with ATLAS first` : null)
+          : company ? (company.tier === 2 ? whyOut(company) : company.possible_exclusion ? `${maybeText(company.possible_exclusion)}: ${settleText(company.possible_exclusion)}` : null)
           // A lead with no company on file: only its own record can close it.
           : TEAM_CLOSED.test(String(row.status)) ? `its saved status is "${row.status}"` : teamRejectionText(team, { lead_ids: [id], account_ids: [row.account_id] });
         if (why) blocked.set(id, { id, company: company?.name ?? "That lead", why });
@@ -110,7 +103,7 @@ export async function gateCompany(db: EvidenceDb, i: { workspaceId: string; name
     const brain = loaded.ok ? loaded.context : null;
     if (!brain || !(await brainReadable(db, i.workspaceId, brain))) return { ok: false };
     const hit = brainExclusionFor(brain, { name: i.name, domain: null });
-    if (hit) return { ok: true, why: `excluded by your Company Brain rule "${hit.label}"` };
+    if (hit) return { ok: true, why: hit.basis === "stated" ? `excluded by your Company Brain rule "${hit.label}"` : `${maybeText(hit.label)}: ${settleText(hit.label)}` };
     const accounts = () => db.from("accounts").select("id, domain").eq("workspace_id", i.workspaceId);
     const found = await Promise.all([
       ...(i.name ? [accounts().ilike("name", i.name.trim().replace(/[\\%_]/g, (c) => `\\${c}`)).limit(50)] : []),

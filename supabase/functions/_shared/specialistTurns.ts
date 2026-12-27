@@ -61,6 +61,7 @@ function legacyRefs(c: AtlasBrainContract): ExclusionRef[] {
   return [
     ...e.industries.map((value) => ({ kind: "industry" as const, value, source: "memory" as const, memory_id: null })),
     ...e.companies.map((value) => ({ kind: (/\./.test(value) ? "domain" : "company") as "domain" | "company", value, source: "memory" as const, memory_id: null })),
+    ...(e.geographies ?? []).map((value) => ({ kind: "geography" as const, value, source: "memory" as const, memory_id: null })),
     ...e.keywords.map((value) => ({ kind: "keyword" as const, value, source: "memory" as const, memory_id: null })),
   ];
 }

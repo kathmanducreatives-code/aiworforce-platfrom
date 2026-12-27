@@ -17,15 +17,17 @@ Deno.test("five outcomes: not configured / context unavailable / no evidence / p
   assertEquals(screen(null, ["Manufacturing"]).status, "unknown", "missing Brain context is unknown, never passed");
   assertEquals(screen([ind("Crypto")], []).status, "needs_verification", "missing industry evidence is never passed");
   assertEquals(screen([ind("Crypto")], ["Manufacturing"]).status, "passed");
-  assertEquals(screen([ind("Crypto")], ["Crypto Exchange"]).status, "rejected");
+  // A provider's label is a reason to verify, never a rejection (owner rule, 2026-12-27).
+  assertEquals(screen([ind("Crypto")], ["Crypto Exchange"]).status, "needs_verification");
+  assertEquals(screen([{ ...ind("Acme"), kind: "keyword" }], []).status, "rejected");
 });
 
 Deno.test("matching: crypto = cryptocurrency (reviewed alias); AI ≠ retail; oil ≠ toilet", () => {
-  assertEquals(screen([ind("Crypto")], ["Cryptocurrency"]).status, "rejected");
+  assertEquals(screen([ind("Crypto")], ["Cryptocurrency"]).status, "needs_verification");
   assertEquals(screen([ind("Crypto")], ["Cryptography"]).status, "passed", "the alias is exact: cryptography is not crypto");
   assertEquals(screen([ind("AI")], ["Retail"]).status, "passed");
   assertEquals(screen([ind("Oil")], ["Toilet Manufacturing"]).status, "passed");
-  assertEquals(screen([ind("Oil & Gas")], ["Oil and Gas Services"]).status, "rejected");
+  assertEquals(screen([ind("Oil & Gas")], ["Oil and Gas Services"]).status, "needs_verification");
 });
 
 Deno.test("explicit company and domain exclusions, and rejected accounts, reject the company itself — with provenance", () => {
@@ -37,7 +39,7 @@ Deno.test("explicit company and domain exclusions, and rejected accounts, reject
 
 Deno.test("multiple sources: the first matching exclusion is reported with its source", () => {
   const r = screen([ind("Consumer retail"), ind("Crypto", "memory", "m-1"), { kind: "keyword", value: "gambling", source: "memory", memory_id: "m-2" }], ["Cryptocurrency Exchange"]);
-  assertEquals([r.status, r.matched?.value, r.matched?.source, r.matched?.memory_id], ["rejected", "Crypto", "memory", "m-1"]);
+  assertEquals([r.status, r.matched?.value, r.matched?.source, r.matched?.memory_id], ["needs_verification", "Crypto", "memory", "m-1"]);
   assert(r.evidence.includes("approved memory m-1"));
 });
 

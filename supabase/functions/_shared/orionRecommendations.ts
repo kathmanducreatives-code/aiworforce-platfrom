@@ -25,8 +25,8 @@
 
 import type { EvidenceItem } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
-import { ruledOutByAtlas } from "./companyBrainAgentViews.ts";
-import { compareRows, excludeRows, maybeText, withDimensions, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+import { placeOf, ruledOutByAtlas } from "./companyBrainAgentViews.ts";
+import { compareRows, excludeRows, maybeText, settleText, withDimensions, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
 import { personaFor } from "./commercial/companyAssessment.ts";
 import type { OrionAssessmentView } from "./orionAssessmentReadModel.ts";
 import { dimensionsText, levelText, opportunityDimensions, type OpportunityDimensions } from "./opportunityDimensions.ts";
@@ -118,7 +118,7 @@ export interface StrategicFit {
 }
 
 /** What an exclusion is checked against: the stored text, and the account's own industry and place. */
-export interface ExclusionSubject { name: string; domain: string | null; text: string; industry: string | null; location: string | null;
+export interface ExclusionSubject { name: string; domain: string | null; text: string; industry: string | null; location: string | null; location_verified?: boolean;
   /** Excluded industries ATLAS's current verification checked and ruled out. */
   ruled_out: string[] }
 
@@ -309,8 +309,10 @@ function dimensionsFor(r: LeadRow, i: RecommendationInput): OpportunityDimension
 export function rankTable(i: RecommendationInput): LeadTable {
   const hits = new Map(!i.excluded ? [] : i.table.rows.map((r) => {
     const f = factsOf(r, i);
-    const ruled_out = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id)).flatMap(ruledOutByAtlas);
-    return [r.name + r.lead_ids.join(), i.excluded!({ name: r.name, domain: r.domain, text: `${leadTextOf(r, i)} ${triggerFor(r, i).summary ?? ""}`, industry: f?.industry ?? null, location: f?.location ?? null, ruled_out })] as const;
+    const own = i.all.filter((e) => e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));
+    const ruled_out = own.flatMap(ruledOutByAtlas);
+    const place = own.map(placeOf).find((p) => p.location_verified) ?? { location: f?.location ?? null, location_verified: false };
+    return [r.name + r.lead_ids.join(), i.excluded!({ name: r.name, domain: r.domain, text: `${leadTextOf(r, i)} ${triggerFor(r, i).summary ?? ""}`, industry: f?.industry ?? null, ...place, ruled_out })] as const;
   }));
   const hitOf = (r: LeadRow) => hits.get(r.name + r.lead_ids.join()) ?? null;
   const marked = { ...i.table, rows: i.table.rows.map((r) => hitOf(r)?.basis === "reported" ? { ...r, possible_exclusion: hitOf(r)!.label } : r) };
@@ -330,7 +332,7 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
     const recommendable = offered.has(r); // tier 2 (excluded, rejected, proven ineligible) is never offered
     const because = recommendable ? null
       : r.tier === 2 ? (r.ineligible_because && !r.excluded_by ? `not actionable: ${whyOut(r)}` : whyOut(r))
-      : r.possible_exclusion ? `${maybeText(r.possible_exclusion)}: ATLAS verifies it first`
+      : r.possible_exclusion ? `${maybeText(r.possible_exclusion)}: ${settleText(r.possible_exclusion)}`
       : "another company is verified eligible; this one is not (yet)";
     // triggerFor never uses a synthetic signal; a synthetic lead or assessment marks the card.
     const synthetic = !!a?.synthetic || i.all.some((e) => e.synthetic && e.source_type === "lead" && r.lead_ids.includes(e.provenance.record_id));

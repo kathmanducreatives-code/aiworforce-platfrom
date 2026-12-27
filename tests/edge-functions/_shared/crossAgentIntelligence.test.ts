@@ -185,7 +185,7 @@ Deno.test("11. Routing rules are narrow: sourcing stays on the ATLAS mission flo
 });
 
 // ── 8 · deterministic assessment ─────────────────────────────────────────────────────────
-Deno.test("8. The qualification check never marks size met without an employee count; exclusions disqualify", () => {
+Deno.test("8. The qualification check never marks size met without an employee count; a text that names an exclusion is verified first", () => {
   const b = signalBrief(KESTREL_ROW as unknown as CanonicalSignalRow, { size: { min: 10, max: 200 } });
   const contract = { contract_version: "atlas-brain-v1", workspace_id: WORKSPACE, status: "complete", fingerprint: "f", industries: ["Manufacturing", "Distribution"],
     company_size: { min: 10, max: 200 }, geography: ["United States"], exclusions: { industries: ["Consumer retail"], companies: [], geographies: [], keywords: [] },
@@ -194,8 +194,10 @@ Deno.test("8. The qualification check never marks size met without an employee c
   assertEquals(a.checks.map((c) => [c.criterion, c.status]), [["Industry", "met"], ["Geography", "met"], ["Company size (employees)", "unknown"],
     ["Exclusions", "met"], ["Buying trigger", "met"], ["Decision-maker", "unknown"]]);
   assertEquals(a.verdict, "insufficient_evidence");
-  const excluded = assessQualification({ ...b, title: "Kestrel opens a consumer retail store" }, contract);
-  assertEquals(excluded.verdict, "disqualified");
+  const maybe = assessQualification({ ...b, title: "Kestrel opens a consumer retail store" }, contract);
+  assertEquals([maybe.verdict, maybe.checks.find((c) => c.criterion === "Exclusions")!.status], ["insufficient_evidence", "needs_verification"]);
+  const named = { ...(contract as unknown as Record<string, unknown>), exclusions: { industries: [], companies: [b.domain ?? b.company], geographies: [], keywords: [] } } as never;
+  assertEquals(assessQualification(b, named).verdict, "disqualified");
 });
 
 // ── 13 · no external effects for fixture data ────────────────────────────────────────────

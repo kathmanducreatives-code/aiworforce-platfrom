@@ -76,7 +76,7 @@ Deno.test("ORION evidence: business questions get dated, verification-labelled, 
 Deno.test("ORION evidence: a company whose text matches an exclusion is marked verify first, not excluded", async () => {
   const d = await digestFor("What should we prioritize?");
   const cloud = d.facts.map((f) => f.text).find((t) => t.includes("Cloudnova"))!;
-  assertStringIncludes(cloud, "MAY MATCH a Company Brain exclusion (industry Software): only a stored label or text says so");
+  assertStringIncludes(cloud, "MAY MATCH a Company Brain exclusion (industry Software): this is not proven, so verify it with ATLAS first");
 });
 
 Deno.test("ORION evidence: named companies come first (comparisons, rejection questions)", async () => {

@@ -208,7 +208,7 @@ Deno.test("approved context steers ORION; waiting, rejected and retracted contex
   assertEquals(shown(await orion(t, true)), shown(base), "retracted: no effect");
 });
 
-Deno.test("only the stored account shows it: a place excludes, an industry label means verify first, in the cards, the list, the reply check and the fallback", opts, async () => {
+Deno.test("only the stored account shows it: a place or an industry label means verify first, a verified headquarters excludes, in the cards, the list, the reply check and the fallback", opts, async () => {
   const t = await team(PROFILE), other = await team(PROFILE);
   for (const ws of [t.ws, other.ws]) {
     await lead(ws, { name: "Mercy Group", industry: "Hospitals and Health Care", fit: 90, verdict: "qualified", ...US });
@@ -218,6 +218,11 @@ Deno.test("only the stored account shows it: a place excludes, an industry label
   }
   await memoryWrite(t.ws, t.owner, "set", exclusion("industry", "Hospitals"));
   await memoryWrite(t.ws, t.owner, "set", exclusion("geography", "Texas"));
+  const before = await orion(t);
+  assertEquals([offered(before), card(before, "Lonestar Freight").dimensions.decision.action], [["Bravo Freight"], "qualify_further"]);
+  assertStringIncludes(card(before, "Lonestar Freight").not_recommended_because!, 'it may match your Company Brain exclusion "geography Texas"');
+  await sql`update public.lead_candidates l set raw = jsonb_set(l.raw, '{agentory_pipeline,company_verification,facts}', ${sql.json({ headquarters: { value: "Austin, Texas, United States", status: "verified" } })})
+    from public.accounts a where a.id = l.account_id and a.name = 'Lonestar Freight' and l.workspace_id = ${t.ws}`;
   const d = await orion(t);
   assertEquals(offered(d), ["Bravo Freight"]);
   assertStringIncludes(card(d, "Mercy Group").not_recommended_because!, 'it may match your Company Brain exclusion "industry Hospitals", but only a stored label or text says so');

@@ -231,7 +231,9 @@ It uses ORION's own ranking rules, so there is one definition of "out": a Compan
 
 | What matches the exclusion | Result |
 |---|---|
-| The company itself, its website, a keyword in its name, or its stored place | **Excluded**, as before |
+| The company itself, its website or a keyword in its name | **Excluded**, as before |
+| A place | **Excluded** once ATLAS has verified the headquarters there; a provider's place means "qualify further" |
+| A name that differs only by its legal form, or the same name on another website | **Qualify further** |
 | Only an industry label, lead text or news text | **Qualify further.** The label is the reason. ORION calls it neither excluded nor eligible |
 | ATLAS's current check proves the match | **Excluded** |
 | ATLAS's current check rules that exclusion out | Cleared |
@@ -243,5 +245,5 @@ It uses ORION's own ranking rules, so there is one definition of "out": a Compan
 **Limits**
 
 - ATLAS checks excluded industries, not excluded keywords. A label that matches only an excluded *keyword* stays "verify first" until the rule changes.
-- The stored place still excludes, although it can also come from a provider. The decision covered industry labels.
+- The place and near-name rules were added when ORION and ATLAS were given one shared rule (`SHARED_CONTRACT.md`, section 8).
 - LISA's own screening of news events is unchanged.

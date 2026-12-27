@@ -462,7 +462,7 @@ Then follow `docs/benchmarks/orion-quality/LIVE_ACCEPTANCE_PLAN.md`. The owner's
 
 ## 17. Next candidate: five-answer ranking with Account 2's reliability work
 
-**Status: integrated and tested. Not deployed; deployment needs a new approval.** Any deploy instruction that names `a352d67e` is withdrawn: that commit ignores "Not a fit" (`docs/architecture/opportunity-intelligence/PROPOSAL.md`, section 9).
+**Status: replaced by section 18. Not deployed.** Account 2's `9fd0d092` (`docs/integration/FINAL_CANDIDATE_2026-12-27.md`) came after it. Any deploy instruction that names `a352d67e` is withdrawn: that commit ignores "Not a fit" (`docs/architecture/opportunity-intelligence/PROPOSAL.md`, section 9).
 
 | Part | Commit |
 |---|---|
@@ -511,3 +511,18 @@ Run on `e6cf5b51`, which holds the owner's label rule (`PROPOSAL.md`, section 10
 | Largest function bundle | Not recorded | `run-agent`, 3.36 MB (limit 4 MB) |
 
 `fencedWrite.contract.test.ts:122`, which fails in Account 2's environment, passes here. No paid call was made.
+
+## 18. Next candidate: one exclusion rule for ORION and ATLAS
+
+**Status: Account 1's half is committed and tested. The final integration commit waits for Account 2 to apply `docs/architecture/opportunity-intelligence/atlas-exclusions.patch`. Not deployed.**
+
+The rule, the precedence and Account 2's questions are in `docs/architecture/opportunity-intelligence/SHARED_CONTRACT.md`, section 8.
+
+| Part | Commit |
+|---|---|
+| Live on Brain TEST | `857740db` |
+| Base: Account 2's candidate | `323e0c3c` (code `9fd0d092`) |
+| Shared rule and ORION | The commit that added this section |
+| ATLAS | The patch: 12 source files, 2 test files, 1 golden file |
+
+Do not deploy `a352d67e`, `3c69319f` or `9fd0d092` instead. The functions to deploy stay `pilot-chat`, `daily-brief` and `lead-pipeline`, with rollback `857740db`. The final commit needs its own approval. No migration, secret, flag or budget change.

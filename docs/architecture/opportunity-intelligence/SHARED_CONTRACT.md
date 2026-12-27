@@ -32,7 +32,7 @@ It is computed when read and is not stored as a column. ORION's recommendation c
 ## 3. Rules both accounts follow
 
 1. Exclusions and proven failures of required rules come first. Nothing below can undo them.
-2. A provider's claim alone never makes a company eligible, never fails a required rule and never excludes. **Owner's decision, 27 December 2026:** when only a stored label or text matches a Company Brain exclusion, the answer is "qualify further", with the label as the reason. A match on the company itself, its website, a keyword in its name or its stored place still excludes.
+2. A provider's claim alone never makes a company eligible, never fails a required rule and never excludes. **Owner's decision, 27 December 2026:** when only a stored label or text matches a Company Brain exclusion, the answer is "qualify further", with the label as the reason. What counts as established is in section 8.
 3. Unknown is shown as unknown. It is not a failure or a zero.
 4. Title, phone and email never affect company fit, confidence, intent, decision or position.
 5. Approved preferences order only companies with equal `order_key`.
@@ -84,6 +84,71 @@ Your measurements, recorded here because they limit what ORION can show: of 25 s
 | `OrionCardFeedback.tsx` | **Done.** A changed verdict gets a new key, so the last click stands |
 | `decisionEvents.ts` text | **Done** |
 
-Nothing is open between the two accounts.
+Still open: section 8.
 
 Your frontend change in `src/lib/orchestration.ts` is on the release branch. The frontend line (`claude/agentory-canonical`, and `claude/outreach-order-ui` cut from it) was not merged here and should take that change when it is.
+
+## 8. One rule for Company Brain exclusions (27 December 2026)
+
+Account 2 found that ATLAS receives only the excluded industries, while ORION also weighs companies, websites, places and keywords. ATLAS could therefore pay for a company ORION would then refuse.
+
+**One module answers for both:** `_shared/companyExclusions.ts`. It reads the approved Company Brain and calls the existing matcher `brainExclusionFor`. It holds no score. `loadCompanyExclusions(db, workspaceId, now)` returns:
+
+| Field | Meaning |
+|---|---|
+| `readable` | `false` if the rules could not be read. Buy nothing then |
+| `of(company)` | `null`, or the rule matched with `basis`: `stated` = established, `reported` = only possible |
+| `places` | Excluded places, for deciding whether a headquarters is needed |
+
+### What is established
+
+| Rule | Established: leave out before spending | Only possible: stays pending |
+|---|---|---|
+| Company | Same website or a site under it; or the exact name | The name differs only by its legal form (Inc, GmbH); or the same name on another website than the one the rules give |
+| Keyword | In the company's name | In a provider's label or text |
+| Industry | ATLAS's own current check of it fails | A provider's label |
+| Place | A **verified headquarters** in it | A place from a provider; or a verified headquarters too broad to tell |
+
+**Change from your suggestion:** you listed place as established. A stored place comes from a provider and can be the contact's own city, so it is established only once ATLAS has verified the headquarters. ORION used to exclude on the stored place alone; it no longer does.
+
+### Precedence
+
+1. A mandatory exclusion. Neither "Good fit", a preference nor choosing the company by hand lifts it.
+2. The latest decision by a person ("Not a fit" or "Good fit").
+3. ATLAS's verdict.
+4. Approved preferences. They only order companies that passed 1 to 3.
+
+A possible match can be verified, but nobody is contacted and no contact is bought while it is open.
+
+### For Account 2: `atlas-exclusions.patch`
+
+ATLAS's side touches your files, so it is a patch here, not a commit. It applies on top of the commit that added this section:
+
+```bash
+git apply --index docs/architecture/opportunity-intelligence/atlas-exclusions.patch
+```
+
+| Where | What it does |
+|---|---|
+| `leadPipeline/exclusions.ts`, `pipeline.ts`, `multiProvider.ts` | An established match is dropped where rejected companies already are, before its record or people are bought, and again once the record proves the headquarters. A possible match is held as pending |
+| `leadPipeline/verifyExisting.ts`, `verifyService.ts` | Left out of every plan, read again just before spending. Once the record proves an exclusion, no website or model is paid for |
+| `missionContract/brain.ts`, `leadPipeline/brainContext.ts`, `workspaceExclusions.ts` | Excluded places, keywords and company types reach the criteria. Asking for an excluded place becomes a question |
+| `candidateEligibility.ts`, `qualificationHold.ts` | Excluded places are judged by the verified headquarters; new hold `possible_workspace_exclusion` |
+| `lead-pipeline/index.ts` | Supplies the shared rules |
+
+New replies: `exclusions_unavailable` (503), `all_excluded_by_brain` (409) and the list `excluded_by_brain` (`excludedByBrain` in discovery). They sit beside your `rejections_unavailable`, `all_rejected_by_team` and `rejected_by_team`, which are unchanged and accepted.
+
+**Please confirm before applying:**
+
+1. The golden file `tests/fixtures/company-brain/atlas-contract-golden.json`: four profiles gain "Agencies" and "crypto", company types and keywords the profile already excluded but ATLAS never received. That file needs your sign-off.
+2. A company a person picks by hand is also left out when an exclusion is established. Your rule that a hand-picked company overrides a **team rejection** stays.
+3. An approval made before a workspace gained an excluded place, keyword or company type must be planned again, because its rules changed. Workspaces without any keep their approvals.
+
+### Tests
+
+`tests/fixtures/exclusionCases.ts` is one table of 18 companies and rules, each with its answer before and after ATLAS reads the company record. `sharedExclusions.test.ts` asks ORION; `leadPipeline/sharedExclusionsAtlas.test.ts` (in the patch) asks ATLAS and gives ATLAS's real result back to ORION.
+
+### Limits
+
+- Two companies with exactly the same name: the exact name counts as established, unless the rules also give that company's website.
+- Until the patch is applied, ATLAS still screens industries only.

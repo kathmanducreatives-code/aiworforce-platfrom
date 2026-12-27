@@ -33,6 +33,7 @@ import { normalizeCompanyBrain } from "./normalizeCompanyBrain.ts";
 import type { BrainSnapshot, ExecItem, ExecutiveContext, MemoryInfluence } from "./executiveBrief.ts";
 import { loadCompanyBrainContext, type LoaderDb, type SharedBrainContext } from "./companyBrainContextLoader.ts";
 import { orionView, type OrionBrainView } from "./companyBrainAgentViews.ts";
+import { companyRuleMatch } from "./atlasExclusionScreen.ts";
 import { loadTeamRejections, teamRejectionText } from "./teamRejections.ts";
 import { canonicalDomain, matchExclusion } from "./brainMemoryModel.ts";
 
@@ -445,11 +446,14 @@ export async function collectExecutiveContext(
       else { score += 10; reasons.push("in an industry you target"); }
     }
     const leadAccount = accountId ? accounts.get(accountId) : undefined;
+    // A company the Company Brain names itself is out of the brief; an industry label only ranks it lower.
+    const named = memory ? companyRuleMatch(memory.exclusions.companies, { name: s(leadAccount?.name), domain: s(leadAccount?.domain) }) : null;
+    if (named?.basis === "stated") { influence(`Exclusion: company ${named.value}`, "your preference", "left out of the brief", `lead_candidates:${id}`); continue; }
     const leadExcluded = memory ? matchExclusion(memory.exclusions, {
       name: s(leadAccount?.name), domain: canonicalDomain(s(leadAccount?.domain)), industry: accountIndustry(accountId),
     }) : null;
     if (leadExcluded) {
-      score -= 30; reasons.push(`matches an exclusion you set (${leadExcluded})`);
+      score -= 30; reasons.push(`may match an exclusion you set (${leadExcluded})`);
       influence(`Exclusion: ${leadExcluded}`, "your preference", "ranked lower", `lead_candidates:${id}`);
     }
     const leadGoal = goalMatch(`${s(r.reason) ?? ""} ${s(leadAccount?.name) ?? ""} ${accountIndustry(accountId) ?? ""}`, goals);

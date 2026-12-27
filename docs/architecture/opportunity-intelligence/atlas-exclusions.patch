@@ -1,0 +1,1341 @@
+diff --git a/supabase/functions/_shared/candidateEligibility.ts b/supabase/functions/_shared/candidateEligibility.ts
+index d49e9f5a..2976ff0f 100644
+--- a/supabase/functions/_shared/candidateEligibility.ts
++++ b/supabase/functions/_shared/candidateEligibility.ts
+@@ -50,6 +50,7 @@ import type { CriterionVerdict } from "./missionEvaluation.ts";
+ import type { QualificationHold } from "./qualificationHold.ts";
+ import { excludedByRole, namedTitles, titleSatisfiesNamedRole } from "./roleFamilies.ts";
+ import { geographyVerdict } from "./geographyResolver.ts";
++import { placeRuleMatch } from "./atlasExclusionScreen.ts";
+ import { isControlledPhrase, matchBusinessModel, readFacets } from "./businessModelMatch.ts";
+ import { exclusionMatches } from "./exclusionPhrase.ts";
+ import {
+@@ -233,6 +234,7 @@ function checkAgainst(c: MissionCriterion, graph: CompanyEvidenceGraph): Criteri
+   if (c.dimension === "known_companies") return checkKnownCompanies(c, graph, base);
+   if (excludedTypes(c) && isWorkspaceScreen(c)) return screenWorkspaceExclusion(excludedTypes(c)!, graph, base);
+   if (excludedTypes(c)) return checkExcludedTypes(c, excludedTypes(c)!, graph, base);
++  if (excludedPlaces(c)) return checkExcludedPlaces(excludedPlaces(c)!, graph, base);
+   const dim = CRITERION_EVIDENCE_DIMENSION[c.dimension];
+   if (!dim) {
+     return { ...base, result: "unknown", reason: `no evidence dimension answers ${c.dimension}`, evidence_ids: [], provenance: null };
+@@ -257,8 +259,6 @@ function checkAgainst(c: MissionCriterion, graph: CompanyEvidenceGraph): Criteri
+   // carries the HQ authority, and as the registry's `company_location`, which
+   // does not. Which of two equal items is `current` must not decide whether HQ
+   // is established; a DISAGREEING item never lends its authority.
+-  const hqAuthority = (e: EvidenceItem | null | undefined) =>
+-    !!e && e.status === "proven" && e.authority?.claim === "headquarters" && e.authority.level === "proven";
+   // A DISPROVEN location fails whatever the scope: the headquarters question
+   // only arises for a location that is not already ruled out (below).
+   if (c.dimension === "geography" && c.geography_scope === "headquarters" && item.status !== "disproven" && !(item.status === "proven" &&
+@@ -630,6 +630,35 @@ function checkKnownCompanies(
+       evidence_ids: ids, provenance: provenanceOf(item) };
+ }
+ 
++const hqAuthority = (e: EvidenceItem | null | undefined): boolean =>
++  !!e && e.status === "proven" && e.authority?.claim === "headquarters" && e.authority.level === "proven";
++
++/** The places an exclusion criterion names, or null for any other criterion. */
++export function excludedPlaces(c: Pick<MissionCriterion, "dimension" | "value">): string[] | null {
++  const v = c.value as { field?: unknown; value?: unknown } | null;
++  if (c.dimension !== "exclusion" || (v?.field !== "excluded_geographies" && v?.field !== "excluded_locations")) return null;
++  const values = (Array.isArray(v.value) ? v.value : [v.value]).map((x) => String(x ?? "").trim()).filter(Boolean);
++  return values.length ? values : null;
++}
++
++/**
++ * AN EXCLUDED PLACE, by the rule ORION uses (atlasExclusionScreen.placeRuleMatch): only a verified
++ * headquarters decides it, either way. A provider's place, or verified sources that disagree, stay unknown.
++ */
++function checkExcludedPlaces(places: readonly string[], graph: CompanyEvidenceGraph,
++  base: Pick<CriterionCheck, "criterion_id" | "dimension" | "kind">): CriterionCheck {
++  const claim = graph.claims.find((x) => x.dimension === CRITERION_EVIDENCE_DIMENSION.geography);
++  const held = [claim?.current, ...(claim?.supporting ?? []), ...(claim?.conflicting ?? [])].filter((e): e is EvidenceItem => !!e && typeof e.value === "string");
++  const hqs = held.filter(hqAuthority);
++  const seen = hqs[0] ?? held[0] ?? null;
++  const cite = { evidence_ids: seen ? [seen.evidence_id] : [], provenance: seen ? provenanceOf(seen) : null };
++  if (!hqs.length) return { ...base, ...cite, result: "unknown", reason: seen ? `"${seen.value}" is reported, not a verified headquarters, so ${places.join(" or ")} is not ruled out` : `no verified headquarters yet to check against ${places.join(" or ")}` };
++  const hits = hqs.map((e) => placeRuleMatch(places, String(e.value), true));
++  if (hits.every((h) => h?.basis === "stated")) return { ...base, ...cite, result: "fail", reason: `the verified headquarters ${seen!.value} is in ${hits[0]!.value}, which is excluded` };
++  if (hits.every((h) => !h)) return { ...base, ...cite, result: "pass", reason: `the verified headquarters ${seen!.value} is not in ${places.join(" or ")}` };
++  return { ...base, ...cite, result: "unknown", reason: `the verified headquarters ${seen!.value} does not settle whether it is in ${places.join(" or ")}` };
++}
++
+ /** The company types an exclusion criterion names, or null for any other criterion. */
+ function excludedTypes(c: MissionCriterion): string[] | null {
+   const v = c.value as { field?: unknown; value?: unknown } | null;
+diff --git a/supabase/functions/_shared/leadPipeline/brainContext.ts b/supabase/functions/_shared/leadPipeline/brainContext.ts
+index 27fd3998..384038b0 100644
+--- a/supabase/functions/_shared/leadPipeline/brainContext.ts
++++ b/supabase/functions/_shared/leadPipeline/brainContext.ts
+@@ -56,7 +56,9 @@ export function contractBrainInput(profile: Record<string, unknown> | null): Con
+   return {
+     ...compilerBrainContext(profile),
+     ...(personas.length ? { disclosed_only: { buyer_personas: [...personas] } } : {}),
+-    excluded_industries_explicit: [...(d.industries_explicit ?? [])],
++    // Company types and keywords are screened exactly like an industry: against the company's own words.
++    // ORION holds a company on them until ATLAS has checked, so ATLAS has to check them.
++    excluded_industries_explicit: [...new Set([...(d.industries_explicit ?? []), ...(d.company_types ?? []), ...(d.keywords ?? [])])],
+     excluded_industries_generic: [...(d.industries_generic ?? [])],
+   };
+ }
+@@ -109,12 +111,16 @@ export function brainPlanningContext(row: { profile?: unknown; onboarding_comple
+  * and lifecycle. ATLAS re-checks and refuses with a visible reason; Brain never relabels.
+  */
+ export type BrainMemoryExclusion = MemoryIndustryExclusion & { version: number; created_by_kind: string };
+-export function memoryIndustryExclusions(items: readonly MemoryItem[]): BrainMemoryExclusion[] {
++/** Excluded places, in the same shape: they are matched against the verified headquarters. */
++export const memoryPlaceExclusions = (items: readonly MemoryItem[]) => memoryExclusionsOf(items, ["geography"]);
++/** Industries, and keywords: both are read in the company's own words. */
++export const memoryIndustryExclusions = (items: readonly MemoryItem[]) => memoryExclusionsOf(items, ["industry", "keyword"]);
++function memoryExclusionsOf(items: readonly MemoryItem[], types: readonly string[]): BrainMemoryExclusion[] {
+   const out: BrainMemoryExclusion[] = [];
+   for (const i of items) {
+     const v = (i.value ?? null) as { type?: unknown; value?: unknown; values?: unknown } | null;
+     const type = typeof v?.type === "string" ? v.type : i.fact_key.replace(/^exclusion\./, "").split(":")[0];
+-    if (type !== "industry") continue;
++    if (!types.includes(type)) continue;
+     const values = typeof v?.value === "string" ? [v.value]
+       : Array.isArray(v?.values) ? (v!.values as unknown[]).filter((x): x is string => typeof x === "string") : [];
+     for (const raw of values) {
+@@ -135,19 +141,20 @@ export function memoryIndustryExclusions(items: readonly MemoryItem[]): BrainMem
+  * targeting are untouched; ATLAS merges and de-duplicates (mergeExclusions). `fields` is
+  * not extended: it is also the v1 path's report.
+  */
+-export function withMemoryExclusions(base: BrainPlanningContext, items: readonly BrainMemoryExclusion[]): BrainPlanningContext {
+-  if (base.status !== "used" || !base.contractInput || !items.length) return base;
+-  return { ...base, contractInput: { ...base.contractInput, excluded_industries_memory: [...items] } };
++export function withMemoryExclusions(base: BrainPlanningContext, items: readonly BrainMemoryExclusion[], places: readonly BrainMemoryExclusion[] = []): BrainPlanningContext {
++  if (base.status !== "used" || !base.contractInput || !(items.length || places.length)) return base;
++  return { ...base, contractInput: { ...base.contractInput, ...(items.length ? { excluded_industries_memory: [...items] } : {}), ...(places.length ? { excluded_places_memory: [...places] } : {}) } };
+ }
+ 
+ /** The servable exclusion memory of one workspace (shared loader). Never throws; failure → none. */
+-export async function loadMemoryExclusions(admin: unknown, workspaceId: string): Promise<BrainMemoryExclusion[]> {
++export async function loadMemoryExclusions(admin: unknown, workspaceId: string): Promise<{ words: BrainMemoryExclusion[]; places: BrainMemoryExclusion[] }> {
+   try {
+     // The caller (handleStrategyRequest) already checked membership; the loader reads this workspace only.
+     const r = await loadCompanyBrainContext(admin as LoaderDb, workspaceId, { skipMembershipCheck: true });
+-    return r.ok ? memoryIndustryExclusions(r.context.exclusions?.items ?? []) : [];
++    const items = r.ok ? r.context.exclusions?.items ?? [] : [];
++    return { words: memoryIndustryExclusions(items), places: memoryPlaceExclusions(items) };
+   } catch {
+-    return [];
++    return { words: [], places: [] };
+   }
+ }
+ 
+@@ -161,7 +168,8 @@ export async function loadBrainPlanningContext(
+     if (error) return { context: null, status: "unreadable", fields: [] };
+     const base = brainPlanningContext(data as never);
+     if (base.status !== "used") return base;
+-    return withMemoryExclusions(base, await loadMemoryExclusions(admin, workspaceId));
++    const memory = await loadMemoryExclusions(admin, workspaceId);
++    return withMemoryExclusions(base, memory.words, memory.places);
+   } catch {
+     return { context: null, status: "unreadable", fields: [] };
+   }
+diff --git a/supabase/functions/_shared/leadPipeline/exclusions.ts b/supabase/functions/_shared/leadPipeline/exclusions.ts
+index 690f9e31..6f103e0b 100644
+--- a/supabase/functions/_shared/leadPipeline/exclusions.ts
++++ b/supabase/functions/_shared/leadPipeline/exclusions.ts
+@@ -10,13 +10,17 @@
+ //                     said "Good fit" since: nothing is bought for the company and
+ //                     it is not offered again, whatever a provider or ATLAS says
+ //
++//   Company Brain     a mandatory exclusion (companyExclusions.ts, ORION's own rule): established, nothing
++//                     is bought for the company and it is not saved; only possible, it stays pending
++//
+ // Identity is matched on identifiers only (company domain / LinkedIn slug /
+ // provider id; person LinkedIn slug / provider person id). A name alone never
+-// matches — two "Acme"s are not one company.
++// matches — two "Acme"s are not one company. (A Company Brain rule may name a company; see there.)
+ 
+ import { companyLinkedInSlug, normalizeDomain } from "../decisionMaker/companyIdentity.ts";
+ import { personLinkedInSlug } from "../decisionMaker/personProfile.ts";
+ import type { TeamRejections } from "../teamRejections.ts";
++import type { CompanyExclusions } from "../companyExclusions.ts";
+ 
+ export type HoldReason = "do_not_contact" | "opted_out" | "bounced" | "recently_contacted" | "legal_hold" | "other";
+ 
+@@ -45,11 +49,16 @@ export interface ExclusionVerdict {
+   reasons: string[];
+   /** When the team rejected this company; null when it did not, or said "Good fit" since. */
+   rejectedByTeam: { at: string } | null;
++  /** The Company Brain exclusion this company is established to match. A "Good fit" does not lift it. */
++  excludedByBrain: string | null;
++  /** One it may match: it cannot qualify until that is settled. */
++  mayBeExcluded: string | null;
+ }
+ 
+ export class ExclusionIndex {
+   private byKey = new Map<string, ExistingRecord[]>();
+-  constructor(records: readonly ExistingRecord[], private now: () => Date = () => new Date(), private team: TeamRejections | null = null) {
++  constructor(records: readonly ExistingRecord[], private now: () => Date = () => new Date(), private team: TeamRejections | null = null,
++    private brain: CompanyExclusions | null = null) {
+     for (const r of records) for (const k of this.keysOf(r)) this.byKey.set(k, [...(this.byKey.get(k) ?? []), r]);
+   }
+ 
+@@ -78,17 +87,29 @@ export class ExclusionIndex {
+       ...(crm ? [`${scope} has a CRM relationship: ${crm}`] : []),
+       ...holds.map((h) => `${scope} outreach hold: ${h.reason}${h.until ? ` until ${h.until.slice(0, 10)}` : ""}`),
+     ];
+-    return { existingLeadIds: ids, crmRelationship: crm, holds, blocksOutreach: !!crm || holds.length > 0, reasons, rejectedByTeam: null };
++    return { existingLeadIds: ids, crmRelationship: crm, holds, blocksOutreach: !!crm || holds.length > 0, reasons, rejectedByTeam: null, excludedByBrain: null, mayBeExcluded: null };
+   }
+ 
+-  company(c: { domains: string[]; linkedinUrls: string[]; providerIds: string[] }): ExclusionVerdict {
++  company(c: { domains: string[]; linkedinUrls: string[]; providerIds: string[]; names?: readonly (string | null | undefined)[];
++    /** Its place, and whether the company's own record proves it is the headquarters. */
++    place?: { text: string | null; verified: boolean } | null }): ExclusionVerdict {
+     const keys = [
+       ...c.domains.map((d) => normalizeDomain(d)).filter(Boolean).map((d) => `co:d:${d}`),
+       ...c.linkedinUrls.map((u) => companyLinkedInSlug(u)).filter(Boolean).map((s) => `co:li:${s}`),
+       ...c.providerIds.map((id) => `co:id:${id}`),
+     ];
+     const hits = keys.flatMap((k) => this.byKey.get(k) ?? []);
+-    return { ...this.verdict(hits, "company"), rejectedByTeam: this.teamRejection(c.domains, hits) };
++    return { ...this.verdict(hits, "company"), rejectedByTeam: this.teamRejection(c.domains, hits), ...this.brainExclusion(c, hits) };
++  }
++
++  /** Every name and website it is known by is asked; an established match on any of them stands. */
++  private brainExclusion(c: { domains: string[]; names?: readonly (string | null | undefined)[]; place?: { text: string | null; verified: boolean } | null }, hits: readonly ExistingRecord[]) {
++    if (!this.brain) return { excludedByBrain: null, mayBeExcluded: null };
++    const domains = [...new Set([...c.domains, ...hits.map((h) => h.companyDomain)].map((d) => normalizeDomain(d ?? null)).filter((d): d is string => !!d))];
++    const names = [...new Set((c.names ?? []).filter((n): n is string => !!n?.trim()))];
++    const found = (domains.length ? domains : [null]).flatMap((domain) => (names.length ? names : [null]).map((name) =>
++      this.brain!.of({ name, domain, location: c.place?.text ?? null, location_verified: c.place?.verified === true }))).filter((x) => !!x);
++    return { excludedByBrain: found.find((x) => x!.basis === "stated")?.label ?? null, mayBeExcluded: found.find((x) => x!.basis === "reported")?.label ?? null };
+   }
+ 
+   /** All the company's stored records are asked together, so the latest decision on any of them stands. */
+diff --git a/supabase/functions/_shared/leadPipeline/multiProvider.ts b/supabase/functions/_shared/leadPipeline/multiProvider.ts
+index d2f79ee2..df3dab97 100644
+--- a/supabase/functions/_shared/leadPipeline/multiProvider.ts
++++ b/supabase/functions/_shared/leadPipeline/multiProvider.ts
+@@ -25,7 +25,7 @@ import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
+ import type { DiscoveryAdapter } from "../discoveryProviders/adapter.ts";
+ import type { DiscoveryApproval, UsageLedger } from "../discoveryProviders/budget.ts";
+ import { lookupNamedCompanies, type NameResolution, resolutionSummary } from "./namedCompanyLookup.ts";
+-import { mergeRecords } from "../discoveryProviders/normalize.ts";
++import { mergeRecords, type MergeResult } from "../discoveryProviders/normalize.ts";
+ import { runDiscovery } from "../discoveryProviders/orchestrator.ts";
+ import { planDiscovery, type ProviderConnectionState } from "../discoveryProviders/routing.ts";
+ import { evidenceIdentity } from "../discoveryProviders/sharedQualification.ts";
+@@ -46,7 +46,7 @@ import type { EvidenceCache } from "./evidenceCache.ts";
+ import type { CheckpointStore } from "./checkpoint.ts";
+ import type { ExclusionIndex } from "./exclusions.ts";
+ import { NON_DECISION_TITLES } from "./icp.ts";
+-import { bestContact, personVerification, runLeadPipeline, PIPELINE_VERSION, type PipelineLead, type PipelineRun, type TeamRejectedCompany } from "./pipeline.ts";
++import { bestContact, personVerification, runLeadPipeline, PIPELINE_VERSION, type PipelineLead, type PipelineRun, type TeamRejectedCompany, type BrainExcludedCompany, possibleExclusionHold, provenHq } from "./pipeline.ts";
+ import { DEFAULT_WEIGHTS, rankLeads } from "./ranking.ts";
+ import {
+   APOLLO_ACCESS_VALIDATED, companySearchInput, lookupTargets, DISCOVERY_CAPABILITIES, discoveryJobTitles, icpFromSpec, postTopics, sizePreferenceDistance, leadoceanDiscoveryRequirements,
+@@ -142,13 +142,15 @@ export interface StrategyRun {
+   alreadyInWorkspace?: { name: string | null; linkedinUrl: string | null; leadIds: string[] }[];
+   /** Companies the team rejected ("Not a fit"): dropped before anything more was bought, not saved. */
+   rejectedByTeam?: TeamRejectedCompany[];
++  /** Companies a Company Brain exclusion names: dropped before anything more was bought, not saved. */
++  excludedByBrain?: BrainExcludedCompany[];
+   /** Companies an earlier slice of this walk already ruled out: skipped, nothing bought. */
+   alreadyRuledOut?: number;
+   /** Set when a cancellation stopped the run before a purchase. */
+   cancelledAt?: string | null;
+ }
+ 
+-const teamRejectedReason = (n: number) => `${n} rejected by your team: nothing more bought`;
++const leftOutReason = (team: number, brain: number) => [team ? `${team} rejected by your team` : null, brain ? `${brain} excluded by your Company Brain` : null].filter(Boolean).join(", ") + ": nothing more bought";
+ const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
+ 
+ /** Refuse anything the approval does not cover. Pure; runs before any provider call. */
+@@ -252,7 +254,7 @@ async function runLeadOceanLed(input: StrategyRunInput, cap: { leadoceanRecords:
+     version: STRATEGY_RUN_VERSION, status: run.status === "blocked" ? "blocked" : run.status === "partial" ? "partial" : "completed",
+     reason: run.reason, strategy: plan.strategy, planHash: plan.planHash, steps,
+     queue: run.queue, review: run.review, excluded: run.excluded, evidenceRefused: [], limitations: plan.limitations,
+-    ...(run.charges ? { charges: run.charges } : {}), ...(run.rejectedByTeam ? { rejectedByTeam: run.rejectedByTeam } : {}),
++    ...(run.charges ? { charges: run.charges } : {}), ...(run.rejectedByTeam ? { rejectedByTeam: run.rejectedByTeam } : {}), ...(run.excludedByBrain ? { excludedByBrain: run.excludedByBrain } : {}),
+     spend: run.spend, contactValues: [], pipeline: { funnel: run.funnel, checkpoint: run.checkpoint, yield: run.yield, discovery: run.discovery, canonical: run.canonical },
+   };
+ }
+@@ -310,17 +312,38 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+   // A PERSON'S REJECTION STANDS until someone says "Good fit" (teamRejections.ts): a company the
+   // team rejected gets no record, website or people purchase, and is reported instead of saved.
+   const rejectedByTeam: TeamRejectedCompany[] = [];
+-  const teamAllows = (c: { name: string | null; domains: string[]; linkedinUrls: string[]; providerIds: string[] }): boolean => {
+-    const no = input.existing.company(c).rejectedByTeam;
+-    if (!no) return true;
++  // A MANDATORY COMPANY BRAIN EXCLUSION is stopped at the same points, and a "Good fit" does not lift it.
++  const excludedByBrain: BrainExcludedCompany[] = [];
++  type Known = { name: string | null; names?: string[]; domains: string[]; linkedinUrls: string[]; providerIds: string[]; place?: string | null };
++  /** Its record's proven headquarters once read; until then the place is a provider's claim. */
++  const placeOf = (c: Known) => {
++    for (const slug of c.linkedinUrls.map(slugOf)) { const hq = slug ? provenHqs.get(slug)?.(c) : null; if (hq) return { text: hq, verified: true }; }
++    return { text: c.place ?? null, verified: false };
++  };
++  const provenHqs = new Map<string, (c: Known) => string | null>();
++  const verdictOn = (c: Known) => input.existing.company({ ...c, names: c.names ?? [c.name], place: placeOf(c) });
++  const companyAllowed = (c: Known): boolean => {
++    const v = verdictOn(c);
++    if (!v.rejectedByTeam && !v.excludedByBrain) return true;
+     const linkedinUrl = c.linkedinUrls[0] ?? null, domain = c.domains[0] ?? null;
+-    const same = rejectedByTeam.find((x) => (!!domain && x.domain === domain) || (!!linkedinUrl && slugOf(x.linkedinUrl) === slugOf(linkedinUrl)));
+-    if (!same) rejectedByTeam.push({ name: c.name, linkedinUrl, domain, rejectedAt: no.at });
++    const same = (x: { domain: string | null; linkedinUrl: string | null }) => (!!domain && x.domain === domain) || (!!linkedinUrl && slugOf(x.linkedinUrl) === slugOf(linkedinUrl));
++    if (v.excludedByBrain) { if (!excludedByBrain.some(same)) excludedByBrain.push({ name: c.name, linkedinUrl, domain, rule: v.excludedByBrain }); }
++    else if (!rejectedByTeam.some(same)) rejectedByTeam.push({ name: c.name, linkedinUrl, domain, rejectedAt: v.rejectedByTeam!.at });
+     return false;
+   };
+-  const rowAllowed = (c: ProviderCompany) => teamAllows({ name: c.name ?? null, domains: c.domain ? [c.domain] : [], linkedinUrls: c.linkedinUrl ? [c.linkedinUrl] : [], providerIds: c.recordId ? [c.recordId] : [] });
+-  const leadAllowed = (l: VerifiedLead) => teamAllows({ name: l.company.name[0]?.value ?? null, domains: l.company.domain.map((d) => d.value),
+-    linkedinUrls: l.company.linkedinUrl.map((d) => d.value), providerIds: l.company.sources.map((s) => s.recordId) });
++  const leftOut = () => rejectedByTeam.length + excludedByBrain.length > 0;
++  const rowAllowed = (c: ProviderCompany) => companyAllowed({ place: [c.hqCity, c.hqRegion, c.hqCountry].filter(Boolean).join(", ") || null, name: c.name ?? null, domains: c.domain ? [c.domain] : [], linkedinUrls: c.linkedinUrl ? [c.linkedinUrl] : [], providerIds: c.recordId ? [c.recordId] : [] });
++  const knownOf = (c: VerifiedLead["company"]): Known => ({ name: c.name[0]?.value ?? null, names: c.name.map((n) => n.value), domains: c.domain.map((d) => d.value),
++    linkedinUrls: c.linkedinUrl.map((d) => d.value), providerIds: c.sources.map((s) => s.recordId), place: [c.hqCity[0]?.value, c.hqRegion[0]?.value, c.hqCountry[0]?.value].filter(Boolean).join(", ") || null });
++  const leadAllowed = (l: VerifiedLead) => companyAllowed(knownOf(l.company));
++  /** A company that only MAY be excluded cannot qualify, so nobody is looked up at it. */
++  const verify = (req: DiscoveryRequirements, rows: MergeResult) => {
++    const byKey = new Map(rows.companies.map((c) => [c.key, c]));
++    return verifyLeads(req, rows, [], { now, canonicalEvidence, holds: (ids) => {
++      const c = byKey.get(ids.key), hit = c ? verdictOn(knownOf(c)).mayBeExcluded : null;
++      return hit ? [possibleExclusionHold(hit)] : [];
++    } });
++  };
+ 
+   // 1 discovery by the defining signal: open roles (job search) or posts on a topic (post search)
+   const jobStep = plan.steps[0];
+@@ -328,10 +351,10 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+   const postActor = PIPELINE_ACTORS["apify_linkedin_post_search"];
+   // A company named by its website or LinkedIn page is checked before even the lookup is bought.
+   const allNamed = jobStep.capability === "apify.company_lookup" ? lookupTargets(spec) : [];
+-  const namedTargets = allNamed.filter((t) => teamAllows({ name: t.name, domains: t.domain ? [t.domain] : [], linkedinUrls: t.linkedinUrl ? [t.linkedinUrl] : [], providerIds: [] }));
++  const namedTargets = allNamed.filter((t) => companyAllowed({ name: t.name, domains: t.domain ? [t.domain] : [], linkedinUrls: t.linkedinUrl ? [t.linkedinUrl] : [], providerIds: [] }));
+   if (allNamed.length && !namedTargets.length) {
+-    return { ...emptyRun(input, null), rejectedByTeam, steps: [{ capability: jobStep.capability, provider: "apify", status: "skipped",
+-      reason: `${teamRejectedReason(rejectedByTeam.length)}; nothing was bought`, spend: { leadoceanRecords: 0, apifyUsd: 0 } }] };
++    return { ...emptyRun(input, null), ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}), steps: [{ capability: jobStep.capability, provider: "apify", status: "skipped",
++      reason: `${leftOutReason(rejectedByTeam.length, excludedByBrain.length)}; nothing was bought`, spend: { leadoceanRecords: 0, apifyUsd: 0 } }] };
+   }
+   const apifyDiscovery = async (): Promise<Awaited<ReturnType<typeof discoverHiringCompanies>> & { signals?: Signal[] }> =>
+     jobStep.capability === "apify.linkedin_job_search"
+@@ -397,8 +420,8 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+   }
+   const discovery = jobStep.capability === "apify.linkedin_company_search" ? { rows: found.rows, max: jobStep.maxItems, newCompanies: found.companies.length } : undefined;
+   const extras = { ...(discovery ? { discovery } : {}), ...(alreadyInWorkspace.length ? { alreadyInWorkspace } : {}), ...(ruledOutAgain ? { alreadyRuledOut: ruledOutAgain } : {}),
+-    ...(rejectedByTeam.length ? { rejectedByTeam } : {}) };
+-  if (rejectedByTeam.length) steps[0] = { ...steps[0], reason: [steps[0].reason, teamRejectedReason(rejectedByTeam.length)].filter(Boolean).join("; ") };
++    ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}) };
++  if (leftOut()) steps[0] = { ...steps[0], reason: [steps[0].reason, leftOutReason(rejectedByTeam.length, excludedByBrain.length)].filter(Boolean).join("; ") };
+   if (discovery && (alreadyInWorkspace.length || ruledOutAgain)) {
+     steps[steps.length - 1] = { ...steps[steps.length - 1], reason: [steps[steps.length - 1].reason,
+       alreadyInWorkspace.length ? `${alreadyInWorkspace.length} already in this workspace: not bought again` : null,
+@@ -438,6 +461,8 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+       canonical.cached ? `${canonical.cached} reused from the evidence cache` : null, ...canonical.cacheErrors].filter(Boolean).join("; ") || null),
+     spend: { leadoceanRecords: 0, apifyUsd: r6(canonical.spentUsd) } });
+ 
++  for (const [key, items] of canonical.evidence) provenHqs.set(key.replace(/^li:/, ""), (c) => provenHq(items, canonical.facts.get(key), c));
++
+   // Evidence admitted per source, by its own identity.
+   const evidenceRefused: StrategyRun["evidenceRefused"] = [];
+   const recordOf = (slug: string | null) => (slug ? canonical.evidence.get(`li:${slug}`) ?? [] : []);
+@@ -476,7 +501,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+   // The record may name the website a decision was stored under: asked again before anything else is bought.
+   found.companies = found.companies.filter(rowAllowed);
+   // Disproven companies get no people bought for them.
+-  let firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
++  let firstPass = verify({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []));
+   // 5b PROPORTIONATE BUSINESS-MODEL VERIFICATION (MRLE Phase 1, businessModelCheck.ts): only
+   // companies open on NOTHING but the business model are read, as many as the request still
+   // needs, ≤3 first-party pages each, one batched run within the step's approved worst case.
+@@ -577,7 +602,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+     // The same engine decides again, now with the site evidence.
+     return siteEvidence.size > 0 || proven > 0;
+   };
+-  if (await readWebsites(firstPass, true)) firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
++  if (await readWebsites(firstPass, true)) firstPass = verify({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []));
+   const disproven = new Set(firstPass.filter((l) => l.shared?.eligibility === "ineligible").flatMap((l) => l.company.domain.map((d) => d.value)));
+   const eligibleDomains = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.domain.map((d) => d.value)));
+   const eligibleSlugs = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.linkedinUrl.map((u) => slugOf(u.value))).filter(Boolean));
+@@ -655,10 +680,10 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+ 
+   // 5 merge across providers, then the shared engine decides
+   const merged = mergeRecords([...found.companies, ...loCompanies], people);
+-  let leads = verifyLeads({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged, [], { now, canonicalEvidence }).filter(leadAllowed);
++  let leads = verify({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged).filter(leadAllowed);
+ 
+   // 5b the website step, in its usual place (with two-source industry it already ran, before any contact).
+-  if (await readWebsites(leads, false)) leads = verifyLeads({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged, [], { now, canonicalEvidence }).filter(leadAllowed);
++  if (await readWebsites(leads, false)) leads = verify({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged).filter(leadAllowed);
+   // 6 rank and project into the pipeline's lead shape (the ATLAS projection's input)
+   const icp = icpFromSpec(spec);
+   const eligibilityOf = (l: VerifiedLead): Eligibility => l.shared?.eligibility ?? "pending";
+@@ -724,6 +749,6 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
+     strategy: plan.strategy, planHash: plan.planHash, steps,
+     queue: out.filter((x) => x.rank.lane === "queue"), review: out.filter((x) => x.rank.lane === "review"), excluded: out.filter((x) => x.rank.lane === "excluded"),
+     evidenceRefused, limitations: plan.limitations, spend: { leadoceanRecords: loRecords, apifyUsd: r6(apifySpent) }, contactValues: [], pipeline: null,
+-    ...extras, ...(rejectedByTeam.length ? { rejectedByTeam } : {}),
++    ...extras, ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}),
+   };
+ }
+diff --git a/supabase/functions/_shared/leadPipeline/pipeline.ts b/supabase/functions/_shared/leadPipeline/pipeline.ts
+index b8ae9aa2..7663a860 100644
+--- a/supabase/functions/_shared/leadPipeline/pipeline.ts
++++ b/supabase/functions/_shared/leadPipeline/pipeline.ts
+@@ -27,7 +27,8 @@ import type { CanonicalCompany, CanonicalPerson, MergeResult } from "../discover
+ import { runDiscovery, type DiscoveryRun } from "../discoveryProviders/orchestrator.ts";
+ import { planDiscovery, type DiscoveryPlan, type PlanLimits, type ProviderConnectionState } from "../discoveryProviders/routing.ts";
+ import { verifyLeads, type VerifiedLead } from "../discoveryProviders/verify.ts";
+-import type { SharedQualification } from "../discoveryProviders/sharedQualification.ts";
++import { evidenceIdentity, type SharedQualification } from "../discoveryProviders/sharedQualification.ts";
++import { maybeText, settleText } from "../orionRankedList.ts";
+ import type { EvidenceItem } from "../candidateObservation.ts";
+ import type { Eligibility } from "../candidateEligibility.ts";
+ import { classifyDecisionMakerRole } from "../decisionMaker/roleFamily.ts";
+@@ -35,7 +36,7 @@ import { compileIcp, icpContradictions, leadoceanHints, type IcpConfig } from ".
+ import type { DiscoveryRequirements } from "../discoveryProviders/types.ts";
+ import { advance, newCheckpoint, resumeHints, type CheckpointStore, type WalkCheckpoint } from "./checkpoint.ts";
+ import { ExclusionIndex, type ExclusionVerdict } from "./exclusions.ts";
+-import { readCompanyRecordsCached, type CanonicalRun } from "./canonical.ts";
++import { readCompanyRecordsCached, type CanonicalFacts, type CanonicalRun } from "./canonical.ts";
+ import type { EvidenceCache } from "./evidenceCache.ts";
+ import { collectSignals, type Signal, type SignalPlan, type SignalStatus } from "./signals.ts";
+ import { DEFAULT_WEIGHTS, rankLeads, type RankResult, type RankWeights } from "./ranking.ts";
+@@ -188,8 +189,16 @@ export interface PipelineInput {
+ }
+ 
+ /** A found company a person had said is "Not a fit". */
++/** A company the Company Brain excludes, with the rule that names it. */
++export interface BrainExcludedCompany { name: string | null; linkedinUrl: string | null; domain: string | null; rule: string }
++/** Keeps a company the Company Brain MAY exclude from qualifying, in words. */
++export const possibleExclusionHold = (label: string) => ({ code: "possible_workspace_exclusion" as const, reason: `${maybeText(label)}: ${settleText(label)}` });
+ export interface TeamRejectedCompany { name: string | null; linkedinUrl: string | null; domain: string | null; rejectedAt: string }
+ 
++/** The headquarters the company's OWN record proves; null when the record is not proven to be this company's. */
++export const provenHq = (items: readonly EvidenceItem[] | undefined, facts: CanonicalFacts | null | undefined, ids: { domains: string[]; linkedinUrls: string[] }): string | null =>
++  items?.length && facts?.hq && evidenceIdentity(items, ids) === "match" ? facts.hq.text : null;
++
+ export interface PipelineRun {
+   version: typeof PIPELINE_VERSION;
+   status: "completed" | "dry_run" | "blocked" | "partial";
+@@ -206,6 +215,8 @@ export interface PipelineRun {
+   excluded: PipelineLead[];
+   /** Companies the team rejected: found again, dropped before anything more was bought, not saved. */
+   rejectedByTeam?: TeamRejectedCompany[];
++  /** Companies a Company Brain exclusion names: nothing more was bought, not saved. */
++  excludedByBrain?: BrainExcludedCompany[];
+   funnel: FunnelCounts;
+   estimates: CandidateEstimate[];
+   yield: YieldReport;
+@@ -275,18 +286,28 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
+   const priorCompanies = new Set(cp.seenCompanyKeys);
+   // 3 history
+   const history = new Map<string, { company: ExclusionVerdict; person: ExclusionVerdict | null }>();
++  const companyVerdict = (c: VerifiedLead["company"], hq: string | null) => input.existing.company({
++    domains: c.domain.map((d) => d.value), linkedinUrls: c.linkedinUrl.map((d) => d.value), providerIds: c.sources.map((s) => s.recordId), names: c.name.map((n) => n.value),
++    place: hq ? { text: hq, verified: true } : { text: [first(c.hqCity), first(c.hqRegion), first(c.hqCountry)].filter(Boolean).join(", ") || null, verified: false } });
+   for (const l of run.leads) {
+     const c = l.company;
+     const p = bestContact(l);
+     history.set(c.key, {
+-      company: input.existing.company({ domains: c.domain.map((d) => d.value), linkedinUrls: c.linkedinUrl.map((d) => d.value), providerIds: c.sources.map((s) => s.recordId) }),
++      company: companyVerdict(c, null),
+       person: p ? input.existing.person({ linkedinUrls: p.linkedinUrl.map((d) => d.value), providerIds: p.sources.map((s) => s.recordId) }) : null,
+     });
+   }
+ 
+   // 3a A PERSON'S REJECTION STANDS until someone says "Good fit": no record, signal or phone is bought.
+   const rejectedByTeam: TeamRejectedCompany[] = [];
++  const excludedByBrain: BrainExcludedCompany[] = [];
++  const brainAllows = (l: VerifiedLead): boolean => {
++    const rule = history.get(l.company.key)?.company.excludedByBrain;
++    if (rule) excludedByBrain.push({ name: first(l.company.name), linkedinUrl: first(l.company.linkedinUrl), domain: first(l.company.domain), rule });
++    return !rule;
++  };
+   const found = run.leads.filter((l) => {
++    if (!brainAllows(l)) return false;
+     const no = history.get(l.company.key)?.company.rejectedByTeam;
+     if (no) rejectedByTeam.push({ name: first(l.company.name), linkedinUrl: first(l.company.linkedinUrl), domain: first(l.company.domain), rejectedAt: no.at });
+     return !no;
+@@ -321,8 +342,17 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
+         people: found.flatMap((l) => l.contacts.map((c) => c.person)),
+         stats: { companyRows: 0, personRows: 0, companiesMerged: 0, peopleMerged: 0, identityConflicts: 0 },
+       };
+-      const ev = canonical.evidence;
+-      leads = verifyLeads(compiled.requirements, merged, [], { now, canonicalEvidence: (ids): readonly EvidenceItem[] => ev.get(ids.key) ?? [] });
++      const ev = canonical.evidence, facts = canonical.facts;
++      const known = (l: VerifiedLead) => companyVerdict(l.company, provenHq(ev.get(l.company.key), facts.get(l.company.key),
++        { domains: l.company.domain.map((d) => d.value), linkedinUrls: l.company.linkedinUrl.map((u) => u.value) }));
++      leads = verifyLeads(compiled.requirements, merged, [], { now, canonicalEvidence: (ids): readonly EvidenceItem[] => ev.get(ids.key) ?? [],
++        holds: (c) => { const l = found.find((x) => x.company.key === c.key), hit = l && known(l).mayBeExcluded; return hit ? [possibleExclusionHold(hit)] : []; } });
++      // Its own record may prove it is in an excluded place: no signal or phone is bought for it.
++      leads = leads.filter((l) => {
++        const h = history.get(l.company.key)!;
++        h.company = known(l);
++        return brainAllows(l);
++      });
+     }
+   }
+   const eligibilityOf = (l: VerifiedLead): Eligibility => l.shared?.eligibility ?? "pending";
+@@ -477,7 +507,7 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
+     signals: signalRun ? { spentUsd: signalRun.spentUsd, stopped: signalRun.stopped, statuses: signalRun.statuses, skipped: signalSkipped } : null,
+     phones: phones ? { recordsCharged: phones.recordsCharged, stopped: phones.stopped, skipped: phones.skipped } : null,
+     queue: out.filter((x) => x.rank.lane === "queue"), review: out.filter((x) => x.rank.lane === "review"), excluded: out.filter((x) => x.rank.lane === "excluded"),
+-    ...(rejectedByTeam.length ? { rejectedByTeam } : {}),
++    ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}),
+     funnel, estimates, checkpoint: next,
+     yield: yieldReport({
+       funnel, leadoceanRecords: leadoceanRecords + (phones?.recordsCharged ?? 0), apifyUsd, usdPerLeadOceanRecord: input.usdPerLeadOceanRecord ?? null,
+diff --git a/supabase/functions/_shared/leadPipeline/service.ts b/supabase/functions/_shared/leadPipeline/service.ts
+index d51e350f..0226129b 100644
+--- a/supabase/functions/_shared/leadPipeline/service.ts
++++ b/supabase/functions/_shared/leadPipeline/service.ts
+@@ -59,8 +59,9 @@ import { RunPending, spendBasis } from "./apifyRuns.ts";
+ import { safeProviderMessage } from "./runErrors.ts";
+ import { ExclusionIndex, type ExistingRecord } from "./exclusions.ts";
+ import type { TeamRejections } from "../teamRejections.ts";
++import type { CompanyExclusions } from "../companyExclusions.ts";
+ import { configureIcp, ICPS, type IcpConfig, type IcpId } from "./icp.ts";
+-import { runLeadPipeline, worstCase, type PipelineApprovals, type PipelineLead, type PipelineRun, type TeamRejectedCompany } from "./pipeline.ts";
++import { runLeadPipeline, worstCase, type PipelineApprovals, type PipelineLead, type PipelineRun, type TeamRejectedCompany, type BrainExcludedCompany } from "./pipeline.ts";
+ import { projectPipelineLead, type PipelineRow } from "./projection.ts";
+ import type { GenerateJsonFn } from "../intelligence/plannerWrapper.ts";
+ import type { ProviderId } from "../discoveryProviders/types.ts";
+@@ -127,6 +128,8 @@ export interface PipelineDeps {
+   loadExisting(workspaceId: string): Promise<ExistingRecord[]>;
+   /** The companies this workspace's team rejected (history.ts). Read before anything is bought; unreadable = nothing runs. */
+   teamRejections?(workspaceId: string): Promise<TeamRejections>;
++  /** The Company Brain's mandatory exclusions, by the rule ORION uses. Read before anything is bought; unreadable = nothing runs. */
++  companyExclusions?(workspaceId: string): Promise<CompanyExclusions>;
+   leadoceanFor(apiKey: string): { adapter: DiscoveryAdapter; deps: AdapterDeps };
+   /**
+    * WORKSPACE-SCOPED APIFY (ATLAS provider readiness, 2026-12-10). Builds the Apify clients from ONE
+@@ -173,9 +176,15 @@ export function saveOutcome(runStatus: string, runReason: string | null, persist
+ const ADMIN = new Set(["owner", "admin"]);
+ /** "Could not check" never means "nobody was rejected": refused before any provider call. */
+ const REJECTIONS_UNREADABLE = { status: 503, body: { error: "your team's earlier rejections could not be read just now, so nothing ran and nothing was charged; try again", stage: "execution", code: "rejections_unavailable" } };
++export const EXCLUSIONS_UNREADABLE = { status: 503, body: { error: "your Company Brain exclusions could not be read just now, so nothing ran and nothing was charged; try again", stage: "execution", code: "exclusions_unavailable" } };
++/** For the user: who was left out because of a Company Brain rule, which rule, and how to change it. */
++export function brainExcludedText(xs: readonly BrainExcludedCompany[]): string {
++  const names = xs.map((x) => `${x.name ?? x.domain ?? "a company"} (${x.rule})`);
++  return `Skipped because your Company Brain excludes ${xs.length === 1 ? "it" : "them"}: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}. Change the exclusion in your Company Brain to allow ${xs.length === 1 ? "it" : "them"}.`;
++}
+ /** The run's own summary says who the team kept out: otherwise a skipped company looks like "not found". */
+-const withTeamRejections = <T extends { summary: string }>(xs: readonly TeamRejectedCompany[] | undefined, o: T): T =>
+-  xs?.length ? { ...o, summary: `${o.summary} ${teamRejectedText(xs)}` } : o;
++const withLeftOut = <T extends { summary: string }>(run: { rejectedByTeam?: TeamRejectedCompany[]; excludedByBrain?: BrainExcludedCompany[] }, o: T): T =>
++  ({ ...o, summary: [o.summary, run.rejectedByTeam?.length ? teamRejectedText(run.rejectedByTeam) : null, run.excludedByBrain?.length ? brainExcludedText(run.excludedByBrain) : null].filter(Boolean).join(" ") });
+ /** For the user: who was left out because a person rejected them, and how to undo it. */
+ export function teamRejectedText(xs: readonly TeamRejectedCompany[]): string {
+   const names = xs.map((x) => x.name ?? x.domain ?? "a company");
+@@ -216,10 +225,12 @@ export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps):
+   }
+   const team = req.action === "run" ? await d.teamRejections?.(req.workspaceId) ?? null : null;
+   if (team && !team.readable) return REJECTIONS_UNREADABLE;
++  const brainRules = req.action === "run" ? await d.companyExclusions?.(req.workspaceId) ?? null : null;
++  if (brainRules && !brainRules.readable) return EXCLUSIONS_UNREADABLE;
+   const base = {
+     workspaceId: req.workspaceId, walkId: req.walkId, icp, connections, approvals,
+     leadocean: lo?.adapter ?? null, leadoceanDeps: lo?.deps ?? null, apify: apifyKey ? d.apifyFor(apifyKey, req.workspaceId).apify : null, ledger: d.ledger, checkpoints: d.checkpoints,
+-    existing: new ExclusionIndex(req.action === "run" ? await d.loadExisting(req.workspaceId) : [], now, team), now,
++    existing: new ExclusionIndex(req.action === "run" ? await d.loadExisting(req.workspaceId) : [], now, team, brainRules), now,
+     evidenceCache: d.evidenceCache ?? null,
+   };
+   const dry = await runLeadPipeline({ ...base, dryRun: true });
+@@ -245,6 +256,7 @@ export async function handleLeadPipeline(req: PipelineRequest, d: PipelineDeps):
+       discovery: run.discovery, canonical: run.canonical, signals: run.signals && { spentUsd: run.signals.spentUsd, stopped: run.signals.stopped }, phones: run.phones,
+       queue: run.queue, review: run.review, excludedCount: run.excluded.length, written: saved.written,
+       ...(run.rejectedByTeam ? { rejectedByTeam: run.rejectedByTeam, rejectedByTeamText: teamRejectedText(run.rejectedByTeam) } : {}),
++      ...(run.excludedByBrain ? { excludedByBrain: run.excludedByBrain, excludedByBrainText: brainExcludedText(run.excludedByBrain) } : {}),
+       ...(persistedRows ? { persistence: { inserted: persistedRows.written, updated: persistedRows.updated, failed: persistedRows.failed, failures: persistedRows.rows.filter((x) => x.action === "failed") } } : {}),
+     },
+   };
+@@ -682,13 +694,15 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
+   }];
+   const team = await d.teamRejections?.(req.workspaceId) ?? null;
+   if (team && !team.readable) return REJECTIONS_UNREADABLE;
++  const brainRules = await d.companyExclusions?.(req.workspaceId) ?? null;
++  if (brainRules && !brainRules.readable) return EXCLUSIONS_UNREADABLE;
+   const run: StrategyRun | RunPending = await runDiscoveryStrategy({
+     workspaceId: req.workspaceId, walkId: req.walkId, spec, plan,
+     approval: { planHash: req.approval.planHash, leadoceanRecords: req.approval.leadoceanRecords, apifyUsd: req.approval.apifyUsd, approvedBy: d.userId, approvedAt: now().toISOString() },
+     // G3: a provider with no step in the APPROVED plan is never handed to the executor, so it
+     // cannot be called — zero calls, zero records, zero charges — whatever the executor does.
+     leadocean: key ? d.leadoceanFor(key).adapter : null, apify: apifyClients?.apify ?? null, connections,
+-    ledger: d.ledger, checkpoints: d.checkpoints, existing: new ExclusionIndex(await d.loadExisting(req.workspaceId), now, team), now,
++    ledger: d.ledger, checkpoints: d.checkpoints, existing: new ExclusionIndex(await d.loadExisting(req.workspaceId), now, team, brainRules), now,
+     evidenceCache: d.evidenceCache ?? null,
+     // CANCELLATION: re-read before the next purchase (a cancel during discovery stops the record buy).
+     cancelled: d.walks && walkSlice ? () => d.walks!.load(req.workspaceId, req.walkId).then((w) => !!w?.cancelled, () => false) : null,
+@@ -758,12 +772,13 @@ export async function handleStrategyRequest(req: StrategyRequest, d: StrategyDep
+       ...(walkSlice ? { walk: walkView(walkAfter ?? walk, walkSlice, walkPos), ...(walkSaved ? { walkWarning: walkSaved } : {}) } : {}),
+       ...(run.alreadyInWorkspace?.length ? { alreadyInWorkspace: run.alreadyInWorkspace } : {}),
+       ...(run.rejectedByTeam?.length ? { rejectedByTeam: run.rejectedByTeam, rejectedByTeamText: teamRejectedText(run.rejectedByTeam) } : {}),
++      ...(run.excludedByBrain?.length ? { excludedByBrain: run.excludedByBrain, excludedByBrainText: brainExcludedText(run.excludedByBrain) } : {}),
+       ...(run.alreadyRuledOut ? { alreadyRuledOut: run.alreadyRuledOut } : {}),
+       ...(run.cancelledAt ? { cancelledAt: run.cancelledAt } : {}),
+       // Where the saved leads appear: the Workbench Leads table for this plan (null = not linked).
+       workbench: runPlanId ? { planId: runPlanId } : null,
+       // What the REQUEST got (outcome.ts): only qualified companies count toward the number asked for.
+-      outcome: withTeamRejections(run.rejectedByTeam, flexibleOutcome(matches, spec.requestedCount, missionOutcome({
++      outcome: withLeftOut(run, flexibleOutcome(matches, spec.requestedCount, missionOutcome({
+         requested: spec.requestedCount, qualified: counted ?? run.queue.length,
+         // A likely match the user permitted counts (labelled); it is not also "pending".
+         pending: matches ? matches.length - counted! : run.review.filter((l) => l.statuses.qualification === "pending" && !l.acceptedAsLikely).length, rejected: run.excluded.length,
+diff --git a/supabase/functions/_shared/leadPipeline/verifyExisting.ts b/supabase/functions/_shared/leadPipeline/verifyExisting.ts
+index d5febc67..f9dac50c 100644
+--- a/supabase/functions/_shared/leadPipeline/verifyExisting.ts
++++ b/supabase/functions/_shared/leadPipeline/verifyExisting.ts
+@@ -28,6 +28,11 @@ import { evidenceIdentity, qualifyCompany, type SharedQualification } from "../d
+ import type { EvidenceItem } from "../candidateObservation.ts";
+ import { authorityForEvidence, authorityRecord, statusForAuthority } from "../evidenceAuthority.ts";
+ import type { MissionCriterion } from "../missionCriteria.ts";
++import type { CompanyExclusions } from "../companyExclusions.ts";
++import type { ExclusionHit } from "../companyBrainAgentViews.ts";
++import type { QualificationHold } from "../qualificationHold.ts";
++import { excludedPlaces } from "../candidateEligibility.ts";
++import { possibleExclusionHold } from "./pipeline.ts";
+ import { matchBusinessModel } from "../businessModelMatch.ts";
+ import { COMPANY_RECORD_ACTOR, readCompanyRecordsCached, type CanonicalFacts } from "./canonical.ts";
+ import { apifyPageFetcher, checkBusinessModels, type BusinessModelFinding, type BusinessModelStatus, type Grounder } from "./businessModelCheck.ts";
+@@ -127,7 +132,8 @@ export function criteriaNeeds(criteria: readonly MissionCriterion[]): { record:
+   const ages = hard.map((c) => RECORD_DIMS[c.dimension]).filter((x): x is number => typeof x === "number");
+   // Who a company sells to is the company's own words: an exclusion or a business-model rule
+   // needs the website (a sector label can never answer it — candidateEligibility).
+-  const website = hard.some((c) => c.dimension === "business_model" || c.dimension === "exclusion");
++  // An excluded place is read on the company record: no page answers it.
++  const website = hard.some((c) => c.dimension === "business_model" || (c.dimension === "exclusion" && !excludedPlaces(c)));
+   return { record: ages.length > 0 || website, recordMaxAgeDays: ages.length ? Math.min(...ages) : VERIFY_FRESHNESS_DAYS.identity, website };
+ }
+ 
+@@ -300,7 +306,7 @@ export function verifyRecordEvidence(record: StoredRecord | null, now?: Date): E
+ }
+ 
+ export function qualifyWith(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now: Date,
+-  lisa: readonly EvidenceItem[] = []): SharedQualification {
++  lisa: readonly EvidenceItem[] = [], holds: readonly QualificationHold[] = []): SharedQualification {
+   // The website reading rides on the record's PROVEN identity: never admitted otherwise.
+   const site = record?.identity === "match" && website?.item ? [website.item] : [];
+   // LISA V2.2: grounded company facts (identity = the source states this lead's domain; lisaHeldEvidence).
+@@ -308,7 +314,17 @@ export function qualifyWith(l: VerifyLead, criteria: readonly MissionCriterion[]
+   // lend that record's facts an identity it does not have.
+   const lisaOk = !record || record.identity === "match";
+   const evidence = [...verifyRecordEvidence(record, now), ...site, ...(lisaOk ? lisa : [])];
+-  return qualifyCompany(canonicalFromLead(l), [], { criteria: [...criteria], missionId: null, now, canonicalEvidence: () => evidence });
++  return qualifyCompany(canonicalFromLead(l), [], { criteria: [...criteria], missionId: null, now, canonicalEvidence: () => evidence, holds: () => holds });
++}
++
++/**
++ * The Company Brain exclusion this saved company matches (companyExclusions.ts), on its name, its website and
++ * its place: the headquarters its own record proves, else the provider's.
++ */
++export function brainHit(l: VerifyLead, record: StoredRecord | null, rules: CompanyExclusions | null | undefined): ExclusionHit | null {
++  if (!rules) return null;
++  const hq = record?.identity === "match" ? record.facts?.hq?.text ?? null : null;
++  return rules.of({ name: l.name, domain: domainOf(l), location: hq ?? l.providerLocation, location_verified: !!hq });
+ }
+ 
+ const openGaps = (q: SharedQualification) => q.checks.filter((c) => c.result === "unknown").map((c) => ({ criterion_id: c.criterion_id, dimension: c.dimension, reason: c.reason }));
+@@ -383,6 +399,8 @@ export interface VerifyRunInput {
+   leads: readonly VerifyLead[];
+   /** Approved, but rejected by the team since: nothing is bought, read by the model or written for them. */
+   leaveOut?: ReadonlySet<string>;
++  /** The Company Brain's mandatory exclusions, asked again once a record proves the headquarters. */
++  exclusions?: CompanyExclusions | null;
+   /** The APPROVED per-lead steps (from the signed token). A step not approved never runs. */
+   approvedSteps: readonly { leadId: string; record: LeadPlan["record"]; website: LeadPlan["website"] }[];
+   caps: { apifyUsd: number; modelUsd: number };
+@@ -457,7 +475,9 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
+     return (s === "buy" || s === "if_identity_matches") && !avail.get(l.leadId)!.website && recordOf(l)?.identity === "match" && !!domainOf(l);
+   });
+   const siteTargets = wantSite.slice(0, maxModelCalls);
+-  const readSites = siteTargets.some((l) => !out.has(l.leadId));
++  // A company its own record now proves excluded gets no website or model reading.
++  const noSite = new Set([...out, ...input.leads.filter((l) => brainHit(l, recordOf(l), input.exclusions)?.basis === "stated").map((l) => l.leadId)]);
++  const readSites = siteTargets.some((l) => !noSite.has(l.leadId));
+   const overCap = wantSite.slice(maxModelCalls).filter((l) => !out.has(l.leadId));
+   if (overCap.length) stopped.push(`model cap: ${overCap.length} website reading(s) not run (cap $${input.caps.modelUsd})`);
+   const freshSite = new Map<string, StoredWebsite>();
+@@ -474,7 +494,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
+     const r = await checkBusinessModels(
+       siteTargets.map((l) => ({ companyKey: l.leadId, name: l.name, domain: domainOf(l)!, linkedinUrl: l.linkedinUrl, description: recordOf(l)?.facts?.description ?? null })),
+       "B2B", { fetchPages: apifyPageFetcher(input.apify, now), ground },
+-      { maxUsd: Math.max(0, input.caps.apifyUsd - apifySpent), idempotencyKey: `verify:${hash24}:website:${siteTargets.map((l) => l.leadId).sort().join(",")}`, missionId: null, now, leaveOut: out },
++      { maxUsd: Math.max(0, input.caps.apifyUsd - apifySpent), idempotencyKey: `verify:${hash24}:website:${siteTargets.map((l) => l.leadId).sort().join(",")}`, missionId: null, now, leaveOut: noSite },
+     );
+     apifySpent += r.spentUsd;
+     if (r.stopped) { stopped.push(`websites: ${r.stopped}`); problems.push(providerProblem({ step: "company websites", stopped: r.stopped })); siteFailure = r.stopped; }
+@@ -502,7 +522,8 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
+     const record = recordOf(l);
+     const website = websiteOf(l);
+     const a = avail.get(l.leadId)!;
+-    const q = qualifyWith(l, input.criteria, record, website, now(), a.lisa?.items ?? []);
++    const hit = brainHit(l, record, input.exclusions);
++    const q = qualifyWith(l, input.criteria, record, website, now(), a.lisa?.items ?? [], hit?.basis === "reported" ? [possibleExclusionHold(hit.label)] : []);
+     const s = step.get(l.leadId);
+     const rs = recordStatus.get(l.leadId);
+     const steps: CompanyVerification["steps"] = [
+@@ -514,6 +535,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
+         : { outcome: "not_needed" as const, reason: null }) },
+       { step: "website", ...(freshSite.get(l.leadId)?.item ? { outcome: "bought" as const, reason: null }
+         : a.website ? { outcome: "reused" as const, reason: `${a.website.source} reading observed ${a.website.value.observed_at.slice(0, 10)}` }
++        : noSite.has(l.leadId) ? { outcome: "not_needed" as const, reason: "your Company Brain excludes this company" }
+         : overCap.includes(l) ? { outcome: "skipped" as const, reason: "model cap reached" }
+         : siteTargets.includes(l) ? { outcome: "failed" as const, reason: freshSite.get(l.leadId)?.reason ?? siteFailure ?? "not read" }
+         : (s?.website === "buy" || s?.website === "if_identity_matches") ? { outcome: "skipped" as const, reason: record?.identity === "conflict" ? "identity conflict: website not read" : "identity not proven: website not read" }
+@@ -525,6 +547,14 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
+       record, website, facts: factsView(l, input.criteria, record, website, now(), a.lisa?.items ?? []),
+       eligibility: q.eligibility, verdict: verdictOf(q.eligibility), checks: q.checks, remaining_gaps: openGaps(q), steps,
+     };
++    // A MANDATORY EXCLUSION, established: rejected whatever else is proven.
++    if (hit?.basis === "stated") {
++      verification.verdict = "rejected";
++      verification.eligibility = "ineligible";
++      if (!verification.checks.some((c) => c.dimension === "exclusion" && c.result === "fail")) {
++        verification.checks = [...verification.checks, { criterion_id: "brain:exclusion:company", dimension: "exclusion", result: "fail", reason: `your Company Brain excludes it (${hit.label})`, actor: null, evidence: [] }];
++      }
++    }
+     // CONTESTED EVIDENCE IS A REVIEW, whatever the engine concluded from the parts.
+     if (verification.facts.industry.status === "contested" && verification.verdict === "qualified") {
+       verification.verdict = "pending";
+diff --git a/supabase/functions/_shared/leadPipeline/verifyService.ts b/supabase/functions/_shared/leadPipeline/verifyService.ts
+index 17eae2db..a64d6d8c 100644
+--- a/supabase/functions/_shared/leadPipeline/verifyService.ts
++++ b/supabase/functions/_shared/leadPipeline/verifyService.ts
+@@ -19,6 +19,7 @@
+ // Off (404) unless LEAD_PIPELINE_ENABLED, the workspace allowlist and LEAD_PIPELINE_VERIFY_ENABLED.
+ 
+ import type { TeamRejections } from "../teamRejections.ts";
++import type { CompanyExclusions } from "../companyExclusions.ts";
+ import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
+ import type { ConnectionStore } from "../discoveryProviders/connections.ts";
+ import type { MissionCriterion } from "../missionCriteria.ts";
+@@ -35,7 +36,7 @@ import { specFromMission } from "./strategy.ts";
+ import type { InterpretFailure, Interpreted, PipelineFlags } from "./service.ts";
+ import type { PlanReplay } from "./planToken.ts";
+ import {
+-  availableEvidence, criteriaHash, criteriaNeeds, estimate, planLead, runVerification, storedVerification, verifyPlanHash,
++  availableEvidence, brainHit, criteriaHash, criteriaNeeds, estimate, planLead, runVerification, storedVerification, verifyPlanHash,
+   VERIFY_HARD_CEILINGS, VERIFY_MAX_LEADS, proposedCaps, VERIFY_VERSION,
+   type LeadOutcome, type LeadPlan, type VerifyLead, type VerifySelection,
+ } from "./verifyExisting.ts";
+@@ -102,6 +103,8 @@ export interface VerifyDeps {
+   loadLeads(workspaceId: string, selection: VerifySelection): Promise<VerifyLead[]>;
+   /** The companies this workspace's team rejected (history.ts). Asked only when Agentory picks the companies. */
+   teamRejections?(workspaceId: string): Promise<TeamRejections>;
++  /** The Company Brain's mandatory exclusions (companyExclusions.ts). Asked however the companies were chosen. */
++  companyExclusions?(workspaceId: string): Promise<CompanyExclusions>;
+   /** The original discovery request of one of THIS workspace's task_plans rows. */
+   loadDiscovery(workspaceId: string, planId: string): Promise<{ instruction: string; createdAt: string | null } | null>;
+   interpret(query: string, workspaceId: string, requestedCount: number | null): Promise<Interpreted | InterpretFailure>;
+@@ -177,7 +180,15 @@ const rejectedAmong = (leads: readonly VerifyLead[], team: TeamRejections): Left
+   const no = team.of({ lead_ids: [l.leadId], account_ids: [l.accountId], domain: l.domain });
+   return no ? [{ lead_id: l.leadId, name: l.name, domain: l.domain, rejected_at: no.at }] : [];
+ });
+-const without = (leads: readonly VerifyLead[], out: readonly LeftOut[]) => leads.filter((l) => !out.some((o) => o.lead_id === l.leadId));
++/** Companies left out because a mandatory Company Brain exclusion names them. Selecting one does not lift it. */
++export interface BrainExcluded { lead_id: string; name: string | null; domain: string | null; rule: string }
++const excludedAmong = (leads: readonly VerifyLead[], rules: CompanyExclusions, now: Date): BrainExcluded[] => leads.flatMap((l) => {
++  const v = storedVerification(l);
++  const hit = brainHit(l, verificationIsFresh(v, now) ? v?.record ?? null : null, rules);
++  return hit?.basis === "stated" ? [{ lead_id: l.leadId, name: l.name, domain: l.domain, rule: hit.label }] : [];
++});
++const ALL_EXCLUDED = "your Company Brain excludes every one of these companies that is left to check, so nothing was bought; change the exclusion there to check one";
++const without = (leads: readonly VerifyLead[], out: readonly { lead_id: string }[]) => leads.filter((l) => !out.some((o) => o.lead_id === l.leadId));
+ 
+ const planIdOf = (l: VerifyLead) => l.planId ?? ((l.leadRaw?.agentory_pipeline as { plan_id?: unknown } | undefined)?.plan_id as string | undefined) ?? null;
+ const storedCriterionIds = (leads: readonly VerifyLead[]) => [...new Set(leads.flatMap((l) =>
+@@ -195,7 +206,7 @@ async function gate(req: VerifyRequest, d: VerifyDeps): Promise<Res | null> {
+ }
+ 
+ /** The leads and their ONE discovery. Missing ids are refused without saying whose they are. */
+-async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps, now: Date = new Date()): Promise<{ ok: true; leads: VerifyLead[]; planId: string; batch: { size: number; remaining: number } | null; leftOut: LeftOut[] } | { ok: false; res: Res }> {
++async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps, now: Date = new Date(), approved = false): Promise<{ ok: true; excluded: BrainExcluded[]; leads: VerifyLead[]; planId: string; batch: { size: number; remaining: number } | null; leftOut: LeftOut[] } | { ok: false; res: Res }> {
+   let leads = (await d.loadLeads(req.workspaceId, selection)).filter((l) => l.leadType === "lead_pipeline");
+   let batch: { size: number; remaining: number } | null = null;
+   // WHO PICKED? A company a person selected is checked, whatever was decided before. When Agentory
+@@ -212,18 +223,30 @@ async function loadSelected(req: { workspaceId: string }, selection: VerifySelec
+       return { ok: false, res: { status: 409, body: { error: 'your team marked every one of these companies "Not a fit", so there is nothing to check; to check one anyway, select it yourself', code: "all_rejected_by_team", rejected_by_team: leftOut } } };
+     }
+   }
++  // A MANDATORY EXCLUSION holds for a selected company too. An approved run keeps its exact list here and leaves them out itself.
++  const excluded: BrainExcluded[] = [];
++  if (!approved && readAll && leads.length && d.companyExclusions) {
++    const rules = await d.companyExclusions(req.workspaceId);
++    if (!rules.readable) return { ok: false, res: { status: 503, body: { error: "your Company Brain exclusions could not be read just now, so nothing was planned and nothing was charged; try again", code: "exclusions_unavailable" } } };
++    excluded.push(...excludedAmong(leads, rules, now));
++  }
++  const missing = selection.kind === "lead_ids" ? selection.ids.filter((id) => !leads.some((l) => l.leadId === id)) : [];
++  if (excluded.length) {
++    leads = without(leads, excluded);
++    if (!leads.length && !missing.length && !(selection.kind === "plan" && selection.batch)) {
++      return { ok: false, res: { status: 409, body: { error: ALL_EXCLUDED, code: "all_excluded_by_brain", excluded_by_brain: excluded, ...(leftOut.length ? { rejected_by_team: leftOut } : {}) } } };
++    }
++  }
+   if (selection.kind === "pending_batch") leads = pickPendingBatch(leads, selection.limit);
+   if (selection.kind === "plan" && selection.batch) {
+     const p = pickVerificationBatch(leads.filter((l) => planIdOf(l) === selection.planId), selection.batch, now);
+     if (!p.picked.length) return { ok: false, res: { status: 200, body: { status: "complete", code: "nothing_left", error: null,
+-      verification: { discovery: { plan_id: selection.planId }, batch: { size: 0, remaining: 0 }, ...(leftOut.length ? { rejected_by_team: leftOut } : {}) },
++      verification: { discovery: { plan_id: selection.planId }, batch: { size: 0, remaining: 0 }, ...(leftOut.length ? { rejected_by_team: leftOut } : {}), ...(excluded.length ? { excluded_by_brain: excluded } : {}) },
+       message: "every company of this discovery already has a verdict or a current verification; nothing to plan" } } };
+     leads = p.picked;
+     batch = { size: p.picked.length, remaining: p.remaining };
+   }
+   if (selection.kind === "lead_ids") {
+-    const found = new Set(leads.map((l) => l.leadId));
+-    const missing = selection.ids.filter((id) => !found.has(id));
+     if (missing.length) return { ok: false, res: { status: 404, body: { error: `${missing.length} of the selected leads are not ATLAS discovery leads in this workspace; nothing was planned`, code: "leads_not_found" } } };
+   }
+   if (!leads.length) return { ok: false, res: { status: 404, body: { error: "no ATLAS discovery leads match this selection in this workspace", code: "leads_not_found" } } };
+@@ -234,7 +257,7 @@ async function loadSelected(req: { workspaceId: string }, selection: VerifySelec
+       ? `the selected companies come from ${plans.length} different discoveries, each with its own criteria; verify one discovery at a time`
+       : "the selected companies have no recorded discovery request to verify against", code: "mixed_discoveries" } } };
+   }
+-  return { ok: true, leads, planId: plans[0], batch, leftOut };
++  return { ok: true, leads, planId: plans[0], batch, leftOut, excluded };
+ }
+ 
+ export async function handleVerifyRequest(req: VerifyRequest, d: VerifyDeps): Promise<Res> {
+@@ -294,6 +317,7 @@ async function verifyPlan(req: VerifyRequest, d: VerifyDeps, now: () => Date): P
+         // After this batch runs, plan again with the same selection for the next one.
+         ...(sel.batch ? { batch: { ...sel.batch, after_this: sel.batch.remaining - sel.batch.size } } : {}),
+         ...(sel.leftOut.length ? { rejected_by_team: sel.leftOut } : {}),
++        ...(sel.excluded.length ? { excluded_by_brain: sel.excluded } : {}),
+         companies: plans.map((p) => ({ lead_id: p.leadId, account_id: p.accountId, name: p.name, domain: p.domain, record: p.record, website: p.website, reused: p.reused, blockers: p.blockers, gaps: p.gaps })),
+         gap_summary: { geography: gapCount("geography"), company_size: gapCount("company_size"), industry: gapCount("industry"), exclusion: gapCount("exclusion"), business_model: gapCount("business_model") },
+         criteria: criteria.filter((c) => c.kind === "hard").map((c) => ({ id: c.id, dimension: c.dimension, label: c.label, source: c.source })),
+@@ -335,7 +359,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
+   const crit = criteriaFromInterpretation(await d.recompile(t.query, t.requestedCount, t.replay), req.workspaceId, now());
+   if (!crit.ok) return crit.res;
+   if (await criteriaHash(crit.criteria) !== b.criteriaHash) return { status: 409, body: { error: "the criteria changed since this verification was approved; nothing ran — plan again", stage: "approval", code: "criteria_changed" } };
+-  const sel = await loadSelected(req, { kind: "lead_ids", ids: b.leadIds }, d, now());
++  const sel = await loadSelected(req, { kind: "lead_ids", ids: b.leadIds }, d, now(), true);
+   if (!sel.ok) return sel.res;
+   if (b.discoveryPlanId && sel.planId !== b.discoveryPlanId) return { status: 409, body: { error: "the selected leads no longer belong to the approved discovery; plan again", stage: "approval", code: "approval_rejected" } };
+   const buys = b.steps.some((s) => s.record === "buy" || s.website === "buy" || s.website === "if_identity_matches");
+@@ -351,13 +375,19 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
+     leftOut.push(...rejectedAmong(sel.leads, team));
+     if (leftOut.length === sel.leads.length) return { status: 409, body: { error: 'your team marked every one of these companies "Not a fit" after this check was planned, so it did not run; to check one anyway, select it yourself', stage: "execution", code: "all_rejected_by_team", rejected_by_team: leftOut } };
+   }
++  // EXCLUDED SINCE THE PLAN: a company or place the plan's own rules did not carry. However they were chosen.
++  const rules = await d.companyExclusions?.(req.workspaceId) ?? null;
++  if (rules && !rules.readable) return { status: 503, body: { error: "your Company Brain exclusions could not be read just now, so this check did not run; try again with the same approval", stage: "execution", code: "exclusions_unavailable" } };
++  const excluded = rules ? excludedAmong(without(sel.leads, leftOut), rules, now()) : [];
++  const skip = [...leftOut, ...excluded];
++  if (skip.length === sel.leads.length) return { status: 409, body: { error: ALL_EXCLUDED, stage: "execution", code: "all_excluded_by_brain", excluded_by_brain: excluded, ...(leftOut.length ? { rejected_by_team: leftOut } : {}) } };
+   const hash24 = req.approval.planHash.slice(0, 24);
+   const apify = key ? d.apifyFor(key, { workspaceId: req.workspaceId, missionId: `verify:${hash24}`, maxUsd: b.caps.apifyUsd }) : null;
+   let run: Awaited<ReturnType<typeof runVerification>>;
+   try {
+     run = await runVerification({
+       workspaceId: req.workspaceId, planHash: req.approval.planHash, criteriaHash: b.criteriaHash, criteria: crit.criteria, leads: sel.leads,
+-      leaveOut: new Set(leftOut.map((l) => l.lead_id)),
++      leaveOut: new Set(skip.map((l) => l.lead_id)), exclusions: rules,
+       approvedSteps: b.steps as never, caps: b.caps, apify, cache: d.evidenceCache, ground: d.groundFor(t.query), now,
+     });
+   } catch (e) {
+@@ -368,7 +398,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
+     }
+     throw e;
+   }
+-  const write = await d.writeVerification(req.workspaceId, without(sel.leads, leftOut), run.outcomes);
++  const write = await d.writeVerification(req.workspaceId, without(sel.leads, skip), run.outcomes);
+   const charges = apify?.charges ?? [];
+   const reservedUsd = charges.reduce((n, c) => n + (c.reservedUsd ?? 0), 0);
+   const reported = charges.filter((c) => c.state === "provider_reported" || c.state === "settled");
+@@ -385,6 +415,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
+       counts: { qualified: qualified.length, pending: pending.length, rejected: rejected.length },
+       results: { qualified, pending, rejected },
+       ...(leftOut.length ? { rejected_by_team: leftOut } : {}),
++      ...(excluded.length ? { excluded_by_brain: excluded } : {}),
+       spend: {
+         approved_caps: b.caps,
+         // ESTIMATED: the run's worst case by step; RESERVED: what the ledger held for Apify runs;
+diff --git a/supabase/functions/_shared/leadPipeline/workspaceExclusions.ts b/supabase/functions/_shared/leadPipeline/workspaceExclusions.ts
+index 8ae4e6ca..c28cb675 100644
+--- a/supabase/functions/_shared/leadPipeline/workspaceExclusions.ts
++++ b/supabase/functions/_shared/leadPipeline/workspaceExclusions.ts
+@@ -25,12 +25,14 @@ export function legacyWorkspaceExclusions(
+     if (v?.field !== "excluded_company_types" && v?.field !== "excluded_industries") return [];
+     return (Array.isArray(v.value) ? v.value : [v.value]).filter((x): x is string => typeof x === "string");
+   });
+-  const resolution = resolveWorkspaceExclusions({ asked, requestExcludes, brain, ...o });
++  const askedPlaces = criteria.filter((c) => c.dimension === "geography" && fromUser(c.source))
++    .flatMap((c) => (Array.isArray(c.value) ? c.value : [c.value]).filter((x): x is string => typeof x === "string"));
++  const resolution = resolveWorkspaceExclusions({ asked, askedPlaces, requestExcludes, brain, ...o });
+   const have = new Set(criteria.map((c) => String(c.id)));
+   const extra = resolution.apply.filter((a) => !have.has(a.id)).map((a) => ({
+     id: a.id, kind: "hard", dimension: "exclusion", label: a.label, rationale: a.rationale,
+     source: "company_brain_policy", user_phrase: "", status: "ok",
+-    value: { field: "excluded_company_types", value: [a.value] },
++    value: { field: a.field, value: [a.value] },
+     ...(a.memoryIds.length ? { memory_ids: a.memoryIds } : {}),
+   }));
+   if (!extra.length) return { mission, resolution, added: [] };
+diff --git a/supabase/functions/_shared/missionContract/brain.ts b/supabase/functions/_shared/missionContract/brain.ts
+index 9b4a67ab..c457b2ce 100644
+--- a/supabase/functions/_shared/missionContract/brain.ts
++++ b/supabase/functions/_shared/missionContract/brain.ts
+@@ -27,6 +27,7 @@
+ 
+ import type { BrainMergeInput } from "../leadMission.ts";
+ import { namesSameCategory } from "../industryPrecedence.ts";
++import { geographyVerdict } from "../geographyResolver.ts";
+ import { mergeExclusions, normalizePhrase, phrasesOverlap, type ExclusionSource } from "../exclusionPhrase.ts";
+ 
+ /**
+@@ -53,6 +54,8 @@ export type ContractBrainInput = BrainMergeInput & {
+    * approved, active, unexpired and for this workspace are applied (`servableMemoryExclusions`).
+    */
+   excluded_industries_memory?: MemoryIndustryExclusion[];
++  /** Places the team excluded through approved memory: same entries, same servable rule, matched against the verified headquarters. */
++  excluded_places_memory?: MemoryIndustryExclusion[];
+ };
+ 
+ /** One approved memory's industry exclusion, as the Company Brain loader serves it. */
+@@ -208,14 +211,16 @@ export function applyCompanyBrain(contract: MissionContract, brain: ContractBrai
+     r.dimension === "industry" && r.polarity === "include" && fromUser(r)).map((r) => r.value);
+   const requestExcludes = contract.requirements.filter((r) => r.dimension === "exclusion" && fromUser(r)
+     && (r as { field?: string }).field === "excluded_company_types").flatMap((r) => (r as { values?: string[] }).values ?? []);
+-  const ex = resolveWorkspaceExclusions({ asked, requestExcludes, brain, ...o });
++  const askedPlaces = contract.requirements.filter((r): r is Extract<Requirement, { dimension: "geography" }> =>
++    r.dimension === "geography" && r.polarity === "include" && fromUser(r)).map((r) => r.place);
++  const ex = resolveWorkspaceExclusions({ asked, askedPlaces, requestExcludes, brain, ...o });
+   const conflicts: MissionContract["ambiguities"] = ex.conflicts.map((c) => ({ span: c.span, question: c.question }));
+   report.notApplied.push(...ex.notApplied);
+   if (ex.merged.length) report.merged = ex.merged;
+   if (ex.refusedMemory.length) report.refusedMemory = ex.refusedMemory;
+   for (const a of ex.apply) {
+     const r = { ...base(a.id, "required", "company_brain_policy", a.policy, a.label, a.rationale),
+-      dimension: "exclusion", field: "excluded_company_types", values: [a.value] } as Requirement;
++      dimension: "exclusion", field: a.field, values: [a.value] } as Requirement;
+     if (a.memoryIds.length) r.origin = { ...r.origin, memoryIds: a.memoryIds };
+     add(r, "policy");
+   }
+@@ -230,6 +235,7 @@ export interface WorkspaceExclusion {
+   /** brain:exclusion:industry:<slug> (the profile's rule, alone or with memory) or memory:exclusion:industry:<slug>. */
+   id: string;
+   value: string;
++  field: "excluded_company_types" | "excluded_geographies";
+   policy: "company_brain_excluded_industry" | "company_brain_memory_exclusion" | "company_brain_generic_exclusion";
+   label: string;
+   rationale: string;
+@@ -260,7 +266,7 @@ export interface WorkspaceExclusionResolution {
+  *   * matching is whole-word (exclusionPhrase.ts), never substring.
+  */
+ export function resolveWorkspaceExclusions(i: {
+-  asked: readonly string[]; requestExcludes: readonly string[]; brain: ContractBrainInput | null;
++  asked: readonly string[]; askedPlaces?: readonly string[]; requestExcludes: readonly string[]; brain: ContractBrainInput | null;
+   workspaceId?: string | null; now?: Date;
+ }): WorkspaceExclusionResolution {
+   const out: WorkspaceExclusionResolution = { apply: [], conflicts: [], notApplied: [], merged: [], refusedMemory: [] };
+@@ -288,7 +294,7 @@ export function resolveWorkspaceExclusions(i: {
+       out.notApplied.push({ dimension: "exclusion", values: [x.value], authority: "policy", reason: `conflicts with the request ("${claimed}"); approval needs your decision` });
+       continue;
+     }
+-    out.apply.push({ id, value: x.value, policy: memoryOnly ? "company_brain_memory_exclusion" : "company_brain_excluded_industry",
++    out.apply.push({ id, value: x.value, field: "excluded_company_types", policy: memoryOnly ? "company_brain_memory_exclusion" : "company_brain_excluded_industry",
+       label: `Excluding: ${x.value} (${who})`, rationale: memoryOnly ? "an approved Company Brain memory excludes this industry" : "your Company Brain excludes this industry",
+       sources: x.sources, memoryIds: x.memoryIds });
+   }
+@@ -299,9 +305,22 @@ export function resolveWorkspaceExclusions(i: {
+       out.notApplied.push({ dimension: "exclusion", values: [v], authority: "policy", reason: `the request asks for "${claimed}", which outranks the Company Brain's generic exclusion` });
+       continue;
+     }
+-    out.apply.push({ id: `brain:exclusion:industry:${slug(v)}`, value: v, policy: "company_brain_generic_exclusion", label: `Excluding: ${v} (workspace rule)`,
++    out.apply.push({ id: `brain:exclusion:industry:${slug(v)}`, value: v, field: "excluded_company_types", policy: "company_brain_generic_exclusion", label: `Excluding: ${v} (workspace rule)`,
+       rationale: "your Company Brain excludes this industry", sources: ["brain_profile_generic"], memoryIds: [] });
+   }
++  // PLACES. The same authority and the same question when the request asks for one.
++  const places = servableMemoryExclusions(i.brain.excluded_places_memory, { workspaceId: i.workspaceId, now: i.now });
++  out.refusedMemory = [...out.refusedMemory, ...places.refused];
++  for (const x of mergeExclusions(places.accepted.map((m) => ({ value: m.value, source: "brain_memory" as const, memoryId: m.memory_id })))) {
++    const claimed = (i.askedPlaces ?? []).find((a) => geographyVerdict(a, [x.value]) === "match");
++    if (claimed) {
++      out.conflicts.push({ span: claimed, value: x.value, question: `Your Company Brain (approved memory) excludes companies in "${x.value}", but this request asks for "${claimed}". Should this search include them anyway?` });
++      out.notApplied.push({ dimension: "exclusion", values: [x.value], authority: "policy", reason: `conflicts with the request ("${claimed}"); approval needs your decision` });
++      continue;
++    }
++    out.apply.push({ id: `memory:exclusion:geography:${slug(x.value)}`, value: x.value, field: "excluded_geographies", policy: "company_brain_memory_exclusion",
++      label: `Excluding companies in: ${x.value} (approved memory)`, rationale: "an approved Company Brain memory excludes this place", sources: x.sources, memoryIds: x.memoryIds });
++  }
+   return out;
+ }
+ 
+@@ -311,11 +330,13 @@ export function workspaceExclusionsOf(b: ContractBrainInput | null | undefined):
+   const pick = (xs: unknown) => (Array.isArray(xs) ? xs.filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
+   const explicit = pick(b.excluded_industries_explicit), generic = pick(b.excluded_industries_generic);
+   const memory = Array.isArray(b.excluded_industries_memory) ? b.excluded_industries_memory.filter((m) => m && typeof m === "object") : [];
+-  if (!explicit.length && !generic.length && !memory.length) return null;
++  const places = Array.isArray(b.excluded_places_memory) ? b.excluded_places_memory.filter((m) => m && typeof m === "object") : [];
++  if (!explicit.length && !generic.length && !memory.length && !places.length) return null;
+   return {
+     ...(explicit.length ? { excluded_industries_explicit: explicit } : {}),
+     ...(generic.length ? { excluded_industries_generic: generic } : {}),
+     ...(memory.length ? { excluded_industries_memory: memory } : {}),
++    ...(places.length ? { excluded_places_memory: places } : {}),
+   };
+ }
+ 
+@@ -330,11 +351,14 @@ export async function workspaceRulesFingerprint(b: ContractBrainInput | null | u
+   const list = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((x) => normalizePhrase(x)).filter(Boolean))].sort();
+   // EFFECTIVE rules only: no Brain and a Brain whose only change is a pending memory fingerprint alike.
+   const x = b ?? {};
++  const places = servableMemoryExclusions(x.excluded_places_memory, o).accepted.map((m) => `${normalizePhrase(m.value)}#${m.memory_id}`).sort();
+   const view = {
+     industries: list(x.industries), business_models: list(x.business_models), stages: list(x.stages), locations: list(x.locations),
+     employee: x.employee_policy ? [x.employee_min ?? null, x.employee_max ?? null] : null,
+     excluded_explicit: list(x.excluded_industries_explicit), excluded_generic: list(x.excluded_industries_generic),
+     excluded_memory: servableMemoryExclusions(x.excluded_industries_memory, o).accepted.map((m) => `${normalizePhrase(m.value)}#${m.memory_id}`).sort(),
++    // Only when there are any: an approval signed before places were read stays valid.
++    ...(places.length ? { excluded_places: places } : {}),
+   };
+   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(view)));
+   return `wr1:${[...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 32)}`;
+diff --git a/supabase/functions/_shared/qualificationHold.ts b/supabase/functions/_shared/qualificationHold.ts
+index e856fe0b..5c3048d7 100644
+--- a/supabase/functions/_shared/qualificationHold.ts
++++ b/supabase/functions/_shared/qualificationHold.ts
+@@ -33,7 +33,9 @@ import { enrichmentIsEvidence, type EnrichmentOutcome } from "./leadEnrichmentSt
+ export const QUALIFICATION_HOLD_VERSION = "qualification-hold-v1" as const;
+ 
+ export type QualificationHoldCode =
+-  | "evaluator_rejected" | "evaluator_review" | "verified_fact_rejected" | "enrichment_evidence_missing";
++  | "evaluator_rejected" | "evaluator_review" | "verified_fact_rejected" | "enrichment_evidence_missing"
++  /** It may be a company, or in a place, the Company Brain excludes (companyExclusions.ts): a person or a verified headquarters decides. */
++  | "possible_workspace_exclusion";
+ 
+ export interface QualificationHold {
+   code: QualificationHoldCode;
+diff --git a/supabase/functions/lead-pipeline/index.ts b/supabase/functions/lead-pipeline/index.ts
+index 59c23b2f..d01a03eb 100644
+--- a/supabase/functions/lead-pipeline/index.ts
++++ b/supabase/functions/lead-pipeline/index.ts
+@@ -36,6 +36,7 @@ import { supabaseEvidenceCache } from "../_shared/leadPipeline/evidenceCache.ts"
+ import { discoveryWalksEnabled, supabaseWalkStore } from "../_shared/leadPipeline/discoveryWalk.ts";
+ import { supabaseCheckpointStore } from "../_shared/leadPipeline/checkpoint.ts";
+ import { loadExistingRecords, loadRejectedCompanies } from "../_shared/leadPipeline/history.ts";
++import { loadCompanyExclusions } from "../_shared/companyExclusions.ts";
+ import { pipelineApifyInvoker } from "../_shared/leadPipeline/apifyInvoker.ts";
+ import { leadSourceSignalId } from "../_shared/leadPipeline/leadSignal.ts";
+ import { apifyHttpTransport, asyncLedgeredInvoker, supabaseRunLedger } from "../_shared/leadPipeline/apifyRuns.ts";
+@@ -168,6 +169,8 @@ Deno.serve(withBuildStamp(async (req) => {
+     loadExisting: (ws: string) => loadExistingRecords(admin, ws, new Date()),
+     // A company a person marked "Not a fit" is never bought or offered again until someone says "Good fit".
+     teamRejections: (ws: string) => loadRejectedCompanies(admin, ws, new Date()),
++    // The Company Brain's mandatory exclusions, by the same rule ORION and outreach use.
++    companyExclusions: (ws: string) => loadCompanyExclusions(admin as never, ws, new Date()),
+     leadoceanFor: (apiKey: string) => { const d = { apiKey, fetch: f }; return { adapter: leadOceanAdapter(d), deps: d }; },
+     // The key and the ledger are bound to the SAME workspace the service authorised.
+     // V5 PHASE C: asynchronous runs — start, record the run id on its reservation, poll, read
+@@ -231,6 +234,7 @@ Deno.serve(withBuildStamp(async (req) => {
+         store: deps.store,
+         loadLeads: (ws, sel) => loadVerifyLeads(admin, ws, sel),
+         teamRejections: deps.teamRejections,
++        companyExclusions: deps.companyExclusions,
+         loadDiscovery: async (ws, planId) => {
+           const { data, error } = await admin.from("task_plans").select("user_instruction, created_at").eq("workspace_id", ws).eq("id", planId).maybeSingle();
+           if (error || !data) return null;
+diff --git a/tests/edge-functions/_shared/leadPipeline/multiProvider.test.ts b/tests/edge-functions/_shared/leadPipeline/multiProvider.test.ts
+index f9335391..ffca45e9 100644
+--- a/tests/edge-functions/_shared/leadPipeline/multiProvider.test.ts
++++ b/tests/edge-functions/_shared/leadPipeline/multiProvider.test.ts
+@@ -50,6 +50,8 @@ import { chainFor, discoveryJobTitles, hiringTitles, sizePreferenceDistance } fr
+ import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
+ import { handleStrategyRequest, parseStrategyRequest, readPipelineFlags, type StrategyDeps } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
+ import type { PipelineRow } from "../../../../supabase/functions/_shared/leadPipeline/projection.ts";
++import { loadCompanyExclusions } from "../../../../supabase/functions/_shared/companyExclusions.ts";
++import { brainDb, WS as BRAIN_WS } from "../../../fixtures/exclusionCases.ts";
+ 
+ // ── Interpreted requests (recorded model proposals → the real compiler) ─────
+ 
+@@ -1637,3 +1639,56 @@ Deno.test("team rejection: a company named by its LinkedIn page is skipped befor
+   const { r, ap } = await execute(spec, plan, { existing: new ExclusionIndex([], NOW, rejectedTeam(["northwind.example"])) });
+   assertEquals([ap.calls.length, r.spend.apifyUsd, r.steps[0].status, r.rejectedByTeam!.length], [0, 0, "skipped", 1]);
+ });
++
++// ── Mandatory Company Brain exclusions (companyExclusions.ts, ORION's own rule) ──
++const brainRules = async (rules: [string, string][], failing: string[] = []) => await loadCompanyExclusions(brainDb(rules, { failing }), BRAIN_WS, NOW());
++const underRules = async (rules: [string, string][]) => ({ existing: new ExclusionIndex([], NOW, null, await brainRules(rules)) });
++
++Deno.test("Company Brain exclusion: a company named by the rules is dropped before its record or people are bought, in every lane", async () => {
++  const spec = Q.foundersAtHiring(), plan = planStrategy(spec, CTX);
++  for (const rule of ["northwind.example", "Northwind Ledger"]) {
++    const { r, lo, ap } = await execute(spec, plan, await underRules([["company", rule]]));
++    assertFalse(JSON.stringify(ap.calls[1].input).includes("northwind"), "no company record bought");
++    assertEquals(lo.calls.length, 0, "no people bought");
++    assertFalse("northwind.example" in byDomain(r));
++    assertEquals(r.excludedByBrain!.map((x) => [x.domain, x.rule]), [["northwind.example", `company ${rule}`]]);
++    assertStringIncludes(r.steps[0].reason!, "1 excluded by your Company Brain");
++  }
++  const c = Q.foundersIcpA(4), cp = planStrategy(c, CONTACTS_FIRST_CTX);
++  const led = await execute(c, cp, await underRules([["company", "acmesaas.example"]]));
++  assertFalse(JSON.stringify(led.ap.calls.map((x) => x.input)).includes("acmesaas"));
++  assertFalse("acmesaas.example" in byDomain(led.r));
++});
++
++Deno.test("Company Brain exclusion: a possible match is verified but stays pending, and nobody is looked up there", async () => {
++  const spec = Q.foundersAtHiring(), plan = planStrategy(spec, CTX);
++  const { r, lo, ap } = await execute(spec, plan, await underRules([["company", "Northwind Ledger Inc"]]));
++  assert(JSON.stringify(ap.calls[1].input).includes("northwind"), "its record is still read");
++  assertEquals([lo.calls.length, byDomain(r)["northwind.example"].statuses.qualification, r.excludedByBrain], [0, "pending", undefined]);
++  assertStringIncludes(JSON.stringify(byDomain(r)["northwind.example"].qualification!.checks), "may be a different company");
++});
++
++Deno.test("Company Brain exclusion: the verified headquarters decides a place, a provider's does not", async () => {
++  const spec = Q.foundersAtHiring(), plan = planStrategy(spec, CTX);
++  const { r, lo, ap } = await execute(spec, plan, await underRules([["geography", "Austin"]]));
++  assert(JSON.stringify(ap.calls[1].input).includes("northwind"), "a place from the job row leaves nobody out");
++  assertEquals([lo.calls.length, "northwind.example" in byDomain(r), r.excludedByBrain!.map((x) => x.rule)], [0, false, ["geography Austin"]]);
++  // The record says "Austin, United States" and no state: that does not prove Texas, nor rule it out.
++  const wide = await execute(spec, plan, await underRules([["geography", "Texas"]]));
++  assertEquals([wide.lo.calls.length, byDomain(wide.r)["northwind.example"].statuses.qualification], [0, "pending"]);
++});
++
++Deno.test("Company Brain exclusion: rules that cannot be read stop the run before any provider is called", async () => {
++  const s = sdeps({ companyExclusions: () => brainRules([], ["company_brain_memory"]) });
++  const plan = await handleStrategyRequest(sreq({ action: "strategy_plan" }), s.d);
++  const p = plan.body.plan as StrategyPlan;
++  const go = { action: "strategy_run", approval: { plan_hash: p.planHash, apify_usd: p.estimate.apifyUsd, leadocean_records: p.estimate.leadoceanRecords, token: plan.body.approval_token } };
++  const r = await handleStrategyRequest(sreq(go), s.d);
++  assertEquals([r.status, r.body.code, s.ap.calls.length, s.lo.calls.length, s.written.length], [503, "exclusions_unavailable", 0, 0, 0]);
++  // Readable again: the same approval runs, and the summary names who was left out and why.
++  s.d.companyExclusions = () => brainRules([["company", "northwind.example"]]);
++  const ok = await handleStrategyRequest(sreq(go), s.d);
++  assertEquals(ok.status, 200, JSON.stringify(ok.body));
++  assertStringIncludes((ok.body.outcome as { summary: string }).summary, "Northwind Ledger (company northwind.example)");
++  assertFalse(s.written.some((x) => JSON.stringify(x).includes("northwind")));
++});
+diff --git a/tests/edge-functions/_shared/leadPipeline/sharedExclusionsAtlas.test.ts b/tests/edge-functions/_shared/leadPipeline/sharedExclusionsAtlas.test.ts
+new file mode 100644
+index 00000000..4543b300
+--- /dev/null
++++ b/tests/edge-functions/_shared/leadPipeline/sharedExclusionsAtlas.test.ts
+@@ -0,0 +1,136 @@
++// ATLAS answers the table ORION answers (sharedExclusions.test.ts): the same companies, the same stored
++// exclusions, the same outcome before and after its record is read. Then ATLAS's REAL result is given to
++// ORION, and an established exclusion is shown to stop spending in discovery and verification.
++// Offline: Apify and the model are fakes at their boundary.
++import { assert, assertEquals, assertFalse, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
++import { loadCompanyExclusions } from "../../../../supabase/functions/_shared/companyExclusions.ts";
++import { loadBrainPlanningContext } from "../../../../supabase/functions/_shared/leadPipeline/brainContext.ts";
++import { ExclusionIndex } from "../../../../supabase/functions/_shared/leadPipeline/exclusions.ts";
++import { legacyWorkspaceExclusions } from "../../../../supabase/functions/_shared/leadPipeline/workspaceExclusions.ts";
++import { handleVerifyRequest } from "../../../../supabase/functions/_shared/leadPipeline/verifyService.ts";
++import { runVerification, type VerifyLead } from "../../../../supabase/functions/_shared/leadPipeline/verifyExisting.ts";
++import { workspaceRulesFingerprint } from "../../../../supabase/functions/_shared/missionContract/brain.ts";
++import { loadTeamRejections } from "../../../../supabase/functions/_shared/teamRejections.ts";
++import { brainDb, CASES, decision, type ExclusionCase, NOW, type Outcome, WS } from "../../../fixtures/exclusionCases.ts";
++import { orionRows, outcomeOf } from "../../../fixtures/exclusionOrion.ts";
++import { CRITERIA, PLAN, planReq, runReq, world, type Res } from "../../../fixtures/verifyWorld.ts";
++
++const page = "https://www.linkedin.com/company/harbor-freight";
++const SIZE = { id: "company_size", kind: "hard", dimension: "company_size", value: { min: 10, max: 500 }, label: "size", source: "user_explicit", user_phrase: "", rationale: "", status: "ok" };
++const leadOf = (c: ExclusionCase): VerifyLead => ({
++  leadId: "L0", accountId: "A0", contactId: null, status: "new", planId: "p", leadType: "lead_pipeline", name: c.company.name, domain: c.company.domain, linkedinUrl: page,
++  providerIndustry: c.company.label, providerEmployees: 80, providerLocation: c.company.place, leadRaw: {}, accountRaw: {},
++});
++async function atlas(c: ExclusionCase) {
++  const db = brainDb(c.rules), rules = await loadCompanyExclusions(db, WS, NOW);
++  const brain = await loadBrainPlanningContext(db, WS);
++  const w = legacyWorkspaceExclusions({ criteria: [SIZE] }, brain.contractInput ?? null, { workspaceId: WS, now: NOW });
++  const index = new ExclusionIndex([], () => NOW, null, rules).company({ domains: [c.company.domain], linkedinUrls: [page], providerIds: [], names: [c.company.name], place: { text: c.company.place, verified: false } });
++  let bought = 0;
++  const run = (buy: boolean) => runVerification({
++    workspaceId: WS, planHash: "h".repeat(40), criteriaHash: "c", criteria: (w.mission as { criteria: never[] }).criteria, leads: [leadOf(c)], exclusions: rules,
++    approvedSteps: [{ leadId: "L0", record: buy ? "buy" : "not_needed", website: "not_needed" }], caps: { apifyUsd: 1, modelUsd: 0 }, cache: null, ground: null, now: () => NOW,
++    apify: () => { bought++; return Promise.resolve({ runId: "r", items: [{ id: "li-1", name: c.company.name, linkedinUrl: page, website: `https://${c.company.domain}`, description: null, employeeCount: 80, employeeCountRange: { start: 51, end: 200 },
++      industries: [{ name: c.record.industry }], companyType: "Privately Held", locations: [{ headquarter: true, parsed: { text: c.record.hq } }] }] }); },
++  });
++  return { index, run, bought: () => bought };
++}
++const verdictOutcome = (v: string): Outcome => v === "rejected" ? "excluded" : v === "qualified" ? "allowed" : "pending";
++
++for (const c of CASES) {
++  Deno.test(`ATLAS: ${c.what} → ${c.before}, then ${c.after}; ORION agrees on ATLAS's own result`, async () => {
++    const a = await atlas(c);
++    // Before anything is bought: the check every purchase passes, then the verdict on what is held.
++    const unread = (await a.run(false)).outcomes[0].verification;
++    assertEquals(a.index.excludedByBrain ? "excluded" : verdictOutcome(unread.verdict), c.before, JSON.stringify(unread.checks));
++    assertEquals(a.bought(), 0);
++    const read = (await a.run(true)).outcomes[0].verification;
++    assertEquals(verdictOutcome(read.verdict), c.after, JSON.stringify(read.checks));
++    // The same stored rows, given to ORION.
++    for (const [v, want] of [[unread, c.before], [read, c.after]] as const) {
++      const [row] = await orionRows(brainDb(c.rules), [{ ...c.company, atlas: { verdict: v.verdict, checks: v.checks, hq: v.facts.headquarters.status === "verified" ? v.facts.headquarters.value : null } }]);
++      assertEquals(outcomeOf(row), want, `ORION: ${JSON.stringify(row)}`);
++    }
++  });
++}
++
++Deno.test("a Good fit lifts a rejection in ATLAS but not a mandatory exclusion", async () => {
++  const d = "harborfreight.example", ask = async (rules: [string, string][], ds: ReturnType<typeof decision>[]) => {
++    const db = brainDb(rules, { decisions: ds });
++    const v = new ExclusionIndex([], () => NOW, await loadTeamRejections(db, WS), await loadCompanyExclusions(db, WS, NOW)).company({ domains: [d], linkedinUrls: [], providerIds: [], names: ["Harbor Freight Tools"] });
++    return [!!v.rejectedByTeam, v.excludedByBrain];
++  };
++  assertEquals(await ask([], [decision(d, "accepted", 10), decision(d, "rejected", 11)]), [true, null]);
++  assertEquals(await ask([], [decision(d, "rejected", 11), decision(d, "accepted", 12)]), [false, null]);
++  assertEquals(await ask([["company", d]], [decision(d, "accepted", 12)]), [false, `company ${d}`]);
++});
++
++Deno.test("a request for an excluded place is a question; a wider one is searched without it; the approval notices a new rule", async () => {
++  const ask = async (place: string, rules: [string, string][]) => {
++    const input = (await loadBrainPlanningContext(brainDb(rules), WS)).contractInput ?? null;
++    const geo = { id: "g", kind: "hard", dimension: "geography", value: place, source: "user_explicit" };
++    return { ...legacyWorkspaceExclusions({ criteria: [geo] }, input, { workspaceId: WS, now: NOW }), print: await workspaceRulesFingerprint(input, { workspaceId: WS, now: NOW }) };
++  };
++  const asked = await ask("Germany", [["geography", "Germany"]]);
++  assertStringIncludes(asked.resolution.conflicts[0].question, 'excludes companies in "Germany"');
++  const wide = await ask("Europe", [["geography", "Germany"]]);
++  assertEquals([wide.resolution.conflicts.length, wide.added], [0, ["memory:exclusion:geography:germany"]]);
++  assertFalse(wide.print === (await ask("Europe", [])).print);
++});
++
++// ── Spending: the world of the verification tests, whose companies and record are fixed ──
++const ruled = (w: ReturnType<typeof world>, rules: [string, string][], failing: string[] = []) => {
++  w.d.companyExclusions = () => loadCompanyExclusions(brainDb(rules, { failing }), WS, NOW);
++  return w;
++};
++type Out = { excluded_by_brain?: { lead_id: string; rule: string }[] };
++const excludedIn = (r: Res) => ((r.body as unknown as Out).excluded_by_brain ?? (r.body.verification as unknown as Out | undefined)?.excluded_by_brain)?.map((x) => x.rule);
++
++Deno.test("verification: an excluded company is left out of every plan, even one a person selected, and nothing is bought for it", async () => {
++  const w = ruled(world(), [["company", "kettle.example"]]);
++  const p = await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res;
++  assertEquals([p.status, p.body.verification.companies.length, excludedIn(p)], [200, 4, ["company kettle.example"]]);
++  assertEquals((await handleVerifyRequest(runReq(p), w.d)).status, 200);
++  assertFalse(JSON.stringify([w.ap.calls, w.modelCalls]).includes("kettle"));
++  assertFalse(w.writes.some((x) => x.id === w.rows[0].leadId));
++  for (const sel of [{ lead_ids: [w.rows[0].leadId] }, { account_ids: [w.rows[0].accountId] }]) {
++    const one = await handleVerifyRequest(planReq(sel), w.d) as Res;
++    assertEquals([one.status, one.body.code, excludedIn(one)], [409, "all_excluded_by_brain", ["company kettle.example"]]);
++  }
++});
++
++Deno.test("verification: excluded after the plan, or rules that cannot be read, buys nothing for it on the same approval", async () => {
++  for (const sel of [{ plan_id: PLAN }, { pending_batch: { limit: 5 } }]) {
++    const w = ruled(world(), []);
++    const p = await handleVerifyRequest(planReq(sel), w.d) as Res;
++    ruled(w, [], ["company_brain_memory"]);
++    const down = await handleVerifyRequest(runReq(p), w.d) as Res;
++    assertEquals([down.status, down.body.code, w.ap.calls.length], [503, "exclusions_unavailable", 0]);
++    ruled(w, [["company", "Kettle Valve Works"]]);
++    const r = await handleVerifyRequest(runReq(p), w.d) as Res;
++    assertEquals([r.status, excludedIn(r)], [200, ["company Kettle Valve Works"]]);
++    assertFalse(JSON.stringify([w.ap.calls, w.modelCalls]).includes("kettle"));
++  }
++  const u = ruled(world(), [], ["company_brain"]);
++  assertEquals((await handleVerifyRequest(planReq({ plan_id: PLAN }), u.d) as Res).body.code, "exclusions_unavailable");
++});
++
++Deno.test("verification: a record that proves the excluded place ends it there: no website, no model, rejected", async () => {
++  const place = { id: "memory:exclusion:geography:germany", kind: "hard", dimension: "exclusion", value: { field: "excluded_geographies", value: ["Germany"] }, label: "x", source: "company_brain_policy", user_phrase: "", rationale: "", status: "ok" };
++  const w = ruled(world({ criteria: [...CRITERIA.slice(1), place], recordOverrides: { kettle: { locations: [{ headquarter: true, parsed: { text: "Berlin, Germany", countryFull: "Germany" } }] } } }), [["geography", "Germany"]]);
++  const p = await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res;
++  assertEquals([p.body.verification.companies.length, excludedIn(p)], [5, undefined], "a provider's place leaves nobody out");
++  const r = await handleVerifyRequest(runReq(p), w.d) as Res;
++  const kettle = r.body.results.rejected.find((x) => x.name === "Kettle Valve Works");
++  assert(kettle, JSON.stringify(r.body.counts));
++  assertStringIncludes(kettle.checks.find((x) => x.criterion_id === place.id)!.reason, "verified headquarters Berlin, Germany is in Germany");
++  const pages = w.ap.calls.filter((x) => x.actor === "apify_website_content");
++  assertFalse(JSON.stringify([pages, w.modelCalls]).includes("kettle"));
++  // Now proven, it is left out of the next plan without buying anything.
++  assertEquals(excludedIn(await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res), ["geography Germany"]);
++});
++
++Deno.test("an excluded place alone needs the company record, never the website", async () => {
++  const { criteriaNeeds } = await import("../../../../supabase/functions/_shared/leadPipeline/verifyExisting.ts");
++  assertEquals(criteriaNeeds([{ kind: "hard", dimension: "exclusion", value: { field: "excluded_geographies", value: ["Germany"] } } as never]).website, false);
++});
+diff --git a/tests/fixtures/company-brain/atlas-contract-golden.json b/tests/fixtures/company-brain/atlas-contract-golden.json
+index 10acd332..d4854e4d 100644
+--- a/tests/fixtures/company-brain/atlas-contract-golden.json
++++ b/tests/fixtures/company-brain/atlas-contract-golden.json
+@@ -41,7 +41,9 @@
+         ]
+       },
+       "excluded_industries_explicit": [
+-        "Gambling"
++        "Gambling",
++        "Agencies",
++        "crypto"
+       ],
+       "excluded_industries_generic": [
+         "lab testing",
+@@ -119,7 +121,9 @@
+           ]
+         },
+         "excluded_industries_explicit": [
+-          "Gambling"
++          "Gambling",
++          "Agencies",
++          "crypto"
+         ],
+         "excluded_industries_generic": [
+           "lab testing",
+@@ -2112,7 +2116,9 @@
+         ]
+       },
+       "excluded_industries_explicit": [
+-        "Gambling"
++        "Gambling",
++        "Agencies",
++        "crypto"
+       ],
+       "excluded_industries_generic": [
+         "lab testing",
+@@ -2188,7 +2194,9 @@
+           ]
+         },
+         "excluded_industries_explicit": [
+-          "Gambling"
++          "Gambling",
++          "Agencies",
++          "crypto"
+         ],
+         "excluded_industries_generic": [
+           "lab testing",
+@@ -2800,7 +2808,9 @@
+         ]
+       },
+       "excluded_industries_explicit": [
+-        "Gambling"
++        "Gambling",
++        "Agencies",
++        "crypto"
+       ],
+       "excluded_industries_generic": [
+         "lab testing",
+@@ -2871,7 +2881,9 @@
+           ]
+         },
+         "excluded_industries_explicit": [
+-          "Gambling"
++          "Gambling",
++          "Agencies",
++          "crypto"
+         ],
+         "excluded_industries_generic": [
+           "lab testing",
+@@ -3492,7 +3504,9 @@
+         ]
+       },
+       "excluded_industries_explicit": [
+-        "Gambling"
++        "Gambling",
++        "Agencies",
++        "crypto"
+       ],
+       "excluded_industries_generic": [
+         "lab testing",
+@@ -3570,7 +3584,9 @@
+           ]
+         },
+         "excluded_industries_explicit": [
+-          "Gambling"
++          "Gambling",
++          "Agencies",
++          "crypto"
+         ],
+         "excluded_industries_generic": [
+           "lab testing",

@@ -131,7 +131,11 @@ export function assessForOrion(s: AgentSignal, brain: SharedBrainContext | null,
     // Industry and keyword exclusions are checked against what the sources SAY
     // about the company (title + summary), not only its name and domain.
     const ex = matchExclusion(brain.exclusions, { name: s.company.name, domain, industry: `${s.what_happened} ${s.why_it_matters}` });
-    if (ex) return block("excluded_by_brain", `Your Company Brain excludes ${ex}.`);
+    if (ex) {
+      // Only the source's text names it: held back, and said as possible, not as established.
+      const proven = matchExclusion(brain.exclusions, { name: s.company.name, domain });
+      return block("excluded_by_brain", proven ? `Your Company Brain excludes ${proven}.` : `It may match your Company Brain exclusion "${ex}": only the source's text says so. ATLAS verifies the company first.`);
+    }
     const view = orionView(brain, now);
     if (view.dismissed_signal_refs.has(s.id)) return block("dismissed_by_you", "You dismissed this signal.");
     const nf = notAFit(brain, domain, s.company.name);

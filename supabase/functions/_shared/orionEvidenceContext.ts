@@ -24,11 +24,11 @@ import { withoutNegatedClauses } from "./orionIntelligence.ts";
 import { brainWarningFact, calendarDaysBetween, HIRING_RE, loadWorkspaceFacts, type WorkspaceFacts } from "./orionWorkspaceFacts.ts";
 import { loadExecutiveFacts, orionExecutiveEnabledFor } from "./orionExecutiveContext.ts";
 import { isExecutiveQuestion } from "./orionExecutiveIntent.ts";
-import { buildLeadTable, type LeadTable } from "./orionRankedList.ts";
+import { buildLeadTable, type LeadTable, settleText } from "./orionRankedList.ts";
 import { applyGoalOrder, buildRecommendations, goalOrderEnabled, rankTable, type GoalOrderRecord, type RecommendationCard } from "./orionRecommendations.ts";
 import { gateInputs } from "./companyGate.ts";
 import { loadTeamRejections, type TeamRejections } from "./teamRejections.ts";
-import { brainExclusionFor, ruledOutByAtlas, strategyOf } from "./companyBrainAgentViews.ts";
+import { brainExclusionFor, placeOf, ruledOutByAtlas, strategyOf } from "./companyBrainAgentViews.ts";
 import { brainShadowEnabled } from "./brainStrategy/shadow.ts";
 
 export const ORION_EVIDENCE_CONTEXT_VERSION = "orion-evidence-context-v1" as const;
@@ -295,7 +295,7 @@ export function buildOrionEvidenceDigest(i: {
   const display: OrionEvidenceDisplayItem[] = [];
   i.items.forEach((e, n) => {
     const who = e.subject.name ?? e.subject.domain ?? "workspace";
-    const ex = i.brain ? brainExclusionFor(i.brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, location: e.d2?.location, ruled_out: ruledOutByAtlas(e) }) : null;
+    const ex = i.brain ? brainExclusionFor(i.brain, { name: e.subject.name, domain: e.subject.domain, text: e.content, industry: e.d2?.industry, ...placeOf(e), ruled_out: ruledOutByAtlas(e) }) : null;
     const no = i.team?.of({ lead_ids: e.source_type === "lead" ? [e.provenance.record_id] : [], account_ids: [e.d2?.account_id], domain: e.subject.domain }) ?? null;
     const src = host(e.source_url) ?? e.provenance.table;
     const ageDays = ageInDays(e.published_at ?? e.retrieved_at, i.now);
@@ -307,7 +307,7 @@ export function buildOrionEvidenceDigest(i: {
           ? `. HISTORICAL: this lead was saved ${ageDays} days ago and the hiring is at least that old; not proof the role is open today`
           : `. HISTORICAL hiring evidence (at least ${ageDays} days old): not proof the role is open today; re-check before treating it as active`) : "") +
         (ex?.basis === "stated" ? `. EXCLUDED by the Company Brain (${ex.label}): do not recommend pursuing it.` : "") +
-        (ex?.basis === "reported" ? `. MAY MATCH a Company Brain exclusion (${ex.label}): only a stored label or text says so, which is not proof. ATLAS must verify it first; call it neither excluded nor eligible.` : "") +
+        (ex?.basis === "reported" ? `. MAY MATCH a Company Brain exclusion (${ex.label}): this is not proven, so ${settleText(ex.label)}. Call it neither excluded nor eligible.` : "") +
         (no ? `. REJECTED by a person on the user's team on ${no.at.slice(0, 10)}: do not recommend pursuing it, whatever ATLAS concluded.` : ""),
       `evidence.${e.id}`,
     ));

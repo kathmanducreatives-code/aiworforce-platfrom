@@ -223,7 +223,7 @@ Deno.test("G — two workspaces with conflicting preferences: each agent gets on
   const def = await seedLead(a.ws, "Aegis Systems", "Defense", "Big warehouse");
   const { ctx } = await brief(a.ws);
   const l = ctx.leads.find((x) => x.id === def.lead)!;
-  assert(l.reasons.some((r) => r.startsWith("matches an exclusion you set")), "excluded, and ORION says why");
+  assert(l.reasons.some((r) => r.startsWith("may match an exclusion you set")), "ranked lower for its label, and ORION says why");
   const { brief: bb } = await brief(b.ws);
   assertEquals(bb.brain.influences, []);
 });

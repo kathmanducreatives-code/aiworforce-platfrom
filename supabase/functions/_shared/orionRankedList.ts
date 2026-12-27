@@ -166,12 +166,18 @@ const tiedWith = (t: LeadTable, r: LeadRow) => (r.tie ? t.rows.filter((o) => o !
 /** A long tie is said by its size: ten names on each of ten rows say nothing more. */
 const tieText = (t: LeadTable, r: LeadRow) => { const w = tiedWith(t, r); return !w.length ? "" : ` (tied with ${w.length > 3 ? `${w.length} others` : w.join(", ")})`; };
 /** The one sentence for a match that is not proof. */
-export const maybeText = (label: string) => `it may match your Company Brain exclusion "${label}", but only a stored label or text says so`;
+export const maybeText = (label: string) => /^company /.test(label)
+  ? `its name is close to your Company Brain exclusion "${label}", but it may be a different company`
+  : `it may match your Company Brain exclusion "${label}", but only a stored label or text says so`;
+/** What settles it. ATLAS can check an industry, a keyword or a place; only a person knows which company a name means. */
+export const settleText = (label: string) => /^company /.test(label)
+  ? "check whether it is the same company, and put the excluded company's website in your Company Brain"
+  : "verify it with ATLAS first";
 const VERDICT_TEXT = (r: LeadRow) => {
   if (r.excluded_by) return `EXCLUDED by the Company Brain (${r.excluded_by}) — never recommend`;
   if (r.ineligible_because) return `NOT ELIGIBLE (${r.ineligible_because}) — never recommend`;
   const on = r.verified_at ? ` on ${r.verified_at.slice(0, 10)}` : "";
-  if (r.possible_exclusion && r.tier !== 2) return `NOT CONFIRMED: ${maybeText(r.possible_exclusion)} — ATLAS verifies it first; say so, and call it neither excluded nor eligible`;
+  if (r.possible_exclusion && r.tier !== 2) return `NOT CONFIRMED: ${maybeText(r.possible_exclusion)} — ${settleText(r.possible_exclusion)}; say so, and call it neither excluded nor eligible`;
   if (r.verdict === "not_verified") return "not verified by ATLAS";
   if (r.verification_stale) return `ATLAS verification STALE (${r.verdict}${on}; older than its freshness window) — not current`;
   if (r.verdict === "qualified") return `ATLAS verified eligible${on}`;

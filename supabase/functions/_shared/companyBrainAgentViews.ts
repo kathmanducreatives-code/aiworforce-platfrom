@@ -14,7 +14,7 @@
 
 import type { SharedBrainContext } from "./companyBrainContextLoader.ts";
 import { decidedAgainst, matchExclusion, provenanceTag, type MemoryItem } from "./brainMemoryModel.ts";
-import type { ExclusionKind, ExclusionRef } from "./atlasExclusionScreen.ts";
+import { companyRuleMatch, type ExclusionKind, type ExclusionRef, placeRuleMatch } from "./atlasExclusionScreen.ts";
 import { normalizePhrase } from "./exclusionPhrase.ts";
 import { emptyStrategy, type BrainStrategy } from "./brainStrategy/strategy.ts";
 import type { StrategicGoal } from "./brainStrategy/goalModel.ts";
@@ -407,26 +407,35 @@ export function lisaRadarPreferences<T extends RadarPreferences>(ctx: SharedBrai
  * "hospital" was recommended although the Brain excludes hospitals.
  *
  * WHAT THE MATCH RESTS ON decides what it does (owner rule, 2026-12-27):
- *   stated    the company itself, its website, a keyword in its name, or its stored place: EXCLUDED;
+ *   stated    the company itself, its website, a keyword in its name, or its VERIFIED headquarters: EXCLUDED;
  *   reported  an industry or keyword found only in a provider's label or in free text: NOT PROOF (16 of
  *             75 labels were wrong), so the company is verified first. ATLAS's own current check of
  *             that exclusion (`ruled_out`, see `ruledOutByAtlas`) settles it. Pure.
  */
 export interface ExclusionHit { label: string; basis: "stated" | "reported" }
 const exclusionKey = (v: string) => normalizePhrase(v).split(" ").filter((w) => w !== "and").join(" ");
+/** What is known about the company. `location_verified`: ATLAS's company record proved it is the headquarters. */
+export interface ExclusionFacts {
+  name: string | null; domain: string | null; text?: string | null; industry?: string | null;
+  location?: string | null; location_verified?: boolean; ruled_out?: readonly string[];
+}
 export function brainExclusionFor(
-  ctx: SharedBrainContext, c: { name: string | null; domain: string | null; text?: string | null; industry?: string | null; location?: string | null; ruled_out?: readonly string[] },
+  ctx: SharedBrainContext, c: ExclusionFacts,
 ): ExclusionHit | null {
   const refs = exclusionRefsOf(ctx);
   const of = (...kinds: ExclusionKind[]) => refs.filter((r) => kinds.includes(r.kind)).map((r) => r.value);
   const none = { industries: [], companies: [], keywords: [], geographies: [], items: [] };
-  const stated = matchExclusion({ ...none, companies: of("company", "domain"), keywords: of("keyword"), geographies: ctx.exclusions.geographies },
-    { name: c.name, domain: c.domain, location: c.location });
-  if (stated) return { label: stated, basis: "stated" };
+  const self = companyRuleMatch(of("company", "domain"), c), place = placeRuleMatch(of("geography"), c.location, c.location_verified === true);
+  const inName = matchExclusion({ ...none, keywords: of("keyword") }, { name: c.name });
+  if (self?.basis === "stated") return { label: `company ${self.value}`, basis: "stated" };
+  if (place?.basis === "stated") return { label: `geography ${place.value}`, basis: "stated" };
+  if (inName) return { label: inName, basis: "stated" };
+  if (self) return { label: `company ${self.value}`, basis: "reported" };
+  if (place) return { label: `geography ${place.value}`, basis: "reported" };
   const settled = new Set((c.ruled_out ?? []).map(exclusionKey));
   const open = (xs: readonly string[]) => xs.filter((x) => !settled.has(exclusionKey(x)));
-  const reported = (c.text ? matchExclusion({ ...none, industries: open(ctx.exclusions.industries), keywords: ctx.exclusions.keywords }, { industry: c.text }) : null)
-    ?? matchExclusion({ ...none, industries: open(of("industry", "company_type")), keywords: of("keyword") }, { industry: c.industry });
+  const reported = (c.text ? matchExclusion({ ...none, industries: open(ctx.exclusions.industries), keywords: open(ctx.exclusions.keywords) }, { industry: c.text }) : null)
+    ?? matchExclusion({ ...none, industries: open(of("industry", "company_type")), keywords: open(of("keyword")) }, { industry: c.industry });
   return reported ? { label: reported, basis: "reported" } : null;
 }
 
@@ -443,6 +452,18 @@ export function ruledOutByAtlas(e: { atlas?: { verdict: string | null; stale?: b
     const m = /exclusion:industry:(.+)$/.exec(String(c?.criterion_id ?? ""));
     return m && c?.result === "pass" ? [m[1]] : [];
   });
+}
+
+/**
+ * A lead's place, and whether it is proven: the headquarters on a CURRENT ATLAS verification, else the
+ * stored place, which may be only a provider's claim.
+ */
+export function placeOf(e: { atlas?: { verdict: string | null; stale?: boolean } | null; d2?: { location?: string | null; verification_facts?: unknown } | null }): { location: string | null; location_verified: boolean } {
+  let f = e.d2?.verification_facts;
+  if (typeof f === "string") { try { f = JSON.parse(f); } catch { f = null; } }
+  const hq = (f as { headquarters?: { value?: unknown; status?: unknown } } | null | undefined)?.headquarters;
+  if (e.atlas?.verdict && !e.atlas.stale && hq?.status === "verified" && typeof hq.value === "string" && hq.value.trim()) return { location: hq.value, location_verified: true };
+  return { location: e.d2?.location ?? null, location_verified: false };
 }
 
 /** The canonical exclusions with their source (profile ICP or approved memory), de-duplicated. */
@@ -478,7 +499,10 @@ function exclusionRefsOf(ctx: SharedBrainContext): ExclusionRef[] {
   for (const v of list("industries")) add("industry", v);
   for (const v of list("company_types")) add("company_type", v);
   for (const v of list("domains")) add("domain", v);
-  for (const v of list("keywords")) add("keyword", v);
+  // The loader's fold also files approved places under keywords: a place is matched as a place only.
+  const places = ctx.exclusions.geographies ?? [], words = new Set((ctx.exclusions.keywords ?? []).map(normalizePhrase));
+  for (const v of list("keywords")) if (words.has(normalizePhrase(v)) || !places.some((p) => normalizePhrase(p) === normalizePhrase(v))) add("keyword", v);
+  for (const v of places) add("geography", v);
   // Approved memory the canonical fold did not carry (defensive: the loader unions them already).
   for (const v of ctx.exclusions.industries ?? []) add("industry", v);
   for (const v of ctx.exclusions.companies ?? []) add(/\./.test(v) ? "domain" : "company", v);
