@@ -250,6 +250,64 @@ Deno.test("team rejection: nothing left to check, or decisions that cannot be re
   assertEquals([r.status, r.body.code, u.ap.calls.length], [503, "rejections_unavailable", 0]);
 });
 
+Deno.test("rejected AFTER the plan was approved: the run reads the decisions again and buys, reads and writes nothing for that company", async () => {
+  for (const sel of [{ plan_id: PLAN }, { pending_batch: { limit: 5 } }, { plan_id: PLAN, batch: 5 }]) {
+    const w = world(); rejecting(w, 0);
+    const p = await handleVerifyRequest(planReq(sel), w.d) as Res;
+    assertEquals([accountsOf(p).length, leftOutOf(p)], [5, undefined]);
+    const t = rejecting(w, 1);
+    const r = await handleVerifyRequest(runReq(p), w.d) as Res;
+    assertEquals([r.status, r.body.status, t.asked()], [200, "completed", 1], JSON.stringify(r.body));
+    assertEquals((r.body as unknown as { rejected_by_team: { lead_id: string }[] }).rejected_by_team.map((x) => x.lead_id), [w.rows[0].leadId]);
+    assertEquals(r.body.counts, { qualified: 0, pending: 3, rejected: 1 });
+    assert(w.ap.calls.length === 2 && w.ap.calls.every((c) => c.urls.length > 0 && !c.urls.some((u) => /kettle/.test(u))), JSON.stringify(w.ap.calls));
+    assertFalse(w.modelCalls.includes("kettle.example"), "the model never reads it");
+    assertFalse(w.writes.some((x) => x.id === w.rows[0].leadId || x.id === t.out[0]), "nothing is written for it");
+  }
+});
+
+Deno.test("rejected after the plan: every company, or decisions that cannot be read, run nothing", async () => {
+  for (const [n, readable, status, code] of [[5, true, 409, "all_rejected_by_team"], [0, false, 503, "rejections_unavailable"]] as const) {
+    const w = world(); rejecting(w, 0);
+    const p = await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res;
+    rejecting(w, n, readable);
+    const r = await handleVerifyRequest(runReq(p), w.d) as Res;
+    assertEquals([r.status, r.body.code, w.ap.calls.length, w.modelCalls.length, w.writes.length], [status, code, 0, 0, 0]);
+    // The approval is not used up: once the decisions allow it, the same one runs.
+    rejecting(w, 0);
+    assertEquals((await handleVerifyRequest(runReq(p), w.d)).status, 200);
+  }
+});
+
+Deno.test("rejected after the plan: a person's own selection still runs; an approval from before this rule is read again", async () => {
+  const w = world(); rejecting(w, 0);
+  const p = await handleVerifyRequest(planReq({ lead_ids: [w.rows[0].leadId] }), w.d) as Res;
+  const t = rejecting(w, 1);
+  const r = await handleVerifyRequest(runReq(p), w.d) as Res;
+  assertEquals([r.status, r.body.counts.qualified, t.asked()], [200, 1, 0]);
+  const o = world(); rejecting(o, 0);
+  const signer = o.d.signer!;
+  o.d.signer = { ...signer, sign: (x, now) => { const { chosenBy: _, ...old } = x.verify!; return signer.sign({ ...x, verify: old }, now); } };
+  const q = await handleVerifyRequest(planReq({ lead_ids: [o.rows[0].leadId] }), o.d) as Res;
+  rejecting(o, 1);
+  assertEquals([(await handleVerifyRequest(runReq(q), o.d) as Res).body.code, o.ap.calls.length], ["all_rejected_by_team", 0]);
+});
+
+Deno.test("rejected while a paid batch was already bought: the retry replays it, never buys a smaller batch again", async () => {
+  const w = world(); rejecting(w, 0); w.d.evidenceCache = null;
+  const p = await handleVerifyRequest(planReq({ plan_id: PLAN }), w.d) as Res;
+  const write = w.d.writeVerification;
+  w.d.writeVerification = () => Promise.reject(new Error("the request was cut off"));
+  await handleVerifyRequest(runReq(p), w.d).catch(() => null);
+  const bought = w.ap.calls.length, read = w.modelCalls.length;
+  assertEquals(bought, 2);
+  w.d.writeVerification = write; rejecting(w, 1);
+  const r = await handleVerifyRequest(runReq(p), w.d) as Res;
+  assertEquals([r.status, r.body.counts, w.ap.calls.length], [200, { qualified: 0, pending: 3, rejected: 1 }, bought], "same purchases");
+  assertFalse(w.modelCalls.slice(read).includes("kettle.example"));
+  assertFalse(w.writes.some((x) => x.id === w.rows[0].leadId));
+});
+
 Deno.test("pending batch: one discovery at a time, the newest that still has a company to check", () => {
   const l = (leadId: string, planId: string) => ({ leadId, planId, leadRaw: {} }) as never;
   assertEquals(pickPendingBatch([l("a", "new"), l("b", "old"), l("c", "new"), l("d", "new")], 2).map((x) => x.leadId), ["a", "c"]);

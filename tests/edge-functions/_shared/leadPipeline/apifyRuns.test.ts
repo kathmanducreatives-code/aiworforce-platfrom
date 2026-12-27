@@ -89,6 +89,14 @@ Deno.test("adoption refuses a run that was started with a different input (the p
   await assertRejects(() => make()(JOBS, { ...jobInput, locations: ["Canada"] }, { maxItems: 10, idempotencyKey: "k-x" }), ApifyRefusal, "different input");
 });
 
+Deno.test("adoptLarger: a run started for an approved batch is adopted after a company was left out, at the batch's own price", async () => {
+  const { api, base, make } = rig({ plan: () => ({ durationS: 40, items: items(2) }) }, 30_000);
+  const url = (x: string) => `https://www.linkedin.com/company/${x}`;
+  await assertRejects(() => make()(RECORD, { companies: [url("a"), url("b")] }, { maxItems: 2, idempotencyKey: "k-batch" }), RunPending);
+  const run = await make()(RECORD, { companies: [url("b")] }, { maxItems: 2, idempotencyKey: "k-batch", adoptLarger: true });
+  assertEquals([run.runId, run.items.length, api.purchases(), base.entries.size], ["run1", 2, 1, 1]);
+});
+
 Deno.test("connection dropped AFTER Apify created the run: unknown charge, worst case kept, NEVER started again", async () => {
   const { api, base, make } = rig({ dropStartResponse: () => true, plan: () => ({ items: items(3) }) });
   const inv = make();

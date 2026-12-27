@@ -22,7 +22,11 @@ export interface ActorRun {
   /** What Apify charged for the run, when the invoker knows it (run.usageTotalUsd). */
   chargedUsd?: number | null;
 }
-export type ActorInvoker = (actorKey: string, input: Record<string, unknown>, opts: { maxItems: number; idempotencyKey: string }) => Promise<ActorRun>;
+/**
+ * `adoptLarger`: the key names an APPROVED batch some of whose companies were left out since. A run
+ * already started for the whole batch is adopted (it is paid for), instead of refused for its input.
+ */
+export type ActorInvoker = (actorKey: string, input: Record<string, unknown>, opts: { maxItems: number; idempotencyKey: string; adoptLarger?: boolean }) => Promise<ActorRun>;
 
 export const APIFY_ACTORS = {
   webResearch: "apify_google_search",

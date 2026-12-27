@@ -239,7 +239,7 @@ export function asyncLedgeredInvoker(transport: ApifyTransport, ledger: RunLedge
     return { items, runId: rec.runId, chargedUsd: charged };
   };
 
-  const invoke = async (actorKey: string, input: Record<string, unknown>, opts: { maxItems: number; idempotencyKey: string }): Promise<ActorRun> => {
+  const invoke = async (actorKey: string, input: Record<string, unknown>, opts: { maxItems: number; idempotencyKey: string; adoptLarger?: boolean }): Promise<ActorRun> => {
     const t0 = now();
     const a = PIPELINE_ACTORS[actorKey];
     if (!a) throw new ApifyRefusal(`actor ${actorKey} is not on the pipeline allowlist`);
@@ -275,7 +275,7 @@ export function asyncLedgeredInvoker(transport: ApifyTransport, ledger: RunLedge
       // ADOPT: the run another request started (or started and lost). Never a second start.
       const rec = await ledger.recordedRun(key);
       if (!rec) throw new RunPending(actorKey, null, "STARTING", worstUsd);
-      if (rec.inputHash !== await inputHash(input) || rec.build !== build.build) throw new ApifyRefusal(`the run in flight for ${key} was started with a different input or build`);
+      if ((!opts.adoptLarger && rec.inputHash !== await inputHash(input)) || rec.build !== build.build) throw new ApifyRefusal(`the run in flight for ${key} was started with a different input or build`);
       return follow(actorKey, key, rec, opts.maxItems, worstUsd, units, t0);
     }
     if (!r.ok && r.reason === "charge_uncertain") {

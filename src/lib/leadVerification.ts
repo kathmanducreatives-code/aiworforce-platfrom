@@ -57,6 +57,8 @@ export interface VerifyRunView {
   spend: { estimated: { apifyUsd: number; modelUsd: number }; reserved: { apifyUsd: number }; actual: { apifyUsd: number | null }; caps: { apifyUsd: number; modelUsd: number }; leadoceanRecords: number; firecrawlCalls: number };
   stopped: string[];
   problems: VerifyProblem[];
+  /** Not checked: the team marked them "Not a fit" after the plan was made. */
+  rejectedByTeam: string[];
   updated: number | null;
 }
 export type VerifyRunOutcome = { kind: 'done'; view: VerifyRunView } | { kind: 'running'; note: string };
@@ -66,6 +68,8 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : nul
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const gaps = (v: unknown): VerifyGap[] => (Array.isArray(v) ? v.filter(isObj).map((g) => ({ criterionId: String(g.criterion_id ?? ''), dimension: String(g.dimension ?? ''), reason: String(g.reason ?? '') })) : []);
+
+const leftOut = (v: unknown): string[] => (Array.isArray(v) ? v.filter(isObj).map((c) => str(c.name) ?? str(c.domain) ?? 'a company') : []);
 
 async function errorOf(e: (Error & { context?: Response }) | null, fallback: string): Promise<{ error: string; code: string | null }> {
   try {
@@ -94,7 +98,7 @@ export function readVerifyPlan(b: unknown): VerifyPlanView | null {
       leadId: String(c.lead_id ?? ''), accountId: String(c.account_id ?? ''), name: str(c.name), domain: str(c.domain),
       record: String(c.record ?? ''), website: String(c.website ?? ''), reused: strs(c.reused), blockers: strs(c.blockers), gaps: gaps(c.gaps),
     })),
-    rejectedByTeam: Array.isArray(v.rejected_by_team) ? v.rejected_by_team.filter(isObj).map((c) => str(c.name) ?? str(c.domain) ?? 'a company') : [],
+    rejectedByTeam: leftOut(v.rejected_by_team),
     gapSummary: isObj(v.gap_summary) ? Object.fromEntries(Object.entries(v.gap_summary).filter(([, n]) => typeof n === 'number')) as Record<string, number> : {},
     criteria: Array.isArray(v.criteria) ? v.criteria.filter(isObj).map((c) => ({ id: String(c.id ?? ''), label: String(c.label ?? c.id ?? ''), source: String(c.source ?? '') })) : [],
     criteriaChanges: { added: strs(changes.added), removed: strs(changes.removed) },
@@ -166,6 +170,7 @@ export function readVerifyRun(b: unknown): VerifyRunView | null {
       caps: { apifyUsd: num(caps.apifyUsd) ?? 0, modelUsd: num(caps.modelUsd) ?? 0 }, leadoceanRecords: num(s.leadoceanRecords) ?? 0, firecrawlCalls: num(s.firecrawlCalls) ?? 0 },
     stopped: strs(b.stopped),
     problems: problemsOf(b, results),
+    rejectedByTeam: leftOut(b.rejected_by_team),
     updated: num(persistence.updated),
   };
 }

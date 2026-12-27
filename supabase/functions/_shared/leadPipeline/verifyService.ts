@@ -171,6 +171,14 @@ export function pickPendingBatch(leads: readonly VerifyLead[], limit: number): V
 /** Companies left out of an automatic pick because a person marked them "Not a fit". */
 export interface LeftOut { lead_id: string; name: string | null; domain: string | null; rejected_at: string }
 
+/** A discovery or the pending ones: Agentory picked the companies. Leads or accounts by id: a person did. */
+const agentoryChose = (s: VerifySelection) => s.kind === "plan" || s.kind === "pending_batch";
+const rejectedAmong = (leads: readonly VerifyLead[], team: TeamRejections): LeftOut[] => leads.flatMap((l) => {
+  const no = team.of({ lead_ids: [l.leadId], account_ids: [l.accountId], domain: l.domain });
+  return no ? [{ lead_id: l.leadId, name: l.name, domain: l.domain, rejected_at: no.at }] : [];
+});
+const without = (leads: readonly VerifyLead[], out: readonly LeftOut[]) => leads.filter((l) => !out.some((o) => o.lead_id === l.leadId));
+
 const planIdOf = (l: VerifyLead) => l.planId ?? ((l.leadRaw?.agentory_pipeline as { plan_id?: unknown } | undefined)?.plan_id as string | undefined) ?? null;
 const storedCriterionIds = (leads: readonly VerifyLead[]) => [...new Set(leads.flatMap((l) =>
   (((l.leadRaw?.agentory_pipeline as { qualification?: { checks?: { criterion_id?: string }[] } } | undefined)?.qualification?.checks) ?? [])
@@ -193,16 +201,13 @@ async function loadSelected(req: { workspaceId: string }, selection: VerifySelec
   // WHO PICKED? A company a person selected is checked, whatever was decided before. When Agentory
   // picks (a discovery, or the pending ones), a company the team rejected is left out: no spend on it.
   const leftOut: LeftOut[] = [];
-  const automatic = selection.kind === "plan" || selection.kind === "pending_batch";
+  const automatic = agentoryChose(selection);
   const readAll = selection.kind !== "plan" || !!selection.batch || leads.length <= VERIFY_MAX_LEADS;
   if (automatic && readAll && leads.length && d.teamRejections) {
     const team = await d.teamRejections(req.workspaceId);
     if (!team.readable) return { ok: false, res: { status: 503, body: { error: "your team's earlier rejections could not be read just now, so nothing was planned and nothing was charged; try again", code: "rejections_unavailable" } } };
-    leads = leads.filter((l) => {
-      const no = team.of({ lead_ids: [l.leadId], account_ids: [l.accountId], domain: l.domain });
-      if (no) leftOut.push({ lead_id: l.leadId, name: l.name, domain: l.domain, rejected_at: no.at });
-      return !no;
-    });
+    leftOut.push(...rejectedAmong(leads, team));
+    leads = without(leads, leftOut);
     if (!leads.length && !(selection.kind === "plan" && selection.batch)) {
       return { ok: false, res: { status: 409, body: { error: 'your team marked every one of these companies "Not a fit", so there is nothing to check; to check one anyway, select it yourself', code: "all_rejected_by_team", rejected_by_team: leftOut } } };
     }
@@ -271,7 +276,7 @@ async function verifyPlan(req: VerifyRequest, d: VerifyDeps, now: () => Date): P
     : !d.signer ? "signed approvals are not available on this deployment" : null;
   const status = blocked ? "blocked" : buys ? "ready" : "nothing_to_buy";
   const replay = (interpreted as Interpreted).replay ?? null;
-  const binding: VerifyBinding = { leadIds, discoveryPlanId: sel.planId, criteriaHash: cHash, steps, caps };
+  const binding: VerifyBinding = { leadIds, discoveryPlanId: sel.planId, criteriaHash: cHash, steps, caps, chosenBy: agentoryChose(req.selection!) ? "agentory" : "person" };
   const approval_token = !blocked && d.signer && replay && d.userId
     ? await d.signer.sign({ workspaceId: req.workspaceId, walkId: `verify:${planHash.slice(0, 24)}`, plannedBy: d.userId, planHash, query: discovery.instruction, requestedCount: null,
       replay: { ...replay, advice: null }, verify: binding } as Omit<PlanTokenPayload, "v" | "issuedAt" | "expiresAt">, now())
@@ -337,12 +342,22 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
   // THE WORKSPACE'S OWN KEY. There is no platform-token fallback for verification.
   const key = buys ? await d.store.secret(req.workspaceId, "apify") : null;
   if (buys && !key) return { status: 409, body: { error: "Apify is not connected for this workspace; connect it in Integrations and plan again — nothing ran", stage: "execution", code: "apify_not_connected" } };
+  // REJECTED SINCE THE PLAN. An approval lives for a day, and each request of a long run comes back
+  // here: the team's decisions are read again as the last step before anything is bought.
+  const leftOut: LeftOut[] = [];
+  if (b.chosenBy !== "person" && d.teamRejections) {
+    const team = await d.teamRejections(req.workspaceId);
+    if (!team.readable) return { status: 503, body: { error: "your team's rejections could not be read just now, so this check did not run; try again with the same approval", stage: "execution", code: "rejections_unavailable" } };
+    leftOut.push(...rejectedAmong(sel.leads, team));
+    if (leftOut.length === sel.leads.length) return { status: 409, body: { error: 'your team marked every one of these companies "Not a fit" after this check was planned, so it did not run; to check one anyway, select it yourself', stage: "execution", code: "all_rejected_by_team", rejected_by_team: leftOut } };
+  }
   const hash24 = req.approval.planHash.slice(0, 24);
   const apify = key ? d.apifyFor(key, { workspaceId: req.workspaceId, missionId: `verify:${hash24}`, maxUsd: b.caps.apifyUsd }) : null;
   let run: Awaited<ReturnType<typeof runVerification>>;
   try {
     run = await runVerification({
       workspaceId: req.workspaceId, planHash: req.approval.planHash, criteriaHash: b.criteriaHash, criteria: crit.criteria, leads: sel.leads,
+      leaveOut: new Set(leftOut.map((l) => l.lead_id)),
       approvedSteps: b.steps as never, caps: b.caps, apify, cache: d.evidenceCache, ground: d.groundFor(t.query), now,
     });
   } catch (e) {
@@ -353,7 +368,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
     }
     throw e;
   }
-  const write = await d.writeVerification(req.workspaceId, sel.leads, run.outcomes);
+  const write = await d.writeVerification(req.workspaceId, without(sel.leads, leftOut), run.outcomes);
   const charges = apify?.charges ?? [];
   const reservedUsd = charges.reduce((n, c) => n + (c.reservedUsd ?? 0), 0);
   const reported = charges.filter((c) => c.state === "provider_reported" || c.state === "settled");
@@ -369,6 +384,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
       status: run.stopped.length ? "partial" : "completed", version: VERIFY_VERSION, plan_hash: req.approval.planHash,
       counts: { qualified: qualified.length, pending: pending.length, rejected: rejected.length },
       results: { qualified, pending, rejected },
+      ...(leftOut.length ? { rejected_by_team: leftOut } : {}),
       spend: {
         approved_caps: b.caps,
         // ESTIMATED: the run's worst case by step; RESERVED: what the ledger held for Apify runs;

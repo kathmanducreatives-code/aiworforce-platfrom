@@ -120,4 +120,10 @@ Deno.test("companies the team rejected are named as left out of the plan", async
   assertEquals([p.value!.companies.length, p.value!.rejectedByTeam], [4, [w.rows[0].name!]]);
   const none = await planVerification(invokeFor(world().d).invoke, WS, { plan_id: PLAN });
   assertEquals(none.ok && none.value.rejectedByTeam, []);
+  // Rejected between the plan and the run: the result names it too.
+  w.d.teamRejections = () => Promise.resolve({ readable: true, of: (c) => c.account_ids?.some((x) => x === w.rows[0].accountId || x === w.rows[1].accountId) ? { at: "2026-12-27T00:00:00.000Z" } : null });
+  const r = await runVerification(invokeFor(w.d).invoke, WS, p.value!);
+  assert(r.ok && r.value.kind === "done", JSON.stringify(r));
+  const v = (r.value as { kind: "done"; view: NonNullable<ReturnType<typeof readVerifyRun>> }).view;
+  assertEquals([v.rejectedByTeam, v.results.some((x) => x.name === w.rows[1].name)], [[w.rows[1].name!], false]);
 });

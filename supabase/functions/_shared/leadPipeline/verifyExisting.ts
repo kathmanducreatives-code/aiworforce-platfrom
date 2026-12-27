@@ -381,6 +381,8 @@ export interface VerifyRunInput {
   criteriaHash: string;
   criteria: readonly MissionCriterion[];
   leads: readonly VerifyLead[];
+  /** Approved, but rejected by the team since: nothing is bought, read by the model or written for them. */
+  leaveOut?: ReadonlySet<string>;
   /** The APPROVED per-lead steps (from the signed token). A step not approved never runs. */
   approvedSteps: readonly { leadId: string; record: LeadPlan["record"]; website: LeadPlan["website"] }[];
   caps: { apifyUsd: number; modelUsd: number };
@@ -409,6 +411,7 @@ export interface VerifyRun {
 
 export async function runVerification(input: VerifyRunInput): Promise<VerifyRun> {
   const now = input.now;
+  const out = input.leaveOut ?? new Set<string>();
   const at = now().toISOString();
   const needs = criteriaNeeds(input.criteria);
   const step = new Map(input.approvedSteps.map((s) => [s.leadId, s]));
@@ -429,9 +432,9 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
   const fresh = new Map<string, StoredRecord>();
   const recordStatus = new Map<string, { state: string; reason: string | null }>();
   let apifySpent = 0;
-  if (recordTargets.length) {
+  if (recordTargets.some((t) => !out.has(t.companyKey))) {
     const run = await readCompanyRecordsCached(recordTargets, input.apify, {
-      maxUsd: input.caps.apifyUsd, now: now(), idPrefix: `verify:${hash24}`, cache: input.cache, workspaceId: input.workspaceId, maxAgeDays: needs.recordMaxAgeDays,
+      maxUsd: input.caps.apifyUsd, now: now(), idPrefix: `verify:${hash24}`, cache: input.cache, workspaceId: input.workspaceId, maxAgeDays: needs.recordMaxAgeDays, leaveOut: out,
     });
     apifySpent += run.spentUsd;
     if (run.stopped) {
@@ -454,14 +457,15 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
     return (s === "buy" || s === "if_identity_matches") && !avail.get(l.leadId)!.website && recordOf(l)?.identity === "match" && !!domainOf(l);
   });
   const siteTargets = wantSite.slice(0, maxModelCalls);
-  const overCap = wantSite.slice(maxModelCalls);
+  const readSites = siteTargets.some((l) => !out.has(l.leadId));
+  const overCap = wantSite.slice(maxModelCalls).filter((l) => !out.has(l.leadId));
   if (overCap.length) stopped.push(`model cap: ${overCap.length} website reading(s) not run (cap $${input.caps.modelUsd})`);
   const freshSite = new Map<string, StoredWebsite>();
   let modelCalls = 0;
   let siteFailure: string | null = null;
-  if (siteTargets.length && !input.ground) siteFailure = "the grounded model is not available on this deployment";
-  else if (siteTargets.length && !input.apify) siteFailure = "Apify is not connected for this workspace";
-  else if (siteTargets.length) {
+  if (readSites && !input.ground) siteFailure = "the grounded model is not available on this deployment";
+  else if (readSites && !input.apify) siteFailure = "Apify is not connected for this workspace";
+  else if (readSites) {
     const ground: Grounder = async (registry, company) => {
       if (modelCalls >= maxModelCalls) return null;
       modelCalls++;
@@ -470,7 +474,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
     const r = await checkBusinessModels(
       siteTargets.map((l) => ({ companyKey: l.leadId, name: l.name, domain: domainOf(l)!, linkedinUrl: l.linkedinUrl, description: recordOf(l)?.facts?.description ?? null })),
       "B2B", { fetchPages: apifyPageFetcher(input.apify, now), ground },
-      { maxUsd: Math.max(0, input.caps.apifyUsd - apifySpent), idempotencyKey: `verify:${hash24}:website:${siteTargets.map((l) => l.leadId).sort().join(",")}`, missionId: null, now },
+      { maxUsd: Math.max(0, input.caps.apifyUsd - apifySpent), idempotencyKey: `verify:${hash24}:website:${siteTargets.map((l) => l.leadId).sort().join(",")}`, missionId: null, now, leaveOut: out },
     );
     apifySpent += r.spentUsd;
     if (r.stopped) { stopped.push(`websites: ${r.stopped}`); problems.push(providerProblem({ step: "company websites", stopped: r.stopped })); siteFailure = r.stopped; }
@@ -494,7 +498,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
   };
 
   // 3 the verdict, on the merged evidence
-  const outcomes: LeadOutcome[] = input.leads.map((l) => {
+  const outcomes: LeadOutcome[] = input.leads.filter((l) => !out.has(l.leadId)).map((l) => {
     const record = recordOf(l);
     const website = websiteOf(l);
     const a = avail.get(l.leadId)!;

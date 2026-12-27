@@ -66,6 +66,8 @@ export interface VerifyBinding {
   criteriaHash: string;
   steps: { leadId: string; record: string; website: string }[];
   caps: { apifyUsd: number; modelUsd: number };
+  /** Who chose the companies. "agentory" (or absent, on an older approval): rejections are read again before the run. */
+  chosenBy?: "agentory" | "person";
 }
 
 export interface PlanSigner {

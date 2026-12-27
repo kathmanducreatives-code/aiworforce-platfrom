@@ -17,6 +17,7 @@ import {
 const invoke = invokeFunction as unknown as Invoke;
 const RECORD_WORDS: Record<string, string> = { buy: 'read LinkedIn record', reuse: 'record reused', not_needed: 'record not needed', impossible: 'record impossible' };
 const SITE_WORDS: Record<string, string> = { buy: 'read website', if_identity_matches: 'website if identity matches', reuse: 'website reading reused', not_needed: 'website not needed', impossible: 'website impossible' };
+const firstFive = (xs: string[]) => `${xs.slice(0, 5).join(', ')}${xs.length > 5 ? ` and ${xs.length - 5} more` : ''}`;
 const VERDICT_TONE = { qualified: 'text-tone-pos/90', pending: 'text-tone-attn/80', rejected: 'text-muted-foreground' } as const;
 
 export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selection: VerifySelection; title?: string; invokeOverride?: Invoke }) {
@@ -81,7 +82,7 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
             <div><dt className="text-[length:var(--ag-type-decision)] text-[var(--ag-fg-3)]">Open gaps</dt><dd className="mt-1 text-[13px] text-[var(--ag-fg)]">{Object.entries(plan.gapSummary).filter(([, n]) => n > 0).map(([k, n]) => `${k.replace('_', ' ')} ${n}`).join(', ') || 'None'}</dd></div>
           </dl>
           {plan.rejectedByTeam.length > 0 && (
-            <p data-testid="verify-left-out">Left out because your team marked {plan.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit”: {plan.rejectedByTeam.slice(0, 5).join(', ')}{plan.rejectedByTeam.length > 5 ? ` and ${plan.rejectedByTeam.length - 5} more` : ''}. To check one anyway, select it yourself.</p>
+            <p data-testid="verify-left-out">Left out because your team marked {plan.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit”: {firstFive(plan.rejectedByTeam)}. To check one anyway, select it yourself.</p>
           )}
           {(plan.criteriaChanges.added.length > 0 || plan.criteriaChanges.removed.length > 0) && (
             <p className="text-tone-attn">Criteria changed since discovery: {[...plan.criteriaChanges.added.map((x) => `+${x}`), ...plan.criteriaChanges.removed.map((x) => `−${x}`)].join(', ')}</p>
@@ -142,6 +143,9 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
         <div className="mt-4 space-y-3" data-testid="verify-results">
           <p><span className={VERDICT_TONE.qualified}>{run.counts.qualified} qualified</span> · <span className={VERDICT_TONE.pending}>{run.counts.pending} pending review</span> · <span className={VERDICT_TONE.rejected}>{run.counts.rejected} rejected</span>
             {run.status === 'partial' && !run.problems.length && <span className="text-tone-attn"> · partial: {run.stopped.join('; ')}</span>}</p>
+          {run.rejectedByTeam.length > 0 && (
+            <p data-testid="verify-run-left-out">Not checked, because your team marked {run.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit” after the plan was made: {firstFive(run.rejectedByTeam)}. To check one anyway, select it yourself.</p>
+          )}
           {run.problems.map((p) => (
             <div key={`${p.step}:${p.detail}`} className="ag-inset px-3 py-2" role="alert" data-testid="verify-problem">
               <p className="font-medium text-tone-attn">{p.provider} did not complete the {p.step} check</p>

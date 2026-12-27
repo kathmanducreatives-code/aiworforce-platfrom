@@ -44,7 +44,7 @@ export interface CanonicalRun {
  * The whole batch's worst case must fit, or nothing is bought. A failed run may
  * have been billed: its worst case is counted. A refused one ran nothing and costs $0. Neither is retried.
  */
-export async function readCompanyRecords(targets: readonly CanonicalTarget[], invoke: ActorInvoker | null, opts: { maxUsd: number; now: Date; idPrefix: string }): Promise<CanonicalRun> {
+export async function readCompanyRecords(targets: readonly CanonicalTarget[], invoke: ActorInvoker | null, opts: { maxUsd: number; now: Date; idPrefix: string; leaveOut?: ReadonlySet<string> }): Promise<CanonicalRun> {
   const evidence = new Map<string, EvidenceItem[]>();
   const facts = new Map<string, CanonicalFacts>();
   const statuses: CanonicalRun["statuses"] = [];
@@ -53,8 +53,11 @@ export async function readCompanyRecords(targets: readonly CanonicalTarget[], in
   // company (e.g. an identity conflict on the domain) share one URL in the run.
   const slugOf = (u: string) => /linkedin\.com\/company\/([^/?#\s]+)/i.exec(u)?.[1]?.toLowerCase() ?? u.toLowerCase();
   const urls = [...new Map(batch.map((t) => [slugOf(t.linkedinUrl), t.linkedinUrl])).values()];
+  // LEFT OUT SINCE THE APPROVAL (verifyService.ts): never sent to the provider. The key and the
+  // ceiling stay the approved batch's, so a run already started for it is adopted, not bought twice.
+  const send = opts.leaveOut?.size ? [...new Map(batch.filter((t) => !opts.leaveOut!.has(t.companyKey)).map((t) => [slugOf(t.linkedinUrl), t.linkedinUrl])).values()] : urls;
   for (const t of targets) if (!t.linkedinUrl) statuses.push({ companyKey: t.companyKey, state: "no_linkedin", reason: "no LinkedIn company URL to read the record by" });
-  if (!batch.length) return { evidence, facts, statuses, spentUsd: 0, stopped: null };
+  if (!send.length) return { evidence, facts, statuses, spentUsd: 0, stopped: null };
   if (!invoke) {
     for (const t of batch) statuses.push({ companyKey: t.companyKey, state: "unavailable", reason: "Apify is not connected for this run" });
     return { evidence, facts, statuses, spentUsd: 0, stopped: null };
@@ -65,7 +68,7 @@ export async function readCompanyRecords(targets: readonly CanonicalTarget[], in
     return { evidence, facts, statuses, spentUsd: 0, stopped: "budget" };
   }
   try {
-    const run = await invoke(COMPANY_RECORD_ACTOR.key, { companies: urls }, { maxItems: urls.length, idempotencyKey: `${opts.idPrefix}:${COMPANY_RECORD_ACTOR.key}:${batch.map((t) => t.companyKey).sort().join(",")}` });
+    const run = await invoke(COMPANY_RECORD_ACTOR.key, { companies: send }, { maxItems: urls.length, idempotencyKey: `${opts.idPrefix}:${COMPANY_RECORD_ACTOR.key}:${batch.map((t) => t.companyKey).sort().join(",")}`, ...(send.length < urls.length ? { adoptLarger: true } : {}) });
     const at = opts.now.toISOString();
     const bySlug = new Map<string, Record<string, unknown>>();
     for (const it of run.items) {
@@ -110,7 +113,7 @@ export async function readCompanyRecords(targets: readonly CanonicalTarget[], in
  */
 export async function readCompanyRecordsCached(
   targets: readonly CanonicalTarget[], invoke: ActorInvoker | null,
-  opts: { maxUsd: number; now: Date; idPrefix: string; cache: EvidenceCache | null; workspaceId: string; maxAgeDays?: number; truncateToBudget?: boolean },
+  opts: { maxUsd: number; now: Date; idPrefix: string; cache: EvidenceCache | null; workspaceId: string; maxAgeDays?: number; truncateToBudget?: boolean; leaveOut?: ReadonlySet<string> },
 ): Promise<CanonicalRun & { cached: number; cacheErrors: string[] }> {
   const cacheErrors: string[] = [];
   // Buy only what the ceiling covers; the rest stays needs_verification (never dropped).

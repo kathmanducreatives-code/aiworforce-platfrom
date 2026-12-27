@@ -41,7 +41,7 @@ export interface PageFetch {
   /** Companies whose batch never ran (budget) or failed: they stay explicitly unread, never "silent". */
   unread?: { companyKey: string; reason: string }[];
 }
-export type PageFetcher = (targets: readonly { companyKey: string; domain: string }[], opts: { maxUsd: number; idempotencyKey: string }) => Promise<PageFetch>;
+export type PageFetcher = (targets: readonly { companyKey: string; domain: string }[], opts: { maxUsd: number; idempotencyKey: string; leaveOut?: ReadonlySet<string> }) => Promise<PageFetch>;
 export type Grounder = (registry: EvidenceRegistry, company: { name: string | null; domain: string }) => Promise<GroundedVerification | null>;
 
 /** What the Workbench shows about a company's business model. */
@@ -99,12 +99,13 @@ export interface BusinessModelTarget { companyKey: string; name: string | null; 
 export async function checkBusinessModels(
   targets: readonly BusinessModelTarget[], required: string,
   io: { fetchPages: PageFetcher; ground: Grounder },
-  opts: { maxUsd: number; idempotencyKey: string; missionId: string | null; now: () => Date },
+  /** `leaveOut`: part of the approved batch (and its key), but no longer to be fetched or read. */
+  opts: { maxUsd: number; idempotencyKey: string; missionId: string | null; now: () => Date; leaveOut?: ReadonlySet<string> },
 ): Promise<{ findings: BusinessModelFinding[]; spentUsd: number; stopped: string | null; runId: string | null; runIds?: string[] }> {
   if (!targets.length) return { findings: [], spentUsd: 0, stopped: null, runId: null };
   let fetched: PageFetch;
   try {
-    fetched = await io.fetchPages(targets.map((t) => ({ companyKey: t.companyKey, domain: t.domain })), { maxUsd: opts.maxUsd, idempotencyKey: opts.idempotencyKey });
+    fetched = await io.fetchPages(targets.map((t) => ({ companyKey: t.companyKey, domain: t.domain })), { maxUsd: opts.maxUsd, idempotencyKey: opts.idempotencyKey, ...(opts.leaveOut?.size ? { leaveOut: opts.leaveOut } : {}) });
   } catch (e) {
     rethrowPending(e);
     // A failed page run cites nothing: every company stays unknown (pending), nothing is retried.
@@ -116,6 +117,7 @@ export async function checkBusinessModels(
   const findings: BusinessModelFinding[] = [];
   const unread = new Map((fetched.unread ?? []).map((u) => [u.companyKey, u.reason]));
   for (const t of targets) {
+    if (opts.leaveOut?.has(t.companyKey)) continue;
     const notRead = unread.get(t.companyKey);
     if (notRead) { findings.push({ companyKey: t.companyKey, status: "unknown", quote: null, url: null, fetchedAt: null, reason: notRead, item: null }); continue; }
     const pages = fetched.pages.filter((p) => p.companyKey === t.companyKey && p.text.trim());
@@ -171,6 +173,9 @@ export function apifyPageFetcher(invoke: ActorInvoker | null, now: () => Date): 
     for (let b = 0; b < batches.length; b++) {
       const batch = batches[b];
       const listed = batch.flatMap((c) => c.listed);
+      // Companies left out since the approval are not fetched; the batch keeps its key and size.
+      const send = opts.leaveOut?.size ? batch.filter((c) => !opts.leaveOut!.has(c.t.companyKey)).flatMap((c) => c.listed) : listed;
+      if (!send.length) continue;
       if (stopped) { unread.push(...batch.map((c) => ({ companyKey: c.t.companyKey, reason: stopped! }))); continue; }
       if (spentUsd + WEBSITE_PAGES_WORST_USD > opts.maxUsd + 1e-9) {
         stopped = `website batch ${b + 1} of ${batches.length} not run: its worst case $${WEBSITE_PAGES_WORST_USD} exceeds the remaining approved $${Math.max(0, opts.maxUsd - spentUsd).toFixed(5)}; not read, stays pending`;
@@ -180,9 +185,9 @@ export function apifyPageFetcher(invoke: ActorInvoker | null, now: () => Date): 
       let run: Awaited<ReturnType<ActorInvoker>>;
       try {
         run = await invoke(WEBSITE_PAGES_ACTOR_KEY, {
-          startUrls: listed.map((p) => ({ url: p.url })), crawlerType: "cheerio", maxCrawlDepth: 0, maxCrawlPages: listed.length,
-          maxResults: listed.length, saveMarkdown: false, saveHtml: false, removeCookieWarnings: true,
-        }, { maxItems: Math.min(WEBSITE_PAGES_PER_RUN, listed.length), idempotencyKey: b === 0 ? opts.idempotencyKey : `${opts.idempotencyKey}:b${b + 1}` });
+          startUrls: send.map((p) => ({ url: p.url })), crawlerType: "cheerio", maxCrawlDepth: 0, maxCrawlPages: send.length,
+          maxResults: send.length, saveMarkdown: false, saveHtml: false, removeCookieWarnings: true,
+        }, { maxItems: Math.min(WEBSITE_PAGES_PER_RUN, listed.length), idempotencyKey: b === 0 ? opts.idempotencyKey : `${opts.idempotencyKey}:b${b + 1}`, ...(send.length < listed.length ? { adoptLarger: true } : {}) });
       } catch (e) {
         rethrowPending(e);
         // The first batch failing is the whole step failing (checkBusinessModels reports it).
