@@ -19,6 +19,7 @@
 // Off (404) unless LEAD_PIPELINE_ENABLED, the workspace allowlist and LEAD_PIPELINE_VERIFY_ENABLED.
 
 import type { TeamRejections } from "../teamRejections.ts";
+import type { CompanyExclusions } from "../companyExclusions.ts";
 import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import type { ConnectionStore } from "../discoveryProviders/connections.ts";
 import type { MissionCriterion } from "../missionCriteria.ts";
@@ -35,7 +36,7 @@ import { specFromMission } from "./strategy.ts";
 import type { InterpretFailure, Interpreted, PipelineFlags } from "./service.ts";
 import type { PlanReplay } from "./planToken.ts";
 import {
-  availableEvidence, criteriaHash, criteriaNeeds, estimate, planLead, runVerification, storedVerification, verifyPlanHash,
+  availableEvidence, brainHit, criteriaHash, criteriaNeeds, estimate, planLead, runVerification, storedVerification, verifyPlanHash,
   VERIFY_HARD_CEILINGS, VERIFY_MAX_LEADS, proposedCaps, VERIFY_VERSION,
   type LeadOutcome, type LeadPlan, type VerifyLead, type VerifySelection,
 } from "./verifyExisting.ts";
@@ -102,6 +103,8 @@ export interface VerifyDeps {
   loadLeads(workspaceId: string, selection: VerifySelection): Promise<VerifyLead[]>;
   /** The companies this workspace's team rejected (history.ts). Asked only when Agentory picks the companies. */
   teamRejections?(workspaceId: string): Promise<TeamRejections>;
+  /** The Company Brain's mandatory exclusions (companyExclusions.ts). Asked however the companies were chosen. */
+  companyExclusions?(workspaceId: string): Promise<CompanyExclusions>;
   /** The original discovery request of one of THIS workspace's task_plans rows. */
   loadDiscovery(workspaceId: string, planId: string): Promise<{ instruction: string; createdAt: string | null } | null>;
   interpret(query: string, workspaceId: string, requestedCount: number | null): Promise<Interpreted | InterpretFailure>;
@@ -177,7 +180,15 @@ const rejectedAmong = (leads: readonly VerifyLead[], team: TeamRejections): Left
   const no = team.of({ lead_ids: [l.leadId], account_ids: [l.accountId], domain: l.domain });
   return no ? [{ lead_id: l.leadId, name: l.name, domain: l.domain, rejected_at: no.at }] : [];
 });
-const without = (leads: readonly VerifyLead[], out: readonly LeftOut[]) => leads.filter((l) => !out.some((o) => o.lead_id === l.leadId));
+/** Companies left out because a mandatory Company Brain exclusion names them. Selecting one does not lift it. */
+export interface BrainExcluded { lead_id: string; name: string | null; domain: string | null; rule: string }
+const excludedAmong = (leads: readonly VerifyLead[], rules: CompanyExclusions, now: Date): BrainExcluded[] => leads.flatMap((l) => {
+  const v = storedVerification(l);
+  const hit = brainHit(l, verificationIsFresh(v, now) ? v?.record ?? null : null, rules);
+  return hit?.basis === "stated" ? [{ lead_id: l.leadId, name: l.name, domain: l.domain, rule: hit.label }] : [];
+});
+const ALL_EXCLUDED = "your Company Brain excludes every one of these companies that is left to check, so nothing was bought; change the exclusion there to check one";
+const without = (leads: readonly VerifyLead[], out: readonly { lead_id: string }[]) => leads.filter((l) => !out.some((o) => o.lead_id === l.leadId));
 
 const planIdOf = (l: VerifyLead) => l.planId ?? ((l.leadRaw?.agentory_pipeline as { plan_id?: unknown } | undefined)?.plan_id as string | undefined) ?? null;
 const storedCriterionIds = (leads: readonly VerifyLead[]) => [...new Set(leads.flatMap((l) =>
@@ -195,7 +206,7 @@ async function gate(req: VerifyRequest, d: VerifyDeps): Promise<Res | null> {
 }
 
 /** The leads and their ONE discovery. Missing ids are refused without saying whose they are. */
-async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps, now: Date = new Date()): Promise<{ ok: true; leads: VerifyLead[]; planId: string; batch: { size: number; remaining: number } | null; leftOut: LeftOut[] } | { ok: false; res: Res }> {
+async function loadSelected(req: { workspaceId: string }, selection: VerifySelection, d: VerifyDeps, now: Date = new Date(), approved = false): Promise<{ ok: true; excluded: BrainExcluded[]; leads: VerifyLead[]; planId: string; batch: { size: number; remaining: number } | null; leftOut: LeftOut[] } | { ok: false; res: Res }> {
   let leads = (await d.loadLeads(req.workspaceId, selection)).filter((l) => l.leadType === "lead_pipeline");
   let batch: { size: number; remaining: number } | null = null;
   // WHO PICKED? A company a person selected is checked, whatever was decided before. When Agentory
@@ -212,18 +223,30 @@ async function loadSelected(req: { workspaceId: string }, selection: VerifySelec
       return { ok: false, res: { status: 409, body: { error: 'your team marked every one of these companies "Not a fit", so there is nothing to check; to check one anyway, select it yourself', code: "all_rejected_by_team", rejected_by_team: leftOut } } };
     }
   }
+  // A MANDATORY EXCLUSION holds for a selected company too. An approved run keeps its exact list here and leaves them out itself.
+  const excluded: BrainExcluded[] = [];
+  if (!approved && readAll && leads.length && d.companyExclusions) {
+    const rules = await d.companyExclusions(req.workspaceId);
+    if (!rules.readable) return { ok: false, res: { status: 503, body: { error: "your Company Brain exclusions could not be read just now, so nothing was planned and nothing was charged; try again", code: "exclusions_unavailable" } } };
+    excluded.push(...excludedAmong(leads, rules, now));
+  }
+  const missing = selection.kind === "lead_ids" ? selection.ids.filter((id) => !leads.some((l) => l.leadId === id)) : [];
+  if (excluded.length) {
+    leads = without(leads, excluded);
+    if (!leads.length && !missing.length && !(selection.kind === "plan" && selection.batch)) {
+      return { ok: false, res: { status: 409, body: { error: ALL_EXCLUDED, code: "all_excluded_by_brain", excluded_by_brain: excluded, ...(leftOut.length ? { rejected_by_team: leftOut } : {}) } } };
+    }
+  }
   if (selection.kind === "pending_batch") leads = pickPendingBatch(leads, selection.limit);
   if (selection.kind === "plan" && selection.batch) {
     const p = pickVerificationBatch(leads.filter((l) => planIdOf(l) === selection.planId), selection.batch, now);
     if (!p.picked.length) return { ok: false, res: { status: 200, body: { status: "complete", code: "nothing_left", error: null,
-      verification: { discovery: { plan_id: selection.planId }, batch: { size: 0, remaining: 0 }, ...(leftOut.length ? { rejected_by_team: leftOut } : {}) },
+      verification: { discovery: { plan_id: selection.planId }, batch: { size: 0, remaining: 0 }, ...(leftOut.length ? { rejected_by_team: leftOut } : {}), ...(excluded.length ? { excluded_by_brain: excluded } : {}) },
       message: "every company of this discovery already has a verdict or a current verification; nothing to plan" } } };
     leads = p.picked;
     batch = { size: p.picked.length, remaining: p.remaining };
   }
   if (selection.kind === "lead_ids") {
-    const found = new Set(leads.map((l) => l.leadId));
-    const missing = selection.ids.filter((id) => !found.has(id));
     if (missing.length) return { ok: false, res: { status: 404, body: { error: `${missing.length} of the selected leads are not ATLAS discovery leads in this workspace; nothing was planned`, code: "leads_not_found" } } };
   }
   if (!leads.length) return { ok: false, res: { status: 404, body: { error: "no ATLAS discovery leads match this selection in this workspace", code: "leads_not_found" } } };
@@ -234,7 +257,7 @@ async function loadSelected(req: { workspaceId: string }, selection: VerifySelec
       ? `the selected companies come from ${plans.length} different discoveries, each with its own criteria; verify one discovery at a time`
       : "the selected companies have no recorded discovery request to verify against", code: "mixed_discoveries" } } };
   }
-  return { ok: true, leads, planId: plans[0], batch, leftOut };
+  return { ok: true, leads, planId: plans[0], batch, leftOut, excluded };
 }
 
 export async function handleVerifyRequest(req: VerifyRequest, d: VerifyDeps): Promise<Res> {
@@ -294,6 +317,7 @@ async function verifyPlan(req: VerifyRequest, d: VerifyDeps, now: () => Date): P
         // After this batch runs, plan again with the same selection for the next one.
         ...(sel.batch ? { batch: { ...sel.batch, after_this: sel.batch.remaining - sel.batch.size } } : {}),
         ...(sel.leftOut.length ? { rejected_by_team: sel.leftOut } : {}),
+        ...(sel.excluded.length ? { excluded_by_brain: sel.excluded } : {}),
         companies: plans.map((p) => ({ lead_id: p.leadId, account_id: p.accountId, name: p.name, domain: p.domain, record: p.record, website: p.website, reused: p.reused, blockers: p.blockers, gaps: p.gaps })),
         gap_summary: { geography: gapCount("geography"), company_size: gapCount("company_size"), industry: gapCount("industry"), exclusion: gapCount("exclusion"), business_model: gapCount("business_model") },
         criteria: criteria.filter((c) => c.kind === "hard").map((c) => ({ id: c.id, dimension: c.dimension, label: c.label, source: c.source })),
@@ -335,7 +359,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
   const crit = criteriaFromInterpretation(await d.recompile(t.query, t.requestedCount, t.replay), req.workspaceId, now());
   if (!crit.ok) return crit.res;
   if (await criteriaHash(crit.criteria) !== b.criteriaHash) return { status: 409, body: { error: "the criteria changed since this verification was approved; nothing ran — plan again", stage: "approval", code: "criteria_changed" } };
-  const sel = await loadSelected(req, { kind: "lead_ids", ids: b.leadIds }, d, now());
+  const sel = await loadSelected(req, { kind: "lead_ids", ids: b.leadIds }, d, now(), true);
   if (!sel.ok) return sel.res;
   if (b.discoveryPlanId && sel.planId !== b.discoveryPlanId) return { status: 409, body: { error: "the selected leads no longer belong to the approved discovery; plan again", stage: "approval", code: "approval_rejected" } };
   const buys = b.steps.some((s) => s.record === "buy" || s.website === "buy" || s.website === "if_identity_matches");
@@ -351,13 +375,19 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
     leftOut.push(...rejectedAmong(sel.leads, team));
     if (leftOut.length === sel.leads.length) return { status: 409, body: { error: 'your team marked every one of these companies "Not a fit" after this check was planned, so it did not run; to check one anyway, select it yourself', stage: "execution", code: "all_rejected_by_team", rejected_by_team: leftOut } };
   }
+  // EXCLUDED SINCE THE PLAN: a company or place the plan's own rules did not carry. However they were chosen.
+  const rules = await d.companyExclusions?.(req.workspaceId) ?? null;
+  if (rules && !rules.readable) return { status: 503, body: { error: "your Company Brain exclusions could not be read just now, so this check did not run; try again with the same approval", stage: "execution", code: "exclusions_unavailable" } };
+  const excluded = rules ? excludedAmong(without(sel.leads, leftOut), rules, now()) : [];
+  const skip = [...leftOut, ...excluded];
+  if (skip.length === sel.leads.length) return { status: 409, body: { error: ALL_EXCLUDED, stage: "execution", code: "all_excluded_by_brain", excluded_by_brain: excluded, ...(leftOut.length ? { rejected_by_team: leftOut } : {}) } };
   const hash24 = req.approval.planHash.slice(0, 24);
   const apify = key ? d.apifyFor(key, { workspaceId: req.workspaceId, missionId: `verify:${hash24}`, maxUsd: b.caps.apifyUsd }) : null;
   let run: Awaited<ReturnType<typeof runVerification>>;
   try {
     run = await runVerification({
       workspaceId: req.workspaceId, planHash: req.approval.planHash, criteriaHash: b.criteriaHash, criteria: crit.criteria, leads: sel.leads,
-      leaveOut: new Set(leftOut.map((l) => l.lead_id)),
+      leaveOut: new Set(skip.map((l) => l.lead_id)), exclusions: rules,
       approvedSteps: b.steps as never, caps: b.caps, apify, cache: d.evidenceCache, ground: d.groundFor(t.query), now,
     });
   } catch (e) {
@@ -368,7 +398,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
     }
     throw e;
   }
-  const write = await d.writeVerification(req.workspaceId, without(sel.leads, leftOut), run.outcomes);
+  const write = await d.writeVerification(req.workspaceId, without(sel.leads, skip), run.outcomes);
   const charges = apify?.charges ?? [];
   const reservedUsd = charges.reduce((n, c) => n + (c.reservedUsd ?? 0), 0);
   const reported = charges.filter((c) => c.state === "provider_reported" || c.state === "settled");
@@ -385,6 +415,7 @@ async function verifyRun(req: VerifyRequest, d: VerifyDeps, now: () => Date): Pr
       counts: { qualified: qualified.length, pending: pending.length, rejected: rejected.length },
       results: { qualified, pending, rejected },
       ...(leftOut.length ? { rejected_by_team: leftOut } : {}),
+      ...(excluded.length ? { excluded_by_brain: excluded } : {}),
       spend: {
         approved_caps: b.caps,
         // ESTIMATED: the run's worst case by step; RESERVED: what the ledger held for Apify runs;

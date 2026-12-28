@@ -25,12 +25,14 @@ export function legacyWorkspaceExclusions(
     if (v?.field !== "excluded_company_types" && v?.field !== "excluded_industries") return [];
     return (Array.isArray(v.value) ? v.value : [v.value]).filter((x): x is string => typeof x === "string");
   });
-  const resolution = resolveWorkspaceExclusions({ asked, requestExcludes, brain, ...o });
+  const askedPlaces = criteria.filter((c) => c.dimension === "geography" && fromUser(c.source))
+    .flatMap((c) => (Array.isArray(c.value) ? c.value : [c.value]).filter((x): x is string => typeof x === "string"));
+  const resolution = resolveWorkspaceExclusions({ asked, askedPlaces, requestExcludes, brain, ...o });
   const have = new Set(criteria.map((c) => String(c.id)));
   const extra = resolution.apply.filter((a) => !have.has(a.id)).map((a) => ({
     id: a.id, kind: "hard", dimension: "exclusion", label: a.label, rationale: a.rationale,
     source: "company_brain_policy", user_phrase: "", status: "ok",
-    value: { field: "excluded_company_types", value: [a.value] },
+    value: { field: a.field, value: [a.value] },
     ...(a.memoryIds.length ? { memory_ids: a.memoryIds } : {}),
   }));
   if (!extra.length) return { mission, resolution, added: [] };

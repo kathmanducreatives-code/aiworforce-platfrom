@@ -27,6 +27,7 @@
 
 import type { BrainMergeInput } from "../leadMission.ts";
 import { namesSameCategory } from "../industryPrecedence.ts";
+import { geographyVerdict } from "../geographyResolver.ts";
 import { mergeExclusions, normalizePhrase, phrasesOverlap, type ExclusionSource } from "../exclusionPhrase.ts";
 
 /**
@@ -53,6 +54,8 @@ export type ContractBrainInput = BrainMergeInput & {
    * approved, active, unexpired and for this workspace are applied (`servableMemoryExclusions`).
    */
   excluded_industries_memory?: MemoryIndustryExclusion[];
+  /** Places the team excluded through approved memory: same entries, same servable rule, matched against the verified headquarters. */
+  excluded_places_memory?: MemoryIndustryExclusion[];
 };
 
 /** One approved memory's industry exclusion, as the Company Brain loader serves it. */
@@ -208,14 +211,16 @@ export function applyCompanyBrain(contract: MissionContract, brain: ContractBrai
     r.dimension === "industry" && r.polarity === "include" && fromUser(r)).map((r) => r.value);
   const requestExcludes = contract.requirements.filter((r) => r.dimension === "exclusion" && fromUser(r)
     && (r as { field?: string }).field === "excluded_company_types").flatMap((r) => (r as { values?: string[] }).values ?? []);
-  const ex = resolveWorkspaceExclusions({ asked, requestExcludes, brain, ...o });
+  const askedPlaces = contract.requirements.filter((r): r is Extract<Requirement, { dimension: "geography" }> =>
+    r.dimension === "geography" && r.polarity === "include" && fromUser(r)).map((r) => r.place);
+  const ex = resolveWorkspaceExclusions({ asked, askedPlaces, requestExcludes, brain, ...o });
   const conflicts: MissionContract["ambiguities"] = ex.conflicts.map((c) => ({ span: c.span, question: c.question }));
   report.notApplied.push(...ex.notApplied);
   if (ex.merged.length) report.merged = ex.merged;
   if (ex.refusedMemory.length) report.refusedMemory = ex.refusedMemory;
   for (const a of ex.apply) {
     const r = { ...base(a.id, "required", "company_brain_policy", a.policy, a.label, a.rationale),
-      dimension: "exclusion", field: "excluded_company_types", values: [a.value] } as Requirement;
+      dimension: "exclusion", field: a.field, values: [a.value] } as Requirement;
     if (a.memoryIds.length) r.origin = { ...r.origin, memoryIds: a.memoryIds };
     add(r, "policy");
   }
@@ -230,6 +235,7 @@ export interface WorkspaceExclusion {
   /** brain:exclusion:industry:<slug> (the profile's rule, alone or with memory) or memory:exclusion:industry:<slug>. */
   id: string;
   value: string;
+  field: "excluded_company_types" | "excluded_geographies";
   policy: "company_brain_excluded_industry" | "company_brain_memory_exclusion" | "company_brain_generic_exclusion";
   label: string;
   rationale: string;
@@ -260,7 +266,7 @@ export interface WorkspaceExclusionResolution {
  *   * matching is whole-word (exclusionPhrase.ts), never substring.
  */
 export function resolveWorkspaceExclusions(i: {
-  asked: readonly string[]; requestExcludes: readonly string[]; brain: ContractBrainInput | null;
+  asked: readonly string[]; askedPlaces?: readonly string[]; requestExcludes: readonly string[]; brain: ContractBrainInput | null;
   workspaceId?: string | null; now?: Date;
 }): WorkspaceExclusionResolution {
   const out: WorkspaceExclusionResolution = { apply: [], conflicts: [], notApplied: [], merged: [], refusedMemory: [] };
@@ -288,7 +294,7 @@ export function resolveWorkspaceExclusions(i: {
       out.notApplied.push({ dimension: "exclusion", values: [x.value], authority: "policy", reason: `conflicts with the request ("${claimed}"); approval needs your decision` });
       continue;
     }
-    out.apply.push({ id, value: x.value, policy: memoryOnly ? "company_brain_memory_exclusion" : "company_brain_excluded_industry",
+    out.apply.push({ id, value: x.value, field: "excluded_company_types", policy: memoryOnly ? "company_brain_memory_exclusion" : "company_brain_excluded_industry",
       label: `Excluding: ${x.value} (${who})`, rationale: memoryOnly ? "an approved Company Brain memory excludes this industry" : "your Company Brain excludes this industry",
       sources: x.sources, memoryIds: x.memoryIds });
   }
@@ -299,8 +305,21 @@ export function resolveWorkspaceExclusions(i: {
       out.notApplied.push({ dimension: "exclusion", values: [v], authority: "policy", reason: `the request asks for "${claimed}", which outranks the Company Brain's generic exclusion` });
       continue;
     }
-    out.apply.push({ id: `brain:exclusion:industry:${slug(v)}`, value: v, policy: "company_brain_generic_exclusion", label: `Excluding: ${v} (workspace rule)`,
+    out.apply.push({ id: `brain:exclusion:industry:${slug(v)}`, value: v, field: "excluded_company_types", policy: "company_brain_generic_exclusion", label: `Excluding: ${v} (workspace rule)`,
       rationale: "your Company Brain excludes this industry", sources: ["brain_profile_generic"], memoryIds: [] });
+  }
+  // PLACES. The same authority and the same question when the request asks for one.
+  const places = servableMemoryExclusions(i.brain.excluded_places_memory, { workspaceId: i.workspaceId, now: i.now });
+  out.refusedMemory = [...out.refusedMemory, ...places.refused];
+  for (const x of mergeExclusions(places.accepted.map((m) => ({ value: m.value, source: "brain_memory" as const, memoryId: m.memory_id })))) {
+    const claimed = (i.askedPlaces ?? []).find((a) => geographyVerdict(a, [x.value]) === "match");
+    if (claimed) {
+      out.conflicts.push({ span: claimed, value: x.value, question: `Your Company Brain (approved memory) excludes companies in "${x.value}", but this request asks for "${claimed}". Should this search include them anyway?` });
+      out.notApplied.push({ dimension: "exclusion", values: [x.value], authority: "policy", reason: `conflicts with the request ("${claimed}"); approval needs your decision` });
+      continue;
+    }
+    out.apply.push({ id: `memory:exclusion:geography:${slug(x.value)}`, value: x.value, field: "excluded_geographies", policy: "company_brain_memory_exclusion",
+      label: `Excluding companies in: ${x.value} (approved memory)`, rationale: "an approved Company Brain memory excludes this place", sources: x.sources, memoryIds: x.memoryIds });
   }
   return out;
 }
@@ -311,11 +330,13 @@ export function workspaceExclusionsOf(b: ContractBrainInput | null | undefined):
   const pick = (xs: unknown) => (Array.isArray(xs) ? xs.filter((x): x is string => typeof x === "string" && !!x.trim()) : []);
   const explicit = pick(b.excluded_industries_explicit), generic = pick(b.excluded_industries_generic);
   const memory = Array.isArray(b.excluded_industries_memory) ? b.excluded_industries_memory.filter((m) => m && typeof m === "object") : [];
-  if (!explicit.length && !generic.length && !memory.length) return null;
+  const places = Array.isArray(b.excluded_places_memory) ? b.excluded_places_memory.filter((m) => m && typeof m === "object") : [];
+  if (!explicit.length && !generic.length && !memory.length && !places.length) return null;
   return {
     ...(explicit.length ? { excluded_industries_explicit: explicit } : {}),
     ...(generic.length ? { excluded_industries_generic: generic } : {}),
     ...(memory.length ? { excluded_industries_memory: memory } : {}),
+    ...(places.length ? { excluded_places_memory: places } : {}),
   };
 }
 
@@ -330,11 +351,14 @@ export async function workspaceRulesFingerprint(b: ContractBrainInput | null | u
   const list = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((x) => normalizePhrase(x)).filter(Boolean))].sort();
   // EFFECTIVE rules only: no Brain and a Brain whose only change is a pending memory fingerprint alike.
   const x = b ?? {};
+  const places = servableMemoryExclusions(x.excluded_places_memory, o).accepted.map((m) => `${normalizePhrase(m.value)}#${m.memory_id}`).sort();
   const view = {
     industries: list(x.industries), business_models: list(x.business_models), stages: list(x.stages), locations: list(x.locations),
     employee: x.employee_policy ? [x.employee_min ?? null, x.employee_max ?? null] : null,
     excluded_explicit: list(x.excluded_industries_explicit), excluded_generic: list(x.excluded_industries_generic),
     excluded_memory: servableMemoryExclusions(x.excluded_industries_memory, o).accepted.map((m) => `${normalizePhrase(m.value)}#${m.memory_id}`).sort(),
+    // Only when there are any: an approval signed before places were read stays valid.
+    ...(places.length ? { excluded_places: places } : {}),
   };
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(view)));
   return `wr1:${[...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 32)}`;

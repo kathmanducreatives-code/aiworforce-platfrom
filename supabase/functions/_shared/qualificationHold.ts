@@ -33,7 +33,9 @@ import { enrichmentIsEvidence, type EnrichmentOutcome } from "./leadEnrichmentSt
 export const QUALIFICATION_HOLD_VERSION = "qualification-hold-v1" as const;
 
 export type QualificationHoldCode =
-  | "evaluator_rejected" | "evaluator_review" | "verified_fact_rejected" | "enrichment_evidence_missing";
+  | "evaluator_rejected" | "evaluator_review" | "verified_fact_rejected" | "enrichment_evidence_missing"
+  /** It may be a company, or in a place, the Company Brain excludes (companyExclusions.ts): a person or a verified headquarters decides. */
+  | "possible_workspace_exclusion";
 
 export interface QualificationHold {
   code: QualificationHoldCode;

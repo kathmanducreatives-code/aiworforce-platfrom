@@ -28,6 +28,11 @@ import { evidenceIdentity, qualifyCompany, type SharedQualification } from "../d
 import type { EvidenceItem } from "../candidateObservation.ts";
 import { authorityForEvidence, authorityRecord, statusForAuthority } from "../evidenceAuthority.ts";
 import type { MissionCriterion } from "../missionCriteria.ts";
+import type { CompanyExclusions } from "../companyExclusions.ts";
+import type { ExclusionHit } from "../companyBrainAgentViews.ts";
+import type { QualificationHold } from "../qualificationHold.ts";
+import { excludedPlaces } from "../candidateEligibility.ts";
+import { possibleExclusionHold } from "./pipeline.ts";
 import { matchBusinessModel } from "../businessModelMatch.ts";
 import { COMPANY_RECORD_ACTOR, readCompanyRecordsCached, type CanonicalFacts } from "./canonical.ts";
 import { apifyPageFetcher, checkBusinessModels, type BusinessModelFinding, type BusinessModelStatus, type Grounder } from "./businessModelCheck.ts";
@@ -127,7 +132,8 @@ export function criteriaNeeds(criteria: readonly MissionCriterion[]): { record: 
   const ages = hard.map((c) => RECORD_DIMS[c.dimension]).filter((x): x is number => typeof x === "number");
   // Who a company sells to is the company's own words: an exclusion or a business-model rule
   // needs the website (a sector label can never answer it — candidateEligibility).
-  const website = hard.some((c) => c.dimension === "business_model" || c.dimension === "exclusion");
+  // An excluded place is read on the company record: no page answers it.
+  const website = hard.some((c) => c.dimension === "business_model" || (c.dimension === "exclusion" && !excludedPlaces(c)));
   return { record: ages.length > 0 || website, recordMaxAgeDays: ages.length ? Math.min(...ages) : VERIFY_FRESHNESS_DAYS.identity, website };
 }
 
@@ -300,7 +306,7 @@ export function verifyRecordEvidence(record: StoredRecord | null, now?: Date): E
 }
 
 export function qualifyWith(l: VerifyLead, criteria: readonly MissionCriterion[], record: StoredRecord | null, website: StoredWebsite | null, now: Date,
-  lisa: readonly EvidenceItem[] = []): SharedQualification {
+  lisa: readonly EvidenceItem[] = [], holds: readonly QualificationHold[] = []): SharedQualification {
   // The website reading rides on the record's PROVEN identity: never admitted otherwise.
   const site = record?.identity === "match" && website?.item ? [website.item] : [];
   // LISA V2.2: grounded company facts (identity = the source states this lead's domain; lisaHeldEvidence).
@@ -308,7 +314,17 @@ export function qualifyWith(l: VerifyLead, criteria: readonly MissionCriterion[]
   // lend that record's facts an identity it does not have.
   const lisaOk = !record || record.identity === "match";
   const evidence = [...verifyRecordEvidence(record, now), ...site, ...(lisaOk ? lisa : [])];
-  return qualifyCompany(canonicalFromLead(l), [], { criteria: [...criteria], missionId: null, now, canonicalEvidence: () => evidence });
+  return qualifyCompany(canonicalFromLead(l), [], { criteria: [...criteria], missionId: null, now, canonicalEvidence: () => evidence, holds: () => holds });
+}
+
+/**
+ * The Company Brain exclusion this saved company matches (companyExclusions.ts), on its name, its website and
+ * its place: the headquarters its own record proves, else the provider's.
+ */
+export function brainHit(l: VerifyLead, record: StoredRecord | null, rules: CompanyExclusions | null | undefined): ExclusionHit | null {
+  if (!rules) return null;
+  const hq = record?.identity === "match" ? record.facts?.hq?.text ?? null : null;
+  return rules.of({ name: l.name, domain: domainOf(l), location: hq ?? l.providerLocation, location_verified: !!hq });
 }
 
 const openGaps = (q: SharedQualification) => q.checks.filter((c) => c.result === "unknown").map((c) => ({ criterion_id: c.criterion_id, dimension: c.dimension, reason: c.reason }));
@@ -383,6 +399,8 @@ export interface VerifyRunInput {
   leads: readonly VerifyLead[];
   /** Approved, but rejected by the team since: nothing is bought, read by the model or written for them. */
   leaveOut?: ReadonlySet<string>;
+  /** The Company Brain's mandatory exclusions, asked again once a record proves the headquarters. */
+  exclusions?: CompanyExclusions | null;
   /** The APPROVED per-lead steps (from the signed token). A step not approved never runs. */
   approvedSteps: readonly { leadId: string; record: LeadPlan["record"]; website: LeadPlan["website"] }[];
   caps: { apifyUsd: number; modelUsd: number };
@@ -457,7 +475,9 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
     return (s === "buy" || s === "if_identity_matches") && !avail.get(l.leadId)!.website && recordOf(l)?.identity === "match" && !!domainOf(l);
   });
   const siteTargets = wantSite.slice(0, maxModelCalls);
-  const readSites = siteTargets.some((l) => !out.has(l.leadId));
+  // A company its own record now proves excluded gets no website or model reading.
+  const noSite = new Set([...out, ...input.leads.filter((l) => brainHit(l, recordOf(l), input.exclusions)?.basis === "stated").map((l) => l.leadId)]);
+  const readSites = siteTargets.some((l) => !noSite.has(l.leadId));
   const overCap = wantSite.slice(maxModelCalls).filter((l) => !out.has(l.leadId));
   if (overCap.length) stopped.push(`model cap: ${overCap.length} website reading(s) not run (cap $${input.caps.modelUsd})`);
   const freshSite = new Map<string, StoredWebsite>();
@@ -474,7 +494,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
     const r = await checkBusinessModels(
       siteTargets.map((l) => ({ companyKey: l.leadId, name: l.name, domain: domainOf(l)!, linkedinUrl: l.linkedinUrl, description: recordOf(l)?.facts?.description ?? null })),
       "B2B", { fetchPages: apifyPageFetcher(input.apify, now), ground },
-      { maxUsd: Math.max(0, input.caps.apifyUsd - apifySpent), idempotencyKey: `verify:${hash24}:website:${siteTargets.map((l) => l.leadId).sort().join(",")}`, missionId: null, now, leaveOut: out },
+      { maxUsd: Math.max(0, input.caps.apifyUsd - apifySpent), idempotencyKey: `verify:${hash24}:website:${siteTargets.map((l) => l.leadId).sort().join(",")}`, missionId: null, now, leaveOut: noSite },
     );
     apifySpent += r.spentUsd;
     if (r.stopped) { stopped.push(`websites: ${r.stopped}`); problems.push(providerProblem({ step: "company websites", stopped: r.stopped })); siteFailure = r.stopped; }
@@ -502,7 +522,8 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
     const record = recordOf(l);
     const website = websiteOf(l);
     const a = avail.get(l.leadId)!;
-    const q = qualifyWith(l, input.criteria, record, website, now(), a.lisa?.items ?? []);
+    const hit = brainHit(l, record, input.exclusions);
+    const q = qualifyWith(l, input.criteria, record, website, now(), a.lisa?.items ?? [], hit?.basis === "reported" ? [possibleExclusionHold(hit.label)] : []);
     const s = step.get(l.leadId);
     const rs = recordStatus.get(l.leadId);
     const steps: CompanyVerification["steps"] = [
@@ -514,6 +535,7 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
         : { outcome: "not_needed" as const, reason: null }) },
       { step: "website", ...(freshSite.get(l.leadId)?.item ? { outcome: "bought" as const, reason: null }
         : a.website ? { outcome: "reused" as const, reason: `${a.website.source} reading observed ${a.website.value.observed_at.slice(0, 10)}` }
+        : noSite.has(l.leadId) ? { outcome: "not_needed" as const, reason: "your Company Brain excludes this company" }
         : overCap.includes(l) ? { outcome: "skipped" as const, reason: "model cap reached" }
         : siteTargets.includes(l) ? { outcome: "failed" as const, reason: freshSite.get(l.leadId)?.reason ?? siteFailure ?? "not read" }
         : (s?.website === "buy" || s?.website === "if_identity_matches") ? { outcome: "skipped" as const, reason: record?.identity === "conflict" ? "identity conflict: website not read" : "identity not proven: website not read" }
@@ -525,6 +547,14 @@ export async function runVerification(input: VerifyRunInput): Promise<VerifyRun>
       record, website, facts: factsView(l, input.criteria, record, website, now(), a.lisa?.items ?? []),
       eligibility: q.eligibility, verdict: verdictOf(q.eligibility), checks: q.checks, remaining_gaps: openGaps(q), steps,
     };
+    // A MANDATORY EXCLUSION, established: rejected whatever else is proven.
+    if (hit?.basis === "stated") {
+      verification.verdict = "rejected";
+      verification.eligibility = "ineligible";
+      if (!verification.checks.some((c) => c.dimension === "exclusion" && c.result === "fail")) {
+        verification.checks = [...verification.checks, { criterion_id: "brain:exclusion:company", dimension: "exclusion", result: "fail", reason: `your Company Brain excludes it (${hit.label})`, actor: null, evidence: [] }];
+      }
+    }
     // CONTESTED EVIDENCE IS A REVIEW, whatever the engine concluded from the parts.
     if (verification.facts.industry.status === "contested" && verification.verdict === "qualified") {
       verification.verdict = "pending";

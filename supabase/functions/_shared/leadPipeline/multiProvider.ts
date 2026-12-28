@@ -25,7 +25,7 @@ import type { ActorInvoker } from "../discoveryProviders/adapters/apify.ts";
 import type { DiscoveryAdapter } from "../discoveryProviders/adapter.ts";
 import type { DiscoveryApproval, UsageLedger } from "../discoveryProviders/budget.ts";
 import { lookupNamedCompanies, type NameResolution, resolutionSummary } from "./namedCompanyLookup.ts";
-import { mergeRecords } from "../discoveryProviders/normalize.ts";
+import { mergeRecords, type MergeResult } from "../discoveryProviders/normalize.ts";
 import { runDiscovery } from "../discoveryProviders/orchestrator.ts";
 import { planDiscovery, type ProviderConnectionState } from "../discoveryProviders/routing.ts";
 import { evidenceIdentity } from "../discoveryProviders/sharedQualification.ts";
@@ -46,7 +46,7 @@ import type { EvidenceCache } from "./evidenceCache.ts";
 import type { CheckpointStore } from "./checkpoint.ts";
 import type { ExclusionIndex } from "./exclusions.ts";
 import { NON_DECISION_TITLES } from "./icp.ts";
-import { bestContact, personVerification, runLeadPipeline, PIPELINE_VERSION, type PipelineLead, type PipelineRun, type TeamRejectedCompany } from "./pipeline.ts";
+import { bestContact, personVerification, runLeadPipeline, PIPELINE_VERSION, type PipelineLead, type PipelineRun, type TeamRejectedCompany, type BrainExcludedCompany, possibleExclusionHold, provenHq } from "./pipeline.ts";
 import { DEFAULT_WEIGHTS, rankLeads } from "./ranking.ts";
 import {
   APOLLO_ACCESS_VALIDATED, companySearchInput, lookupTargets, DISCOVERY_CAPABILITIES, discoveryJobTitles, icpFromSpec, postTopics, sizePreferenceDistance, leadoceanDiscoveryRequirements,
@@ -142,13 +142,15 @@ export interface StrategyRun {
   alreadyInWorkspace?: { name: string | null; linkedinUrl: string | null; leadIds: string[] }[];
   /** Companies the team rejected ("Not a fit"): dropped before anything more was bought, not saved. */
   rejectedByTeam?: TeamRejectedCompany[];
+  /** Companies a Company Brain exclusion names: dropped before anything more was bought, not saved. */
+  excludedByBrain?: BrainExcludedCompany[];
   /** Companies an earlier slice of this walk already ruled out: skipped, nothing bought. */
   alreadyRuledOut?: number;
   /** Set when a cancellation stopped the run before a purchase. */
   cancelledAt?: string | null;
 }
 
-const teamRejectedReason = (n: number) => `${n} rejected by your team: nothing more bought`;
+const leftOutReason = (team: number, brain: number) => [team ? `${team} rejected by your team` : null, brain ? `${brain} excluded by your Company Brain` : null].filter(Boolean).join(", ") + ": nothing more bought";
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Refuse anything the approval does not cover. Pure; runs before any provider call. */
@@ -252,7 +254,7 @@ async function runLeadOceanLed(input: StrategyRunInput, cap: { leadoceanRecords:
     version: STRATEGY_RUN_VERSION, status: run.status === "blocked" ? "blocked" : run.status === "partial" ? "partial" : "completed",
     reason: run.reason, strategy: plan.strategy, planHash: plan.planHash, steps,
     queue: run.queue, review: run.review, excluded: run.excluded, evidenceRefused: [], limitations: plan.limitations,
-    ...(run.charges ? { charges: run.charges } : {}), ...(run.rejectedByTeam ? { rejectedByTeam: run.rejectedByTeam } : {}),
+    ...(run.charges ? { charges: run.charges } : {}), ...(run.rejectedByTeam ? { rejectedByTeam: run.rejectedByTeam } : {}), ...(run.excludedByBrain ? { excludedByBrain: run.excludedByBrain } : {}),
     spend: run.spend, contactValues: [], pipeline: { funnel: run.funnel, checkpoint: run.checkpoint, yield: run.yield, discovery: run.discovery, canonical: run.canonical },
   };
 }
@@ -310,17 +312,38 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   // A PERSON'S REJECTION STANDS until someone says "Good fit" (teamRejections.ts): a company the
   // team rejected gets no record, website or people purchase, and is reported instead of saved.
   const rejectedByTeam: TeamRejectedCompany[] = [];
-  const teamAllows = (c: { name: string | null; domains: string[]; linkedinUrls: string[]; providerIds: string[] }): boolean => {
-    const no = input.existing.company(c).rejectedByTeam;
-    if (!no) return true;
+  // A MANDATORY COMPANY BRAIN EXCLUSION is stopped at the same points, and a "Good fit" does not lift it.
+  const excludedByBrain: BrainExcludedCompany[] = [];
+  type Known = { name: string | null; names?: string[]; domains: string[]; linkedinUrls: string[]; providerIds: string[]; place?: string | null };
+  /** Its record's proven headquarters once read; until then the place is a provider's claim. */
+  const placeOf = (c: Known) => {
+    for (const slug of c.linkedinUrls.map(slugOf)) { const hq = slug ? provenHqs.get(slug)?.(c) : null; if (hq) return { text: hq, verified: true }; }
+    return { text: c.place ?? null, verified: false };
+  };
+  const provenHqs = new Map<string, (c: Known) => string | null>();
+  const verdictOn = (c: Known) => input.existing.company({ ...c, names: c.names ?? [c.name], place: placeOf(c) });
+  const companyAllowed = (c: Known): boolean => {
+    const v = verdictOn(c);
+    if (!v.rejectedByTeam && !v.excludedByBrain) return true;
     const linkedinUrl = c.linkedinUrls[0] ?? null, domain = c.domains[0] ?? null;
-    const same = rejectedByTeam.find((x) => (!!domain && x.domain === domain) || (!!linkedinUrl && slugOf(x.linkedinUrl) === slugOf(linkedinUrl)));
-    if (!same) rejectedByTeam.push({ name: c.name, linkedinUrl, domain, rejectedAt: no.at });
+    const same = (x: { domain: string | null; linkedinUrl: string | null }) => (!!domain && x.domain === domain) || (!!linkedinUrl && slugOf(x.linkedinUrl) === slugOf(linkedinUrl));
+    if (v.excludedByBrain) { if (!excludedByBrain.some(same)) excludedByBrain.push({ name: c.name, linkedinUrl, domain, rule: v.excludedByBrain }); }
+    else if (!rejectedByTeam.some(same)) rejectedByTeam.push({ name: c.name, linkedinUrl, domain, rejectedAt: v.rejectedByTeam!.at });
     return false;
   };
-  const rowAllowed = (c: ProviderCompany) => teamAllows({ name: c.name ?? null, domains: c.domain ? [c.domain] : [], linkedinUrls: c.linkedinUrl ? [c.linkedinUrl] : [], providerIds: c.recordId ? [c.recordId] : [] });
-  const leadAllowed = (l: VerifiedLead) => teamAllows({ name: l.company.name[0]?.value ?? null, domains: l.company.domain.map((d) => d.value),
-    linkedinUrls: l.company.linkedinUrl.map((d) => d.value), providerIds: l.company.sources.map((s) => s.recordId) });
+  const leftOut = () => rejectedByTeam.length + excludedByBrain.length > 0;
+  const rowAllowed = (c: ProviderCompany) => companyAllowed({ place: [c.hqCity, c.hqRegion, c.hqCountry].filter(Boolean).join(", ") || null, name: c.name ?? null, domains: c.domain ? [c.domain] : [], linkedinUrls: c.linkedinUrl ? [c.linkedinUrl] : [], providerIds: c.recordId ? [c.recordId] : [] });
+  const knownOf = (c: VerifiedLead["company"]): Known => ({ name: c.name[0]?.value ?? null, names: c.name.map((n) => n.value), domains: c.domain.map((d) => d.value),
+    linkedinUrls: c.linkedinUrl.map((d) => d.value), providerIds: c.sources.map((s) => s.recordId), place: [c.hqCity[0]?.value, c.hqRegion[0]?.value, c.hqCountry[0]?.value].filter(Boolean).join(", ") || null });
+  const leadAllowed = (l: VerifiedLead) => companyAllowed(knownOf(l.company));
+  /** A company that only MAY be excluded cannot qualify, so nobody is looked up at it. */
+  const verify = (req: DiscoveryRequirements, rows: MergeResult) => {
+    const byKey = new Map(rows.companies.map((c) => [c.key, c]));
+    return verifyLeads(req, rows, [], { now, canonicalEvidence, holds: (ids) => {
+      const c = byKey.get(ids.key), hit = c ? verdictOn(knownOf(c)).mayBeExcluded : null;
+      return hit ? [possibleExclusionHold(hit)] : [];
+    } });
+  };
 
   // 1 discovery by the defining signal: open roles (job search) or posts on a topic (post search)
   const jobStep = plan.steps[0];
@@ -328,10 +351,10 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   const postActor = PIPELINE_ACTORS["apify_linkedin_post_search"];
   // A company named by its website or LinkedIn page is checked before even the lookup is bought.
   const allNamed = jobStep.capability === "apify.company_lookup" ? lookupTargets(spec) : [];
-  const namedTargets = allNamed.filter((t) => teamAllows({ name: t.name, domains: t.domain ? [t.domain] : [], linkedinUrls: t.linkedinUrl ? [t.linkedinUrl] : [], providerIds: [] }));
+  const namedTargets = allNamed.filter((t) => companyAllowed({ name: t.name, domains: t.domain ? [t.domain] : [], linkedinUrls: t.linkedinUrl ? [t.linkedinUrl] : [], providerIds: [] }));
   if (allNamed.length && !namedTargets.length) {
-    return { ...emptyRun(input, null), rejectedByTeam, steps: [{ capability: jobStep.capability, provider: "apify", status: "skipped",
-      reason: `${teamRejectedReason(rejectedByTeam.length)}; nothing was bought`, spend: { leadoceanRecords: 0, apifyUsd: 0 } }] };
+    return { ...emptyRun(input, null), ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}), steps: [{ capability: jobStep.capability, provider: "apify", status: "skipped",
+      reason: `${leftOutReason(rejectedByTeam.length, excludedByBrain.length)}; nothing was bought`, spend: { leadoceanRecords: 0, apifyUsd: 0 } }] };
   }
   const apifyDiscovery = async (): Promise<Awaited<ReturnType<typeof discoverHiringCompanies>> & { signals?: Signal[] }> =>
     jobStep.capability === "apify.linkedin_job_search"
@@ -397,8 +420,8 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   }
   const discovery = jobStep.capability === "apify.linkedin_company_search" ? { rows: found.rows, max: jobStep.maxItems, newCompanies: found.companies.length } : undefined;
   const extras = { ...(discovery ? { discovery } : {}), ...(alreadyInWorkspace.length ? { alreadyInWorkspace } : {}), ...(ruledOutAgain ? { alreadyRuledOut: ruledOutAgain } : {}),
-    ...(rejectedByTeam.length ? { rejectedByTeam } : {}) };
-  if (rejectedByTeam.length) steps[0] = { ...steps[0], reason: [steps[0].reason, teamRejectedReason(rejectedByTeam.length)].filter(Boolean).join("; ") };
+    ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}) };
+  if (leftOut()) steps[0] = { ...steps[0], reason: [steps[0].reason, leftOutReason(rejectedByTeam.length, excludedByBrain.length)].filter(Boolean).join("; ") };
   if (discovery && (alreadyInWorkspace.length || ruledOutAgain)) {
     steps[steps.length - 1] = { ...steps[steps.length - 1], reason: [steps[steps.length - 1].reason,
       alreadyInWorkspace.length ? `${alreadyInWorkspace.length} already in this workspace: not bought again` : null,
@@ -438,6 +461,8 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
       canonical.cached ? `${canonical.cached} reused from the evidence cache` : null, ...canonical.cacheErrors].filter(Boolean).join("; ") || null),
     spend: { leadoceanRecords: 0, apifyUsd: r6(canonical.spentUsd) } });
 
+  for (const [key, items] of canonical.evidence) provenHqs.set(key.replace(/^li:/, ""), (c) => provenHq(items, canonical.facts.get(key), c));
+
   // Evidence admitted per source, by its own identity.
   const evidenceRefused: StrategyRun["evidenceRefused"] = [];
   const recordOf = (slug: string | null) => (slug ? canonical.evidence.get(`li:${slug}`) ?? [] : []);
@@ -476,7 +501,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
   // The record may name the website a decision was stored under: asked again before anything else is bought.
   found.companies = found.companies.filter(rowAllowed);
   // Disproven companies get no people bought for them.
-  let firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
+  let firstPass = verify({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []));
   // 5b PROPORTIONATE BUSINESS-MODEL VERIFICATION (MRLE Phase 1, businessModelCheck.ts): only
   // companies open on NOTHING but the business model are read, as many as the request still
   // needs, ≤3 first-party pages each, one batched run within the step's approved worst case.
@@ -577,7 +602,7 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
     // The same engine decides again, now with the site evidence.
     return siteEvidence.size > 0 || proven > 0;
   };
-  if (await readWebsites(firstPass, true)) firstPass = verifyLeads({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []), [], { now, canonicalEvidence });
+  if (await readWebsites(firstPass, true)) firstPass = verify({ ...spec.requirements, targetEntity: "company" }, mergeRecords(found.companies, []));
   const disproven = new Set(firstPass.filter((l) => l.shared?.eligibility === "ineligible").flatMap((l) => l.company.domain.map((d) => d.value)));
   const eligibleDomains = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.domain.map((d) => d.value)));
   const eligibleSlugs = new Set(firstPass.filter((l) => l.shared?.eligibility === "eligible").flatMap((l) => l.company.linkedinUrl.map((u) => slugOf(u.value))).filter(Boolean));
@@ -655,10 +680,10 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
 
   // 5 merge across providers, then the shared engine decides
   const merged = mergeRecords([...found.companies, ...loCompanies], people);
-  let leads = verifyLeads({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged, [], { now, canonicalEvidence }).filter(leadAllowed);
+  let leads = verify({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged).filter(leadAllowed);
 
   // 5b the website step, in its usual place (with two-source industry it already ran, before any contact).
-  if (await readWebsites(leads, false)) leads = verifyLeads({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged, [], { now, canonicalEvidence }).filter(leadAllowed);
+  if (await readWebsites(leads, false)) leads = verify({ ...spec.requirements, targetEntity: peopleStep ? "person" : "company" }, merged).filter(leadAllowed);
   // 6 rank and project into the pipeline's lead shape (the ATLAS projection's input)
   const icp = icpFromSpec(spec);
   const eligibilityOf = (l: VerifiedLead): Eligibility => l.shared?.eligibility ?? "pending";
@@ -724,6 +749,6 @@ async function runApifyLed(input: StrategyRunInput, cap: { leadoceanRecords: num
     strategy: plan.strategy, planHash: plan.planHash, steps,
     queue: out.filter((x) => x.rank.lane === "queue"), review: out.filter((x) => x.rank.lane === "review"), excluded: out.filter((x) => x.rank.lane === "excluded"),
     evidenceRefused, limitations: plan.limitations, spend: { leadoceanRecords: loRecords, apifyUsd: r6(apifySpent) }, contactValues: [], pipeline: null,
-    ...extras, ...(rejectedByTeam.length ? { rejectedByTeam } : {}),
+    ...extras, ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}),
   };
 }

@@ -56,7 +56,9 @@ export function contractBrainInput(profile: Record<string, unknown> | null): Con
   return {
     ...compilerBrainContext(profile),
     ...(personas.length ? { disclosed_only: { buyer_personas: [...personas] } } : {}),
-    excluded_industries_explicit: [...(d.industries_explicit ?? [])],
+    // Company types and keywords are screened exactly like an industry: against the company's own words.
+    // ORION holds a company on them until ATLAS has checked, so ATLAS has to check them.
+    excluded_industries_explicit: [...new Set([...(d.industries_explicit ?? []), ...(d.company_types ?? []), ...(d.keywords ?? [])])],
     excluded_industries_generic: [...(d.industries_generic ?? [])],
   };
 }
@@ -109,12 +111,16 @@ export function brainPlanningContext(row: { profile?: unknown; onboarding_comple
  * and lifecycle. ATLAS re-checks and refuses with a visible reason; Brain never relabels.
  */
 export type BrainMemoryExclusion = MemoryIndustryExclusion & { version: number; created_by_kind: string };
-export function memoryIndustryExclusions(items: readonly MemoryItem[]): BrainMemoryExclusion[] {
+/** Excluded places, in the same shape: they are matched against the verified headquarters. */
+export const memoryPlaceExclusions = (items: readonly MemoryItem[]) => memoryExclusionsOf(items, ["geography"]);
+/** Industries, and keywords: both are read in the company's own words. */
+export const memoryIndustryExclusions = (items: readonly MemoryItem[]) => memoryExclusionsOf(items, ["industry", "keyword"]);
+function memoryExclusionsOf(items: readonly MemoryItem[], types: readonly string[]): BrainMemoryExclusion[] {
   const out: BrainMemoryExclusion[] = [];
   for (const i of items) {
     const v = (i.value ?? null) as { type?: unknown; value?: unknown; values?: unknown } | null;
     const type = typeof v?.type === "string" ? v.type : i.fact_key.replace(/^exclusion\./, "").split(":")[0];
-    if (type !== "industry") continue;
+    if (!types.includes(type)) continue;
     const values = typeof v?.value === "string" ? [v.value]
       : Array.isArray(v?.values) ? (v!.values as unknown[]).filter((x): x is string => typeof x === "string") : [];
     for (const raw of values) {
@@ -135,19 +141,20 @@ export function memoryIndustryExclusions(items: readonly MemoryItem[]): BrainMem
  * targeting are untouched; ATLAS merges and de-duplicates (mergeExclusions). `fields` is
  * not extended: it is also the v1 path's report.
  */
-export function withMemoryExclusions(base: BrainPlanningContext, items: readonly BrainMemoryExclusion[]): BrainPlanningContext {
-  if (base.status !== "used" || !base.contractInput || !items.length) return base;
-  return { ...base, contractInput: { ...base.contractInput, excluded_industries_memory: [...items] } };
+export function withMemoryExclusions(base: BrainPlanningContext, items: readonly BrainMemoryExclusion[], places: readonly BrainMemoryExclusion[] = []): BrainPlanningContext {
+  if (base.status !== "used" || !base.contractInput || !(items.length || places.length)) return base;
+  return { ...base, contractInput: { ...base.contractInput, ...(items.length ? { excluded_industries_memory: [...items] } : {}), ...(places.length ? { excluded_places_memory: [...places] } : {}) } };
 }
 
 /** The servable exclusion memory of one workspace (shared loader). Never throws; failure → none. */
-export async function loadMemoryExclusions(admin: unknown, workspaceId: string): Promise<BrainMemoryExclusion[]> {
+export async function loadMemoryExclusions(admin: unknown, workspaceId: string): Promise<{ words: BrainMemoryExclusion[]; places: BrainMemoryExclusion[] }> {
   try {
     // The caller (handleStrategyRequest) already checked membership; the loader reads this workspace only.
     const r = await loadCompanyBrainContext(admin as LoaderDb, workspaceId, { skipMembershipCheck: true });
-    return r.ok ? memoryIndustryExclusions(r.context.exclusions?.items ?? []) : [];
+    const items = r.ok ? r.context.exclusions?.items ?? [] : [];
+    return { words: memoryIndustryExclusions(items), places: memoryPlaceExclusions(items) };
   } catch {
-    return [];
+    return { words: [], places: [] };
   }
 }
 
@@ -161,7 +168,8 @@ export async function loadBrainPlanningContext(
     if (error) return { context: null, status: "unreadable", fields: [] };
     const base = brainPlanningContext(data as never);
     if (base.status !== "used") return base;
-    return withMemoryExclusions(base, await loadMemoryExclusions(admin, workspaceId));
+    const memory = await loadMemoryExclusions(admin, workspaceId);
+    return withMemoryExclusions(base, memory.words, memory.places);
   } catch {
     return { context: null, status: "unreadable", fields: [] };
   }

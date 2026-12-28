@@ -41,7 +41,9 @@
         ]
       },
       "excluded_industries_explicit": [
-        "Gambling"
+        "Gambling",
+        "Agencies",
+        "crypto"
       ],
       "excluded_industries_generic": [
         "lab testing",
@@ -119,7 +121,9 @@
           ]
         },
         "excluded_industries_explicit": [
-          "Gambling"
+          "Gambling",
+          "Agencies",
+          "crypto"
         ],
         "excluded_industries_generic": [
           "lab testing",
@@ -2112,7 +2116,9 @@
         ]
       },
       "excluded_industries_explicit": [
-        "Gambling"
+        "Gambling",
+        "Agencies",
+        "crypto"
       ],
       "excluded_industries_generic": [
         "lab testing",
@@ -2188,7 +2194,9 @@
           ]
         },
         "excluded_industries_explicit": [
-          "Gambling"
+          "Gambling",
+          "Agencies",
+          "crypto"
         ],
         "excluded_industries_generic": [
           "lab testing",
@@ -2800,7 +2808,9 @@
         ]
       },
       "excluded_industries_explicit": [
-        "Gambling"
+        "Gambling",
+        "Agencies",
+        "crypto"
       ],
       "excluded_industries_generic": [
         "lab testing",
@@ -2871,7 +2881,9 @@
           ]
         },
         "excluded_industries_explicit": [
-          "Gambling"
+          "Gambling",
+          "Agencies",
+          "crypto"
         ],
         "excluded_industries_generic": [
           "lab testing",
@@ -3492,7 +3504,9 @@
         ]
       },
       "excluded_industries_explicit": [
-        "Gambling"
+        "Gambling",
+        "Agencies",
+        "crypto"
       ],
       "excluded_industries_generic": [
         "lab testing",
@@ -3570,7 +3584,9 @@
           ]
         },
         "excluded_industries_explicit": [
-          "Gambling"
+          "Gambling",
+          "Agencies",
+          "crypto"
         ],
         "excluded_industries_generic": [
           "lab testing",
