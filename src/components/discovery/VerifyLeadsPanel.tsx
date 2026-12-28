@@ -48,7 +48,8 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride, waitForClic
     setState('idle');
   };
   useEffect(() => {
-    if (!waitForClick) { void makePlan(); return; }
+    // Deferred and cancelled on cleanup: development mode runs effects twice, and each plan costs a model call.
+    if (!waitForClick) { const t = setTimeout(() => void makePlan(), 0); return () => clearTimeout(t); }
     setPlan(null); setRun(null); setError(null); setNote(null); setState('waiting');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, workspaceId, waitForClick]);

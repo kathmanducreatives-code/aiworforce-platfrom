@@ -159,5 +159,5 @@ Deno.test("a verification card in a conversation plans only after a click: openi
   const read = (p: string) => Deno.readTextFileSync(new URL(`../../src/components/${p}`, import.meta.url));
   const uses = [...read("chat/workspace/ChatView.tsx").matchAll(/<VerifyLeadsPanel.*?\/>/g)].map((m) => m[0]);
   assertEquals(uses.map((u) => / waitForClick /.test(u)), [true]);
-  assertStringIncludes(read("discovery/VerifyLeadsPanel.tsx"), "if (!waitForClick) { void makePlan(); return; }");
+  assertStringIncludes(read("discovery/VerifyLeadsPanel.tsx"), "if (!waitForClick) { const t = setTimeout(() => void makePlan(), 0); return () => clearTimeout(t); }");
 });
