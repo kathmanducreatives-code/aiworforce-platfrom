@@ -1,13 +1,13 @@
 # Final core integration, 28 December 2026
 
-**Status: not deployed. It needs the owner's approval of this exact commit.**
+**Status: deployed to Brain TEST on 28 December 2026, 15:44 UTC, with the owner's approval.** See "Deployment result".
 
 | | |
 |---|---|
 | Code SHA | `c3a2bd9972b4f5f5d599a9bc3d72ffab35bf6390` on `claude/final-core-integration` (later commits are documents only) |
 | Contents | Account 1's `d3a31a48` with the approved shared exclusion patch, the canonical frontend `67218b3f`, outreach order `f4c314a0`, three small frontend fixes, and the recruitment fix below. Replaces `ed4f6936` |
 | Functions to deploy | `pilot-chat`, `daily-brief`, `lead-pipeline`, together |
-| Live now, and the rollback | `9fd0d0922df3c791ab27fffa1e95bf115bc3a622` on all three (deployed 28 December, 13:46 UTC; read again the same day) |
+| Live before, and the rollback | `9fd0d0922df3c791ab27fffa1e95bf115bc3a622` on all three (deployed 28 December, 13:46 UTC; read again the same day) |
 | Migrations, secrets, flags, limits | None |
 
 The rollback baseline is no longer `857740db`.
@@ -131,6 +131,18 @@ Use this commit's frontend. `67218b3f` also works, but opening a chat with a ver
 Do not send a message, update the brief, prepare a plan or press Verify. Each can use a model.
 
 **Not proven by these:** the exclusions on live data, an old approval being refused live, and ORION's live wording. The first two need one plan (a small model call), so they belong to product validation. Tests cover all three offline.
+
+## Deployment result, 28 December 2026
+
+| # | Result |
+|---|---|
+| F1 | Pass. `pilot-chat` v49, `daily-brief` v33, `lead-pipeline` v36 on `c3a2bd99`; signed-out POST 401; each starts and reports `c3a2bd99` |
+| F2 | Pass. Company Brain and Learning load with the saved exclusions; nothing was written |
+| F3 | Pass. Signals, leads, approvals, the saved brief and an old ORION chat load, every recorded call 200; the column says "Outreach order" |
+| F4 | Pass. The chat that made two model calls in the earlier C4 check now waits at "Prepare the plan"; no `lead-pipeline` call |
+| F5 | Pass. The spend snapshots are identical, 0 model calls in the function logs |
+
+The 30-day model meter stands at $0.2520 against the $0.25 ceiling, unchanged by this deployment. Metered model work for Northwind stays refused until older calls leave the 30-day window.
 
 ## Rollback
 
