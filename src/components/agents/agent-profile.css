@@ -1,0 +1,20 @@
+/* An agent's profile: one calm header with the character, then facts. No light or gradient of its own. */
+.agent-profile__hero { position: relative; margin: -24px -24px 0; padding: 24px 24px 22px; min-height: 236px; overflow: hidden; background: var(--agent-tone, #1b1d20); border-bottom: 1px solid var(--ag-hairline); display: flex; flex-direction: column; justify-content: flex-end; }
+.agent-profile__art { position: absolute; right: 8px; bottom: 0; height: 224px; width: auto; pointer-events: none; }
+.agent-profile__text { position: relative; max-width: 54%; }
+.agent-profile__status { font-size: 13px; color: var(--ag-fg-2); }
+.agent-profile__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.agent-profile__stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 -24px; border-bottom: 1px solid var(--ag-hairline); }
+.agent-profile__stats > div { padding: 14px 12px 14px 24px; }
+.agent-profile__stats > div + div { border-left: 1px solid var(--ag-hairline); padding-left: 16px; }
+.agent-profile__stats dt { font-size: 12.5px; color: var(--ag-fg-2); }
+.agent-profile__stats dd { margin: 2px 0 0; font-size: 19px; font-weight: 540; line-height: 1.35; color: var(--ag-fg); font-variant-numeric: tabular-nums; }
+.agent-profile__section { padding-top: 22px; }
+.agent-profile__section h3 { font-size: 14px; font-weight: 550; margin-bottom: 8px; color: var(--ag-fg); }
+.agent-profile__section li { padding: 3px 0; font-size: 14px; line-height: 1.5; color: var(--ag-fg-2); }
+/* one flat tone per agent, behind the portrait only */
+[data-agent-tone='orion'] { --agent-tone: #202225; }
+[data-agent-tone='atlas'] { --agent-tone: #1a2726; }
+[data-agent-tone='lisa'] { --agent-tone: #1b2230; }
+[data-agent-tone='lyra'] { --agent-tone: #2a2024; }
+@media (max-width: 480px) { .agent-profile__hero { min-height: 210px; } .agent-profile__art { height: 176px; right: -22px; } .agent-profile__text { max-width: 62%; } }

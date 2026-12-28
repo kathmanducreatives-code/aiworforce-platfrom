@@ -58,7 +58,7 @@ export default function AgentPortrait({ agentId, name, src, size, shape = 'circl
       el.setAttribute('data-tracking', 'true');
     });
   }
-  return <span ref={host} className={cn('ag-portrait', art && 'ag-portrait--cutout', shape === 'squircle' && 'ag-portrait--squircle', ring && 'ag-portrait--ring', interactive && 'ag-portrait--interactive', className)} style={size ? { width: size, height: size } as CSSProperties : undefined} data-active={active || undefined} onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset} aria-hidden={decorative || undefined} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : label}>
+  return <span ref={host} className={cn('ag-portrait', art && 'ag-portrait--cutout', shape === 'squircle' && 'ag-portrait--squircle', ring && 'ag-portrait--ring', interactive && 'ag-portrait--interactive', className)} style={size ? { width: size, height: size } as CSSProperties : undefined} data-active={active || undefined} data-agent-tone={art ? profile?.id : undefined} onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset} aria-hidden={decorative || undefined} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : label}>
     <span className="ag-portrait__lens">
       {image && failedSrc !== image ? <img src={image} alt="" draggable={false} decoding="async" loading="lazy" onError={() => setFailedSrc(image)} className="ag-portrait__image" /> : <span className="ag-portrait__initial">{label.charAt(0).toUpperCase()}</span>}
       <span className="ag-portrait__shade" />

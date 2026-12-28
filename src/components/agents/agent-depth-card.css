@@ -6,14 +6,13 @@
   transition: transform 350ms cubic-bezier(.2,.7,.3,1), border-color 150ms ease;
 }
 .agent-depth-card > * { position: relative; z-index: 1; }
-.agent-card-portrait { position: relative; display: inline-flex; flex-shrink: 0; width: 56px; height: 56px; isolation: isolate; }
-.agent-card-portrait__frame { position: relative; width: 100%; height: 100%; border-radius: 22%; overflow: hidden; background: #121415; box-shadow: inset 0 0 0 1px #ffffff18, 0 0 0 1px #0004; }
-.agent-card-portrait__image { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; filter: drop-shadow(0 5px 8px #0004); transform: translate(var(--depth-px), var(--depth-py)) scale(1); transition: transform 350ms cubic-bezier(.2,.7,.3,1); }
+.agent-card-portrait { position: relative; display: inline-flex; flex-shrink: 0; width: 72px; height: 72px; isolation: isolate; }
+.agent-card-portrait .ag-portrait__lens { transform: translate(var(--depth-px), var(--depth-py)); }
 .agent-work-effect { position: absolute; width: 42px; height: 70px; left: -16px; top: -7px; color: var(--depth-accent); opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity 350ms ease, transform 400ms ease; }
 .agent-depth-card:focus-within .agent-work-effect { opacity: .45; transform: none; }
 @media (hover: hover) and (pointer: fine) {
   .agent-depth-card[data-depth-active] { --depth-lift: -3px; --depth-scale: 1.005; }
-  .agent-depth-card[data-depth-active] .agent-card-portrait__image { transform: translate(var(--depth-px), var(--depth-py)) scale(1.02); }
+  .agent-depth-card[data-depth-active] .agent-card-portrait .ag-portrait__lens { transform: translate(var(--depth-px), var(--depth-py)); }
   .agent-depth-card[data-depth-active] .agent-work-effect { opacity: .6; transform: none; transition-delay: 150ms; }
   .agent-depth-card[data-depth-active] .work-fragment { animation: agent-work-assemble 600ms both 150ms; }
   .agent-depth-card[data-depth-active] .work-fragment--later { animation-delay: 250ms; }
@@ -24,7 +23,7 @@
 @keyframes agent-work-trace { from { stroke-dashoffset: 160; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
 @keyframes agent-work-pulse { 0%, 100% { opacity: .15; transform: scale(1); } 45% { opacity: .65; transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) {
-  .agent-depth-card, .agent-card-portrait__image { transform: none !important; }
+  .agent-depth-card, .agent-card-portrait .ag-portrait__lens { transform: translate(var(--depth-px), var(--depth-py)); }
   .agent-depth-card { transition: border-color 150ms ease; }
   .agent-work-effect, .agent-work-effect * { animation: none !important; transform: none !important; transition: opacity 150ms ease !important; }
   .agent-depth-card:hover .agent-work-effect { opacity: .35; }

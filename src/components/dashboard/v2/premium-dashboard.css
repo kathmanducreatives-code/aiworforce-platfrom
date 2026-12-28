@@ -234,8 +234,6 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   /* grounded on the pane, not pasted on it */
   filter: drop-shadow(0 16px 22px rgb(0 0 0 / 0.38));
 }
-/* eye line: Lisa's eyes sit ~3% of the image lower than Orion, Atlas and Lyra in the supplied files */
-.pd-agent[data-material='glass'][data-agent='lisa'] .pd-agent__portrait { transform: translateY(-3%); }
 @media (hover: hover) and (pointer: fine) {
   .pd-agent[data-material='glass']:hover .pd-agent__glass { box-shadow: inset 0 0 0 1px var(--glass-line-hover); }
 }
@@ -452,7 +450,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
    The supplied files put the chin at 39–46% of the image (Lisa lowest, then Lyra), so each is shifted
    to a shared line. The box stops above the name; its lower part fades out. */
 .pd .pd-agent[data-material='glass'] .pd-agent__portrait {
-  top: 26px; bottom: 92px; left: 0; right: 0; overflow: hidden; transform: none;
+  top: 34px; bottom: 88px; left: 0; right: 0; overflow: hidden; /* starts below the status line, so no label sits on hair */ transform: none;
   -webkit-mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
           mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
 }
@@ -466,12 +464,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   -webkit-mask-image: none; mask-image: none;
   filter: var(--tg-figure-filter);
 }
-/* measured on the rendered cards: eye line ~90px below the card top on all four; Lyra's face is drawn
-   smaller in her file, so her figure is 6% larger */
-.pd .pd-agent[data-agent='orion'] { --tg-shift: 1%; }
-.pd .pd-agent[data-agent='atlas'] { --tg-shift: 1.1%; }
-.pd .pd-agent[data-agent='lisa'] { --tg-shift: -1.1%; }
-.pd .pd-agent[data-agent='lyra'] { --tg-shift: 1.9%; --tg-scale: 1.06; }
+/* the four files share one eye line (see assets/agents/dashboard/README.md), so no agent needs its own nudge */
 .pd .pd-agent__status { top: 16px; left: 18px; }
 .pd .pd-agent__status .ag-status { font-size: 12.5px; color: var(--tg-text-2); text-shadow: none; }
 .pd .pd-agent__body { gap: 10px; padding: 0 20px 16px; }
