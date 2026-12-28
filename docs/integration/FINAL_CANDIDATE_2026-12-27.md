@@ -93,7 +93,7 @@ Not proven by these: ORION's live wording and a real check with a late rejection
 
 **Why C4 did not pass.** During C3 the tester opened an ORION chat holding a lead-verification card. `VerifyLeadsPanel` calls `verify_plan` whenever it is shown, and that reads the original request with a model (`mission_compilation`). The panel says "nothing is bought", which is not quite true. The two calls are in the function logs only, not in the 30-day model meter. For the next C3, open a chat without a lead-verification card.
 
-"Any charge" is a rollback trigger below, so keeping this release or rolling it back is the owner's decision.
+"Any charge" is a rollback trigger below, so this went to the owner, who decided on 28 December 2026 to **keep `9fd0d092`**: the previous release makes the same call.
 
 `company-brain-memory` and `lisa-monitor` were not deployed: their bundles at this commit are the same as the live ones.
 
