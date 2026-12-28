@@ -454,16 +454,18 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   -webkit-mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
           mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
 }
-.pd .pd-agent[data-material='glass'] .pd-agent__portrait img {
+.pd .pd-agent[data-material='glass'] .pd-agent__portrait :is(img, canvas) {
   position: absolute; left: 50%; top: 0; width: calc(var(--tg-figure-w) * var(--tg-scale, 1)); height: auto; aspect-ratio: 4 / 5;
   object-fit: fill;
   transform: translate3d(calc(-50% + var(--tilt-px)), calc(var(--tg-shift, 0%) + var(--tilt-py)), 0);
   transform-origin: 50% 30%;
 }
-.pd .pd-agent[data-material='glass'] .pd-agent__portrait img {
+.pd .pd-agent[data-material='glass'] .pd-agent__portrait :is(img, canvas) {
   -webkit-mask-image: none; mask-image: none;
   filter: var(--tg-figure-filter);
 }
+/* the live picture (lib/agentMotion) covers the still one, which stays as the fallback */
+.pd .pd-agent__portrait img[data-live] { opacity: 0; }
 /* the four files share one eye line (see assets/agents/dashboard/README.md), so no agent needs its own nudge */
 .pd .pd-agent__status { top: 16px; left: 18px; }
 .pd .pd-agent__status .ag-status { font-size: 12.5px; color: var(--tg-text-2); text-shadow: none; }
@@ -480,7 +482,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
     transform: perspective(1100px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry)) translate3d(0, var(--tilt-lift), 0);
   }
   .pd .pd-workforce__grid > .pd-agent[data-tilt='on'] { --tilt-lift: -2px; box-shadow: var(--tg-card-shadow-hover); }
-  .pd .pd-agent[data-tilt='on'] .pd-agent__portrait img { transition: transform 160ms ease-out; }
+  .pd .pd-agent[data-tilt='on'] .pd-agent__portrait :is(img, canvas) { transition: transform 160ms ease-out; }
 }
 
 /* ── the command surface ── */

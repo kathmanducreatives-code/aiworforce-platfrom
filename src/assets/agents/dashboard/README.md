@@ -17,3 +17,5 @@ Drop the final character portraits here. The dashboard picks them up automatical
 - An agent without a file here keeps its registry portrait. Names and roles always come from the registry.
 
 Wired in `src/components/dashboard/v2/dashboardPortraits.ts`.
+- The faces move (src/lib/agentMotion). Eye, brow and mouth positions are measured per file in `faces.ts`; after replacing a
+  portrait, measure it again there or the motion will land in the wrong place.

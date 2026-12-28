@@ -5,7 +5,8 @@ import AgentProfileStats from '@/components/agents/AgentProfileStats';
 import { profileCopyOf, type ProfiledAgentId } from '@/config/agentProfiles';
 import { dashboardPortrait } from '@/components/dashboard/v2/dashboardPortraits';
 import '@/components/agents/agent-profile.css';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { useLiveFace } from '@/hooks/useLiveFace';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, Plus, Network, ArrowRight, Activity, Search } from 'lucide-react';
@@ -21,7 +22,7 @@ import { toast } from 'sonner';
 import { AgentStatusChip } from '@/components/agents/AgentStatusChip';
 import { useAgentVisualStates } from '@/hooks/useAgentVisualStates';
 import { useRecentActivity } from '@/hooks/useRecentActivity';
-import { agentStatusOf } from '@/lib/agent3d/agentStatus';
+import { agentStatusOf, type AgentStatusTone } from '@/lib/agent3d/agentStatus';
 import type { VisualAgentKey } from '@/lib/agent3d/visualState';
 import type { DBAgent, DBActivity } from '@/lib/orchestration';
 
@@ -79,9 +80,11 @@ export default function Agents() {
     ? (activity.data ?? []).filter(e => m.records.some(a => a.id === e.agent_id)).map(e => ({ key: e.id, title: e.title, at: e.created_at }))
     : feed.items.filter(i => lookupPublicAgent(i.agent)?.id === m.id).map(i => ({ key: i.key, title: [i.action, i.detail].filter(Boolean).join(': '), at: i.at }));
   const workState = (m: Member) => m.custom ? (activity.isPending ? 'loading' : activity.isError ? 'failed' : 'ok') : feed.state === 'loading' ? 'loading' : feed.state === 'error' ? 'failed' : 'ok';
+  const liveStatus = (m: Member) => m.custom ? null : agentStatusOf(visual.states[m.id as VisualAgentKey], visual.failed ? 'failed' : visual.ready ? 'ok' : 'loading');
+  const toneOf = (m: Member) => liveStatus(m)?.tone ?? null;
   const statusOf = (m: Member): ReactNode => {
     if (m.custom) return savedStatus(m, loading, roster.isError);
-    const s = agentStatusOf(visual.states[m.id as VisualAgentKey], visual.failed ? 'failed' : visual.ready ? 'ok' : 'loading');
+    const s = liveStatus(m);
     return s ? <AgentStatusChip status={s} /> : 'Loading';
   };
   const assign = (m: Member) => { setSelected(null); chat.setView({ kind: 'agent', slug: m.slug }); prepareChatDraft(''); chat.open(); };
@@ -102,21 +105,23 @@ export default function Agents() {
       </AgentDepthCard>)}</div>{visible.length === 0 && <div className="rounded-2xl border border-dashed border-border py-12 text-center"><p className="text-sm text-muted-foreground">{search ? 'No agents match your search.' : 'Build a specialist for the way your team works.'}</p>{!search && <Button className="mt-4" variant="outline" onClick={() => openAgentBuilder()}>Create your first agent</Button>}</div>}
     </section>
     <Sheet open={!!member} onOpenChange={open => !open && setSelected(null)}><SheetContent className="w-full sm:max-w-xl overflow-y-auto">{member && <AgentProfile
-      member={member} status={statusOf(member)} onAssign={() => assign(member)} onLeave={() => setSelected(null)}
+      member={member} status={statusOf(member)} tone={toneOf(member)} onAssign={() => assign(member)} onLeave={() => setSelected(null)}
       work={recent(member)} workState={workState(member)} capabilitiesFailed={capabilities.isError}
       onSaved={() => queryClient.invalidateQueries({ queryKey: ['agent-roster', workspaceId] })}
     />}</SheetContent></Sheet>
   </div>;
 }
-function AgentProfile({ member, status, onAssign, onLeave, work, workState, capabilitiesFailed, onSaved }: {
-  member: Member; status: ReactNode; onAssign: () => void; onLeave: () => void; work: Work[]; workState: 'loading' | 'failed' | 'ok'; capabilitiesFailed: boolean; onSaved: () => void;
+function AgentProfile({ member, status, tone, onAssign, onLeave, work, workState, capabilitiesFailed, onSaved }: {
+  member: Member; status: ReactNode; tone: AgentStatusTone | null; onAssign: () => void; onLeave: () => void; work: Work[]; workState: 'loading' | 'failed' | 'ok'; capabilitiesFailed: boolean; onSaved: () => void;
 }) {
   const copy = member.custom ? null : profileCopyOf(member.id);
   const art = member.custom ? null : dashboardPortrait(member.id as ProfiledAgentId);
+  const face = useRef<HTMLImageElement>(null);
+  useLiveFace(face, member.id, { enabled: !!art, tone, host: '.agent-profile__hero' });
   const tools = [...new Set(member.records.flatMap(a => a.tools ?? []))];
   return <>
     <div className="agent-profile__hero" data-agent-tone={member.id}>
-      {art && <img className="agent-profile__art" src={art} alt="" decoding="async" draggable={false} />}
+      {art && <img ref={face} className="agent-profile__art" src={art} alt="" decoding="async" draggable={false} />}
       <div className="agent-profile__text">
         {!art && <div className="mb-4"><Portrait member={member} large /></div>}
         <div className="agent-profile__status">{status}</div>

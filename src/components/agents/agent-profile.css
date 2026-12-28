@@ -1,6 +1,8 @@
 /* An agent's profile: one calm header with the character, then facts. No light or gradient of its own. */
 .agent-profile__hero { position: relative; margin: -24px -24px 0; padding: 24px 24px 22px; min-height: 236px; overflow: hidden; background: var(--agent-tone, #1b1d20); border-bottom: 1px solid var(--ag-hairline); display: flex; flex-direction: column; justify-content: flex-end; }
 .agent-profile__art { position: absolute; right: 8px; bottom: 0; height: 224px; width: auto; pointer-events: none; }
+.agent-profile__art[data-live] { visibility: hidden; }
+canvas.agent-profile__art { aspect-ratio: 4 / 5; }
 .agent-profile__text { position: relative; max-width: 54%; }
 .agent-profile__status { font-size: 13px; color: var(--ag-fg-2); }
 .agent-profile__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
