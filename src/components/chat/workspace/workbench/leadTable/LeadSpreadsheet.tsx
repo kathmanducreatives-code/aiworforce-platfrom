@@ -33,7 +33,7 @@ import type { LeadResultPanelAction } from '@/lib/chatActions';
 import type { WorkbenchAccountView } from '@/lib/workbenchAccountView';
 import type { OutreachRowHint } from '@/lib/outreachOpener';
 import type { RowAction } from '@/lib/leadRowAction';
-import { buildLeadCard } from '@/lib/workbench/leadCard';
+import { buildLeadCard, isOutreachOrder } from '@/lib/workbench/leadCard';
 import { qualificationFromRow } from '@/lib/qualifiedLead/rowQualification';
 import { unlockFailureReason, unlockStateFor } from '@/lib/workbench/unlockState';
 import UnlockCell from './UnlockCell';
@@ -156,7 +156,7 @@ export default function LeadSpreadsheet({
             <th className={`${COL.company} sticky left-9 z-[4] bg-[#0f1011] text-left font-normal text-[11.5px] text-[var(--ag-fg-3)] px-3 py-2.5 border-b border-r border-white/[0.07]`}>
               Company
             </th>
-            <TH w={COL.fit}>Fit</TH>
+            <TH w={COL.fit}>{rows.length > 0 && rows.every(isOutreachOrder) ? 'Order' : 'Fit'}</TH>
             <TH w={COL.signal}>Strongest signal</TH>
             <TH w={COL.decisionMaker}>Decision maker</TH>
             <TH w={COL.contact}>Contact details</TH>

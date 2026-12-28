@@ -23,7 +23,7 @@ import { DESK_MIN_WIDTH, useDockable } from "@/components/signals/radar/DockPane
 import CompanyInbox from "@/components/leads/desk/CompanyInbox";
 import CompanyIntelPanel from "@/components/leads/desk/CompanyIntelPanel";
 import { MetricStrip } from "@/components/leads/library/MetricStrip";
-import { applyFilters, EMPTY_FILTERS, runName, TABS, type Filters, type MetricKey, type SavedView, type TabId } from "@/components/leads/library/FilterBar";
+import { applyFilters, EMPTY_FILTERS, readSavedView, runName, TABS, type Filters, type MetricKey, type SavedView, type TabId } from "@/components/leads/library/FilterBar";
 import { LeadCards, LeadTable } from "@/components/leads/library/LeadTable";
 import { BulkActionBar } from "@/components/leads/library/BulkActionBar";
 import { ListsTab } from "@/components/leads/library/ListsTab";
@@ -80,10 +80,7 @@ export default function LeadLibrary() {
   const [augVersion, bump] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const aug = useMemo(() => (workspaceId ? loadLocalAug(workspaceId) : null), [workspaceId, augVersion, data]);
-  const views: SavedView[] = (aug?.savedViews ?? []).filter((v) => !!v.filters).map((v) => {
-    const f = v.filters as Partial<Filters> & { metric?: MetricKey; sort?: SortKey };
-    return { id: v.id, name: v.name, metric: f.metric ?? "all", sort: f.sort ?? "recommended", filters: Object.fromEntries(Object.entries(EMPTY_FILTERS).map(([k, d]) => [k, f[k as keyof Filters] ?? d])) as unknown as Filters };
-  });
+  const views: SavedView[] = (aug?.savedViews ?? []).filter((v) => !!v.filters).map(readSavedView);
   // A list with no leads yet is kept as a named entry without filters.
   const emptyLists = (aug?.savedViews ?? []).filter((v) => !v.filters).map((v) => v.name);
   const writeViews = (fn: (v: ReturnType<typeof loadLocalAug>["savedViews"]) => ReturnType<typeof loadLocalAug>["savedViews"]) => {

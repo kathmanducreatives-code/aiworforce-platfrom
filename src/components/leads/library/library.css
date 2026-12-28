@@ -35,7 +35,7 @@
 .lib-table :is(th, td):first-child { padding-left: 4px; } .lib-table :is(th, td):last-child { padding-right: 4px; }
 .lib-table tbody tr { cursor: pointer; } .lib-table tbody tr:hover td { background: var(--rt-row-hover); }
 .lib-table tr[data-checked='true'] td { background: var(--rt-select-flat); } .lib-table tr[data-checked='true'] td:first-child { box-shadow: var(--rt-rail), inset 0 -1px 0 var(--ag-hairline); }
-.lib-c-chk { width: 34px; } .lib-c-fit { width: 84px; } .lib-c-buyer { width: 18%; } .lib-c-time { width: 19%; } .lib-c-dec { width: 136px; } .lib-c-next { width: 176px; } .lib-c-upd { width: 84px; }
+.lib-c-chk { width: 34px; } .lib-c-fit { width: 102px; } .lib-c-buyer { width: 18%; } .lib-c-time { width: 19%; } .lib-c-dec { width: 136px; } .lib-c-next { width: 176px; } .lib-c-upd { width: 84px; }
 .lib-table .lib-c-upd { text-align: right; }
 @container lib (max-width: 1120px) { .lib-c-upd { display: none; } }
 @container lib (max-width: 960px) { .lib-c-time { display: none; } .lib-c-buyer { width: 24%; } }

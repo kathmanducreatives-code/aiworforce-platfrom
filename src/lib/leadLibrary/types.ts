@@ -59,8 +59,6 @@ export type PhoneStatus =
   | "connected"
   | "callback";
 
-export type FitTier = "strong" | "good" | "soft" | "poor" | "unknown";
-
 export interface LeadSource {
   discoveryMethod: string | null;   // e.g. "Jobs Scraper"
   sourceType: string | null;        // e.g. "Job posting"
@@ -120,8 +118,8 @@ export interface LeadRow {
   emailStatus: EmailStatus;
   phoneStatus: PhoneStatus;
 
+  /** The stored discovery rank: OUTREACH ORDER, never company fit (leadDecisionState.ts `OutreachRange`). */
   fitScore: number | null;
-  fitTier: FitTier;
   whySelected: string | null;
   /** Discovery-pipeline leads: hard requirements not yet established by evidence (needs verification). */
   unverifiedRequirements?: string[];
@@ -245,24 +243,6 @@ export const INTEGRATION_ONLY_EMAIL: EmailStatus[] = [
 
 // ---------- helpers ----------
 
-export function fitTierFromScore(score: number | null): FitTier {
-  if (score == null) return "unknown";
-  if (score >= 80) return "strong";
-  if (score >= 60) return "good";
-  if (score >= 40) return "soft";
-  return "poor";
-}
-
-export function fitTierLabel(tier: FitTier): string {
-  return {
-    strong: "Strong fit",
-    good: "Good fit",
-    soft: "Soft fit",
-    poor: "Poor fit",
-    unknown: "Unknown",
-  }[tier];
-}
-
 export function nextStepFor(row: LeadRow): string {
   if (row.accountStatus === "archived") return "Archive";
   if (!row.strongestSource) return "Research company";
@@ -311,7 +291,7 @@ const CSV_FIELDS: [string, (r: LeadRow) => string | number | null][] = [
   ["industry", (r) => r.industry],
   ["employee_count", (r) => r.employeeCount],
   ["qualification_status", (r) => ACCOUNT_STATUS_LABEL[r.accountStatus]],
-  ["fit_score", (r) => r.fitScore],
+  ["outreach_order", (r) => r.fitScore],
   ["why_selected", (r) => r.whySelected],
   ["recipient_name", (r) => r.selectedRecipient?.fullName ?? null],
   ["recipient_title", (r) => r.selectedRecipient?.title ?? null],

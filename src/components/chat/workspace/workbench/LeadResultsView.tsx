@@ -7,6 +7,7 @@ import LeadDetailDrawer from './leadTable/LeadDetailDrawer';
 import { estimateCredits, recommendNextAction, isRecommendationDispatchable, ACTION_LABEL } from './leadTable/credits';
 import { rowsToCsv, downloadCsv } from './leadTable/csv';
 import LeadFilterBar from './LeadFilterBar';
+import { isOutreachOrder } from '@/lib/workbench/leadCard';
 import {
   EMPTY_WORKBENCH_FILTERS, applyWorkbenchFilters, filterOptionsFrom,
   activeFilterCount, type WorkbenchFilters,
@@ -586,6 +587,7 @@ export default function LeadResultsView({
           shown={filtered.length}
           total={tabRows.length}
           qualifiedTotal={qualifiedTotal}
+          scoreWord={tabRows.length > 0 && tabRows.every(isOutreachOrder) ? 'Order' : 'Fit'}
           onExport={runExport}
           onExportDiagnostic={runDiagnosticExport}
         />
