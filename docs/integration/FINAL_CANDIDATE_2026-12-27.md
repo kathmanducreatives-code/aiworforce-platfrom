@@ -1,6 +1,6 @@
 # Final integration candidate, 27 December 2026
 
-**Status: not deployed. It needs the owner's approval of this exact commit.** It replaces `3c69319f`.
+**Status: deployed to Brain TEST on 28 December 2026, 13:46 UTC, with the owner's approval.** It replaces `3c69319f`. See "Deployment result".
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@
 | Contents | Account 1's `3c69319f` (which holds `dc1328e4`), plus one commit: rejections are read again before an approved check buys anything |
 | Functions | `pilot-chat`, `daily-brief`, `lead-pipeline` |
 | Migrations, secrets, flags, limits, hosted frontend | None |
-| Live now, and the rollback | `857740db` on all three (read with `deploy-status`, 27 December) |
+| Live before, and the rollback | `857740db` on all three (read again just before deploying) |
 
 ## Why `3c69319f` was not deployed
 
@@ -81,6 +81,23 @@ scripts/test-env/brain-test deploy-fn --ref 9fd0d0922df3c791ab27fffa1e95bf115bc3
 | C4 | Spend snapshot again | Identical to the one before |
 
 Not proven by these: ORION's live wording and a real check with a late rejection. Both need a model or provider call.
+
+## Deployment result, 28 December 2026
+
+| # | Result |
+|---|---|
+| C1 | Pass. `pilot-chat` v48, `daily-brief` v32, `lead-pipeline` v35 on `9fd0d092`; signed-out POST 401. That 401 comes from the gateway, so a preflight request was added: each function starts and reports `9fd0d092` |
+| C2 | Pass. Company Brain and Learning load; decision counts unchanged |
+| C3 | Pass. Signals, leads, the brief and an old ORION chat with memory, monitoring, draft and lead-check cards load; no 5xx. Used the canonical frontend `67218b3f` |
+| C4 | **Not a pass.** Two model calls, $0.00184 in total, at 13:48:50 UTC. No Apify, LeadOcean or platform credits, and no database rows changed. Cause below |
+
+**Why C4 did not pass.** During C3 the tester opened an ORION chat holding a lead-verification card. `VerifyLeadsPanel` calls `verify_plan` whenever it is shown, and that reads the original request with a model (`mission_compilation`). The panel says "nothing is bought", which is not quite true. The two calls are in the function logs only, not in the 30-day model meter. For the next C3, open a chat without a lead-verification card.
+
+"Any charge" is a rollback trigger below, so keeping this release or rolling it back is the owner's decision.
+
+`company-brain-memory` and `lisa-monitor` were not deployed: their bundles at this commit are the same as the live ones.
+
+Seen, not from this release: the app calls `tool-availability`, which is not deployed on Brain TEST (404), so Overview says the Firecrawl connection could not be checked.
 
 ## Rollback
 
