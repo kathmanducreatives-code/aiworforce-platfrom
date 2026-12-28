@@ -28,6 +28,8 @@ export interface VerifyPlanView {
   companies: VerifyCompanyPlan[];
   /** Left out because the team marked them "Not a fit" (only when Agentory picked the companies). */
   rejectedByTeam: string[];
+  /** Left out because a mandatory Company Brain exclusion names them, with the rule; selecting one does not lift it. */
+  excludedByBrain: string[];
   gapSummary: Record<string, number>;
   criteria: { id: string; label: string; source: string }[];
   criteriaChanges: { added: string[]; removed: string[] };
@@ -59,6 +61,8 @@ export interface VerifyRunView {
   problems: VerifyProblem[];
   /** Not checked: the team marked them "Not a fit" after the plan was made. */
   rejectedByTeam: string[];
+  /** Not checked: a mandatory Company Brain exclusion names them, with the rule. */
+  excludedByBrain: string[];
   updated: number | null;
 }
 export type VerifyRunOutcome = { kind: 'done'; view: VerifyRunView } | { kind: 'running'; note: string };
@@ -69,7 +73,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const gaps = (v: unknown): VerifyGap[] => (Array.isArray(v) ? v.filter(isObj).map((g) => ({ criterionId: String(g.criterion_id ?? ''), dimension: String(g.dimension ?? ''), reason: String(g.reason ?? '') })) : []);
 
-const leftOut = (v: unknown): string[] => (Array.isArray(v) ? v.filter(isObj).map((c) => str(c.name) ?? str(c.domain) ?? 'a company') : []);
+const leftOut = (v: unknown): string[] => (Array.isArray(v) ? v.filter(isObj).map((c) => `${str(c.name) ?? str(c.domain) ?? 'a company'}${str(c.rule) ? ` (${str(c.rule)})` : ''}`) : []);
 
 async function errorOf(e: (Error & { context?: Response }) | null, fallback: string): Promise<{ error: string; code: string | null }> {
   try {
@@ -99,6 +103,7 @@ export function readVerifyPlan(b: unknown): VerifyPlanView | null {
       record: String(c.record ?? ''), website: String(c.website ?? ''), reused: strs(c.reused), blockers: strs(c.blockers), gaps: gaps(c.gaps),
     })),
     rejectedByTeam: leftOut(v.rejected_by_team),
+    excludedByBrain: leftOut(v.excluded_by_brain),
     gapSummary: isObj(v.gap_summary) ? Object.fromEntries(Object.entries(v.gap_summary).filter(([, n]) => typeof n === 'number')) as Record<string, number> : {},
     criteria: Array.isArray(v.criteria) ? v.criteria.filter(isObj).map((c) => ({ id: String(c.id ?? ''), label: String(c.label ?? c.id ?? ''), source: String(c.source ?? '') })) : [],
     criteriaChanges: { added: strs(changes.added), removed: strs(changes.removed) },
@@ -171,6 +176,7 @@ export function readVerifyRun(b: unknown): VerifyRunView | null {
     stopped: strs(b.stopped),
     problems: problemsOf(b, results),
     rejectedByTeam: leftOut(b.rejected_by_team),
+    excludedByBrain: leftOut(b.excluded_by_brain),
     updated: num(persistence.updated),
   };
 }

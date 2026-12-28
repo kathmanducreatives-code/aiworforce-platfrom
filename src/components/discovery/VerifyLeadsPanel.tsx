@@ -84,6 +84,9 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
           {plan.rejectedByTeam.length > 0 && (
             <p data-testid="verify-left-out">Left out because your team marked {plan.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit”: {firstFive(plan.rejectedByTeam)}. To check one anyway, select it yourself.</p>
           )}
+          {plan.excludedByBrain.length > 0 && (
+            <p data-testid="verify-excluded">Left out because your Company Brain excludes {plan.excludedByBrain.length === 1 ? 'it' : 'them'}: {firstFive(plan.excludedByBrain)}. Selecting a company does not lift this; change the exclusion in your Company Brain.</p>
+          )}
           {(plan.criteriaChanges.added.length > 0 || plan.criteriaChanges.removed.length > 0) && (
             <p className="text-tone-attn">Criteria changed since discovery: {[...plan.criteriaChanges.added.map((x) => `+${x}`), ...plan.criteriaChanges.removed.map((x) => `−${x}`)].join(', ')}</p>
           )}
@@ -145,6 +148,9 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
             {run.status === 'partial' && !run.problems.length && <span className="text-tone-attn"> · partial: {run.stopped.join('; ')}</span>}</p>
           {run.rejectedByTeam.length > 0 && (
             <p data-testid="verify-run-left-out">Not checked, because your team marked {run.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit” after the plan was made: {firstFive(run.rejectedByTeam)}. To check one anyway, select it yourself.</p>
+          )}
+          {run.excludedByBrain.length > 0 && (
+            <p data-testid="verify-run-excluded">Not checked, because your Company Brain excludes {run.excludedByBrain.length === 1 ? 'it' : 'them'}: {firstFive(run.excludedByBrain)}. Change the exclusion in your Company Brain to allow {run.excludedByBrain.length === 1 ? 'it' : 'them'}.</p>
           )}
           {run.problems.map((p) => (
             <div key={`${p.step}:${p.detail}`} className="ag-inset px-3 py-2" role="alert" data-testid="verify-problem">

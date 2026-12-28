@@ -6,6 +6,8 @@ import { handleVerifyRequest, parseVerifyRequest } from "../../supabase/function
 import { detectVerifyIntent } from "../../supabase/functions/_shared/leadPipeline/verifyIntent.ts";
 import { planVerification, readLimit, readVerifyPlan, readVerifyRun, runVerification, factWords } from "../../src/lib/leadVerification.ts";
 import type { Invoke } from "../../src/lib/strategyDiscovery.ts";
+import { loadCompanyExclusions } from "../../supabase/functions/_shared/companyExclusions.ts";
+import { brainDb, NOW, WS as RULES_WS } from "../fixtures/exclusionCases.ts";
 import { PLAN, WS, world } from "../fixtures/verifyWorld.ts";
 
 function invokeFor(d: ReturnType<typeof world>["d"]): { invoke: Invoke; bodies: unknown[] } {
@@ -126,4 +128,28 @@ Deno.test("companies the team rejected are named as left out of the plan", async
   assert(r.ok && r.value.kind === "done", JSON.stringify(r));
   const v = (r.value as { kind: "done"; view: NonNullable<ReturnType<typeof readVerifyRun>> }).view;
   assertEquals([v.rejectedByTeam, v.results.some((x) => x.name === w.rows[1].name)], [[w.rows[1].name!], false]);
+});
+
+Deno.test("a company the Company Brain excludes is named with its rule, even when a person selected it", async () => {
+  const w = world();
+  const rules = (...r: [string, string][]) => { w.d.companyExclusions = () => loadCompanyExclusions(brainDb(r), RULES_WS, NOW); };
+  rules(["company", "Kettle Valve Works"]);
+  const kettle = w.rows.find((x) => x.name === "Kettle Valve Works")!, other = w.rows.find((x) => x !== kettle)!;
+  const p = await planVerification(invokeFor(w.d).invoke, WS, { lead_ids: [kettle.leadId, other.leadId] });
+  assert(p.ok, p.ok ? "" : p.error);
+  assertEquals([p.value!.companies.map((c) => c.name), p.value!.excludedByBrain, p.value!.rejectedByTeam], [[other.name], ["Kettle Valve Works (company Kettle Valve Works)"], []]);
+  // Alone, the check is refused in words, not shown as an empty plan.
+  const alone = await planVerification(invokeFor(w.d).invoke, WS, { lead_ids: [kettle.leadId] });
+  assertEquals([alone.ok, alone.ok ? null : alone.code], [false, "all_excluded_by_brain"]);
+  assertStringIncludes(alone.ok ? "" : alone.error, "Company Brain excludes");
+  // Excluded between the plan and the run: the result names it.
+  rules();
+  const both = await planVerification(invokeFor(w.d).invoke, WS, { lead_ids: [kettle.leadId, other.leadId] });
+  assert(both.ok);
+  assertEquals(both.value.excludedByBrain, []);
+  rules(["company", "Kettle Valve Works"]);
+  const r = await runVerification(invokeFor(w.d).invoke, WS, both.value);
+  assert(r.ok && r.value.kind === "done", JSON.stringify(r));
+  const v = (r.value as { kind: "done"; view: NonNullable<ReturnType<typeof readVerifyRun>> }).view;
+  assertEquals([v.excludedByBrain.length, v.results.some((x) => x.name === kettle.name)], [1, false]);
 });
