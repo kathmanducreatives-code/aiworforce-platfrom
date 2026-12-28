@@ -40,7 +40,6 @@ export default function ReadinessRing({ value, size = 96, label = 'Agent Readine
             initial={false}
             animate={{ strokeDashoffset: offset }}
             transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-            style={{ filter: 'drop-shadow(0 0 8px rgba(57, 196, 169,0.55))' }}
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">

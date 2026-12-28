@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import {
   ArrowLeft, User, MapPin, Briefcase, GraduationCap, Linkedin,
   Mail, Bookmark, Download, ExternalLink, Copy, Check,
-  ChevronLeft, ChevronRight, Sparkles, Calendar, ScanSearch
+  ChevronLeft, ChevronRight, Calendar, ScanSearch
 } from "lucide-react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { VerdantBackground } from "@/components/ui/VerdantBackground";
@@ -455,7 +455,7 @@ const ICPCandidateDetail = () => {
             {profile.match_reason && profile.similarity_score && (
               <SectionCard index={1}>
                 <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-[#059467]" /> Match Analysis
+                  Match Analysis
                 </h3>
                 <div className="flex items-center gap-4">
                   <div className="relative w-14 h-14 shrink-0">

@@ -28,7 +28,7 @@ export function SceneFrame({ eyebrow, title, helper, children, footer, width = '
         lightY.set(((event.clientY - bounds.top) / bounds.height) * 100);
       }}
       onPointerLeave={() => { lightX.set(50); lightY.set(0); }}
-      className={`relative mx-auto w-full overflow-hidden rounded-[22px] border border-primary/20 bg-card/80 backdrop-blur-xl ${max}`}
+      className={`relative mx-auto w-full overflow-hidden rounded-[22px] border border-primary/20 bg-card ${max}`}
       style={{
         backgroundImage: 'linear-gradient(135deg, hsl(var(--foreground) / 0.055), transparent 45%, hsl(var(--primary) / 0.025))',
         boxShadow: 'inset 0 1px 0 hsl(var(--foreground) / 0.10), inset 0 -1px 0 hsl(var(--primary) / 0.06), 0 24px 64px -32px rgba(0,0,0,0.65), 0 0 48px -24px hsl(var(--primary) / 0.22)',

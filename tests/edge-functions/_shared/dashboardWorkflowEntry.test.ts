@@ -111,7 +111,7 @@ Deno.test("A workflow launch is a page entry with no conversation and never clai
 });
 
 Deno.test("No direct page caller sends an action_source to pilot-chat without a conversation or entry: 'page'", async () => {
-  for (const f of ["src/pages/Workflows.tsx", "src/components/dashboard/FirstRunHelper.tsx", "src/components/help/AskPilotAboutPage.tsx"]) {
+  for (const f of ["src/pages/Workflows.tsx", "src/hooks/useFirstWorkflow.ts", "src/components/help/AskPilotAboutPage.tsx"]) {
     const src = await Deno.readTextFile(new URL(`../../../${f}`, import.meta.url));
     assertFalse(src.includes("pilotChat("), `${f} goes through the chat command bus (page entry), not a bare pilotChat call`);
     assertFalse(/confirmed:\s*true/.test(src), `${f} must not pre-approve discovery`);

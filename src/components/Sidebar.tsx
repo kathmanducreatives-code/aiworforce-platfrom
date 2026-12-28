@@ -1,12 +1,14 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion, type Transition } from 'framer-motion';
+import CommandBar from './dock/CommandBar';
 import CreditPill from './credits/CreditPill';
 import ProfileMenu from './account/ProfileMenu';
 import { TOUR_TAG_BY_NAV_KEY } from './tour/tourSteps';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useApprovals } from '@/hooks/useApprovals';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
+import { shortcut } from '@/lib/nav/shortcut';
 import { approvalBadge } from '@/lib/nav/approvalBadge';
 import {
   IconDashboard, IconAwaiting, IconWorkflows,
@@ -99,7 +101,7 @@ function resolveActiveKey(pathname: string): string | null {
   return null;
 }
 
-const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
+const Sidebar = ({ collapsed, onToggle, onOpenCommandPalette }: SidebarProps) => {
   const { pathname } = useLocation();
   const activeKey = resolveActiveKey(pathname);
   const travel = useReducedMotion() ? INDICATOR_INSTANT : INDICATOR_TRAVEL;
@@ -127,6 +129,13 @@ const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
         <div className="sb__account">
           <ProfileMenu collapsed={collapsed} />
         </div>
+        {onOpenCommandPalette && (
+          <div className="sb__command">
+            <RailTip collapsed={collapsed} label={`Search and commands · ${shortcut('K')}`}>
+              <CommandBar onOpen={onOpenCommandPalette} />
+            </RailTip>
+          </div>
+        )}
       </header>
 
       {/* layoutScroll: the indicator measures correctly even if the nav scrolls. */}
@@ -186,7 +195,7 @@ export function RailTip({ collapsed, label, children }: { collapsed: boolean; la
 function ChatNavItem({ collapsed }: { collapsed: boolean }) {
   const { open, mode } = useChatWorkspace();
   return (
-    <RailTip collapsed={collapsed} label="Workforce Chat">
+    <RailTip collapsed={collapsed} label={`Workforce Chat · ${shortcut('J')}`}>
       <button
         type="button"
         className="sb__row sb__button"
@@ -194,9 +203,12 @@ function ChatNavItem({ collapsed }: { collapsed: boolean }) {
         data-active={mode !== 'closed' ? 'true' : undefined}
         aria-expanded={mode !== 'closed'}
         aria-label={collapsed ? 'Workforce Chat' : undefined}
+        aria-keyshortcuts="Meta+J Control+J"
+        data-tour="command-dock"
       >
         <IconChat className="sb__icon" size={18} />
         <span className="sb__label">Workforce Chat</span>
+        <kbd className="sb__kbd" aria-hidden="true">{shortcut('J')}</kbd>
       </button>
     </RailTip>
   );

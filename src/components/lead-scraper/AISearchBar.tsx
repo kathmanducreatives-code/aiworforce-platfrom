@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sparkles, Search, Loader2, Zap, Globe } from "lucide-react";
+import { Search, Loader2, Zap, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -99,7 +99,7 @@ export const AISearchBar = ({
             </>
           ) : (
             <>
-              {mode === 'advanced' ? <Globe className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
+              {mode === 'advanced' ? <Globe className="w-5 h-5" /> : <Search className="w-5 h-5" />}
               <span>{mode === 'advanced' ? "Advanced Search" : "AI Search"}</span>
             </>
           )}

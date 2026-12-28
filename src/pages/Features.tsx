@@ -1,7 +1,7 @@
 import Header from "@/components/Header";
 import Footer from "@/components/landing/Footer";
 import PremiumBackground from "@/components/landing/PremiumBackground";
-import { Search, Brain, GitBranch, Mail, TrendingUp, CheckCircle, Zap, ShieldCheck, Database, Sparkles, ArrowRight, Target, Users } from "lucide-react";
+import { Search, Brain, GitBranch, Mail, TrendingUp, CheckCircle, Zap, ShieldCheck, Database, ArrowRight, Target, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -78,7 +78,6 @@ const Features = () => {
               variant="outline" 
               className="border-primary/30 text-primary mb-8 animate-fade-in"
             >
-              <Sparkles className="w-3 h-3 mr-2" />
               Revolutionary AI Technology
             </Badge>
             

@@ -12,23 +12,25 @@ Deno.test("Cmd+K is the command palette's alone; the chat toggles on Cmd+J", () 
   assert(read("src/components/dock/CommandBar.tsx").includes("⌘K"), "the top bar's hint stays true");
 });
 
-Deno.test("one page-header pattern: shared PageHeader keeps the department header's proportions", () => {
+Deno.test("one page-header pattern: every header draws from the same workspace-page styles", () => {
   const dept = read("src/components/layout/department/DepartmentHeader.tsx");
   const shared = read("src/components/shared/PageHeader.tsx");
-  for (const cls of ["text-[12.5px] font-medium tracking-[-0.003em] text-[var(--ag-fg-3)]", "mt-1.5 text-[28px] font-[560] leading-[1.15] tracking-[-0.028em]", "mt-1.5 max-w-[62ch] text-[14px] leading-relaxed text-[var(--ag-fg-2)]"]) {
-    assert(dept.includes(cls) && shared.includes(cls), cls);
-  }
+  for (const cls of ["ws-title", "ws-sub"]) assert(dept.includes(cls) && shared.includes(cls), cls);
+  for (const p of ["Signals", "Content", "AwaitingYou"]) assert(read(`src/pages/${p}.tsx`).includes("<DepartmentHeader"), p);
+  assert(read("src/components/leads/library/LibraryHeader.tsx").includes("<DepartmentHeader"), "Lead Library");
   assert(shared.includes('aria-label="Breadcrumb"') && shared.includes('aria-current="page"'), "breadcrumbs stay navigable");
 });
 
-Deno.test("Stage E: one compact chat launcher replaces the floating composer", () => {
+Deno.test("Stage E: search and chat live in the sidebar; no bar sits above the page and nothing floats", () => {
   const layout = read("src/components/MainLayout.tsx");
   assert(!layout.includes("CommandDock"), "the floating dock is gone from the shell");
-  assert(/<CommandBar onOpen=\{\(\) => setCommandOpen\(true\)\} \/>\s*<ChatLauncher \/>/.test(layout), "desktop: the launcher sits beside the ⌘K bar in the top bar");
-  assert(read("src/components/MobileHeader.tsx").includes("<ChatLauncher compact />"), "mobile: an icon in the header, nothing floating");
+  assert(!/<(CommandBar|ChatLauncher)\b/.test(layout), "no global strip above the page");
+  const sidebar = read("src/components/Sidebar.tsx");
+  assert(sidebar.includes("<CommandBar onOpen={onOpenCommandPalette} />"), "desktop: search is in the sidebar");
+  assert(sidebar.includes('data-tour="command-dock"') && sidebar.includes("Workforce Chat"), "desktop: so is Workforce Chat, with the tour's anchor");
+  assert(read("src/components/MobileHeader.tsx").includes("<ChatLauncher"), "mobile: an icon in the header");
   const launcher = read("src/components/dock/ChatLauncher.tsx");
   assert(launcher.includes("chat.open()") && launcher.includes("⌘J"), "it only opens the chat, and says how to from the keyboard");
-  assert(launcher.includes('data-tour="command-dock"'), "the product tour keeps its anchor");
   assert(!/className="[^"]*\bfixed\b/.test(launcher), "the launcher never floats over content");
   const ctx = read("src/contexts/ChatWorkspaceContext.tsx");
   assert(ctx.includes("e.key === '\\\\'"), "the old dock's Cmd+\\ still opens the chat");
@@ -56,8 +58,9 @@ Deno.test("Stage E: small repeated controls carry no backdrop blur", () => {
   }
 });
 
-Deno.test("Stage F: Lead Library tabs never overlap the sort row on phones", () => {
-  const toolbar = read("src/components/leads/library/Toolbar.tsx");
-  assert(toolbar.includes('className="basis-full min-w-0 sm:basis-0 sm:flex-1"'), "tabs take their own row below sm");
-  assert(read("src/components/layout/department/DepartmentTabs.tsx").includes("shrink-0 whitespace-nowrap"), "a tab label never wraps under its neighbour");
+Deno.test("Stage F: Lead Library tabs never overlap the toolbar on phones", () => {
+  assert(!read("src/components/leads/library/Toolbar.tsx").includes("DepartmentTabs"), "tabs have a row of their own");
+  const css = read("src/styles/workspace-page.css");
+  assert(/\.ws-tab \{[^}]*flex-shrink: 0[^}]*white-space: nowrap/.test(css), "a tab label never wraps under its neighbour");
+  assert(/\.ws-tabs \{[^}]*overflow-x: auto/.test(css), "a long row scrolls");
 });

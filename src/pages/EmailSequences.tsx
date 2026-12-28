@@ -56,6 +56,7 @@ const EmailSequences = () => {
   const navigate = useNavigate();
   const [sequences, setSequences] = useState<SequenceGroup[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [folders, setFolders] = useState<string[]>([]);
   const [expandedSequence, setExpandedSequence] = useState<string | null>(null);
   const [sendingEmails, setSendingEmails] = useState(false);
@@ -68,6 +69,7 @@ const EmailSequences = () => {
   const fetchSequences = async () => {
     try {
       setLoading(true);
+      setLoadError(false);
 
       // Fetch emails
       const { data: emailsData, error: emailsError } = await supabase
@@ -146,11 +148,7 @@ const EmailSequences = () => {
       setSequences(Object.values(grouped));
     } catch (error) {
       console.error('Error fetching sequences:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load sequences.",
-        variant: "destructive"
-      });
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -263,13 +261,14 @@ const EmailSequences = () => {
     return <Badge variant="secondary" className="bg-[rgb(217_169_91/0.1)] text-[#dcb878] text-xs">Pending</Badge>;
   };
 
+  // A count that did not load is unknown, not zero.
+  const unknown = loading || loadError;
   return (
     <div className="min-h-screen w-full bg-transparent">
       <main className="max-w-[1280px] mx-auto px-6 lg:px-8 py-6 space-y-6">
         <PageHeader
-          title="Email Sequences"
-          subtitle="Manage your automated email campaigns"
-          breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Email Sequences' }]}
+          title="Sequences"
+          subtitle="Follow-up emails that go out in steps."
           primaryAction={{
             label: sendingEmails ? 'Sending...' : 'Send Pending',
             onClick: handleSendPendingEmails,
@@ -284,11 +283,11 @@ const EmailSequences = () => {
 
         {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <MetricCard label="Sequences" value={sequences.length} icon={<Mail className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
-          <MetricCard label="Pending" value={sequences.reduce((acc, s) => acc + s.pending_count, 0)} icon={<Clock className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
-          <MetricCard label="Sent" value={sequences.reduce((acc, s) => acc + s.sent_count, 0)} icon={<Send className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
-          <MetricCard label="Opens" value={sequences.reduce((acc, s) => acc + s.total_opens, 0)} icon={<Eye className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
-          <MetricCard label="Clicks" value={sequences.reduce((acc, s) => acc + s.total_clicks, 0)} icon={<MousePointer className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Sequences" value={unknown ? '—' : sequences.length} icon={<Mail className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Pending" value={unknown ? '—' : sequences.reduce((acc, s) => acc + s.pending_count, 0)} icon={<Clock className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Sent" value={unknown ? '—' : sequences.reduce((acc, s) => acc + s.sent_count, 0)} icon={<Send className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Opens" value={unknown ? '—' : sequences.reduce((acc, s) => acc + s.total_opens, 0)} icon={<Eye className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
+          <MetricCard label="Clicks" value={unknown ? '—' : sequences.reduce((acc, s) => acc + s.total_clicks, 0)} icon={<MousePointer className="h-4 w-4 text-[var(--ag-fg-3)]" />} />
         </div>
 
         {/* Create New Section */}
@@ -330,6 +329,11 @@ const EmailSequences = () => {
             {loading ? (
               <div className="text-center py-8 text-muted-foreground">
                 Loading sequences...
+              </div>
+            ) : loadError ? (
+              <div className="py-10 text-center" role="alert">
+                <p className="text-sm text-foreground">Your sequences did not load. Nothing has been lost.</p>
+                <button type="button" onClick={() => void fetchSequences()} className="ag-btn ag-btn-secondary mt-4 h-10 rounded-lg px-4 text-[13px]">Try again</button>
               </div>
             ) : sequences.length === 0 ? (
               <div className="text-center py-12">

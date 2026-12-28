@@ -29,6 +29,7 @@ import { hydrateOutreachStage } from "@/lib/outreachStageView";
 import { requirementEvidenceLines } from "./requirementEvidence";
 import { contactIsVerified, pipelineRoleVerification, pipelineUnverifiedRequirements } from "./contactVerification";
 import type { OutreachStageView } from "@/lib/workbenchAccountView";
+import { readCompanyRecord, type CompanyRecord } from "./companyRecord";
 
 // ----------------------------------------------------------------- inputs -----
 
@@ -244,6 +245,8 @@ export interface CanonicalLeadView {
     events: CanonicalActivityEvent[];
   };
   warnings: string[];
+  /** What the discovery pipeline stored about the company: checks, facts, signals, people. Display only. */
+  record?: CompanyRecord;
 }
 
 // ------------------------------------------------------------- primitives -----
@@ -673,6 +676,13 @@ export function deriveCanonicalLeadView(input: DeriveCanonicalLeadInput): Canoni
     provenance: { discoverySources, searchRunIds, providerReferences, evidenceIds: [], sourceCompleteness },
     activity: { lastActivityAt: events[0]?.at ?? null, events },
     warnings,
+    record: readCompanyRecord({
+      leadRaw: repJsonb, accountRaw: account.raw, accountSource: str(account.source),
+      reported: { industry: str(account.industry), employees: account.employee_count ?? null, location: str(account.location) },
+      people: contacts.filter((c) => c.account_id === account.id).map(contactView).map((c) => ({
+        id: c.contactId ?? "", name: c.fullName, title: c.title, email: c.email, phone: c.phone, linkedinUrl: c.linkedinUrl, verified: c.verified, role: c.roleVerification ?? null,
+      })),
+    }),
   };
 }
 

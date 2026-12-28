@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Loader2, Rocket, Sparkles } from 'lucide-react';
+import { Loader2, Rocket, Brain } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import CharacterCard from './CharacterCard';
 import type { BuilderForm } from './types';
@@ -108,7 +108,7 @@ export default function DeployScreen({ form, submitting, onDeploy, onBack }: Pro
         </div>
 
         <p className="text-[10px] text-muted-foreground text-center inline-flex items-center gap-1 justify-center w-full">
-          <Sparkles className="w-3 h-3 text-emerald-400" /> Company Brain inherited automatically
+          <Brain className="w-3 h-3 text-emerald-400" /> Company Brain inherited automatically
         </p>
       </div>
     </div>

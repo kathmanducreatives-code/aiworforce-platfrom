@@ -26,7 +26,7 @@ export default class RouteErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children;
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl border border-border bg-card/90 backdrop-blur-xl p-6 text-center shadow-2xl">
+        <div className="max-w-md w-full rounded-2xl border border-border bg-card p-6 text-center shadow-2xl">
           <AlertTriangle className="h-6 w-6 text-warning mx-auto mb-3" />
           <div className="text-base font-medium mb-1 text-foreground">This page hit a problem</div>
           <div className="text-xs text-muted-foreground mb-5 break-words">

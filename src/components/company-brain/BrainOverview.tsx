@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, ArrowUpRight, Building2, CheckCircle2, ChevronDown, Globe, Linkedin, Pencil, Plus, RotateCcw, Sparkles,
+  ArrowRight, ArrowUpRight, Building2, CheckCircle2, ChevronDown, Globe, Linkedin, Pencil, Plus, RotateCcw, 
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -82,8 +82,8 @@ export function BrainOverview({ brain, active, activatedAt, saved, syncing, onEd
       <header className="brain-header">
         <div className="min-w-0">
           {scopeSwitcher && <div className="mb-3">{scopeSwitcher}</div>}
-          <p className="brain-eyebrow">{clientName ? 'Client Brain' : 'Company Brain'}</p>
-          <h1 className="brain-title">{clientName ? <>{clientName}<span className="text-[var(--ag-fg-3)]"> · go-to-market intelligence</span></> : 'Your go-to-market intelligence'}</h1>
+          {clientName && <p className="brain-eyebrow">Client Brain</p>}
+          <h1 className="brain-title">{clientName ? <>{clientName}<span className="text-[var(--ag-fg-3)]"> · go-to-market intelligence</span></> : 'Company Brain'}</h1>
           <p className="brain-lede">{clientName
             ? 'Everything your AI team knows about this client — who it sells to, when to reach out, how to sound. It never mixes with your company or other clients.'
             : 'Everything your AI team knows about who you sell to, when to reach out, and how to sound.'}{editable ? ' Click anything to change it.' : ''}</p>
@@ -240,7 +240,7 @@ function OverviewPanel({ brain, health, saved, onEdit, onSaveFields, onOpenTab, 
             <p className="brain-kicker">Your ideal customer</p>
             <h3 id="brain-icp-title" className="brain-card-title">In one paragraph</h3>
           </div>
-          {editable && <span className="brain-card-hint"><Sparkles size={12} aria-hidden />Click a highlighted phrase to change it</span>}
+          {editable && <span className="brain-card-hint">Click a highlighted phrase to change it</span>}
         </div>
         <div className="brain-icp-text">
           {sentences.map((sentence, i) => (

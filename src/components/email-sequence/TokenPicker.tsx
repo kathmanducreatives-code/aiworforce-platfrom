@@ -4,7 +4,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Sparkles } from "lucide-react";
+import { Braces } from "lucide-react";
 
 interface Token {
   name: string;
@@ -35,7 +35,7 @@ const TokenPicker = ({ onTokenSelect }: TokenPickerProps) => {
           size="sm"
           className="gap-2"
         >
-          <Sparkles className="h-4 w-4" />
+          <Braces className="h-4 w-4" />
           Insert Token
         </Button>
       </PopoverTrigger>

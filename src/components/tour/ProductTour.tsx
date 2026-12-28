@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { useProductTour } from '@/hooks/useProductTour';
@@ -11,7 +11,7 @@ import GuideCard from './GuideCard';
 
 /**
  * Pilot-led contextual product tour. Mounted once in MainLayout.
- * - Auto-opens after onboarding if not completed and not skipped.
+ * - Never opens by itself: it covered the page people had come to use.
  * - Listens to `agentory:tour:restart` to be reopened from anywhere.
  * - Spotlights the real UI for each step; falls back to centered card
  *   when the anchor can't be found or the viewport is too small.
@@ -19,43 +19,16 @@ import GuideCard from './GuideCard';
 export default function ProductTour() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { shouldAutoOpen, consumeTourPending, markCompleted, markSkipped, restart } = useProductTour();
+  const { markCompleted, markSkipped, restart } = useProductTour();
   const { data: brain } = useCompanyBrain();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
 
   const firstMove = useMemo(() => recommendFirstMove(brain?.profile), [brain?.profile]);
 
-  // AUTO-OPEN AT MOST ONCE PER MOUNT.
-  //
-  // This effect re-runs whenever `open` changes, so closing the tour used to
-  // re-enter it immediately: `close()` sets open=false, the effect fires, and
-  // `shouldAutoOpen` is still true because the completion write has not
-  // round-tripped yet — so it reopened at index 0. That is the restart loop, and
-  // it happened even when persistence worked.
-  //
-  // The ref settles the decision for this mount. The database stays the
-  // cross-mount source of truth: on a genuine remount the ref resets and
-  // `shouldAutoOpen` is re-evaluated from persisted `onboarding_meta`.
-  const settledRef = useRef(false);
-
-  useEffect(() => {
-    if (open || settledRef.current) return;
-    const pending = consumeTourPending();
-    if (pending || shouldAutoOpen) {
-      settledRef.current = true;
-      setIndex(0);
-      setOpen(true);
-    }
-  }, [open, shouldAutoOpen, consumeTourPending]);
-
   // Listen for restart events from menus / command palette.
   useEffect(() => {
     const handler = async () => {
-      // Explicit reopen. `restart()` clears the persisted completion, which makes
-      // `shouldAutoOpen` true again — settling the ref keeps that from racing
-      // with the deliberate open below.
-      settledRef.current = true;
       await restart();
       setIndex(0);
       setOpen(true);

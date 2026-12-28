@@ -75,7 +75,7 @@ const STEP_SPECS: StepSpec[] = [
     featureName: 'Orion',
     title: 'Orion',
     body: 'Your flexible command center. Ask Orion anything, or mention an agent directly.',
-    where: 'Command dock at the bottom.',
+    where: 'Workforce Chat in the sidebar, or ⌘J.',
     useItFor: 'Asking Orion for custom work or giving direct tasks to Atlas, Lisa, and Lyra.',
     tryFirst: 'Ask “What should I do next?”',
     ctaLabel: 'Open Orion',

@@ -40,7 +40,7 @@ export default function AgentPortrait({ agentId, name, src, size, shape = 'circl
     bounds.current = null;
     const el = host.current;
     if (!el) return;
-    ['--portrait-rx', '--portrait-ry', '--portrait-x', '--portrait-y'].forEach(key => el.style.removeProperty(key));
+    ['--portrait-rx', '--portrait-ry'].forEach(key => el.style.removeProperty(key));
     el.removeAttribute('data-tracking');
   }
   function move(event: PointerEvent<HTMLSpanElement>) {
@@ -55,8 +55,6 @@ export default function AgentPortrait({ agentId, name, src, size, shape = 'circl
       frame.current = null;
       el.style.setProperty('--portrait-rx', `${-y * 4}deg`);
       el.style.setProperty('--portrait-ry', `${x * 4}deg`);
-      el.style.setProperty('--portrait-x', `${50 + x * 24}%`);
-      el.style.setProperty('--portrait-y', `${38 + y * 24}%`);
       el.setAttribute('data-tracking', 'true');
     });
   }
@@ -64,7 +62,6 @@ export default function AgentPortrait({ agentId, name, src, size, shape = 'circl
     <span className="ag-portrait__lens">
       {image && failedSrc !== image ? <img src={image} alt="" draggable={false} decoding="async" loading="lazy" onError={() => setFailedSrc(image)} className="ag-portrait__image" /> : <span className="ag-portrait__initial">{label.charAt(0).toUpperCase()}</span>}
       <span className="ag-portrait__shade" />
-      <span className="ag-portrait__light" />
     </span>
   </span>;
 }

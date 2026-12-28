@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import AgentAvatar from '@/components/agents/AgentAvatar';
 import {
-  Sparkles, Play, ArrowRightLeft, AlertCircle, Check, X, CheckCircle2,
+  ListChecks, Play, ArrowRightLeft, AlertCircle, Check, X, CheckCircle2,
 } from 'lucide-react';
 import type { DBActivity, ActivityEventType } from '@/lib/orchestration';
 
@@ -22,7 +22,7 @@ const deptStroke: Record<string, string> = {
 };
 
 const eventChrome: Record<ActivityEventType, { label: string; icon: any; tint: string; border: string }> = {
-  plan_created:      { label: 'Plan',     icon: Sparkles,     tint: 'text-primary',       border: 'border-l-primary/70' },
+  plan_created:      { label: 'Plan',     icon: ListChecks,     tint: 'text-primary',       border: 'border-l-primary/70' },
   agent_started:     { label: 'Started',  icon: Play,         tint: 'text-blue-400',      border: 'border-l-blue-500/70' },
   handoff:           { label: 'Handoff',  icon: ArrowRightLeft, tint: 'text-zinc-400',    border: 'border-l-zinc-500/70' },
   awaiting_approval: { label: 'Awaiting', icon: AlertCircle,  tint: 'text-amber-400',     border: 'border-l-amber-500/70' },

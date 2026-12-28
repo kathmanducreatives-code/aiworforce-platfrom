@@ -14,15 +14,15 @@ export const TILT_MAX_DEG = 2;
 /** Maximum portrait parallax, pixels (horizontal; vertical is 60% of it). */
 export const TILT_PARALLAX_PX = 5;
 
-export const TILT_VARS = ['--tilt-rx', '--tilt-ry', '--tilt-px', '--tilt-py', '--tilt-gx', '--tilt-gy'] as const;
+export const TILT_VARS = ['--tilt-rx', '--tilt-ry', '--tilt-px', '--tilt-py'] as const;
 export type TiltVar = (typeof TILT_VARS)[number];
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
 
 /**
  * The custom properties for a pointer at (x, y), each a fraction of the card's width and height
- * (0,0 top-left; 1,1 bottom-right). The card leans toward the cursor, the portrait drifts with it,
- * and the reflection sits under it — three different amounts of movement, which reads as depth.
+ * (0,0 top-left; 1,1 bottom-right). The card leans toward the cursor and the portrait drifts with it.
+ * There is no reflection: light belongs to the app's background, not to a card.
  */
 export function cardTiltVars(x: number, y: number): Record<TiltVar, string> {
   const nx = clamp01(x) * 2 - 1; // -1 … 1
@@ -33,8 +33,6 @@ export function cardTiltVars(x: number, y: number): Record<TiltVar, string> {
     '--tilt-ry': `${r(nx * TILT_MAX_DEG, 2)}deg`,
     '--tilt-px': `${r(nx * TILT_PARALLAX_PX, 1)}px`,
     '--tilt-py': `${r(ny * TILT_PARALLAX_PX * 0.6, 1)}px`,
-    '--tilt-gx': `${r(clamp01(x) * 100, 1)}%`,
-    '--tilt-gy': `${r(clamp01(y) * 100, 1)}%`,
   };
 }
 

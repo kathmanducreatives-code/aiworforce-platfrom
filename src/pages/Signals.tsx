@@ -1,14 +1,16 @@
-// Signals · Market Intelligence (Midnight Emerald redesign).
+// Signals: LISA's market intelligence.
 // Three views — Signal feed (default), Monitoring, Scan history — with one contextual panel at a time
 // (signal intelligence, plan detail, or LISA). The same hooks, filters, review writes, monitoring
 // decisions, Run once and radar scan as before the redesign; only the presentation changed.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Loader2, MessageSquare, Radar, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import '@/components/signals/radar/radar.css';
 import EditRadarDrawer from '@/components/signals/EditRadarDrawer';
+import DepartmentHeader, { HeaderMetrics } from '@/components/layout/department/DepartmentHeader';
+import DepartmentTabs from '@/components/layout/department/DepartmentTabs';
 import SituationStrip from '@/components/signals/SituationStrip';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
@@ -19,15 +21,18 @@ import { useDepartmentAgentStatus } from '@/hooks/useDepartmentAgentStatus';
 import { deriveRadarBrief, type BriefSignal } from '@/lib/radarBrief';
 import { isFixtureFeedSignal, matchesCategory, matchesReview, signalCounters, signalTab, type ReviewFilter, type SignalCategoryFilter } from '@/lib/signalCardView';
 import { radarScanOutcome } from '@/lib/radarScanOutcome';
+import { brainTexts } from '@/lib/editorialText';
 import { resolveAgent } from '@/lib/agentResolver';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import SignalFeedView, { type PrimaryTab } from '@/components/signals/radar/SignalFeedView';
-import SignalIntelPanel from '@/components/signals/radar/SignalIntelPanel';
+import SignalIntelPanel, { type ReportTab } from '@/components/signals/radar/SignalIntelPanel';
 import MonitoringView from '@/components/signals/radar/MonitoringView';
 import PlanDetailPanel from '@/components/signals/radar/PlanDetailPanel';
 import ScanHistoryView from '@/components/signals/radar/ScanHistoryView';
 import LisaPanel from '@/components/signals/radar/LisaPanel';
-import DockPanel, { useDockable } from '@/components/signals/radar/DockPanel';
+import DockPanel, { DESK_MIN_WIDTH, useDockable } from '@/components/signals/radar/DockPanel';
+import DossierPanel from '@/components/signals/dossier/DossierPanel';
+import IntelligenceDesk from '@/components/signals/dossier/IntelligenceDesk';
 import { usePlanActions, useProviderStatus, useScanRuns } from '@/components/signals/radar/useRadarOps';
 import type { CardReview } from '@/components/signals/radar/SignalRow';
 
@@ -67,8 +72,39 @@ export default function Signals() {
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
   const [editRadarOpen, setEditRadarOpen] = useState(false);
   const docked = useDockable();
+  const wide = useDockable(DESK_MIN_WIDTH);
+  const [expanded, setExpanded] = useState(false);
+  const [reportTab, setReportTab] = useState<ReportTab>('overview');
+  // Signals whose qualification has a plan or a run stay mounted while others are read.
+  const [held, setHeld] = useState<string[]>([]);
+  const hold = useCallback((id: string, on: boolean) => setHeld((h) => (h.includes(id) === on ? h : on ? [...h, id] : h.filter((x) => x !== id))), []);
+  // The desk replaces the feed on screen. Closing it returns to the same place in the feed, on the same row.
+  const root = useRef<HTMLDivElement>(null);
+  const place = useRef(0);
+  const refocus = useRef<{ id: string } | { step: 'Next' | 'Previous' } | null>(null);
+  const scroller = () => {
+    let el: Element | null = root.current;
+    while (el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+    return el ?? document.scrollingElement!;
+  };
   const closePanel = useCallback(() => setPanel(null), []);
+  const openSignal = (id: string) => { if (panel?.kind !== 'signal') place.current = scroller().scrollTop; setPanel({ kind: 'signal', id }); };
+  const closeSignal = () => {
+    if (panel?.kind === 'signal') refocus.current = { id: panel.id };
+    setExpanded(false); setReportTab('overview'); setHeld([]); setPanel(null);
+  };
+  const deskOpen = wide && panel?.kind === 'signal' && signals.some((s) => s.id === panel.id);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (deskOpen !== wasOpen.current) { wasOpen.current = deskOpen; scroller().scrollTo({ top: deskOpen ? 0 : place.current, behavior: 'instant' }); }
+    const f = refocus.current; refocus.current = null;
+    if (!f) return;
+    const at = 'id' in f ? `[data-signal-id="${CSS.escape(f.id)}"] .rd-link` : `.sd:not([hidden]) [aria-label="${f.step} signal"]`;
+    const el = root.current?.querySelector<HTMLElement>(at) ?? (('step' in f) ? document.querySelector<HTMLElement>(at) : null);
+    el?.focus({ preventScroll: true });
+  }, [deskOpen, panel]);
 
+  const savedBrain = useMemo(() => brainTexts(brainData?.profile), [brainData]);
   const metrics = useMemo(() => {
     const c = signalCounters(signals, (id) => reviewsBySignal[id]?.status ?? null);
     return [
@@ -129,61 +165,67 @@ export default function Signals() {
   const planCount = monitoring.plans.filter((p) => p.status !== 'rejected').length;
   const panelSignal = panel?.kind === 'signal' ? signals.find((s) => s.id === panel.id) ?? null : null;
   const panelPlan = panel?.kind === 'plan' ? monitoring.plans.find((p) => p.id === panel.id) ?? null : null;
-  const panelOpen = !!(panelSignal || panelPlan || panel?.kind === 'lisa');
-  const panelLabel = panel?.kind === 'lisa' ? `${lisa.name} chat` : panel?.kind === 'plan' ? 'Monitoring plan' : 'Signal intelligence';
+  const panelOpen = !!(panelPlan || panel?.kind === 'lisa');
+  const panelLabel = panel?.kind === 'lisa' ? `${lisa.name} chat` : 'Monitoring plan';
+
+  const at = panelSignal ? filtered.findIndex((s) => s.id === panelSignal.id) : -1;
+  const step = (to: number, dir: 'Next' | 'Previous') => (filtered[to] && filtered[to].id !== panelSignal?.id ? () => { refocus.current = { step: dir }; openSignal(filtered[to].id); } : undefined);
+  const nav = { position: at < 0 ? null : at + 1, total: filtered.length, onPrev: at > 0 ? step(at - 1, 'Previous') : undefined, onNext: step(at + 1, 'Next') };
+  const reports = panelSignal ? signals.filter((s) => s.id === panelSignal.id || held.includes(s.id)) : [];
+  const report = reports.map((s) => (
+    <SignalIntelPanel key={s.id} signal={s} active={s.id === panelSignal?.id} reviewStatus={reviewsBySignal[s.id]?.status ?? null} onReview={(st) => onSetReview(s.id, st)}
+      nav={nav} tab={reportTab} onTab={setReportTab} onHold={hold} expanded={wide && expanded} onToggleExpand={wide ? () => setExpanded((x) => !x) : undefined} onClose={closeSignal} />
+  ));
+
+  const actions = (
+    <>
+      <button className="ag-btn ag-btn-secondary" aria-pressed={panel?.kind === 'lisa'} onClick={() => { if (panelSignal) closeSignal(); setPanel(panel?.kind === 'lisa' ? null : { kind: 'lisa' }); }}>
+        <MessageSquare className="h-3.5 w-3.5" /> Ask {lisa.name}
+      </button>
+      <button className="ag-btn ag-btn-secondary" onClick={() => setEditRadarOpen(true)}><Settings2 className="h-3.5 w-3.5" /> Edit radar</button>
+      <button className="ag-btn ag-btn-primary" onClick={() => void handleRunScan()} disabled={scanning}>
+        {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}{scanning ? 'Scanning…' : 'Run radar scan'}
+      </button>
+    </>
+  );
+  const views = (
+    <DepartmentTabs label="Signals views" active={view} onChange={setView} tabs={[
+      { id: 'feed', label: 'Signal feed', badge: !loading && !(error && signals.length === 0) ? filtered.length : undefined },
+      awaiting > 0 ? { id: 'monitoring', label: 'Monitoring', badge: `${awaiting} to review`, attention: true, title: `${awaiting} awaiting approval` } : { id: 'monitoring', label: 'Monitoring', badge: planCount || undefined },
+      { id: 'history', label: 'Scan history', badge: runs?.length || undefined },
+    ]} />
+  );
+  const feed = (
+    <SignalFeedView compact={deskOpen} savedBrain={savedBrain}
+      agentName={lisa.name} agentAvatar={lisa.image ?? ''}
+      signals={signals} filtered={filtered} loading={loading} error={error ?? null}
+      brief={brief} activeMonitoring={monitoring.available ? monitoring.activeCount : null} fixtureCount={signals.filter(isFixtureFeedSignal).length}
+      tab={tab} onTab={setTab} query={query} onQuery={setQuery} category={category} onCategory={setCategory}
+      review={reviewFilter} onReview={setReviewFilter} showUnverified={showUnverified} onShowUnverified={setShowUnverified}
+      onReset={resetFilters} reviewStatusOf={(id) => reviewsBySignal[id]?.status ?? null} onSetReview={onSetReview}
+      selectedId={panel?.kind === 'signal' ? panel.id : null} onOpen={openSignal}
+      scanning={scanning} onRunScan={() => void handleRunScan()}
+      situations={<SituationStrip clusters={clusters} relevance={relevance} onFocus={(c) => setQuery(c.subject_key ?? '')} />}
+    />
+  );
 
   return (
-    <div className="rd flex items-start">
-      <div className="min-w-0 flex-1"><div className="rd-page">
-        <header className="rd-head">
-          <div className="min-w-0">
-            <h1 className="rd-head__title">Market Intelligence</h1>
-            <p className="rd-head__sub">
-              <span>Discover what is changing across your target market.</span>
-              <span className="rd-sep rd-hide-sm" aria-hidden />
-              <span className="rd-agent" title={`${lisa.name} · ${lisa.role}`}>
-                {lisa.image ? <img src={lisa.image} alt="" /> : null}
-                Company Brain Radar · {lisa.name}{lisaStatus ? <> · {lisaStatus}</> : null}
-              </span>
-            </p>
-          </div>
-          <div className="rd-head__actions">
-            <button className="ag-btn ag-btn-secondary" aria-pressed={panel?.kind === 'lisa'} onClick={() => setPanel(panel?.kind === 'lisa' ? null : { kind: 'lisa' })}>
-              <MessageSquare className="h-3.5 w-3.5" /> Ask {lisa.name}
-            </button>
-            <button className="ag-btn ag-btn-secondary" onClick={() => setEditRadarOpen(true)}><Settings2 className="h-3.5 w-3.5" /> Edit radar</button>
-            <button className="ag-btn ag-btn-primary" onClick={() => void handleRunScan()} disabled={scanning}>
-              {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />}{scanning ? 'Scanning…' : 'Run radar scan'}
-            </button>
-          </div>
-        </header>
+    <div ref={root} className="rd flex items-start">
+      {deskOpen && panelSignal ? (
+        <IntelligenceDesk selectedId={panelSignal.id} expanded={expanded} onExpanded={setExpanded} onClose={closeSignal}
+          bar={<><h1>Signals</h1>{views}<div className="ws-actions">{actions}</div></>} inbox={feed}>
+          {report}
+        </IntelligenceDesk>
+      ) : (
+      <div className="min-w-0 flex-1"><div className="ws-page rd-page">
+        <DepartmentHeader title="Signals" description="What is changing across your target market." actions={actions}
+          agent={{ name: lisa.name, role: lisa.role, image: lisa.image, status: lisaStatus }} />
+        <HeaderMetrics label="Signal metrics" items={metrics.map((m) => ({ label: m.label, value: loading || (error && signals.length === 0) ? null : m.value }))} />
 
-        <ul className="rd-metrics" aria-label="Signal metrics">
-          {metrics.map((m) => <li key={m.label} className="rd-metric"><span className="rd-metric__v">{loading || (error && signals.length === 0) ? '—' : m.value}</span><span className="rd-metric__l">{m.label}</span></li>)}
-        </ul>
-
-        <div className="rd-views" role="tablist" aria-label="Signals views">
-          <button role="tab" className="rd-view" aria-selected={view === 'feed'} onClick={() => setView('feed')}>Signal feed{!loading && !(error && signals.length === 0) && <span className="rd-count">{filtered.length}</span>}</button>
-          <button role="tab" className="rd-view" aria-selected={view === 'monitoring'} onClick={() => setView('monitoring')}>
-            Monitoring{awaiting > 0 ? <span className="rd-count rd-count--attn" title={`${awaiting} awaiting approval`}>{awaiting} to review</span> : planCount > 0 ? <span className="rd-count">{planCount}</span> : null}
-          </button>
-          <button role="tab" className="rd-view" aria-selected={view === 'history'} onClick={() => setView('history')}>Scan history{runs && runs.length > 0 ? <span className="rd-count">{runs.length}</span> : null}</button>
-        </div>
+        {views}
 
         <div role="tabpanel">
-            {view === 'feed' && (
-              <SignalFeedView
-                agentName={lisa.name} agentAvatar={lisa.image ?? ''}
-                signals={signals} filtered={filtered} loading={loading} error={error ?? null}
-                brief={brief} activeMonitoring={monitoring.available ? monitoring.activeCount : null} fixtureCount={signals.filter(isFixtureFeedSignal).length}
-                tab={tab} onTab={setTab} query={query} onQuery={setQuery} category={category} onCategory={setCategory}
-                review={reviewFilter} onReview={setReviewFilter} showUnverified={showUnverified} onShowUnverified={setShowUnverified}
-                onReset={resetFilters} reviewStatusOf={(id) => reviewsBySignal[id]?.status ?? null} onSetReview={onSetReview}
-                selectedId={panel?.kind === 'signal' ? panel.id : null} onOpen={(id) => setPanel({ kind: 'signal', id })}
-                scanning={scanning} onRunScan={() => void handleRunScan()}
-                situations={<SituationStrip clusters={clusters} relevance={relevance} onFocus={(c) => setQuery(c.subject_key ?? '')} />}
-              />
-            )}
+            {view === 'feed' && feed}
             {view === 'monitoring' && (
               <MonitoringView plans={monitoring.plans} available={monitoring.available} status={providerStatus} agentName={lisa.name}
                 selectedId={panel?.kind === 'plan' ? panel.id : null} onSelect={(id) => setPanel({ kind: 'plan', id })} onAskLisa={() => setPanel({ kind: 'lisa' })} />
@@ -191,9 +233,11 @@ export default function Signals() {
             {view === 'history' && <ScanHistoryView runs={runs} fixtureMode={providerStatus?.mode === 'fixture'} />}
         </div>
       </div></div>
+      )}
+
+      {!wide && <DossierPanel open={!!panelSignal} onClose={closeSignal}>{report}</DossierPanel>}
 
       <DockPanel open={panelOpen} onClose={closePanel} label={panelLabel} docked={docked} width={panel?.kind === 'lisa' ? 400 : 480} testId="radar-panel">
-        {panelSignal && <SignalIntelPanel key={panelSignal.id} signal={panelSignal} reviewStatus={reviewsBySignal[panelSignal.id]?.status ?? null} onReview={(st) => onSetReview(panelSignal.id, st)} onClose={closePanel} />}
         {panelPlan && <PlanDetailPanel key={panelPlan.id} plan={panelPlan} status={providerStatus} agentName={lisa.name} busy={planOps.busy} onDecide={(p, d) => void planOps.act(p, d)} onRunOnce={(p) => void planOps.runOnce(p)} />}
         {panel?.kind === 'lisa' && <LisaPanel agentName={lisa.name} agentRole={lisa.role} agentAvatar={lisa.image ?? ''} agentStatus={lisaStatus} />}
       </DockPanel>

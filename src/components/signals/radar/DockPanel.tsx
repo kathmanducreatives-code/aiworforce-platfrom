@@ -9,8 +9,11 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 
 export const DOCK_MIN_WIDTH = 1280;
 
-export function useDockable() {
-  const q = `(min-width: ${DOCK_MIN_WIDTH}px)`;
+/** The desk needs less room than a panel beside the full feed: its inbox is narrow. */
+export const DESK_MIN_WIDTH = 1100;
+
+export function useDockable(min = DOCK_MIN_WIDTH) {
+  const q = `(min-width: ${min}px)`;
   const [wide, setWide] = useState(() => (typeof window !== 'undefined' ? window.matchMedia(q).matches : true));
   useEffect(() => {
     const m = window.matchMedia(q);

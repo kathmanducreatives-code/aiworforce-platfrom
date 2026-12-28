@@ -9,7 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import {
     User, MapPin, Briefcase, GraduationCap, Linkedin, CheckCircle2, X,
     Copy, Check, Mail, Bookmark, Download, ExternalLink,
-    Building2, Calendar, Sparkles
+    Building2, Calendar, Target
 } from "lucide-react";
 import { ProfileResult } from "@/types/icp";
 import { cn } from "@/lib/utils";
@@ -298,7 +298,7 @@ export const ProfileDetailModal = ({ profile, deepSearchResult, revealedEmail, o
                             {profile.match_reason && profile.similarity_score && (
                                 <div className="bg-card/60 border border-primary/20 rounded-xl p-5 space-y-4">
                                     <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                                        <Sparkles className="w-3.5 h-3.5 text-primary" />
+                                        <Target className="w-3.5 h-3.5 text-primary" />
                                         Match Analysis
                                     </h3>
 

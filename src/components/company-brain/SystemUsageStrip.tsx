@@ -1,10 +1,10 @@
-import { Users, Radar, BookOpen, Sparkles, Mail } from 'lucide-react';
+import { Users, Radar, BookOpen, Mail } from 'lucide-react';
 
 const ITEMS = [
   { icon: Users, label: 'Leads' },
   { icon: Radar, label: 'Scout Radar' },
   { icon: BookOpen, label: 'Content' },
-  { icon: Sparkles, label: 'Agents' },
+  { icon: Users, label: 'Agents' },
   { icon: Mail, label: 'Outreach' },
 ];
 

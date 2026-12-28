@@ -1,49 +1,52 @@
-/* REFINED TITANIUM — QUIET INTELLIGENCE (2026-12-23)
+/* MATERIALS — one room, one light (2026-12-26)
  *
- * The final material system. The palette lives in agentory-foundation.css (--ag-*) and the shadcn
- * tokens in index.css; this file defines how surfaces are built from it, and where each level is used.
+ * The app is lit once, by the shared background (agentory-ambient.css). Everything here is passive: a surface
+ * lets more or less of that light through and adds nothing. No surface may paint a gradient, a glow, a sheen
+ * or a coloured edge (tests/frontend/appBackdrop.test.ts holds the line).
  *
- *   LEVEL 0  OBSIDIAN CANVAS     the room: near-black, sparse static stars, faint neutral light
- *                                (agentory-ambient.css). Every page background.
- *   LEVEL 1  MATTE TITANIUM      flat, neutral, hairline edge, no reflection, no blur. Sidebars,
- *                                navigation, tables, settings, conversation history, dense panels.
- *                                .rt-matte  (= .ag-glass, shadcn Card, bg-card)
- *   LEVEL 2  SMOKED TITANIUM     subtle neutral gradient, fine metallic edge brighter along the top,
- *                                controlled shadow. Agent cards, composers, intelligence and summary
- *                                cards, Company Brain cards. .rt-glass  (= .ag-raised, .pd-agent)
- *   LEVEL 3  ELEVATED TITANIUM   stronger separation, silver edge light, float shadow. Dialogs,
- *                                approval panels, command centre, menus, popovers, drawers.
- *                                .rt-elevated (= .ag-float, shadcn Dialog/Sheet/Popover/Menu)
+ *   MATTE    tables, forms, evidence, settings, history, sidebar   --rt-l1-*   .rt-matte (= .ag-glass, Card)
+ *   GLASS    agent cards, composers, Lisa's brief                  --glass-smoked, blurred   .rt-glass
+ *   DENSE    docked detail panes and Lyra's panel                  --glass-dense             .rt-pane
+ *   OVERLAY  menus, dialogs, the command centre                    --glass-overlay, blurred  .rt-elevated (= .ag-float)
  *
- * Not everything is glass: a table is level 1, a portrait card is level 2. Emerald is an accent —
- * focus on controls, the active rail, verified data — never a surface or a glow.
+ * Blur is used where something other than the (already soft) light can sit behind: cards over stars, overlays,
+ * sticky bars over scrolling content. A docked pane needs none.
  */
 
 :root,
 [data-theme='dark'] {
-  /* level 1 — matte titanium */
-  --rt-l1-bg: rgb(19 20 22 / 0.86);
+  /* matte */
+  --rt-l1-bg: rgb(15 16 17 / 0.84);
   --rt-l1-line: rgb(255 255 255 / 0.07);
-  --rt-l1-sheen: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --rt-l1-sheen: none;
 
-  /* level 2 — smoked titanium glass */
-  --rt-l2-fill: var(--ag-ti-fill);
-  --rt-l2-fill-solid: var(--ag-ti-fill-solid);
-  --rt-l2-edge: var(--ag-ti-edge);
-  --rt-l2-edge-hover: var(--ag-ti-edge-hover);
-  --rt-l2-inset: var(--ag-ti-inset);
-  --rt-l2-shadow: var(--ag-ti-shadow);
+  /* glass and dense */
+  --rt-l2-fill: var(--glass-smoked);
+  --rt-l2-pane: var(--glass-dense);
+  --rt-l2-bar: rgb(16 17 19 / 0.88);            /* a bar that sticks over a scrolling pane (blurred) */
+  --rt-l2-edge: var(--glass-line);
+  --rt-l2-edge-hover: var(--glass-line-hover);
+  --rt-l2-inset: 0 0 transparent;
+  --rt-l2-shadow: var(--glass-shadow);
 
-  /* level 3 — elevated titanium */
-  --rt-l3-bg: rgb(32 34 38 / 0.97);
+  /* overlay */
+  --rt-l3-bg: var(--glass-overlay);
   --rt-l3-line: rgb(255 255 255 / 0.1);
-  --rt-l3-top: rgb(228 231 235 / 0.2);
-  --rt-l3-shadow: 0 28px 80px -24px rgb(0 0 0 / 0.85), 0 12px 32px -16px rgb(0 0 0 / 0.65);
+  --rt-l3-top: var(--rt-l3-line);
+  --rt-l3-shadow: 0 24px 64px -28px rgb(0 0 0 / 0.8);
 
-  /* the composer: smoked titanium; the edge brightens on focus instead of turning green */
-  --rt-composer-edge: linear-gradient(180deg, rgb(228 231 235 / 0.17), rgb(228 231 235 / 0.075) 34%, rgb(228 231 235 / 0.06));
-  --rt-composer-edge-focus: linear-gradient(180deg, rgb(228 231 235 / 0.42), rgb(228 231 235 / 0.24) 34%, rgb(228 231 235 / 0.2));
-  --rt-composer-halo: 0 0 0 4px rgb(228 231 235 / 0.05), 0 0 28px -6px rgb(228 231 235 / 0.07);
+  /* what is chosen: a neutral lift and a two-pixel teal rail — the same on every list, tab and row */
+  --rt-select: linear-gradient(#4ac2a5, #4ac2a5) 0 50% / 2px calc(100% - 22px) no-repeat, rgb(255 255 255 / 0.05);
+  --rt-select-flat: rgb(255 255 255 / 0.065);
+  --rt-select-line: rgb(110 210 184 / 0.24);
+  --rt-rail: inset 2px 0 0 rgb(74 194 165 / 0.85); /* square table rows only */
+  --rt-row-hover: rgb(255 255 255 / 0.028);
+  --rt-line-active: #45c4aa;
+
+  /* the composer: on focus its edge clears, with a trace of teal; there is no glow */
+  --rt-composer-edge: var(--glass-line);
+  --rt-composer-edge-focus: rgb(140 200 188 / 0.34);
+  --rt-composer-halo: 0 0 0 3px rgb(57 196 169 / 0.05);
 
   --rt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --rt-t: 180ms;
@@ -57,8 +60,9 @@
 }
 .rt-glass {
   position: relative;
-  background: var(--rt-l2-fill-solid);
+  background: var(--rt-l2-fill);
   border: 1px solid transparent;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--rt-l2-inset), var(--rt-l2-shadow);
 }
 .rt-glass::after {
@@ -67,11 +71,14 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+/* a docked pane (Lyra's panel, the company or signal report): no box, only denser glass */
+.rt-pane { background: var(--rt-l2-pane); }
+[data-theme='light'] .rt-pane { background: var(--ag-graphite); box-shadow: none; }
 .rt-elevated {
   background-color: var(--rt-l3-bg);
   border: 1px solid var(--rt-l3-line);
   border-top-color: var(--rt-l3-top);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), var(--rt-l3-shadow);
+  box-shadow: var(--rt-l3-shadow);
 }
 
 /* Level 1 in the existing vocabulary: page panels are matte — a flat hairline surface. */
@@ -83,9 +90,6 @@
 }
 
 /* ── THE COMPOSER — one material on every AI input surface ─────────────────────────────── */
-/* Default: smoked titanium, a thin neutral edge a little brighter along the top. No white outline,
-   no emerald glow. Focus: the edge brightens and a restrained light diffuses around it (180ms). */
-.ag-composer:not(.ag-composer--embedded) { background: var(--rt-l2-fill-solid); }
 .ag-composer { transition: box-shadow var(--rt-t) var(--rt-ease); }
 .ag-composer::after { background: var(--rt-composer-edge); transition: opacity var(--rt-t) var(--rt-ease); }
 .ag-composer::before {
@@ -117,36 +121,26 @@
 .ag-composer :is(button, [role='combobox']):focus-visible,
 .pd-command :is(button, [role='combobox']):focus-visible { outline: 2px solid rgb(var(--ag-emerald) / 0.7); outline-offset: 2px; }
 
-/* ── SIDEBAR — matte titanium navigation ──────────────────────────────────────────────── */
+/* ── SIDEBAR — neutral charcoal navigation ──────────────────────────────────────────────── */
 /* doubled class: beats sidebar.css, which a component imports after this sheet */
 .sb.sb {
-  --sb-bg: linear-gradient(180deg, rgb(255 255 255 / 0.014), transparent 28%), rgb(15 16 18 / 0.97);
-  --sb-edge: rgb(255 255 255 / 0.055);
-  --sb-divider: rgb(255 255 255 / 0.045);
-  --sb-text: #a5aab3;
-  --sb-text-hover: #e4e7eb;
-  --sb-icon: #858b96;
-  --sb-icon-hover: #c3c7cd;
-  /* the selected row is a quiet neutral pane plus a short emerald rail — not a grey block */
-  --sb-surface-active: rgb(255 255 255 / 0.05);
-  --sb-surface-hover: rgb(255 255 255 / 0.03);
+  --sb-bg: rgb(16 16 18 / 0.93);
+  --sb-edge: rgb(255 255 255 / 0.07);
+  --sb-divider: rgb(255 255 255 / 0.055);
+  --sb-text: #a9adb2;
+  --sb-text-hover: #e6e8ea;
+  --sb-icon: #8a8e94;
+  --sb-icon-hover: #c5c9cd;
+  /* the open page: a neutral lift, marked by its teal rail and icon */
+  --sb-surface-active: rgb(255 255 255 / 0.065);
+  --sb-surface-hover: rgb(255 255 255 / 0.035);
 }
-.sb .sb__surface { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.045), inset 0 1px 0 rgb(255 255 255 / 0.05); }
+.sb .sb__surface { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04); }
+.sb .sb__row[data-active='true'] .sb__icon { color: var(--ag-mint); }
 .sb .sb__rail { top: 11px; height: 14px; }
 [data-theme='light'] .sb .sb__surface { box-shadow: none; }
 
-/* ── AGENT CARDS — smoked titanium glass, neutral reflections ─────────────────────────── */
-.pd.pd {
-  --tg-rim: linear-gradient(222deg, rgb(228 231 235 / 0.2), rgb(228 231 235 / 0.05) 28%, transparent 48%);
-}
-.pd .pd-agent[data-material='glass'] .pd-agent__glass::after {
-  background: linear-gradient(172deg, rgb(228 231 235 / 0.2), rgb(228 231 235 / 0.06) 22%, rgb(160 166 174 / 0.025) 60%, rgb(160 166 174 / 0.05));
-}
-@media (hover: hover) and (pointer: fine) {
-  .pd .pd-agent[data-material='glass']:hover .pd-agent__glass::after {
-    background: linear-gradient(172deg, rgb(228 231 235 / 0.3), rgb(228 231 235 / 0.09) 22%, rgb(160 166 174 / 0.04) 60%, rgb(160 166 174 / 0.07));
-  }
-}
+/* ── AGENT CARDS — the material is --glass-smoked (premium-dashboard.css) ── */
 /* Ask {agent}: clear but restrained — a text action with a hairline, never a filled button */
 .pd .pd-agent__action { border-radius: 8px; }
 .pd .pd-agent__action:focus-visible { outline: 2px solid rgb(var(--ag-emerald) / 0.7); outline-offset: 2px; }
@@ -159,6 +153,8 @@
 
 /* light theme: the materials fall back to plain light surfaces (validated separately) */
 [data-theme='light'] {
+  --rt-select: rgb(5 150 105 / 0.08); --rt-select-flat: rgb(5 150 105 / 0.07); --rt-select-line: rgb(5 150 105 / 0.3); --rt-row-hover: rgb(15 23 20 / 0.03);
+  --rt-l2-fill: rgb(255 255 255 / 0.9); --rt-l2-bar: rgb(255 255 255 / 0.9); --rt-l2-edge: linear-gradient(rgb(15 23 20 / 0.12), rgb(15 23 20 / 0.08));
   --rt-l1-bg: rgb(255 255 255 / 0.9);
   --rt-l1-line: rgb(15 23 20 / 0.08);
   --rt-l1-sheen: none;

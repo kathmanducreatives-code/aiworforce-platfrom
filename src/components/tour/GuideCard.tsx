@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, ChevronLeft, MapPin, Sparkles, Target, X, Zap } from 'lucide-react';
+import { ArrowRight, ChevronLeft, MapPin, Target, X, } from 'lucide-react';
 import { PILOT_PROFILE } from '@/data/agentProfiles';
 import type { ProductTourStep, Placement } from './tourSteps';
 
@@ -107,16 +107,13 @@ export default function GuideCard({
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 240, damping: 26 }}
       style={{ position: 'fixed', top: pos.top, left: pos.left, width: CARD_W }}
-      className="z-[120] rounded-2xl border border-white/10 bg-[#0a0c0a]/95 backdrop-blur-xl overflow-hidden"
+      className="z-[120] rounded-2xl border border-white/10 bg-[var(--ag-surface-float,#16181c)] shadow-[var(--ag-shadow-float)] overflow-hidden"
       role="dialog"
       aria-modal="false"
       aria-labelledby="product-tour-title"
     >
       {/* Pointer arrow */}
       {pos.arrow && <PointerArrow side={pos.arrow} />}
-
-      {/* Soft glow */}
-      <div className="pointer-events-none absolute -top-24 -right-16 h-48 w-48 rounded-full bg-emerald-500/20 blur-[100px]" />
 
       {/* Close */}
       <button
@@ -139,8 +136,8 @@ export default function GuideCard({
           <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0a0c0a]" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-[var(--ag-fg-3)] flex items-center gap-1">
-            <Sparkles className="h-3 w-3" /> Orion · Guide
+          <div className="text-[12px] text-[var(--ag-fg-3)] flex items-center gap-1">
+            Orion · Guide
           </div>
           <div className="text-[11.5px] text-neutral-400 mt-0.5 tabular-nums">{index + 1} of {total}</div>
         </div>
@@ -154,7 +151,7 @@ export default function GuideCard({
               key={i}
               className={
                 'h-[3px] flex-1 rounded-full transition-colors ' +
-                (i <= index ? 'bg-white/[0.06]' : 'bg-white/[0.07]')
+                (i <= index ? 'bg-white/60' : 'bg-white/[0.08]')
               }
             />
           ))}
@@ -171,9 +168,9 @@ export default function GuideCard({
         </p>
 
         <div className="mt-4 space-y-2.5">
-          <Row icon={<MapPin className="h-3.5 w-3.5 text-emerald-300/80" />} label="Where" value={step.where} />
-          <Row icon={<Target className="h-3.5 w-3.5 text-emerald-300/80" />} label="Use it for" value={step.useItFor} />
-          <Row icon={<Zap className="h-3.5 w-3.5 text-emerald-300/80" />} label="Try first" value={step.tryFirst} />
+          <Row icon={<MapPin className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />} label="Where" value={step.where} />
+          <Row icon={<Target className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />} label="Use it for" value={step.useItFor} />
+          <Row icon={<ArrowRight className="h-3.5 w-3.5 text-[var(--ag-fg-3)]" />} label="Try first" value={step.tryFirst} />
         </div>
       </div>
 

@@ -9,7 +9,7 @@ interface Props {
 export default function RestartOnboardingModal({ open, onOpenChange, onConfirm }: Props) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="border-border/60 bg-card/95 backdrop-blur-2xl">
+      <AlertDialogContent className="border-border/60 bg-card">
         <AlertDialogHeader>
           <AlertDialogTitle>Refresh your Company Brain?</AlertDialogTitle>
           <AlertDialogDescription>

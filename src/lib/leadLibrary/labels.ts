@@ -77,3 +77,7 @@ export function relativeTime(iso: string | null | undefined): string {
   if (mo < 12) return `${mo}mo ago`;
   return `${Math.round(mo / 12)}y ago`;
 }
+
+/** Fit as text colour: only a soft or poor fit is marked. A good fit is not a verified one, so it is never green. */
+export const fitToneClass = (n: number | null) => (n == null ? "" : n >= 60 ? "" : n >= 40 ? " lib-t-attention" : " lib-t-negative");
+export const companyLine = (r: LeadRow) => [r.industry, r.employeeCount != null && r.employeeCount !== "" ? `${r.employeeCount} employees` : null].filter(Boolean).join(" · ") || r.domain || "No company details recorded";
