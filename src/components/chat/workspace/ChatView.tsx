@@ -345,7 +345,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 {meta && meta.credits_required === true && <BetaAccessCard />}
                 {/* "@ATLAS verify the companies from my previous discovery": the plan card, never a new search. */}
                 {meta && meta.type === 'lead_verification' && (meta.lead_verification as LeadVerificationMeta | undefined)?.selection && (
-                  <div className="ag-wide"><VerifyLeadsPanel selection={(meta.lead_verification as Required<LeadVerificationMeta>).selection} title="Verify the companies from your previous discovery" /></div>
+                  <div className="ag-wide"><VerifyLeadsPanel selection={(meta.lead_verification as Required<LeadVerificationMeta>).selection} title="Verify the companies from your previous discovery" waitForClick /></div>
                 )}
                 {/* One request, several agents: the mission with its dependencies, approvals and blockers. */}
                 {meta && meta.type === 'workforce_mission' && isWorkforceMission(meta.workforce_mission) && (

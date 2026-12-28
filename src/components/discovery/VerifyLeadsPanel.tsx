@@ -20,13 +20,18 @@ const SITE_WORDS: Record<string, string> = { buy: 'read website', if_identity_ma
 const firstFive = (xs: string[]) => `${xs.slice(0, 5).join(', ')}${xs.length > 5 ? ` and ${xs.length - 5} more` : ''}`;
 const VERDICT_TONE = { qualified: 'text-tone-pos/90', pending: 'text-tone-attn/80', rejected: 'text-muted-foreground' } as const;
 
-export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selection: VerifySelection; title?: string; invokeOverride?: Invoke }) {
+/**
+ * Planning reads the original request with a small model call, so it starts only from a person's click:
+ * the Verify button that opened the panel, or, with `waitForClick` (a card inside a conversation, which
+ * is shown again whenever the chat is opened), the panel's own button.
+ */
+export function VerifyLeadsPanel({ selection, title, invokeOverride, waitForClick = false }: { selection: VerifySelection; title?: string; invokeOverride?: Invoke; waitForClick?: boolean }) {
   const call = invokeOverride ?? invoke;
   const { workspaceId } = useWorkspace();
   const qc = useQueryClient();
   const [plan, setPlan] = useState<VerifyPlanView | null>(null);
   const [run, setRun] = useState<VerifyRunView | null>(null);
-  const [state, setState] = useState<'planning' | 'idle' | 'running'>('planning');
+  const [state, setState] = useState<'waiting' | 'planning' | 'idle' | 'running'>(waitForClick ? 'waiting' : 'planning');
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
@@ -42,8 +47,11 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
     if (r.ok) { setPlan(r.value); setLimits({ apify: String(r.value.caps.apifyUsd), model: String(r.value.caps.modelUsd) }); } else { setPlan(null); setError(r.error); }
     setState('idle');
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void makePlan(); }, [key, workspaceId]);
+  useEffect(() => {
+    if (!waitForClick) { void makePlan(); return; }
+    setPlan(null); setRun(null); setError(null); setNote(null); setState('waiting');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, workspaceId, waitForClick]);
 
   // A limit is part of the signed approval, so a new one needs a new plan before anything can run.
   const limitsChanged = !!plan && (Number(limits.apify) !== plan.caps.apifyUsd || Number(limits.model) !== plan.caps.modelUsd || !limits.apify.trim() || !limits.model.trim());
@@ -71,7 +79,13 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
       <div className="ag-card__eyebrow"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />ATLAS · Verification plan</div>
       <h4 className="ag-card__title">{title ?? 'Verify existing companies'}</h4>
       <p className="mt-1 text-[13px] text-[var(--ag-fg-3)]">Checks the companies already on record. It does not search for new companies.</p>
-      {state === 'planning' && <p className="mt-3 flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Preparing the verification plan (nothing is bought)…</p>}
+      {waitForClick && !plan && (state === 'waiting' || state === 'idle') && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button size="sm" className="ag-btn ag-btn-primary h-8 rounded-lg px-4 text-[13px]" onClick={() => void makePlan()} data-testid="verify-prepare">Prepare the plan</Button>
+          <span className="text-[13px] text-[var(--ag-fg-3)]">Reads the original request with a small AI call. No company data is bought until you approve the plan.</span>
+        </div>
+      )}
+      {state === 'planning' && <p className="mt-3 flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Preparing the verification plan (a small AI call; no company data is bought)…</p>}
       {error && <p className="mt-3 text-tone-attn" role="alert">{error}</p>}
       {plan && !run && (
         <div className="mt-4 space-y-4">

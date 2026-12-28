@@ -153,3 +153,11 @@ Deno.test("a company the Company Brain excludes is named with its rule, even whe
   const v = (r.value as { kind: "done"; view: NonNullable<ReturnType<typeof readVerifyRun>> }).view;
   assertEquals([v.excludedByBrain.length, v.results.some((x) => x.name === kettle.name)], [1, false]);
 });
+
+Deno.test("a verification card in a conversation plans only after a click: opening the chat calls nothing", () => {
+  // Planning reads the request with a model, and an old chat shows the card again (TEST, 2026-12-28).
+  const read = (p: string) => Deno.readTextFileSync(new URL(`../../src/components/${p}`, import.meta.url));
+  const uses = [...read("chat/workspace/ChatView.tsx").matchAll(/<VerifyLeadsPanel.*?\/>/g)].map((m) => m[0]);
+  assertEquals(uses.map((u) => / waitForClick /.test(u)), [true]);
+  assertStringIncludes(read("discovery/VerifyLeadsPanel.tsx"), "if (!waitForClick) { void makePlan(); return; }");
+});
