@@ -1,11 +1,11 @@
 # Final core integration, 28 December 2026
 
-**Status: not deployed, not pushed. It needs the owner's approval of this exact commit.**
+**Status: not deployed. It needs the owner's approval of this exact commit.**
 
 | | |
 |---|---|
-| Code SHA | `ed4f6936fc2fd280af425789b0b4368282b52a6f` on `claude/final-core-integration` (later commits are documents only) |
-| Contents | Account 1's `d3a31a48` with the approved shared exclusion patch, the canonical frontend `67218b3f`, outreach order `f4c314a0`, and three small frontend fixes |
+| Code SHA | `c3a2bd9972b4f5f5d599a9bc3d72ffab35bf6390` on `claude/final-core-integration` (later commits are documents only) |
+| Contents | Account 1's `d3a31a48` with the approved shared exclusion patch, the canonical frontend `67218b3f`, outreach order `f4c314a0`, three small frontend fixes, and the recruitment fix below. Replaces `ed4f6936` |
 | Functions to deploy | `pilot-chat`, `daily-brief`, `lead-pipeline`, together |
 | Live now, and the rollback | `9fd0d0922df3c791ab27fffa1e95bf115bc3a622` on all three (deployed 28 December, 13:46 UTC; read again the same day) |
 | Migrations, secrets, flags, limits | None |
@@ -33,15 +33,24 @@ If the rules cannot be read, nothing runs (503). If every company is excluded, n
 
 Both fingerprints change, so approvals made before this deployment must be planned again. Production workspaces were not checked.
 
+### Recruitment agencies (owner approved, 28 December)
+
+"Recruitment agencies" now also matches "Staffing and Recruiting", "recruiting agency" and "recruiting firm", in one shared rule (`_shared/exclusionPhrase.ts`, `INDUSTRY_NAMES`). As before, the company's own record excludes it; a provider's label alone keeps it pending.
+
+"Recruiting" alone deliberately does not match. Discovery reads website text and LISA reads event text with this rule, so "we are recruiting engineers" would have excluded ordinary companies.
+
+Saved rules keep their words, so this fix alone does not change an approval's fingerprint. An older approval can only lead to fewer companies being bought, never more.
+
 ### Limits
 
-- **"Recruitment agencies" does not match LinkedIn's "Staffing and Recruiting"**, in ORION or ATLAS. Such a company is not left out. The fix is one word pair in `_shared/exclusionPhrase.ts`, but it changes shared matching, so it is the owner's decision.
+- LISA applies exclusions saved as approved memories, not those in the Company Brain profile. This was so before this work. Both TEST workspaces keep "Recruitment agencies" in the profile, so LISA does not screen signals for it.
+- LinkedIn's broader "Human Resources Services" does not count as a recruitment agency.
 - "Sole traders" can only be recognised from text, not from an industry label.
 - A search for an excluded place asks whether to include it anyway, although a mandatory place cannot be lifted there. Approval stays blocked and nothing is spent.
 
 ## Frontend
 
-All three branches merge without conflicts. Checked in the real app, offline, with responses produced by this commit's own backend code:
+All three branches merge without conflicts. Checked in the real app, offline, with responses produced by the integrated backend code (at `ed4f6936`; no frontend file has changed since):
 
 | Item | Result |
 |---|---|
@@ -63,17 +72,18 @@ Fixed here:
 | `lead-pipeline` | Yes | Applies the rules to discovery and saved-company checks |
 | `pilot-chat`, `daily-brief` | Yes | Share the same rule and views; keep them on one version |
 | `company-brain-memory` | No | Only a display field changes (`atlas_contract`: places listed as geography), and the app does not read it |
-| `lisa-monitor`, `run-radar-scan` | No | Only added code they do not call |
+| `lisa-monitor` | No | It uses the recruitment rule, but only for approved memories, and no TEST workspace has one for recruitment. Deploy it before anyone relies on that |
+| `run-radar-scan` | No | Only added code it does not call |
 | `generate-company-brain-draft`, `provider-connections` | No | Same bundle |
 | `workforce-dashboard`, `setup-company-brain`, `run-monitoring-scan` | No | Already behind before this work; nothing here needs them |
 
 `deploy-status` will therefore still list some of these as different. That is expected.
 
-## Regression on `ed4f6936`
+## Regression on `c3a2bd99`
 
 | Suite | Result |
 |---|---|
-| Edge functions | 11,566 passed, 0 failed |
+| Edge functions | 11,573 passed, 0 failed |
 | Database contracts, 62 files | 584 passed, **1 failed**: `fencedWrite.contract.test.ts:122` |
 | Frontend | 1,026 + 16 passed, 0 failed |
 | Lead quality; benchmark and routing checks | 74; 85 passed |
@@ -103,7 +113,7 @@ D1_CEILING_USD=0.25 scripts/test-env/d1-spend-snapshot.sh
 Deploy:
 
 ```bash
-scripts/test-env/brain-test deploy-fn --ref ed4f6936fc2fd280af425789b0b4368282b52a6f --confirm jekgwafobrzamoupehnn pilot-chat daily-brief lead-pipeline
+scripts/test-env/brain-test deploy-fn --ref c3a2bd9972b4f5f5d599a9bc3d72ffab35bf6390 --confirm jekgwafobrzamoupehnn pilot-chat daily-brief lead-pipeline
 ```
 
 ## Acceptance without spending
@@ -112,7 +122,7 @@ Use this commit's frontend. `67218b3f` also works, but opening a chat with a ver
 
 | # | Check | Pass |
 |---|---|---|
-| F1 | `deploy-status` for the three functions; a signed-out POST and a preflight to each | `ed4f6936` on all three; 401; each starts |
+| F1 | `deploy-status` for the three functions; a signed-out POST and a preflight to each | `c3a2bd99` on all three; 401; each starts |
 | F2 | Signed in: Company Brain and its Learning panel | Loads; exclusions and decision counts unchanged |
 | F3 | Signed in: signals, leads, the saved brief, an old ORION chat | They load; no 5xx; the column says "Outreach order" |
 | F4 | Open a chat with a verification card. Do not press "Prepare the plan" | The card waits; the network list shows no `lead-pipeline` call |
