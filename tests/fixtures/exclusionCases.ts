@@ -41,6 +41,9 @@ export const CASES: ExclusionCase[] = [
   c("only a provider's label contains the keyword", [["keyword", "casino"]], { label: "Casino equipment" }, {}, "pending", "allowed"),
   c("its own record contains the keyword", [["keyword", "casino"]], { label: "Casino equipment" }, { industry: "Casino equipment" }, "pending", "excluded"),
   c("the keyword is in its name", [["keyword", "casino"]], { name: "Riverside Casino Supply" }, {}, "excluded", "excluded"),
+  c("only a provider's label says staffing and recruiting", [["industry", "Recruitment agencies"]], { label: "Staffing and Recruiting" }, {}, "pending", "allowed"),
+  c("its own record says staffing and recruiting", [["industry", "Recruitment agencies"]], { label: "Staffing and Recruiting" }, { industry: "Staffing and Recruiting" }, "pending", "excluded"),
+  c("human resources services are not recruitment agencies", [["industry", "Recruitment agencies"]], {}, { industry: "Human Resources Services" }, "pending", "allowed"),
 ];
 
 export const PROFILE = {
