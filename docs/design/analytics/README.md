@@ -4,7 +4,12 @@
 - **Analytics** (`src/pages/Analytics.tsx`): Overview, Market intelligence, Sales intelligence, Workforce, Usage and costs. The address holds the view, period and agent: `?view=sales&range=90d`, `?view=workforce&agent=atlas`.
 - Model: `src/lib/analytics/analyticsModel.ts` (pure, tested). Reads: `analyticsSources.ts` (select only).
 
+## How the page is drawn
+See "Craft rules" in `../agentory-design-system.md`. Parts: `Panel.tsx` (section, one leading figure, figure row), `charts.tsx`
+(`TimeChart`, `Cohort`, `BarList`, `Strip`, `Split`, `Key`). Charts are plain SVG and CSS, read with the arrow keys, and have a table view.
+
 ## Rules the figures follow
+- An empty period says when the latest record was, and offers a period that shows it.
 - A failed read says "Unavailable". It is never 0.
 - A read that reached its limit (500 signals or accounts, 1,000 other rows) shows "12+", and earlier time is left blank.
 - The previous period is a count, not a growth percentage.

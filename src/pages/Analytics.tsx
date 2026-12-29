@@ -32,6 +32,7 @@ export default function Analytics() {
   const agent = PUBLIC_AGENT_LIST.find((a) => a.id === params.get('agent'))?.id ?? 'all';
   // The address holds what is shown, so a view can be bookmarked and coming back from a record returns to it.
   const set = (key: string, value: string, usual: string) => setParams((p) => { const n = new URLSearchParams(p); if (value === usual) n.delete(key); else n.set(key, value); return n; }, { replace: true, preventScrollReset: true });
+  const setRange = (r: RangeId) => set('range', r, '30d');
   const data = useAnalytics(workspaceId, view);
   // A period changes at midnight, not every minute, so the charts are not rebuilt by the clock.
   const today = new Date(data.now).setHours(23, 59, 59, 999);
@@ -44,14 +45,13 @@ export default function Analytics() {
 
   return (
     <div ref={page} className="ws-page an" data-testid="analytics">
-      <DepartmentHeader title="Analytics" description={ABOUT[view]} actions={<button type="button" className="an-refresh" onClick={data.refresh} disabled={data.refreshing}><RefreshCw aria-hidden data-spin={data.refreshing || undefined} />{data.refreshing ? 'Refreshing' : 'Refresh'}</button>} />
+      <DepartmentHeader title="Analytics" description={ABOUT[view]} actions={<div className="an-tools">
+        <div role="group" aria-label="Period" className="an-seg">{RANGES.map((r) => <button key={r.id} type="button" aria-pressed={r.id === range} onClick={() => setRange(r.id)}>{r.label}</button>)}</div>
+        <button type="button" className="an-icon" aria-label={data.refreshing ? 'Refreshing' : 'Refresh'} title="Read the records again" onClick={data.refresh} disabled={data.refreshing}><RefreshCw aria-hidden data-spin={data.refreshing || undefined} /></button>
+      </div>} />
       <DepartmentTabs tabs={TABS} active={view} onChange={(v) => { setDrill(null); set('view', v, 'overview'); }} label="Analytics views" />
-      <div className="an-filters">
-        <div role="group" aria-label="Period" className="an-seg">{RANGES.map((r) => <button key={r.id} type="button" aria-pressed={r.id === range} onClick={() => set('range', r.id, '30d')}>{r.label}</button>)}</div>
-        {view === 'workforce' && <div role="group" aria-label="Agent" className="an-seg">{[{ id: 'all', name: 'All agents' }, ...PUBLIC_AGENT_LIST].map((a) => <button key={a.id} type="button" aria-pressed={a.id === agent} onClick={() => set('agent', a.id, 'all')}>{a.name}</button>)}</div>}
-      </div>
       <div className="an-page" role="tabpanel" aria-label={TABS.find((t) => t.id === view)!.label}>
-        <View data={data} period={period} workspaceId={workspaceId} onDrill={setDrill} agent={agent} onAgent={(a) => set('agent', a, 'all')} />
+        <View data={data} period={period} workspaceId={workspaceId} onDrill={setDrill} agent={agent} onAgent={(a) => set('agent', a, 'all')} onRange={setRange} />
       </div>
       <RecordsSheet drill={drill} onClose={() => setDrill(null)} />
     </div>

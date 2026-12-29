@@ -2,7 +2,7 @@
 // recorded is not counted as free, and opening the page only reads.
 import { assert, assertEquals, assertFalse } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  accountFunnel, agentWork, bucketsFor, callUsd, creditsUsed, evidenceKey, evidenceQuality, joinSeries, knownFrom, niceMax, periodCount, periodOf, runningTotal,
+  accountFunnel, agentWork, bucketsFor, callUsd, creditsUsed, evidenceKey, evidenceQuality, joinSeries, knownFrom, latestRecord, niceMax, periodCount, periodOf, runningTotal,
   series, spendByProvider, stageReached, summarizeApprovals, summarizeCalls, tally, taskOutcome, workflowCounts,
   type AnalyticsAccount, type AnalyticsApproval, type AnalyticsCall, type AnalyticsSignal, type AnalyticsTask, type RangeId,
 } from "../../src/lib/analytics/analyticsModel.ts";
@@ -109,6 +109,21 @@ Deno.test("credits held or granted are not usage", () => {
   const c = (kind: string, status: string, actual: number) => ({ id: "1", kind, status, actual, reserved: 5, at: ago(1), reason: null });
   assertEquals([creditsUsed(c("provider_call", "charged", 4)), creditsUsed(c("provider_call", "reserved", 0)), creditsUsed(c("grant", "granted", 500))], [4, 0, 0]);
   assertEquals([niceMax(0), niceMax(3) >= 3, niceMax(0.07, false) >= 0.07], [niceMax(0), true, true]);
+});
+
+Deno.test("a chart's top is close above its tallest mark, and its middle line is a whole number", () => {
+  for (const n of [1, 3, 4, 5, 7, 11, 13, 19, 24, 37, 80, 101, 240, 999]) {
+    const top = niceMax(n);
+    assert(top >= n && (n <= 4 || top <= n * 1.6), `${n} is drawn under ${top}`);
+    assertEquals((top / 2) % 1, 0, `${top} halves to a whole number`);
+  }
+});
+
+Deno.test("an empty period names the latest record and a period that shows it, and never invents one", () => {
+  assertEquals(latestRecord({ rows: [], capped: false }, periodOf("7d", NOW), at), null);
+  assertEquals(latestRecord({ rows: [{ at: null }], capped: false }, periodOf("7d", NOW), at), null, "a record without a date is not dated for it");
+  assertEquals(latestRecord({ rows: rows(24 * 40, 24 * 60), capped: false }, periodOf("7d", NOW), at), { at: Date.parse(ago(24 * 40)), range: "90d" });
+  assertEquals(latestRecord({ rows: rows(24 * 400), capped: false }, periodOf("7d", NOW), at)?.range, "all");
 });
 
 Deno.test("Analytics only reads: no function call, no write, no brief request", () => {

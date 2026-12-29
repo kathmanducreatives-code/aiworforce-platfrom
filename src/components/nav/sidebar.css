@@ -7,7 +7,7 @@
   --sb-w-collapsed: 64px;
   --sb-pad-x: 8px;
   --sb-row-pad-x: 15px;
-  --sb-row-h: 36px;
+  --sb-row-h: 33px;
   --sb-radius: 8px;
 
   /* surface */
@@ -113,18 +113,15 @@
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--ag-type-nav);
-  font-weight: 550;
-  letter-spacing: -0.01em;
-  color: #f1f2f4;
+  font: 500 13px/18px var(--ag-font);
+  color: var(--ag-fg);
 }
 .sb__account-plan {
   display: block;
-  margin-top: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--ag-type-meta);
-  color: #a2abb5;
+  font: var(--tx-note);
+  color: var(--ag-fg-3);
 }
 .sb__account-chevron {
   flex: 0 0 auto;
@@ -149,21 +146,20 @@
   scrollbar-width: thin;
 }
 
-.sb__group + .sb__group { margin-top: 10px; }
+.sb__group + .sb__group { margin-top: 16px; }
 
 /* Section labels: present, quiet, never competing with a row. They collapse
    their own height so the groups close up cleanly in the narrow rail. */
 .sb__section {
-  height: 22px;
+  height: 24px;
   margin: 0;
   padding: 0 var(--sb-row-pad-x);
   display: flex;
   align-items: center;
   /* sentence case, one step below the rows: a heading for the group, not a label shouting over it */
-  font-size: var(--ag-type-meta);
-  font-weight: 500;
+  font: var(--tx-note);
   letter-spacing: 0;
-  color: #959faa;
+  color: var(--ag-fg-3);
   white-space: nowrap;
   overflow: hidden;
   transition:
@@ -192,7 +188,7 @@
   outline: none;
   transition: color var(--sb-t-color) ease-out;
 }
-.sb__row + .sb__row { margin-top: 2px; }
+.sb__row + .sb__row { margin-top: 1px; }
 
 /* Hover is a real element, not a background, so it never fights the shared
    active surface underneath it during the indicator's travel. */
@@ -239,15 +235,14 @@
   flex: 1 1 auto;
   min-width: 0;
   margin-left: 11px;
-  font-size: var(--ag-type-nav);
-  font-weight: 450;
-  letter-spacing: -0.006em;
+  /* one weight in every state: a chosen row is brighter, and its word never changes width */
+  font: 500 13px/20px var(--ag-font);
+  letter-spacing: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   /* Expanding: the label waits for the rail to have width before it appears. */
   transition: opacity 150ms ease-out 80ms;
 }
-.sb__row[data-active='true'] .sb__label { font-weight: 500; }
 /* Collapsing: it leaves immediately, before the width animation catches it. */
 .sb[data-collapsed='true'] .sb__label {
   opacity: 0;
@@ -261,25 +256,13 @@
   z-index: 1;
   flex: 0 0 auto;
   margin-left: 8px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 5px;
-  font-size: var(--ag-type-meta);
-  font-weight: 600;
+  /* a count is a number in the colour of what it asks for; it needs no pill */
+  font: 500 13px/20px var(--ag-font);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
-  background: rgba(217, 168, 90, 0.13);
   color: #e6bd7d;
   transition: opacity 150ms ease-out 80ms;
 }
-.sb__badge--emerald {
-  background: rgb(255 255 255 / 0.08);
-  color: var(--ag-fg);
-}
+.sb__badge--emerald { color: var(--ag-fg); }
 .sb[data-collapsed='true'] .sb__badge {
   opacity: 0;
   transition: opacity 90ms ease-out;
@@ -320,7 +303,7 @@
 .sb__rail {
   position: absolute;
   left: calc(var(--sb-pad-x) * -1);
-  top: 10px;
+  top: 9px;
   z-index: 1;
   width: 2px;
   height: 16px;
@@ -339,7 +322,7 @@
 }
 
 /* 18px utility glyphs with 15px of padding: still centred on x=32. */
-.sb__footer .sb__row { height: 36px; padding: 0 15px; margin-top: 0; }
+.sb__footer .sb__row { padding: 0 15px; margin-top: 0; }
 
 .sb__button {
   width: 100%;
@@ -349,7 +332,6 @@
   text-align: left;
   cursor: pointer;
 }
-.sb__footer .sb__label { font-size: 13px; }
 
 /* Credits read as account status, not as a call to action: no border, no glow,
    just a quieter row that happens to be emerald-inked. */
@@ -389,12 +371,12 @@
 /* ── search and commands: the one way to ⌘K that is always on screen ──────── */
 .sb__command { padding: 0 var(--sb-pad-x) 8px; }
 .sb__search {
-  display: flex; align-items: center; width: 100%; height: 34px; padding: 0 9px 0 15px; border: 0;
-  border-radius: var(--sb-radius); background: rgb(255 255 255 / 0.03); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.055);
+  display: flex; align-items: center; width: 100%; height: 33px; padding: 0 12px 0 15px; border: 0;
+  border-radius: var(--sb-radius); background: rgb(255 255 255 / 0.045);
   color: var(--sb-text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; outline: none; overflow: hidden;
   transition: background-color var(--sb-t-color) ease-out, color var(--sb-t-color) ease-out;
 }
-.sb__search:hover { background: rgb(255 255 255 / 0.055); color: var(--sb-text-hover); }
+.sb__search:hover { background: rgb(255 255 255 / 0.07); color: var(--sb-text-hover); }
 .sb__search:focus-visible { box-shadow: var(--sb-focus); }
 .sb__kbd { position: relative; z-index: 1; flex: none; font: 500 11px/1 var(--ag-font); letter-spacing: 0.02em; color: var(--sb-icon); transition: opacity 150ms ease-out 80ms; }
 .sb[data-collapsed='true'] .sb__kbd { opacity: 0; transition: opacity 90ms ease-out; }
@@ -420,7 +402,7 @@
 }
 .sb__brand-home { padding: 0 13px; color: var(--sb-text-active); font-weight: 600; }
 .sb__brand-home img { flex: none; }
-.sb__wordmark { font-size: var(--ag-type-nav); }
+.sb__wordmark { font: 600 14px/20px var(--ag-font); letter-spacing: -.01em; }
 .sb__toggle { flex: none; width: 36px; justify-content: center; color: var(--sb-icon); }
 .sb__toggle:hover, .sb__brand-home:hover { background: var(--sb-surface-hover); color: var(--sb-text-hover); }
 .sb__toggle:focus-visible, .sb__brand-home:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: -2px; }

@@ -154,9 +154,18 @@ export function joinSeries(parts: readonly Series[]): Series {
 export function niceMax(max: number, whole = true): number {
   if (!(max > 0)) return whole ? 4 : 1;
   if (whole && max <= 4) return 4;
+  // Close steps, so the tallest mark nearly fills the plot; each halves to a whole number for the middle line.
   const pow = 10 ** Math.floor(Math.log10(max));
-  for (const m of [1, 2, 4, 5, 8, 10]) if (m * pow >= max && (!whole || (m * pow) % 2 === 0)) return m * pow;
+  for (const m of [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10]) { const v = Math.round(m * pow * 1e6) / 1e6; if (v >= max && (!whole || v % 2 === 0)) return v; }
   return 10 * pow;
+}
+
+/** The latest record's time, and the shortest period that would show it. null when nothing is recorded. */
+export function latestRecord<T>(read: Read<T>, p: Period, at: (r: NoInfer<T>) => string | null | undefined, keep: (r: NoInfer<T>) => boolean = () => true): { at: number; range: RangeId } | null {
+  let last = -Infinity;
+  for (const r of read.rows) { const t = keep(r) ? time(at(r)) : NaN; if (t > last) last = t; }
+  if (last === -Infinity) return null;
+  return { at: last, range: RANGES.find((r) => last >= periodOf(r.id, p.now).start)!.id };
 }
 
 export interface Slice { key: string; n: number; /** How many of them satisfy the second question (e.g. verified). */ of?: number }

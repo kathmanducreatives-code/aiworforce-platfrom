@@ -49,6 +49,21 @@ Rules:
 New names were used deliberately: `index.css` defines `--ag-text`/`--ag-surface` as RGB triplets while
 `agentory-chat.css` defines the same names as hex. The foundation re-points the old names only inside `.ag-chat`.
 
+## 1.1 Craft rules (2026-12-29)
+
+First applied to Analytics, the Overview's Business intelligence and the sidebar; other pages still use the older sizes.
+
+- **One scale** (`styles/typography.css`): `--tx-note` 12, `--tx-label` 13, `--tx-text` 14, `--tx-head` 14/500, `--tx-lead` 22,
+  `--tx-figure` 26, `--tx-display` 46. Weights: 400 reads, 500 names, 600 titles. Use `font: var(--tx-label)`; do not add a size between two steps.
+- **One sheet, no boxes.** A page is divided by one hairline above each section. A panel is only for something that lies over
+  or apart from the page (the Overview's intelligence card, a sheet, a menu).
+- **Every mark is a record.** While counts are small, a column is stacked from one block per record and a pipeline row has one cell per
+  account. Past that, marks become solid. A day known to be empty has a short tick on the ground line; an unknown day has none.
+- **One figure leads a section**; what it means sits beside it. A figure never truncates.
+- **Colour means state**: teal is verified, qualified or completed; amber waits for you; red failed; everything else is grey.
+- **Say it once.** No label, badge or link repeats what is already on screen. An explanation sits behind the title's dotted underline.
+- Grids that hold text use `minmax(0, 1fr)`, or one unwrapped line widens the page.
+
 ## 1a. Agent status language (`lib/agent3d/agentStatus.ts`, `AgentStatusChip`, `.ag-status`)
 
 | Tone | Word | Dot | When (backend evidence only) |
@@ -68,7 +83,7 @@ same chip. Chat activity dots use the working blue; per-agent identity hues are 
 ## 1b. Sidebar
 
 Graphite `rgb(13 17 17 / 0.94)`, 1.5px strokes on one icon chassis (chat included), 18px group rhythm,
-a neutral lit active pane with a 2px emerald rail and emerald icon, real tooltips when collapsed
+a neutral active pane (no outline) with a 2px emerald rail and emerald icon, one label weight in every state, counts as plain numbers rather than pills, real tooltips when collapsed
 (keyboard focus shows them), 220ms collapse. Credits are neutral; a failed read says "Credits unavailable"
 instead of a fabricated "0 / Low".
 

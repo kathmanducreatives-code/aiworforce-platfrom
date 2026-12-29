@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ChevronDown, ExternalLink, Loader2 } from 'lucide-react';
@@ -22,7 +22,7 @@ import type { PremiumDashboardData } from './usePremiumDashboardData';
  * when the person asks, by the existing `daily-brief` function, behind its own membership check and spending
  * ceiling. An out-of-date, thin or missing brief is said to be that, never shown as "nothing matters".
  */
-export default function OrionBriefing({ data, open, onToggle }: { data: PremiumDashboardData; open: boolean; onToggle: (open: boolean) => void }) {
+export default function OrionBriefing({ data, open, onToggle, ask }: { data: PremiumDashboardData; open: boolean; onToggle: (open: boolean) => void; ask?: ReactNode }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [generating, setGenerating] = useState(false);
@@ -83,9 +83,10 @@ export default function OrionBriefing({ data, open, onToggle }: { data: PremiumD
               : thin ? <Words title="There is not enough recorded yet to brief on." body={`Orion found no signals, leads, drafts, decisions or failed work from the last ${brief.window_days} days. ${unreadNote(brief) ?? 'That means little to read, not that nothing is happening.'}`} />
                 : <Words title={words!.headline} body={words!.body} note={unreadNote(brief) ?? (outdated ? 'Written before your latest records. Check the evidence before acting on it.' : null)} />}
 
-      {explore && (
-        <button type="button" className="bi-link bi-explore" aria-expanded={open} aria-controls="bi-stories" onClick={() => onToggle(!open)}>{open ? 'Close the brief' : 'Explore the brief'}<ChevronDown aria-hidden /></button>
-      )}
+      <div className="bi-brief__acts">
+        {explore && <button type="button" className="bi-link bi-explore" aria-expanded={open} aria-controls="bi-stories" onClick={() => onToggle(!open)}>{open ? 'Close the brief' : 'Explore the brief'}<ChevronDown aria-hidden /></button>}
+        {ask}
+      </div>
       {explore && open && <Stories brief={brief} stories={stories} onNavigate={(r) => navigate(r)} />}
     </section>
   );
