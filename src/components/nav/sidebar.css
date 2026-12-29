@@ -301,6 +301,14 @@
 }
 .sb[data-collapsed='true'] .sb__dot { opacity: 1; }
 
+/* ── who runs the page, whether they need you, and quiet facts ──────────────── */
+.sb__face, .sb__meta, .sb__asks { position: relative; z-index: 1; flex: none; transition: opacity 150ms ease-out 80ms; }
+.sb__face { display: flex; margin: 0 -5px 0 8px; opacity: 0.86; }
+.sb__row:hover .sb__face, .sb__row[data-active='true'] .sb__face { opacity: 1; }
+.sb__meta { margin-left: 8px; font-size: var(--ag-type-meta); color: #959faa; font-variant-numeric: tabular-nums; }
+.sb__asks { width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: #d9a85a; }
+.sb[data-collapsed='true'] :is(.sb__face, .sb__meta, .sb__asks) { opacity: 0; transition: opacity 90ms ease-out; }
+
 /* ── the shared active indicator ─────────────────────────────────────────── */
 
 /* The active row is a lit pane, not a filled rectangle: light enters from the
@@ -443,5 +451,6 @@ body:has(.ag-environment-badge) .sb__footer { padding-bottom: 42px; }
 }
 [data-theme="light"] .sb__account-name { color: var(--sb-text-active); }
 [data-theme="light"] :is(.sb__section,.sb__account-plan) { color: var(--sb-icon); }
+[data-theme="light"] .sb__meta { color: var(--sb-icon); }
 [data-theme="light"] .sb__credits--low { color: #795419; }
 [data-theme="light"] .sb__badge { color: #795419; }

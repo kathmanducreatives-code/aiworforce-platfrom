@@ -12,6 +12,7 @@ import OutputRenderer from '../output/OutputRenderer';
 import AmbientShimmer from '../effects/AmbientShimmer';
 import type { ChatMessage } from '@/lib/chatMessageStream';
 import { toast } from 'sonner';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 interface Props {
   msg: Extract<ChatMessage, { kind: 'agent' }>;
@@ -39,7 +40,7 @@ export default function AgentBubble({ msg }: Props) {
           msg.state !== 'done' && msg.state !== 'failed' && 'animate-pulse',
         )}>
           {profile?.image ? (
-            <img src={profile.image} alt="" className="h-full w-full object-cover rounded-full" />
+            <AgentPortrait agentId={profile.id} name={profile.name} src={profile.image} ring={false} decorative interactive={false} />
           ) : initial}
         </div>
       </div>

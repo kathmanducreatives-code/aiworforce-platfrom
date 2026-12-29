@@ -8,6 +8,7 @@ import {
   IconDashboard, IconSignals, IconAwaiting, IconLeads, IconContent,
   IconAgents, IconCompanyBrain, IconIntegrations, IconSequences, IconWorkflows,
 } from "./nav/NavIcons";
+import AgentPortrait from "@/components/agents/AgentPortrait";
 import { cn } from "@/lib/utils";
 import { useOptionalChatWorkspace } from "@/contexts/ChatWorkspaceContext";
 
@@ -23,17 +24,24 @@ const quickTabs = [
   { to: "/agents", icon: IconAgents, label: "Agents" },
 ];
 
-const drawerItems = [
-  { to: "/dashboard", icon: IconDashboard, label: "Overview" },
-  { to: "/signals", icon: IconSignals, label: "Signals" },
-  { to: "/awaiting-you", icon: IconAwaiting, label: "Awaiting You" },
-  { to: "/workflows", icon: IconWorkflows, label: "Workflows" },
-  { to: "/leads", icon: IconLeads, label: "Lead Library" },
-  { to: "/content", icon: IconContent, label: "Content" },
-  { to: "/agents", icon: IconAgents, label: "Agents" },
-  { to: "/company-brain", icon: IconCompanyBrain, label: "Company Brain" },
-  { to: "/settings/integrations", icon: IconIntegrations, label: "Integrations" },
-  { to: "/email-sequences", icon: IconSequences, label: "Sequences" },
+// The same three groups, in the same order, as the desktop sidebar.
+const drawerGroups = [
+  { label: null, items: [
+    { to: "/dashboard", icon: IconDashboard, label: "Overview" },
+    { to: "/awaiting-you", icon: IconAwaiting, label: "Awaiting You" },
+  ] },
+  { label: "Work", items: [
+    { to: "/signals", icon: IconSignals, label: "Signals", agent: "lisa" },
+    { to: "/leads", icon: IconLeads, label: "Lead Library", agent: "atlas" },
+    { to: "/content", icon: IconContent, label: "Content", agent: "lyra" },
+    { to: "/email-sequences", icon: IconSequences, label: "Sequences", agent: "lyra" },
+    { to: "/workflows", icon: IconWorkflows, label: "Workflows" },
+  ] },
+  { label: "Company", items: [
+    { to: "/company-brain", icon: IconCompanyBrain, label: "Company Brain" },
+    { to: "/agents", icon: IconAgents, label: "Agents" },
+    { to: "/settings/integrations", icon: IconIntegrations, label: "Integrations" },
+  ] },
 ];
 
 const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
@@ -104,7 +112,10 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
             </button>
           </div>
           <nav className="px-3 py-4 space-y-1 overflow-y-auto max-h-[calc(100vh-140px)]">
-            {drawerItems.map((item) => (
+            {drawerGroups.map((group) => (
+              <div key={group.label ?? "main"} role="group" aria-label={group.label ?? "Main"} className="space-y-1">
+                {group.label && <p aria-hidden className="px-3 pt-4 pb-1 text-xs font-medium text-[var(--ag-fg-3)]">{group.label}</p>}
+                {group.items.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -120,7 +131,10 @@ const MobileHeader = ({ onOpenCommandPalette }: MobileHeaderProps) => {
               >
                 <item.icon size={16} className="shrink-0 text-neutral-400" />
                 {item.label}
+                {"agent" in item && <AgentPortrait agentId={item.agent} size={22} ring={false} decorative interactive={false} className="ml-auto" />}
               </NavLink>
+                ))}
+              </div>
             ))}
           </nav>
           <div className="absolute bottom-0 left-0 right-0 px-3 py-4 border-t border-white/[0.04]">

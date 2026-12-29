@@ -6,6 +6,7 @@ import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { useRelativeTime } from '@/hooks/useRelativeTime';
 import { AGENT_PROFILES, deptText, deptRing, deptDot } from '@/data/agentProfiles';
 import { cn } from '@/lib/utils';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 export default function DirectAgentView({ slug }: { slug: string }) {
   const profile = AGENT_PROFILES.find((p) => p.id === slug);
@@ -36,7 +37,7 @@ export default function DirectAgentView({ slug }: { slug: string }) {
       <div className="px-6 py-4 border-b border-border/60">
         <div className="flex items-start gap-4">
           <div className={cn('h-14 w-14 rounded-full ring-2 overflow-hidden bg-card border border-border/60', deptRing[dept])}>
-            <img src={profile.image} alt="" className="h-full w-full object-cover" />
+            <AgentPortrait agentId={profile.id} name={profile.name} src={profile.image} ring={false} decorative interactive={false} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -59,7 +60,7 @@ export default function DirectAgentView({ slug }: { slug: string }) {
         {myPlans.length === 0 ? (
           <div className="max-w-md mx-auto text-center space-y-4 py-12">
             <div className={cn('h-16 w-16 rounded-full mx-auto ring-2 overflow-hidden', deptRing[dept])}>
-              <img src={profile.image} alt="" className="h-full w-full object-cover" />
+              <AgentPortrait agentId={profile.id} name={profile.name} src={profile.image} ring={false} decorative interactive={false} />
             </div>
             <div>
               <div className="text-lg font-semibold text-foreground">{profile.name} is ready.</div>

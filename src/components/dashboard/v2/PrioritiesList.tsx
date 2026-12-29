@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { lookupPublicAgent } from '@/config/agentRegistry';
 import { useApprovalDecision } from '@/hooks/useApprovalDecision';
 import type { PrioritiesState } from '@/hooks/usePriorities';
@@ -20,7 +20,7 @@ const EMPTY: Record<PriorityFilter, string> = {
 };
 
 /**
- * PRIORITIES: everything that needs the person (lib/dashboard/priorities.ts), opened from "Awaiting decisions".
+ * PRIORITIES: everything that needs the person (lib/dashboard/priorities.ts), open on the Overview from the start.
  * A row only opens its detail; the Awaiting You page stays the full place for decisions. A source that could not
  * be read is named, never shown as "nothing".
  */
@@ -55,14 +55,7 @@ export default function PrioritiesList({ data, state, filter, onFilter, onPlan }
 
   return (
     <div className="bi-prio" ref={list} tabIndex={-1} onKeyDown={onKeys} data-testid="your-priorities">
-      {!loading && (
-        <div className="bi-filters" role="group" aria-label="Filter priorities">
-          {(['all', ...CATEGORIES] as PriorityFilter[]).map((f) => {
-            const n = f === 'all' ? p.items.length : p.counts[f];
-            return <button key={f} type="button" aria-pressed={filter === f} onClick={() => onFilter(f)}>{f === 'all' ? 'All' : CATEGORY_LABEL[f]}{(n > 0 || !unread.length) && <em>{n}</em>}</button>;
-          })}
-        </div>
-      )}
+      {!loading && filter !== 'all' && <button type="button" className="bi-link desk-back" onClick={() => onFilter('all')}><ArrowLeft aria-hidden />All priorities</button>}
       {!loading && unread.length > 0 && <p className="bi-alert" role="status" data-tone="attention"><b>This list may be incomplete.</b> {unreadText.charAt(0).toUpperCase() + unreadText.slice(1)} could not be read.</p>}
 
       {loading ? <div className="bi-skel" role="status" aria-label="Loading your priorities"><i style={{ width: '44%' }} /><i style={{ width: '62%' }} /><i style={{ width: '51%' }} /></div>
@@ -74,11 +67,8 @@ export default function PrioritiesList({ data, state, filter, onFilter, onPlan }
               </section>
             ))}
 
-      {!loading && (
-        <footer className="bi-foot">
-          <span>Decisions are listed by longest wait. Issues list stopped monitoring first, then failed and stalled workflows.{p.olderAttention > 0 ? ` ${p.olderAttention} older ${p.olderAttention === 1 ? 'issue is' : 'issues are'} in Workflows.` : ''}</span>
-          <button type="button" className="bi-link" onClick={() => navigate('/workflows')}>Open Workflows<ArrowRight aria-hidden /></button>
-        </footer>
+      {!loading && p.olderAttention > 0 && (
+        <footer className="bi-foot"><span>{p.olderAttention} older {p.olderAttention === 1 ? 'issue is' : 'issues are'} in Workflows.</span><button type="button" className="bi-link" onClick={() => navigate('/workflows')}>Open Workflows<ArrowRight aria-hidden /></button></footer>
       )}
 
       <PriorityInspector
@@ -95,12 +85,15 @@ function Row({ item: i, now, selected, onOpen }: { item: PriorityItem; now: numb
   const name = i.agent ? lookupPublicAgent(i.agent)?.name : null;
   return (
     <button type="button" className="bi-row" data-key={i.key} data-full data-selected={selected || undefined} onClick={onOpen}>
-      <AgentMark agent={i.agent} />
-      <span className="bi-row__main"><b>{i.title}</b><span>{[name, i.context].filter(Boolean).join(' · ')}</span></span>
-      <span className="bi-row__spend">{i.spend}</span>
-      <span className="bi-row__status" data-tone={i.status.tone}>{i.status.label}</span>
+      <AgentMark agent={i.agent} size={28} />
+      <span className="bi-row__main">
+        <b>{i.title}</b>
+        <span>{name && <span className="sr-only">{name}. </span>}{[i.context, i.spend].filter(Boolean).join(' · ')}</span>
+      </span>
+      {/* the group already says "waiting" or "optional"; only a row that went wrong needs its own word */}
+      <span className="bi-row__status" data-tone={i.status.tone}>{i.category === 'attention' && i.kind !== 'setup' ? i.status.label : ''}</span>
       <span className="bi-row__time">{i.at && <time dateTime={i.at} title={i.atLabel ?? undefined}>{formatAgo(i.at, now)}</time>}</span>
-      <span className="bi-row__go">Review<ChevronRight aria-hidden /></span>
+      <span className="bi-row__go">{i.category === 'recommended' ? 'Open' : 'Review'}</span>
     </button>
   );
 }

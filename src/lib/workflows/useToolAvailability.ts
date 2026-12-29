@@ -38,3 +38,14 @@ export function useToolAvailability(): ToolAvailabilityMap {
   }, []);
   return state;
 }
+
+/** The provider check itself failed, so whether anything is connected is not known. False while it is still running. */
+export function useToolCheckFailed(): boolean {
+  const [didFail, setDidFail] = useState(!cached && failedAt > 0);
+  useEffect(() => {
+    let active = true;
+    fetchAvailability().then(() => { if (active) setDidFail(!cached && failedAt > 0); });
+    return () => { active = false; };
+  }, []);
+  return didFail;
+}

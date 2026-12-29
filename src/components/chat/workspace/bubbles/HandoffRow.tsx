@@ -4,6 +4,7 @@ import { profileById } from '@/lib/agentDeptIndex';
 import { cn } from '@/lib/utils';
 import { deptRing, deptText } from '@/data/agentProfiles';
 import ParticleTrail from '../effects/ParticleTrail';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 interface Props {
   fromAgentId: string | null;
@@ -21,7 +22,7 @@ export default function HandoffRow({ fromAgentId, toAgentId }: Props) {
       'h-7 w-7 rounded-full ring-2 overflow-hidden bg-card border border-border/60',
       p ? deptRing[p.department] : 'ring-border',
     )}>
-      {p?.image ? <img src={p.image} alt="" className="h-full w-full object-cover" /> : null}
+      {p?.image ? <AgentPortrait agentId={p.id} name={p.name} src={p.image} ring={false} decorative interactive={false} /> : null}
     </div>
   );
 

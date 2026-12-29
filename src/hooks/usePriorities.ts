@@ -36,6 +36,7 @@ export function usePriorities(data: PremiumDashboardData) {
     // The recorded agent first; older rows only name it at the start of the title (as on Awaiting You).
     agentOf: (id) => { const a = approvals.find((x) => x.id === id); const r = agents.find((x) => x.id === a?.agent_id); const f = lookupPublicAgent(r?.slug) ?? lookupPublicAgent(r?.name) ?? lookupPublicAgent(a?.title?.split(/[\s:,]/)[0]); return f && PUBLIC.has(f.id) ? f.id as PriorityAgent : null; },
     accounts: data.accounts, signalRecords: data.signalRecords, latestBrief: data.latestBrief?.brief ?? null, memoryPending: memory.data?.total ?? 0,
+    essentials: data.essentials, connectionsUnchecked: data.connectionsUnchecked,
   }), [data, approvals, monitoring.plans, agents, memory.data]);
 
   const loading = data.brainLoading || data.leads.isLoading || data.plansLoading || data.approvalsLoading || data.signalFeed.loading;

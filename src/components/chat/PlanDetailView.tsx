@@ -8,6 +8,7 @@ import { decideApproval, type DBTask } from '@/lib/orchestration';
 import { AGENT_BY_NAME, deptRing, deptText } from '@/data/agentProfiles';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 interface Props {
   planId: string;
@@ -88,7 +89,7 @@ export default function PlanDetailView({ planId, compact }: Props) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
                     {profile && (
-                      <img src={profile.image} alt="" className={cn('h-6 w-6 rounded-full ring-2', deptRing[profile.department])} />
+                      <AgentPortrait agentId={profile.id} name={profile.name} src={profile.image} size={24} ring={false} decorative interactive={false} className={cn('ring-2', deptRing[profile.department])} />
                     )}
                     <span className="text-sm font-semibold text-foreground">
                       {agent?.name ?? 'Agent'}
