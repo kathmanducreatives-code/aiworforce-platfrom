@@ -34,7 +34,7 @@ Your approval rules are enforced twice, in the function and again in the databas
 |---|---|
 | Backend | 11,606 passed, 0 failed |
 | Frontend | 1,092 passed, plus 16 node tests; the build succeeds |
-| Database contracts, disposable Postgres 17 | 63 files. The full run had 2 failures out of 598, both in test data; both files were fixed and pass |
+| Database contracts, disposable Postgres 17 | 63 files. The full run had 2 failures out of 597, both in test data; both files were fixed and pass |
 | Deploy safety | 341 passed |
 | Types and lint | 23 type findings, the same as before; lint 1,247 against a baseline of 1,259 |
 | Weakened on purpose | 23 code rules and 10 database rules broken one at a time. Tests caught all but two code changes: one showed a redundant line, now removed; the other a missing test for two people with the same name, now added |
@@ -42,7 +42,7 @@ Your approval rules are enforced twice, in the function and again in the databas
 
 New: 25 server tests, 7 page tests, 12 database tests, 8 benchmark tests.
 
-**Existing tests I changed.** Ten checks in seven files pinned the old behaviour: approval set by the browser, a failed save counted as fine, outreach matched by position, and fakes that did not report changed rows. Each keeps its purpose. One database fixture now records a real review, because content can no longer be inserted as approved.
+**Existing tests I changed.** Checks in eight files pinned the old behaviour: approval set by the browser, a failed save counted as fine, outreach matched by position, and fakes that did not report changed rows. Each keeps its purpose. One database fixture now records a real review, because content can no longer be inserted as approved.
 
 ## Remaining limits
 
