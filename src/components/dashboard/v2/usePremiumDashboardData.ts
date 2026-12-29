@@ -7,11 +7,8 @@ import { useSignalFeed } from '@/hooks/useSignalFeed';
 import { useApprovals } from '@/hooks/useApprovals';
 import { useAllPlans } from '@/hooks/usePlans';
 import { useLeadLibrary } from '@/hooks/leadLibrary/useLeadLibrary';
-import { useBrainEssentials } from '@/hooks/useBrainEssentials';
-import { useToolCheckFailed } from '@/lib/workflows/useToolAvailability';
 import { useAgentVisualStates } from '@/hooks/useAgentVisualStates';
 import { countByKey, deriveLeadDecisionState, matchesCounter } from '@/lib/leadLibrary/leadDecisionState';
-import { verificationStatus } from '@/lib/leadLibrary/companyRecord';
 import { normalizeCompanyBrain } from '@/lib/normalizeCompanyBrain';
 import { fetchBriefHistory } from '@/lib/orion/executiveBrief';
 import type { AccountLike, SignalRecordLike } from '@/lib/dashboard/priorities';
@@ -36,8 +33,6 @@ export type DashboardAccount = AccountLike & { qualified: boolean; buyerVerified
 export function usePremiumDashboardData() {
   const { workspaceId, workspaces } = useWorkspace();
   const { data: brainRow, loading: brainLoading, error: brainError } = useCompanyBrain();
-  const essentials = useBrainEssentials();
-  const connectionsUnchecked = useToolCheckFailed();
   const signalFeed = useSignalFeed(workspaceId, SIGNAL_READ_CAP);
   const { approvals, loading: approvalsLoading, error: approvalsError, reload: reloadApprovals } = useApprovals(workspaceId);
   const { plans, loading: plansLoading, error: plansError } = useAllPlans(workspaceId, PLAN_READ_CAP);
@@ -79,8 +74,6 @@ export function usePremiumDashboardData() {
       id: row.id, name: row.name, detail: [row.industry, row.location].filter(Boolean).join(' · ') || null, at: row.updatedAt ?? null,
       needsBuyer: matchesCounter(s, 'qualified') && !matchesCounter(s, 'buyer_ready'), draftReady: matchesCounter(s, 'draft_ready'),
       qualified: matchesCounter(s, 'qualified'), buyerVerified: matchesCounter(s, 'buyer_ready'),
-      // archived, disqualified and already contacted companies are past this question
-      unverified: s.decision !== 'skip' && !['contacted', 'replied', 'meeting'].includes(s.lifecycle) && verificationStatus(row).tone === 'attention',
     };
   }) ?? null, [leads.data]);
 
@@ -101,7 +94,6 @@ export function usePremiumDashboardData() {
   return {
     workspaceId, workspaceName, now,
     brainRow, brain, brainReady, brainLoading, /** The last read failed: not known is not incomplete. */ brainFailed: !!brainError && !brainRow,
-    essentials, connectionsUnchecked,
     signalFeed, signals, signalItems,
     approvals, approvalsLoading, approvalsError, reloadApprovals, plansError, accounts, signalRecords,
     plans, plansLoading, workflows,

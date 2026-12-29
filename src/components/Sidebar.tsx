@@ -4,14 +4,9 @@ import { motion, useReducedMotion, type Transition } from 'framer-motion';
 import CommandBar from './dock/CommandBar';
 import CreditPill from './credits/CreditPill';
 import ProfileMenu from './account/ProfileMenu';
-import { restartProductTour } from './tour/ProductTour';
 import { TOUR_TAG_BY_NAV_KEY } from './tour/tourSteps';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useApprovals } from '@/hooks/useApprovals';
-import { useAgentsNeedingYou } from '@/hooks/useAgentsNeedingYou';
-import { useBrainEssentials } from '@/hooks/useBrainEssentials';
-import AgentPortrait from '@/components/agents/AgentPortrait';
-import { lookupPublicAgent } from '@/config/agentRegistry';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { shortcut } from '@/lib/nav/shortcut';
 import { approvalBadge } from '@/lib/nav/approvalBadge';
@@ -21,7 +16,6 @@ import {
   IconAgents, IconCompanyBrain, IconIntegrations,
   IconHelp, IconCollapse, IconExpand, IconChat, type NavIconProps,
 } from './nav/NavIcons';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import './nav/sidebar.css';
 
@@ -33,17 +27,10 @@ interface NavItem {
   badge?: string;
   badgeColor?: 'amber' | 'emerald';
   matchExact?: boolean;
-  /** Who runs this page: their face is at the end of the row. */
-  agent?: 'atlas' | 'lisa' | 'lyra';
-  /** That agent has a request waiting for a person. */
-  needsYou?: boolean;
-  /** A quiet fact at the end of the row ("6 of 7"). */
-  meta?: string;
 }
 
 interface NavGroup {
-  /** The first group needs no heading. */
-  label: string | null;
+  label: string;
   items: NavItem[];
 }
 
@@ -54,27 +41,32 @@ interface NavGroup {
 // beside these items by `ChatNavItem` rather than declared here.
 const navGroups: NavGroup[] = [
   {
-    label: null,
+    label: 'Workspace',
     items: [
       { key: 'dashboard', path: '/dashboard', icon: IconDashboard, label: 'Overview', matchExact: true },
       { key: 'awaiting', path: '/awaiting-you', icon: IconAwaiting, label: 'Awaiting You', badgeColor: 'amber' },
-    ],
-  },
-  {
-    label: 'Work',
-    items: [
-      { key: 'signals', path: '/signals', icon: IconSignals, label: 'Signals', agent: 'lisa' },
-      { key: 'leads', path: '/leads', icon: IconLeads, label: 'Lead Library', agent: 'atlas' },
-      { key: 'content', path: '/content', icon: IconContent, label: 'Content', agent: 'lyra' },
-      { key: 'email-sequences', path: '/email-sequences', icon: IconSequences, label: 'Sequences', agent: 'lyra' },
       { key: 'workflows', path: '/workflows', icon: IconWorkflows, label: 'Workflows' },
     ],
   },
   {
-    label: 'Company',
+    label: 'Intelligence',
     items: [
-      { key: 'company-brain', path: '/company-brain', icon: IconCompanyBrain, label: 'Company Brain' },
+      { key: 'signals', path: '/signals', icon: IconSignals, label: 'Signals' },
+      { key: 'leads', path: '/leads', icon: IconLeads, label: 'Lead Library' },
+      { key: 'content', path: '/content', icon: IconContent, label: 'Content' },
+      { key: 'email-sequences', path: '/email-sequences', icon: IconSequences, label: 'Sequences' },
+    ],
+  },
+  {
+    label: 'AI workforce',
+    items: [
       { key: 'agents', path: '/agents', icon: IconAgents, label: 'Agents' },
+      { key: 'company-brain', path: '/company-brain', icon: IconCompanyBrain, label: 'Company Brain' },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
       { key: 'integrations', path: '/settings/integrations', icon: IconIntegrations, label: 'Integrations' },
     ],
   },
@@ -116,14 +108,8 @@ const Sidebar = ({ collapsed, onToggle, onOpenCommandPalette }: SidebarProps) =>
   // Awaiting You shows the live pending-approvals count (the same rows the
   // page lists); nothing at zero.
   const { workspaceId } = useWorkspace();
-  const { approvals, count: pendingApprovals, loading: approvalsLoading } = useApprovals(workspaceId);
+  const { count: pendingApprovals, loading: approvalsLoading } = useApprovals(workspaceId);
   const awaitingBadge = approvalBadge(pendingApprovals, approvalsLoading);
-  const needing = useAgentsNeedingYou(workspaceId, approvals);
-  const essentials = useBrainEssentials();
-  const live = (item: NavItem): NavItem =>
-    item.key === 'awaiting' ? { ...item, badge: awaitingBadge }
-      : item.key === 'company-brain' && essentials && essentials.complete < essentials.total ? { ...item, meta: `${essentials.complete} of ${essentials.total}` }
-        : item.agent ? { ...item, needsYou: needing.has(item.agent) } : item;
 
   return (
     <aside className="sb" data-collapsed={collapsed ? 'true' : 'false'}>
@@ -155,17 +141,17 @@ const Sidebar = ({ collapsed, onToggle, onOpenCommandPalette }: SidebarProps) =>
       {/* layoutScroll: the indicator measures correctly even if the nav scrolls. */}
       <motion.nav aria-label="Primary" className="sb__nav" layoutScroll>
         {navGroups.map((group) => (
-          <div key={group.label ?? 'main'} role="group" aria-label={group.label ?? 'Main'} className="sb__group">
-            {group.label && <p className="sb__section" aria-hidden="true">{group.label}</p>}
+          <div key={group.label} role="group" aria-label={group.label} className="sb__group">
+            <p className="sb__section" aria-hidden="true">{group.label}</p>
             {group.items.map((item) => (
               <SidebarFragment key={item.key}>
                 <SidebarNavItem
-                  item={live(item)}
+                  item={item.key === 'awaiting' ? { ...item, badge: awaitingBadge } : item}
                   active={item.key === activeKey}
                   collapsed={collapsed}
                   travel={travel}
                 />
-                {item.key === 'awaiting' && <ChatNavItem collapsed={collapsed} />}
+                {item.key === 'dashboard' && <ChatNavItem collapsed={collapsed} />}
               </SidebarFragment>
             ))}
           </div>
@@ -174,32 +160,20 @@ const Sidebar = ({ collapsed, onToggle, onOpenCommandPalette }: SidebarProps) =>
 
       <div className="sb__footer">
         <CreditPill collapsed={collapsed} />
-        <HelpItem collapsed={collapsed} />
+        <RailTip collapsed={collapsed} label="Help & Support">
+          <button
+            type="button"
+            className="sb__row sb__button"
+            aria-label="Help and support"
+          >
+            <IconHelp className="sb__icon" size={18} />
+            <span className="sb__label">Help &amp; Support</span>
+          </button>
+        </RailTip>
       </div>
     </aside>
   );
 };
-
-/** Two things that exist: the guided tour, and asking Orion. Nothing is sent until the person sends it. */
-function HelpItem({ collapsed }: { collapsed: boolean }) {
-  const chat = useChatWorkspace();
-  return (
-    <DropdownMenu>
-      <RailTip collapsed={collapsed} label="Help">
-        <DropdownMenuTrigger asChild>
-          <button type="button" className="sb__row sb__button" aria-label="Help">
-            <IconHelp className="sb__icon" size={18} />
-            <span className="sb__label">Help</span>
-          </button>
-        </DropdownMenuTrigger>
-      </RailTip>
-      <DropdownMenuContent side={collapsed ? 'right' : 'top'} align="start" className="w-52">
-        <DropdownMenuItem onSelect={() => restartProductTour()}>Take the product tour</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => { chat.setView({ kind: 'agent', slug: 'orion' }); chat.open(); }}>Ask Orion a question</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 function SidebarFragment({ children }: { children: ReactNode }) { return <>{children}</>; }
 
@@ -249,13 +223,10 @@ function SidebarNavItem({ item, active, collapsed, travel }: {
   const Icon = item.icon;
   // Collapsed, the visible label is gone, so the accessible name carries it —
   // and the pending count, which is otherwise only a dot.
-  const agent = item.agent ? lookupPublicAgent(item.agent)?.name : null;
-  const asks = item.needsYou && agent ? `${agent} needs you` : null;
-  const note = item.badge ? `${item.badge} pending` : asks ?? (item.meta ? `${item.meta} essentials done` : null);
-  const collapsedName = note ? `${item.label}, ${note}` : item.label;
+  const collapsedName = item.badge ? `${item.label}, ${item.badge} pending` : item.label;
 
   return (
-    <RailTip collapsed={collapsed} label={item.badge ? `${item.label} · ${item.badge}` : note ? `${item.label} · ${note}` : item.label}>
+    <RailTip collapsed={collapsed} label={item.badge ? `${item.label} · ${item.badge}` : item.label}>
     <Link
       to={item.path}
       className="sb__row"
@@ -297,9 +268,6 @@ function SidebarNavItem({ item, active, collapsed, travel }: {
           <span className="sb__dot" aria-hidden />
         </>
       )}
-      {item.meta && <span className="sb__meta">{item.meta}<span className="sr-only"> essentials done</span></span>}
-      {asks && <><span className="sb__asks" aria-hidden /><span className="sb__dot" aria-hidden />{!collapsed && <span className="sr-only">, {asks}</span>}</>}
-      {item.agent && <span className="sb__face" title={agent ? `Run by ${agent}` : undefined}><AgentPortrait agentId={item.agent} size={20} ring={false} decorative interactive={false} /></span>}
     </Link>
     </RailTip>
   );

@@ -8,20 +8,19 @@ import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { usePremiumDashboardData } from '@/components/dashboard/v2/usePremiumDashboardData';
 import DashboardHeader from '@/components/dashboard/v2/DashboardHeader';
 import DashboardComposer from '@/components/dashboard/v2/DashboardComposer';
-import TeamStrip from '@/components/dashboard/v2/TeamStrip';
+import WorkforceGrid from '@/components/dashboard/v2/WorkforceGrid';
 import BusinessIntelligence from '@/components/dashboard/v2/BusinessIntelligence';
 import OnboardingStrip from '@/components/dashboard/v2/OnboardingStrip';
-import { usePriorities } from '@/hooks/usePriorities';
 import '@/components/dashboard/v2/premium-dashboard.css';
-import '@/components/dashboard/v2/desk.css';
 
 /** Hidden compatibility ids display as their department (registry PUBLIC_ALIASES). */
 const DISPLAY_AGENT: Partial<Record<ActivityItem['agent'], ActivityItem['agent']>> = { pilot: 'orion', mira: 'lyra' };
 
 /**
- * THE OVERVIEW, a daily desk: ask, see the team, then what needs you.
+ * THE OVERVIEW — who works for you, one place to ask them, and what matters now.
  *
- *   header (setup as a button, while any is left) · the ask box · the team in one row · priorities | brief and counts
+ *   First viewport: A header · F the four agents (large portraits) · B the workforce composer
+ *   Then:           setup, while any is left (one line) · Business intelligence (one compact surface, four tabs)
  *
  * Every section reads the workspace's own records through the hooks the rest of
  * the app uses; nothing is sample data, nothing here starts work on its own.
@@ -29,7 +28,6 @@ const DISPLAY_AGENT: Partial<Record<ActivityItem['agent'], ActivityItem['agent']
 const Dashboard = () => {
   const data = usePremiumDashboardData();
   const { workspaceId } = data;
-  const priorities = usePriorities(data);
   const activityFeed = useRecentActivity(workspaceId, 20);
   const activity = useMemo(
     () => activityFeed.items.map((i) => (DISPLAY_AGENT[i.agent] ? { ...i, agent: DISPLAY_AGENT[i.agent]! } : i)),
@@ -74,16 +72,20 @@ const Dashboard = () => {
   }, [showFirstRun, location, navigate]);
 
   return (
-    <div className="pd pd--desk ag-ws ag-emerald-canvas">
+    <div className="pd ag-ws ag-emerald-canvas">
+      {/* One shared light: a flowing emerald ribbon behind the hero; it fades out before the sections below. */}
       <div className="pd__grid" data-tour="dashboard-main">
-        <DashboardHeader priorities={priorities}><OnboardingStrip data={data} justFinished={showFirstRun} /></DashboardHeader>
+        {/* ── First viewport: who works for you, and the one place to ask them ── */}
+        <DashboardHeader data={data} />
+
+        <WorkforceGrid data={data} />
 
         <div id="pd-composer"><DashboardComposer data={data} draft={draft} /></div>
 
-        <TeamStrip data={data} />
+        <OnboardingStrip data={data} justFinished={showFirstRun} />
 
         <BusinessIntelligence
-          data={data} priorities={priorities} activity={activity} activityState={activityFeed.state} live={activityFeed.live}
+          data={data} activity={activity} activityState={activityFeed.state} live={activityFeed.live}
           onRetryActivity={activityFeed.retry} onPlan={plan} onAskOrion={askOrion}
         />
       </div>

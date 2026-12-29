@@ -1,35 +1,66 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import type { PrioritiesState } from '@/hooks/usePriorities';
 import { greetingFor, greetingName, msUntilNextHour } from '@/lib/greeting';
+import type { PremiumDashboardData } from './usePremiumDashboardData';
 
-const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
-
-/** What waits, in one line. A list that is still loading, or could not be read in full, claims nothing. */
-function summary(p: PrioritiesState): string | null {
-  if (p.loading || p.unread.length) return null;
-  const { decision, attention, recommended } = p.list.counts;
-  const parts = [decision && `${n(decision, 'decision', 'decisions')} waiting for you`, attention && `${attention} ${attention === 1 ? 'needs' : 'need'} attention`, recommended && n(recommended, 'suggestion', 'suggestions')].filter(Boolean);
-  return parts.length ? parts.join(', ') : 'Nothing needs you right now';
-}
-
-/** The greeting (refreshed on the hour), the date and what waits. `children` is the setup button, while any is left. */
-export default function DashboardHeader({ priorities, children }: { priorities: PrioritiesState; children?: ReactNode }) {
+/**
+ * A. The editorial header: a quiet date line, the greeting, then the workspace on one line; on the
+ * right, the two statuses that change what the workforce can do — Company Brain readiness and live
+ * work. The greeting refreshes on the hour.
+ */
+export default function DashboardHeader({ data }: { data: PremiumDashboardData }) {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const t = window.setTimeout(() => setNow(new Date()), msUntilNextHour(now) + 1000);
     return () => window.clearTimeout(t);
   }, [now]);
+
   const name = greetingName(profile?.full_name);
-  const waits = summary(priorities);
+  const company = data.brain?.company.name || null;
+  const workspace = data.workspaceName || company || 'Your workspace';
+  const date = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const { workflows } = data;
+
+  const brainChip = data.brainLoading
+    ? { tone: 'neutral', label: 'Reading Company Brain…' }
+    : !data.brainReady
+      ? { tone: 'attention', label: 'Company Brain incomplete' }
+      : (data.brain?.missing_fields.length ?? 0) > 0
+        ? { tone: 'attention', label: `Company Brain · ${data.brain!.missing_fields.length} gaps` }
+        : { tone: 'success', label: 'Company Brain active' };
+  const workChip = data.plansLoading
+    ? null
+    : workflows.running > 0
+      ? { tone: 'info', label: `${workflows.running} workflow${workflows.running === 1 ? '' : 's'} running` }
+      : workflows.awaiting > 0
+        ? { tone: 'attention', label: `${workflows.awaiting} awaiting approval` }
+        : { tone: 'neutral', label: 'No live work' };
+
   return (
-    <header className="desk-head">
-      <div>
-        <h1>{greetingFor(now)}{name && `, ${name}`}</h1>
-        <p><time dateTime={now.toISOString().slice(0, 10)}>{now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>{waits && <span>{waits}</span>}</p>
+    <header className="pd-hero">
+      <div className="pd-hero__text">
+        <time className="pd-hero__date" dateTime={now.toISOString().slice(0, 10)}>{date}</time>
+        <h1 className="pd-hero__title">
+          {greetingFor(now)}{name && <>, <span className="pd-hero__name">{name}</span></>}<span className="pd-hero__stop" aria-hidden>.</span>
+        </h1>
+        <p className="pd-hero__sub">
+          <span className="pd-hero__ws">{workspace}</span>
+          {company && company !== workspace && <><span className="pd-hero__sep" aria-hidden>/</span><span>{company}</span></>}
+        </p>
       </div>
-      {children}
+      <div className="pd-hero__status">
+        <button type="button" className="pd-hstatus" data-tone={brainChip.tone} onClick={() => navigate('/company-brain')}>
+          <i aria-hidden />{brainChip.label}
+        </button>
+        {workChip && (
+          <button type="button" className="pd-hstatus" data-tone={workChip.tone} onClick={() => navigate('/workflows')}>
+            <i aria-hidden />{workChip.label}
+          </button>
+        )}
+      </div>
     </header>
   );
 }

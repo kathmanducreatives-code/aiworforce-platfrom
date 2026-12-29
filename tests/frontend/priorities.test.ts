@@ -97,21 +97,3 @@ Deno.test('several unstarted monitoring plans are one recommendation that still 
   assertEquals(g.records.map((r) => [r.id, r.label, r.detail]), [['b', 'Watch b', null], ['c', 'Watch c', 'Up to 6 credits per scan'], ['a', 'Watch a', null]], 'newest first, none dropped, each with its own limit');
   assertEquals(buildPriorities(input({ monitoring: [plan('a', 9)] })).items[0].kind, 'monitoring', 'one plan keeps its own row');
 });
-
-Deno.test('an open Company Brain essential is one attention row, in place of the gap suggestion; complete or unknown says nothing', () => {
-  const brain = { missing_fields: ['pricing'] };
-  const keys = (o: Partial<PrioritiesInput>) => buildPriorities(input({ brain, ...o })).items.map((i) => i.key);
-  assertEquals(keys({ essentials: { complete: 6, total: 7, next: 'Positioning & offer' } }), ['setup:essentials']);
-  assertEquals(buildPriorities(input({ essentials: { complete: 6, total: 7, next: 'Positioning & offer' } })).items[0].title, 'Positioning & offer is incomplete');
-  assertEquals(keys({ essentials: { complete: 7, total: 7, next: null } }), ['workspace:brain-gaps']);
-  assertEquals(keys({ essentials: null }), ['workspace:brain-gaps']);
-  assertEquals(keys({ brainReady: false, essentials: { complete: 1, total: 7, next: 'Company profile' } }), ['setup:brain'], 'setup already says it');
-});
-
-Deno.test('unverified companies are a suggestion with their records; a failed connection check is never called disconnected', () => {
-  const a = (id: string, unverified: boolean) => ({ id, name: id, detail: null, at: null, needsBuyer: false, draftReady: false, unverified });
-  const p = buildPriorities(input({ accounts: [a('Kestrel', true), a('Heron', false), a('Swift', true)], connectionsUnchecked: true }));
-  assertEquals(p.items.map((i) => [i.key, i.category]), [['setup:connections', 'attention'], ['workspace:leads-unverified', 'recommended']]);
-  assertEquals([p.items[1].title, p.items[1].records.map((r) => r.label)], ['2 companies are not verified yet', ['Kestrel', 'Swift']]);
-  assert(!/not connected|disconnected/i.test(JSON.stringify(p.items[0])));
-});

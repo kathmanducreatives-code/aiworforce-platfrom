@@ -107,8 +107,8 @@ Deno.test("recommendations rest on counts; planning is labelled as planning, not
 });
 
 Deno.test("dashboard identity comes from the registry: no duplicate portraits, no retired names", () => {
-  const dash = read("src/pages/Dashboard.tsx") + read("src/components/dashboard/v2/TeamStrip.tsx");
-  assert(dash.includes("PUBLIC_AGENT_LIST"), "the team strip renders the canonical roster");
+  const dash = read("src/pages/Dashboard.tsx") + read("src/components/dashboard/v2/WorkforceGrid.tsx");
+  assert(dash.includes("PUBLIC_AGENT_LIST"), "the workforce grid renders the canonical roster");
   assertFalse(/['"](scout|aria|penn|scribe)['"]/.test(dash), "no legacy slugs pick the cards");
   // The legacy workforce table names every slug as its registry department.
   const agents = read("src/components/workforce/agents.ts");
@@ -151,7 +151,7 @@ Deno.test("signal chart days: a capped read leaves the days before it unknown, n
   assertEquals(days.reduce((a, d) => a + d.count, 0), 5);
 });
 
-Deno.test("the desk: what is waiting, Orion's brief and four counts; setup is one button", () => {
+Deno.test("below the composer: four counts, Orion's brief and what is waiting; setup in one line", () => {
   const v2 = (f: string) => read(`src/components/dashboard/v2/${f}.tsx`);
   const page = read("src/pages/Dashboard.tsx");
   assert(page.includes("<BusinessIntelligence") && page.includes("<OnboardingStrip"));
@@ -165,10 +165,7 @@ Deno.test("the desk: what is waiting, Orion's brief and four counts; setup is on
   assert(shell.includes("aria-expanded={open === m.id}") && shell.includes("'Escape'"), "every figure opens its records in place, and closes easily");
   assert(shell.includes("'Could not be read'") && shell.includes("m.value === null"), "an unread count is never a zero");
   const parts = ["BusinessIntelligence", "OrionBriefing", "PrioritiesList", "MetricDetails", "RecentActivity", "OnboardingStrip", "PriorityInspector"].map(v2).join("\n");
-  assertFalse(parts.includes("AgentPortrait"), "faces come only through AgentMark, one small still portrait per agent");
-  assert(v2("AgentMark").includes("decorative") && v2("PrioritiesList").includes('className="sr-only">{name}'), "a face never stands without the name in words");
-  assert(page.indexOf("<DashboardComposer") < page.indexOf("<TeamStrip") && page.indexOf("<TeamStrip") < page.indexOf("<BusinessIntelligence"), "ask, team, then what needs you");
-  assert(shell.indexOf("<PrioritiesList") < shell.indexOf("<OrionBriefing"), "priorities are open from the start and come first");
+  assertFalse(parts.includes("AgentPortrait"), "agents are letters and names here, never photographs");
 
   const details = v2("MetricDetails");
   assert(details.includes("signalDays(") && details.includes("coverage !== 'none'"), "unknown days are not drawn");
@@ -177,7 +174,7 @@ Deno.test("the desk: what is waiting, Orion's brief and four counts; setup is on
 
   const prio = v2("PrioritiesList"), state = read("src/hooks/usePriorities.ts"), model = read("src/lib/dashboard/priorities.ts");
   assert(shell.includes("'/awaiting-you'") && prio.includes("could not be read"), "pending approvals are linked; an unread source is named");
-  assert(/waiting: .*approvals\.length/.test(state) && shell.includes("priorities.waiting"), "the figure counts pending approvals, as the sidebar does");
+  assert(/waiting: .*approvals\.length/.test(state) && shell.includes("priorities.waiting"), "the figure and the footer count pending approvals, as the sidebar does");
   assert(state.includes("['brain-memory-pending', data.workspaceId]"), "memory suggestions share the review strip's query");
   assert(/key: 'memory', category: 'recommended'/.test(model), "suggestions are never presented as decisions");
 

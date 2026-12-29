@@ -55,7 +55,7 @@ export interface ApprovalLike { id: string; plan_id?: string | null; task_plan_i
 export interface MonitoringLike {
   id: string; status: string; title: string; created_at: string | null; last_failure_at?: string | null; last_error?: string | null; consecutive_failures?: number | null;
 }
-export interface AccountLike { id: string; name: string; detail: string | null; at: string | null; needsBuyer: boolean; draftReady: boolean; /** No recorded check settles whether it meets the criteria. */ unverified?: boolean }
+export interface AccountLike { id: string; name: string; detail: string | null; at: string | null; needsBuyer: boolean; draftReady: boolean }
 export interface SignalRecordLike { id: string; title: string; company: string | null; at: string | null; url: string | null }
 
 export interface PrioritiesInput extends RecommendationInput {
@@ -71,10 +71,6 @@ export interface PrioritiesInput extends RecommendationInput {
   /** The newest stored brief. Its recommendations are used only while it is current. */
   latestBrief: ExecutiveBrief | null;
   memoryPending: number;
-  /** The Company Brain page's own count of essentials. Null or absent: not known, so nothing is said. */
-  essentials?: { complete: number; total: number; next: string | null } | null;
-  /** The provider check itself failed: not known is not "not connected". */
-  connectionsUnchecked?: boolean;
 }
 
 export interface Priorities {
@@ -140,23 +136,6 @@ function attention(input: PrioritiesInput): { items: PriorityItem[]; older: numb
       ...base, key: 'setup:brain', category: 'attention', kind: 'setup', agent: 'orion', records: [], title: 'Finish your Company Brain', context: 'Atlas cannot qualify companies until it is complete.',
       status: { label: 'Blocks other work', tone: 'attention' }, why: 'Atlas qualifies, Lisa scores and Lyra writes against it. Until it is complete their work is generic.',
       next: 'Complete the remaining setup steps.', action: { label: 'Open setup', route: '/onboarding/company-brain', prompt: null },
-    });
-  }
-  const e = input.essentials;
-  if (input.brainReady && e && e.complete < e.total) {
-    items.push({
-      ...base, key: 'setup:essentials', category: 'attention', kind: 'setup', agent: 'orion', records: [],
-      title: e.next ? `${e.next} is incomplete` : 'Your Company Brain is incomplete', context: `Company Brain, ${e.complete} of ${e.total} essentials done`,
-      status: { label: 'Incomplete', tone: 'attention' }, why: 'Every agent works from the Company Brain. What is missing there is missing from their work.',
-      next: 'Fill in or confirm the open section in Company Brain.', action: { label: 'Open Company Brain', route: '/company-brain', prompt: null },
-    });
-  }
-  if (input.connectionsUnchecked) {
-    items.push({
-      ...base, key: 'setup:connections', category: 'attention', kind: 'setup', agent: 'atlas', records: [],
-      title: 'Connections could not be checked', context: 'Company research and people search may be limited.',
-      status: { label: 'Not known', tone: 'attention' }, why: 'The check that tells which data providers are connected did not answer, so their state is not known. They may be working.',
-      next: 'See what is set up in Integrations.', action: { label: 'Open Integrations', route: '/settings/integrations', prompt: null },
     });
   }
   for (const m of input.monitoring.filter((x) => x.status === 'degraded')) {
@@ -237,18 +216,10 @@ function fromWorkspace(input: PrioritiesInput): PriorityItem[] {
   };
   const LABEL: Record<string, string> = { 'leads-drafts': 'Open Lead Library', 'leads-buyers': 'Open Lead Library', 'signals-triage': 'Open Signals', 'brain-gaps': 'Open Company Brain', 'atlas-plan': 'Prepare request' };
   // Failed, stalled and setup rows are listed above in their own right; the brief has its own section.
-  const listed = ['wf-failed', 'wf-stalled', 'brain-setup', 'orion-brief', ...(input.essentials && input.essentials.complete < input.essentials.total ? ['brain-gaps'] : [])];
-  const unverified = (input.accounts ?? []).filter((a) => a.unverified).length;
-  const verify: PriorityItem[] = unverified ? [{
-    ...base, ...accountRecords((a) => !!a.unverified), key: 'workspace:leads-unverified', category: 'recommended', kind: 'workspace', agent: 'atlas',
-    title: unverified === 1 ? '1 company is not verified yet' : `${unverified} companies are not verified yet`, context: 'No recorded check settles whether they meet your criteria.',
-    status: { label: 'From your records', tone: 'neutral' }, why: 'Until a company is verified, its fit is not known, and outreach to it may be wasted.',
-    next: 'Open a company to see which requirements are open. Any paid check asks for your approval first.', action: { label: 'Open Lead Library', route: '/leads', prompt: null },
-  }] : [];
-  return [...recommendedActions(input, 20).filter((r) => !listed.includes(r.id)).map((r): PriorityItem => ({
+  return recommendedActions(input, 20).filter((r) => !['wf-failed', 'wf-stalled', 'brain-setup', 'orion-brief'].includes(r.id)).map((r): PriorityItem => ({
     ...base, records: [], key: `workspace:${r.id}`, category: 'recommended', kind: 'workspace', agent: r.agent, title: r.title, context: r.why,
     status: { label: 'From your records', tone: 'neutral' }, why: r.why, action: { label: LABEL[r.id] ?? 'Open', route: r.route ?? null, prompt: r.prompt ?? null }, ...extra[r.id],
-  })), ...verify];
+  }));
 }
 
 /** Plans Lisa drafted: running one needs approval, but no work is waiting for it. Newest first. */
