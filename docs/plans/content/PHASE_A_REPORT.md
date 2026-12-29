@@ -62,7 +62,9 @@ It needs `20260911150000_content_version_empty_draft.sql` first. No existing row
 
 **Order: database, then functions, then frontend.** Between the first and last step the old Approve button is refused, and nothing is lost. With the new frontend but no migration, approval answers "not ready" and nothing else breaks.
 
-Functions to deploy, because they share changed code: `content-review` (new), `run-agent`, `orchestrate`, `pilot-chat`, `run-lead-action`, `run-monitoring-scan`, `lead-pipeline`, `daily-brief`, `generate-company-brain-draft`, `setup-company-brain`, `unlock-founders`. No new secret or flag.
+**For Brain TEST, follow `TEST_DEPLOY_RUNBOOK.md` instead:** only `content-review` and `pilot-chat` go there, because the writing functions are not hosted on it.
+
+Functions that share changed code, for an environment that hosts them all: `content-review` (new), `run-agent`, `orchestrate`, `pilot-chat`, `run-lead-action`, `run-monitoring-scan`, `lead-pipeline`, `daily-brief`, `generate-company-brain-draft`, `setup-company-brain`, `unlock-founders`. No new secret or flag.
 
 Before applying, run read-only checks 1 to 6 from the audit on Brain TEST: deployed functions, live role text, content counts, damaged drafts, approved posts edited later, and versions in the wrong workspace.
 
@@ -88,9 +90,9 @@ Note for the design session:
 | | Ready? |
 |---|---|
 | Review and merge of Phase A | Yes |
-| Brain TEST: checks, migration, functions, acceptance | Yes, **needs your approval**; Account 2 deploys |
+| Brain TEST: checks, migration, two functions, acceptance | Approved 29 December; Account 2 deploys. Covers approval and roles, not writing |
 | Writing baseline (`WRITING_BENCHMARK.md`) | Prepared; needs approval for paid model calls |
 | LinkedIn and Social Intelligence (`LINKEDIN_INTELLIGENCE.md`) | Plan only. Needs your decision on data sources |
 | Scheduling, publishing, calendar | Not started, on purpose |
 
-Suggested acceptance on Brain TEST after deployment: approve a clean draft as an editor; try as a viewer; accept a warning; edit an approved post; revise a hand-edited draft in chat; open the same draft in two windows. The revision step makes one or two paid writing calls.
+Acceptance steps for Brain TEST are in the runbook. They make no paid calls.
