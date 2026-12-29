@@ -26,6 +26,8 @@ export default function DashboardHeader({ data }: { data: PremiumDashboardData }
 
   const brainChip = data.brainLoading
     ? { tone: 'neutral', label: 'Reading Company Brain…' }
+    : data.brainFailed
+      ? { tone: 'neutral', label: 'Company Brain unavailable' }
     : !data.brainReady
       ? { tone: 'attention', label: 'Company Brain incomplete' }
       : (data.brain?.missing_fields.length ?? 0) > 0
@@ -33,6 +35,9 @@ export default function DashboardHeader({ data }: { data: PremiumDashboardData }
         : { tone: 'success', label: 'Company Brain active' };
   const workChip = data.plansLoading
     ? null
+    // Plans that could not be read are not "no work".
+    : data.plansError && !data.plans.length
+      ? { tone: 'neutral', label: 'Workflows unavailable' }
     : workflows.running > 0
       ? { tone: 'info', label: `${workflows.running} workflow${workflows.running === 1 ? '' : 's'} running` }
       : workflows.awaiting > 0

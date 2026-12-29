@@ -86,3 +86,9 @@ Deno.test("reading a trail or an agent's work writes nothing and starts nothing"
   }
   assert(!/result/.test(read("src/hooks/useAgentWork.ts").match(/const COLUMNS = .*/)![0]));
 });
+
+Deno.test("the Overview never says there is no work when the workflows could not be read", () => {
+  const header = read("src/components/dashboard/v2/DashboardHeader.tsx");
+  assert(header.indexOf("Workflows unavailable") > 0 && header.indexOf("Workflows unavailable") < header.indexOf("No live work"));
+  assert(header.indexOf("data.brainFailed") > 0 && header.indexOf("data.brainFailed") < header.indexOf("Company Brain incomplete"));
+});
