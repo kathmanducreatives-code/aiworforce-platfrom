@@ -4,7 +4,7 @@ import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
 } from '@/components/ui/command';
 import {
-  Bot, Brain, Building2, Inbox, LayoutDashboard, Loader2, Mail, MessageSquare, PenLine, Plug, Radio, Users, Workflow,
+  BarChart3, Bot, Brain, Building2, Inbox, LayoutDashboard, Loader2, Mail, MessageSquare, PenLine, Plug, Radio, Users, Workflow,
 } from 'lucide-react';
 import { useOptionalChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,6 +26,7 @@ const pages = [
   { label: 'Overview', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Awaiting You', path: '/awaiting-you', icon: Inbox },
   { label: 'Workflows', path: '/workflows', icon: Workflow },
+  { label: 'Analytics', path: '/analytics', icon: BarChart3 },
   { label: 'Signals', path: '/signals', icon: Radio },
   { label: 'Lead Library', path: '/leads', icon: Users },
   { label: 'Content', path: '/content', icon: PenLine },

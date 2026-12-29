@@ -6,7 +6,7 @@ import ChatLauncher from "./dock/ChatLauncher";
 import { LogOut, Menu, X, Search } from "lucide-react";
 import {
   IconDashboard, IconSignals, IconAwaiting, IconLeads, IconContent,
-  IconAgents, IconCompanyBrain, IconIntegrations, IconSequences, IconWorkflows,
+  IconAgents, IconCompanyBrain, IconIntegrations, IconSequences, IconWorkflows, IconAnalytics,
 } from "./nav/NavIcons";
 import { cn } from "@/lib/utils";
 import { useOptionalChatWorkspace } from "@/contexts/ChatWorkspaceContext";
@@ -28,6 +28,7 @@ const drawerItems = [
   { to: "/signals", icon: IconSignals, label: "Signals" },
   { to: "/awaiting-you", icon: IconAwaiting, label: "Awaiting You" },
   { to: "/workflows", icon: IconWorkflows, label: "Workflows" },
+  { to: "/analytics", icon: IconAnalytics, label: "Analytics" },
   { to: "/leads", icon: IconLeads, label: "Lead Library" },
   { to: "/content", icon: IconContent, label: "Content" },
   { to: "/agents", icon: IconAgents, label: "Agents" },

@@ -151,7 +151,7 @@ Deno.test("signal chart days: a capped read leaves the days before it unknown, n
   assertEquals(days.reduce((a, d) => a + d.count, 0), 5);
 });
 
-Deno.test("below the composer: four counts, Orion's brief and what is waiting; setup in one line", () => {
+Deno.test("below the composer: a snapshot with its pictures, Orion's brief and what is waiting; setup in one line", () => {
   const v2 = (f: string) => read(`src/components/dashboard/v2/${f}.tsx`);
   const page = read("src/pages/Dashboard.tsx");
   assert(page.includes("<BusinessIntelligence") && page.includes("<OnboardingStrip"));
@@ -161,16 +161,14 @@ Deno.test("below the composer: four counts, Orion's brief and what is waiting; s
   assertFalse(/sendAgentCommand|invokeFunction|pilot-chat/.test(page), "the dashboard sends nothing on its own");
 
   const shell = v2("BusinessIntelligence");
-  for (const label of ["Market signals", "Qualified accounts", "Active workflows", "Awaiting decisions"]) assert(shell.includes(`label: '${label}'`));
-  assert(shell.includes("aria-expanded={open === m.id}") && shell.includes("'Escape'"), "every figure opens its records in place, and closes easily");
-  assert(shell.includes("'Could not be read'") && shell.includes("m.value === null"), "an unread count is never a zero");
-  const parts = ["BusinessIntelligence", "OrionBriefing", "PrioritiesList", "MetricDetails", "RecentActivity", "OnboardingStrip", "PriorityInspector"].map(v2).join("\n");
+  for (const label of ["Market signals", "Accounts qualified", "Active workflows", "Awaiting decisions"]) assert(shell.includes(`label="${label}"`));
+  assert(shell.includes("View analytics") && ["'/analytics'", "'/analytics?view=market'", "'/analytics?view=sales&range=all'", "'/analytics?view=workforce'"].every((to) => shell.includes(to)), "each figure opens the view behind it");
+  assert(shell.includes("expanded={open === 'decisions'}") && shell.includes("'Escape'"), "decisions are answered in place, and close easily");
+  assert(shell.includes("'Could not be read'") && shell.includes("value === null"), "an unread count is never a zero");
+  assert(shell.includes("signalDays(") && shell.includes("coverage: d.coverage"), "days before a capped read stay unknown");
+  assert(shell.includes("accountFunnel("), "account steps are one group of accounts, each step inside the one before");
+  const parts = ["BusinessIntelligence", "OrionBriefing", "PrioritiesList", "RecentActivity", "OnboardingStrip", "PriorityInspector"].map(v2).join("\n");
   assertFalse(parts.includes("AgentPortrait"), "agents are letters and names here, never photographs");
-
-  const details = v2("MetricDetails");
-  assert(details.includes("signalDays(") && details.includes("coverage !== 'none'"), "unknown days are not drawn");
-  assert(details.includes("Lead Library could not be read") && details.includes("Signals could not be read") && details.includes("Workflows could not be read"), "an unreadable source is never drawn as zero");
-  assert(details.includes("not steps of a funnel") && details.includes("Company fit") && details.includes("Contact and outreach"), "fit and contact are separate facts");
 
   const prio = v2("PrioritiesList"), state = read("src/hooks/usePriorities.ts"), model = read("src/lib/dashboard/priorities.ts");
   assert(shell.includes("'/awaiting-you'") && prio.includes("could not be read"), "pending approvals are linked; an unread source is named");

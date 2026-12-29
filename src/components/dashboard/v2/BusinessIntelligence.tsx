@@ -1,35 +1,32 @@
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, X } from 'lucide-react';
+import { Strip, TimeChart, type Part, type SeriesName } from '@/components/analytics/charts';
 import { usePriorities } from '@/hooks/usePriorities';
-import type { ActivityItem } from '@/lib/activity/activityFeedModel';
+import { analyticsAccount } from '@/lib/analytics/accounts';
+import { accountFunnel, type FunnelStage, type Series } from '@/lib/analytics/analyticsModel';
+import { signalDays } from '@/lib/dashboard/premiumDashboardModel';
 import { formatAgo } from '@/lib/liveIntelligence';
-import { AccountsDetail, SignalsDetail, WorkflowOutcomes } from './MetricDetails';
 import OrionBriefing from './OrionBriefing';
 import PrioritiesList, { type PriorityFilter } from './PrioritiesList';
-import RecentActivity from './RecentActivity';
-import type { PremiumDashboardData } from './usePremiumDashboardData';
+import { SIGNAL_READ_CAP, type PremiumDashboardData } from './usePremiumDashboardData';
 import '@/components/signals/radar/radar.css';
 import '@/components/signals/dossier/dossier.css';
+import '@/components/analytics/analytics.css';
 import './intelligence.css';
 
-type Metric = 'signals' | 'accounts' | 'workflows' | 'decisions';
-type Open = Metric | 'brief';
-const OPENS: readonly Open[] = ['signals', 'accounts', 'workflows', 'decisions', 'brief'];
-type Tone = 'positive' | 'attention' | 'plain' | 'faint';
-interface Figure { id: Metric; label: string; value: string | null; loading: boolean; status: string; tone?: 'attention'; marks: { n: number; tone: Tone }[] }
-
-const more = (n: number) => (n > 0 ? n : 0);
+type Open = 'decisions' | 'brief';
+const OPENS: readonly Open[] = ['decisions', 'brief'];
+const CHART_DAYS = 14;
+const SIGNAL_NAMES: SeriesName[] = [{ label: 'Verified', tone: 'teal' }, { label: 'Not verified', tone: 'soft' }];
+const STEP: Record<FunnelStage, string> = { found: 'Found', qualified: 'Qualified', buyer: 'Buyer verified', drafted: 'Message drafted', sent: 'Outreach sent' };
 
 /**
- * BUSINESS INTELLIGENCE: four counts of stored records, Orion's latest brief, and what is waiting. Compact by
- * default. One thing opens at a time, in place; what is open lives in the address, so coming back from a record
- * returns to it. A count that could not be read says so and is never a zero.
+ * BUSINESS INTELLIGENCE: a snapshot of the market, the accounts and the work, then Orion's latest brief. Each part
+ * opens its view in Analytics; decisions open here, because they are answered here. What is open lives in the
+ * address. A source that could not be read says so and is never a zero.
  */
-export default function BusinessIntelligence({ data, activity, activityState, live, onRetryActivity, onPlan, onAskOrion }: {
-  data: PremiumDashboardData; activity: ActivityItem[]; activityState: 'loading' | 'ready' | 'error'; live: string;
-  onRetryActivity: () => void; onPlan: (prompt: string) => void; onAskOrion: () => void;
-}) {
+export default function BusinessIntelligence({ data, onPlan, onAskOrion }: { data: PremiumDashboardData; onPlan: (prompt: string) => void; onAskOrion: () => void }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const open = OPENS.find((o) => o === params.get('open')) ?? null;
@@ -55,59 +52,57 @@ export default function BusinessIntelligence({ data, activity, activityState, li
   }, [open]);
 
   const close = () => {
-    const back = open === 'brief' ? '.bi-explore' : `[data-metric='${open}']`;
+    const back = open === 'brief' ? '.bi-explore' : "[data-part='decisions'] button";
     go(null);
     root.current?.querySelector<HTMLElement>(back)?.focus({ preventScroll: true });
   };
   // Escape closes what is open here; a panel or menu above the page keeps its own Escape.
   const onKeys = (e: KeyboardEvent<HTMLElement>) => { if (e.key === 'Escape' && open && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) close(); };
 
-  const { signals: s, funnel: f, workflows: w } = data;
+  const { signals: s, workflows: w, signalItems, now, leads } = data;
   const plus = s?.capped ? '+' : '';
   const waiting = priorities.waiting;
   const oldest = data.approvals.map((a) => a.created_at).filter((x): x is string => !!x).sort()[0];
-  const working = [w.running && `${w.running} running`, w.awaiting && `${w.awaiting} to approve`, w.planned && `${w.planned} planned`].filter(Boolean).join(', ');
-  const figures: Figure[] = [
-    { id: 'signals', label: 'Market signals', value: s && `${s.total}${plus}`, loading: data.signalFeed.loading, status: !s ? '' : !s.total ? 'None recorded yet' : `${s.verified}${plus} verified${s.last24h ? `, ${s.last24h} new today` : ''}`, marks: s ? [{ n: s.verified, tone: 'positive' }, { n: more(s.total - s.verified), tone: 'faint' }] : [] },
-    { id: 'accounts', label: 'Qualified accounts', value: f && String(f.qualified), loading: data.leads.isLoading, status: !f ? '' : !f.discovered ? 'No accounts yet' : `of ${f.discovered} accounts`, marks: f ? [{ n: f.qualified, tone: 'plain' }, { n: more(f.discovered - f.qualified), tone: 'faint' }] : [] },
-    { id: 'workflows', label: 'Active workflows', value: data.plansError ? null : String(w.active), loading: data.plansLoading && !data.plans.length, status: working || (w.stalled ? `None moving, ${w.stalled} stalled` : 'Nothing running'), tone: !working && w.stalled ? 'attention' : undefined, marks: [{ n: w.running, tone: 'positive' }, { n: w.awaiting, tone: 'attention' }, { n: w.planned, tone: 'plain' }] },
-    { id: 'decisions', label: 'Awaiting decisions', value: waiting === null ? null : String(waiting), loading: waiting === null && !data.approvalsError, status: waiting ? (oldest ? `Oldest from ${formatAgo(oldest, data.now)}` : 'Work is paused') : 'Nothing is waiting', tone: waiting ? 'attention' : undefined, marks: [{ n: waiting ?? 0, tone: 'attention' }] },
+  const days = useMemo<Series | null>(() => s && {
+    unit: 'day',
+    buckets: signalDays(signalItems.map((x) => ({ created_at: x.created_at, verified: x.show_by_default })), now, CHART_DAYS, s.capped).map((d, i, all) => ({ start: d.start, end: all[i + 1]?.start ?? now + 1, values: [d.verified, d.count - d.verified], total: d.count, coverage: d.coverage })),
+  }, [s, signalItems, now]);
+  const funnel = useMemo(() => (leads.data ? accountFunnel(leads.data.map(analyticsAccount)) : null), [leads.data]);
+  const found = funnel?.stages[0].n ?? 0, qualified = funnel?.stages[1].n ?? 0;
+  const steps = funnel?.stages.filter((x) => x.id !== 'sent' || x.n > 0) ?? [];
+  const states: Part[] = [
+    { key: 'running', label: 'Running', n: w.running, tone: 'teal' }, { key: 'planned', label: 'Planned', n: w.planned, tone: 'plain' }, { key: 'awaiting', label: 'To approve', n: w.awaiting, tone: 'amber' }, { key: 'stalled', label: 'Stalled', n: w.stalled, tone: 'faint' },
   ];
-
-  const askOrion = <button type="button" className="bi-link" onClick={onAskOrion} disabled={!data.workspaceId}>Ask Orion about these numbers</button>;
-  const details: Record<Metric, { title: string; link: [string, string]; body: () => ReactNode; ask?: boolean }> = {
-    signals: { title: 'Market signals', link: ['Open Signals', '/signals'], ask: true, body: () => <SignalsDetail data={data} /> },
-    accounts: { title: 'Qualified accounts', link: ['Open Lead Library', '/leads'], ask: true, body: () => <AccountsDetail data={data} /> },
-    workflows: { title: 'Workflows', link: ['Open Workflows', '/workflows'], ask: true, body: () => <><WorkflowOutcomes data={data} /><section className="bi-block"><h3>Recent activity</h3><RecentActivity items={activity} state={activityState} live={live} now={data.now} onRetry={onRetryActivity} /></section></> },
-    decisions: { title: 'Decisions and priorities', link: ['Open Awaiting You', '/awaiting-you'], body: () => <PrioritiesList data={data} state={priorities} filter={filter} onFilter={setFilter} onPlan={onPlan} /> },
-  };
-  const detail = open && open !== 'brief' ? details[open] : null;
 
   return (
     <section id="pd-intel" className="bi" ref={root} aria-labelledby="bi-title" data-open={open ?? undefined} data-testid="business-intelligence" onKeyDown={onKeys}>
-      <h2 id="bi-title">Business intelligence</h2>
+      <header className="bi-top"><h2 id="bi-title">Business intelligence</h2><button type="button" className="bi-link" onClick={() => navigate('/analytics')}>View analytics<ArrowRight aria-hidden /></button></header>
       <div ref={body}>
-        <div className="bi-metrics">
-          {figures.map((m) => {
-            const unread = !m.loading && m.value === null;
-            return (
-              <button key={m.id} type="button" className="bi-metric" data-metric={m.id} aria-expanded={open === m.id} aria-controls="bi-metric-detail" onClick={() => (open === m.id ? go(null) : go(m.id))}>
-                <span className="bi-metric__label">{m.label}</span>
-                {m.loading ? <><i className="bi-skelbar" /><span className="sr-only">Loading</span></>
-                  : unread ? <span className="bi-metric__none">Unavailable</span>
-                    : <span className="bi-metric__n">{m.value}</span>}
-                <span className="bi-metric__status" data-tone={unread ? 'attention' : m.tone}>{m.loading ? '' : unread ? 'Could not be read' : m.status}</span>
-                <Marks segments={m.loading || unread ? [] : m.marks} />
-              </button>
-            );
-          })}
+        <div className="bi-snap">
+          <Figure id="signals" label="Market signals" onOpen={() => navigate('/analytics?view=market')} loading={data.signalFeed.loading} value={s && `${s.total}${plus}`}
+            status={s && (s.total ? `${s.verified}${plus} verified${s.last24h ? `, ${s.last24h} new today` : ''}` : 'None recorded yet')}>
+            {days && s!.total > 0 && <TimeChart compact label={`Market signals, last ${CHART_DAYS} days`} series={days} names={SIGNAL_NAMES} height={84} />}
+            {s?.capped && <p className="bi-quiet">From the latest {SIGNAL_READ_CAP} signals; days before them are not known.</p>}
+          </Figure>
+
+          <Figure id="accounts" label="Accounts qualified" onOpen={() => navigate('/analytics?view=sales&range=all')} loading={leads.isLoading} value={funnel && String(qualified)} status={funnel && (found ? `of ${found} accounts found` : 'No accounts yet')}>
+            {found > 0 && <ol className="bi-steps" aria-label="Accounts that passed each step and every step before it">{steps.map((x) => <li key={x.id}><span>{STEP[x.id]}</span><i aria-hidden><i data-step={x.id} style={{ width: `${(x.n / found) * 100}%` }} /></i><b>{x.n}</b></li>)}</ol>}
+          </Figure>
+
+          <div className="bi-snap__pair">
+            <Figure id="workflows" label="Active workflows" onOpen={() => navigate('/analytics?view=workforce')} loading={data.plansLoading && !data.plans.length} value={data.plansError ? null : String(w.active)}
+              status={!w.active && (w.stalled ? `None moving, ${w.stalled} stalled` : 'Nothing running')} tone={!w.active && w.stalled ? 'attention' : undefined}>
+              {w.active + w.stalled > 0 && <Strip parts={states.filter((x) => x.n > 0)} />}
+            </Figure>
+            <Figure id="decisions" label="Awaiting decisions" expanded={open === 'decisions'} onOpen={() => (open === 'decisions' ? close() : go('decisions'))} loading={waiting === null && !data.approvalsError} value={waiting === null ? null : String(waiting)}
+              status={waiting ? (oldest ? `Oldest from ${formatAgo(oldest, now)}` : 'Work is paused') : 'Nothing is waiting'} tone={waiting ? 'attention' : undefined} />
+          </div>
         </div>
 
-        {detail && (
-          <div id="bi-metric-detail" className="bi-detail bi-metric-detail" key={open} role="region" aria-label={detail.title}>
-            <header><h3>{detail.title}</h3><button type="button" className="bi-link" onClick={() => navigate(detail.link[1])}>{detail.link[0]}<ArrowRight aria-hidden /></button><button type="button" className="bi-icon" aria-label={`Close ${detail.title.toLowerCase()}`} onClick={close}><X aria-hidden /></button></header>
-            {detail.body()}
-            {detail.ask && <p className="bi-ask">{askOrion}<span className="bi-quiet">Opens the chat with a prepared question. Nothing is sent until you press Send.</span></p>}
+        {open === 'decisions' && (
+          <div id="bi-metric-detail" className="bi-detail bi-metric-detail" role="region" aria-label="Decisions and priorities">
+            <header><h3>Decisions and priorities</h3><button type="button" className="bi-link" onClick={() => navigate('/awaiting-you')}>Open Awaiting You<ArrowRight aria-hidden /></button><button type="button" className="bi-icon" aria-label="Close decisions and priorities" onClick={close}><X aria-hidden /></button></header>
+            <PrioritiesList data={data} state={priorities} filter={filter} onFilter={setFilter} onPlan={onPlan} />
           </div>
         )}
 
@@ -116,6 +111,7 @@ export default function BusinessIntelligence({ data, activity, activityState, li
 
       <footer className="bi-status">
         <BrainStatus data={data} onOpen={() => navigate('/company-brain')} />
+        <button type="button" className="bi-link bi-status__ask" onClick={onAskOrion} disabled={!data.workspaceId} title="Opens the chat with a prepared question. Nothing is sent until you press Send.">Ask Orion about these numbers</button>
         {waiting === null ? <span className="bi-quiet">{data.approvalsError ? 'Decisions could not be read' : ''}</span>
           : !waiting ? <span className="bi-quiet">No decisions waiting</span>
             : <button type="button" className="bi-link" onClick={() => navigate('/awaiting-you')}><span data-tone="attention">{waiting} {waiting === 1 ? 'decision' : 'decisions'} waiting</span>Review<ArrowRight aria-hidden /></button>}
@@ -124,14 +120,21 @@ export default function BusinessIntelligence({ data, activity, activityState, li
   );
 }
 
-const MARKS_MAX = 40;
-/** One mark per record, so the picture is the count itself. Past 40 it becomes one bar in the same proportions. */
-function Marks({ segments }: { segments: { n: number; tone: Tone }[] }) {
-  const total = segments.reduce((a, x) => a + x.n, 0);
-  if (!total) return <span className="bi-marks" aria-hidden />;
-  return total > MARKS_MAX
-    ? <span className="bi-marks" data-bar aria-hidden>{segments.filter((x) => x.n).map((x) => <i key={x.tone} data-mark={x.tone} style={{ flex: x.n }} />)}</span>
-    : <span className="bi-marks" aria-hidden>{segments.flatMap((x) => Array.from({ length: x.n }, (_, i) => <i key={`${x.tone}${i}`} data-mark={x.tone} />))}</span>;
+/** One figure and its picture. The label opens what is behind it; the chart keeps its own keyboard and tooltip. */
+function Figure({ id, label, value, status, tone, loading, expanded, onOpen, children }: {
+  id: string; label: string; /** null: could not be read, which is not zero. */ value: string | null; status?: ReactNode; tone?: 'attention'; loading: boolean; /** Set when it opens in place. */ expanded?: boolean; onOpen: () => void; children?: ReactNode;
+}) {
+  const unread = !loading && value === null;
+  return (
+    <div className="bi-part" data-part={id}>
+      <button type="button" className="bi-part__open" onClick={onOpen} aria-expanded={expanded} aria-controls={expanded === undefined ? undefined : 'bi-metric-detail'}>
+        <span className="bi-metric__label">{label}<ArrowRight aria-hidden /></span>
+        <span className="bi-part__line">{loading ? <><i className="bi-skelbar" /><span className="sr-only">Loading</span></> : unread ? <span className="bi-metric__none">Unavailable</span> : <span className="bi-metric__n">{value}</span>}
+          <span className="bi-metric__status" data-tone={unread ? 'attention' : tone}>{loading ? '' : unread ? 'Could not be read' : status}</span></span>
+      </button>
+      {!loading && !unread && children && <div className="bi-part__pic">{children}</div>}
+    </div>
+  );
 }
 
 function BrainStatus({ data, onOpen }: { data: PremiumDashboardData; onOpen: () => void }) {

@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useRecentActivity } from '@/hooks/useRecentActivity';
 import { publishWorkforcePulse } from '@/lib/workforcePulse';
-import type { ActivityItem } from '@/lib/activity/activityFeedModel';
 import { setComposerDraft } from '@/lib/chat/composerDraft';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { usePremiumDashboardData } from '@/components/dashboard/v2/usePremiumDashboardData';
@@ -13,14 +11,11 @@ import BusinessIntelligence from '@/components/dashboard/v2/BusinessIntelligence
 import OnboardingStrip from '@/components/dashboard/v2/OnboardingStrip';
 import '@/components/dashboard/v2/premium-dashboard.css';
 
-/** Hidden compatibility ids display as their department (registry PUBLIC_ALIASES). */
-const DISPLAY_AGENT: Partial<Record<ActivityItem['agent'], ActivityItem['agent']>> = { pilot: 'orion', mira: 'lyra' };
-
 /**
  * THE OVERVIEW — who works for you, one place to ask them, and what matters now.
  *
  *   First viewport: A header · F the four agents (large portraits) · B the workforce composer
- *   Then:           setup, while any is left (one line) · Business intelligence (one compact surface, four tabs)
+ *   Then:           setup, while any is left (one line) · Business intelligence (a snapshot; its detail is on /analytics)
  *
  * Every section reads the workspace's own records through the hooks the rest of
  * the app uses; nothing is sample data, nothing here starts work on its own.
@@ -28,11 +23,6 @@ const DISPLAY_AGENT: Partial<Record<ActivityItem['agent'], ActivityItem['agent']
 const Dashboard = () => {
   const data = usePremiumDashboardData();
   const { workspaceId } = data;
-  const activityFeed = useRecentActivity(workspaceId, 20);
-  const activity = useMemo(
-    () => activityFeed.items.map((i) => (DISPLAY_AGENT[i.agent] ? { ...i, agent: DISPLAY_AGENT[i.agent]! } : i)),
-    [activityFeed.items],
-  );
 
   // Share the live signal count the command bar reacts to on other pages (workforcePulse.ts).
   const signals24h = data.signals?.last24h ?? 0;
@@ -84,10 +74,7 @@ const Dashboard = () => {
 
         <OnboardingStrip data={data} justFinished={showFirstRun} />
 
-        <BusinessIntelligence
-          data={data} activity={activity} activityState={activityFeed.state} live={activityFeed.live}
-          onRetryActivity={activityFeed.retry} onPlan={plan} onAskOrion={askOrion}
-        />
+        <BusinessIntelligence data={data} onPlan={plan} onAskOrion={askOrion} />
       </div>
     </div>
   );

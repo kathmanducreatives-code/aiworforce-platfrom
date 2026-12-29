@@ -16,7 +16,7 @@ export default defineConfig({
     alias: [
       // ?portraits=standin: the repo's transparent cut-outs on all four cards (stubs/dashboardPortraits.ts)
       { find: /^(\.|@\/components\/dashboard\/v2)\/dashboardPortraits$/, replacement: stub('dashboardPortraits.ts') },
-      { find: /^@\/integrations\/supabase\/client$/, replacement: chatStub('supabaseClient.ts') },
+      { find: /^@\/integrations\/supabase\/client$/, replacement: stub('supabaseClient.ts') },
       { find: /^@\/lib\/pilotChat$/, replacement: chatStub('pilotChat.ts') },
       { find: /^@\/hooks\/useChatConversation$/, replacement: chatStub('useChatConversation.ts') },
       { find: /^@\/contexts\/WorkspaceContext$/, replacement: stub('WorkspaceContext.tsx') },

@@ -28,7 +28,12 @@ const signal = (i: number, hoursAgo: number, verified: boolean) => ({
 const signals = [0.5, 2, 5, 20, 26, 30, 50, 52, 75, 80, 98, 120, 122, 150, 170, 190, 200, 230, 260, 280, 300]
   .map((h, i) => signal(i, h, i % 3 !== 0));
 
+let leadNo = 0;
 const lead = (lifecycle: string, extra: Record<string, unknown> = {}) => ({
+  // what Analytics and the Lead Library read from the row itself
+  id: `acc-${++leadNo}`, name: `Preview account ${leadNo}`, createdAt: ago([3, 20, 49, 75, 99, 146, 170, 215, 290, 340, 410, 505, 610, 700, 890, 1010, 1300][(leadNo * 5) % 17]), industry: 'Commercial HVAC', location: ['Austin, TX', 'Dallas, TX', 'Houston, TX'][leadNo % 3],
+  accountStatus: extra.accountQualified ? 'qualified' : ['new', 'soft_mismatch', 'new', 'disqualified'][leadNo % 4], strongestSource: leadNo % 5 ? { sourceType: ['job_posting', 'funding_news', 'company_search'][leadNo % 3] } : null,
+  canonical: lifecycle === 'contacted' ? { outreach: { sent: true } } : undefined,
   decision: 'contact', lifecycle, buyerState: 'missing', researchState: 'ready', outreachState: 'none', nextAction: 'none', ...extra,
 });
 const leads = [
@@ -93,25 +98,48 @@ const activity = [
   { key: 'a:8', agent: 'atlas', kind: 'workflow_completed', action: 'Atlas finished a workflow', detail: 'Qualify the Dallas shortlist', outcome: '9 qualified', tone: 'success', at: ago(25), route: '/plans/p3', count: 1 },
 ];
 
+// ── the tables Analytics reads itself. Fictional, and only ever shown in this harness. ──
+const AG = ['atlas', 'atlas', 'lisa', 'pilot', 'scout', 'lyra', 'atlas', 'lisa'];
+const tables = {
+  signal_events: Array.from({ length: 46 }, (_, i) => {
+    const t = ['hiring_signal', 'funding', 'expansion', 'competitor_launch', 'leadership_change', 'hiring_signal'][(i * 7) % 6], ok = i % 3 !== 0;
+    return { id: `ev-${i}`, workspace_id: 'ws', signal_type: t, origin: 'monitoring', subject_type: 'company', subject_key: `preview-${i}`, observed_at: ago(4 + i * 15 + (i % 5) * 9 + (i > 30 ? (i - 30) * 40 : 0)), verification_status: ok ? 'verified' : 'unverified', source_url: `https://${['news', 'jobs', 'press', 'trade'][i % 4]}.example/${i}`, lifecycle_status: 'active', dedupe_key: `k${i}`, normalized_value: { title: `Preview company ${i} ${({ hiring_signal: 'is hiring field technicians', funding: 'raised a round', expansion: 'is opening a second depot', competitor_launch: 'launched a dispatch add-on', leadership_change: 'named a new operations lead' } as Record<string, string>)[t]}`, company_name: `Preview company ${i}`, lisa: { schema: 'lisa.v2', event_instance: `e${i}`, company: { name: `Preview company ${i}` }, verification: { level: ok ? (i % 2 ? 'corroborated' : 'self_reported') : 'unverified' } } } };
+  }),
+  signal_event_evidence: Array.from({ length: 46 }, (_, i) => i).flatMap((i) => (i % 11 === 5 ? [] : [{ signal_event_id: `ev-${i}`, source_url: `https://${['news', 'jobs', 'press', 'trade'][i % 4]}.example/${i}`, normalized_value: {} }, ...(i % 3 === 1 ? [{ signal_event_id: `ev-${i}`, source_url: `https://company-${i}.example/news`, normalized_value: {} }] : [])])),
+  signal_reviews: Array.from({ length: 12 }, (_, i) => ({ id: `rv${i}`, signal_event_id: `ev-${i * 2}`, status: ['saved', 'reviewed', 'actioned', 'ignored'][i % 4] })),
+  tasks: Array.from({ length: 58 }, (_, i) => ({ id: `t${i}`, agent_slug: AG[i % 8], status: ['complete', 'completed', 'partial', 'complete', 'failed', 'complete', 'blocked', 'complete', 'pending'][(i * 4) % 9], created_at: ago(2 + i * 11), started_at: ago(2 + i * 11), finished_at: ago(1 + i * 11), completed_at: null, plan_id: `p${(i % 5) + 1}`, task_plan_id: null })),
+  agents: [], signals: [],
+  credit_transactions: Array.from({ length: 24 }, (_, i) => ({ id: `c${i}`, kind: i === 23 ? 'grant' : i % 3 ? 'provider_call' : 'contact_unlock', status: i === 23 ? 'granted' : i === 0 ? 'reserved' : 'charged', actual_credits: i === 23 ? 500 : i === 0 ? 0 : 2 + (i * 5) % 9, reserved_credits: i === 0 ? 4 : 0, created_at: ago(3 + i * 27), reason: null })),
+  workspace_credit_balances: [{ balance_credits: 361, reserved_credits: 4 }],
+  lead_execution_calls: [
+    ...Array.from({ length: 26 }, (_, i) => ({ id: `pc${i}`, record_kind: 'provider_call', provider_id: ['leadocean', 'apify', 'firecrawl'][i % 3], status: i % 9 === 4 ? 'failed' : 'succeeded', started_at: ago(5 + i * 24), task_id: null, actual_cost_usd: i % 3 === 1 ? 0.011 + (i % 4) * 0.006 : null, estimated_cost_usd: i % 3 === 0 ? 0.02 + (i % 5) * 0.008 : null, accepted_count: i % 3 === 2 ? null : i % 7 })),
+    ...Array.from({ length: 40 }, (_, i) => ({ id: `mc${i}`, record_kind: 'model_call', provider_id: 'openai', status: 'succeeded', started_at: ago(4 + i * 16), task_id: null, actual_cost_usd: null, estimated_cost_usd: 0.0021 + (i % 6) * 0.0014, accepted_count: null })),
+  ],
+  lisa_scan_runs: Array.from({ length: 6 }, (_, i) => ({ run_key: `r${i}`, status: i === 4 ? 'failed' : 'ok', started_at: ago(6 + i * 100), credits: 3, verified: i === 4 ? 0 : 4 - (i % 3), cost: { provider_usd: 0.03, model_usd: 0 } })),
+};
+const decided = Array.from({ length: 11 }, (_, i) => ({ id: `ad${i}`, workspace_id: 'ws', agent_id: null, agent_slug: ['atlas', 'lyra'][i % 2], plan_id: 'p3', title: i % 2 ? 'Outreach draft' : 'Account search', status: i % 4 === 3 ? 'rejected' : 'approved', created_at: ago(20 + i * 40), resolved_at: ago(17 + i * 38) }));
+
 const visual = (base: string, reason: string) => ({ base, event: null, source: base === 'idle' ? 'none' : 'task', reason });
 
 const full = {
+  tables: { ...tables, task_plans: plansFull, approvals: [...approvals, ...decided] },
   brain: { profile: brainProfile, onboarding_completed: true }, signals, leads, plans: plansFull, approvals,
   briefs: [brief(2)], activity,
   visual: { orion: visual('awaiting', '2 decisions waiting'), atlas: visual('working', 'Searching accounts'), lisa: visual('idle', 'No live work'), lyra: visual('idle', 'No live work') },
   drafts: [{ id: 'd' }, { id: 'e' }], savedOutputs: [{ type: 'linkedin_post' }],
 };
 const quiet = { orion: visual('idle', 'No live work'), atlas: visual('idle', 'No live work'), lisa: visual('idle', 'No live work'), lyra: visual('idle', 'No live work') };
-const none = { signals: [], leads: [], plans: [], approvals: [], briefs: [], activity: [], visual: quiet, drafts: [], savedOutputs: [] };
+const none = { tables: {}, signals: [], leads: [], plans: [], approvals: [], briefs: [], activity: [], visual: quiet, drafts: [], savedOutputs: [] };
 
 const SCENES: Record<SceneId, Record<string, unknown>> = {
   empty: { ...none, brain: { profile: { company: { name: '' } }, onboarding_completed: false } },
   configured: { ...none, brain: { profile: brainProfile, onboarding_completed: true } },
   full,
   outdated: { ...full, briefs: [brief(76)] },
-  failed: { ...full, plans: plansFailed },
+  failed: { ...full, plans: plansFailed, tables: { ...full.tables, task_plans: plansFailed } },
   loading: { ...none, brain: { profile: brainProfile, onboarding_completed: true }, loading: true },
-  error: { ...full, leadsError: true, signalsError: 'unavailable' },
+  pending: { ...full, pending: true }, // Analytics' own reads never answer
+  error: { ...full, failing: ['signal_events', 'tasks', 'task_plans', 'approvals', 'credit_transactions', 'lead_execution_calls'], leadsError: true, signalsError: 'unavailable' },
 };
 
 export const SCENE = { id, ...(SCENES[id] ?? full) } as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

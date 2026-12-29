@@ -11,7 +11,7 @@ import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { shortcut } from '@/lib/nav/shortcut';
 import { approvalBadge } from '@/lib/nav/approvalBadge';
 import {
-  IconDashboard, IconAwaiting, IconWorkflows,
+  IconDashboard, IconAwaiting, IconWorkflows, IconAnalytics,
   IconSignals, IconLeads, IconContent, IconSequences,
   IconAgents, IconCompanyBrain, IconIntegrations,
   IconHelp, IconCollapse, IconExpand, IconChat, type NavIconProps,
@@ -46,6 +46,7 @@ const navGroups: NavGroup[] = [
       { key: 'dashboard', path: '/dashboard', icon: IconDashboard, label: 'Overview', matchExact: true },
       { key: 'awaiting', path: '/awaiting-you', icon: IconAwaiting, label: 'Awaiting You', badgeColor: 'amber' },
       { key: 'workflows', path: '/workflows', icon: IconWorkflows, label: 'Workflows' },
+      { key: 'analytics', path: '/analytics', icon: IconAnalytics, label: 'Analytics' },
     ],
   },
   {
