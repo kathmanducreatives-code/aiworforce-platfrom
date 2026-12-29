@@ -37,7 +37,7 @@ Outside documents, the difference from canonical is `src/pages/Agents.tsx` and `
 
 **Fixed.** The Agents page read `agent_capabilities.enabled`, a column that does not exist, so capabilities of custom agents never loaded. On Brain TEST the old read fails ("column agent_capabilities.enabled does not exist") and the new one succeeds. The new test compares the frontend's literal column lists with the generated database types. It fails on the old code.
 
-**Checked.** Every action the frontend sends to a function deployed on TEST exists in that deployed version. Of 137 frontend reads, 131 succeed on TEST. The rest are the one fixed here, three in old components no page opens, one unused helper, and two misread by the checking script itself. Nine reads built at run time could not be checked this way.
+**Checked.** Every action the frontend sends to a function deployed on TEST exists in that deployed version. Of 137 frontend reads, 131 succeed on TEST. The others are the one fixed here, reads in old components or helpers that no page uses, and cases the checking script misread. Nine reads built at run time could not be checked this way.
 
 ## 4. Regression on `7a8e3468`
 
@@ -61,7 +61,7 @@ Note: three infrastructure tests fail on a plain Mac because it has no `timeout`
 
 ## 5. Browser acceptance
 
-**Combined commit, sample data.** 18 pages and views at 1440 px, 11 of them also at 820 and 390 px: no script errors and no sideways scrolling. Eight main pages were also opened with failed and empty data. Agent cards, the four agent chats, a saved chat, Workbench, signal detail, lead detail, Learning, approvals, Integrations and the Analytics views were opened.
+**Combined commit, sample data.** 18 pages and views at 1440 px, 10 of them also at 820 and 390 px: no script errors and no sideways scrolling. Eight main pages were also opened with failed and empty data. Agent cards, the four agent chats, a saved chat, Workbench, signal detail, lead detail, Learning, approvals, Integrations and the Analytics views were opened.
 
 **Canonical `6beb7458`, real Brain TEST data.** It differs from this branch in code only by the Agents fix. All non-read requests were recorded and blocked.
 
