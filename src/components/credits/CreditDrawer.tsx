@@ -38,7 +38,7 @@ export default function CreditDrawer({ open, onClose }: Props) {
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" className="w-full sm:max-w-md bg-[#070708]/95 border-l border-white/[0.06] text-foreground overflow-y-auto">
+      <SheetContent side="right" className="w-full sm:max-w-md text-foreground overflow-y-auto">
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2 text-foreground">
             <Coins className="h-4 w-4 text-emerald-300" /> Credits

@@ -62,3 +62,24 @@ Deno.test("navigation glass shows real smoke, only behind itself, and is solid w
   assert(/@supports not \(\(backdrop-filter[^{]*\{ :root \{ --glass-nav: rgb\([\d ]+ \/ 0\.9\d\)/.test(foundation), "solid without backdrop-filter");
   assert(/prefers-reduced-transparency: reduce\) \{ :root \{ --glass-nav: #\w{6}; --glass-sheet: #\w{6}; --glass-blur: none/.test(foundation), "solid when asked for");
 });
+
+Deno.test("cards, composers, menus and sheets are the sidebar's glass at different strengths, from one set of tokens", () => {
+  const foundation = read("src/styles/agentory-foundation.css"), base = read("src/index.css");
+  const alpha = (t: string) => Number(foundation.match(new RegExp(`--glass-${t}: rgb\\([\\d ]+ / ([\\d.]+)\\)`))![1]);
+  // the nearer a surface is, and the more there is to read on it, the denser its film
+  assert(alpha("nav") < alpha("card") && alpha("card") < alpha("command") && alpha("command") < alpha("float"));
+  // each has a solid form for browsers without blur and for people who ask for less transparency, and no haze then
+  const solid = foundation.match(/@supports not[^\n]*/)![0], asked = foundation.match(/@media \(prefers-reduced-transparency[^\n]*/)![0];
+  for (const t of ["nav", "sheet", "card", "card-lift", "command", "float"]) {
+    assert(new RegExp(`--glass-${t}: rgb\\([\\d ]+ / 0\\.9\\d\\)`).test(solid), `${t} without blur`);
+    assert(new RegExp(`--glass-${t}: #\\w{6}`).test(asked), `${t} when asked for`);
+  }
+  assert(asked.includes("--glass-haze: none") && asked.includes("--glass-float-blur: none"));
+  // the shared primitives use the material, so a new menu, dialog or sheet has it without styling
+  const layer = (sel: string) => base.slice(base.indexOf(`  ${sel} {`), base.indexOf("}", base.indexOf(`  ${sel} {`)));
+  assert(layer(".ag-float").includes("var(--glass-float-blur)") && layer(".ag-sheet").includes("var(--glass-sheet)"));
+  assert(read("src/components/ui/sheet.tsx").includes("ag-sheet") && read("src/components/ui/dialog.tsx").includes("ag-float ag-edge-light"));
+  // reading surfaces are not glass
+  for (const f of ["analytics/analytics.css", "leads/library/library.css"]) assert(!/--glass-haze|ag-smoked--card/.test(read(`src/components/${f}`)), f);
+  assert(!/--glass-haze/.test(read("src/components/dashboard/v2/intelligence.css")), "the charts' card stays plain");
+});

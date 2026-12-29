@@ -2359,10 +2359,15 @@ section[id] {
     background-color: var(--ag-surface-float);
     background-image: var(--ag-material-reflection-float);
     border: 1px solid var(--ag-line-strong);
-    box-shadow: var(--ag-ti-inset), var(--ag-shadow-float);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-rim), var(--ag-shadow-float);
+    -webkit-backdrop-filter: var(--glass-float-blur);
+    backdrop-filter: var(--glass-float-blur);
   }
+  /* A large one (search, a dialog) has room to show the haze; a menu is too small for it. */
+  .ag-float.ag-edge-light { background-image: var(--glass-haze); background-size: 180% 640px; background-repeat: no-repeat; }
+  /* A sheet that slides over the page: the sidebar's glass, denser (= .ag-smoked--sheet, which also outranks utilities). */
+  .ag-sheet { background-color: var(--glass-sheet); border-color: var(--glass-line); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+  [data-theme="light"] .ag-sheet { background-color: var(--ag-surface-float); border-color: var(--ag-line-strong); -webkit-backdrop-filter: none; backdrop-filter: none; }
   /* Overlays are titanium glass: the machined edge replaces the flat border in the dark theme. */
   [data-theme="dark"] .ag-float, :root:not([data-theme="light"]) .ag-float { border-color: var(--glass-line); }
   /* A card you can act on: the hairline lifts and it gains a little depth — never a coloured glow. */

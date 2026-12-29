@@ -1,7 +1,7 @@
 /* BUSINESS INTELLIGENCE: a snapshot of the market, accounts and work, then Orion's latest brief, on one pane of the shared smoked
  * glass, and the setup line above it. Type, space and hairlines carry it: no inner cards, no light of its own.
  * Colour states something: teal is verified, current or moving; amber waits on a person; red failed. */
-.bi { border-radius: 16px; background: var(--glass-smoked); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 0 0 1px var(--glass-line); padding: 18px 28px 0; scroll-margin-top: 20px; }
+.bi { border-radius: 16px; background: var(--glass-smoked); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 0 0 1px var(--glass-line), var(--glass-rim); padding: 18px 28px 0; scroll-margin-top: 20px; }
 .bi, .bi-setup { font-size: 13.5px; line-height: 1.5; color: var(--ag-fg-2); --bi-amber: rgb(222 186 124); --bi-teal: rgb(116 200 180); --bi-red: rgb(230 158 148); }
 :is(.bi, .bi-setup) :is(h2, h3, h4, p, dl, dd, ol, ul) { margin: 0; } :is(.bi, .bi-setup) :is(ol, ul) { list-style: none; padding: 0; } :is(.bi, .bi-setup) em { font-style: normal; }
 :is(.bi, .bi-setup) :is(button, a):focus-visible { outline: 2px solid rgb(95 211 176); outline-offset: 2px; border-radius: 6px; }

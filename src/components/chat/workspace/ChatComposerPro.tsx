@@ -706,7 +706,7 @@ function AgentSelector({ value, onChange, replyingAs, onPicked }: {
 function Popup({ children }: { children: React.ReactNode }) {
   return (
     <div className="absolute bottom-full left-0 right-0 mb-2 z-50">
-      <div className="rounded-xl bg-[var(--ag-surface,#15171B)] border border-[var(--ag-border,#2B2E35)] shadow-[0_12px_32px_-12px_rgba(0,0,0,0.6)] overflow-hidden">
+      <div className="ag-float rounded-xl overflow-hidden">
         <ul className="max-h-72 overflow-auto py-1">{children}</ul>
       </div>
     </div>

@@ -7,9 +7,14 @@
  *   MATTE    tables, forms, evidence, settings, history            --rt-l1-*   .rt-matte (= .ag-glass, Card)
  *   NAV      the sidebar and the conversation list               --glass-nav, blurred      .ag-smoked
  *   SHEET    a detail panel that slides over a page              --glass-sheet, blurred
- *   GLASS    agent cards, composers, Lisa's brief                  --glass-smoked, blurred   .rt-glass
- *   DENSE    docked detail panes and Lyra's panel                  --glass-dense             .rt-pane
- *   OVERLAY  menus, dialogs, the command centre                    --glass-overlay, blurred  .rt-elevated (= .ag-float)
+ *   CARD     agent cards                                          --glass-card, blurred     .ag-smoked--card
+ *   COMMAND  composers: where you type a request                  --glass-command           .ag-smoked--command
+ *   FLOAT    menus, search, dialogs                               --glass-float, blurred    .ag-float (= .rt-elevated)
+ *   GLASS    Lisa's brief, an approval, the intelligence card     --glass-smoked, blurred   .rt-glass
+ *   DENSE    docked detail panes and Lyra's panel                 --glass-dense             .rt-pane
+ *
+ * One family: a neutral film over soft smoke, a fine light line with a dark one outside it (--glass-rim). The nearer a
+ * surface is and the more there is to read on it, the denser its film. Charts, tables and forms are not glass.
  *
  * Blur is used where something other than the (already soft) light can sit behind: cards over stars, overlays,
  * sticky bars over scrolling content. A docked pane needs none.
@@ -32,10 +37,10 @@
   --rt-l2-shadow: var(--glass-shadow);
 
   /* overlay */
-  --rt-l3-bg: var(--glass-overlay);
+  --rt-l3-bg: var(--glass-float);
   --rt-l3-line: rgb(255 255 255 / 0.1);
   --rt-l3-top: var(--rt-l3-line);
-  --rt-l3-shadow: 0 24px 64px -28px rgb(0 0 0 / 0.8);
+  --rt-l3-shadow: var(--glass-rim), var(--glass-rise);
 
   /* what is chosen: a neutral lift and a two-pixel teal rail — the same on every list, tab and row */
   --rt-select: linear-gradient(#4ac2a5, #4ac2a5) 0 50% / 2px calc(100% - 22px) no-repeat, rgb(255 255 255 / 0.05);
@@ -80,6 +85,7 @@
   background-color: var(--rt-l3-bg);
   border: 1px solid var(--rt-l3-line);
   border-top-color: var(--rt-l3-top);
+  -webkit-backdrop-filter: var(--glass-float-blur); backdrop-filter: var(--glass-float-blur);
   box-shadow: var(--rt-l3-shadow);
 }
 
@@ -101,7 +107,7 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   transition: opacity var(--rt-t) var(--rt-ease);
 }
-.ag-composer:not(.ag-composer--embedded):focus-within { box-shadow: var(--ag-ti-inset), var(--rt-composer-halo), 0 12px 32px -18px rgb(0 0 0 / 0.7); }
+.ag-composer:not(.ag-composer--embedded):focus-within { box-shadow: var(--ag-ti-inset), var(--rt-composer-halo), var(--glass-rim), var(--glass-rise); }
 .ag-composer:focus-within::before { opacity: 1; }
 .ag-composer--embedded::before { display: none; }
 /* send: platinum when there is something to send; a quiet, clearly inert well when there is not */
