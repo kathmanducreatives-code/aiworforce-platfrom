@@ -50,6 +50,8 @@ import { chainFor, discoveryJobTitles, hiringTitles, sizePreferenceDistance } fr
 import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
 import { handleStrategyRequest, parseStrategyRequest, readPipelineFlags, type StrategyDeps } from "../../../../supabase/functions/_shared/leadPipeline/service.ts";
 import type { PipelineRow } from "../../../../supabase/functions/_shared/leadPipeline/projection.ts";
+import { loadCompanyExclusions } from "../../../../supabase/functions/_shared/companyExclusions.ts";
+import { brainDb, WS as BRAIN_WS } from "../../../fixtures/exclusionCases.ts";
 
 // ── Interpreted requests (recorded model proposals → the real compiler) ─────
 
@@ -1636,4 +1638,57 @@ Deno.test("team rejection: a company named by its LinkedIn page is skipped befor
   assert((await execute(spec, plan)).ap.calls.length > 0, "control: the lookup is bought");
   const { r, ap } = await execute(spec, plan, { existing: new ExclusionIndex([], NOW, rejectedTeam(["northwind.example"])) });
   assertEquals([ap.calls.length, r.spend.apifyUsd, r.steps[0].status, r.rejectedByTeam!.length], [0, 0, "skipped", 1]);
+});
+
+// ── Mandatory Company Brain exclusions (companyExclusions.ts, ORION's own rule) ──
+const brainRules = async (rules: [string, string][], failing: string[] = []) => await loadCompanyExclusions(brainDb(rules, { failing }), BRAIN_WS, NOW());
+const underRules = async (rules: [string, string][]) => ({ existing: new ExclusionIndex([], NOW, null, await brainRules(rules)) });
+
+Deno.test("Company Brain exclusion: a company named by the rules is dropped before its record or people are bought, in every lane", async () => {
+  const spec = Q.foundersAtHiring(), plan = planStrategy(spec, CTX);
+  for (const rule of ["northwind.example", "Northwind Ledger"]) {
+    const { r, lo, ap } = await execute(spec, plan, await underRules([["company", rule]]));
+    assertFalse(JSON.stringify(ap.calls[1].input).includes("northwind"), "no company record bought");
+    assertEquals(lo.calls.length, 0, "no people bought");
+    assertFalse("northwind.example" in byDomain(r));
+    assertEquals(r.excludedByBrain!.map((x) => [x.domain, x.rule]), [["northwind.example", `company ${rule}`]]);
+    assertStringIncludes(r.steps[0].reason!, "1 excluded by your Company Brain");
+  }
+  const c = Q.foundersIcpA(4), cp = planStrategy(c, CONTACTS_FIRST_CTX);
+  const led = await execute(c, cp, await underRules([["company", "acmesaas.example"]]));
+  assertFalse(JSON.stringify(led.ap.calls.map((x) => x.input)).includes("acmesaas"));
+  assertFalse("acmesaas.example" in byDomain(led.r));
+});
+
+Deno.test("Company Brain exclusion: a possible match is verified but stays pending, and nobody is looked up there", async () => {
+  const spec = Q.foundersAtHiring(), plan = planStrategy(spec, CTX);
+  const { r, lo, ap } = await execute(spec, plan, await underRules([["company", "Northwind Ledger Inc"]]));
+  assert(JSON.stringify(ap.calls[1].input).includes("northwind"), "its record is still read");
+  assertEquals([lo.calls.length, byDomain(r)["northwind.example"].statuses.qualification, r.excludedByBrain], [0, "pending", undefined]);
+  assertStringIncludes(JSON.stringify(byDomain(r)["northwind.example"].qualification!.checks), "may be a different company");
+});
+
+Deno.test("Company Brain exclusion: the verified headquarters decides a place, a provider's does not", async () => {
+  const spec = Q.foundersAtHiring(), plan = planStrategy(spec, CTX);
+  const { r, lo, ap } = await execute(spec, plan, await underRules([["geography", "Austin"]]));
+  assert(JSON.stringify(ap.calls[1].input).includes("northwind"), "a place from the job row leaves nobody out");
+  assertEquals([lo.calls.length, "northwind.example" in byDomain(r), r.excludedByBrain!.map((x) => x.rule)], [0, false, ["geography Austin"]]);
+  // The record says "Austin, United States" and no state: that does not prove Texas, nor rule it out.
+  const wide = await execute(spec, plan, await underRules([["geography", "Texas"]]));
+  assertEquals([wide.lo.calls.length, byDomain(wide.r)["northwind.example"].statuses.qualification], [0, "pending"]);
+});
+
+Deno.test("Company Brain exclusion: rules that cannot be read stop the run before any provider is called", async () => {
+  const s = sdeps({ companyExclusions: () => brainRules([], ["company_brain_memory"]) });
+  const plan = await handleStrategyRequest(sreq({ action: "strategy_plan" }), s.d);
+  const p = plan.body.plan as StrategyPlan;
+  const go = { action: "strategy_run", approval: { plan_hash: p.planHash, apify_usd: p.estimate.apifyUsd, leadocean_records: p.estimate.leadoceanRecords, token: plan.body.approval_token } };
+  const r = await handleStrategyRequest(sreq(go), s.d);
+  assertEquals([r.status, r.body.code, s.ap.calls.length, s.lo.calls.length, s.written.length], [503, "exclusions_unavailable", 0, 0, 0]);
+  // Readable again: the same approval runs, and the summary names who was left out and why.
+  s.d.companyExclusions = () => brainRules([["company", "northwind.example"]]);
+  const ok = await handleStrategyRequest(sreq(go), s.d);
+  assertEquals(ok.status, 200, JSON.stringify(ok.body));
+  assertStringIncludes((ok.body.outcome as { summary: string }).summary, "Northwind Ledger (company northwind.example)");
+  assertFalse(s.written.some((x) => JSON.stringify(x).includes("northwind")));
 });

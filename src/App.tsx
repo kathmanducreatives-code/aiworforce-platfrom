@@ -64,6 +64,7 @@ const SettingsBilling = lazy(() => import("./pages/SettingsBilling"));
 const OutreachEngine = lazy(() => import("./pages/OutreachEngine"));
 const TaskPlanPage = lazy(() => import("./pages/TaskPlanPage"));
 const Workflows = lazy(() => import("./pages/Workflows"));
+const Analytics = lazy(() => import("./pages/Analytics"));
 
 // import VerifyQueue from "./pages/verify/VerifyQueue";
 // import VerifyResults from "./pages/verify/VerifyResults";
@@ -195,6 +196,10 @@ const App = () => (
                       <ProtectedRoute><MainLayout><Workflows /></MainLayout></ProtectedRoute>
                     } />
 
+                    <Route path="/analytics" element={
+                      <ProtectedRoute><MainLayout><Analytics /></MainLayout></ProtectedRoute>
+                    } />
+
                     {/* Legacy route redirects — preserve deep links */}
                     <Route path="/lead-scraper" element={<Navigate to="/leads" replace />} />
                     <Route path="/icp-intelligence" element={<Navigate to="/leads?tab=icp" replace />} />
@@ -203,7 +208,6 @@ const App = () => (
                     <Route path="/growth-signals" element={<Navigate to="/signals" replace />} />
                     <Route path="/competitor-intelligence" element={<Navigate to="/signals" replace />} />
                     <Route path="/competitor-intel" element={<Navigate to="/signals" replace />} />
-                    <Route path="/analytics" element={<Navigate to="/dashboard" replace />} />
                     <Route path="/departments" element={<Navigate to="/agents" replace />} />
                     <Route path="/rooms/:dept" element={<Navigate to="/agents" replace />} />
 

@@ -15,7 +15,7 @@
 // — when we looked, not when it happened. A strip that showed "3 signals this
 // week" without that distinction would be claiming something nobody
 // established.
-import { Layers, Clock, ShieldCheck, Sparkles } from "lucide-react";
+import { Layers, Clock, ShieldCheck, } from "lucide-react";
 import type { SignalCluster } from "../../../supabase/functions/_shared/signalCluster.ts";
 import type { ClusterRelevanceRow } from "@/lib/signalEventsFeed";
 
@@ -185,7 +185,6 @@ export default function SituationStrip({
                 </span>
                 {judged && (
                   <span className="inline-flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" />
                     {r.evidence_event_ids.length} cited
                   </span>
                 )}

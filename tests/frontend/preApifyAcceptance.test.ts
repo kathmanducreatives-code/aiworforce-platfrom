@@ -16,7 +16,7 @@ Deno.test("Workbench: a discovery run opens its saved leads as the lead table; n
   assert(src("components/discovery/StrategyDiscoveryPanel.tsx").includes("openWorkbench({ ...workbenchTarget, conversationId }); onWorkbenchOpened?.();"));
   // The signal panel is an overlay: left open, it covers the Workbench it just opened.
   assert(src("components/signals/radar/SignalIntelPanel.tsx").includes("onWorkbenchOpened={onClose}"));
-  assert(/<SignalIntelPanel [^\n]*onClose=\{/.test(src("pages/Signals.tsx")));
+  assert(/<SignalIntelPanel [\s\S]{0,400}?onClose=\{closeSignal\} \/>/.test(src("pages/Signals.tsx")));
 });
 
 Deno.test("Workbench: opened from another page it belongs to no chat, and is what the home view shows", () => {

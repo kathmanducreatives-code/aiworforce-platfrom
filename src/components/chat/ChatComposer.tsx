@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, KeyboardEvent } from 'react';
 import { ArrowUp, AtSign, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AGENT_PROFILES, deptDot, deptText, type AgentProfile } from '@/data/agentProfiles';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 export interface ComposerSubmit {
   text: string;
@@ -145,7 +146,7 @@ export default function ChatComposer({
                       i === activeIdx ? 'bg-primary/10' : 'hover:bg-muted/50',
                     )}
                   >
-                    <img src={a.image} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-border" />
+                    <AgentPortrait agentId={a.id} name={a.name} src={a.image} size={32} ring={false} decorative interactive={false} className="ring-2 ring-border" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-foreground">{a.name}</span>

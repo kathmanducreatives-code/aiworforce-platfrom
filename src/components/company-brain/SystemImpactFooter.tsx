@@ -9,13 +9,13 @@
 
 import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Users, Radar, BookOpen, Sparkles, Mail } from 'lucide-react';
+import { Users, Radar, BookOpen, Mail } from 'lucide-react';
 
 const CHAIN = [
   { icon: Users, label: 'Leads' },
   { icon: Radar, label: 'Scout Radar' },
   { icon: BookOpen, label: 'Content' },
-  { icon: Sparkles, label: 'Agents' },
+  { icon: Users, label: 'Agents' },
   { icon: Mail, label: 'Outreach' },
 ];
 
@@ -53,7 +53,7 @@ export function SystemImpactFooter() {
 
       <div className="relative flex flex-col items-center gap-3 px-5 py-4 sm:flex-row sm:justify-between sm:px-6">
         <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--ag-fg-3)]">
-          <Sparkles className="h-3 w-3 text-emerald-400/50" />
+          <Users className="h-3 w-3 text-emerald-400/50" />
           Powered by this Company Brain
         </p>
         <div className="flex flex-wrap items-center justify-center gap-1.5">

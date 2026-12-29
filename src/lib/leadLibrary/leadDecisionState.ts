@@ -24,7 +24,13 @@ export type LeadLifecycle =
   | "replied"
   | "meeting";
 
-export type FitBand = "strong" | "good" | "soft" | "poor" | "unknown";
+/**
+ * OUTREACH ORDER, NOT COMPANY FIT (shared contract, 2026-12-26). `LeadRow.fitScore` is the stored
+ * discovery rank: points for the contact's title, a listed phone and industry words. It says whom to
+ * look at first and nothing about the company, so it has plain number ranges and no strong/good/soft/
+ * poor words, and no decision, stage or reason below reads it. The stored field keeps its name.
+ */
+export type OutreachRange = "80-100" | "60-79" | "40-59" | "0-39" | "none";
 
 export type BuyerState = "verified" | "needs_review" | "missing";
 
@@ -53,7 +59,6 @@ export type NextAction =
 export interface LeadDecisionState {
   decision: LeadDecision;
   lifecycle: LeadLifecycle;
-  fitBand: FitBand;
   buyerState: BuyerState;
   researchState: ResearchState;
   outreachState: OutreachDecisionState;
@@ -73,12 +78,14 @@ export interface LeadDecisionState {
 
 // ---------- derivations (pure) ----------
 
-export function fitBandFromScore(score: number | null | undefined): FitBand {
-  if (score == null) return "unknown";
-  if (score >= 80) return "strong";
-  if (score >= 60) return "good";
-  if (score >= 40) return "soft";
-  return "poor";
+export const OUTREACH_RANGES: readonly OutreachRange[] = ["80-100", "60-79", "40-59", "0-39", "none"];
+
+export function outreachRange(score: number | null | undefined): OutreachRange {
+  if (score == null) return "none";
+  if (score >= 80) return "80-100";
+  if (score >= 60) return "60-79";
+  if (score >= 40) return "40-59";
+  return "0-39";
 }
 
 function deriveBuyerState(row: LeadRow): BuyerState {
@@ -130,7 +137,6 @@ function isQualified(row: LeadRow): boolean {
 }
 
 export function deriveLeadDecisionState(row: LeadRow): LeadDecisionState {
-  const fitBand = fitBandFromScore(row.fitScore);
   const buyerState = deriveBuyerState(row);
   const researchState = deriveResearchState(row);
   const outreachState = deriveOutreachState(row);
@@ -160,12 +166,8 @@ export function deriveLeadDecisionState(row: LeadRow): LeadDecisionState {
     decision = "skip";
   } else if (progression) {
     decision = "contact"; // already engaged
-  } else if (fitBand === "poor") {
-    decision = "watch";
   } else if (!isQualified(row)) {
-    // Might still be Contact if evidence is strong. Conservative default.
-    decision =
-      researchState === "needed" || fitBand === "unknown" ? "needs_review" : "watch";
+    decision = researchState === "needed" ? "needs_review" : "watch";
   } else if (buyerState === "missing") {
     decision = "contact";
   } else if (buyerState === "needs_review") {
@@ -200,32 +202,28 @@ export function deriveLeadDecisionState(row: LeadRow): LeadDecisionState {
   // ---- priority score ----
   const priorityScore = computePriorityScore({
     decision,
-    lifecycle,
-    fitBand,
     buyerState,
-    row,
   });
 
   return {
     decision,
     lifecycle,
-    fitBand,
     buyerState,
     researchState,
     outreachState,
     nextAction,
     priorityScore,
-    priorityReason: priorityReasonFor(decision, fitBand, buyerState),
+    priorityReason: priorityReasonFor(decision, buyerState),
     whyNowSummary,
     accountQualified: isQualified(row),
   };
 }
 
-function priorityReasonFor(d: LeadDecision, f: FitBand, b: BuyerState): string {
-  if (d === "contact" && f === "strong" && b === "verified") return "Strong fit with a verified buyer";
+function priorityReasonFor(d: LeadDecision, b: BuyerState): string {
+  if (d === "contact" && b === "verified") return "Qualified account with a verified buyer";
   if (d === "contact" && b === "missing") return "Qualified account without a buyer";
   if (d === "needs_review") return "Evidence is incomplete";
-  if (d === "watch") return "Below the qualification threshold";
+  if (d === "watch") return "Not qualified yet";
   if (d === "skip") return "Archived or disqualified";
   if (d === "contact") return "Qualified — ready to engage";
   return "Awaiting review";
@@ -233,25 +231,16 @@ function priorityReasonFor(d: LeadDecision, f: FitBand, b: BuyerState): string {
 
 function computePriorityScore(input: {
   decision: LeadDecision;
-  lifecycle: LeadLifecycle;
-  fitBand: FitBand;
   buyerState: BuyerState;
-  row: LeadRow;
 }): number {
-  const { decision, fitBand, buyerState, row } = input;
+  const { decision, buyerState } = input;
   let s = 0;
   // Decision tier
   if (decision === "contact") s += 1000;
   else if (decision === "needs_review") s += 400;
   else if (decision === "watch") s += 100;
-  // Fit
-  s += { strong: 300, good: 220, soft: 120, poor: 30, unknown: 0 }[fitBand];
   // Buyer
   s += { verified: 200, needs_review: 90, missing: 40 }[buyerState];
-  // Recency tie-break
-  const at = row.lastActivity?.at ?? row.updatedAt;
-  const t = at ? new Date(at).getTime() : 0;
-  s += Math.min(50, Math.floor((t / 1000 / 3600) % 1000));
   return s;
 }
 
@@ -269,8 +258,8 @@ export function decisionTone(d: LeadDecision): "success" | "muted" | "warning" |
     | "danger";
 }
 
-export function fitBandLabel(f: FitBand): string {
-  return { strong: "Strong fit", good: "Good fit", soft: "Soft fit", poor: "Poor fit", unknown: "Fit unknown" }[f];
+export function outreachRangeLabel(r: OutreachRange): string {
+  return r === "none" ? "Not ranked" : r.replace("-", "–");
 }
 
 export function buyerStateLabel(b: BuyerState): string {
@@ -326,42 +315,37 @@ export type CounterKey =
   | "replied"
   | "meetings";
 
-export function countByKey(states: LeadDecisionState[], key: CounterKey): number {
+/** One rule per stage, used for the count AND for the rows shown when it is clicked, so they always agree. */
+export function matchesCounter(s: LeadDecisionState, key: CounterKey): boolean {
   switch (key) {
-    case "all": return states.length;
+    case "all": return true;
     case "qualified":
       // Passed qualification — whatever preparation is still to do (research,
       // buyer, draft) — or already engaged. Never a watch/skip/poor-fit row.
-      return states.filter((s) =>
-        s.accountQualified === true ||
-        ["qualified", "buyer_needed", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle),
-      ).length;
+      return s.accountQualified === true ||
+        ["qualified", "buyer_needed", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle);
     case "buyer_ready":
-      return states.filter((s) =>
-        s.buyerState === "verified" &&
-        ["qualified", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle),
-      ).length;
+      return s.buyerState === "verified" &&
+        ["qualified", "draft_ready", "awaiting_approval", "contacted", "replied", "meeting"].includes(s.lifecycle);
     case "draft_ready":
       // A draft awaiting approval is still a ready draft: the funnel narrows
       // (Draft ready ⊇ Awaiting approval), it never shows 0 above a 1.
-      return states.filter((s) =>
-        (s.outreachState === "draft_ready" || s.outreachState === "awaiting_approval") &&
-        ["draft_ready", "awaiting_approval"].includes(s.lifecycle),
-      ).length;
-    case "awaiting_approval":
-      return states.filter((s) => s.lifecycle === "awaiting_approval").length;
-    case "contacted":
-      return states.filter((s) => s.lifecycle === "contacted").length;
-    case "replied":
-      return states.filter((s) => s.lifecycle === "replied").length;
-    case "meetings":
-      return states.filter((s) => s.lifecycle === "meeting").length;
+      return (s.outreachState === "draft_ready" || s.outreachState === "awaiting_approval") &&
+        ["draft_ready", "awaiting_approval"].includes(s.lifecycle);
+    case "awaiting_approval": return s.lifecycle === "awaiting_approval";
+    case "contacted": return s.lifecycle === "contacted";
+    case "replied": return s.lifecycle === "replied";
+    case "meetings": return s.lifecycle === "meeting";
   }
+}
+
+export function countByKey(states: LeadDecisionState[], key: CounterKey): number {
+  return states.filter((s) => matchesCounter(s, key)).length;
 }
 
 // ---------- sorting ----------
 
-export type SortKey = "recommended" | "fit" | "latest_signal" | "updated";
+export type SortKey = "recommended" | "outreach" | "latest_signal" | "updated";
 
 export function sortRows(
   rows: LeadRow[],
@@ -371,7 +355,7 @@ export function sortRows(
   const arr = [...rows];
   const at = (r: LeadRow) => new Date(r.lastActivity?.at ?? r.updatedAt ?? 0).getTime();
   switch (key) {
-    case "fit":
+    case "outreach":
       return arr.sort((a, b) => (b.fitScore ?? -1) - (a.fitScore ?? -1) || at(b) - at(a));
     case "latest_signal":
       return arr.sort((a, b) => {
@@ -387,6 +371,8 @@ export function sortRows(
         const sa = states.get(a.id)?.priorityScore ?? 0;
         const sb = states.get(b.id)?.priorityScore ?? 0;
         if (sa !== sb) return sb - sa;
+        // Same decision and buyer state: only then does the outreach order choose whom to look at first.
+        if (a.fitScore !== b.fitScore) return (b.fitScore ?? -1) - (a.fitScore ?? -1);
         return at(b) - at(a);
       });
   }

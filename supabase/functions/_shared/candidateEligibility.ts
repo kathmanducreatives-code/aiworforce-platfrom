@@ -50,6 +50,7 @@ import type { CriterionVerdict } from "./missionEvaluation.ts";
 import type { QualificationHold } from "./qualificationHold.ts";
 import { excludedByRole, namedTitles, titleSatisfiesNamedRole } from "./roleFamilies.ts";
 import { geographyVerdict } from "./geographyResolver.ts";
+import { placeRuleMatch } from "./atlasExclusionScreen.ts";
 import { isControlledPhrase, matchBusinessModel, readFacets } from "./businessModelMatch.ts";
 import { exclusionMatches } from "./exclusionPhrase.ts";
 import {
@@ -233,6 +234,7 @@ function checkAgainst(c: MissionCriterion, graph: CompanyEvidenceGraph): Criteri
   if (c.dimension === "known_companies") return checkKnownCompanies(c, graph, base);
   if (excludedTypes(c) && isWorkspaceScreen(c)) return screenWorkspaceExclusion(excludedTypes(c)!, graph, base);
   if (excludedTypes(c)) return checkExcludedTypes(c, excludedTypes(c)!, graph, base);
+  if (excludedPlaces(c)) return checkExcludedPlaces(excludedPlaces(c)!, graph, base);
   const dim = CRITERION_EVIDENCE_DIMENSION[c.dimension];
   if (!dim) {
     return { ...base, result: "unknown", reason: `no evidence dimension answers ${c.dimension}`, evidence_ids: [], provenance: null };
@@ -257,8 +259,6 @@ function checkAgainst(c: MissionCriterion, graph: CompanyEvidenceGraph): Criteri
   // carries the HQ authority, and as the registry's `company_location`, which
   // does not. Which of two equal items is `current` must not decide whether HQ
   // is established; a DISAGREEING item never lends its authority.
-  const hqAuthority = (e: EvidenceItem | null | undefined) =>
-    !!e && e.status === "proven" && e.authority?.claim === "headquarters" && e.authority.level === "proven";
   // A DISPROVEN location fails whatever the scope: the headquarters question
   // only arises for a location that is not already ruled out (below).
   if (c.dimension === "geography" && c.geography_scope === "headquarters" && item.status !== "disproven" && !(item.status === "proven" &&
@@ -628,6 +628,35 @@ function checkKnownCompanies(
     ? { ...base, result: "fail", reason: "resolved to a company you did not supply", evidence_ids: ids, provenance: provenanceOf(item) }
     : { ...base, result: "unknown", reason: "the resolved identity neither matches nor rules out the companies you supplied",
       evidence_ids: ids, provenance: provenanceOf(item) };
+}
+
+const hqAuthority = (e: EvidenceItem | null | undefined): boolean =>
+  !!e && e.status === "proven" && e.authority?.claim === "headquarters" && e.authority.level === "proven";
+
+/** The places an exclusion criterion names, or null for any other criterion. */
+export function excludedPlaces(c: Pick<MissionCriterion, "dimension" | "value">): string[] | null {
+  const v = c.value as { field?: unknown; value?: unknown } | null;
+  if (c.dimension !== "exclusion" || (v?.field !== "excluded_geographies" && v?.field !== "excluded_locations")) return null;
+  const values = (Array.isArray(v.value) ? v.value : [v.value]).map((x) => String(x ?? "").trim()).filter(Boolean);
+  return values.length ? values : null;
+}
+
+/**
+ * AN EXCLUDED PLACE, by the rule ORION uses (atlasExclusionScreen.placeRuleMatch): only a verified
+ * headquarters decides it, either way. A provider's place, or verified sources that disagree, stay unknown.
+ */
+function checkExcludedPlaces(places: readonly string[], graph: CompanyEvidenceGraph,
+  base: Pick<CriterionCheck, "criterion_id" | "dimension" | "kind">): CriterionCheck {
+  const claim = graph.claims.find((x) => x.dimension === CRITERION_EVIDENCE_DIMENSION.geography);
+  const held = [claim?.current, ...(claim?.supporting ?? []), ...(claim?.conflicting ?? [])].filter((e): e is EvidenceItem => !!e && typeof e.value === "string");
+  const hqs = held.filter(hqAuthority);
+  const seen = hqs[0] ?? held[0] ?? null;
+  const cite = { evidence_ids: seen ? [seen.evidence_id] : [], provenance: seen ? provenanceOf(seen) : null };
+  if (!hqs.length) return { ...base, ...cite, result: "unknown", reason: seen ? `"${seen.value}" is reported, not a verified headquarters, so ${places.join(" or ")} is not ruled out` : `no verified headquarters yet to check against ${places.join(" or ")}` };
+  const hits = hqs.map((e) => placeRuleMatch(places, String(e.value), true));
+  if (hits.every((h) => h?.basis === "stated")) return { ...base, ...cite, result: "fail", reason: `the verified headquarters ${seen!.value} is in ${hits[0]!.value}, which is excluded` };
+  if (hits.every((h) => !h)) return { ...base, ...cite, result: "pass", reason: `the verified headquarters ${seen!.value} is not in ${places.join(" or ")}` };
+  return { ...base, ...cite, result: "unknown", reason: `the verified headquarters ${seen!.value} does not settle whether it is in ${places.join(" or ")}` };
 }
 
 /** The company types an exclusion criterion names, or null for any other criterion. */

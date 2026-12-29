@@ -27,7 +27,8 @@ import type { CanonicalCompany, CanonicalPerson, MergeResult } from "../discover
 import { runDiscovery, type DiscoveryRun } from "../discoveryProviders/orchestrator.ts";
 import { planDiscovery, type DiscoveryPlan, type PlanLimits, type ProviderConnectionState } from "../discoveryProviders/routing.ts";
 import { verifyLeads, type VerifiedLead } from "../discoveryProviders/verify.ts";
-import type { SharedQualification } from "../discoveryProviders/sharedQualification.ts";
+import { evidenceIdentity, type SharedQualification } from "../discoveryProviders/sharedQualification.ts";
+import { maybeText, settleText } from "../orionRankedList.ts";
 import type { EvidenceItem } from "../candidateObservation.ts";
 import type { Eligibility } from "../candidateEligibility.ts";
 import { classifyDecisionMakerRole } from "../decisionMaker/roleFamily.ts";
@@ -35,7 +36,7 @@ import { compileIcp, icpContradictions, leadoceanHints, type IcpConfig } from ".
 import type { DiscoveryRequirements } from "../discoveryProviders/types.ts";
 import { advance, newCheckpoint, resumeHints, type CheckpointStore, type WalkCheckpoint } from "./checkpoint.ts";
 import { ExclusionIndex, type ExclusionVerdict } from "./exclusions.ts";
-import { readCompanyRecordsCached, type CanonicalRun } from "./canonical.ts";
+import { readCompanyRecordsCached, type CanonicalFacts, type CanonicalRun } from "./canonical.ts";
 import type { EvidenceCache } from "./evidenceCache.ts";
 import { collectSignals, type Signal, type SignalPlan, type SignalStatus } from "./signals.ts";
 import { DEFAULT_WEIGHTS, rankLeads, type RankResult, type RankWeights } from "./ranking.ts";
@@ -188,7 +189,15 @@ export interface PipelineInput {
 }
 
 /** A found company a person had said is "Not a fit". */
+/** A company the Company Brain excludes, with the rule that names it. */
+export interface BrainExcludedCompany { name: string | null; linkedinUrl: string | null; domain: string | null; rule: string }
+/** Keeps a company the Company Brain MAY exclude from qualifying, in words. */
+export const possibleExclusionHold = (label: string) => ({ code: "possible_workspace_exclusion" as const, reason: `${maybeText(label)}: ${settleText(label)}` });
 export interface TeamRejectedCompany { name: string | null; linkedinUrl: string | null; domain: string | null; rejectedAt: string }
+
+/** The headquarters the company's OWN record proves; null when the record is not proven to be this company's. */
+export const provenHq = (items: readonly EvidenceItem[] | undefined, facts: CanonicalFacts | null | undefined, ids: { domains: string[]; linkedinUrls: string[] }): string | null =>
+  items?.length && facts?.hq && evidenceIdentity(items, ids) === "match" ? facts.hq.text : null;
 
 export interface PipelineRun {
   version: typeof PIPELINE_VERSION;
@@ -206,6 +215,8 @@ export interface PipelineRun {
   excluded: PipelineLead[];
   /** Companies the team rejected: found again, dropped before anything more was bought, not saved. */
   rejectedByTeam?: TeamRejectedCompany[];
+  /** Companies a Company Brain exclusion names: nothing more was bought, not saved. */
+  excludedByBrain?: BrainExcludedCompany[];
   funnel: FunnelCounts;
   estimates: CandidateEstimate[];
   yield: YieldReport;
@@ -275,18 +286,28 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
   const priorCompanies = new Set(cp.seenCompanyKeys);
   // 3 history
   const history = new Map<string, { company: ExclusionVerdict; person: ExclusionVerdict | null }>();
+  const companyVerdict = (c: VerifiedLead["company"], hq: string | null) => input.existing.company({
+    domains: c.domain.map((d) => d.value), linkedinUrls: c.linkedinUrl.map((d) => d.value), providerIds: c.sources.map((s) => s.recordId), names: c.name.map((n) => n.value),
+    place: hq ? { text: hq, verified: true } : { text: [first(c.hqCity), first(c.hqRegion), first(c.hqCountry)].filter(Boolean).join(", ") || null, verified: false } });
   for (const l of run.leads) {
     const c = l.company;
     const p = bestContact(l);
     history.set(c.key, {
-      company: input.existing.company({ domains: c.domain.map((d) => d.value), linkedinUrls: c.linkedinUrl.map((d) => d.value), providerIds: c.sources.map((s) => s.recordId) }),
+      company: companyVerdict(c, null),
       person: p ? input.existing.person({ linkedinUrls: p.linkedinUrl.map((d) => d.value), providerIds: p.sources.map((s) => s.recordId) }) : null,
     });
   }
 
   // 3a A PERSON'S REJECTION STANDS until someone says "Good fit": no record, signal or phone is bought.
   const rejectedByTeam: TeamRejectedCompany[] = [];
+  const excludedByBrain: BrainExcludedCompany[] = [];
+  const brainAllows = (l: VerifiedLead): boolean => {
+    const rule = history.get(l.company.key)?.company.excludedByBrain;
+    if (rule) excludedByBrain.push({ name: first(l.company.name), linkedinUrl: first(l.company.linkedinUrl), domain: first(l.company.domain), rule });
+    return !rule;
+  };
   const found = run.leads.filter((l) => {
+    if (!brainAllows(l)) return false;
     const no = history.get(l.company.key)?.company.rejectedByTeam;
     if (no) rejectedByTeam.push({ name: first(l.company.name), linkedinUrl: first(l.company.linkedinUrl), domain: first(l.company.domain), rejectedAt: no.at });
     return !no;
@@ -321,8 +342,17 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
         people: found.flatMap((l) => l.contacts.map((c) => c.person)),
         stats: { companyRows: 0, personRows: 0, companiesMerged: 0, peopleMerged: 0, identityConflicts: 0 },
       };
-      const ev = canonical.evidence;
-      leads = verifyLeads(compiled.requirements, merged, [], { now, canonicalEvidence: (ids): readonly EvidenceItem[] => ev.get(ids.key) ?? [] });
+      const ev = canonical.evidence, facts = canonical.facts;
+      const known = (l: VerifiedLead) => companyVerdict(l.company, provenHq(ev.get(l.company.key), facts.get(l.company.key),
+        { domains: l.company.domain.map((d) => d.value), linkedinUrls: l.company.linkedinUrl.map((u) => u.value) }));
+      leads = verifyLeads(compiled.requirements, merged, [], { now, canonicalEvidence: (ids): readonly EvidenceItem[] => ev.get(ids.key) ?? [],
+        holds: (c) => { const l = found.find((x) => x.company.key === c.key), hit = l && known(l).mayBeExcluded; return hit ? [possibleExclusionHold(hit)] : []; } });
+      // Its own record may prove it is in an excluded place: no signal or phone is bought for it.
+      leads = leads.filter((l) => {
+        const h = history.get(l.company.key)!;
+        h.company = known(l);
+        return brainAllows(l);
+      });
     }
   }
   const eligibilityOf = (l: VerifiedLead): Eligibility => l.shared?.eligibility ?? "pending";
@@ -477,7 +507,7 @@ export async function runLeadPipeline(input: PipelineInput): Promise<PipelineRun
     signals: signalRun ? { spentUsd: signalRun.spentUsd, stopped: signalRun.stopped, statuses: signalRun.statuses, skipped: signalSkipped } : null,
     phones: phones ? { recordsCharged: phones.recordsCharged, stopped: phones.stopped, skipped: phones.skipped } : null,
     queue: out.filter((x) => x.rank.lane === "queue"), review: out.filter((x) => x.rank.lane === "review"), excluded: out.filter((x) => x.rank.lane === "excluded"),
-    ...(rejectedByTeam.length ? { rejectedByTeam } : {}),
+    ...(rejectedByTeam.length ? { rejectedByTeam } : {}), ...(excludedByBrain.length ? { excludedByBrain } : {}),
     funnel, estimates, checkpoint: next,
     yield: yieldReport({
       funnel, leadoceanRecords: leadoceanRecords + (phones?.recordsCharged ?? 0), apifyUsd, usdPerLeadOceanRecord: input.usdPerLeadOceanRecord ?? null,

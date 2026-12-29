@@ -36,6 +36,17 @@ Deno.test("MATCH: multiword phrases need every word, in order and adjacent; plur
   assertEquals(normalizePhrase("  Staffing   Agencies "), "staffing agency");
 });
 
+Deno.test("MATCH: recruitment agencies are LinkedIn's Staffing and Recruiting, but a company that is recruiting is not one", () => {
+  for (const rule of ["Recruitment agencies", "recruitment agency", "Recruitment"]) {
+    for (const yes of ["Staffing and Recruiting", "Staffing & Recruiting", "Recruitment", "A recruiting firm for finance teams"]) assertEquals(exclusionMatches(yes, rule), true, `${rule} ~ ${yes}`);
+    for (const no of ["We are recruiting engineers", "Now recruiting: plant managers", "Recruiting software", "Human Resources Services", "Staffing up for growth", "Software Development"]) {
+      assertEquals(exclusionMatches(no, rule), false, `${rule} ≠ ${no}`);
+    }
+  }
+  assertEquals(exclusionMatches("Staffing and Recruiting", "Recruitment software"), false, "a narrower exclusion keeps its own words");
+  assertEquals(normalizePhrase("Staffing and Recruiting"), "staffing and recruiting", "names are matched, never merged: saved rules and fingerprints keep their words");
+});
+
 Deno.test("DEDUPE: one entry per phrase, every source and memory id kept", () => {
   const m = mergeExclusions([
     { value: "Crypto", source: "brain_profile" }, { value: "crypto", source: "brain_memory", memoryId: "m2" },

@@ -36,7 +36,7 @@ Deno.test("every Pilot-bound 'turn signal into' action carries the signal id as 
   for (const rel of callers) {
     const code = (await read(rel)).replace(/\/\/.*$/gm, "");
     const commands = code.split("buildTurnIntoCommand(").length - 1;
-    const metadata = code.split("metadata: buildTurnIntoMetadata(").length - 1;
+    const metadata = code.split(/metadata: buildTurnIntoMetadata\(|askSignalLyra\([^;]*?buildTurnIntoMetadata\(/).length - 1;
     assert(metadata >= commands,
       `${rel}: ${commands} turn-into command(s) but ${metadata} carry the signal id — ` +
       "a title in a sentence cannot become a real source_signal_id");

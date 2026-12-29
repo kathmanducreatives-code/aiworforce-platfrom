@@ -18,20 +18,12 @@ export function signalLabel(row: LeadRow): { label: string; sub: string | null }
   return { label: type, sub };
 }
 
-export function fitToneFor(score: number | null): "success" | "warning" | "danger" | "muted" {
-  if (score == null) return "muted";
-  if (score >= 60) return "success";
-  if (score >= 40) return "warning";
-  return "danger";
+/** The outreach order in words for screen readers: a position to work from, never a judgement of the company. */
+export function outreachOrderText(score: number | null): string {
+  return score == null ? "Outreach order: not ranked" : `Outreach order ${score} of 100`;
 }
-
-export function fitShortLabel(score: number | null): string {
-  if (score == null) return "Unknown";
-  if (score >= 80) return "Strong fit";
-  if (score >= 60) return "Good fit";
-  if (score >= 40) return "Soft fit";
-  return "Poor fit";
-}
+/** Shown wherever the number is explained. */
+export const OUTREACH_ORDER_HELP = "Who to look at first. It is not a measure of company fit.";
 
 export function readinessState(row: LeadRow): {
   label: string;
@@ -77,3 +69,5 @@ export function relativeTime(iso: string | null | undefined): string {
   if (mo < 12) return `${mo}mo ago`;
   return `${Math.round(mo / 12)}y ago`;
 }
+
+export const companyLine = (r: LeadRow) => [r.industry, r.employeeCount != null && r.employeeCount !== "" ? `${r.employeeCount} employees` : null].filter(Boolean).join(" · ") || r.domain || "No company details recorded";

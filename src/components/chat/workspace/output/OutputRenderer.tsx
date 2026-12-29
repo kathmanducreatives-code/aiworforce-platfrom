@@ -1,5 +1,5 @@
 import { detectShape, unwrapList } from '@/lib/outputShape';
-import { Copy, Mail, Users, AlertCircle, FileText, Sparkles } from 'lucide-react';
+import { Copy, Mail, Users, AlertCircle, FileText, } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -88,7 +88,7 @@ function IntelReport({ output }: { output: any }) {
   const sections: any[] = Array.isArray(output.sections) ? output.sections : [];
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground"><Sparkles className="h-3 w-3" />Intel report</div>
+      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">Intel report</div>
       {summary && <p className="text-sm text-foreground/90 leading-relaxed">{summary}</p>}
       {sections.map((sec, i) => (
         <div key={i} className="rounded-lg border border-border/60 bg-background/50 p-3">

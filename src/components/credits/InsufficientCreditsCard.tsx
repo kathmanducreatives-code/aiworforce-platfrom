@@ -1,4 +1,4 @@
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { AlertTriangle, } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { formatCredits } from '@/lib/credits/ledger';
@@ -31,7 +31,7 @@ export default function InsufficientCreditsCard({ needed, balance, onClose }: Pr
           className=""
           onClick={() => { onClose?.(); navigate('/settings/billing'); }}
         >
-          <Sparkles className="h-3.5 w-3.5 mr-1.5" /> See plans
+          See plans
         </Button>
         {onClose && (
           <Button size="sm" variant="ghost" onClick={onClose}>Cancel</Button>

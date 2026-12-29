@@ -37,7 +37,7 @@ Deno.test("agent selector: Auto sends no agent; a choice sends the existing expl
   // The choice lives in the shared composer draft (lib/chat/composerDraft.ts) so it survives opening/closing chat.
   assertStringIncludes(src, "useState<ComposerAgentChoice>('auto')");
   assertStringIncludes(read("src/lib/chat/composerDraft.ts"), "export type ComposerAgentChoice = 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra';");
-  assertStringIncludes(src, "const chosen = chosenAgent !== 'auto' ? chosenAgent : null;");
+  assertStringIncludes(src, "const chosen = chosenAgent !== 'auto' && view.kind !== 'agent' ? chosenAgent : null;");
   assertStringIncludes(src, "const addressedAgent = mentioned ? mentioned.id : department ? department : chosen ? chosen :");
   assertStringIncludes(src, "...(addressedAgent ? { agent: addressedAgent } : {})");
   // No decorative controls for unsupported features (no stop, no attachments in the composer).
@@ -65,8 +65,8 @@ Deno.test("conversation: every workflow card still renders; one execution path; 
 
 Deno.test("tokens and identities: proposed palette, restrained specialist accents, reduced motion, Geist", () => {
   const css = read("src/styles/agentory-chat.css");
-  for (const t of ["--ag-bg: #050506", "--ag-sidebar: #101114", "--ag-surface: #15171b", "--ag-composer: #191b20", "--ag-user: #23262c",
-    "--ag-border: #2b2e35", "--ag-text: #ecedef", "--ag-text-2: #9298a3", "--ag-accent: #39c4a9", "prefers-reduced-motion"]) {
+  for (const t of ["--ag-bg: #060607", "--ag-sidebar: #0f1011", "--ag-surface: #161819", "--ag-composer: #191b1d", "--ag-user: #212427",
+    "--ag-border: #2b2e31", "--ag-text: #ecedef", "--ag-text-2: #9298a3", "--ag-accent: #39c4a9", "prefers-reduced-motion"]) {
     assertStringIncludes(css, t);
   }
   const type = read("src/styles/typography.css");

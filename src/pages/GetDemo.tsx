@@ -8,7 +8,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/landing/Footer";
 import PremiumBackground from "@/components/landing/PremiumBackground";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Sparkles, Calendar, Clock, Users, Brain, Zap, Shield, ArrowRight } from "lucide-react";
+import { CheckCircle, CalendarCheck, Calendar, Clock, Users, Brain, Zap, Shield, ArrowRight } from "lucide-react";
 
 const GetDemo = () => {
   const [formData, setFormData] = useState({
@@ -99,7 +99,7 @@ const GetDemo = () => {
               {/* What to Expect */}
               <div className="glass-card-premium rounded-2xl p-8 animate-fade-in-up" style={{animationDelay: '0.2s'}}>
                 <h2 className="text-2xl font-bold text-foreground mb-6 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-primary" />
+                  <CalendarCheck className="w-5 h-5 text-primary" />
                   What to Expect
                 </h2>
                 <div className="space-y-4">

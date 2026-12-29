@@ -17,7 +17,7 @@
 //   * a fixed, reviewed alias list maps one word to its canonical form ("cryptocurrency" =
 //     "crypto"). Exact word-for-word lookup after normalization: never fuzzy, never a prefix,
 //     and the alias still has to stand as a whole word ("cryptography" is not "crypto").
-export const EXCLUSION_MATCH_VERSION = "phrase-v2" as const;
+export const EXCLUSION_MATCH_VERSION = "phrase-v3" as const;
 
 /**
  * Industry word aliases (singular, lowercase) → canonical word. Add an entry only when two
@@ -73,9 +73,20 @@ export function exclusionCore(phrase: unknown): string[] {
   return core.length ? core : p;
 }
 
-/** Does `text` hit the exclusion `phrase` — the full phrase or its core, as whole adjacent words? */
+/**
+ * Other names of one industry: exclusion core → the whole phrases that also name it. For words that
+ * are too common to alias on their own: "Recruitment agencies" are LinkedIn's "Staffing and Recruiting",
+ * but "we are recruiting engineers" is any company hiring, so "recruiting" alone never matches.
+ */
+export const INDUSTRY_NAMES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  recruitment: ["staffing and recruiting", "recruiting agency", "recruiting firm"],
+});
+
+/** Does `text` hit the exclusion `phrase` — the phrase, its core or another name of that industry, as whole adjacent words? */
 export function exclusionMatches(text: unknown, phrase: unknown): boolean {
-  return phraseMatches(text, phrase) || phraseMatches(text, exclusionCore(phrase).join(" "));
+  const core = exclusionCore(phrase).join(" ");
+  return phraseMatches(text, phrase) || phraseMatches(text, core)
+    || (Object.prototype.hasOwnProperty.call(INDUSTRY_NAMES, core) && INDUSTRY_NAMES[core].some((name) => phraseMatches(text, name)));
 }
 
 /** Either phrase contains the other as whole words ("staffing" ~ "staffing agencies"). */

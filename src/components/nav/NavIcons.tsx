@@ -83,6 +83,16 @@ export const IconWorkflows = (p: NavIconProps) => (
   </Glyph>
 );
 
+/** Analytics — measured columns rising off one baseline. */
+export const IconAnalytics = (p: NavIconProps) => (
+  <Glyph {...p}>
+    <path d="M3.5 20.25h17" />
+    <rect x="4.75" y="12.25" width="3.6" height="5" rx="1.2" />
+    <rect x="10.2" y="8.25" width="3.6" height="9" rx="1.2" />
+    <rect x="15.65" y="3.75" width="3.6" height="13.5" rx="1.2" />
+  </Glyph>
+);
+
 /** Signals — a pulse leaving a source: the buying moment being detected. */
 export const IconSignals = (p: NavIconProps) => (
   <Glyph {...p}>

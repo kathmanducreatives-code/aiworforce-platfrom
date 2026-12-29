@@ -1,6 +1,6 @@
 import MarkdownText from './MarkdownText';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowDown, Copy, Check, AlertCircle } from 'lucide-react';
+import { ArrowDown, Copy, Check, AlertCircle } from 'lucide-react';
 import { useChatConversation } from '@/hooks/useChatConversation';
 import { useChatWorkspace, type LeadResultsPanelMeta } from '@/contexts/ChatWorkspaceContext';
 import { resolveAgent, resolveAgentFromMetadata } from '@/lib/agentResolver';
@@ -24,6 +24,9 @@ import MemoryOfferCard from './bubbles/MemoryOfferCard';
 import AgentAvatar from './agents/AgentAvatar';
 import AgentTypingIndicator from './AgentTypingIndicator';
 import EmptyState from './EmptyState';
+import AgentWelcome from './AgentWelcome';
+import { agentExperience } from '@/lib/agentExperience/experience';
+import { USER_BUBBLE } from './bubbles/messageStyles';
 import { dispatchChatAction } from '@/lib/chatActions';
 import WorkforceMissionCard, { isWorkforceMission } from './plan/WorkforceMissionCard';
 import { startedCardIds, cardStartOutcomes } from '@/lib/chat/startedCards';
@@ -32,9 +35,6 @@ import type { VerifySelection } from '@/lib/leadVerification';
 /** pilot-chat's `lead_verification` reply metadata: the existing leads ATLAS offers to verify. */
 type LeadVerificationMeta = { selection?: VerifySelection };
 
-/** The person's own message: a refined neutral bubble, right-aligned. */
-const USER_BUBBLE =
-  'max-w-[min(600px,85%)] rounded-[18px] bg-[var(--ag-user)] px-4 py-2.5 text-[15px] leading-[1.6] text-[var(--ag-text)] whitespace-pre-wrap break-words';
 /** An agent's ordinary answer sits on the canvas (no box); identity lives in the header. */
 const AGENT_TEXT = 'chat-message-bubble ag-prose';
 /** Agent content is indented under the name on wider screens; full width on phones. */
@@ -149,7 +149,8 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
   // has settled on "empty" — an existing conversation never flashes it — and
   // the first message (sent, pending or awaited) replaces it.
   if (state === 'empty' && messages.length === 0 && !showPending && !awaitingReply) {
-    return <EmptyState />;
+    const experience = agentExperience(agentSlug);
+    return experience ? <AgentWelcome slug={agentSlug} experience={experience} /> : <EmptyState />;
   }
   // First load: a quiet skeleton in the shape of the thread (no spinner jump).
   if (state === 'loading' && messages.length === 0 && !showPending) {
@@ -345,7 +346,7 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
                 {meta && meta.credits_required === true && <BetaAccessCard />}
                 {/* "@ATLAS verify the companies from my previous discovery": the plan card, never a new search. */}
                 {meta && meta.type === 'lead_verification' && (meta.lead_verification as LeadVerificationMeta | undefined)?.selection && (
-                  <div className="ag-wide"><VerifyLeadsPanel selection={(meta.lead_verification as Required<LeadVerificationMeta>).selection} title="Verify the companies from your previous discovery" /></div>
+                  <div className="ag-wide"><VerifyLeadsPanel selection={(meta.lead_verification as Required<LeadVerificationMeta>).selection} title="Verify the companies from your previous discovery" waitForClick /></div>
                 )}
                 {/* One request, several agents: the mission with its dependencies, approvals and blockers. */}
                 {meta && meta.type === 'workforce_mission' && isWorkforceMission(meta.workforce_mission) && (
@@ -399,17 +400,15 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
   );
 }
 
+/** Another specialist answers from here. Not called a hand-off: two answers in a row do not prove one. */
 function HandoffDivider({ fromSlug, toSlug }: { fromSlug: string; toSlug: string }) {
   const from = resolveAgent(fromSlug);
   const to = resolveAgent(toSlug);
   return (
-    <div className="mt-8 flex items-center gap-2 py-0.5 select-none text-[12px] text-[var(--ag-text-2)]" aria-label={`Handoff from ${from.name} to ${to.name}`}>
+    <div className="mt-8 flex items-center gap-2 py-0.5 select-none text-[12px] text-[var(--ag-text-2)]" aria-label={`${to.name} answers after ${from.name}`}>
       <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />
-      <AgentAvatar slug={from.id} size="xs" ring={false} />
-      <span>{from.name}</span>
-      <ArrowRight className="h-3 w-3 text-[var(--ag-fg-4)]" aria-hidden />
       <AgentAvatar slug={to.id} size="xs" ring={false} />
-      <span className="text-[var(--ag-text)]">{to.name}</span>
+      <span>Now with <span className="text-[var(--ag-text)]">{to.name}</span></span>
       <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />
     </div>
   );

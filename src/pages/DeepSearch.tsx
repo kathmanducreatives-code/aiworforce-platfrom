@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  Brain, Loader2, Users, FileText, Search, Sparkles, TrendingUp,
+  Brain, Loader2, Users, FileText, Search, TrendingUp,
   CheckCircle2, Filter, Target, X, Keyboard, SortAsc,
   ChevronDown, LayoutGrid, List
 } from "lucide-react";
@@ -757,7 +757,7 @@ export default function DeepSearch() {
                             </>
                           ) : (
                             <>
-                              <Sparkles className="w-4 h-4" />
+                              <Search className="w-4 h-4" />
                               <span className="hidden sm:inline">Run Deep Search</span>
                               <span className="sm:hidden">Analyze</span>
                             </>

@@ -10,13 +10,17 @@
 //                     said "Good fit" since: nothing is bought for the company and
 //                     it is not offered again, whatever a provider or ATLAS says
 //
+//   Company Brain     a mandatory exclusion (companyExclusions.ts, ORION's own rule): established, nothing
+//                     is bought for the company and it is not saved; only possible, it stays pending
+//
 // Identity is matched on identifiers only (company domain / LinkedIn slug /
 // provider id; person LinkedIn slug / provider person id). A name alone never
-// matches — two "Acme"s are not one company.
+// matches — two "Acme"s are not one company. (A Company Brain rule may name a company; see there.)
 
 import { companyLinkedInSlug, normalizeDomain } from "../decisionMaker/companyIdentity.ts";
 import { personLinkedInSlug } from "../decisionMaker/personProfile.ts";
 import type { TeamRejections } from "../teamRejections.ts";
+import type { CompanyExclusions } from "../companyExclusions.ts";
 
 export type HoldReason = "do_not_contact" | "opted_out" | "bounced" | "recently_contacted" | "legal_hold" | "other";
 
@@ -45,11 +49,16 @@ export interface ExclusionVerdict {
   reasons: string[];
   /** When the team rejected this company; null when it did not, or said "Good fit" since. */
   rejectedByTeam: { at: string } | null;
+  /** The Company Brain exclusion this company is established to match. A "Good fit" does not lift it. */
+  excludedByBrain: string | null;
+  /** One it may match: it cannot qualify until that is settled. */
+  mayBeExcluded: string | null;
 }
 
 export class ExclusionIndex {
   private byKey = new Map<string, ExistingRecord[]>();
-  constructor(records: readonly ExistingRecord[], private now: () => Date = () => new Date(), private team: TeamRejections | null = null) {
+  constructor(records: readonly ExistingRecord[], private now: () => Date = () => new Date(), private team: TeamRejections | null = null,
+    private brain: CompanyExclusions | null = null) {
     for (const r of records) for (const k of this.keysOf(r)) this.byKey.set(k, [...(this.byKey.get(k) ?? []), r]);
   }
 
@@ -78,17 +87,29 @@ export class ExclusionIndex {
       ...(crm ? [`${scope} has a CRM relationship: ${crm}`] : []),
       ...holds.map((h) => `${scope} outreach hold: ${h.reason}${h.until ? ` until ${h.until.slice(0, 10)}` : ""}`),
     ];
-    return { existingLeadIds: ids, crmRelationship: crm, holds, blocksOutreach: !!crm || holds.length > 0, reasons, rejectedByTeam: null };
+    return { existingLeadIds: ids, crmRelationship: crm, holds, blocksOutreach: !!crm || holds.length > 0, reasons, rejectedByTeam: null, excludedByBrain: null, mayBeExcluded: null };
   }
 
-  company(c: { domains: string[]; linkedinUrls: string[]; providerIds: string[] }): ExclusionVerdict {
+  company(c: { domains: string[]; linkedinUrls: string[]; providerIds: string[]; names?: readonly (string | null | undefined)[];
+    /** Its place, and whether the company's own record proves it is the headquarters. */
+    place?: { text: string | null; verified: boolean } | null }): ExclusionVerdict {
     const keys = [
       ...c.domains.map((d) => normalizeDomain(d)).filter(Boolean).map((d) => `co:d:${d}`),
       ...c.linkedinUrls.map((u) => companyLinkedInSlug(u)).filter(Boolean).map((s) => `co:li:${s}`),
       ...c.providerIds.map((id) => `co:id:${id}`),
     ];
     const hits = keys.flatMap((k) => this.byKey.get(k) ?? []);
-    return { ...this.verdict(hits, "company"), rejectedByTeam: this.teamRejection(c.domains, hits) };
+    return { ...this.verdict(hits, "company"), rejectedByTeam: this.teamRejection(c.domains, hits), ...this.brainExclusion(c, hits) };
+  }
+
+  /** Every name and website it is known by is asked; an established match on any of them stands. */
+  private brainExclusion(c: { domains: string[]; names?: readonly (string | null | undefined)[]; place?: { text: string | null; verified: boolean } | null }, hits: readonly ExistingRecord[]) {
+    if (!this.brain) return { excludedByBrain: null, mayBeExcluded: null };
+    const domains = [...new Set([...c.domains, ...hits.map((h) => h.companyDomain)].map((d) => normalizeDomain(d ?? null)).filter((d): d is string => !!d))];
+    const names = [...new Set((c.names ?? []).filter((n): n is string => !!n?.trim()))];
+    const found = (domains.length ? domains : [null]).flatMap((domain) => (names.length ? names : [null]).map((name) =>
+      this.brain!.of({ name, domain, location: c.place?.text ?? null, location_verified: c.place?.verified === true }))).filter((x) => !!x);
+    return { excludedByBrain: found.find((x) => x!.basis === "stated")?.label ?? null, mayBeExcluded: found.find((x) => x!.basis === "reported")?.label ?? null };
   }
 
   /** All the company's stored records are asked together, so the latest decision on any of them stands. */

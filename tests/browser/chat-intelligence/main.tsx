@@ -32,7 +32,7 @@ function App() {
   const onToast = useCallback((t: string) => { setToast({ t, n: Date.now() }); window.setTimeout(() => setToast((x) => (x && Date.now() - x.n > 3400 ? null : x)), 3600); }, []);
   return (
     <>
-      <AmbientBackdrop variant="app" />
+      <AmbientBackdrop />
       {view === 'concept' ? <Workspace concept={(q.get('c') as Concept) ?? 'C'} scenarioId={q.get('s') ?? 'A'} initialPanel={initialPanel} onToast={onToast} />
         : view === 'gallery' ? <Gallery onToast={onToast} />
         : <Index />}

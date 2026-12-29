@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 import ChatComposerPro from '@/components/chat/workspace/ChatComposerPro';
 import { brainSuggestions } from '@/lib/dashboard/premiumDashboardModel';
+import { agentExperience } from '@/lib/agentExperience/experience';
+import { useEntryAgent } from '@/hooks/useEntryAgent';
+import { lookupPublicAgent } from '@/config/agentRegistry';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 
 /**
@@ -12,19 +16,29 @@ import type { PremiumDashboardData } from './usePremiumDashboardData';
  * and specialist in its composer, focused, and nothing sent. Closing the chat returns focus here.
  * `listen={false}`: the chat workspace's composer stays the one listener for app-wide commands,
  * so nothing is submitted twice.
+ *
+ * With a specialist chosen (its card, or the composer's own selector) the line above, the placeholder and the
+ * suggestions are that specialist's; the request goes to them.
  */
 export default function DashboardComposer({ data, draft }: { data: PremiumDashboardData; draft: { text: string; nonce: number } | null }) {
+  const [chosen] = useEntryAgent();
+  const experience = agentExperience(chosen);
+  const agent = experience ? lookupPublicAgent(chosen) : null;
   const suggestions = useMemo(
-    () => brainSuggestions(data.brain, { approvals: data.approvals.length, brainReady: data.brainReady }),
-    [data.brain, data.approvals.length, data.brainReady],
+    () => experience
+      ? experience.starters(data.brain, data.agentRecords).slice(0, 3).map((s) => ({ label: s.title, text: s.prompt }))
+      : brainSuggestions(data.brain, { approvals: data.approvals.length, brainReady: data.brainReady }),
+    [experience, data.agentRecords, data.brain, data.approvals.length, data.brainReady],
   );
-  const brain = data.brainLoading ? 'Reading Company Brain…' : data.brainReady ? 'Company Brain connected' : 'Company Brain incomplete';
+  const brain = data.brainLoading ? 'Reading Company Brain…' : data.brainFailed ? 'Company Brain unavailable' : data.brainReady ? 'Company Brain connected' : 'Company Brain incomplete';
   return (
     <section className="pd-command ag-chat ag-ws" aria-label="Ask your AI workforce">
       <div className="pd-command__surface">
         <h2 className="sr-only">Ask your AI workforce</h2>
         <p className="pd-command__id">
-          <span className="pd-command__brand">Agentory</span>
+          {agent
+            ? <span className="pd-command__agent" key={agent.id}><AgentPortrait agentId={agent.id} name={agent.name} size={22} ring={false} decorative interactive={false} /><span className="pd-command__brand">{agent.name}</span><span className="pd-command__role">{agent.title}</span></span>
+            : <span className="pd-command__brand">Agentory</span>}
           <span className="pd-command__dot" data-ready={data.brainReady ? 'yes' : 'no'} aria-hidden />
           <span className="pd-command__brain">{brain}</span>
         </p>
@@ -34,7 +48,7 @@ export default function DashboardComposer({ data, draft }: { data: PremiumDashbo
           embedded
           draft={draft}
           suggestions={suggestions}
-          placeholder="What would you like to accomplish today?"
+          placeholder={experience?.placeholder ?? 'What would you like to accomplish today?'}
         />
       </div>
     </section>

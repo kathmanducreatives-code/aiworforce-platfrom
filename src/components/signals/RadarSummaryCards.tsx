@@ -1,5 +1,5 @@
 // Per-category radar summary cards. Larger typography + provider-aware states.
-import { Briefcase, MessageSquare, Swords, Sparkles, ChevronRight, Settings2 } from "lucide-react";
+import { Briefcase, MessageSquare, Swords, TrendingUp, ChevronRight, Settings2 } from "lucide-react";
 import type { RadarCategory, CategoryStatus } from "@/hooks/useSignalFeed";
 import ProviderBadge, { classifyProviderState } from "./ProviderBadge";
 import { Link } from "react-router-dom";
@@ -8,8 +8,8 @@ const META: Record<RadarCategory, { label: string; icon: any; tint: string; prov
   hiring: { label: "Hiring signals", icon: Briefcase, tint: "emerald", provider: "Firecrawl · Jobs", blurb: "Founder-support and ops hiring." },
   linkedin_intent: { label: "LinkedIn intent", icon: MessageSquare, tint: "sky", provider: "Firecrawl / Apify · LinkedIn", blurb: "Buyer conversations and pain posts." },
   competitor: { label: "Competitor conversations", icon: Swords, tint: "amber", provider: "Firecrawl · Comments", blurb: "Alternative / comparison threads." },
-  workflow_trend: { label: "Workflow trends", icon: Sparkles, tint: "violet", provider: "Firecrawl · Web", blurb: "AI-workflow patterns and tutorials." },
-  people: { label: "People / profiles", icon: Sparkles, tint: "rose", provider: "Apify · People", blurb: "Decision-maker profiles." },
+  workflow_trend: { label: "Workflow trends", icon: TrendingUp, tint: "violet", provider: "Firecrawl · Web", blurb: "AI-workflow patterns and tutorials." },
+  people: { label: "People / profiles", icon: TrendingUp, tint: "rose", provider: "Apify · People", blurb: "Decision-maker profiles." },
 };
 
 const TINTS: Record<string, string> = {

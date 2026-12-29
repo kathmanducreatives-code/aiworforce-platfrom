@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import {
   deriveLeadDetailState, RESEARCH_STATE_COPY, OUTREACH_STATE_COPY, RECIPIENT_UNKNOWN_COPY,
 } from '@/lib/leadDetailState';
-import { X, ExternalLink, Building2, User, Sparkles, Mail, FileText, Activity, Code2, Search, Users, Briefcase, Target, Linkedin } from 'lucide-react';
+import { X, ExternalLink, Building2, User, Mail, FileText, Activity, Code2, Search, Users, Briefcase, Target, Linkedin } from 'lucide-react';
+import { isOutreachOrder } from '@/lib/workbench/leadCard';
 import type { LeadTableRow } from '@/hooks/useLeadResults';
 import { ContactStatusChip, RowStatusChip } from './StatusChip';
 import { companySizeText, linkedinMembersText, LINKEDIN_MEMBERS_HINT } from '@/lib/workbench/companySize';
@@ -69,7 +70,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
     <div className="absolute inset-0 z-30 flex justify-end pointer-events-none">
       <div className="absolute inset-0 bg-black/40 pointer-events-auto" onClick={onClose} aria-hidden />
       <aside className="relative w-[640px] max-w-full h-full bg-[var(--ag-graphite)] border-l border-white/[0.08] shadow-2xl overflow-y-auto pointer-events-auto">
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/[0.06] bg-[#0f1012]/95 backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 border-b border-white/[0.06] bg-[var(--ag-graphite)]">
           <div className="min-w-0">
             <div className="text-[length:var(--ag-type-meta)] uppercase tracking-wider text-[var(--ag-fg-3)]">Lead detail</div>
             <div className="text-[16px] font-medium text-[var(--ag-fg)] truncate">{row.company_name ?? 'Lead'}</div>
@@ -122,7 +123,7 @@ export default function LeadDetailDrawer({ row, onClose }: Props) {
         {/* Part D.3 — Why Agentory selected this lead */}
         <Section icon={Target} title="Why Agentory selected this lead">
           <Field k="Verdict" v={row.analyst_verdict} />
-          <Field k="Fit" v={typeof (row.final_overall_fit ?? row.fit_score) === 'number' ? `${row.final_overall_fit ?? row.fit_score}/100` : null} />
+          <Field k={typeof row.final_overall_fit !== 'number' && isOutreachOrder(row) ? 'Outreach order' : 'Fit'} v={typeof (row.final_overall_fit ?? row.fit_score) === 'number' ? `${row.final_overall_fit ?? row.fit_score}/100` : null} />
           <Field k="Confidence" v={row.confidence_level} />
           <Field k="Gate" v={row.gate_decision} />
           <Field k="Why selected" v={row.why_this_lead ?? row.signal_summary} />

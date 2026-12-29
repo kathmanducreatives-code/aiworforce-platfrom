@@ -40,7 +40,7 @@ export default function AgentPortrait({ agentId, name, src, size, shape = 'circl
     bounds.current = null;
     const el = host.current;
     if (!el) return;
-    ['--portrait-rx', '--portrait-ry', '--portrait-x', '--portrait-y'].forEach(key => el.style.removeProperty(key));
+    ['--portrait-rx', '--portrait-ry'].forEach(key => el.style.removeProperty(key));
     el.removeAttribute('data-tracking');
   }
   function move(event: PointerEvent<HTMLSpanElement>) {
@@ -55,16 +55,13 @@ export default function AgentPortrait({ agentId, name, src, size, shape = 'circl
       frame.current = null;
       el.style.setProperty('--portrait-rx', `${-y * 4}deg`);
       el.style.setProperty('--portrait-ry', `${x * 4}deg`);
-      el.style.setProperty('--portrait-x', `${50 + x * 24}%`);
-      el.style.setProperty('--portrait-y', `${38 + y * 24}%`);
       el.setAttribute('data-tracking', 'true');
     });
   }
-  return <span ref={host} className={cn('ag-portrait', art && 'ag-portrait--cutout', shape === 'squircle' && 'ag-portrait--squircle', ring && 'ag-portrait--ring', interactive && 'ag-portrait--interactive', className)} style={size ? { width: size, height: size } as CSSProperties : undefined} data-active={active || undefined} onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset} aria-hidden={decorative || undefined} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : label}>
+  return <span ref={host} className={cn('ag-portrait', art && 'ag-portrait--cutout', shape === 'squircle' && 'ag-portrait--squircle', ring && 'ag-portrait--ring', interactive && 'ag-portrait--interactive', className)} style={size ? { width: size, height: size } as CSSProperties : undefined} data-active={active || undefined} data-agent-tone={art ? profile?.id : undefined} onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset} aria-hidden={decorative || undefined} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : label}>
     <span className="ag-portrait__lens">
       {image && failedSrc !== image ? <img src={image} alt="" draggable={false} decoding="async" loading="lazy" onError={() => setFailedSrc(image)} className="ag-portrait__image" /> : <span className="ag-portrait__initial">{label.charAt(0).toUpperCase()}</span>}
       <span className="ag-portrait__shade" />
-      <span className="ag-portrait__light" />
     </span>
   </span>;
 }

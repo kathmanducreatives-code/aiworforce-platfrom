@@ -52,7 +52,7 @@ export const TASK_RESULT_FIELDS: readonly TaskResultField[] = [
 export const TASK_ROW_COLUMNS: readonly string[] = [
   'id', 'plan_id', 'agent_id', 'agent_slug', 'workspace_id', 'user_id',
   'step_index', 'description', 'status', 'input', 'output', 'payload',
-  'error_message', 'started_at', 'finished_at', 'completed_at', 'created_at',
+  'error_message', 'started_at', 'finished_at', 'completed_at', 'created_at', 'updated_at',
   'checkpoint_version',
 ];
 

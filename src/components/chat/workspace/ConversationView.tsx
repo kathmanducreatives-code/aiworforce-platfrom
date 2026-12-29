@@ -10,6 +10,8 @@ import SystemMessage from './bubbles/SystemMessage';
 import AgentBubble from './bubbles/AgentBubble';
 import HandoffRow from './bubbles/HandoffRow';
 import ApprovalCard from './bubbles/ApprovalCard';
+import { planNow } from '@/lib/agentExperience/work';
+import { lookupPublicAgent } from '@/config/agentRegistry';
 import SectionDivider from './bubbles/SectionDivider';
 
 type SectionKey = 'request' | 'workflow' | 'execution' | 'status';
@@ -100,7 +102,6 @@ export default function ConversationView({ planId }: { planId: string }) {
     <div className="flex-1 relative overflow-hidden">
       {/* Ambient emerald glow + faint grid kill the empty-black feel */}
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[640px] h-[320px] bg-emerald-500/[0.04] blur-3xl rounded-full" />
         <div
           className="absolute inset-0 opacity-[0.035]"
           style={{
@@ -127,7 +128,7 @@ export default function ConversationView({ planId }: { planId: string }) {
                   if (m.kind === 'user') return <UserBubble key={m.id} text={m.text} ts={m.ts} />;
                   if (m.kind === 'system') return <SystemMessage key={m.id} text={m.text} />;
                   if (m.kind === 'handoff')
-                    return <HandoffRow key={m.id} fromAgentId={m.fromAgentId} toAgentId={m.toAgentId} />;
+                    return <HandoffRow key={m.id} fromSlug={m.fromSlug} toSlug={m.toSlug} />;
                   if (m.kind === 'approval')
                     return <ApprovalCard key={m.id} approval={m.approval} agentId={m.agentId} />;
                   return <AgentBubble key={m.id} msg={m} />;
@@ -136,25 +137,12 @@ export default function ConversationView({ planId }: { planId: string }) {
             </section>
           ))}
 
-          {/* Recommended next step rail */}
+          {/* Where the plan stands, from its own rows */}
           {(() => {
-            const running = tasks.some((t) => t.status === 'running' || t.status === 'pending');
-            const awaiting = approvals.some((a) => a.status === 'pending');
-            const allDone = tasks.length > 0 && tasks.every((t) => t.status === 'complete' || t.status === 'skipped');
-            if (plan?.status === 'failed' || (!running && !awaiting && !allDone)) return null;
-            const label = awaiting
-              ? "Lyra is waiting for your approval — review and approve to send."
-              : running
-              ? 'Agents are working. Open the Workbench on the right to inspect outputs as they arrive.'
-              : 'All steps complete. Open the Workbench to inspect outputs or ask Orion for the next move.';
-            return (
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[12px] text-[var(--ag-fg-body)] flex items-center gap-3">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400/60 animate-ping" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                </span>
-                <span>{label}</span>
-              </div>
+            const slugOf = (a: typeof approvals[number]) => tasks.find((t) => t.id === a.task_id)?.agent_slug ?? agents.find((x) => x.id === a.agent_id)?.slug;
+            const now = planNow({ status: plan.status, tasks, now: Date.now(), waiting: approvals.filter((a) => a.status === 'pending').map((a) => ({ agent: lookupPublicAgent(slugOf(a))?.name ?? null })) });
+            return now && (
+              <p className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-[13px] text-[var(--ag-fg-body)]" role="status"><span className="ag-status" data-tone={now.tone === 'done' ? 'ready' : now.tone} aria-hidden><i /></span>{now.text}</p>
             );
           })()}
         </div>

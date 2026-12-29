@@ -1,5 +1,5 @@
 import { subscribeChatDraft } from '@/lib/chatDraft';
-import { setComposerDraft, setHandoffOrigin, useComposerDraft, type ComposerAgentChoice } from '@/lib/chat/composerDraft';
+import { setComposerDraft, setHandoffOrigin, useComposerDraft, type ComposerAgentChoice, setDraftAbout, useDraftAbout } from '@/lib/chat/composerDraft';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowUp, Hash, Loader2, Slash, X, AtSign, ChevronDown, Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -9,11 +9,12 @@ import { cn } from '@/lib/utils';
 import { AGENT_PROFILES, type AgentProfile, type AgentDept } from '@/data/agentProfiles';
 import { useAgents } from '@/hooks/useAgents';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
-import { useApprovals } from '@/hooks/useApprovals';
 import { useChatWorkspace, CHANNEL_DEFAULT_AGENT } from '@/contexts/ChatWorkspaceContext';
 import { pilotChat } from '@/lib/pilotChat';
 import { resolveAgent } from '@/lib/agentResolver';
 import { subscribeChatCommand } from '@/lib/chatCommandBus';
+import { agentExperience } from '@/lib/agentExperience/experience';
+import { useEntryAgent } from '@/hooks/useEntryAgent';
 import { toast } from 'sonner';
 
 const DEPTS: { id: AgentDept; label: string; description: string }[] = [
@@ -60,6 +61,11 @@ function InitialCircle({ slug, name, size = 20 }: { slug: string; name: string; 
   );
 }
 
+/** A suggestion fills the composer with its own words, or with a longer request it stands for. */
+type Suggestion = string | { label: string; text: string };
+const labelOf = (s: Suggestion) => (typeof s === 'string' ? s : s.label);
+const textOf = (s: Suggestion) => (typeof s === 'string' ? s : s.text);
+
 interface Props {
   restrictDepartment?: AgentDept;
   placeholder?: string;
@@ -78,19 +84,18 @@ interface Props {
    * move to whichever composer mounted last.
    */
   listen?: boolean;
-  /** Suggestions to offer instead of the generic, clock-based ones (e.g. from the Company Brain). */
-  suggestions?: readonly string[];
+  /** Suggestions written from the Company Brain, shown by an embedded composer. In the chat the page offers them. */
+  suggestions?: readonly Suggestion[];
   /** Page-embedded form: suggestions sit under the composer as chips, always visible while it is empty. */
   embedded?: boolean;
   /** Pre-fill THIS composer (not the app-wide draft bus). A new nonce re-applies the same text. */
   draft?: { text: string; nonce: number } | null;
 }
 
-export default function ChatComposerPro({ restrictDepartment, placeholder, autoFocus, openOnFocus, listen = true, suggestions: suggestionsOverride, embedded = false, draft }: Props) {
+export default function ChatComposerPro({ restrictDepartment, placeholder, autoFocus, openOnFocus, listen = true, suggestions = [], embedded = false, draft }: Props) {
   const navigate = useNavigate();
   const { workspaceId } = useWorkspace();
   const { agents } = useAgents(workspaceId);
-  const { count: pendingApprovalCount } = useApprovals(workspaceId);
   const { open, mode, view, setView, setPending, setComposerFocused } = useChatWorkspace();
 
   // The draft is SHARED between an entry composer and the workspace composer (lib/chat/composerDraft.ts),
@@ -104,13 +109,17 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [focused, setFocused] = useState(false);
   // The specialist the person CHOSE in the selector. 'auto' leaves routing to the server, exactly as
   // before; a choice is sent as the existing explicit `agent` (the same field an @mention sends).
   const [localAgent, setLocalAgent] = useState<ComposerAgentChoice>('auto');
   const chosenAgent = shareDraft ? shared.agent : localAgent;
   const setChosenAgent = useCallback((a: ComposerAgentChoice) => { if (shareDraft) setComposerDraft({ agent: a }); else setLocalAgent(a); }, [shareDraft]);
+  // On the Overview the recipient is one answer for the heading, the cards and this selector (useEntryAgent).
+  const [entryAgent, chooseEntryAgent] = useEntryAgent();
+  // The record a page's prepared question is about: only on the page of the agent it was prepared for.
+  const draftAbout = useDraftAbout();
+  const about = shareDraft && view.kind === 'agent' && view.slug === draftAbout?.agent ? draftAbout : null;
   const taRef = useRef<HTMLTextAreaElement>(null);
   // The workspace's composer keeps the canonical id; any other composer on screen (the dashboard's) gets
   // its own, so the label, the hint and focus never resolve to the wrong one.
@@ -169,11 +178,16 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     const r = surfaceRef.current?.getBoundingClientRect();
     setHandoffOrigin(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
     handedOffRef.current = true;
+    // A specialist was chosen: continue on its own page, unless its conversation is already the one open.
+    if (agentExperience(chosenAgent) && !(view.kind === 'chat' && resolveAgent(view.agentSlug).id === chosenAgent)) {
+      setView({ kind: 'agent', slug: chosenAgent });
+    }
     open();
-  }, [open]);
+  }, [open, chosenAgent, view, setView]);
 
   useEffect(() => {
     if (!draft) return;
+    if (shareDraft) setDraftAbout(null);
     setValue(draft.text);
     // An entry composer hands a prepared request to the chat (prefilled, focused, not sent).
     if (openOnFocus) { handOff(); return; }
@@ -211,6 +225,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     const onPrefill = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (typeof detail !== 'string') return;
+      setDraftAbout(null); // other words: not about that record any more
       setValue(detail);
       requestAnimationFrame(() => {
         const el = taRef.current;
@@ -274,7 +289,6 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     setValue(v);
     // Typing into an entry composer that already had focus (returned to it when the chat closed) is intent too.
     if (openOnFocus && mode === 'closed') handOff();
-    if (showSuggestions) setShowSuggestions(false);
     // Only run popup detection when a trigger char is at/near the caret or
     // a popup is already open. Avoids per-keystroke state churn on plain text.
     const caret = e.target.selectionStart ?? v.length;
@@ -314,7 +328,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
 
   const submit = async (
     override?: string,
-    opts?: {
+    given?: {
       conversationIdOverride?: string | null;
       actionSource?: string | null;
       metadata?: Record<string, unknown>;
@@ -324,6 +338,9 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   ) => {
     const text = (override ?? value).trim();
     if (!text || submitting) return;
+    // A page's prepared question, sent by the person: the same request the page itself would have made.
+    const attached = override ? null : about;
+    const opts: typeof given = attached ? { actionSource: attached.actionSource, metadata: attached.metadata, pageEntry: true } : given;
 
     // A PAGE ENTRY POINT IS NOT A CARD. It still carries its `action_source` and
     // metadata to Pilot, but it has no originating conversation to lose, so it
@@ -349,7 +366,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     else agentSlug = 'scout';
     // Sent to pilot-chat only when the user CHOSE the agent; an ordinary thread is routed by the
     // server (it used to be computed here and never sent, so ATLAS/LYRA requests reached ORION).
-    const chosen = chosenAgent !== 'auto' ? chosenAgent : null;
+    // On a specialist's own page the page says who it goes to (the selector is not shown there).
+    const chosen = chosenAgent !== 'auto' && view.kind !== 'agent' ? chosenAgent : null;
     const addressedAgent = mentioned ? mentioned.id : department ? department : chosen ? chosen : view.kind === 'agent' ? view.slug : undefined;
     if (!mentioned && !department && chosen) agentSlug = chosen;
 
@@ -378,9 +396,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     // Clear composer FIRST so the user can keep typing the next message
     // immediately, then stash optimistic pending state.
     if (!override) setValue('');
-    if (conversationId) {
-      setPending({ conversationId, text, awaiting: true });
-    }
+    // A first message has no conversation yet (`null`): the page it was sent from shows it until there is one.
+    if (conversationId || attached || (!isCardAction && !opts?.pageEntry)) setPending({ conversationId, text, awaiting: true });
     try {
       const result = await pilotChat({
         message: text,
@@ -403,7 +420,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     } catch (e) {
       setPending(null);
       // Restore the user's text so they don't lose it on failure.
-      if (!override) setValue(text);
+      if (!override) { setValue(text); if (attached) setDraftAbout(attached); }
       toast.error('Could not send message', { description: e instanceof Error ? e.message : String(e) });
     } finally {
       setSubmitting(false);
@@ -454,61 +471,22 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     }
   };
 
-  const suggestions = useMemo(() => {
-    if (suggestionsOverride && suggestionsOverride.length) return [...suggestionsOverride];
-    const hour = new Date().getHours();
-    if (pendingApprovalCount > 0) {
-      return [
-        "What's waiting for my approval?",
-        "Review LYRA's latest drafts",
-        "Show me ATLAS's latest shortlist",
-      ];
-    }
-    if (hour < 11) {
-      return [
-        "What did my agents do yesterday?",
-        "What's happening in our market today?",
-        "Find engineers for our open roles",
-      ];
-    }
-    return [
-      "Screen the new applicants",
-      "Follow up with cold leads",
-      "Write a post about our latest win",
-    ];
-  }, [pendingApprovalCount, suggestionsOverride]);
-
   const contextLabel =
     view.kind === 'channel' ? `# ${view.dept}` :
-    view.kind === 'agent' ? `@ ${AGENT_PROFILES.find(p => p.id === view.slug)?.name ?? view.slug}` :
+    view.kind === 'agent' && !(openOnFocus && entryAgent !== 'auto') ? `@ ${AGENT_PROFILES.find(p => p.id === view.slug)?.name ?? view.slug}` :
     null;
 
   const hasText = value.trim().length > 0;
   // WHO THIS GOES TO — a label, not a selector: the conversation's agent inside
   // a chat, the team otherwise. Routing is untouched (`submit` still decides).
+  const askedFor = view.kind === 'agent' ? agentExperience(view.slug)?.placeholder
+    : view.kind === 'channel' ? `Message #${view.dept}…`
+    : view.kind === 'chat' && (chosenAgent !== 'auto' || view.agentSlug !== 'pilot') ? `Message ${resolveAgent(chosenAgent === 'auto' ? view.agentSlug : chosenAgent).name}…`
+    : undefined;
   const recipientLabel = view.kind === 'chat' ? resolveAgent(view.agentSlug).name : 'Team';
 
   return (
     <div className="relative w-full">
-      {/* Quick suggestions (plain text, middle dot) */}
-      {!embedded && showSuggestions && !value && (
-        <div className="hidden sm:block absolute bottom-full left-0 right-0 mb-3 px-1 pointer-events-auto">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[var(--ag-fg-3)]">
-            {suggestions.map((s, i) => (
-              <span key={s} className="flex items-center gap-2">
-                <button
-                  onMouseDown={(e) => { e.preventDefault(); setValue(s); setShowSuggestions(false); taRef.current?.focus(); }}
-                  className="hover:text-[var(--ag-fg-3)] transition-colors"
-                >
-                  {s}
-                </button>
-                {i < suggestions.length - 1 && <span aria-hidden>·</span>}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Popups */}
       {popup === 'mention' && mentionCandidates.length > 0 && (
         <Popup>
@@ -568,7 +546,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
       <div ref={surfaceRef} className={cn('ag-composer', embedded && 'ag-composer--embedded')} data-testid="chat-composer">
         {contextLabel && (
           <div className="flex items-center gap-1 px-4 pt-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)]">
-            <span className="inline-flex items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]">
+            <span className="inline-flex shrink-0 items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]">
               <span>{contextLabel}</span>
               <button
                 onClick={() => setView({ kind: 'empty' })}
@@ -577,6 +555,13 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
                 type="button"
               ><X className="h-3 w-3" /></button>
             </span>
+            {about && (
+              <span className="inline-flex min-w-0 items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]" data-testid="composer-about">
+                <span className="truncate">About: {about.label}</span>
+                <button type="button" onClick={() => setDraftAbout(null)} aria-label="Send without this record" title="Send without this record"
+                  className="ml-0.5 shrink-0 text-[var(--ag-text-3,#6B717C)] hover:text-[var(--ag-text,#ECEDEF)]"><X className="h-3 w-3" /></button>
+              </span>
+            )}
           </div>
         )}
 
@@ -595,22 +580,20 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
             if (openOnFocus && mode === 'closed' && !restoringFocusRef.current) handOff();
             setComposerFocused(true);
             setFocused(true);
-            if (!value) setShowSuggestions(true);
           }}
           onBlur={() => {
             setComposerFocused(false);
             setFocused(false);
-            setTimeout(() => setShowSuggestions(false), 100);
           }}
-          placeholder={placeholder ?? (view.kind === 'channel' ? `Message #${view.dept}…` : 'Ask your AI workforce anything…')}
+          placeholder={placeholder ?? askedFor ?? 'Ask your AI workforce anything…'}
           aria-describedby={hintId}
           className="block w-full resize-none bg-transparent outline-none text-[15.5px] leading-[1.6] text-[var(--ag-text,#ECEDEF)] placeholder:text-[var(--ag-text-3,#6B717C)] max-h-[240px] min-h-[26px] px-4 pt-3.5 pb-1"
         />
 
         <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
           {!contextLabel && <AgentSelector
-            value={chosenAgent}
-            onChange={setChosenAgent}
+            value={openOnFocus ? entryAgent : chosenAgent}
+            onChange={openOnFocus ? chooseEntryAgent : setChosenAgent}
             replyingAs={view.kind === 'chat' ? view.agentSlug : null}
             // in the chat, keep writing; on the dashboard, focusing the input would open the chat, so leave focus be
             onPicked={openOnFocus ? undefined : () => { const el = taRef.current; if (!el) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }}
@@ -640,17 +623,19 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
         <div className="mt-3 flex flex-wrap gap-2" aria-label="Suggested requests">
           {suggestions.map((s) => (
             <button
-              key={s}
+              key={labelOf(s)}
               type="button"
               onClick={() => {
-                setValue(s);
+                const text = textOf(s);
+                if (shareDraft) setDraftAbout(null);
+                setValue(text);
                 // An entry composer opens the chat with the suggestion in place, focused, not sent.
                 if (openOnFocus) { handOff(); return; }
-                requestAnimationFrame(() => { const el = taRef.current; el?.focus(); el?.setSelectionRange(s.length, s.length); });
+                requestAnimationFrame(() => { const el = taRef.current; el?.focus(); el?.setSelectionRange(text.length, text.length); });
               }}
               className="ag-suggestion h-8 max-w-full truncate rounded-full border border-[var(--ag-border,#2B2E35)] px-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)] transition-colors hover:border-[var(--ag-border-strong,#3A3E47)] hover:text-[var(--ag-text,#ECEDEF)]"
             >
-              {s}
+              {labelOf(s)}
             </button>
           ))}
         </div>

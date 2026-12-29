@@ -139,3 +139,9 @@ export const deptText: Record<AgentDept, string> = {
   content:      'text-violet-400',
   operations:   'text-emerald-400',
 };
+
+/** One entry per person: two backend slugs can be the same public agent, who must not appear twice in a row. */
+export function uniqueAgents<T extends string>(ids: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return ids.filter((id) => { const who = AGENT_BY_ID[id]?.name ?? id; return seen.has(who) ? false : (seen.add(who), true); });
+}

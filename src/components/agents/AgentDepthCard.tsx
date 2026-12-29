@@ -70,7 +70,6 @@ export function AgentDepthCard({ accent, children, className, label }: { accent:
     };
   }, []);
   return <article ref={host} aria-label={label} className={`agent-depth-card ${className}`} style={{ '--depth-accent': accent } as CSSProperties}>
-    <span className="agent-depth-light" aria-hidden="true" />
     {children}
   </article>;
 }

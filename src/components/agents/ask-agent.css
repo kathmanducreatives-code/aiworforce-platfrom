@@ -1,0 +1,9 @@
+/* Asking a specialist about the record on screen (AskAgent.tsx). Quiet: it sits beside the record's own actions. */
+.ag-ask { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 32px; padding: 0 11px 0 6px; border-radius: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--ag-fg-2); transition: color 0.15s ease, background-color 0.15s ease; }
+.ag-ask:hover:not(:disabled) { color: var(--ag-fg); background: rgb(255 255 255 / 0.05); }
+.ag-ask-link { display: inline-flex; width: fit-content; align-items: center; min-height: 24px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--ag-fg-2); text-align: left; transition: color 0.15s ease; }
+.ag-ask-link:hover:not(:disabled) { color: var(--ag-fg); }
+:is(.ag-ask, .ag-ask-link):disabled { opacity: 0.5; }
+:is(.ag-ask, .ag-ask-link):focus-visible { outline: 2px solid rgb(57 196 169 / 0.6); outline-offset: 2px; }
+[data-theme='light'] .ag-ask:hover:not(:disabled) { background: rgb(15 23 20 / 0.05); }
+@media (max-width: 767px) { .ag-ask { height: 40px; } .ag-ask-link { min-height: 40px; } }

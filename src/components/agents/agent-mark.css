@@ -1,0 +1,20 @@
+/* The specialist's mark (AgentMark.tsx). One box for all four; each draws its own records inside it. */
+.ag-mark { --ag-mark-quiet: rgb(255 255 255 / 0.2); --ag-mark-lit: rgb(116 200 180); display: grid; width: 49px; height: 31px; }
+.ag-mark :is(i, b) { display: block; background: var(--ag-mark-quiet); }
+.ag-mark [data-lit] { background: var(--ag-mark-lit); }
+[data-theme='light'] .ag-mark { --ag-mark-quiet: rgb(15 23 20 / 0.18); --ag-mark-lit: #1f8f78; }
+
+.ag-mark[data-kind='field'] { grid-template-columns: repeat(6, 4px); grid-auto-rows: 4px; gap: 5px; }
+.ag-mark[data-kind='field'] > i { border-radius: 999px; }
+
+.ag-mark:is([data-kind='ranks'], [data-kind='lines']) { grid-auto-rows: 3px; gap: 4px; justify-items: end; }
+.ag-mark[data-kind='ranks'] { gap: 5px; }
+.ag-mark:is([data-kind='ranks'], [data-kind='lines']) > i { border-radius: 2px; }
+.ag-mark[data-kind='lines'] { justify-items: start; }
+.ag-mark[data-kind='lines'] > i { background: rgb(255 255 255 / 0.42); }
+[data-theme='light'] .ag-mark[data-kind='lines'] > i { background: rgb(15 23 20 / 0.4); }
+
+.ag-mark[data-kind='days'] { grid-template-columns: repeat(7, 4px); gap: 3.5px; align-items: end; }
+.ag-mark[data-kind='days'] > i { display: flex; align-items: flex-end; border-radius: 1.5px; overflow: hidden; }
+.ag-mark[data-kind='days'] > i:not([data-known]) { visibility: hidden; } /* that day was not read: nothing is claimed */
+.ag-mark[data-kind='days'] b { width: 100%; }

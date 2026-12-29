@@ -1,63 +1,47 @@
 import { resolveAgent } from '@/lib/agentResolver';
 import { PUBLIC_AGENT_ORDER } from '@/config/agentRegistry';
-import AgentAvatar from './AgentAvatar';
-import { liveStateLabel } from '../AgentTypingIndicator';
+import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
-
-interface Props {
-  /** Slug (public or legacy) of the agent this view is talking to. */
-  activeSlug?: string | null;
-  /** True while that agent is producing a reply (`pending.awaiting`). */
-  working?: boolean;
-  className?: string;
-}
+import { AgentStatusChip } from '@/components/agents/AgentStatusChip';
+import AgentAvatar from './AgentAvatar';
+import { useChatAgentStatus } from '../chatAgentStatus';
+import '../agent-welcome.css';
 
 /**
- * The team, one avatar per PUBLIC agent. The roster used the legacy slugs, and
- * two of them (aria, hawk) are both Atlas, so Atlas appeared twice.
- *
- * The active agent gets a thin green ring; the rest stay quiet. Hover says who
- * each agent is and, for the active one, what it is doing — only from state the
- * frontend already has.
+ * The team, one face per PUBLIC agent. The one you are with is named, with its live status; choosing another
+ * opens a new conversation with it (nothing is sent, and the current conversation stays in the history).
+ * Status comes only from records (chatAgentStatus.tsx).
  */
-export default function AgentPresenceBar({ activeSlug, working, className }: Props) {
-  const active = resolveAgent(activeSlug ?? 'pilot').id;
+export default function AgentPresenceBar({ activeSlug }: { /** public or legacy slug; null when no single agent is being addressed */ activeSlug: string | null }) {
+  const { view, setView, closeWorkbench, workbenchOpen } = useChatWorkspace();
+  const statusOf = useChatAgentStatus();
+  const active = activeSlug ? resolveAgent(activeSlug).id : null;
   return (
-    <div className={cn('inline-flex items-center gap-1', className)} aria-label="Your team">
-      {PUBLIC_AGENT_ORDER.map((id) => {
-        const profile = resolveAgent(id);
-        const isActive = id === active;
-        const status = isActive ? (working ? liveStateLabel(id) : 'In this chat') : null;
+    <nav className="ag-team" aria-label="Your team">
+      {PUBLIC_AGENT_ORDER.filter((id) => id !== 'pilot').map((id) => {
+        const agent = resolveAgent(id);
+        const current = id === active;
+        const status = statusOf(id);
+        const flagged = !current && (status?.tone === 'working' || status?.tone === 'attention');
         return (
           <Tooltip key={id}>
             <TooltipTrigger asChild>
-              <span
-                tabIndex={0}
-                aria-label={`${profile.name}, ${profile.role}${status ? `, ${status}` : ''}`}
-                className={cn(
-                  'relative inline-flex rounded-full transition-opacity outline-none focus-visible:ring-1 focus-visible:ring-white/40',
-                  isActive ? 'opacity-100 ring-1 ring-white/10 ring-offset-1 ring-offset-background' : 'opacity-50 hover:opacity-90',
-                )}
-              >
-                <AgentAvatar
-                  slug={id}
-                  size="xs"
-                  status={isActive && working ? 'running' : 'idle'}
-                  ring={false}
-                />
-              </span>
+              <button type="button" className="ag-team__agent" aria-current={current || undefined}
+                aria-label={`${agent.name}, ${agent.role}${status ? `, ${status.label}` : ''}`}
+                onClick={() => { if (workbenchOpen) closeWorkbench(); setView({ kind: 'agent', slug: id }); }}>
+                <AgentAvatar slug={id} size="sm" ring={false} />
+                {current && <><b>{agent.name}</b>{/* its own page already says how it is */ status && view.kind !== 'agent' && <AgentStatusChip status={status} />}</>}
+                {flagged && <i className="ag-team__dot" data-tone={status!.tone} aria-hidden />}
+              </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-[12px]">
-              <span className="font-medium text-[var(--ag-fg)]">{profile.name}</span>
-              <span className="text-[var(--ag-fg-2)]"> · {profile.role}</span>
-              {status && (
-                <span className={cn('block mt-0.5', working ? 'text-emerald-300' : 'text-[var(--ag-fg-2)]')}>{status}</span>
-              )}
+              <span className="font-medium text-[var(--ag-fg)]">{agent.name}</span>
+              <span className="text-[var(--ag-fg-2)]"> · {agent.role}</span>
+              {status && <span className="block mt-0.5 text-[var(--ag-fg-2)]">{status.reason}</span>}
             </TooltipContent>
           </Tooltip>
         );
       })}
-    </div>
+    </nav>
   );
 }

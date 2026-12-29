@@ -1,4 +1,4 @@
-import { Sparkles, Megaphone, Eye, BookOpen, type LucideIcon } from 'lucide-react';
+import { PenLine, Megaphone, Eye, BookOpen, type LucideIcon } from 'lucide-react';
 import type { AgentDept } from '@/data/agentProfiles';
 
 export interface DeptTheme {
@@ -20,7 +20,7 @@ export const DEPT_THEME: Record<Exclude<AgentDept, 'operations'>, DeptTheme> = {
     label: 'Talent',
     tagline: 'Sourcing, screening & shortlists',
     hex: '#8B7BFF',
-    icon: Sparkles,
+    icon: PenLine,
     workflow: ['Sourced', 'Screened', 'Reviewed', 'Outreach Ready'],
     accentText: 'text-[#A99CFF]',
     accentBg: 'bg-[#8B7BFF]/10',

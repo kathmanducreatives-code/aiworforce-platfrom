@@ -36,6 +36,7 @@ import { supabaseEvidenceCache } from "../_shared/leadPipeline/evidenceCache.ts"
 import { discoveryWalksEnabled, supabaseWalkStore } from "../_shared/leadPipeline/discoveryWalk.ts";
 import { supabaseCheckpointStore } from "../_shared/leadPipeline/checkpoint.ts";
 import { loadExistingRecords, loadRejectedCompanies } from "../_shared/leadPipeline/history.ts";
+import { loadCompanyExclusions } from "../_shared/companyExclusions.ts";
 import { pipelineApifyInvoker } from "../_shared/leadPipeline/apifyInvoker.ts";
 import { leadSourceSignalId } from "../_shared/leadPipeline/leadSignal.ts";
 import { apifyHttpTransport, asyncLedgeredInvoker, supabaseRunLedger } from "../_shared/leadPipeline/apifyRuns.ts";
@@ -168,6 +169,8 @@ Deno.serve(withBuildStamp(async (req) => {
     loadExisting: (ws: string) => loadExistingRecords(admin, ws, new Date()),
     // A company a person marked "Not a fit" is never bought or offered again until someone says "Good fit".
     teamRejections: (ws: string) => loadRejectedCompanies(admin, ws, new Date()),
+    // The Company Brain's mandatory exclusions, by the same rule ORION and outreach use.
+    companyExclusions: (ws: string) => loadCompanyExclusions(admin as never, ws, new Date()),
     leadoceanFor: (apiKey: string) => { const d = { apiKey, fetch: f }; return { adapter: leadOceanAdapter(d), deps: d }; },
     // The key and the ledger are bound to the SAME workspace the service authorised.
     // V5 PHASE C: asynchronous runs — start, record the run id on its reservation, poll, read
@@ -231,6 +234,7 @@ Deno.serve(withBuildStamp(async (req) => {
         store: deps.store,
         loadLeads: (ws, sel) => loadVerifyLeads(admin, ws, sel),
         teamRejections: deps.teamRejections,
+        companyExclusions: deps.companyExclusions,
         loadDiscovery: async (ws, planId) => {
           const { data, error } = await admin.from("task_plans").select("user_instruction, created_at").eq("workspace_id", ws).eq("id", planId).maybeSingle();
           if (error || !data) return null;

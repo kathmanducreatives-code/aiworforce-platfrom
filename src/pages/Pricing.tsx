@@ -1,7 +1,7 @@
 import Header from "@/components/Header";
 import Footer from "@/components/landing/Footer";
 import PremiumBackground from "@/components/landing/PremiumBackground";
-import { Check, Rocket, TrendingUp, Building, Sparkles, ShieldCheck, HelpCircle } from "lucide-react";
+import { Check, Rocket, TrendingUp, Building, ShieldCheck, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -112,7 +112,6 @@ const Pricing = () => {
               variant="outline" 
               className="border-primary/30 text-primary mb-6 animate-fade-in"
             >
-              <Sparkles className="w-3 h-3 mr-2" />
               Simple, Transparent Pricing
             </Badge>
             

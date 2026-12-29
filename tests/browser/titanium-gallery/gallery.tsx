@@ -44,7 +44,7 @@ function Gallery() {
   const [text, setText] = useState('');
   return (
     <TooltipProvider>
-      <AmbientBackdrop variant="dashboard" />
+      <AmbientBackdrop />
       <main className="mx-auto max-w-[1180px] px-8 pb-24 pt-12" data-testid="titanium-gallery">
         <p className="text-[12px] uppercase tracking-[0.14em] text-muted-foreground">Agentory design system</p>
         <h1 className="mt-2 text-[30px] font-semibold tracking-tight text-foreground">Refined Titanium — quiet intelligence</h1>

@@ -9,6 +9,7 @@ import { useRelativeTime } from '@/hooks/useRelativeTime';
 import { cn } from '@/lib/utils';
 import { deptDot, deptText, type AgentDept } from '@/data/agentProfiles';
 import { Hash } from 'lucide-react';
+import AgentPortrait from '@/components/agents/AgentPortrait';
 
 const DEPT_DESC: Record<AgentDept, string> = {
   talent: 'Sourcing, screening, and hiring activity',
@@ -33,7 +34,7 @@ function ActivityRow({ ev, agentId }: { ev: any; agentId: string | null }) {
     >
       <div className={cn('h-7 w-7 rounded-full ring-2 overflow-hidden bg-card border border-border/60 shrink-0',
         `ring-offset-0`)}>
-        {profile?.image ? <img src={profile.image} alt="" className="h-full w-full object-cover" /> : null}
+        {profile?.image ? <AgentPortrait agentId={profile.id} name={profile.name} src={profile.image} ring={false} decorative interactive={false} /> : null}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
@@ -83,7 +84,7 @@ export default function ChannelView({ dept }: { dept: AgentDept }) {
               const p = profileById([a], a.id) ?? profileById(agents, a.id);
               return (
                 <div key={a.id} className="h-7 w-7 rounded-full ring-2 ring-background border border-border/60 bg-card overflow-hidden">
-                  {p?.image && <img src={p.image} alt="" className="h-full w-full object-cover" />}
+                  {p?.image && <AgentPortrait agentId={p.id} name={p.name} src={p.image} ring={false} decorative interactive={false} />}
                 </div>
               );
             })}

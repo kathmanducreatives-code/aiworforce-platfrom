@@ -11,11 +11,13 @@
 // feature: readiness for leads, signals and content is decided elsewhere and is
 // unchanged.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, ArrowUpRight, BookMarked, Check, ChevronDown, CircleDashed, CircleDot, Info, Pencil, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, BookMarked, Check, ChevronDown, CircleDashed, CircleDot, Info, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ChipInput } from '@/components/onboarding/ChipInput';
 import { cn } from '@/lib/utils';
+import AskAgent from '@/components/agents/AskAgent';
+import { askBrain } from '@/lib/agentExperience/asks';
 import {
   acceptSuggestionPatch, buildCompletionPatch, readProfilePath, SECTION_SPECS,
   type AssessmentField, type AssessmentSectionKey, type BrainAssessment, type CompletionSuggestion,
@@ -102,6 +104,8 @@ export function BrainCompletionPanel({ assessment, profile, suggestions, canEdit
           <p className="brain-kicker">Company Brain readiness</p>
           <h2 id="bcp-title" className="brain-card-title">{copy.title}</h2>
           <p className="brain-card-desc">{copy.text}</p>
+          <AskAgent agent="orion" className="bcp-ask" label={assessment.stage === 'enriched' ? 'Ask Orion what to sharpen' : 'Ask Orion which gap matters most'}
+            ask={() => askBrain(assessment.sections.filter((s) => s.status !== 'complete').map((s) => s.title))} />
         </div>
         <ScoreRing score={assessment.score} />
       </div>
@@ -190,7 +194,7 @@ function SectionRow({ section: s, profile, canEdit, open, onToggle, suggestions,
         <span className="bcp-row-flags">
           {conflicting.length > 0 && <span className="brain-status is-caution"><AlertTriangle size={11} aria-hidden />{conflicting.length} conflict{conflicting.length === 1 ? '' : 's'}</span>}
           {unverified.length > 0 && <span className="brain-status is-caution">Unverified</span>}
-          {suggestions.length > 0 && s.status !== 'complete' && <span className="brain-status"><Sparkles size={11} aria-hidden />{suggestions.length} suggestion{suggestions.length === 1 ? '' : 's'}</span>}
+          {suggestions.length > 0 && s.status !== 'complete' && <span className="brain-status">{suggestions.length} suggestion{suggestions.length === 1 ? '' : 's'}</span>}
           <span className={cn('brain-status', s.status === 'complete' ? 'is-positive' : s.status === 'incomplete' && 'is-caution')}>{s.needs_review ? 'Needs review' : STATUS_LABEL[s.status]}</span>
         </span>
         <ChevronDown size={15} className="bcp-chevron" aria-hidden />
@@ -247,7 +251,7 @@ function SuggestionCard({ sug, canEdit, onAccept, onDismiss }: {
   return (
     <article className="bcp-sug" aria-label={`Suggestion for ${sug.label}`}>
       <div className="bcp-sug-head">
-        <span className="bcp-sug-label"><Sparkles size={12} aria-hidden />Suggested {sug.label.toLowerCase()}</span>
+        <span className="bcp-sug-label">Suggested {sug.label.toLowerCase()}</span>
         <span className={cn('brain-status', sug.confidence === 'low' && 'is-caution')}>{sug.confidence} confidence</span>
       </div>
       {editing

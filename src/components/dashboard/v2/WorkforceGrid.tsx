@@ -10,9 +10,14 @@ import { formatAgo } from '@/lib/liveIntelligence';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { attachCardTilt } from '@/lib/dashboard/cardTilt';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
+import { useLiveFace } from '@/hooks/useLiveFace';
 import { dashboardPortrait } from './dashboardPortraits';
 import type { Primary } from './agentPrimary';
 import AgentPortrait from '@/components/agents/AgentPortrait';
+import { AgentMark } from '@/components/agents/AgentMark';
+import { agentExperience, type AgentMark as Mark } from '@/lib/agentExperience/experience';
+import type { ComposerAgentChoice } from '@/lib/chat/composerDraft';
+import { useEntryAgent } from '@/hooks/useEntryAgent';
 
 interface Metric { label: string; value: string }
 
@@ -24,7 +29,7 @@ function agentMetrics(data: PremiumDashboardData): (id: PublicAgentId) => Metric
   const metricsFor = (id: PublicAgentId): Metric[] => {
     switch (id) {
       case 'orion': return [
-        { label: 'waiting', value: data.approvalsLoading ? '…' : String(data.approvals.length) },
+        { label: 'waiting', value: data.approvalsLoading ? '…' : data.approvalsError ? '—' : String(data.approvals.length) },
         { label: 'brief', value: data.latestBrief ? (data.brief === 'current' ? 'Current' : 'Outdated') : 'No' },
       ];
       case 'atlas': return data.funnel ? [
@@ -58,6 +63,9 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
   // Cursor depth on the portrait cards: DOM-only pointer tracking, no re-renders (lib/dashboard/cardTilt.ts).
   const gridRef = useRef<HTMLDivElement>(null);
   useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
+  // Choosing a card addresses the composer below to that specialist: the same choice as its own selector.
+  const [chosen, address] = useEntryAgent();
+  const choose = (id: PublicAgentId) => address(chosen === id ? 'auto' : id as ComposerAgentChoice);
   const talk = (id: PublicAgentId) => { chat.setView({ kind: 'agent', slug: id }); chat.open(); };
 
   return (
@@ -73,6 +81,7 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
         const primary: Primary = { label: `Ask ${agent.name}`, chat: true };
         // A supplied soft-3D cut-out (keyed by public id) wins; otherwise the registry's own portrait.
         const cutout = dashboardPortrait(agent.id);
+        const experience = agentExperience(agent.id);
         return (
           <AgentCard
             key={agent.id}
@@ -82,6 +91,11 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
             cutout={cutout}
             primary={primary}
             onPrimary={() => talk(agent.id)}
+            waiting={data.waiting?.[agent.id as VisualAgentKey]?.[0]?.title ?? null}
+            covered={chat.mode !== 'closed'}
+            mark={experience?.mark(data.agentRecords) ?? null}
+            selected={chosen === agent.id}
+            onSelect={experience ? () => choose(agent.id) : undefined}
           />
         );
       })}
@@ -93,52 +107,63 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
 type PublicAgent = (typeof PUBLIC_AGENT_LIST)[number];
 
 /**
- * One agent card, built in separate layers (back to front):
- *   1. ambient light — the page's shared aurora, seen through the card (nothing is drawn here);
- *   2. neutral glass — `.pd-agent__glass`: a clear fill, an edge lit from the top, and a backdrop blur that
- *      turns the aurora behind the card into soft light inside it;
- *   3. the character — a transparent portrait on the glass, never under a blur;
- *   4. reflections — a fixed diagonal sheen that slides against the tilt, and a highlight under the cursor;
- *   5. text — name, role, status, one action, on a graphite fade.
+ * One agent card: a pane of smoked glass (`.pd-agent__glass`), the character on it (never under the blur), and
+ * the text. The card has no light, reflection or gradient of its own; what shows in it is the app's one
+ * background light.
  * With an opaque registry portrait (no alpha) the card keeps the plain cinematic treatment: a solid image
  * cannot show light through it. The glass material applies only to a transparent portrait (`cutout`).
  */
-export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
+export function AgentCard({ agent, state, live, cutout, primary, onPrimary, covered = false, waiting = null, mark = null, selected = false, onSelect }: {
   agent: PublicAgent;
   state: AgentVisualState | undefined;
   live: 'loading' | 'ok' | 'failed';
   cutout: string | null;
   primary: Primary;
   onPrimary: () => void;
+  /** the chat is over the page: the face rests */
+  covered?: boolean;
+  /** the request it is waiting on, in the request's own words */
+  waiting?: string | null;
+  mark?: Mark | null;
+  selected?: boolean;
+  onSelect?: () => void;
 }) {
   const status = agentStatusOf(state, live);
+  // While it waits for a person, what it waits for matters more than its numbers.
+  const fact = (status?.tone === 'attention' ? waiting : null) ?? mark?.text ?? null;
   const src = cutout ?? agent.portrait ?? agent.avatar;
+  const face = useRef<HTMLImageElement>(null);
+  useLiveFace(face, agent.id, { enabled: !!cutout, tone: status?.tone ?? null, host: '.pd-agent', delay: PUBLIC_AGENT_LIST.indexOf(agent) * 260, gestures: true, paused: covered });
   return (
     <article
       className="pd-agent ag-emerald-glass ag-emerald-glass--interactive"
       data-material={cutout ? 'glass' : undefined}
       data-agent={agent.id}
+      data-selected={selected || undefined}
+      data-marked={mark || fact ? true : undefined}
       aria-label={`${agent.name}, ${agent.title}`}
       style={cutout ? ({ '--pd-portrait': `url("${cutout}")` } as CSSProperties) : undefined}
     >
       <div className="pd-agent__glass" aria-hidden />
       <div className="pd-agent__portrait" aria-hidden>
-        <img src={src} alt="" decoding="async" />
-        {/* the environment's light on the character: a faint mint rim from the ribbon's side, clipped to the figure */}
-        {cutout && <i className="pd-agent__rim" />}
+        {/* sync: with async decoding Safari's first paint can leave some portraits blank */}
+        <img src={src} ref={face} alt="" decoding="sync" />
       </div>
-      <div className="pd-agent__sheen" aria-hidden />
-      {/* a neutral reflection that follows the cursor, moving independently of the portrait */}
-      <div className="pd-agent__glare" aria-hidden />
       <div className="pd-agent__status">
         {status
           ? <AgentStatusChip status={status} />
           : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
       </div>
+      {mark && <AgentMark mark={mark} className="pd-agent__mark" />}
+      {/* the whole card chooses; the one text action below sits above it and opens the chat */}
+      {onSelect && <button type="button" className="pd-agent__select" aria-pressed={selected} aria-label={`Direct requests to ${agent.name}`} onClick={onSelect} />}
       <div className="pd-agent__body">
         <div className="min-w-0">
           <h3 className="pd-agent__name">{agent.name}</h3>
-          <p className="pd-agent__role">{agent.title}</p>
+          <div className="pd-agent__line">
+            <p className="pd-agent__role">{agent.title}</p>
+            {fact && <p className="pd-agent__fact" title={fact === waiting ? fact : undefined} data-waiting={fact === waiting || undefined}>{fact}</p>}
+          </div>
         </div>
         <button type="button" className="pd-agent__action" onClick={onPrimary}>
           {primary.label}<ArrowRight size={14} aria-hidden />

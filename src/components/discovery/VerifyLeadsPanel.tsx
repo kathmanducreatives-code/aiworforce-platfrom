@@ -20,13 +20,18 @@ const SITE_WORDS: Record<string, string> = { buy: 'read website', if_identity_ma
 const firstFive = (xs: string[]) => `${xs.slice(0, 5).join(', ')}${xs.length > 5 ? ` and ${xs.length - 5} more` : ''}`;
 const VERDICT_TONE = { qualified: 'text-tone-pos/90', pending: 'text-tone-attn/80', rejected: 'text-muted-foreground' } as const;
 
-export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selection: VerifySelection; title?: string; invokeOverride?: Invoke }) {
+/**
+ * Planning reads the original request with a small model call, so it starts only from a person's click:
+ * the Verify button that opened the panel, or, with `waitForClick` (a card inside a conversation, which
+ * is shown again whenever the chat is opened), the panel's own button.
+ */
+export function VerifyLeadsPanel({ selection, title, invokeOverride, waitForClick = false }: { selection: VerifySelection; title?: string; invokeOverride?: Invoke; waitForClick?: boolean }) {
   const call = invokeOverride ?? invoke;
   const { workspaceId } = useWorkspace();
   const qc = useQueryClient();
   const [plan, setPlan] = useState<VerifyPlanView | null>(null);
   const [run, setRun] = useState<VerifyRunView | null>(null);
-  const [state, setState] = useState<'planning' | 'idle' | 'running'>('planning');
+  const [state, setState] = useState<'waiting' | 'planning' | 'idle' | 'running'>(waitForClick ? 'waiting' : 'planning');
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [approved, setApproved] = useState(false);
@@ -42,8 +47,12 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
     if (r.ok) { setPlan(r.value); setLimits({ apify: String(r.value.caps.apifyUsd), model: String(r.value.caps.modelUsd) }); } else { setPlan(null); setError(r.error); }
     setState('idle');
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void makePlan(); }, [key, workspaceId]);
+  useEffect(() => {
+    // Deferred and cancelled on cleanup: development mode runs effects twice, and each plan costs a model call.
+    if (!waitForClick) { const t = setTimeout(() => void makePlan(), 0); return () => clearTimeout(t); }
+    setPlan(null); setRun(null); setError(null); setNote(null); setState('waiting');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, workspaceId, waitForClick]);
 
   // A limit is part of the signed approval, so a new one needs a new plan before anything can run.
   const limitsChanged = !!plan && (Number(limits.apify) !== plan.caps.apifyUsd || Number(limits.model) !== plan.caps.modelUsd || !limits.apify.trim() || !limits.model.trim());
@@ -71,7 +80,13 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
       <div className="ag-card__eyebrow"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />ATLAS · Verification plan</div>
       <h4 className="ag-card__title">{title ?? 'Verify existing companies'}</h4>
       <p className="mt-1 text-[13px] text-[var(--ag-fg-3)]">Checks the companies already on record. It does not search for new companies.</p>
-      {state === 'planning' && <p className="mt-3 flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Preparing the verification plan (nothing is bought)…</p>}
+      {waitForClick && !plan && (state === 'waiting' || state === 'idle') && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button size="sm" className="ag-btn ag-btn-primary h-8 rounded-lg px-4 text-[13px]" onClick={() => void makePlan()} data-testid="verify-prepare">Prepare the plan</Button>
+          <span className="text-[13px] text-[var(--ag-fg-3)]">Reads the original request with a small AI call. No company data is bought until you approve the plan.</span>
+        </div>
+      )}
+      {state === 'planning' && <p className="mt-3 flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Preparing the verification plan (a small AI call; no company data is bought)…</p>}
       {error && <p className="mt-3 text-tone-attn" role="alert">{error}</p>}
       {plan && !run && (
         <div className="mt-4 space-y-4">
@@ -83,6 +98,9 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
           </dl>
           {plan.rejectedByTeam.length > 0 && (
             <p data-testid="verify-left-out">Left out because your team marked {plan.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit”: {firstFive(plan.rejectedByTeam)}. To check one anyway, select it yourself.</p>
+          )}
+          {plan.excludedByBrain.length > 0 && (
+            <p data-testid="verify-excluded">Left out because your Company Brain excludes {plan.excludedByBrain.length === 1 ? 'it' : 'them'}: {firstFive(plan.excludedByBrain)}. Selecting a company does not lift this; change the exclusion in your Company Brain.</p>
           )}
           {(plan.criteriaChanges.added.length > 0 || plan.criteriaChanges.removed.length > 0) && (
             <p className="text-tone-attn">Criteria changed since discovery: {[...plan.criteriaChanges.added.map((x) => `+${x}`), ...plan.criteriaChanges.removed.map((x) => `−${x}`)].join(', ')}</p>
@@ -145,6 +163,9 @@ export function VerifyLeadsPanel({ selection, title, invokeOverride }: { selecti
             {run.status === 'partial' && !run.problems.length && <span className="text-tone-attn"> · partial: {run.stopped.join('; ')}</span>}</p>
           {run.rejectedByTeam.length > 0 && (
             <p data-testid="verify-run-left-out">Not checked, because your team marked {run.rejectedByTeam.length === 1 ? 'it' : 'them'} “Not a fit” after the plan was made: {firstFive(run.rejectedByTeam)}. To check one anyway, select it yourself.</p>
+          )}
+          {run.excludedByBrain.length > 0 && (
+            <p data-testid="verify-run-excluded">Not checked, because your Company Brain excludes {run.excludedByBrain.length === 1 ? 'it' : 'them'}: {firstFive(run.excludedByBrain)}. Change the exclusion in your Company Brain to allow {run.excludedByBrain.length === 1 ? 'it' : 'them'}.</p>
           )}
           {run.problems.map((p) => (
             <div key={`${p.step}:${p.detail}`} className="ag-inset px-3 py-2" role="alert" data-testid="verify-problem">

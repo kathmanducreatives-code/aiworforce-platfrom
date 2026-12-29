@@ -9,7 +9,7 @@
 // action metadata and Pilot verifies it against the workspace.
 
 import { useState } from "react";
-import { Loader2, Sparkles, MessageSquare, ArrowUp, ExternalLink } from "lucide-react";
+import { Loader2, PenLine, MessageSquare, ArrowUp, ExternalLink } from "lucide-react";
 import { sourceCardOf, type SourceSignalLike } from "@/lib/content/contentStudioModel";
 import { FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/content/studioStyles";
 import { GLASS_PANEL } from "@/components/layout/workspaceStyles";
@@ -59,7 +59,7 @@ export default function SourcePreview({ signal, onCreate, onAskPilot }: {
       <div className="mt-8 flex flex-wrap gap-2">
         <button onClick={() => run("post", () => onCreate("post"))} disabled={!!busy}
           className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-[13.5px] transition-colors ${PRIMARY_BUTTON}`}>
-          {busy === "post" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Create content
+          {busy === "post" ? <Loader2 className="h-4 w-4 animate-spin" /> : <PenLine className="h-4 w-4" />} Create content
         </button>
         <button onClick={() => run("comment", () => onCreate("comment"))} disabled={!!busy}
           className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-[13.5px] font-medium transition-colors ${SECONDARY_BUTTON}`}>

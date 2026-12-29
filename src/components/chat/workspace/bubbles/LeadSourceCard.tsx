@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useChatPaneWidth } from '../ChatPaneWidthContext';
 import {
-  Target, Briefcase, MessageSquare, MessagesSquare, Swords, UserSearch, Building2, ShieldCheck, ArrowLeft, Sparkles,
+  Target, Briefcase, MessageSquare, MessagesSquare, Swords, UserSearch, Building2, ShieldCheck, ArrowLeft, 
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -139,7 +139,7 @@ function Brief({ option, onBack, conversationId }: { option: LeadSourceOption; o
           Find leads
         </Button>
         <Button size="sm" variant="outline" onClick={() => { send(buildInstruction(option.source_type, v, option.available), conversationId, { lead_request: v, source_type: option.source_type, recommended: true }); setSent(true); }} className="gap-1.5">
-          <Sparkles className="h-3.5 w-3.5" /> Use recommended
+          Use recommended
         </Button>
       </div>
       <div className="flex items-center gap-1.5 mt-2 text-[12px] text-[var(--ag-fg-3)]">

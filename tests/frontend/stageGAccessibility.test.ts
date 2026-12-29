@@ -29,13 +29,14 @@ Deno.test("every dialog and drawer has a title screen readers announce", () => {
   for (const f of [
     "src/components/lead-scraper/CandidateDetailModal.tsx", "src/components/workflows/WorkflowConfigPanel.tsx",
     "src/components/icp/ProfileDetailModal.tsx", "src/components/icp/ICPCandidateModal.tsx",
-    "src/components/leads/library/LeadDetailDrawer.tsx", "src/components/ui/sidebar.tsx",
+    "src/components/ui/sidebar.tsx",
   ]) assert(read(f).includes("DialogPrimitive.Title"), `${f}: Radix needs a Title`);
+  assert(read("src/components/signals/dossier/DossierPanel.tsx").includes("<SheetTitle"), "the signal and company panels are named too");
 });
 
 Deno.test("icon-only controls and fields have accessible names", () => {
   const mobile = read("src/components/MobileHeader.tsx");
-  for (const n of ["Open navigation menu", "Open command center", "Close navigation menu"]) assert(mobile.includes(`aria-label="${n}"`), n);
+  for (const n of ["Open navigation menu", "Search and commands", "Close navigation menu"]) assert(mobile.includes(`aria-label="${n}"`), n);
   assert(read("src/components/shared/NotificationCenter.tsx").includes("`Notifications, ${unreadCount} unread`"));
   const wf = read("src/pages/Workflows.tsx");
   for (const n of ["Search workflows", "Filter by department", "Sort workflows"]) assert(wf.includes(`aria-label="${n}"`), n);
@@ -61,8 +62,7 @@ Deno.test("phones: department pages keep everything on screen and nothing floats
   assert(shell.includes("cn(DEPT_ACTION, SECONDARY_ACTION, 'lg:hidden')") && shell.includes("setMobileRailOpen(true)"), "header opens the agent drawer");
   assert(!shell.includes("fixed bottom-24") && !shell.includes("SheetTrigger"), "no floating chat button over the page");
   assert(shell.includes("max-sm:grid max-sm:grid-cols-2") && shell.includes("'sm:truncate'"), "metrics: 2×2 with full labels");
-  const header = read("src/components/layout/department/DepartmentHeader.tsx");
-  assert(header.includes("flex flex-wrap items-center gap-1.5 sm:flex-nowrap"), "header actions wrap instead of running off-screen");
+  assert(/\.ws-actions \{[^}]*flex-wrap: wrap/.test(read("src/styles/workspace-page.css")), "header actions wrap instead of running off-screen");
   // Signals (Midnight Emerald): the brief stacks to one column on narrow screens instead of squeezing.
   assert(read("src/components/signals/radar/radar.css").includes("@media (max-width: 900px) { .rd-brief { grid-template-columns: 1fr; } }"));
   assert(read("src/components/leads/library/MetricStrip.tsx").includes("max-sm:overflow-x-auto") , "lead stages scroll instead of shrinking to initials");

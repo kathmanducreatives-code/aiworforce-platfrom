@@ -1,38 +1,19 @@
-import { Plus, Upload, Download, FolderPlus } from "lucide-react";
-import { cn } from "@/lib/utils";
-import DepartmentHeader, { DEPT_ACTION, DEPT_ICON_ACTION } from "@/components/layout/department/DepartmentHeader";
-import { GHOST_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/components/layout/workspaceStyles";
+import { Download, FolderPlus, Plus, Upload } from "lucide-react";
+import DepartmentHeader, { type HeaderAgent } from "@/components/layout/department/DepartmentHeader";
 
-interface Props {
-  onAddLead: () => void;
-  onImport: () => void;
-  onExport: () => void;
-  onCreateList: () => void;
+export interface LibraryActionsProps { onAddLead: () => void; onImport: () => void; onExport: () => void; onCreateList: () => void }
+
+export function LibraryActions({ onAddLead, onImport, onExport, onCreateList }: LibraryActionsProps) {
+  return (
+    <>
+      <button type="button" className="ag-btn ag-btn-secondary" data-icon onClick={onImport} title="Import CSV" aria-label="Import CSV"><Upload aria-hidden /></button>
+      <button type="button" className="ag-btn ag-btn-secondary" data-icon onClick={onExport} title="Export CSV" aria-label="Export CSV"><Download aria-hidden /></button>
+      <button type="button" className="ag-btn ag-btn-secondary" onClick={onAddLead}><Plus aria-hidden /> Add lead</button>
+      <button type="button" className="ag-btn ag-btn-primary" onClick={onCreateList}><FolderPlus aria-hidden /> Create list</button>
+    </>
+  );
 }
 
-export function LibraryHeader({ onAddLead, onImport, onExport, onCreateList }: Props) {
-  return (
-    <DepartmentHeader
-      className="pb-2"
-      eyebrow="Growth · Leads"
-      title="Lead Library"
-      description="Research, qualify, and prepare the right accounts for review."
-      actions={
-        <>
-          <button className={cn(DEPT_ICON_ACTION, GHOST_ACTION)} onClick={onImport} title="Import CSV" aria-label="Import">
-            <Upload className="h-3.5 w-3.5" />
-          </button>
-          <button className={cn(DEPT_ICON_ACTION, GHOST_ACTION)} onClick={onExport} title="Export CSV" aria-label="Export">
-            <Download className="h-3.5 w-3.5" />
-          </button>
-          <button className={cn(DEPT_ACTION, SECONDARY_ACTION)} onClick={onAddLead}>
-            <Plus className="h-3.5 w-3.5" /> Add lead
-          </button>
-          <button className={cn(DEPT_ACTION, "px-3.5", PRIMARY_ACTION)} onClick={onCreateList}>
-            <FolderPlus className="h-3.5 w-3.5" /> Create list
-          </button>
-        </>
-      }
-    />
-  );
+export function LibraryHeader({ agent, ...actions }: LibraryActionsProps & { agent: HeaderAgent }) {
+  return <DepartmentHeader title="Lead Library" description="Every company found for you, and what to do next." agent={agent} actions={<LibraryActions {...actions} />} />;
 }

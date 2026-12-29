@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { RefreshCw, Inbox, ListOrdered, Sparkles, CheckSquare, Square, X, Bookmark, Check, EyeOff, MessageSquare, Send, FileText, Radar, Settings2, Plus, Loader2, Filter, AlertCircle } from "lucide-react";
+import { RefreshCw, Inbox, ListOrdered, CheckSquare, Square, X, Bookmark, Check, EyeOff, MessageSquare, Send, FileText, Radar, Settings2, Plus, Loader2, Filter, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useCompanyBrain } from "@/hooks/useCompanyBrain";
@@ -587,7 +587,7 @@ export default function SignalFeed() {
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search signals…"
             className="h-8 text-[12px] px-2.5 rounded-md border border-white/[0.08] bg-white/[0.02] text-[#C9D1D9] placeholder:text-[var(--ag-fg-3)] w-44 focus:outline-none focus:border-emerald-500/30" />
           <select value={priority} onChange={(e) => setPriority(e.target.value)}
-            className="h-8 text-[12px] px-2 rounded-md border border-white/[0.08] bg-[#0f1012] text-[#C9D1D9]">
+            className="h-8 text-[12px] px-2 rounded-md border border-white/[0.08] bg-[var(--ag-graphite)] text-[#C9D1D9]">
             <option value="">Any priority</option>
             <option value="hot">Hot</option><option value="warm">Warm</option>
             <option value="maybe">Maybe</option><option value="ignore">Ignore</option>
@@ -609,7 +609,7 @@ export default function SignalFeed() {
 
       {/* Bulk selection toolbar */}
       {selectMode && tab !== "drafts" && tab !== "saved" && (
-        <div className="sticky top-0 z-10 flex items-center gap-1.5 flex-wrap rounded-md border border-white/10 bg-[#0f1012]/95 backdrop-blur px-2.5 py-2">
+        <div className="sticky top-0 z-10 flex items-center gap-1.5 flex-wrap rounded-md border border-white/10 bg-[var(--ag-graphite)]/95 backdrop-blur px-2.5 py-2">
           <span className="text-[12px] text-emerald-300 font-medium">{selected.size} selected</span>
           <button onClick={selectAllVisible} className="text-[length:var(--ag-type-meta)] px-2 py-1 rounded text-neutral-300 hover:text-neutral-100">Select all visible</button>
           <button onClick={clearSelection} className="text-[length:var(--ag-type-meta)] px-2 py-1 rounded text-neutral-400 hover:text-neutral-200 inline-flex items-center gap-1"><X className="h-3 w-3" /> Clear</button>
@@ -831,7 +831,7 @@ function EmptyWithPrompts({ onRunRadar, scanning }: { onRunRadar?: () => void; s
         {EMPTY_PROMPTS.map((p) => (
           <button key={p} onClick={() => sendPrompt(p)}
             className="inline-flex items-center gap-1 text-[length:var(--ag-type-meta)] px-2.5 py-1 rounded-full border border-white/[0.08] bg-white/[0.02] text-neutral-400 hover:bg-white/[0.04] hover:text-neutral-200 transition-colors">
-            <Sparkles className="h-3 w-3" /> {p}
+            {p}
           </button>
         ))}
       </div>
