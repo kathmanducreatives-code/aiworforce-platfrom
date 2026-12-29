@@ -18,6 +18,12 @@
   --ag-light-b:
     radial-gradient(46% 42% at 53% 11%, rgb(170 170 171 / 0.0490) 0%, rgb(170 170 171 / 0.0468) 12%, rgb(170 170 171 / 0.0409) 24%, rgb(170 170 171 / 0.0327) 36%, rgb(170 170 171 / 0.0239) 48%, rgb(170 170 171 / 0.0157) 60%, rgb(170 170 171 / 0.0089) 72%, rgb(170 170 171 / 0.0037) 84%, rgb(170 170 171 / 0.0009) 93%, transparent),
     radial-gradient(50% 40% at 78% 92%, rgb(170 170 171 / 0.0050) 0%, rgb(170 170 171 / 0.0048) 12%, rgb(170 170 171 / 0.0042) 24%, rgb(170 170 171 / 0.0033) 36%, rgb(170 170 171 / 0.0024) 48%, rgb(170 170 171 / 0.0016) 60%, rgb(170 170 171 / 0.0009) 72%, rgb(170 170 171 / 0.0004) 84%, rgb(170 170 171 / 0.0001) 93%, transparent);
+  /* what stands behind navigation glass: see .ag-ambient__smoke */
+  --ag-smoke:
+    url("../assets/ambient/smoke.svg") 0 0 / 320px 100% repeat-x,
+    radial-gradient(130% 40% at 34% -4%, rgb(172 174 178 / 0.1250) 0%, rgb(172 174 178 / 0.1194) 12%, rgb(172 174 178 / 0.1044) 24%, rgb(172 174 178 / 0.0834) 36%, rgb(172 174 178 / 0.0609) 48%, rgb(172 174 178 / 0.0400) 60%, rgb(172 174 178 / 0.0227) 72%, rgb(172 174 178 / 0.0094) 84%, rgb(172 174 178 / 0.0022) 93%, transparent),
+    radial-gradient(110% 32% at 100% 54%, rgb(172 174 178 / 0.0550) 0%, rgb(172 174 178 / 0.0525) 12%, rgb(172 174 178 / 0.0459) 24%, rgb(172 174 178 / 0.0367) 36%, rgb(172 174 178 / 0.0268) 48%, rgb(172 174 178 / 0.0176) 60%, rgb(172 174 178 / 0.0100) 72%, rgb(172 174 178 / 0.0041) 84%, rgb(172 174 178 / 0.0010) 93%, transparent),
+    radial-gradient(120% 22% at 0% 103%, rgb(172 174 178 / 0.0450) 0%, rgb(172 174 178 / 0.0430) 12%, rgb(172 174 178 / 0.0376) 24%, rgb(172 174 178 / 0.0300) 36%, rgb(172 174 178 / 0.0219) 48%, rgb(172 174 178 / 0.0144) 60%, rgb(172 174 178 / 0.0082) 72%, rgb(172 174 178 / 0.0034) 84%, rgb(172 174 178 / 0.0008) 93%, transparent);
 }
 
 .ag-ambient { position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none; contain: strict; background: var(--ag-room); }
@@ -34,6 +40,17 @@
   background-size: 1471px 1031px, 887px 613px;
   background-position: 0 0, 311px 197px;
 }
+
+/* Smoke, behind the sidebar only. The room is almost black at its left edge, so clear glass there would show nothing
+   and read as a flat grey. This is what the glass has to show: soft, neutral, brightest under the light and thinning
+   downwards. It is cut to the sidebar's width and eases with it, so the page beside it is exactly as it was. It is still. */
+.ag-ambient__smoke {
+  position: absolute; inset: 0 auto 0 0; width: 0; overflow: hidden; background: var(--ag-smoke);
+  transition: width 180ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.ag-ambient__smoke[data-rail='open'] { width: 224px; }
+.ag-ambient__smoke[data-rail='collapsed'] { width: 64px; }
+@media (prefers-reduced-motion: reduce) { .ag-ambient__smoke { transition: none; } }
 
 /* A film of grain, far below notice: it breaks up the 8-bit steps a gradient this faint would otherwise show. */
 .ag-ambient__grain {

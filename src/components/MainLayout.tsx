@@ -46,7 +46,7 @@ const MainLayout = ({ children }: MainLayoutProps) => {
     <ChatWorkspaceProvider>
       <div className="min-h-screen w-full bg-transparent relative">
         {/* The one light of the app: the same room on every page. */}
-        <AmbientBackdrop />
+        <AmbientBackdrop rail={isMobile ? undefined : isSidebarCollapsed ? 'collapsed' : 'open'} />
         {/* Command Palette (global) */}
         <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
 

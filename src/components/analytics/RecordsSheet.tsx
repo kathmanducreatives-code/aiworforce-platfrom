@@ -14,7 +14,7 @@ export default function RecordsSheet({ drill, onClose }: { drill: Drill | null; 
   const n = shown.of === drill ? shown.n : PAGE;
   return (
     <Sheet open={!!drill} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="right" className="an-sheet flex w-full flex-col gap-0 p-0 sm:max-w-[480px]" tabIndex={-1} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}>
+      <SheetContent side="right" className="an-sheet ag-smoked--sheet flex w-full flex-col gap-0 p-0 sm:max-w-[480px]" tabIndex={-1} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}>
         {drill && <>
           <header><SheetTitle className="an-sheet__t">{drill.title}</SheetTitle><SheetDescription className="an-sheet__d">{drill.items.length.toLocaleString('en-US')} {drill.items.length === 1 ? 'record' : 'records'}{drill.note ? `. ${drill.note}` : ''}</SheetDescription></header>
           <ul>

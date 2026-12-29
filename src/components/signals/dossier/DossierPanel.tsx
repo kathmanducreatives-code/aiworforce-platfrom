@@ -14,7 +14,7 @@ export default function DossierPanel({ open, onClose, onReturnFocus, children, t
   aside.current = chatOpen;
   return (
     <Sheet open={open && (keep || !chatOpen)} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="right" data-testid={testId} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} onCloseAutoFocus={(e) => { if (aside.current) e.preventDefault(); else if (onReturnFocus) { e.preventDefault(); onReturnFocus(); } }} className={`rd w-full max-w-full border-l border-white/[0.08] p-0 outline-none ${narrow ? 'sm:max-w-[600px]' : 'sm:max-w-[760px]'} [&>button]:hidden`}>
+      <SheetContent side="right" data-testid={testId} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }} onCloseAutoFocus={(e) => { if (aside.current) e.preventDefault(); else if (onReturnFocus) { e.preventDefault(); onReturnFocus(); } }} className={`rd ag-smoked--sheet w-full max-w-full border-l p-0 outline-none ${narrow ? 'sm:max-w-[600px]' : 'sm:max-w-[760px]'} [&>button]:hidden`}>
         <SheetTitle className="sr-only">{title}</SheetTitle>
         <SheetDescription className="sr-only">{description}</SheetDescription>
         {children}

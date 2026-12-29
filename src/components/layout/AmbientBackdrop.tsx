@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
  * The movement is CSS, transform-only, and off under prefers-reduced-motion. The one thing done here is to
  * hold it while the tab is hidden.
  */
-export function AmbientBackdrop() {
+export function AmbientBackdrop({ rail }: { /** The desktop sidebar's state: smoke stands behind its glass and nowhere else. */ rail?: "open" | "collapsed" }) {
   const room = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const sync = () => room.current?.toggleAttribute("data-paused", document.hidden);
@@ -21,6 +21,7 @@ export function AmbientBackdrop() {
       <div className="ag-ambient__light ag-ambient__light--a" />
       <div className="ag-ambient__light ag-ambient__light--b" />
       <div className="ag-ambient__stars" />
+      <div className="ag-ambient__smoke" data-rail={rail} />
       <div className="ag-ambient__grain" />
     </div>
   );

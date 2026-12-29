@@ -130,7 +130,7 @@ body:has(.an) .ag-ambient__stars { opacity: 0; }
 .an-table :is(th, td) { padding: 9px 12px; text-align: right; font-weight: 400; color: var(--ag-fg-2); white-space: nowrap; border-top: 1px solid var(--ag-hairline); } .an-table :is(th, td):first-child { padding-left: 0; text-align: left; } .an-table :is(th, td):last-child { padding-right: 0; } .an-table thead th { padding-top: 0; border-top: 0; color: var(--ag-fg-3); } .an-table tbody th { color: var(--ag-fg-body); } .an-table tbody th button:hover { color: var(--ag-fg); text-decoration: underline; text-underline-offset: 3px; }
 
 /* the records behind a figure */
-.an-sheet { background: #121315; font: var(--tx-label); color: var(--ag-fg-2); } .an-sheet:focus { outline: none; }
+.an-sheet { font: var(--tx-label); color: var(--ag-fg-2); } .an-sheet:focus { outline: none; }
 .an-sheet > header { padding: 22px 56px 16px 24px; border-bottom: 1px solid var(--ag-hairline); } .an-sheet .an-sheet__t { font: 500 18px/26px var(--ag-font); letter-spacing: -.014em; color: var(--ag-fg); } .an-sheet .an-sheet__d { margin-top: 2px; font: var(--tx-label); color: var(--ag-fg-3); }
 .an-sheet > ul { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 24px 16px !important; } .an-sheet li { padding: 12px 0; } .an-sheet li + li { border-top: 1px solid var(--ag-hairline); }
 .an-sheet li > :is(button:not(.an-link), b) { display: flex; align-items: baseline; gap: 6px; font: var(--tx-text); text-align: left; color: var(--ag-fg-body); overflow-wrap: anywhere; } .an-sheet li > button svg { flex: none; align-self: center; width: 13px; height: 13px; color: var(--ag-fg-3); } .an-sheet li > button:hover { color: var(--ag-fg); }

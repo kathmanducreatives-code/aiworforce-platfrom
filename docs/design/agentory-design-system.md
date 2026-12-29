@@ -42,6 +42,11 @@ Rules:
 
 - Neutral surfaces dominate. Emerald marks *the one thing to do* and *where you are* — never a background wash.
 - Glass (translucent fill + hairline + blur) only on the dashboard hero and floating surfaces over imagery.
+- **Navigation is smoked glass** (`.ag-smoked`: the sidebar, the chat's conversation list). The room is almost black at its left edge, so
+  glass there has nothing to show; a still layer of smoke (`--ag-smoke`) stands behind it, cut to its exact width, and the page beside it is
+  untouched. Keep the glass between about 9 and 38 of 255 so that the smallest label stays above 4.5:1.
+- **A detail panel that slides over a page** (`.ag-smoked--sheet`) is a denser version of the same glass. Docked reading panes, tables, forms
+  and menus are not. Both turn solid without `backdrop-filter` or when reduced transparency is asked for.
   Dense pages (tables, lists, settings) use opaque `--ag-elevated` — no `backdrop-filter`.
 - One moving ambient light for the whole app (see above); chat adds only a faint static glow at the top.
 - Composer: one surface, no nested boxes (`.ag-composer`, `.ag-composer--embedded` inside a glass card).

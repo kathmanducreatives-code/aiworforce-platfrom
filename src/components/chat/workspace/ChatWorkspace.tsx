@@ -155,6 +155,7 @@ export default function ChatWorkspace() {
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.99 }}
             transition={{ duration: reduceMotion ? 0.12 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
             className="ag-chat ag-chat-shell fixed inset-0 z-40 flex flex-col"
+            data-history={showDockedHistory ? 'docked' : undefined}
             style={{ height: '100dvh', transformOrigin: originRef.current }}
             role="dialog"
             aria-modal="true"
@@ -212,7 +213,7 @@ export default function ChatWorkspace() {
                   key="history"
                   id="ag-chat-history"
                   aria-label="Conversations"
-                  className="ag-chat-sidebar"
+                  className="ag-chat-sidebar ag-smoked"
                   initial={{ width: 0, opacity: 0 }}
                   animate={{ width: 300, opacity: 1 }}
                   exit={{ width: 0, opacity: 0 }}
@@ -292,7 +293,7 @@ export default function ChatWorkspace() {
 
             {/* Conversation history drawer */}
             <Sheet open={!docked && historyOpen} onOpenChange={(o) => (o ? openHistory() : closeHistory())}>
-              <SheetContent side="left" overlayClassName="ag-chat-drawer-overlay" className="ag-chat ag-chat-drawer p-0 w-[300px] sm:max-w-[320px]">
+              <SheetContent side="left" overlayClassName="ag-chat-drawer-overlay" className="ag-chat ag-chat-drawer ag-smoked--sheet p-0 w-[300px] sm:max-w-[320px]">
                 {/* The drawer is a dialog: it needs a name for screen readers. The
                     visible list already says what it is, so the title is sr-only. */}
                 <SheetTitle className="sr-only">Conversations</SheetTitle>

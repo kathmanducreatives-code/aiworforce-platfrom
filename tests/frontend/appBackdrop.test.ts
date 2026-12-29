@@ -45,3 +45,20 @@ Deno.test("glass is passive: no material or card paints a light, sheen or gradie
   for (const m of dash.matchAll(/\.pd-(?:agent|command)[^{}]*\{[^}]*\}/g)) assert(!/gradient\(/.test(m[0]), m[0].slice(0, 120));
   for (const f of ["agents/agent-portrait.css", "agents/agent-depth-card.css", "signals/dossier/dossier.css"]) assert(!/radial-gradient/.test(strip(read(`src/components/${f}`))), f);
 });
+
+Deno.test("navigation glass shows real smoke, only behind itself, and is solid where glass is not available", () => {
+  const ambient = read("src/styles/agentory-ambient.css"), foundation = read("src/styles/agentory-foundation.css");
+  const sidebar = read("src/components/nav/sidebar.css"), chat = read("src/components/chat/workspace/ChatWorkspace.tsx");
+  // the smoke is exactly as wide as the glass in front of it, so the page beside it does not change
+  const px = (css: string, re: RegExp) => css.match(re)?.[1];
+  assertEquals(px(ambient, /smoke\[data-rail='open'\] \{ width: (\d+)px/), px(sidebar, /--sb-w: (\d+)px/));
+  assertEquals(px(ambient, /smoke\[data-rail='collapsed'\] \{ width: (\d+)px/), px(sidebar, /--sb-w-collapsed: (\d+)px/));
+  assertEquals(px(foundation, /data-history='docked'\]::before \{ width: (\d+)px/), px(chat, /animate=\{\{ width: (\d+), opacity: 1 \}\}/));
+  assert(/isMobile \? undefined : isSidebarCollapsed \? 'collapsed' : 'open'/.test(read("src/components/MainLayout.tsx")), "no smoke without a sidebar");
+  // one material for both, and neither paints over it
+  assert(read("src/components/Sidebar.tsx").includes('className="sb ag-smoked"') && chat.includes('className="ag-chat-sidebar ag-smoked"'));
+  const dark = sidebar.slice(sidebar.indexOf(".sb {"), sidebar.indexOf("}", sidebar.indexOf(".sb {")));
+  assert(!/background|backdrop-filter/.test(dark.replace(/\/\*[\s\S]*?\*\//g, "").replace(/--[\w-]+:[^;]*;/g, "")), "the sidebar has no fill of its own");
+  assert(/@supports not \(\(backdrop-filter[^{]*\{ :root \{ --glass-nav: rgb\([\d ]+ \/ 0\.9\d\)/.test(foundation), "solid without backdrop-filter");
+  assert(/prefers-reduced-transparency: reduce\) \{ :root \{ --glass-nav: #\w{6}; --glass-sheet: #\w{6}; --glass-blur: none/.test(foundation), "solid when asked for");
+});

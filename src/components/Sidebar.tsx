@@ -113,7 +113,7 @@ const Sidebar = ({ collapsed, onToggle, onOpenCommandPalette }: SidebarProps) =>
   const awaitingBadge = approvalBadge(pendingApprovals, approvalsLoading);
 
   return (
-    <aside className="sb" data-collapsed={collapsed ? 'true' : 'false'}>
+    <aside className="sb ag-smoked" data-collapsed={collapsed ? 'true' : 'false'}>
       <header className="sb__header">
         <div className="sb__brand">
           <Link to="/dashboard" className="sb__brand-home" aria-label="Agentory overview">

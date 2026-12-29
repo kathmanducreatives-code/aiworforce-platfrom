@@ -48,6 +48,8 @@
      (agentory-ambient.css) coming through. Which surface uses which: refined-titanium.css. */
   --glass-smoked: rgb(206 212 219 / 0.058);         /* agent cards, composers, briefs */
   --glass-dense: rgb(16 17 19 / 0.6);          /* a docked pane that holds text to read */
+  --glass-nav: rgb(12 13 15 / 0.5);            /* navigation: the sidebar, the conversation list (.ag-smoked) */
+  --glass-sheet: rgb(17 18 20 / 0.8);          /* a detail panel that slides over a page */
   --glass-overlay: rgb(23 25 27 / 0.94);        /* menus, dialogs: nothing behind may compete */
   --glass-line: rgb(255 255 255 / 0.085);
   --glass-line-hover: rgb(255 255 255 / 0.15);
@@ -157,11 +159,15 @@
 /* ── conversations: a graphite column on desktop, a drawer on mobile ───── */
 .ag-chat-sidebar {
   flex-shrink: 0; overflow: hidden; height: 100%;
-  background: var(--ag-graphite);
-  border-right: 1px solid var(--ag-hairline);
 }
-.ag-chat-drawer { background: var(--ag-graphite) !important; border-right: 1px solid var(--ag-hairline) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-/* inside the column / drawer the list is the column: full height, the graphite surface, no second glass */
+/* the smoke behind that column, from the same definition as the sidebar's (agentory-ambient.css); it comes and goes with the column */
+.ag-chat-shell::before {
+  content: ''; position: absolute; z-index: -1; inset: 52px auto 0 0; width: 0; pointer-events: none;
+  background: var(--ag-smoke); transition: width 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ag-chat-shell[data-history='docked']::before { width: 300px; }
+[data-theme='light'] .ag-chat-shell::before { display: none; }
+/* inside the column / drawer the list is the column: full height, that glass, no second one */
 .ag-chat-sidebar .ag-conversations, .ag-chat-drawer .ag-conversations {
   flex: 1; min-height: 0; background: transparent; border-right: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
@@ -172,7 +178,7 @@
 .ag-chat-drawer-overlay { background: rgb(0 0 0 / 0.32) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ag-composer, .ag-composer [data-testid='composer-send'], .ag-icon-btn { transition: none; }
+  .ag-composer, .ag-composer [data-testid='composer-send'], .ag-icon-btn, .ag-chat-shell::before { transition: none; }
   .ag-composer [data-testid='composer-send']:not(:disabled):active { transform: none; }
 }
 
@@ -227,3 +233,22 @@
 }
 .ag-shell-panel { background: color-mix(in srgb, var(--ag-graphite) 94%, transparent); }
 .ag-shell-panel--solid { background: var(--ag-graphite); }
+
+/* ── NAVIGATION GLASS — the sidebar, the conversation list ─────────────────────────────────────────────
+   Dark, see-through and diffused: what shows in it is the smoke that stands behind it, never a colour of its own.
+   Its edge is two flat lines, a fine light one and a dark one outside it, so it reads as the side of a sheet.
+   Where it cannot be blurred, or see-through surfaces are not wanted, it is solid graphite. */
+.ag-smoked {
+  background: var(--glass-nav);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-right: 1px solid var(--glass-line);
+  box-shadow: 1px 0 0 rgb(0 0 0 / 0.55);
+}
+/* A detail panel that slides over a page, and the chat's phone drawer: denser, for reading, with the page diffused
+   behind it. Doubled, because a sheet carries utility classes of its own. */
+.ag-smoked--sheet.ag-smoked--sheet { background: var(--glass-sheet); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-color: var(--glass-line); }
+.ag-smoked--sheet > :is(.sd, .rd-panel) { background: transparent; }
+[data-theme='light'] .ag-smoked--sheet.ag-smoked--sheet { background: var(--ag-surface-float); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--ag-line-strong); }
+[data-theme='light'] .ag-smoked { background: var(--ag-graphite); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --glass-nav: rgb(16 17 19 / 0.96); --glass-sheet: rgb(16 17 19 / 0.98); } }
+@media (prefers-reduced-transparency: reduce) { :root { --glass-nav: #111214; --glass-sheet: #121315; --glass-blur: none; } }
