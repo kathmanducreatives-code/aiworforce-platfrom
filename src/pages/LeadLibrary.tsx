@@ -33,6 +33,10 @@ import { LibraryActions, LibraryHeader } from "@/components/leads/library/Librar
 import { Toolbar } from "@/components/leads/library/Toolbar";
 import { Pagination } from "@/components/leads/library/Pagination";
 import { NameDialog, type NameAsk } from "@/components/leads/library/NameDialog";
+import AskAgent from "@/components/agents/AskAgent";
+import { askStarter } from "@/lib/agentExperience/asks";
+import { useCompanyBrain } from "@/hooks/useCompanyBrain";
+import { normalizeCompanyBrain } from "@/lib/normalizeCompanyBrain";
 import { downloadCsv, leadsToCsv } from "@/lib/leadLibrary/types";
 import { deriveLeadDecisionState, matchesCounter, sortRows, type SortKey } from "@/lib/leadLibrary/leadDecisionState";
 import type { DeskTab } from "@/lib/leadLibrary/companyRecord";
@@ -42,6 +46,7 @@ const count = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
 export default function LeadLibrary() {
   const { workspaceId } = useWorkspace();
   const { data, isLoading, isFetching, error, refetch } = useLeadLibrary();
+  const { data: brainRow } = useCompanyBrain();
   const rows = useMemo(() => data ?? [], [data]);
   const unknown = isLoading || (!!error && rows.length === 0);
   const [params, setParams] = useSearchParams();
@@ -135,7 +140,7 @@ export default function LeadLibrary() {
   const step = (to: number, dir: "Next" | "Previous") => (sorted[to] && sorted[to].id !== lead?.id ? () => { refocus.current = { step: dir }; open(sorted[to].id); } : undefined);
   const nav = { position: pos < 0 ? null : pos + 1, total: sorted.length, onPrev: pos > 0 ? step(pos - 1, "Previous") : undefined, onNext: step(pos + 1, "Next") };
   const report = lead ? rows.filter((r) => r.id === lead.id || held.includes(r.id)).map((r) => (
-    <CompanyIntelPanel key={r.id} lead={r} state={states.get(r.id)!} active={r.id === lead.id} tab={deskTab} onTab={setDeskTab} nav={nav} onHold={hold}
+    <CompanyIntelPanel key={r.id} lead={r} state={states.get(r.id)!} active={r.id === lead.id} tab={deskTab} onTab={setDeskTab} nav={nav} onHold={hold} canAsk={wide || held.length === 0}
       expanded={wide && expanded} onToggleExpand={wide ? () => setExpanded((x) => !x) : undefined} onClose={close} back={wide ? undefined : "Back to leads"} onRefresh={() => void refetch()} refreshing={isFetching} />
   )) : null;
 
@@ -157,8 +162,9 @@ export default function LeadLibrary() {
   );
   const none = (
     <DepartmentEmptyState className="px-6 py-16" icon={rows.length ? SearchX : Building2} title={rows.length ? "No leads match this view" : "No leads yet"}
-      description={rows.length ? "Clear the filters to see the whole library." : "Ask Atlas in Workforce Chat to find companies. They appear here once they are saved."}
-      actions={rows.length > 0 && <button type="button" onClick={reset} className="ag-btn ag-btn-secondary h-[34px] rounded-lg px-3 text-[13px]">Clear filters</button>} />
+      description={rows.length ? "Clear the filters to see the whole library." : "Atlas finds companies that fit your customer profile. You see the plan and its cost first, and they appear here once they are saved."}
+      actions={rows.length > 0 ? <button type="button" onClick={reset} className="ag-btn ag-btn-secondary h-[34px] rounded-lg px-3 text-[13px]">Clear filters</button>
+        : <AskAgent agent="atlas" label="Ask Atlas to find companies" ask={() => askStarter("atlas", "find", brainRow?.profile ? normalizeCompanyBrain(brainRow.profile) : null)} />} />
   );
   const paging = (compact: boolean) => <Pagination page={at} pageSize={pageSize} total={sorted.length} onPage={setPage} onPageSize={setPageSize} compact={compact} />;
 
@@ -188,7 +194,7 @@ export default function LeadLibrary() {
           {workspaceId && selectedRows.length > 0 && tab === "all" && <BulkActionBar workspaceId={workspaceId} selectedRows={selectedRows} onClear={() => setSelected(new Set())} />}
         </div>
       )}
-      {!wide && <DossierPanel open={!!lead} onClose={close} onReturnFocus={() => { const id = lastOpen.current; if (id) root.current?.querySelector<HTMLElement>(`[data-lead-id="${CSS.escape(id)}"] :is(.lib-name, .lib-row)`)?.focus({ preventScroll: true }); }} title={lead ? `${lead.name}: company intelligence` : "Company intelligence"} description="Assessment, qualification, people, evidence and activity for one company" testId="company-panel">{report}</DossierPanel>}
+      {!wide && <DossierPanel keep={held.length > 0} open={!!lead} onClose={close} onReturnFocus={() => { const id = lastOpen.current; if (id) root.current?.querySelector<HTMLElement>(`[data-lead-id="${CSS.escape(id)}"] :is(.lib-name, .lib-row)`)?.focus({ preventScroll: true }); }} title={lead ? `${lead.name}: company intelligence` : "Company intelligence"} description="Assessment, qualification, people, evidence and activity for one company" testId="company-panel">{report}</DossierPanel>}
       <NameDialog ask={ask} onClose={() => setAsk(null)} />
     </div>
   );

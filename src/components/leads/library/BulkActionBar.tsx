@@ -6,6 +6,10 @@ import { VERIFY_MAX_COMPANIES } from "@/lib/leadVerification";
 import { downloadCsv, leadsToCsv, type LeadRow } from "@/lib/leadLibrary/types";
 import { loadLocalAug, saveLocalAug } from "@/hooks/leadLibrary/useLeadLibrary";
 import { toast } from "sonner";
+import AskAgent from "@/components/agents/AskAgent";
+import { askCompare, COMPARE_MAX } from "@/lib/agentExperience/asks";
+import { companyAsk } from "@/lib/leadLibrary/companyRecord";
+import { deriveLeadDecisionState } from "@/lib/leadLibrary/leadDecisionState";
 import { NameDialog, type NameAsk } from "./NameDialog";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -91,6 +95,7 @@ export function BulkActionBar({
     <div className="lib-bulk" role="region" aria-label="Selected leads">
       <span><b>{selectedRows.length} selected</b>{ineligible > 0 && <span className="lib-none"> · {ineligible} without a verified buyer</span>}</span>
       <div className="lib-bulk__acts">
+        {selectedRows.length > 1 && selectedRows.length <= COMPARE_MAX && <AskAgent agent="orion" label="Ask Orion to compare" ask={() => askCompare(selectedRows.map((r) => companyAsk(r, deriveLeadDecisionState(r))))} />}
         <button type="button" disabled={selectedRows.length > VERIFY_MAX_COMPANIES}
           title={selectedRows.length > VERIFY_MAX_COMPANIES ? `Select at most ${VERIFY_MAX_COMPANIES} companies to verify` : "Plan a verification of the selected companies (nothing is bought until you approve)"}
           onClick={() => setVerifyIds(selectedRows.map((r) => r.id))} data-testid="bulk-verify"><ShieldCheck aria-hidden />Verify</button>

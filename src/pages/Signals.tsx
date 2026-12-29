@@ -174,7 +174,7 @@ export default function Signals() {
   const reports = panelSignal ? signals.filter((s) => s.id === panelSignal.id || held.includes(s.id)) : [];
   const report = reports.map((s) => (
     <SignalIntelPanel key={s.id} signal={s} active={s.id === panelSignal?.id} reviewStatus={reviewsBySignal[s.id]?.status ?? null} onReview={(st) => onSetReview(s.id, st)}
-      nav={nav} tab={reportTab} onTab={setReportTab} onHold={hold} expanded={wide && expanded} onToggleExpand={wide ? () => setExpanded((x) => !x) : undefined} onClose={closeSignal} />
+      nav={nav} tab={reportTab} onTab={setReportTab} onHold={hold} canAsk={wide || held.length === 0} expanded={wide && expanded} onToggleExpand={wide ? () => setExpanded((x) => !x) : undefined} onClose={closeSignal} />
   ));
 
   const actions = (
@@ -235,7 +235,7 @@ export default function Signals() {
       </div></div>
       )}
 
-      {!wide && <DossierPanel open={!!panelSignal} onClose={closeSignal}>{report}</DossierPanel>}
+      {!wide && <DossierPanel keep={held.length > 0} open={!!panelSignal} onClose={closeSignal}>{report}</DossierPanel>}
 
       <DockPanel open={panelOpen} onClose={closePanel} label={panelLabel} docked={docked} width={panel?.kind === 'lisa' ? 400 : 480} testId="radar-panel">
         {panelPlan && <PlanDetailPanel key={panelPlan.id} plan={panelPlan} status={providerStatus} agentName={lisa.name} busy={planOps.busy} onDecide={(p, d) => void planOps.act(p, d)} onRunOnce={(p) => void planOps.runOnce(p)} />}

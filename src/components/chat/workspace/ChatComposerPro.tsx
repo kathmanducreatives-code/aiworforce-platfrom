@@ -1,5 +1,5 @@
 import { subscribeChatDraft } from '@/lib/chatDraft';
-import { setComposerDraft, setHandoffOrigin, useComposerDraft, type ComposerAgentChoice } from '@/lib/chat/composerDraft';
+import { setComposerDraft, setHandoffOrigin, useComposerDraft, type ComposerAgentChoice, setDraftAbout, useDraftAbout } from '@/lib/chat/composerDraft';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowUp, Hash, Loader2, Slash, X, AtSign, ChevronDown, Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -114,6 +114,9 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   const [localAgent, setLocalAgent] = useState<ComposerAgentChoice>('auto');
   const chosenAgent = shareDraft ? shared.agent : localAgent;
   const setChosenAgent = useCallback((a: ComposerAgentChoice) => { if (shareDraft) setComposerDraft({ agent: a }); else setLocalAgent(a); }, [shareDraft]);
+  // The record a page's prepared question is about: only on the page of the agent it was prepared for.
+  const draftAbout = useDraftAbout();
+  const about = shareDraft && view.kind === 'agent' && view.slug === draftAbout?.agent ? draftAbout : null;
   const taRef = useRef<HTMLTextAreaElement>(null);
   // The workspace's composer keeps the canonical id; any other composer on screen (the dashboard's) gets
   // its own, so the label, the hint and focus never resolve to the wrong one.
@@ -181,6 +184,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
 
   useEffect(() => {
     if (!draft) return;
+    if (shareDraft) setDraftAbout(null);
     setValue(draft.text);
     // An entry composer hands a prepared request to the chat (prefilled, focused, not sent).
     if (openOnFocus) { handOff(); return; }
@@ -218,6 +222,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     const onPrefill = (e: Event) => {
       const detail = (e as CustomEvent<string>).detail;
       if (typeof detail !== 'string') return;
+      setDraftAbout(null); // other words: not about that record any more
       setValue(detail);
       requestAnimationFrame(() => {
         const el = taRef.current;
@@ -320,7 +325,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
 
   const submit = async (
     override?: string,
-    opts?: {
+    given?: {
       conversationIdOverride?: string | null;
       actionSource?: string | null;
       metadata?: Record<string, unknown>;
@@ -330,6 +335,9 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   ) => {
     const text = (override ?? value).trim();
     if (!text || submitting) return;
+    // A page's prepared question, sent by the person: the same request the page itself would have made.
+    const attached = override ? null : about;
+    const opts: typeof given = attached ? { actionSource: attached.actionSource, metadata: attached.metadata, pageEntry: true } : given;
 
     // A PAGE ENTRY POINT IS NOT A CARD. It still carries its `action_source` and
     // metadata to Pilot, but it has no originating conversation to lose, so it
@@ -386,7 +394,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     // immediately, then stash optimistic pending state.
     if (!override) setValue('');
     // A first message has no conversation yet (`null`): the page it was sent from shows it until there is one.
-    if (conversationId || (!isCardAction && !opts?.pageEntry)) setPending({ conversationId, text, awaiting: true });
+    if (conversationId || attached || (!isCardAction && !opts?.pageEntry)) setPending({ conversationId, text, awaiting: true });
     try {
       const result = await pilotChat({
         message: text,
@@ -409,7 +417,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
     } catch (e) {
       setPending(null);
       // Restore the user's text so they don't lose it on failure.
-      if (!override) setValue(text);
+      if (!override) { setValue(text); if (attached) setDraftAbout(attached); }
       toast.error('Could not send message', { description: e instanceof Error ? e.message : String(e) });
     } finally {
       setSubmitting(false);
@@ -535,7 +543,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
       <div ref={surfaceRef} className={cn('ag-composer', embedded && 'ag-composer--embedded')} data-testid="chat-composer">
         {contextLabel && (
           <div className="flex items-center gap-1 px-4 pt-3 text-[12.5px] text-[var(--ag-text-2,#9298A3)]">
-            <span className="inline-flex items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]">
+            <span className="inline-flex shrink-0 items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]">
               <span>{contextLabel}</span>
               <button
                 onClick={() => setView({ kind: 'empty' })}
@@ -544,6 +552,13 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
                 type="button"
               ><X className="h-3 w-3" /></button>
             </span>
+            {about && (
+              <span className="inline-flex min-w-0 items-center gap-1 h-6 px-2 rounded-md bg-white/[0.05]" data-testid="composer-about">
+                <span className="truncate">About: {about.label}</span>
+                <button type="button" onClick={() => setDraftAbout(null)} aria-label="Send without this record" title="Send without this record"
+                  className="ml-0.5 shrink-0 text-[var(--ag-text-3,#6B717C)] hover:text-[var(--ag-text,#ECEDEF)]"><X className="h-3 w-3" /></button>
+              </span>
+            )}
           </div>
         )}
 
@@ -609,6 +624,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
               type="button"
               onClick={() => {
                 const text = textOf(s);
+                if (shareDraft) setDraftAbout(null);
                 setValue(text);
                 // An entry composer opens the chat with the suggestion in place, focused, not sent.
                 if (openOnFocus) { handOff(); return; }

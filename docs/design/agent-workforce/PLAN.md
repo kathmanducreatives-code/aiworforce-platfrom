@@ -37,5 +37,26 @@ arms cannot. Hand gestures would need new artwork or rigged 3D models. No 3D dep
 1. **Atlas prototype (this milestone):** card, composer, own conversation page, compact presence once talking.
 2. Review and refine with the owner.
 3. **Orion, Lisa, Lyra (done):** one entry each in `agentExperience` and `gestures`; records read in one place (`records.ts`).
-4. Departments: contextual "Ask" on companies, signals, insights and drafts, using the open record.
+4. **Departments (done):** contextual "Ask" on companies, signals, insights and figures; see below.
 5. Hand-offs, history by agent, full regression.
+
+## Departments: asking about what is on screen
+
+`asks.ts` writes the question, `useAskAgent` opens that specialist's chat page with it, `AskAgent` is the one button.
+Nothing is sent until the person presses Send.
+
+| Page | Ask |
+|---|---|
+| Company Desk | Atlas: what is missing to qualify it, or how solid the qualification is. Orion: is it worth approaching |
+| Lead Library | Orion compares 2 to 6 selected companies. Atlas finds companies when the library is empty |
+| Signals | Lisa investigates, Orion weighs, Lyra drafts. The signal's id goes with the message, shown as "About" |
+| Overview, Analytics | Orion explains a point of his brief, or exactly the headline figures shown |
+| Company Brain | Orion on which gap matters most |
+| Content | Lyra for ideas. Improving an open draft stays in her panel there, which edits it in place |
+
+The question states the recorded facts, because the chat cannot look a company or figure up by id. Reported is said as
+reported, open as open, unread as not known.
+
+Left out, because the server cannot do it properly yet:
+- Lyra rewriting an outreach opener: the chat has no link to the stored opener and would create a new content draft.
+- Lyra on a sequence: a sequence is not a record the chat can read.

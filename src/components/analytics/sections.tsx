@@ -94,7 +94,7 @@ export function OverviewView({ data, period, onDrill }: ViewProps) {
     { label: 'Waiting for you', hint: 'Requests waiting for your decision now, whatever the period.', source: data.approvals, value: waiting && String(waiting.length), tone: waiting?.length ? 'amber' : undefined, note: oldest ? `Oldest from ${formatAgo(oldest, data.now)}` : 'Nothing is waiting', onOpen: () => onDrill({ title: 'Waiting for you', items: waiting!.map(approvalRecord), all: ['Open Awaiting You', '/awaiting-you'] }) },
   ];
   return <>
-    <KpiStrip items={kpis} label="Headline figures" />
+    <KpiStrip period={period} items={kpis} label="Headline figures" />
     <Panel title="Market activity" hint={`${SIGNAL_HINT} The lines add up from the start of the period.`} span={8} sources={[data.signals]} what="Signals" sub={<Legend names={names} />} link={['Market intelligence', viewLink('market', period)]}
       empty={s && !s.found.n && !s.found.atLeast && (s.read.rows.length ? 'No signals were recorded in this period.' : 'Lisa has not recorded any signals yet.')} table={() => bySeries(lines!, names)()} foot={cutNote([data.signals.data], `${data.signals.data?.rows.length} signals`)}>
       {() => <TimeChart kind="lines" label="Signals found and verified" series={lines!} names={names} height={228} onPick={(b, t) => onDrill(drillSignals(`Signals, ${t}`, s!.now.filter((x) => inBucket(b, x.at))))} />}
@@ -148,7 +148,7 @@ export function MarketView({ data, period, onDrill }: ViewProps) {
   const none = s && !rows.length && (s.read.rows.length ? 'No signals were recorded in this period.' : 'Lisa has not recorded any signals yet. A scan runs only when you approve or start one.');
   const inTop = (list: typeof types, key: string, k: string) => (key === 'Other' ? !list.some((t) => t.key === k) : k === key);
   return <>
-    <KpiStrip label="Market intelligence figures" items={[
+    <KpiStrip period={period} label="Market intelligence figures" items={[
       { label: 'Signals found', hint: SIGNAL_HINT, source: data.signals, value: s && shownCount(s.found), note: s && beforeNote(s.found, before), onOpen: () => onDrill(drillSignals('Signals found', rows, note)) },
       { label: 'Verified', source: data.signals, value: s && shownCount(s.verified), note: s && (rows.length ? `${share(s.verified.n, rows.length)} of found` : ''), onOpen: () => onDrill(drillSignals('Verified signals', rows.filter((x) => x.verified), note)) },
       { label: 'Not verified', hint: 'Recorded, but without enough evidence yet. They are kept apart from verified signals everywhere.', source: data.signals, value: s && String(rows.length - s.verified.n), note: 'Need more evidence', onOpen: () => onDrill(drillSignals('Signals not verified', rows.filter((x) => !x.verified), note)) },
@@ -187,7 +187,7 @@ export function SalesView({ data, period, onDrill }: ViewProps) {
   const next = rows.filter((x) => x.fit === 'qualified').sort((x, y) => stageReached(y) - stageReached(x)).slice(0, 5);
   const kpi = (label: string, f: FitState, hint: string, text: ReactNode): Kpi => ({ label, hint, source: data.accounts, value: a && String(a.fit[f]), note: text, onOpen: by(f) });
   return <>
-    <KpiStrip label="Sales intelligence figures" items={[
+    <KpiStrip period={period} label="Sales intelligence figures" items={[
       { label: 'Accounts found', source: data.accounts, value: a && shownCount(a.found), note: a && beforeNote(a.found, before), onOpen: () => onDrill(drillAccounts('Accounts found', rows, note)) },
       kpi('Qualified', 'qualified', 'Passed qualification against your rules. The outreach order score is not a measure of fit and is not used.', a && rows.length ? `${share(a.fit.qualified, rows.length)} of found` : ''),
       kpi('Not decided yet', 'undecided', 'Accounts still without a qualification result.', 'Awaiting a result'),
@@ -230,7 +230,7 @@ export function WorkforceView({ data, period, workspaceId, onDrill, agent, onAge
   const items = feed.items.map((i) => ({ ...i, agent: (lookupPublicAgent(i.agent)?.id ?? i.agent) as typeof i.agent })).filter((i) => (all || i.agent === agent) && inPeriod(i.at, period));
   const none = tasks && !shown.length && (tasks.rows.length ? `${all ? 'No tasks' : `${agentName(agent)} had no tasks`} in this period.` : 'No tasks have been recorded yet.');
   return <>
-    <KpiStrip label="Workforce figures" items={[
+    <KpiStrip period={period} label="Workforce figures" items={[
       { label: 'Tasks started', hint: 'One step of work by one agent. A workflow usually has several.', source: data.tasks, value: c && shownCount(c), note: c && beforeNote(c, before), onOpen: () => drillTasks('Tasks started', shown) },
       { label: 'Completed', source: data.tasks, value: tasks && String(of('completed').length), note: finished ? `of ${finished} that finished` : 'None finished', onOpen: () => drillTasks('Completed tasks', of('completed')) },
       { label: 'Partly completed', hint: 'Finished, but with less than was asked for.', source: data.tasks, value: tasks && String(of('partial').length), note: finished ? `of ${finished} that finished` : '', onOpen: () => drillTasks('Partly completed tasks', of('partial')) },
@@ -293,7 +293,7 @@ export function UsageView({ data, period, onDrill }: ViewProps) {
   const drillCalls = (title: string, list: readonly AnalyticsCall[]) => onDrill({ title, items: list.map((c) => ({ id: c.id, title: providerName(c.provider), state: c.status === 'failed' || c.status === 'timed_out' ? { label: 'Failed', tone: 'red' as const } : { label: c.status === 'reused' ? 'Reused, no new charge' : c.status === 'succeeded' ? 'Succeeded' : 'Started' }, meta: [callUsd(c) === null ? 'Cost not recorded' : `${usd(callUsd(c)!)}${c.actualUsd === null ? ' estimated' : ''}`, c.accepted !== null ? `${c.accepted} accepted` : null, day(c.at)] })) });
   const none = !calls.length && !runs.length;
   return <>
-    <KpiStrip label="Usage and cost figures" items={[
+    <KpiStrip period={period} label="Usage and cost figures" items={[
       { label: 'Credits used', hint: 'Agentory credits charged in this period. Credits held for work in progress and grants are not usage.', source: credits, value: credits.data && `${used.toLocaleString('en-US')}${prev?.atLeast ? '+' : ''}`, note: credits.data && period.previous !== null && prev?.before !== null ? `${credits.data.rows.filter((c) => c.at && !inPeriod(c.at, period) && Date.parse(c.at) >= period.previous!).reduce((a, c) => a + creditsUsed(c), 0).toLocaleString('en-US')} ${before}` : '', onOpen: () => onDrill({ title: 'Credits used', items: cr.filter((c) => creditsUsed(c) > 0).map((c) => ({ id: c.id, title: c.reason || c.kind.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase()), meta: [`${creditsUsed(c)} credits`, day(c.at)] })) }) },
       { label: 'Credits left', source: credits, value: credits.data && (credits.data.balance === null ? null : credits.data.balance.toLocaleString('en-US')), note: credits.data?.balance === null || credits.data?.balance === undefined ? 'No balance is recorded' : credits.data.held ? `${credits.data.held} held for work in progress` : 'None held' },
       { label: 'Data provider spend', hint: 'What outside data providers cost, from the call ledger and Lisa’s scans. Where the provider did not state a charge, Agentory’s own price estimate is used.', source: providerSrc, value: none ? '$0' : unpriced === calls.length + runs.length ? null : `${usd(p.usd + scanUsd)}${atLeast}`, note: none ? 'No calls recorded' : unpriced ? `${unpriced} of ${calls.length + runs.length} without a recorded cost` : p.estimatedUsd ? `${usd(p.estimatedUsd)} of it estimated` : 'Every call priced', tone: unpriced ? 'amber' : undefined, onOpen: calls.length ? () => drillCalls('Data provider calls', calls) : undefined },

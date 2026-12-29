@@ -12,8 +12,10 @@ import {
 } from '@/lib/signalDossier';
 import { brainTexts } from '@/lib/editorialText';
 import { atlasHandoffOffer } from '@/lib/signalAtlasHandoff';
-import { buildSignalContextMetadata, buildTurnIntoCommand, buildTurnIntoMetadata } from '@/lib/signalIdeaActions';
-import { sendAgentCommand } from '@/lib/agentCommand';
+import { buildTurnIntoCommand, buildTurnIntoMetadata } from '@/lib/signalIdeaActions';
+import AskAgent from '@/components/agents/AskAgent';
+import { useAskAgent } from '@/hooks/useAskAgent';
+import { askSignalLisa, askSignalLyra, askSignalOrion } from '@/lib/agentExperience/asks';
 import { resolveAgent } from '@/lib/agentResolver';
 import { toSavedBrainView } from '@/lib/companyBrainView';
 import { strategyDiscoveryUiEnabled } from '@/lib/strategyDiscovery';
@@ -49,18 +51,19 @@ interface Props {
   active?: boolean;
   /** A plan or run exists here that would be lost if this were unmounted. */
   onHold?: (id: string, hold: boolean) => void;
+  /** False on a phone while a plan or run is open: the chat would replace it. */
+  canAsk?: boolean;
 }
 export type ReportTab = 'overview' | 'evidence' | 'fit' | 'actions';
 const TABS: Array<[ReportTab, string]> = [['overview', 'Overview'], ['evidence', 'Evidence'], ['fit', 'Company fit'], ['actions', 'Actions']];
 
-export default function SignalIntelPanel({ signal, reviewStatus, onReview, expanded = false, onToggleExpand, onClose, nav, tab, onTab, active = true, onHold }: Props) {
+export default function SignalIntelPanel({ signal, reviewStatus, onReview, expanded = false, onToggleExpand, onClose, nav, tab, onTab, active = true, onHold, canAsk = true }: Props) {
   const { workspaceId } = useWorkspace();
   const { data: brainRow } = useCompanyBrain();
   const qc = useQueryClient();
   const uid = useId();
   const [qualifying, setQualifying] = useState(false);
   const [past, setPast] = useState(false);
-  const [asking, setAsking] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const tablist = useRef<HTMLDivElement>(null);
   const tabsTop = useRef<HTMLDivElement>(null);
@@ -127,7 +130,10 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
   const qualify = () => { setQualifying(true); if (body.current) body.current.scrollTop = 0; };
   const leave = () => { setQualifying(false); if (flow.run) onTab('fit'); if (body.current) body.current.scrollTop = 0; };
 
-  const ask = async (id: string, text: string, o: Parameters<typeof sendAgentCommand>[1]) => { setAsking(id); try { await sendAgentCommand(text, o); } finally { setAsking(null); } };
+  // Each opens the chat with the question written; the person sends it. The signal's id goes with it.
+  const ask = useAskAgent();
+  const noAsk = canAsk ? null : 'Finish or close the open plan first: the chat would replace it on this screen.';
+  const asked = { id: signal.id, title: v.title, company: v.company };
   const agent = (slug: string) => { const a = resolveAgent(slug); return { agent: a.name.toUpperCase(), role: a.role, avatar: a.image ?? null }; };
   const lisa = agent('lisa');
   const who = v.company ?? 'this company';
@@ -139,7 +145,8 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
 
   return (
     <div className="sd" data-dossier-panel data-expanded={expanded} hidden={!active}>
-      <ReportBar nav={nav} company={v.company} headline={v.company ? headline.short : headline.text} showTitle={past || qualifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose} />
+      <ReportBar nav={nav} company={v.company} headline={v.company ? headline.short : headline.text} showTitle={past || qualifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose}
+        ask={canAsk && !qualifying && <AskAgent agent="lisa" ask={() => askSignalLisa(asked)} />} />
 
       <div className="sd-body" ref={body} onScroll={onScroll}>
         {qualifying && handoff ? (
@@ -197,16 +204,16 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
                   <ul className="sd-actions" data-testid="signal-actions">
                     <AgentActionCard {...agent('atlas')} testId="action-atlas" primary title={`Qualify ${who}`} button={qualifyLabel} onAct={qualify} unavailable={handoff ? null : noQualify}
                       does="Checks the company against your criteria and records a verdict." needs={['Your approval', 'May use provider credits', 'New research']} note={check.ok ? null : `The server is likely to refuse this. ${check.detail}`} />
-                    <AgentActionCard {...agent('orion')} testId="action-orion" title={competitor ? 'Review the competitor’s move' : 'Assess strategic relevance'} button="Ask ORION in chat" busy={asking === 'orion'}
+                    <AgentActionCard {...agent('orion')} unavailable={noAsk} testId="action-orion" title={competitor ? 'Review the competitor’s move' : 'Assess strategic relevance'} button="Ask ORION in chat"
                       does="Weighs this signal against your goals, from what is already recorded." needs={['No approval', 'No provider credits', 'No new research']}
-                      onAct={() => void ask('orion', `@ORION How strategically relevant is this recorded signal for us: "${v.title}"${v.company ? ` (${v.company})` : ''}?`, { success: 'Sent to ORION — the answer opens in your workforce chat', metadata: buildSignalContextMetadata(signal) })} />
-                    <AgentActionCard {...lisa} testId="action-lisa" title="Investigate the evidence" button={`Ask ${lisa.agent} in chat`} busy={asking === 'lisa'}
+                      onAct={() => ask(askSignalOrion(asked))} />
+                    <AgentActionCard {...lisa} unavailable={noAsk} testId="action-lisa" title="Investigate the evidence" button={`Ask ${lisa.agent} in chat`}
                       does="Explains the verification, the gaps and what would settle them, from recorded signals." needs={['No approval', 'No provider credits', 'No new research']}
-                      onAct={() => void ask('lisa', `Analyse the recorded signal "${v.title}"${v.company ? ` for ${v.company}` : ''}: what is verified, what is missing, and what would confirm it?`, { success: `Sent to ${lisa.agent} — the answer opens in your workforce chat`, action_source: 'signals_lisa', metadata: { department: 'lisa', lisa_mode: 'analyze', ...buildSignalContextMetadata(signal) } })} />
+                      onAct={() => ask(askSignalLisa(asked))} />
                     {canDraft && (
-                      <AgentActionCard {...agent('lyra')} testId="action-lyra" title="Draft a post about this event" button="Ask LYRA for a draft" busy={asking === 'lyra'}
+                      <AgentActionCard {...agent('lyra')} unavailable={noAsk} testId="action-lyra" title="Draft a post about this event" button="Ask LYRA for a draft"
                         does="Writes a draft that cites the source. Nothing is published." needs={['You review the draft', 'No provider credits', 'No new research']}
-                        onAct={() => void ask('lyra', buildTurnIntoCommand('post', { title: v.title, sourceUrl: v.sourceUrl }), { success: 'Sent — the draft opens in your workforce chat', action_source: 'signal_feed_action', metadata: buildTurnIntoMetadata('post', signal) })} />
+                        onAct={() => ask(askSignalLyra(asked, buildTurnIntoCommand('post', { title: v.title, sourceUrl: v.sourceUrl }), buildTurnIntoMetadata('post', signal)))} />
                     )}
                   </ul>
                   {v.actionsHeld.length > 0 && <p className="sd-quiet mt-4">Held back: {v.actionsHeld.join('; ')}.</p>}

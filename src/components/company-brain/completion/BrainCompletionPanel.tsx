@@ -16,6 +16,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ChipInput } from '@/components/onboarding/ChipInput';
 import { cn } from '@/lib/utils';
+import AskAgent from '@/components/agents/AskAgent';
+import { askBrain } from '@/lib/agentExperience/asks';
 import {
   acceptSuggestionPatch, buildCompletionPatch, readProfilePath, SECTION_SPECS,
   type AssessmentField, type AssessmentSectionKey, type BrainAssessment, type CompletionSuggestion,
@@ -102,6 +104,8 @@ export function BrainCompletionPanel({ assessment, profile, suggestions, canEdit
           <p className="brain-kicker">Company Brain readiness</p>
           <h2 id="bcp-title" className="brain-card-title">{copy.title}</h2>
           <p className="brain-card-desc">{copy.text}</p>
+          <AskAgent agent="orion" className="bcp-ask" label={assessment.stage === 'enriched' ? 'Ask Orion what to sharpen' : 'Ask Orion which gap matters most'}
+            ask={() => askBrain(assessment.sections.filter((s) => s.status !== 'complete').map((s) => s.title))} />
         </div>
         <ScoreRing score={assessment.score} />
       </div>

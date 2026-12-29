@@ -322,6 +322,7 @@ a.brain-site:hover { color: rgb(var(--ag-text)); }
 /* ── Complete your Company Brain (V2 · B2.0) ─────────────────────────────── */
 .bcp { display: flex; flex-direction: column; gap: 18px; padding: 22px 24px; }
 .bcp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.bcp-ask { margin: 8px 0 0 -6px; }
 .bcp-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border-radius: 12px; overflow: hidden; border: 1px solid var(--ag-line); background: var(--ag-line); }
 .bcp-metric { padding: 10px 14px; background: var(--ag-surface-raised); }
 .bcp-metric dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgb(var(--ag-text-muted)); }

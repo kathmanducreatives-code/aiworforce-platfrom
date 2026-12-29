@@ -3,9 +3,11 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowRight, Info, Table2, BarChart3 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import AskAgent from '@/components/agents/AskAgent';
+import { askFigures } from '@/lib/agentExperience/asks';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Source } from '@/hooks/useAnalytics';
-import type { PeriodCount } from '@/lib/analytics/analyticsModel';
+import { RANGES, type Period, type PeriodCount } from '@/lib/analytics/analyticsModel';
 
 export interface TableData { head: string[]; rows: (string | number)[][] }
 
@@ -50,8 +52,11 @@ export function Panel({ title, hint, sub, span = 12, sources, what, empty, table
 
 export interface Kpi { label: string; hint?: string; source: Pick<Source<unknown>, 'loading' | 'failed'>; value: string | null; note?: ReactNode; tone?: 'amber'; onOpen?: () => void }
 /** The headline figures: one pane, parted by hairlines. */
-export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
-  return (
+export function KpiStrip({ items, label, period }: { items: Kpi[]; label: string; period: Period }) {
+  const loading = items.some((k) => k.source.loading), days = RANGES.find((r) => r.id === period.id)!;
+  // exactly the figures on screen, a failed read named as not known
+  const ask = () => askFigures(label.replace(/ figures$/i, ''), items.map((k) => ({ label: k.label, value: k.source.failed ? null : k.value, note: typeof k.note === 'string' ? k.note : null })), days.days === null ? 'all time' : `the last ${days.label}`);
+  return (<div className="an-headline">
     <ul className="an-kpis" aria-label={label}>
       {items.map((k) => {
         const unread = k.source.failed || (!k.source.loading && k.value === null);
@@ -59,7 +64,8 @@ export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
         return <li key={k.label}><div className="an-kpi__l">{k.label}{k.hint && <Hint text={k.hint} />}</div>{k.onOpen && !unread && !k.source.loading ? <button type="button" onClick={k.onOpen} aria-label={`${k.label}: ${k.value}. Open the records`}>{inner}</button> : <div>{inner}</div>}</li>;
       })}
     </ul>
-  );
+    <AskAgent agent="orion" label="Ask Orion about these figures" ask={ask} disabled={loading} />
+  </div>);
 }
 
 /** "12", or "12+" when the read stopped inside the period. */

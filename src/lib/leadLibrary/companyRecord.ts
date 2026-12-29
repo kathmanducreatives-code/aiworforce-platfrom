@@ -209,6 +209,17 @@ export function timingEvidence(row: LeadRow): Timing[] {
     .map((s) => ({ text: s.headline ?? capital(words(s.sourceType!)), date: s.publishedAt, url: s.url, source: sourceName(s.discoveryMethod), sourceKey: s.discoveryMethod }));
 }
 
+/** The company as a prepared question states it (agentExperience/asks): recorded values, each on its real footing. */
+export function companyAsk(row: LeadRow, s: LeadDecisionState) {
+  const facts = (row.canonical?.record?.facts ?? []).filter((f) => f.value).map((f) => ({ label: f.label, value: f.value!, reported: f.basis !== "verified" }));
+  const plain = [["Industry", row.industry], ["Employees", row.employeeCount], ["Location", row.location]].filter((x): x is [string, string] => !!x[1]).map(([label, value]) => ({ label, value: String(value), reported: true }));
+  const t = timingEvidence(row)[0];
+  return {
+    name: row.name, facts: facts.length ? facts : plain, open: openRequirements(row),
+    verification: verificationStatus(row).label, decision: decisionStatus(row, s).label, timing: t ? `${t.text}${t.date ? ` (${t.date.slice(0, 10)})` : ""}` : null,
+  };
+}
+
 /** The person to show for this company: the selected recipient, else the best contact found, never as verified. */
 export function bestPerson(row: LeadRow): RecordPerson | null {
   const r = row.selectedRecipient;

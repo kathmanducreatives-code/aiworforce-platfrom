@@ -20,6 +20,6 @@
 @container sd (max-width: 640px) { .co .sd-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .co .sd-metric { padding-right: 12px; } .co .sd-metric + .sd-metric { padding-left: 12px; } }
 @container sd (max-width: 520px) {
   .co .sd-metrics { grid-template-columns: 1fr; gap: 10px; } .co .sd-metric, .co .sd-metric + .sd-metric { padding: 0; grid-template-columns: 112px minmax(0, 1fr); }
-  .co-id__mark { width: 36px; height: 36px; font-size: 15px; } .co-log li { grid-template-columns: 1fr; gap: 0; } .co-foot .ag-btn { flex: 1 1 auto; min-height: 42px; } .sd-bar[data-back] .sd-bar__title { display: none; } .sd-bar[data-back] .sd-bar__nav { margin-left: auto; } .sd-bar[data-back] .sd-bar__n { order: -1; margin: 0 8px 0 0; } .sd-bar[data-back] .rd-close { width: 40px; height: 40px; } .sd-bar[data-back] .sd-bar__end { gap: 0; }
+  .co-id__mark { width: 36px; height: 36px; font-size: 15px; } .co-log li { grid-template-columns: 1fr; gap: 0; } .co-foot .ag-btn { flex: 1 1 auto; min-height: 42px; } .sd-bar[data-back] .sd-bar__title { display: none; } .sd-bar[data-back] .sd-bar__nav { margin-left: auto; } .sd-bar[data-back] .sd-bar__n { order: -1; margin: 0 8px 0 0; } .sd-bar[data-back] .rd-close { width: 40px; height: 40px; } .sd-bar[data-back] .sd-bar__end { gap: 0; } .sd-bar[data-back]:has(.ag-ask) { gap: 8px; padding-right: 8px; } .sd-bar[data-back]:has(.ag-ask) .sd-bar__n { display: none; }
   .co .sd-tabs { gap: 16px; } .co .sd-tabs button { font-size: 13.5px; }
 }

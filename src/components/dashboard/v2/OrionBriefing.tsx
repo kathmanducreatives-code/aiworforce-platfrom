@@ -12,6 +12,8 @@ import {
 import { signalView } from '@/lib/signalCardView';
 import { dossierBrief, signalHeadline } from '@/lib/signalDossier';
 import { formatAgo } from '@/lib/liveIntelligence';
+import AskAgent from '@/components/agents/AskAgent';
+import { askStory } from '@/lib/agentExperience/asks';
 import AgentMark from './AgentMark';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
 
@@ -98,7 +100,7 @@ function Stories({ brief, stories, onNavigate }: { brief: ExecutiveBrief; storie
   const main = stories.filter((s) => s.lead), also = stories.filter((s) => !s.lead);
   return (
     <div id="bi-stories" className="bi-detail">
-      {main.length > 0 && <ol className="bi-stories">{main.map((s) => <Story key={s.key} story={s} onNavigate={onNavigate} />)}</ol>}
+      {main.length > 0 && <ol className="bi-stories">{main.map((s) => <Story key={s.key} story={s} briefDate={shortDate(brief.generated_at)} onNavigate={onNavigate} />)}</ol>}
       {also.length > 0 && (
         <section className="bi-block bi-also"><h4>Also recorded</h4>
           <ul className="bi-records">{also.map((s) => <li key={s.key}><b>{s.company ? `${s.company}: ` : ''}{s.headline}</b><Evidence story={s} onNavigate={onNavigate} /></li>)}</ul>
@@ -109,7 +111,7 @@ function Stories({ brief, stories, onNavigate }: { brief: ExecutiveBrief; storie
   );
 }
 
-function Story({ story: s, onNavigate }: { story: BriefStory; onNavigate: (r: string) => void }) {
+function Story({ story: s, briefDate, onNavigate }: { story: BriefStory; briefDate: string | null; onNavigate: (r: string) => void }) {
   const date = shortDate(s.at);
   return (
     <li className="bi-story">
@@ -121,6 +123,7 @@ function Story({ story: s, onNavigate }: { story: BriefStory; onNavigate: (r: st
         <div><dt>Evidence</dt><dd><Evidence story={s} onNavigate={onNavigate} /></dd></div>
         {s.next && <div><dt>Next step</dt><dd><button type="button" className="bi-link" onClick={() => onNavigate(s.next!.route)} aria-label={`${orionAction(s.next.label)}${s.company && !s.next.label.includes(s.company) ? `: ${s.company}` : ''}`}>{orionAction(s.next.label)}<ArrowRight aria-hidden /></button></dd></div>}
       </dl>
+      <AskAgent agent="orion" face={false} label="Ask Orion to explain this" ask={() => askStory(s, briefDate)} />
     </li>
   );
 }

@@ -22,6 +22,9 @@ import {
 } from "@/lib/leadLibrary/types";
 import type { LeadDecisionState } from "@/lib/leadLibrary/leadDecisionState";
 import { bestPerson, decisionStatus, dimensionName, nextStep, openRequirements, personStatus, sourceName, timingEvidence, verificationStatus, type CriterionStatus, type DeskTab, type RecordCheck, type RecordPerson, type Tone } from "@/lib/leadLibrary/companyRecord";
+import AskAgent from "@/components/agents/AskAgent";
+import { askCompany } from "@/lib/agentExperience/asks";
+import { companyAsk } from "@/lib/leadLibrary/companyRecord";
 import { useLeadActions } from "../library/useLeadActions";
 
 const TABS: Array<[DeskTab, string]> = [["overview", "Overview"], ["qualification", "Qualification"], ["people", "People"], ["evidence", "Evidence"], ["activity", "Activity"]];
@@ -43,10 +46,10 @@ const combine = (cs: RecordCheck[]): CriterionStatus => (!cs.length ? "not_asses
 interface Props {
   lead: LeadRow; state: LeadDecisionState; tab: DeskTab; onTab: (t: DeskTab) => void; nav?: ReportNav; expanded?: boolean; onToggleExpand?: () => void; onClose: () => void; onRefresh: () => void; refreshing?: boolean;
   /** Set on a narrow window: the words of the way back. */ back?: string;
-  /** False while another company is on screen and this one is kept for its verification. */ active?: boolean; onHold?: (id: string, hold: boolean) => void;
+  /** False while another company is on screen and this one is kept for its verification. */ active?: boolean; onHold?: (id: string, hold: boolean) => void; /** False on a phone while a check or run is open: the chat would replace it. */ canAsk?: boolean;
 }
 
-export default function CompanyIntelPanel({ lead, state, tab, onTab, nav, expanded = false, onToggleExpand, onClose, onRefresh, refreshing = false, back, active = true, onHold }: Props) {
+export default function CompanyIntelPanel({ lead, state, tab, onTab, nav, expanded = false, onToggleExpand, onClose, onRefresh, refreshing = false, back, active = true, onHold, canAsk = true }: Props) {
   const uid = useId();
   const body = useRef<HTMLDivElement>(null), tablist = useRef<HTMLDivElement>(null), tabsTop = useRef<HTMLDivElement>(null);
   const [past, setPast] = useState(false);
@@ -100,7 +103,8 @@ export default function CompanyIntelPanel({ lead, state, tab, onTab, nav, expand
 
   return (
     <div className="sd co" data-company-panel hidden={!active}>
-      <ReportBar noun="company" back={back} nav={nav} company={lead.name} headline={decision.label} showTitle={past || verifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose} />
+      <ReportBar noun="company" back={back} nav={nav} company={lead.name} headline={decision.label} showTitle={past || verifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose}
+        ask={canAsk && !verifying && <AskAgent agent="atlas" ask={() => askCompany("atlas", companyAsk(lead, state))} />} />
       <div className="sd-body" ref={body} onScroll={onScroll}>
         {verifying ? (
           <div className="sd-qual co-verify">
@@ -172,6 +176,7 @@ export default function CompanyIntelPanel({ lead, state, tab, onTab, nav, expand
           {verdict ? <p className="sd-lead">{sentence(verdict)}</p> : lead.whySelected ? <p>{sentence(lead.whySelected)}</p> : null}
           {summary && <p>{sentence(summary)}</p>}
           {!verdict && <p className="sd-quiet">{lead.whySelected || summary ? "A description of the company. ATLAS recorded no written verdict." : "No written assessment is recorded."}</p>}
+          {canAsk && <AskAgent agent="orion" face={false} label="Ask Orion if it is worth approaching" ask={() => askCompany("orion", companyAsk(lead, state))} />}
         </ReportSection>
         <ReportSection title="Next step" kind="action">
           <p className="sd-lead">{blocked ? "Verify company" : next.label}</p><p>{next.why}{blocked && ` ${next.label} cannot start yet, so verify the company first.`}</p>

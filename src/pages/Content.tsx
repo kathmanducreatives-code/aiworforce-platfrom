@@ -53,6 +53,8 @@ import SourcePreview from '@/components/content/SourcePreview';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/content/studioStyles';
 import { resolveAgent } from '@/lib/agentResolver';
 import DepartmentHeader, { DEPT_ACTION, HeaderMetrics } from '@/components/layout/department/DepartmentHeader';
+import AskAgent from '@/components/agents/AskAgent';
+import { askStarter } from '@/lib/agentExperience/asks';
 import DepartmentEmptyState from '@/components/layout/department/DepartmentEmptyState';
 import { classifyProviderState } from '@/components/signals/ProviderBadge';
 
@@ -584,6 +586,7 @@ function EmptyStudio({ onNew, onSources }: { onNew: () => void; onSources: () =>
           <button onClick={onSources} className={`${DEPT_ACTION} ${SECONDARY_BUTTON}`}>
             Browse sources
           </button>
+          <AskAgent agent="lyra" label="Ask Lyra for ideas" ask={() => askStarter('lyra', 'ideas', null)} />
         </>
       }
     />
