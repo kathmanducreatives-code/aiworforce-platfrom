@@ -37,7 +37,7 @@ Deno.test("agent selector: Auto sends no agent; a choice sends the existing expl
   // The choice lives in the shared composer draft (lib/chat/composerDraft.ts) so it survives opening/closing chat.
   assertStringIncludes(src, "useState<ComposerAgentChoice>('auto')");
   assertStringIncludes(read("src/lib/chat/composerDraft.ts"), "export type ComposerAgentChoice = 'auto' | 'orion' | 'atlas' | 'lisa' | 'lyra';");
-  assertStringIncludes(src, "const chosen = chosenAgent !== 'auto' ? chosenAgent : null;");
+  assertStringIncludes(src, "const chosen = chosenAgent !== 'auto' && view.kind !== 'agent' ? chosenAgent : null;");
   assertStringIncludes(src, "const addressedAgent = mentioned ? mentioned.id : department ? department : chosen ? chosen :");
   assertStringIncludes(src, "...(addressedAgent ? { agent: addressedAgent } : {})");
   // No decorative controls for unsupported features (no stop, no attachments in the composer).

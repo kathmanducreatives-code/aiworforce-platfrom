@@ -1,0 +1,6 @@
+/* The specialist's mark (AgentMark.tsx). Quiet at rest; lit once, row by row, when the agent is visited. */
+.ag-mark { display: grid; grid-template-columns: repeat(6, 4px); gap: 5px; }
+.ag-mark > i { width: 4px; height: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.2); transition: background-color 220ms ease; }
+.ag-mark > i[data-lit] { background: rgb(116 200 180); }
+[data-theme='light'] .ag-mark > i { background: rgb(15 23 20 / 0.18); }
+[data-theme='light'] .ag-mark > i[data-lit] { background: #1f8f78; }

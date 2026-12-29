@@ -24,6 +24,9 @@ import MemoryOfferCard from './bubbles/MemoryOfferCard';
 import AgentAvatar from './agents/AgentAvatar';
 import AgentTypingIndicator from './AgentTypingIndicator';
 import EmptyState from './EmptyState';
+import AgentWelcome from './AgentWelcome';
+import { agentExperience } from '@/lib/agentExperience/experience';
+import { USER_BUBBLE } from './bubbles/messageStyles';
 import { dispatchChatAction } from '@/lib/chatActions';
 import WorkforceMissionCard, { isWorkforceMission } from './plan/WorkforceMissionCard';
 import { startedCardIds, cardStartOutcomes } from '@/lib/chat/startedCards';
@@ -32,9 +35,6 @@ import type { VerifySelection } from '@/lib/leadVerification';
 /** pilot-chat's `lead_verification` reply metadata: the existing leads ATLAS offers to verify. */
 type LeadVerificationMeta = { selection?: VerifySelection };
 
-/** The person's own message: a refined neutral bubble, right-aligned. */
-const USER_BUBBLE =
-  'max-w-[min(600px,85%)] rounded-[18px] bg-[var(--ag-user)] px-4 py-2.5 text-[15px] leading-[1.6] text-[var(--ag-text)] whitespace-pre-wrap break-words';
 /** An agent's ordinary answer sits on the canvas (no box); identity lives in the header. */
 const AGENT_TEXT = 'chat-message-bubble ag-prose';
 /** Agent content is indented under the name on wider screens; full width on phones. */
@@ -149,7 +149,8 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
   // has settled on "empty" — an existing conversation never flashes it — and
   // the first message (sent, pending or awaited) replaces it.
   if (state === 'empty' && messages.length === 0 && !showPending && !awaitingReply) {
-    return <EmptyState />;
+    const experience = agentExperience(agentSlug);
+    return experience ? <AgentWelcome slug={agentSlug} experience={experience} /> : <EmptyState />;
   }
   // First load: a quiet skeleton in the shape of the thread (no spinner jump).
   if (state === 'loading' && messages.length === 0 && !showPending) {

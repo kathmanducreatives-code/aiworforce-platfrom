@@ -95,7 +95,8 @@ export function useAgentVisualStates(workspaceId: string | null): { states: Reco
   }, [approvals, agentSlugs, taskSlugById]);
 
   const chat: LiveChat | null = awaitingReply && pending
-    ? { awaitingReply: true, agentSlug: view.kind === 'chat' && view.conversationId === pending.conversationId ? view.agentSlug : null }
+    ? { awaitingReply: true, agentSlug: view.kind === 'chat' && view.conversationId === pending.conversationId ? view.agentSlug
+      : view.kind === 'agent' && pending.conversationId === null ? view.slug : null }
     : null;
   const chatSlug = chat?.agentSlug ?? null;
 

@@ -22,7 +22,8 @@ export const CHANNEL_DEFAULT_AGENT: Record<AgentDept, string> = {
 };
 
 interface PendingState {
-  conversationId: string;
+  /** null: the first message of a conversation the server has not created yet */
+  conversationId: string | null;
   text: string;
   awaiting: boolean;
 }

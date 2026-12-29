@@ -14,6 +14,9 @@ import { useLiveFace } from '@/hooks/useLiveFace';
 import { dashboardPortrait } from './dashboardPortraits';
 import type { Primary } from './agentPrimary';
 import AgentPortrait from '@/components/agents/AgentPortrait';
+import { AgentMark } from '@/components/agents/AgentMark';
+import { agentExperience, type AgentMark as Mark } from '@/lib/agentExperience/experience';
+import { setComposerDraft, useComposerAgent, type ComposerAgentChoice } from '@/lib/chat/composerDraft';
 
 interface Metric { label: string; value: string }
 
@@ -59,6 +62,10 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
   // Cursor depth on the portrait cards: DOM-only pointer tracking, no re-renders (lib/dashboard/cardTilt.ts).
   const gridRef = useRef<HTMLDivElement>(null);
   useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
+  // Choosing a card addresses the composer below to that specialist: the same choice as its own selector.
+  const chosen = useComposerAgent();
+  const choose = (id: PublicAgentId) => setComposerDraft({ agent: chosen === id ? 'auto' : id as ComposerAgentChoice });
+  const records = { found: data.funnel?.discovered ?? null, qualified: data.funnel?.qualified ?? null };
   const talk = (id: PublicAgentId) => { chat.setView({ kind: 'agent', slug: id }); chat.open(); };
 
   return (
@@ -74,6 +81,7 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
         const primary: Primary = { label: `Ask ${agent.name}`, chat: true };
         // A supplied soft-3D cut-out (keyed by public id) wins; otherwise the registry's own portrait.
         const cutout = dashboardPortrait(agent.id);
+        const experience = agentExperience(agent.id);
         return (
           <AgentCard
             key={agent.id}
@@ -83,6 +91,10 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
             cutout={cutout}
             primary={primary}
             onPrimary={() => talk(agent.id)}
+            covered={chat.mode !== 'closed'}
+            mark={experience?.mark(records) ?? null}
+            selected={chosen === agent.id}
+            onSelect={experience ? () => choose(agent.id) : undefined}
           />
         );
       })}
@@ -100,23 +112,30 @@ type PublicAgent = (typeof PUBLIC_AGENT_LIST)[number];
  * With an opaque registry portrait (no alpha) the card keeps the plain cinematic treatment: a solid image
  * cannot show light through it. The glass material applies only to a transparent portrait (`cutout`).
  */
-export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
+export function AgentCard({ agent, state, live, cutout, primary, onPrimary, covered = false, mark = null, selected = false, onSelect }: {
   agent: PublicAgent;
   state: AgentVisualState | undefined;
   live: 'loading' | 'ok' | 'failed';
   cutout: string | null;
   primary: Primary;
   onPrimary: () => void;
+  /** the chat is over the page: the face rests */
+  covered?: boolean;
+  mark?: Mark | null;
+  selected?: boolean;
+  onSelect?: () => void;
 }) {
   const status = agentStatusOf(state, live);
   const src = cutout ?? agent.portrait ?? agent.avatar;
   const face = useRef<HTMLImageElement>(null);
-  useLiveFace(face, agent.id, { enabled: !!cutout, tone: status?.tone ?? null, host: '.pd-agent', delay: PUBLIC_AGENT_LIST.indexOf(agent) * 260 });
+  useLiveFace(face, agent.id, { enabled: !!cutout, tone: status?.tone ?? null, host: '.pd-agent', delay: PUBLIC_AGENT_LIST.indexOf(agent) * 260, gestures: true, paused: covered });
   return (
     <article
       className="pd-agent ag-emerald-glass ag-emerald-glass--interactive"
       data-material={cutout ? 'glass' : undefined}
       data-agent={agent.id}
+      data-selected={selected || undefined}
+      data-marked={mark ? true : undefined}
       aria-label={`${agent.name}, ${agent.title}`}
       style={cutout ? ({ '--pd-portrait': `url("${cutout}")` } as CSSProperties) : undefined}
     >
@@ -130,10 +149,16 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary }: {
           ? <AgentStatusChip status={status} />
           : <span className="pd-skel" style={{ width: 60, height: 22 }} aria-hidden />}
       </div>
+      {mark && <AgentMark mark={mark} className="pd-agent__mark" />}
+      {/* the whole card chooses; the one text action below sits above it and opens the chat */}
+      {onSelect && <button type="button" className="pd-agent__select" aria-pressed={selected} aria-label={`Direct requests to ${agent.name}`} onClick={onSelect} />}
       <div className="pd-agent__body">
         <div className="min-w-0">
           <h3 className="pd-agent__name">{agent.name}</h3>
-          <p className="pd-agent__role">{agent.title}</p>
+          <div className="pd-agent__line">
+            <p className="pd-agent__role">{agent.title}</p>
+            {mark && <p className="pd-agent__fact">{mark.text}</p>}
+          </div>
         </div>
         <button type="button" className="pd-agent__action" onClick={onPrimary}>
           {primary.label}<ArrowRight size={14} aria-hidden />

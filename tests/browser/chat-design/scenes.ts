@@ -190,6 +190,6 @@ Keep it to the Dayton site and exclude anyone already in our CRM.` },
   'load-error': { id: 'load-error', messages: [], loadState: 'error' },
 };
 
-export const SCENE_ID = new URLSearchParams(location.search).get('scene') ?? 'orion';
+export const SCENE_ID = new URLSearchParams(location.search).get('chat') ?? new URLSearchParams(location.search).get('scene') ?? 'orion';
 export const SCENE: Scene = SCENES[SCENE_ID] ?? SCENES.orion;
 export const CONVERSATION_ID = CONV;

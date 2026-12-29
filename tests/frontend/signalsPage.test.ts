@@ -135,7 +135,7 @@ Deno.test("After a successful Run once the signal list and plans refresh; the co
   assertStringIncludes(panel, "onRunComplete?.();");
   const composer = await Deno.readTextFile(new URL("../../src/components/chat/workspace/ChatComposerPro.tsx", import.meta.url));
   // 2026-12-02: the composer's agent selector is another EXPLICIT choice; Auto ('auto') stays unset.
-  assertStringIncludes(composer, "const chosen = chosenAgent !== 'auto' ? chosenAgent : null;");
+  assertStringIncludes(composer, "const chosen = chosenAgent !== 'auto' && view.kind !== 'agent' ? chosenAgent : null;");
   assertStringIncludes(composer, "const addressedAgent = mentioned ? mentioned.id : department ? department : chosen ? chosen : view.kind === 'agent' ? view.slug : undefined;");
   assertStringIncludes(composer, "...(addressedAgent ? { agent: addressedAgent } : {}),");
 });

@@ -7,8 +7,16 @@ import { useRelativeTime } from '@/hooks/useRelativeTime';
 import { AGENT_PROFILES, deptText, deptRing, deptDot } from '@/data/agentProfiles';
 import { cn } from '@/lib/utils';
 import AgentPortrait from '@/components/agents/AgentPortrait';
+import { agentExperience } from '@/lib/agentExperience/experience';
+import AgentWelcome from './AgentWelcome';
 
 export default function DirectAgentView({ slug }: { slug: string }) {
+  const experience = agentExperience(slug);
+  return experience ? <AgentWelcome slug={slug} experience={experience} /> : <PlainAgentView slug={slug} />;
+}
+
+/** An agent whose own page is not designed yet (no entry in agentExperience). */
+function PlainAgentView({ slug }: { slug: string }) {
   const profile = AGENT_PROFILES.find((p) => p.id === slug);
   const { workspaceId } = useWorkspace();
   const { agents } = useAgents(workspaceId);

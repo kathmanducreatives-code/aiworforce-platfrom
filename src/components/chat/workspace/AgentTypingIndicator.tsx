@@ -26,8 +26,7 @@ export function inferVerbForAgent(slug?: string | null, hint?: string | null): A
 
 /**
  * The short live state shown beside an agent's name while it works:
- * "Pilot · Planning", "Lyra · Checking signals". Keyed on the PUBLIC agent
- * (legacy slugs resolve first), so Scout's sourcing reads as Lyra's.
+ * what the caller knows it is doing, or simply that a reply is being prepared.
  */
 const STATE_BY_VERB: Record<AgentVerb, string> = {
   thinking: 'Thinking', coordinating: 'Coordinating', planning: 'Planning', reviewing: 'Reviewing',
@@ -36,15 +35,10 @@ const STATE_BY_VERB: Record<AgentVerb, string> = {
   researching: 'Researching', enriching: 'Enriching', reading: 'Reading sources',
   drafting: 'Drafting', writing: 'Writing', summarizing: 'Summarizing',
 };
-const DEFAULT_STATE: Record<string, string> = {
-  pilot: 'Planning', lyra: 'Checking signals', atlas: 'Researching', mira: 'Drafting', orion: 'Organizing pipeline',
-};
-
 export function liveStateLabel(slug?: string | null, verb?: AgentVerb, hint?: string | null): string {
-  const profile = resolveAgent(slug);
   if (verb) return STATE_BY_VERB[verb];
-  const inferred = inferVerbForAgent(slug, hint);
-  return inferred === 'thinking' ? (DEFAULT_STATE[profile.id] ?? 'Thinking') : STATE_BY_VERB[inferred];
+  // Without a verb or a hint, all that is known is that a reply is being written: "Researching" would be a guess.
+  return hint ? STATE_BY_VERB[inferVerbForAgent(slug, hint)] : 'Preparing a reply';
 }
 
 interface Props {

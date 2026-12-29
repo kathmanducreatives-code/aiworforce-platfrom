@@ -44,6 +44,12 @@ export function useComposerDraft(): ComposerDraft {
   return useSyncExternalStore(subscribeComposerDraft, getComposerDraft, getComposerDraft);
 }
 
+const getAgent = () => draft.agent;
+/** Only who the draft is for: re-renders when that changes, never while someone types. */
+export function useComposerAgent(): ComposerAgentChoice {
+  return useSyncExternalStore(subscribeComposerDraft, getAgent, getAgent);
+}
+
 /** Recorded by the entry composer just before it opens the chat; read once by the workspace's entrance. */
 export function setHandoffOrigin(o: HandoffOrigin | null) { origin = o; }
 export function takeHandoffOrigin(): HandoffOrigin | null { const o = origin; origin = null; return o; }

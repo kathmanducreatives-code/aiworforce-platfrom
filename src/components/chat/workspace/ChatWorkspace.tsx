@@ -14,6 +14,11 @@ import ChatComposerPro from './ChatComposerPro';
 import ChatErrorBoundary from './ChatErrorBoundary';
 import WorkbenchPanel from './workbench/WorkbenchPanel';
 import AgentPresenceBar from './agents/AgentPresenceBar';
+import AgentAvatar from './agents/AgentAvatar';
+import FirstMessagePending from './FirstMessagePending';
+import { ChatAgentStatusProvider } from './chatAgentStatus';
+import { PUBLIC_AGENT_LIST } from '@/config/agentRegistry';
+import { useComposerAgent } from '@/lib/chat/composerDraft';
 
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import ResizableWorkspaceSplit from './ResizableWorkspaceSplit';
@@ -155,6 +160,7 @@ export default function ChatWorkspace() {
             aria-modal="true"
             aria-label="AI Workforce Chat"
           >
+            <ChatAgentStatusProvider>
             {/* Header: history, who this is (Workforce Chat · the workspace), the team; Workbench, new chat, close. */}
             <header className="ag-chat-header">
               <div className="flex items-center gap-2 min-w-0">
@@ -178,8 +184,7 @@ export default function ChatWorkspace() {
                 </div>
                 <div className="hidden md:flex pl-3 ml-1 border-l border-[var(--ag-line)]">
                   <AgentPresenceBar
-                    activeSlug={view.kind === 'chat' ? view.agentSlug : view.kind === 'agent' ? view.slug : 'pilot'}
-                    working={view.kind === 'chat' && !!pending?.awaiting && pending.conversationId === view.conversationId}
+                    activeSlug={view.kind === 'chat' ? view.agentSlug : view.kind === 'agent' ? view.slug : null}
                   />
                 </div>
 
@@ -297,6 +302,7 @@ export default function ChatWorkspace() {
                 </div>
               </SheetContent>
             </Sheet>
+            </ChatAgentStatusProvider>
           </motion.div>
         )}
       </AnimatePresence>
@@ -357,23 +363,21 @@ function WorkbenchToggleButton() {
   );
 }
 
+/** Phones: the header has no room for the team, so it is a strip of its own. */
 function MobileNav() {
-
-  const { setView } = useChatWorkspace();
-  const tabs: { id: string; label: string; onClick: () => void }[] = [
-    { id: 'home', label: 'Home', onClick: () => setView({ kind: 'empty' }) },
-    { id: 'channels', label: '#talent', onClick: () => setView({ kind: 'channel', dept: 'talent' }) },
-    { id: 'team', label: `@${resolveAgent('aria').name}`, onClick: () => setView({ kind: 'agent', slug: 'aria' }) },
-  ];
+  const { view, setView } = useChatWorkspace();
+  const active = view.kind === 'agent' ? resolveAgent(view.slug).id : view.kind === 'chat' ? resolveAgent(view.agentSlug).id : null;
+  const pill = 'inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] whitespace-nowrap transition-colors';
+  const tone = (on: boolean) => (on ? 'border-white/20 bg-white/[0.06] text-[var(--ag-text)]' : 'border-[var(--ag-border)] text-[var(--ag-text-2)]');
   return (
-    <div className="flex items-center gap-1.5 px-3 py-2 border-b border-[var(--ag-border)]/70 overflow-x-auto shrink-0">
-      {tabs.map((t) => (
-        <button key={t.id} onClick={t.onClick}
-          className="text-[12.5px] px-3 py-1.5 rounded-full border border-[var(--ag-border)] hover:bg-white/[0.05] text-[var(--ag-text-2)] hover:text-[var(--ag-text)] whitespace-nowrap transition-colors">
-          {t.label}
+    <nav aria-label="Your team" className="flex items-center gap-1.5 px-3 py-2 border-b border-[var(--ag-border)]/70 overflow-x-auto shrink-0">
+      <button type="button" aria-current={view.kind === 'empty' || undefined} onClick={() => setView({ kind: 'empty' })} className={cn(pill, tone(view.kind === 'empty'))}>Home</button>
+      {PUBLIC_AGENT_LIST.map((a) => (
+        <button key={a.id} type="button" aria-current={active === a.id || undefined} onClick={() => setView({ kind: 'agent', slug: a.id })} className={cn(pill, 'pl-1', tone(active === a.id))}>
+          <AgentAvatar slug={a.id} size="xs" ring={false} />{a.name}
         </button>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -386,15 +390,19 @@ function ChatPane({
   view: ReturnType<typeof useChatWorkspace>['view'];
   pending: ReturnType<typeof useChatWorkspace>['pending'];
 }) {
+  const chosen = useComposerAgent();
+  // A first message, sent from the welcome or a specialist's page: shown at once, before its conversation exists.
+  const first = pending?.awaiting && pending.conversationId === null && (view.kind === 'empty' || view.kind === 'agent') ? pending.text : null;
   return (
     <>
       {isMobile && <MobileNav />}
       <div className="ag-chat-thread-pane flex-1 flex flex-col min-h-0 overflow-hidden">
         <ChatErrorBoundary>
-          {view.kind === 'empty' && <EmptyState />}
+          {first && <FirstMessagePending text={first} agentSlug={view.kind === 'agent' ? view.slug : chosen === 'auto' ? 'pilot' : chosen} />}
+          {view.kind === 'empty' && !first && <EmptyState />}
           {view.kind === 'conversation' && <ConversationView planId={view.planId} />}
           {view.kind === 'channel' && <ChannelView dept={view.dept} />}
-          {view.kind === 'agent' && <DirectAgentView slug={view.slug} />}
+          {view.kind === 'agent' && !first && <DirectAgentView key={view.slug} slug={view.slug} />}
           {view.kind === 'chat' && view.conversationId && (
             <ChatView
               conversationId={view.conversationId}

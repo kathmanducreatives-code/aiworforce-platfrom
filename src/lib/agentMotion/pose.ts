@@ -5,6 +5,7 @@
 // it is simply present: it breathes, blinks and looks at what you are doing.
 import type { AgentStatusTone } from '@/lib/agent3d/agentStatus';
 import { dampToward } from '../agent3d/gaze.ts';
+import type { GestureSample } from './gestures.ts';
 
 /** Every value is a share of its maximum. look: -1 left/up … 1 right/down. blink: 0 open … 1 closed. */
 export interface Pose { headX: number; headY: number; eyeX: number; eyeY: number; roll: number; blink: number; smile: number; brow: number; breath: number }
@@ -23,7 +24,12 @@ export interface PoseInput {
   nodAge: number | null;
   /** ms since the last blink began */
   blinkAge: number;
+  /** the agent's own gesture at this moment (gestures.ts); null when it is not playing */
+  gesture?: GestureSample | null;
 }
+
+/** A live status always speaks first: a gesture plays only when nothing is running, waiting or wrong. */
+export const mayGesture = (tone: AgentStatusTone | null) => tone !== 'working' && tone !== 'attention' && tone !== 'blocked' && tone !== 'failed';
 
 export const NOD_MS = 720;
 export const BLINK_MS = 190;
@@ -65,6 +71,11 @@ export function targetPose(i: PoseInput): Pose {
   }
   if (i.hovered) { p.smile = Math.max(p.smile, 1); p.brow = Math.max(p.brow, 0.5); }
   if (i.nodAge !== null && i.nodAge < NOD_MS * 2) p.smile = Math.max(p.smile, 0.8);
+  if (i.gesture && mayGesture(i.tone)) {
+    const { weight: w, ...g } = i.gesture;
+    const mix = (from: number, to: number) => from + (to - from) * w;
+    x = mix(x, g.x); y = mix(y, g.y); p.brow = mix(p.brow, g.brow); p.smile = mix(p.smile, g.smile);
+  }
   p.eyeX = x; p.eyeY = y;
   p.headX = x * 0.85; p.headY = y * 0.8;
   p.roll += x * 0.35 + Math.sin(i.t / 3100) * 0.08;

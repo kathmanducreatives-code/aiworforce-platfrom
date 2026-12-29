@@ -6,7 +6,7 @@ const H = 3_600_000;
 const NOW = Date.now();
 const ago = (h: number) => new Date(NOW - h * H).toISOString();
 
-export type SceneId = 'empty' | 'configured' | 'full' | 'outdated' | 'failed' | 'loading' | 'error';
+export type SceneId = 'empty' | 'configured' | 'full' | 'ready' | 'atlas-waiting' | 'pending' | 'outdated' | 'failed' | 'loading' | 'error';
 const id = (new URLSearchParams(location.search).get('scene') ?? 'full') as SceneId;
 
 const brainProfile = {
@@ -121,8 +121,13 @@ const decided = Array.from({ length: 11 }, (_, i) => ({ id: `ad${i}`, workspace_
 
 const visual = (base: string, reason: string) => ({ base, event: null, source: base === 'idle' ? 'none' : 'task', reason });
 
+const conversations = [
+  ['Texas HVAC contractors hiring technicians', 'atlas', 3], ['Does Preview company 4 fit?', 'atlas', 27], ['What should I focus on this week?', 'pilot', 30],
+  ['Operations directors at the Dallas shortlist', 'atlas', 74], ['First-time fix rates post', 'lyra', 96],
+].map(([title, agent_slug, h], i) => ({ id: `cv${i}`, title, agent_slug, status: 'active', created_at: ago(h as number), updated_at: ago(h as number) }));
+
 const full = {
-  tables: { ...tables, task_plans: plansFull, approvals: [...approvals, ...decided] },
+  tables: { ...tables, conversations, task_plans: plansFull, approvals: [...approvals, ...decided] },
   brain: { profile: brainProfile, onboarding_completed: true }, signals, leads, plans: plansFull, approvals,
   briefs: [brief(2)], activity,
   visual: { orion: visual('awaiting', '2 decisions waiting'), atlas: visual('working', 'Searching accounts'), lisa: visual('idle', 'No live work'), lyra: visual('idle', 'No live work') },
@@ -135,6 +140,9 @@ const SCENES: Record<SceneId, Record<string, unknown>> = {
   empty: { ...none, brain: { profile: { company: { name: '' } }, onboarding_completed: false } },
   configured: { ...none, brain: { profile: brainProfile, onboarding_completed: true } },
   full,
+  // every agent free: nothing running, waiting or wrong
+  ready: { ...full, visual: quiet },
+  'atlas-waiting': { ...full, visual: { ...quiet, atlas: visual('awaiting', '1 decision waiting') } },
   outdated: { ...full, briefs: [brief(76)] },
   failed: { ...full, plans: plansFailed, tables: { ...full.tables, task_plans: plansFailed } },
   loading: { ...none, brain: { profile: brainProfile, onboarding_completed: true }, loading: true },

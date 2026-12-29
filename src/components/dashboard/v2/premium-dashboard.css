@@ -476,6 +476,27 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd .pd-agent__action:hover { color: var(--tg-text); background: rgb(255 255 255 / 0.06); }
 .pd .pd-agent__action:focus-visible { outline-color: var(--tg-focus); }
 
+/* ── choosing a specialist, and its own mark (agentExperience, AgentMark) ──
+   The card is one large quiet button; its text action sits above it. Visiting the card swaps the role for the one
+   fact the mark draws, in the same line, so nothing moves. */
+.pd-agent__select { position: absolute; inset: 0; z-index: 3; border-radius: inherit; cursor: pointer; }
+.pd-agent__select:focus-visible { outline: 2px solid var(--tg-focus); outline-offset: 2px; }
+.pd-agent__select ~ .pd-agent__body { pointer-events: none; }
+.pd-agent__select ~ .pd-agent__body .pd-agent__action { pointer-events: auto; }
+.pd .pd-agent[data-material='glass'][data-selected] .pd-agent__glass { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.36); }
+.pd-agent__mark { position: absolute; top: 20px; right: 18px; z-index: 2; opacity: 0; transition: opacity 260ms ease; }
+.pd-agent__line { display: grid; }
+.pd-agent__line > p { grid-area: 1 / 1; transition: opacity 220ms ease; }
+.pd-agent__fact { margin-top: 3px; font-size: 13px; color: var(--tg-text-2); font-variant-numeric: tabular-nums; opacity: 0; }
+.pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) :is(.pd-agent__mark, .pd-agent__fact) { opacity: 1; }
+.pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .pd-agent__role { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  /* unlit until visited; then each dot lights as the gaze passes it (timed with GESTURES.atlas) */
+  .pd-agent[data-marked]:not(:hover, :focus-within, [data-selected]) .ag-mark > i[data-lit] { background: rgb(255 255 255 / 0.2); }
+  .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .ag-mark > i[data-lit] { transition-delay: calc(360ms + var(--i) * 110ms + var(--row) * 260ms); }
+}
+@media (prefers-reduced-motion: reduce) { .pd-agent__mark, .pd-agent__line > p { transition: none; } }
+
 /* hover: 2° at most (lib/dashboard/cardTilt.ts), 2px of lift and parallax. No reflection, no glow, no scale. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .pd .pd-workforce__grid > .pd-agent {
@@ -504,6 +525,12 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd-command__surface:focus-within { box-shadow: var(--tg-glass-inset), 0 0 0 1px var(--tg-focus-line), 0 0 0 4px var(--tg-focus-halo), var(--tg-card-shadow); }
 .pd-command__id { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; font-size: 12.5px; line-height: 1.4; color: var(--tg-text-3); }
 .pd-command__brand { color: var(--tg-text); font-weight: 520; letter-spacing: -0.005em; }
+.pd-command__agent { display: inline-flex; align-items: center; gap: 8px; margin: -2px 0 -2px -4px; }
+.pd-command__role { color: var(--tg-text-3); }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pd-hand-over { from { opacity: 0; transform: translateY(3px); } }
+  .pd-command__agent { animation: pd-hand-over 240ms ease; }
+}
 .pd-command__dot { width: 5px; height: 5px; border-radius: 999px; background: #6b7079; margin-left: 6px; }
 .pd-command__dot[data-ready='yes'] { background: var(--tg-positive); }
 .pd-command .ag-composer textarea { font-size: 18px; line-height: 1.5; letter-spacing: -0.012em; padding: 10px 16px 4px; }
@@ -548,7 +575,10 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   .pd .pd-workforce__head > :last-child { white-space: nowrap; flex: none; }
   .pd .pd-agent__name { font-size: 17px; }
   .pd .pd-agent__body { padding: 0 14px 12px; gap: 6px; }
-  .pd .pd-agent__role { font-size: 12px; }
+  .pd .pd-agent__role, .pd-agent__fact { font-size: 12px; }
+  .pd-agent__fact { line-height: 1.4; }
+  .pd-agent__mark { top: 15px; right: 12px; }
+  .pd-command__role { display: none; }
   .pd-command .ag-composer textarea { font-size: 16px; }
   .pd-command [aria-label='Suggested requests'] { position: static; justify-content: flex-start; margin-top: 10px; }
   .pd #pd-composer { padding-bottom: 0; }

@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { useWorkspace } from '@/contexts/WorkspaceContext';
-import { useAgents } from '@/hooks/useAgents';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { useRelativeTime } from '@/hooks/useRelativeTime';
 import { useUserConversations, type ChatConversationRow } from '@/hooks/useUserConversations';
 import { useConversationActions } from '@/hooks/useConversationActions';
 import { DEPTS } from '@/lib/agentDeptIndex';
 import { AGENT_PROFILES } from '@/data/agentProfiles';
-import AgentAvatar from './agents/AgentAvatar';
 import { resolveAgent } from '@/lib/agentResolver';
 import { groupConversationsByDay } from '@/lib/chat/conversationGroups';
 import ConversationRowMenu from './ConversationRowMenu';
@@ -18,7 +15,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Search, Plus, CheckSquare, X, Trash2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Search, Plus, CheckSquare, X, Trash2, ChevronDown } from 'lucide-react';
 
 type Filter = 'all' | 'active' | 'done';
 
@@ -94,13 +92,12 @@ function ConversationItem({
 }
 
 export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
-  const { workspaceId } = useWorkspace();
-  const { agents } = useAgents(workspaceId);
   const { view, setView } = useChatWorkspace();
   const { conversations, state: convState, error: convError, retry } = useUserConversations();
   const { createConversation, deleteConversations } = useConversationActions();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
+  const [who, setWho] = useState('all');
   const [renameTarget, setRenameTarget] = useState<ChatConversationRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChatConversationRow | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -112,8 +109,9 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
     const q = query.trim().toLowerCase();
     return conversations
       .filter((c) => filter === 'all' ? true : c.status === (filter === 'active' ? 'active' : 'done'))
+      .filter((c) => who === 'all' || resolveAgent(c.agent_slug).id === who)
       .filter((c) => !q || (c.title ?? '').toLowerCase().includes(q));
-  }, [conversations, filter, query]);
+  }, [conversations, filter, query, who]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -188,6 +186,20 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
                 )}
               >{f}</button>
             ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label={`Conversations with: ${who === 'all' ? 'everyone' : resolveAgent(who).name}`}
+                  className={cn('inline-flex items-center gap-0.5 text-[11px] transition-colors', who === 'all' ? 'text-[var(--ag-fg-3)] hover:text-[var(--ag-fg)]' : 'text-[var(--ag-fg)]')}>
+                  {who === 'all' ? 'Everyone' : resolveAgent(who).name}<ChevronDown className="h-3 w-3" aria-hidden />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="ag-chat min-w-36">
+                <DropdownMenuRadioGroup value={who} onValueChange={setWho}>
+                  <DropdownMenuRadioItem value="all" className="text-[13px]">Everyone</DropdownMenuRadioItem>
+                  {AGENT_PROFILES.map((a) => <DropdownMenuRadioItem key={a.id} value={a.id} className="text-[13px]">{a.name}</DropdownMenuRadioItem>)}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <button
             onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
@@ -263,7 +275,7 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-xs text-[var(--ag-fg-3)] px-2 py-3 leading-relaxed">
-            No conversations yet. Start by asking your AI workforce to run a workflow.
+            {conversations.length ? 'No conversations match.' : 'No conversations yet. Start by asking your AI workforce to run a workflow.'}
           </div>
         ) : (
           <div className="space-y-3 pt-1">
@@ -314,31 +326,6 @@ export default function ConversationsSidebar({ wide }: { wide?: boolean }) {
             );
           })}
         </ul>
-      </div>
-
-      {/* Team */}
-      <div className="px-3 py-3 border-t border-white/[0.06]">
-        <div className="text-[12px] font-medium text-[var(--ag-fg-3)] mb-2">Your team</div>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {AGENT_PROFILES.map((a) => {
-            const dbA = agents.find((x) => x.slug === a.id);
-            const isRunning = dbA?.status === 'running';
-            const active = view.kind === 'agent' && view.slug === a.id;
-            return (
-              <button
-                key={a.id}
-                onClick={() => setView({ kind: 'agent', slug: a.id })}
-                className="relative"
-                title={a.name}
-              >
-                <AgentAvatar slug={a.id} size="xs" ring={active} />
-                {isRunning && (
-                  <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                )}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       <RenameConversationDialog
