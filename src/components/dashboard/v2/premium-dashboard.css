@@ -491,9 +491,18 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) :is(.pd-agent__mark, .pd-agent__fact) { opacity: 1; }
 .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .pd-agent__role { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  /* unlit until visited; then each dot lights as the gaze passes it (timed with GESTURES.atlas) */
-  .pd-agent[data-marked]:not(:hover, :focus-within, [data-selected]) .ag-mark > i[data-lit] { background: rgb(255 255 255 / 0.2); }
-  .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .ag-mark > i[data-lit] { transition-delay: calc(360ms + var(--i) * 110ms + var(--row) * 260ms); }
+  /* each part appears as the gaze reaches it (timed with GESTURES): Atlas's dots light, the others are drawn */
+  .pd-agent { --visited: 0; }
+  .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) { --visited: 1; }
+  .pd-agent .ag-mark[data-kind='field'] > i { transition: background-color 220ms ease; }
+  .pd-agent[data-marked]:not(:hover, :focus-within, [data-selected]) .ag-mark[data-kind='field'] > i[data-lit] { background: var(--ag-mark-quiet); }
+  .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .ag-mark[data-kind='field'] > i[data-lit] { transition-delay: calc(360ms + var(--i) * 110ms + var(--row) * 260ms); }
+  .pd-agent .ag-mark:not([data-kind='field']) > i { transform: scaleX(var(--visited)); transform-origin: left; transition: transform 380ms var(--ag-glass-ease); }
+  .pd-agent .ag-mark[data-kind='ranks'] > i { transform-origin: right; }
+  .pd-agent .ag-mark[data-kind='days'] > i { transform: scaleY(var(--visited)); transform-origin: bottom; }
+  .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .ag-mark[data-kind='ranks'] > i { transition-delay: calc(500ms + var(--row) * 420ms); }
+  .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .ag-mark[data-kind='days'] > i { transition-delay: calc(300ms + var(--i) * 70ms); }
+  .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .ag-mark[data-kind='lines'] > i { transition-delay: calc(1300ms + var(--row) * 260ms); }
 }
 @media (prefers-reduced-motion: reduce) { .pd-agent__mark, .pd-agent__line > p { transition: none; } }
 

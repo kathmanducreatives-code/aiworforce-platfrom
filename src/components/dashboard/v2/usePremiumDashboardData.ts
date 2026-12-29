@@ -7,6 +7,8 @@ import { useSignalFeed } from '@/hooks/useSignalFeed';
 import { useApprovals } from '@/hooks/useApprovals';
 import { useAllPlans } from '@/hooks/usePlans';
 import { useLeadLibrary } from '@/hooks/leadLibrary/useLeadLibrary';
+import { useContentDrafts } from '@/hooks/useContentDrafts';
+import { briefRecord, draftRecord, signalRecord, type AgentRecords } from '@/lib/agentExperience/records';
 import { useAgentVisualStates } from '@/hooks/useAgentVisualStates';
 import { countByKey, deriveLeadDecisionState, matchesCounter } from '@/lib/leadLibrary/leadDecisionState';
 import { normalizeCompanyBrain } from '@/lib/normalizeCompanyBrain';
@@ -89,6 +91,15 @@ export function usePremiumDashboardData() {
   const workflows = useMemo(() => summarizePlans(plans, now), [plans, now]);
   const latestBrief = briefs.data?.[0] ?? null;
   const brief = briefState(latestBrief?.brief.generated_at, now);
+  // What each specialist's card and suggestions draw on (lib/agentExperience): the reads above, and Lyra's drafts.
+  const drafts = useContentDrafts(workspaceId);
+  const agentRecords: AgentRecords = useMemo(() => ({
+    found: funnel?.discovered ?? null, qualified: funnel?.qualified ?? null, buyerReady: funnel?.buyerReady ?? null,
+    approvals: approvalsLoading || approvalsError ? null : approvals.length,
+    brief: briefRecord(latestBrief?.brief, now),
+    signals: signalRecord(signalFeed.loading || signalFeed.error ? null : signalItems.map((s) => ({ created_at: s.created_at, verified: s.show_by_default, title: s.title })), now, SIGNAL_READ_CAP),
+    drafts: draftRecord(drafts.data),
+  }), [funnel, approvals.length, approvalsLoading, approvalsError, latestBrief, signalItems, signalFeed.loading, signalFeed.error, drafts.data, now]);
   const workspaceName = workspaces.find((w) => w.workspace_id === workspaceId)?.name ?? null;
 
   return {
@@ -99,7 +110,7 @@ export function usePremiumDashboardData() {
     plans, plansLoading, workflows,
     leads, funnel,
     visual, visualReady, visualFailed,
-    briefs, latestBrief, brief,
+    briefs, latestBrief, brief, agentRecords,
   };
 }
 

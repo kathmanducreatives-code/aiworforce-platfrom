@@ -65,7 +65,6 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
   // Choosing a card addresses the composer below to that specialist: the same choice as its own selector.
   const chosen = useComposerAgent();
   const choose = (id: PublicAgentId) => setComposerDraft({ agent: chosen === id ? 'auto' : id as ComposerAgentChoice });
-  const records = { found: data.funnel?.discovered ?? null, qualified: data.funnel?.qualified ?? null };
   const talk = (id: PublicAgentId) => { chat.setView({ kind: 'agent', slug: id }); chat.open(); };
 
   return (
@@ -92,7 +91,7 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
             primary={primary}
             onPrimary={() => talk(agent.id)}
             covered={chat.mode !== 'closed'}
-            mark={experience?.mark(records) ?? null}
+            mark={experience?.mark(data.agentRecords) ?? null}
             selected={chosen === agent.id}
             onSelect={experience ? () => choose(agent.id) : undefined}
           />

@@ -110,6 +110,8 @@ const tables = {
   tasks: Array.from({ length: 58 }, (_, i) => ({ id: `t${i}`, agent_slug: AG[i % 8], status: ['complete', 'completed', 'partial', 'complete', 'failed', 'complete', 'blocked', 'complete', 'pending'][(i * 4) % 9], created_at: ago(2 + i * 11), started_at: ago(2 + i * 11), finished_at: ago(1 + i * 11), completed_at: null, plan_id: `p${(i % 5) + 1}`, task_plan_id: null })),
   agents: [], signals: [],
   credit_transactions: Array.from({ length: 24 }, (_, i) => ({ id: `c${i}`, kind: i === 23 ? 'grant' : i % 3 ? 'provider_call' : 'contact_unlock', status: i === 23 ? 'granted' : i === 0 ? 'reserved' : 'charged', actual_credits: i === 23 ? 500 : i === 0 ? 0 : 2 + (i * 5) % 9, reserved_credits: i === 0 ? 4 : 0, created_at: ago(3 + i * 27), reason: null })),
+  content_item: [['First-time fix rates: what the best crews do differently', 640], ['Why Texas contractors are hiring again', 910], ['Three questions before you buy dispatch software', 480]]
+    .map(([title, n], i) => ({ id: `ci${i}`, workspace_id: 'ws', status: 'draft', format: 'linkedin_post', title, body: 'x'.repeat(n as number), source_type: 'idea', last_generation_source: 'scribe_generation', metadata: {}, created_at: ago(6 + i * 30), updated_at: ago(6 + i * 30) })),
   workspace_credit_balances: [{ balance_credits: 361, reserved_credits: 4 }],
   lead_execution_calls: [
     ...Array.from({ length: 26 }, (_, i) => ({ id: `pc${i}`, record_kind: 'provider_call', provider_id: ['leadocean', 'apify', 'firecrawl'][i % 3], status: i % 9 === 4 ? 'failed' : 'succeeded', started_at: ago(5 + i * 24), task_id: null, actual_cost_usd: i % 3 === 1 ? 0.011 + (i % 4) * 0.006 : null, estimated_cost_usd: i % 3 === 0 ? 0.02 + (i % 5) * 0.008 : null, accepted_count: i % 3 === 2 ? null : i % 7 })),

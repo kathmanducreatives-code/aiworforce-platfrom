@@ -24,12 +24,11 @@ export default function DashboardComposer({ data, draft }: { data: PremiumDashbo
   const chosen = useComposerAgent();
   const experience = agentExperience(chosen);
   const agent = experience ? lookupPublicAgent(chosen) : null;
-  const found = data.funnel?.discovered ?? null, qualified = data.funnel?.qualified ?? null;
   const suggestions = useMemo(
     () => experience
-      ? experience.starters(data.brain, { found, qualified }).slice(0, 3).map((s) => ({ label: s.title, text: s.prompt }))
+      ? experience.starters(data.brain, data.agentRecords).slice(0, 3).map((s) => ({ label: s.title, text: s.prompt }))
       : brainSuggestions(data.brain, { approvals: data.approvals.length, brainReady: data.brainReady }),
-    [experience, found, qualified, data.brain, data.approvals.length, data.brainReady],
+    [experience, data.agentRecords, data.brain, data.approvals.length, data.brainReady],
   );
   const brain = data.brainLoading ? 'Reading Company Brain…' : data.brainReady ? 'Company Brain connected' : 'Company Brain incomplete';
   return (

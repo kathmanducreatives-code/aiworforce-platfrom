@@ -9,10 +9,11 @@
 .ag-welcome h2 { font-size: 30px; line-height: 1.1; font-weight: 560; letter-spacing: -0.026em; color: var(--ag-fg); }
 .ag-welcome__role { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-top: 6px; font-size: 13.5px; color: var(--ag-fg-3); }
 .ag-welcome__line { margin-top: 14px; font-size: 16px; line-height: 1.55; letter-spacing: -0.006em; color: var(--ag-fg-2); text-wrap: pretty; }
-.ag-welcome__note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px; border-top: 1px solid var(--ag-hairline); font-size: 13px; line-height: 1.5; color: var(--ag-fg-3); }
-.ag-welcome__note b { font-weight: 450; color: var(--ag-fg-2); }
+.ag-welcome__note { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 16px; padding: 12px; border-top: 1px solid var(--ag-hairline); font-size: 13px; line-height: 1.5; color: var(--ag-fg-3); }
+.ag-welcome__note b { display: inline-block; font-weight: 450; color: var(--ag-fg-2); }
+.ag-welcome__note span > span { margin-right: 6px; }
 .ag-welcome__note[data-tone='attention'] { color: rgb(222 186 124); }
-.ag-welcome__note button { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; color: var(--ag-fg-2); }
+.ag-welcome__note button { display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; color: var(--ag-fg-2); }
 .ag-welcome__note button:hover { color: var(--ag-fg); }
 .ag-welcome__starters { border-top: 1px solid var(--ag-hairline); padding-top: 4px; }
 .ag-welcome__starters .ag-idea { padding: 13px 12px; }
@@ -40,8 +41,7 @@
   .ag-welcome h2 { font-size: 23px; }
   .ag-welcome__line { margin-top: 8px; font-size: 14.5px; line-height: 1.5; }
   .ag-welcome__group { display: none; } /* the title says it; the words need the width */
-  .ag-welcome__note { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .ag-welcome__note button { grid-area: 1 / 2; }
+  .ag-welcome__role > [aria-hidden] { display: none; } /* the status may take its own line */
   .ag-welcome__starters .ag-idea { gap: 10px; }
 }
 

@@ -4,14 +4,13 @@ import { ArrowUpRight, ArrowRight } from 'lucide-react';
 import type { PublicAgentId } from '@/config/agentRegistry';
 import { profileCopyOf } from '@/config/agentProfiles';
 import type { AgentExperience, Starter } from '@/lib/agentExperience/experience';
-import { deriveLeadDecisionState, countByKey } from '@/lib/leadLibrary/leadDecisionState';
 import { toSavedBrainView } from '@/lib/companyBrainView';
 import { resolveAgent } from '@/lib/agentResolver';
 import { prepareChatDraft } from '@/lib/chatDraft';
 import { useChatWorkspace } from '@/contexts/ChatWorkspaceContext';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useCompanyBrain } from '@/hooks/useCompanyBrain';
-import { useLeadLibrary } from '@/hooks/leadLibrary/useLeadLibrary';
+import { useAgentRecords } from '@/hooks/useAgentRecords';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useLiveFace } from '@/hooks/useLiveFace';
 import { useAllPlans } from '@/hooks/usePlans';
@@ -35,7 +34,7 @@ export default function AgentWelcome({ slug, experience }: { slug: string; exper
   const listed = !useIsMobile() && historyOpen; // the conversation list is already beside this page
   const status = useChatAgentStatus()(agent.id);
   const { data: brainRow, loading: brainLoading, error: brainError } = useCompanyBrain();
-  const leads = useLeadLibrary();
+  const records = useAgentRecords(agent.id);
   const { conversations } = useUserConversations();
   const { plans } = useAllPlans(workspaceId, 50);
 
@@ -44,18 +43,14 @@ export default function AgentWelcome({ slug, experience }: { slug: string; exper
   const live = useLiveFace(face, agent.id, { enabled: !!art, tone: status?.tone ?? null, host: '.ag-welcome__figure', gestures: true });
 
   const brain = useMemo(() => (brainRow?.profile ? toSavedBrainView(brainRow.profile as Record<string, unknown>).brain : null), [brainRow?.profile]);
-  const records = useMemo(() => {
-    if (!leads.data) return { found: null, qualified: null };
-    const states = leads.data.map(deriveLeadDecisionState);
-    return { found: countByKey(states, 'all'), qualified: countByKey(states, 'qualified') };
-  }, [leads.data]);
   const facts = experience.context(brain);
   const brainUnknown = brainLoading || (!!brainError && !brainRow);
 
   const recent = useMemo(() => {
     const named = new RegExp(`@${agent.name}\\b`, 'i');
     return [
-      ...conversations.filter((c) => resolveAgent(c.agent_slug).id === agent.id && c.agent_slug !== 'pilot')
+      // general chats are Orion's, as the conversation list says
+      ...conversations.filter((c) => resolveAgent(c.agent_slug).id === agent.id)
         .map((c) => ({ key: c.id, title: c.title?.trim() || 'New chat', at: c.updated_at, open: () => setView({ kind: 'chat', conversationId: c.id, agentSlug: c.agent_slug }) })),
       ...plans.filter((p) => named.test(p.user_instruction ?? ''))
         .map((p) => ({ key: p.id, title: p.user_instruction ?? '', at: p.created_at ?? '', open: () => setView({ kind: 'conversation', planId: p.id }) })),
@@ -79,12 +74,12 @@ export default function AgentWelcome({ slug, experience }: { slug: string; exper
         </header>
 
         {status?.tone === 'attention' && (
-          <p className="ag-welcome__note" data-tone="attention">{status.reason}
+          <p className="ag-welcome__note" data-tone="attention"><span>{status.reason}</span>
             <button type="button" onClick={() => leave('/awaiting-you')}>Review <ArrowRight size={13} aria-hidden /></button></p>
         )}
         {!brainUnknown && (
           <p className="ag-welcome__note">
-            {facts.length ? <><span>Working from your Company Brain</span><b>{facts.join(' · ')}</b></> : <span>{experience.missingContext}</span>}
+            {facts.length ? <span><span>Working from your Company Brain</span> <b>{facts.join(' · ')}</b></span> : <span>{experience.missingContext}</span>}
             <button type="button" onClick={() => leave('/company-brain')}>{facts.length ? 'Open' : 'Complete it'} <ArrowRight size={13} aria-hidden /></button>
           </p>
         )}
