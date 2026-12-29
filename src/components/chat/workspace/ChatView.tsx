@@ -1,6 +1,6 @@
 import MarkdownText from './MarkdownText';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowDown, Copy, Check, AlertCircle } from 'lucide-react';
+import { ArrowDown, Copy, Check, AlertCircle } from 'lucide-react';
 import { useChatConversation } from '@/hooks/useChatConversation';
 import { useChatWorkspace, type LeadResultsPanelMeta } from '@/contexts/ChatWorkspaceContext';
 import { resolveAgent, resolveAgentFromMetadata } from '@/lib/agentResolver';
@@ -400,17 +400,15 @@ export default function ChatView({ conversationId, agentSlug, pendingUserText, a
   );
 }
 
+/** Another specialist answers from here. Not called a hand-off: two answers in a row do not prove one. */
 function HandoffDivider({ fromSlug, toSlug }: { fromSlug: string; toSlug: string }) {
   const from = resolveAgent(fromSlug);
   const to = resolveAgent(toSlug);
   return (
-    <div className="mt-8 flex items-center gap-2 py-0.5 select-none text-[12px] text-[var(--ag-text-2)]" aria-label={`Handoff from ${from.name} to ${to.name}`}>
+    <div className="mt-8 flex items-center gap-2 py-0.5 select-none text-[12px] text-[var(--ag-text-2)]" aria-label={`${to.name} answers after ${from.name}`}>
       <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />
-      <AgentAvatar slug={from.id} size="xs" ring={false} />
-      <span>{from.name}</span>
-      <ArrowRight className="h-3 w-3 text-[var(--ag-fg-4)]" aria-hidden />
       <AgentAvatar slug={to.id} size="xs" ring={false} />
-      <span className="text-[var(--ag-text)]">{to.name}</span>
+      <span>Now with <span className="text-[var(--ag-text)]">{to.name}</span></span>
       <span className="h-px flex-1 bg-[var(--ag-border)]" aria-hidden />
     </div>
   );

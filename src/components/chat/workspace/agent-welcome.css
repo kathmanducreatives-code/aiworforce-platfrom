@@ -24,8 +24,10 @@
 .ag-welcome__recent h3 { padding: 0 12px 4px; font-size: 13px; font-weight: 450; color: var(--ag-fg-3); }
 .ag-welcome__recent button { display: flex; width: 100%; align-items: baseline; gap: 16px; padding: 7px 12px; border-radius: 8px; text-align: left; font-size: 13.5px; color: var(--ag-fg-2); }
 .ag-welcome__recent button:hover { background: rgb(255 255 255 / 0.03); color: var(--ag-fg); }
-.ag-welcome__recent span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-welcome__recent button > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-welcome__recent time { flex: none; font-size: 12px; color: var(--ag-fg-3); font-variant-numeric: tabular-nums; }
+.ag-welcome__work button { align-items: center; } .ag-welcome__work button:disabled { cursor: default; background: none; color: var(--ag-fg-2); }
+.ag-welcome__work .ag-status { flex: none; } .ag-welcome__work time { min-width: 58px; text-align: right; }
 .ag-welcome__never { margin-top: 20px; padding: 0 12px; font-size: 12.5px; color: var(--ag-fg-3); }
 .ag-welcome button:focus-visible { outline: 2px solid rgb(57 196 169 / 0.6); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {

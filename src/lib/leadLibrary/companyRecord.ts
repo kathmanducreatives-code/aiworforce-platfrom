@@ -62,6 +62,8 @@ export interface CompanyRecord {
   people: RecordPerson[];
   /** The stored `accounts.source`, as written. */
   sourceKey: string | null;
+  /** The signal a hand-off brought this company from, when its provenance names one. */
+  sourceSignalId?: string | null;
 }
 
 function readChecks(v: unknown): RecordCheck[] {
@@ -131,7 +133,7 @@ export function readCompanyRecord(input: CompanyRecordInput): CompanyRecord {
       eventDate: str(s.event_date), collectedAt: str(s.collected_at), source: sourceName(str(s.provider)), sourceKey: str(s.provider),
     })),
     verification: has ? { at: str(v.verified_at), stale, gaps: list(v.remaining_gaps).map((g) => str(g.reason) ?? words(String(g.dimension ?? ""))).filter(Boolean), identity: str(obj(v.record).identity) } : null,
-    blockers: strs(p.outreach_blockers), people: input.people, sourceKey: input.accountSource,
+    blockers: strs(p.outreach_blockers), people: input.people, sourceKey: input.accountSource, sourceSignalId: str(obj(p.provenance).source_signal_id),
   };
 }
 

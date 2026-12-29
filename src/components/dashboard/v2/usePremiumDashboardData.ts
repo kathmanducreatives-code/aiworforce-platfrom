@@ -39,7 +39,7 @@ export function usePremiumDashboardData() {
   const { approvals, loading: approvalsLoading, error: approvalsError, reload: reloadApprovals } = useApprovals(workspaceId);
   const { plans, loading: plansLoading, error: plansError } = useAllPlans(workspaceId, PLAN_READ_CAP);
   const leads = useLeadLibrary();
-  const { states: visual, ready: visualReady, failed: visualFailed } = useAgentVisualStates(workspaceId);
+  const { states: visual, ready: visualReady, failed: visualFailed, waiting } = useAgentVisualStates(workspaceId);
   const briefs = useQuery({
     queryKey: ['orion-briefs', workspaceId],
     enabled: !!workspaceId,
@@ -109,7 +109,7 @@ export function usePremiumDashboardData() {
     approvals, approvalsLoading, approvalsError, reloadApprovals, plansError, accounts, signalRecords,
     plans, plansLoading, workflows,
     leads, funnel,
-    visual, visualReady, visualFailed,
+    visual, visualReady, visualFailed, waiting,
     briefs, latestBrief, brief, agentRecords,
   };
 }

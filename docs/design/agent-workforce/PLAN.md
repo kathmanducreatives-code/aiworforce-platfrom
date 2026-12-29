@@ -38,7 +38,7 @@ arms cannot. Hand gestures would need new artwork or rigged 3D models. No 3D dep
 2. Review and refine with the owner.
 3. **Orion, Lisa, Lyra (done):** one entry each in `agentExperience` and `gestures`; records read in one place (`records.ts`).
 4. **Departments (done):** contextual "Ask" on companies, signals, insights and figures; see below.
-5. Hand-offs, history by agent, full regression.
+5. Hand-offs and live work states (below). Then the full regression.
 
 ## Departments: asking about what is on screen
 
@@ -60,3 +60,29 @@ reported, open as open, unread as not known.
 Left out, because the server cannot do it properly yet:
 - Lyra rewriting an outreach opener: the chat has no link to the stored opener and would create a new content draft.
 - Lyra on a sequence: a sequence is not a record the chat can read.
+
+## Hand-offs and live work
+
+Everything here is read from stored rows. Nothing is inferred from two things happening one after the other.
+
+- `lib/agentExperience/work.ts`: what a task row says (working, queued, needs you, paused, no recent update,
+  completed, failed, not started), one specialist's latest work, the hand-off between two steps, and the one
+  line under a plan's conversation.
+- `lib/agentExperience/trail.ts` and `components/agents/WorkTrail.tsx`: who has worked on one signal or company,
+  shown in the signal report and in a company's history. A step with no recorded author carries no name (the
+  first message to a buyer is one). A verdict uses the time it was made, not the lead's last change.
+- The agent's chat page names the request it is waiting on, what it is working on, and its latest work.
+- `/signals?signal=<id>` opens one signal, so a company's history can link back to where it came from.
+
+Corrected on the way:
+
+- A plan's conversation looked for `from_task_id` / `to_task_id`; `run-agent` writes `task_id` and
+  `next_agent_slug`. No hand-off was ever shown. An event with `skipped_agent` has the same type and is not one.
+- The line under a plan always said Lyra was waiting, whoever was.
+- A queued step was shown as "thinking", and a running one named a model that was only a constant in the page.
+- "Handoff from X to Y" between two chat answers now reads "Now with Y": nothing recorded a hand-off there.
+
+Left out, because the system does not record or run it:
+
+- The collaboration service (`agent-collaboration`, `agent_handoffs`) is off by default and its migration is held.
+- `run-agent` inserts into `handoffs` with columns that differ from the generated types, so that table is not read.

@@ -488,6 +488,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd-agent__line { display: grid; }
 .pd-agent__line > p { grid-area: 1 / 1; transition: opacity 220ms ease; }
 .pd-agent__fact { margin-top: 3px; font-size: 13px; color: var(--tg-text-2); font-variant-numeric: tabular-nums; opacity: 0; }
+.pd-agent__fact[data-waiting] { color: var(--ag-attention); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) :is(.pd-agent__mark, .pd-agent__fact) { opacity: 1; }
 .pd-agent[data-marked]:is(:hover, :focus-within, [data-selected]) .pd-agent__role { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {

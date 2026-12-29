@@ -23,6 +23,9 @@ import {
 import type { LeadDecisionState } from "@/lib/leadLibrary/leadDecisionState";
 import { bestPerson, decisionStatus, dimensionName, nextStep, openRequirements, personStatus, sourceName, timingEvidence, verificationStatus, type CriterionStatus, type DeskTab, type RecordCheck, type RecordPerson, type Tone } from "@/lib/leadLibrary/companyRecord";
 import AskAgent from "@/components/agents/AskAgent";
+import WorkTrail, { type TrailRow } from "@/components/agents/WorkTrail";
+import { useSourceSignal, useTrailRecords } from "@/hooks/useRecordTrail";
+import { companyTrail, inOrder } from "@/lib/agentExperience/trail";
 import { askCompany } from "@/lib/agentExperience/asks";
 import { companyAsk } from "@/lib/leadLibrary/companyRecord";
 import { useLeadActions } from "../library/useLeadActions";
@@ -348,14 +351,17 @@ function Activity({ lead }: { lead: LeadRow }) {
   };
   const rec = lead.canonical?.record, research = lead.canonical?.research;
   // Only what is stored with a time. Nothing is inferred to fill a gap.
-  const events = [
-    { at: lead.createdAt, what: "Added to the library", by: sourceName(rec?.sourceKey) },
-    { at: rec?.decidedAt, what: `Checked against your criteria: ${rec?.verdict === "qualified" ? "qualified" : rec?.verdict === "rejected" ? "not qualified" : "needs verification"}`, by: "ATLAS" },
-    { at: rec?.verification?.at, what: "Company verification ran", by: "ATLAS" },
-    { at: research?.succeededAt, what: "Company researched", by: "ATLAS" },
-    { at: lead.opener?.generatedAt, what: "Opener drafted", by: null },
-    ...loadLocalAug(lead.workspaceId).activity.filter((a) => a.leadId === lead.id).map((a) => ({ at: a.at, what: a.type, by: "Set by hand" })),
-  ].filter((e): e is { at: string; what: string; by: string | null } => !!day(e.at)).sort((a, b) => b.at.localeCompare(a.at));
+  const signal = useSourceSignal(rec?.sourceSignalId ?? null), read = useTrailRecords({ drafts: false });
+  const source = sourceName(rec?.sourceKey);
+  const row = (key: string, at: string | null | undefined, what: string, by: string | null, detail: string | null): TrailRow => ({ key, at: at ?? null, what, by, detail, agent: null, route: null });
+  const events = inOrder<TrailRow>([
+    ...companyTrail({
+      signal, verdict: rec?.verdict ?? null, decidedAt: rec?.decidedAt ?? null, verifiedAt: rec?.verification?.at ?? null, researchedAt: research?.succeededAt ?? null,
+      leadId: lead.canonical?.identity.canonicalLeadId ?? null, briefs: read.briefs, opener: lead.opener?.generatedAt ? { at: lead.opener.generatedAt } : null,
+    }),
+    row("added", lead.createdAt, "Added to the library", null, source && `From ${source}`),
+    ...loadLocalAug(lead.workspaceId).activity.filter((a) => a.leadId === lead.id).map((a) => row(a.id, a.at, a.type, "You", null)),
+  ]).filter((e) => !!day(e.at) || e.key === "signal");
   const pick = <T extends string>(label: string, value: T, names: Record<T, string>, allowed: T[], locked: readonly T[], onPick: (v: T) => void) => (
     <label>{label}
       <select className="lib-select" value={value} onChange={(e) => onPick(e.target.value as T)}>
@@ -375,7 +381,8 @@ function Activity({ lead }: { lead: LeadRow }) {
         <p className="sd-quiet">This is your own record, kept in this browser. Changing it sends nothing.</p>
       </ReportSection>
       <ReportSection title="History">
-        {events.length ? <ul className="co-log">{events.map((e, i) => <li key={i}><time dateTime={e.at} title={new Date(e.at).toLocaleString()}>{day(e.at)}</time><span>{e.what}{e.by && <small>{e.by}</small>}</span></li>)}</ul> : <p className="sd-quiet">Nothing is recorded yet.</p>}
+        {events.length ? <WorkTrail steps={events} label={`Who has worked on ${lead.name}`} /> : <p className="sd-quiet">Nothing is recorded yet.</p>}
+        {read.failed && <p className="sd-quiet">Orion’s briefs could not be read, so any mention there is missing here.</p>}
       </ReportSection>
       <ReportSection title="Lists and tags">
         {lead.lists.length + lead.tags.length ? <div className="co-tags">{lead.lists.map((l) => <span key={l}>{l}</span>)}{lead.tags.map((t) => <span key={t}>#{t}</span>)}</div> : <p className="sd-quiet">None. Select this company in the library to add it to a list or tag it.</p>}

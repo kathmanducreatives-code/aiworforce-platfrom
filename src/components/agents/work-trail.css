@@ -1,0 +1,22 @@
+/* Who has worked on a record (WorkTrail.tsx): faces on one thin line, in the order it happened. */
+.ag-trail { width: 100%; }
+.ag-trail li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 62px; align-items: start; gap: 0 14px; padding-bottom: 18px; }
+.ag-trail li:last-child { padding-bottom: 0; }
+.ag-trail li:not(:last-child)::before { content: ''; position: absolute; left: 13.5px; top: 32px; bottom: 4px; width: 1px; background: var(--ag-hairline); }
+.ag-trail li > i { display: grid; place-items: center; width: 28px; height: 28px; color: var(--ag-fg-3); }
+.ag-trail li > i:empty::after { content: ''; width: 7px; height: 7px; border-radius: 99px; background: var(--ag-fg-4); }
+.ag-trail li > i svg { width: 15px; height: 15px; }
+.ag-trail p { font-size: 14px; line-height: 28px; color: var(--ag-fg-2); overflow-wrap: anywhere; }
+.ag-trail p b { font-weight: 500; color: var(--ag-fg); }
+.ag-trail p b:empty { display: none; }
+.ag-trail .ag-trail__d { margin-top: -2px; font-size: 13px; line-height: 1.5; color: var(--ag-fg-3); }
+.ag-trail time { grid-column: 3; font-size: 13px; line-height: 28px; color: var(--ag-fg-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ag-trail li > button { grid-column: 4; display: inline-flex; align-items: center; justify-self: end; gap: 4px; min-height: 28px; border-radius: 6px; font-size: 13px; color: var(--ag-fg-2); }
+.ag-trail li > button:hover { color: var(--ag-fg); }
+.ag-trail li > button svg { width: 13px; height: 13px; }
+.ag-trail li > button:focus-visible { outline: 2px solid rgb(57 196 169 / 0.6); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .ag-trail li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .ag-trail p { line-height: 1.5; padding-top: 3px; } .ag-trail .ag-trail__d { padding-top: 0; }
+  .ag-trail li > button { grid-column: 2; justify-self: start; min-height: 40px; }
+}

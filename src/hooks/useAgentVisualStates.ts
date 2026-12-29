@@ -6,8 +6,9 @@ import { subscribeActivityFeed } from '@/lib/orchestration';
 import { withAuthLockRetry } from '@/lib/authLockRetry';
 import { coalesceLoads } from '@/lib/chat/coalescedLoad';
 import { fetchAgentSlugs, fetchLiveTasks, fetchPlanningPlans, fetchTaskSlugs } from '@/lib/agent3d/liveSources';
+import { waitingItems } from '@/lib/agentExperience/work';
 import {
-  anyAgentWorking, attributeApprovals, deriveAgentVisualStates, nextVisualExpiry,
+  anyAgentWorking, attributeApprovals, deriveAgentVisualStates, nextVisualExpiry, visualAgentKey,
   type AgentVisualState, type LiveChat, type LivePlan, type LiveSnapshot, type LiveTask, type VisualAgentKey,
 } from '@/lib/agent3d/visualState';
 
@@ -33,7 +34,7 @@ const WORKING_HEARTBEAT_MS = 30_000;
  * every 30 s only while some agent is actually running. Time-based changes
  * (a run going stale, a finish leaving its window) use one timer, no reads.
  */
-export function useAgentVisualStates(workspaceId: string | null): { states: Record<VisualAgentKey, AgentVisualState>; ready: boolean; failed: boolean } {
+export function useAgentVisualStates(workspaceId: string | null): { states: Record<VisualAgentKey, AgentVisualState>; ready: boolean; failed: boolean; /** what each specialist is waiting on, in the requests' own words, longest wait first */ waiting: Partial<Record<VisualAgentKey, { id: string; title: string }[]>> } {
   const { approvals } = useApprovals(workspaceId);
   const { data: brain } = useCompanyBrain();
   const { pending, view } = useChatWorkspace();
@@ -129,5 +130,11 @@ export function useAgentVisualStates(workspaceId: string | null): { states: Reco
     return () => window.clearInterval(id);
   }, [working]);
 
-  return { states, ready, failed };
+  const waiting = useMemo(() => {
+    const by: Partial<Record<VisualAgentKey, typeof approvals>> = {};
+    snapshot.approvals.forEach((a, i) => { const k = visualAgentKey(a.agentSlug); if (k) (by[k] ??= []).push(approvals[i]); });
+    return Object.fromEntries(Object.entries(by).map(([k, xs]) => [k, waitingItems(xs)]));
+  }, [snapshot.approvals, approvals]);
+
+  return { states, ready, failed, waiting };
 }

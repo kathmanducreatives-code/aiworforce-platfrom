@@ -3,7 +3,7 @@
 // (signal intelligence, plan detail, or LISA). The same hooks, filters, review writes, monitoring
 // decisions, Run once and radar scan as before the redesign; only the presentation changed.
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Loader2, MessageSquare, Radar, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -93,6 +93,14 @@ export default function Signals() {
     if (panel?.kind === 'signal') refocus.current = { id: panel.id };
     setExpanded(false); setReportTab('overview'); setHeld([]); setPanel(null);
   };
+  // A link from another record (a company's history) opens its signal once; the address is then clean again.
+  const linked = params.get('signal');
+  useEffect(() => {
+    if (!linked || loading || error) return;
+    if (signals.some((s) => s.id === linked)) setPanel({ kind: 'signal', id: linked });
+    else toast.info('That signal is no longer in the feed.');
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('signal'); return n; }, { replace: true });
+  }, [linked, loading, error, signals, setParams]);
   const deskOpen = wide && panel?.kind === 'signal' && signals.some((s) => s.id === panel.id);
   const wasOpen = useRef(false);
   useLayoutEffect(() => {

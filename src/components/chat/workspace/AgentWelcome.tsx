@@ -18,7 +18,9 @@ import { useRelativeTime } from '@/hooks/useRelativeTime';
 import { useUserConversations } from '@/hooks/useUserConversations';
 import { AgentStatusChip } from '@/components/agents/AgentStatusChip';
 import { dashboardPortrait } from '@/components/dashboard/v2/dashboardPortraits';
-import { useChatAgentStatus } from './chatAgentStatus';
+import { useAgentWork } from '@/hooks/useAgentWork';
+import { WORK_WORD, type WorkItem } from '@/lib/agentExperience/work';
+import { useChatAgentStatus, useChatAgentWaiting } from './chatAgentStatus';
 import './agent-welcome.css';
 
 /**
@@ -33,6 +35,10 @@ export default function AgentWelcome({ slug, experience }: { slug: string; exper
   const { setView, close, historyOpen } = useChatWorkspace();
   const listed = !useIsMobile() && historyOpen; // the conversation list is already beside this page
   const status = useChatAgentStatus()(agent.id);
+  const waiting = useChatAgentWaiting()(agent.id);
+  const work = useAgentWork(workspaceId, agent.id, status?.tone ?? null);
+  const running = work?.find((w) => w.state === 'working');
+  const past = work?.filter((w) => w !== running) ?? [];
   const { data: brainRow, loading: brainLoading, error: brainError } = useCompanyBrain();
   const records = useAgentRecords(agent.id);
   const { conversations } = useUserConversations();
@@ -73,9 +79,17 @@ export default function AgentWelcome({ slug, experience }: { slug: string; exper
           </div>
         </header>
 
-        {status?.tone === 'attention' && (
-          <p className="ag-welcome__note" data-tone="attention"><span>{status.reason}</span>
+        {(waiting.length > 0 || status?.tone === 'attention') && (
+          <p className="ag-welcome__note" data-tone="attention"><span>{waiting.length ? <><span>Waiting for your decision</span> <b>{waiting[0].title}</b>{waiting.length > 1 && ` and ${waiting.length - 1} more`}</> : status?.reason}</span>
             <button type="button" onClick={() => leave('/awaiting-you')}>Review <ArrowRight size={13} aria-hidden /></button></p>
+        )}
+        {status?.tone === 'blocked' && (
+          <p className="ag-welcome__note" data-tone="attention"><span>{status.reason}</span>
+            <button type="button" onClick={() => leave('/company-brain')}>Complete it <ArrowRight size={13} aria-hidden /></button></p>
+        )}
+        {running && (
+          <p className="ag-welcome__note"><span><span>Working on</span> <b>{running.title}</b></span>
+            {running.planId && <button type="button" onClick={() => setView({ kind: 'conversation', planId: running.planId! })}>Follow <ArrowRight size={13} aria-hidden /></button>}</p>
         )}
         {!brainUnknown && (
           <p className="ag-welcome__note">
@@ -96,6 +110,14 @@ export default function AgentWelcome({ slug, experience }: { slug: string; exper
           ))}
         </ul>
 
+        {past.length > 0 && (
+          <section className="ag-welcome__recent ag-welcome__work" aria-label={`${agent.name}’s latest work`}>
+            <h3>Latest work</h3>
+            <ul>{past.map((w) => <WorkLine key={w.id} item={w} onOpen={w.planId ? () => setView({ kind: 'conversation', planId: w.planId! }) : undefined} />)}</ul>
+          </section>
+        )}
+        {work === null && <p className="ag-welcome__never">{agent.name}’s latest work could not be loaded.</p>}
+
         {!listed && recent.length > 0 && (
           <section className="ag-welcome__recent" aria-label={`Recent with ${agent.name}`}>
             <h3>Recent with {agent.name}</h3>
@@ -106,6 +128,16 @@ export default function AgentWelcome({ slug, experience }: { slug: string; exper
         {never.length > 0 && <p className="ag-welcome__never">{never.map((n) => `Never ${n.charAt(0).toLowerCase()}${n.slice(1)}.`).join(' ')}</p>}
       </div>
     </div>
+  );
+}
+
+/** One recorded task: what it was, how it ended or stands, and when. It opens the plan it belongs to. */
+function WorkLine({ item, onOpen }: { item: WorkItem; onOpen?: () => void }) {
+  const rel = useRelativeTime(item.at ?? ''), word = WORK_WORD[item.state];
+  return (
+    <li><button type="button" onClick={onOpen} disabled={!onOpen}>
+      <span>{item.title}</span><AgentStatusChip status={{ ...word, reason: word.label }} />{item.at && <time dateTime={item.at}>{rel}</time>}
+    </button></li>
   );
 }
 

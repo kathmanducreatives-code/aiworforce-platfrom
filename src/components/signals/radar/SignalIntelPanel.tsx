@@ -13,6 +13,9 @@ import {
 import { brainTexts } from '@/lib/editorialText';
 import { atlasHandoffOffer } from '@/lib/signalAtlasHandoff';
 import { buildTurnIntoCommand, buildTurnIntoMetadata } from '@/lib/signalIdeaActions';
+import WorkTrail from '@/components/agents/WorkTrail';
+import { useTrailRecords } from '@/hooks/useRecordTrail';
+import { signalTrail } from '@/lib/agentExperience/trail';
 import AskAgent from '@/components/agents/AskAgent';
 import { useAskAgent } from '@/hooks/useAskAgent';
 import { askSignalLisa, askSignalLyra, askSignalOrion } from '@/lib/agentExperience/asks';
@@ -87,6 +90,9 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
   const session = useMemo(() => (flow.run ? atlasFromRun(flow.run, v.company) : null), [flow.run, v.company]);
   const atlas = session ?? stored.record;
   useEffect(() => { if (flow.run) void qc.invalidateQueries({ queryKey: ['signal-atlas-record', workspaceId, v.id] }); }, [flow.run, qc, workspaceId, v.id]);
+
+  const passed = useTrailRecords({ drafts: true });
+  const trail = canonical ? signalTrail({ signal: { id: v.id, detectedAt: signal.created_at, company: v.company, standing: null }, atlas, briefs: passed.briefs, drafts: passed.drafts }) : [];
 
   const sources = dossierSources(signal);
   const report = useMemo(() => signalReport(signal, savedBrain, v, headline), [signal, savedBrain, v, headline]);
@@ -170,6 +176,12 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
               {tab === 'overview' && (
                 <IntelligenceBrief v={v} report={report} sourceCount={sources.length} hasPassage={sources.some((s) => !!s.excerpt?.trim())} agentName={lisa.agent}
                   onQualify={handoff && !competitor && check.ok ? qualify : undefined} qualifyLabel={qualifyLabel} onShowEvidence={() => open('evidence')} onShowActions={() => open('actions')} />
+              )}
+              {tab === 'overview' && (trail.length > 1 || (canonical && passed.failed)) && (
+                <ReportSection title="Who has worked on this" by="From recorded steps">
+                  <WorkTrail steps={trail} label="Who has worked on this signal" />
+                  {passed.failed && <p className="sd-quiet">Some records could not be read, so a brief or a draft may be missing here.</p>}
+                </ReportSection>
               )}
               {tab === 'evidence' && (
                 <div data-testid="signal-sources">

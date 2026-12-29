@@ -1,10 +1,8 @@
-import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useRelativeTime } from '@/hooks/useRelativeTime';
 import { useAgents } from '@/hooks/useAgents';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { profileById } from '@/lib/agentDeptIndex';
-import { deptDot, deptText, deptRing } from '@/data/agentProfiles';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Loader2, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useState } from 'react';
@@ -12,6 +10,9 @@ import OutputRenderer from '../output/OutputRenderer';
 import AmbientShimmer from '../effects/AmbientShimmer';
 import type { ChatMessage } from '@/lib/chatMessageStream';
 import { toast } from 'sonner';
+import { AgentStatusChip } from '@/components/agents/AgentStatusChip';
+import { WORK_WORD } from '@/lib/agentExperience/work';
+import { lookupPublicAgent } from '@/config/agentRegistry';
 import AgentPortrait from '@/components/agents/AgentPortrait';
 
 interface Props {
@@ -22,22 +23,21 @@ export default function AgentBubble({ msg }: Props) {
   const { workspaceId } = useWorkspace();
   const { agents } = useAgents(workspaceId);
   const profile = profileById(agents, msg.agentId);
-  const dept = profile?.department ?? 'operations';
+  const role = lookupPublicAgent(msg.task.agent_slug)?.title;
   const initial = (profile?.name ?? '?').charAt(0);
   const rel = useRelativeTime(msg.ts);
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
 
-  const tone = deptText[dept];
-  const dot = deptDot[dept];
-  const ring = deptRing[dept];
+  /** neither running nor finished: the row's own state, said plainly */
+  const resting = msg.state !== 'working' && msg.state !== 'done' && msg.state !== 'failed';
+  const took = msg.task.started_at && msg.task.finished_at ? Math.round((Date.parse(msg.task.finished_at) - Date.parse(msg.task.started_at)) / 1000) : null;
 
   return (
     <div className="flex items-start gap-3">
       <div className="relative">
         <div className={cn(
-          'h-9 w-9 rounded-full ring-2 flex items-center justify-center text-sm font-semibold bg-card border border-border/60',
-          ring, tone,
-          msg.state !== 'done' && msg.state !== 'failed' && 'animate-pulse',
+          'h-9 w-9 rounded-full flex items-center justify-center text-sm font-semibold bg-card border border-border/60',
+          msg.state === 'working' && 'motion-safe:animate-pulse',
         )}>
           {profile?.image ? (
             <AgentPortrait agentId={profile.id} name={profile.name} src={profile.image} ring={false} decorative interactive={false} />
@@ -47,9 +47,8 @@ export default function AgentBubble({ msg }: Props) {
 
       <div className="min-w-0 flex-1 max-w-[78%]">
         <div className="flex items-center gap-2 mb-1">
-          <span className={cn('text-xs font-semibold', tone)}>{profile?.name ?? 'Agent'}</span>
-          <span className={cn('h-1 w-1 rounded-full', dot)} />
-          <span className="text-[12px] text-muted-foreground">{dept}</span>
+          <span className="text-[13px] font-medium text-[var(--ag-fg)]">{profile?.name ?? 'Agent'}</span>
+          {role && <span className="text-[12px] text-muted-foreground">{role}</span>}
         </div>
 
         <Tooltip>
@@ -58,53 +57,36 @@ export default function AgentBubble({ msg }: Props) {
               'relative overflow-hidden rounded-2xl rounded-bl-sm bg-card/80 border border-border/60 px-4 py-3 text-sm text-foreground/95 leading-relaxed',
               `shadow-[0_0_0_1px_hsl(var(--border)/0.4),0_8px_24px_-12px_hsl(var(--background)/0.8)]`,
             )}>
-              <AmbientShimmer active={msg.state === 'working' || msg.state === 'thinking'} tone={dot} />
+              <AmbientShimmer active={msg.state === 'working'} tone="bg-[var(--ag-info)]" />
 
-              {msg.state === 'thinking' && (
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <span className={cn('text-xs', tone)}>{profile?.name ?? 'Agent'} is thinking</span>
-                  <span className="flex gap-1">
-                    {[0, 1, 2].map((i) => (
-                      <motion.span
-                        key={i}
-                        className={cn('h-1.5 w-1.5 rounded-full', dot)}
-                        animate={{ opacity: [0.3, 1, 0.3] }}
-                        transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }}
-                      />
-                    ))}
-                  </span>
+              {resting && (
+                <div className="space-y-1">
+                  <AgentStatusChip status={{ ...WORK_WORD[msg.state], reason: WORK_WORD[msg.state].label }} />
+                  {msg.task.description && <p className="text-[13px] text-muted-foreground">{msg.task.description}</p>}
                 </div>
               )}
 
               {msg.state === 'working' && (
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <Loader2 className={cn('h-3.5 w-3.5 animate-spin', tone)} />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--ag-info)]" />
                     <span className="text-xs text-foreground/90">{msg.task.description}</span>
                   </div>
                   {/* UI-2: no progress bar. The old bar animated 0→90% over 12s whatever the task was doing —
                       progress nobody measured. The spinner and the task's own description are the truth. */}
-                  {profile && (
-                    <div className="text-[12px] text-muted-foreground">
-                      {profile.model}
-                    </div>
-                  )}
                 </div>
               )}
 
               {msg.state === 'done' && (
                 <div className="space-y-3">
-                  <OutputRenderer output={msg.task.output} />
+                  {msg.task.description && <p className="text-[13px] text-muted-foreground">{msg.task.description}</p>}
+                  {msg.task.output != null && <OutputRenderer output={msg.task.output} />}
                   <div className="flex items-center justify-between pt-2 border-t border-border/40">
                     <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
                       {msg.task.output?.usage?.total_tokens != null && (
                         <span>{msg.task.output.usage.total_tokens} tokens</span>
                       )}
-                      {msg.task.started_at && msg.task.finished_at && (
-                        <span>
-                          {((new Date(msg.task.finished_at).getTime() - new Date(msg.task.started_at).getTime()) / 1000).toFixed(1)}s
-                        </span>
-                      )}
+                      {took != null && took >= 0 && <span>Took {took < 90 ? `${took} s` : `${Math.round(took / 60)} min`}</span>}
                     </div>
                     <div className="flex items-center gap-1">
                       <button
@@ -135,7 +117,7 @@ export default function AgentBubble({ msg }: Props) {
               )}
 
               {msg.state === 'failed' && (
-                <div className="text-sm text-destructive">Task failed.</div>
+                <div className="space-y-1"><p className="text-sm text-destructive">This step failed.</p>{msg.task.description && <p className="text-[13px] text-muted-foreground">{msg.task.description}</p>}</div>
               )}
             </div>
           </TooltipTrigger>

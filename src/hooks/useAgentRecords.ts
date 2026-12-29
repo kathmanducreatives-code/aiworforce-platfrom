@@ -1,13 +1,11 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useApprovals } from '@/hooks/useApprovals';
 import { useContentDrafts } from '@/hooks/useContentDrafts';
+import { useBriefHistory } from '@/hooks/useRecordTrail';
 import { useSignalFeed } from '@/hooks/useSignalFeed';
 import { useLeadLibrary } from '@/hooks/leadLibrary/useLeadLibrary';
 import { countByKey, deriveLeadDecisionState } from '@/lib/leadLibrary/leadDecisionState';
-import { fetchBriefHistory } from '@/lib/orion/executiveBrief';
 import { briefRecord, draftRecord, signalRecord, type AgentRecords } from '@/lib/agentExperience/records';
 
 const SIGNAL_CAP = 100;
@@ -21,10 +19,7 @@ export function useAgentRecords(agentId: string): AgentRecords {
   const orion = agentId === 'orion', lisa = agentId === 'lisa', lyra = agentId === 'lyra';
   const leads = useLeadLibrary();
   const { approvals, loading: approvalsLoading, error: approvalsError } = useApprovals(orion ? workspaceId : null);
-  const { data: briefs } = useQuery({
-    queryKey: ['orion-briefs', workspaceId], enabled: orion && !!workspaceId, staleTime: 60_000,
-    queryFn: () => fetchBriefHistory(supabase as never, workspaceId!),
-  });
+  const { data: briefs } = useBriefHistory(orion);
   const { signals, loading: signalsLoading, error: signalsError } = useSignalFeed(lisa ? workspaceId : null, SIGNAL_CAP);
   const drafts = useContentDrafts(workspaceId, lyra);
 

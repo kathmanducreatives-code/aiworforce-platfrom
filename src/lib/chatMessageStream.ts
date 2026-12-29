@@ -1,4 +1,5 @@
 import type { DBPlan, DBTask, DBActivity, DBApproval, DBAgent } from './orchestration';
+import { handoffBetween, workState, type WorkState } from './agentExperience/work.ts';
 
 export type ChatMessage =
   | { kind: 'user'; id: string; ts: string; text: string }
@@ -9,9 +10,9 @@ export type ChatMessage =
       ts: string;
       agentId: string | null;
       task: DBTask;
-      state: 'thinking' | 'working' | 'done' | 'failed';
+      state: WorkState;
     }
-  | { kind: 'handoff'; id: string; ts: string; fromAgentId: string | null; toAgentId: string | null }
+  | { kind: 'handoff'; id: string; ts: string; fromSlug: string | null; toSlug: string | null }
   | { kind: 'approval'; id: string; ts: string; approval: DBApproval; agentId: string | null };
 
 export function buildPlanMessages(
@@ -20,6 +21,7 @@ export function buildPlanMessages(
   activity: DBActivity[],
   approvals: DBApproval[],
   _agents: DBAgent[],
+  now = Date.now(),
 ): ChatMessage[] {
   const msgs: ChatMessage[] = [];
 
@@ -47,18 +49,14 @@ export function buildPlanMessages(
     // Handoff between previous and this task
     if (idx > 0) {
       const prev = sortedTasks[idx - 1];
-      const handoff = activity.find(
-        (a) =>
-          a.event_type === 'handoff' &&
-          (a.metadata?.from_task_id === prev.id || a.metadata?.to_task_id === task.id),
-      );
+      const handoff = handoffBetween(prev, task, activity);
       if (handoff) {
         msgs.push({
           kind: 'handoff',
           id: `handoff-${handoff.id}`,
           ts: handoff.created_at,
-          fromAgentId: prev.agent_id,
-          toAgentId: task.agent_id,
+          fromSlug: prev.agent_slug ?? null,
+          toSlug: task.agent_slug ?? null,
         });
       }
     }
@@ -75,23 +73,14 @@ export function buildPlanMessages(
       });
     }
 
-    let state: 'thinking' | 'working' | 'done' | 'failed' = 'thinking';
-    if (task.status === 'complete') state = 'done';
-    else if (task.status === 'failed') state = 'failed';
-    else if (task.status === 'running') {
-      const started = activity.some(
-        (a) => a.agent_id === task.agent_id && a.event_type === 'agent_started',
-      );
-      state = started ? 'working' : 'thinking';
-    }
-
     msgs.push({
       kind: 'agent',
       id: `task-${task.id}`,
       ts: task.started_at ?? task.finished_at ?? task.created_at,
       agentId: task.agent_id,
       task,
-      state,
+      // what the row says: a step nobody has started is queued, never "thinking"
+      state: workState(task, now) ?? 'queued',
     });
   });
 

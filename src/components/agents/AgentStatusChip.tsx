@@ -12,7 +12,7 @@ export function AgentStatusChip({ status, className }: { status: AgentStatus; cl
     <span className={cn('ag-status', className)} data-tone={status.tone} title={status.reason}>
       {status.tone === 'done' ? <Check className="ag-status__check" size={11} strokeWidth={2.5} aria-hidden /> : <i aria-hidden />}
       {status.label}
-      <span className="sr-only">: {status.reason}</span>
+      {status.reason !== status.label && <span className="sr-only">: {status.reason}</span>}
     </span>
   );
 }

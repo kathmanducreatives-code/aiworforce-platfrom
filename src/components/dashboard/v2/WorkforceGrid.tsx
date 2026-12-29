@@ -90,6 +90,7 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
             cutout={cutout}
             primary={primary}
             onPrimary={() => talk(agent.id)}
+            waiting={data.waiting?.[agent.id as VisualAgentKey]?.[0]?.title ?? null}
             covered={chat.mode !== 'closed'}
             mark={experience?.mark(data.agentRecords) ?? null}
             selected={chosen === agent.id}
@@ -111,7 +112,7 @@ type PublicAgent = (typeof PUBLIC_AGENT_LIST)[number];
  * With an opaque registry portrait (no alpha) the card keeps the plain cinematic treatment: a solid image
  * cannot show light through it. The glass material applies only to a transparent portrait (`cutout`).
  */
-export function AgentCard({ agent, state, live, cutout, primary, onPrimary, covered = false, mark = null, selected = false, onSelect }: {
+export function AgentCard({ agent, state, live, cutout, primary, onPrimary, covered = false, waiting = null, mark = null, selected = false, onSelect }: {
   agent: PublicAgent;
   state: AgentVisualState | undefined;
   live: 'loading' | 'ok' | 'failed';
@@ -120,11 +121,15 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary, cove
   onPrimary: () => void;
   /** the chat is over the page: the face rests */
   covered?: boolean;
+  /** the request it is waiting on, in the request's own words */
+  waiting?: string | null;
   mark?: Mark | null;
   selected?: boolean;
   onSelect?: () => void;
 }) {
   const status = agentStatusOf(state, live);
+  // While it waits for a person, what it waits for matters more than its numbers.
+  const fact = (status?.tone === 'attention' ? waiting : null) ?? mark?.text ?? null;
   const src = cutout ?? agent.portrait ?? agent.avatar;
   const face = useRef<HTMLImageElement>(null);
   useLiveFace(face, agent.id, { enabled: !!cutout, tone: status?.tone ?? null, host: '.pd-agent', delay: PUBLIC_AGENT_LIST.indexOf(agent) * 260, gestures: true, paused: covered });
@@ -134,7 +139,7 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary, cove
       data-material={cutout ? 'glass' : undefined}
       data-agent={agent.id}
       data-selected={selected || undefined}
-      data-marked={mark ? true : undefined}
+      data-marked={mark || fact ? true : undefined}
       aria-label={`${agent.name}, ${agent.title}`}
       style={cutout ? ({ '--pd-portrait': `url("${cutout}")` } as CSSProperties) : undefined}
     >
@@ -156,7 +161,7 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary, cove
           <h3 className="pd-agent__name">{agent.name}</h3>
           <div className="pd-agent__line">
             <p className="pd-agent__role">{agent.title}</p>
-            {mark && <p className="pd-agent__fact">{mark.text}</p>}
+            {fact && <p className="pd-agent__fact" title={fact === waiting ? fact : undefined} data-waiting={fact === waiting || undefined}>{fact}</p>}
           </div>
         </div>
         <button type="button" className="pd-agent__action" onClick={onPrimary}>

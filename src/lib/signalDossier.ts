@@ -39,6 +39,8 @@ export interface AtlasRecord {
   /** The contact's role check, when ATLAS found a person. */
   contact: 'verified' | 'requires_role_verification' | 'employment_mismatch' | null;
   at: string | null;
+  /** When the verdict itself was made, if that was stored. `at` moves with every later change to the lead. */
+  decidedAt?: string | null;
 }
 
 function readChecks(v: unknown): AtlasCheck[] {
@@ -71,7 +73,7 @@ export function readAtlasLead(row: { raw?: unknown; updated_at?: string | null; 
   const contact = str(obj(p.contact_verification).status);
   return {
     from: 'stored', verdict, checks: later.length ? later : readChecks(q.checks), gaps: strs(q.gaps),
-    contact: CONTACT.find((c) => c === contact) ?? null, at: row?.updated_at ?? row?.created_at ?? null,
+    contact: CONTACT.find((c) => c === contact) ?? null, at: row?.updated_at ?? row?.created_at ?? null, decidedAt: str(q.decided_at),
   };
 }
 

@@ -41,7 +41,7 @@ function sig(id: string, o: {
   } as never);
 }
 
-const KESTREL = sig('sig-kestrel', {
+const KESTREL = sig('5e9a1c00-0000-4000-8000-000000000001', {
   type: 'geographic_expansion', company: 'Kestrel Fabrication', domain: 'kestrel-fab.example',
   title: 'Kestrel Fabrication opens a second manufacturing plant in Dayton, Ohio', occurred: '2026-11-03', observed: '2026-11-04T09:00:00Z',
   confidence: 'high', band: 'high', score: 82,

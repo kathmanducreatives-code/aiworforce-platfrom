@@ -25,10 +25,10 @@ function context(hoursOld: number, ws: string): ExecutiveContext {
     brain: { usable: true, company: 'Northwind (preview)', description: null, icp: 'US manufacturers with 10–500 employees', industries: ['Manufacturing'], competitors: [], goal: null, missing: [] },
     signals: thin ? [] : BRIEF === 'long' ? LONG_SIGNALS : [
       item('signal', 'signal_events', 'sig-1', 'Opens a 180,000-square-foot plant in Fort Wayne', 30, '/signals', 86, ['in your target industry', 'confirmed by two independent sources'], { account_name: 'Ardent Valve & Fittings', source_confidence: 'high', source_url: 'https://ardent-valve.example/news' }),
-      item('signal', 'signal_events', 'sig-2', 'Closes a $38M Series B', 52, '/signals', 71, ['recent funding'], { account_name: 'Lumen Ridge Energy', source_confidence: 'medium' }),
+      item('signal', 'signal_events', 'sig-lumen', 'Closes a $38M Series B', 52, '/signals', 71, ['recent funding'], { account_name: 'Lumen Ridge Energy', source_confidence: 'medium' }),
       item('signal', 'signal_events', 'sig-3', 'Names a chief revenue officer', 80, '/signals', 64, ['leadership change'], { account_name: 'Pell & Rowe Distribution', source_confidence: 'high' }) ],
     leads: thin ? [] : [
-      item('lead', 'lead_candidates', 'acc-1', 'Kestrel Fabrication', 20, '/leads?lead=acc-1', 91, ['strong fit', 'opened a second site this month'], { account_id: 'acc-1', account_name: 'Kestrel Fabrication', detail: 'Next: Review the opener' }),
+      item('lead', 'lead_candidates', 'lead-0', 'Kestrel Fabrication', 20, '/leads?lead=acc-1', 91, ['strong fit', 'opened a second site this month'], { account_id: 'acc-1', account_name: 'Kestrel Fabrication', detail: 'Next: Review the opener' }),
       item('lead', 'lead_candidates', 'acc-2', 'Cascade Metal Works', 40, '/leads?lead=acc-2', 78, ['strong fit', 'no verified buyer yet'], { account_id: 'acc-2', account_name: 'Cascade Metal Works' }) ],
     content: thin ? [] : [item('content', 'content_item', 'ci-1', 'Expansion without the downtime', 12, '/content?item=ci-1', 40, ['waiting for review'])],
     approvals: thin ? [] : [item('approval', 'approvals', 'a1', 'Approve company search (up to $0.18)', 27, '/awaiting-you', 60, ['work is paused'])],
