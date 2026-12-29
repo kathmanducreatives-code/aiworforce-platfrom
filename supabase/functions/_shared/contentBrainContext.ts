@@ -19,6 +19,8 @@
 //
 // PURE. Only present fields are emitted; nothing is invented to fill a gap.
 
+import { normalizeCompanyBrain } from "./normalizeCompanyBrain.ts";
+
 type Profile = Record<string, unknown> | null | undefined;
 
 const o = (v: unknown): Record<string, unknown> =>
@@ -46,6 +48,10 @@ export interface ContentBrain {
   claims_we_can_make: string[];
   claims_to_avoid: string[];
   topics: string[];
+  /** The angles the team saved for content (`content_angles`). */
+  angles: string[];
+  /** Who and what the team ruled out: industries, company types, places, keywords, companies. */
+  exclusions: string[];
   founder: string | null;
 }
 
@@ -54,12 +60,28 @@ export function contentBrainFrom(p: Profile): ContentBrain {
   const company = o(b.company), icp = o(b.icp), pos = o(b.positioning), voice = o(b.brand_voice);
   const comp = o(b.competitors), goals = o(b.goals), founder = o(b.founder);
 
+  // THE STRUCTURED PROFILE WINS (audit 2026-12-29, B10). This read only the old `icp.*` keys, while
+  // onboarding and approved company memory write `target_customer` / `buyer_personas`: a draft could be
+  // written for the audience the team had since replaced, for one place out of four, and without the
+  // exclusions. `normalizeCompanyBrain` is the shared rule (new keys first, old ones only as a fallback).
+  const v2 = normalizeCompanyBrain(b);
+  const tc = v2.target_customer;
+  const size = o(o(b.target_customer).company_size);
+  const sizeText = typeof size.min === "number" || typeof size.max === "number"
+    ? (typeof size.min === "number" && typeof size.max === "number" ? `${size.min}-${size.max} employees`
+      : typeof size.min === "number" ? `${size.min}+ employees` : `up to ${size.max} employees`)
+    : s(tc.company_size.label);
+  const structured = tc.industries.length > 0 || v2.buyer_personas.length > 0;
   const icpParts = [
-    s(b.who_we_sell_to),
-    a(icp.buyer_roles).join(", ") || null,
-    a(icp.industries).join(", ") || null,
-    s(icp.company_size), s(icp.geography),
+    // One old free-text sentence. It can only contradict the structured answer, so it is used without one.
+    structured ? null : s(b.who_we_sell_to),
+    v2.buyer_personas.join(", ") || null,
+    tc.industries.join(", ") || null,
+    tc.business_models.join(", ") || null,
+    sizeText, tc.geography.join(", ") || null,
   ].filter((x): x is string => !!x);
+  const dq = tc.disqualifiers;
+  const topics = uniq([...a(goals.content), ...a(b.content_topics)]);
 
   const founderName = s(founder.name), founderRole = s(founder.role);
   return {
@@ -67,13 +89,13 @@ export function contentBrainFrom(p: Profile): ContentBrain {
     what_we_sell: s(company.description) ?? s(b.what_we_do) ?? s(b.description),
     offer: s(pos.offer),
     who_we_sell_to: icpParts.length ? uniq(icpParts).join("; ") : null,
-    customer_pains: uniq(a(icp.pain_points)),
+    customer_pains: uniq([...v2.pain_points, ...a(icp.pain_points)]),
     differentiation: uniq(a(pos.differentiators)),
     // The promise is the belief a post argues from; "avoid positioning" is not
     // a belief, it is a constraint, and goes to claims_to_avoid.
     beliefs: uniq([...a(pos.promise), ...a(b.beliefs), ...a(pos.beliefs)]),
     use_cases: uniq(a(pos.use_cases)),
-    competitors: uniq([...a(comp.known), ...a(comp.adjacent), ...(Array.isArray(b.competitors) ? a(b.competitors) : [])]),
+    competitors: uniq([...a(comp.known), ...a(comp.adjacent), ...(Array.isArray(b.competitors) ? a(b.competitors) : []), ...v2.competitors]),
     voice: {
       tone: s(voice.tone) ?? s(b.voice_and_tone) ?? (a(voice.tags).join(", ") || null),
       rules: uniq(a(voice.style_rules)),
@@ -82,7 +104,9 @@ export function contentBrainFrom(p: Profile): ContentBrain {
     },
     claims_we_can_make: uniq(a(pos.proof_points)),
     claims_to_avoid: uniq(a(pos.avoid_positioning)),
-    topics: uniq([...a(goals.content), ...a(b.content_topics)]),
+    topics,
+    angles: uniq(a(b.content_angles)).filter((x) => !topics.some((t) => t.toLowerCase() === x.toLowerCase())),
+    exclusions: uniq([...dq.industries, ...dq.company_types, ...dq.keywords, ...dq.domains]),
     founder: founderName ? (founderRole ? `${founderName}, ${founderRole}` : founderName) : null,
   };
 }
@@ -98,11 +122,22 @@ const line = (label: string, v: string | null) => (v ? [`- ${label}: ${v}`] : []
 const lines = (label: string, vs: string[], max = 6) =>
   vs.length ? [`- ${label}:`, ...vs.slice(0, max).map((x) => `    • ${x}`)] : [];
 
+/** The team's limits, on every draft: what we never claim, whom we do not court, words we avoid. */
+function limitLines(brain: ContentBrain): string[] {
+  return [
+    ...lines("Never position us as / never claim", brain.claims_to_avoid, 12),
+    ...lines("We do not serve or court (the team's exclusions)", brain.exclusions, 12),
+    ...lines("Words and moves to avoid", brain.voice.avoid, 12),
+  ];
+}
+
 /**
  * The block Scribe's system prompt carries when it is writing content.
  *
  * `useCompanyBrain: false` is the user's switch: only who is writing survives,
- * so the draft is still ours without drawing on beliefs, claims or voice.
+ * so the draft is still ours without drawing on beliefs, claims or voice. The
+ * team's LIMITS survive it too (audit B16): switching inspiration off never
+ * switches off what we must not claim or whom we do not court.
  */
 export function renderContentBrain(p: Profile, opts: {
   onboardingCompleted?: boolean | null;
@@ -116,6 +151,7 @@ export function renderContentBrain(p: Profile, opts: {
     return [
       "COMPANY BRAIN — who we are (the user switched the rest off for this draft):",
       identity ? `- We are: ${identity}` : "- Not configured.",
+      ...limitLines(brain),
     ].join("\n");
   }
 
@@ -129,15 +165,15 @@ export function renderContentBrain(p: Profile, opts: {
     ...lines("How we are different", brain.differentiation),
     ...lines("Use cases we can speak to", brain.use_cases),
     ...lines("Claims we can safely make (proof)", brain.claims_we_can_make),
-    ...lines("Never position us as / never claim", brain.claims_to_avoid),
+    ...limitLines(brain),
     ...(brain.competitors.length
       ? [`- Competitors — these are NOT us; their news is theirs: ${brain.competitors.slice(0, 10).join(", ")}`]
       : []),
     ...line("Brand voice", brain.voice.tone),
     ...lines("Voice rules", brain.voice.rules),
-    ...lines("Words and moves to avoid", brain.voice.avoid),
     ...line("A message in our voice", brain.voice.example ? `"${brain.voice.example.slice(0, 280)}"` : null),
     ...lines("Topics we care about", brain.topics),
+    ...lines("Angles the team wants to be known for", brain.angles, 8),
   ];
 
   const recent = (opts.recent ?? []).filter((r) => s(r.title)).slice(0, 8);

@@ -183,7 +183,7 @@ Deno.test("PENN drafts: a blocked company's draft is dropped and each other draf
     await sql`delete from public.outreach_drafts where workspace_id = ${s.t.ws}`;
     const [plan] = await sql`insert into public.task_plans (workspace_id, user_id, goal, user_instruction, status) values (${s.t.ws}, ${s.t.owner.id}, 'draft', 'draft', 'running') returning id`;
     await writeMemoryFromAgentResult({ admin: await svc(), workspace_id: s.t.ws, plan_id: plan.id, task_id: null as never, agent_slug: "penn",
-      output_text: JSON.stringify(ids.map((id) => ({ subject: "Hi", body: `for ${id}` }))), lead_candidate_ids: ids });
+      output_text: JSON.stringify(ids.map((id) => ({ subject: "Hi", body: `for ${id}`, lead_id: id }))), lead_candidate_ids: ids });
     return await sql`select lead_candidate_id, body from public.outreach_drafts where workspace_id = ${s.t.ws} order by created_at`;
   };
   const kept = await write([s.turnedDown.id, s.good.id, s.casino.id, s.unknown.id, s.failed.id, s.closed.id]);

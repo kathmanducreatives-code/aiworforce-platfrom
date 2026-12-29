@@ -83,8 +83,10 @@ Deno.test("G-6 decision 2: generated content is a draft until a person approves 
   };
   walk(new URL("supabase/functions/", ROOT));
   assertEquals(offenders, [], "approval and publishing stay human actions");
-  // Approval is the person's click in the content editor.
-  assertStringIncludes(read("src/lib/content/contentService.ts"), "updateContentItem(itemId, { status: 'approved' })");
+  // Approval is the person's click in the content editor, made on the server under their name
+  // (content-review, Phase A). The browser no longer sets the status itself.
+  assertStringIncludes(read("src/lib/content/contentService.ts"), "await approveContentVersion({");
+  assert(!read("src/lib/content/contentService.ts").includes("status: 'approved' }"));
 });
 
 Deno.test("G-7 pilot-chat: V2 gates on readiness and gives a usable Brain as context; off, the old gate is untouched", () => {

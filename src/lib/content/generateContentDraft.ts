@@ -67,12 +67,21 @@ export interface GenerateContentDraftArgs {
   contentFormat?: string | null;
   /** "Use Company Brain". False ⇒ run-agent gives Scribe only who is writing. */
   useCompanyBrain?: boolean;
+  /**
+   * The version this request was made from. When the draft has moved on since, the server refuses before
+   * anything is charged instead of writing over somebody's edit.
+   */
+  baseVersionId?: string | null;
 }
 
 export interface GenerateContentDraftResult {
   ok: boolean;
   /** Machine-readable. Never prose to branch on. */
   error?: string;
+  /** The server's sentence for the person, when it gave one. Shown in place of the code. */
+  message?: string;
+  /** What Lyra wrote when it could not be saved: shown so the person can copy it. */
+  unsavedText?: string | null;
 }
 
 /**
@@ -144,6 +153,7 @@ export async function generateContentDraft(
           revision: args.revision ?? null,
           content_format: args.contentFormat ?? null,
           use_company_brain: args.useCompanyBrain !== false,
+          ...(args.baseVersionId !== undefined ? { base_version_id: args.baseVersionId } : {}),
         },
       },
     },
@@ -152,13 +162,16 @@ export async function generateContentDraft(
   // The function's own reason, not supabase-js's "non-2xx" — see functionError.
   if (error) return { ok: false, error: (await functionErrorDetail(error)) ?? error.message ?? 'generation_failed' };
 
-  const res = data as { success?: boolean; error?: string; message?: string } | null;
+  const res = data as { success?: boolean; error?: string; message?: string; unsaved_text?: string | null } | null;
   // run-agent answers 200 with `success: false` for refusals — an unidentified
   // user, a spend ceiling, a provider failure. Treating a 200 as success is how
   // a refusal reads as a finished draft that never arrives.
   if (!res) return { ok: false, error: 'generation_failed' };
   if (res.success === false || res.error) {
-    return { ok: false, error: res.error ?? res.message ?? 'generation_failed' };
+    return {
+      ok: false, error: res.error ?? res.message ?? 'generation_failed',
+      ...(res.message ? { message: res.message } : {}), unsavedText: res.unsaved_text ?? null,
+    };
   }
   return { ok: true };
 }

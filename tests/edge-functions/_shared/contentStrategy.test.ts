@@ -223,9 +223,9 @@ function fakeAdmin(row: { format: string; metadata: Record<string, unknown> }) {
       maybeSingle: () => Promise.resolve({ data: table === "content_item" ? row : null, error: null }),
       update: (u: Record<string, unknown>) => { pendingUpdate = u; updates.push(u); return q; },
       insert: (r: unknown) => { inserts.push({ table, row: r }); return Promise.resolve({ data: null, error: null }); },
-      then: (res: (v: unknown) => unknown) => res({ data: null, error: null }),
+      // An update answers with the rows it changed, as the database does: the writer checks it.
+      then: (res: (v: unknown) => unknown) => res({ data: pendingUpdate ? [{ id: "item1" }] : null, error: null }),
     };
-    void pendingUpdate;
     return q;
   };
   return { admin: { from: chain } as never, updates, inserts };

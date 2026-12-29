@@ -231,8 +231,17 @@ Deno.test("E6 a LISA proposal: invisible to agents while pending; viewer cannot 
 
 Deno.test("E7 LYRA: only an APPROVED content item of this workspace becomes a (pending) proposal", opts, async () => {
   const t = await team(); const other = await team();
-  const mk = async (ws: string, status: string) => (await sql`insert into public.content_item (workspace_id, status, title, metadata)
-    values (${ws}, ${status}, 'Pick rates stall at 2pm', ${sql.json({ content_strategy: { angle: "Picking speed beats headcount" } } as never)}) returning id`)[0].id as string;
+  // `approved` exists only with a review of the current version (20261229120000), so the fixture records one.
+  const mk = async (ws: string, status: string) => {
+    const id = (await sql`insert into public.content_item (workspace_id, title, body, metadata)
+      values (${ws}, 'Pick rates stall at 2pm', 'Pick rates stall at 2pm.', ${sql.json({ content_strategy: { angle: "Picking speed beats headcount" } } as never)}) returning id`)[0].id as string;
+    if (status === "approved") {
+      const [{ current_version_id: v }] = await sql`select current_version_id from public.content_item where id = ${id}`;
+      await sql`insert into public.content_approval (workspace_id, content_item_id, content_version_id, decision, reviewer_id) values (${ws}, ${id}, ${v}, 'approved', ${t.owner.id})`;
+      await sql`update public.content_item set status = 'approved', approved_version_id = ${v}, approved_by = ${t.owner.id}, approved_at = now() where id = ${id}`;
+    }
+    return id;
+  };
   const approved = await mk(t.ws, "approved"); const draft = await mk(t.ws, "draft"); const foreign = await mk(other.ws, "approved");
   const a = await memory(t.editor, { action: "content_approved", workspace_id: t.ws, content_item_id: approved });
   assertEquals(a.status, 200, JSON.stringify(a.body)); assertEquals(a.body.outcome, "created");

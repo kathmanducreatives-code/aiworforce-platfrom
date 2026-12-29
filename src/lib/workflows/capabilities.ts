@@ -304,7 +304,8 @@ export const WORKFLOW_CAPABILITIES: WorkflowCapability[] = [
     tools: ['gemini'],
     output_kind: 'workbench',
     safety_level: 'safe',
-    enabled: true,
+    // Not built: nothing plans or schedules content yet (Phase A decision).
+    enabled: false,
   },
   {
     id: 'founder_post_from_signals',

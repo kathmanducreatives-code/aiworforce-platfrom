@@ -86,7 +86,7 @@ import {
 } from "../_shared/groundedFacts.ts";
 import { routeRequest, type Route } from "../_shared/objectiveRouter.ts";
 import {
-  createCanonicalContentItem, loadContentReference, resolveLatestContentItem,
+  createCanonicalContentItem, loadContentReference, resolveContentTarget, conversationContentIds, whichDraftText,
   buildContentToolInput, type ContentDb, type ContentReference,
 } from "../_shared/contentOperations.ts";
 import {
@@ -177,6 +177,9 @@ import { assessQualification, atlasPlanningPrompt, focusSignal, lyraContentPromp
 import { atlasView as atlasBrainView, lyraView as lyraBrainView } from "../_shared/companyBrainAgentViews.ts";
 import type { CanonicalSignalRow } from "../_shared/signalHandoff.ts";
 import { canRunPaidOperation } from "../_shared/paidOperationRole.ts";
+import { PAID_OPERATION_FORBIDDEN } from "../_shared/paidOperationRole.ts";
+import { WRITING_ROLE_REFUSAL } from "../_shared/contentRun.ts";
+import { isPlainRegenerate, revisionBase, revisionInstruction } from "../_shared/contentRevision.ts";
 import {
   mergeCompanyBrainIntoMission, parseLeadMissionDeterministic, type LeadMissionV1,
   effectiveRequestedCount, DEFAULT_REQUESTED_COUNT,
@@ -1379,6 +1382,20 @@ async function delegateToOrchestrate(a: DelegateArgs): Promise<Response> {
     return json({ type: "reply", conversation_id: a.conversationId, message: saved, credits_required: true });
   }
 
+  // A ROLE REFUSAL IS AN ANSWER, not a crash: the person is told who can do it.
+  if (orchResponse.status === 403 && orchBody?.error === PAID_OPERATION_FORBIDDEN) {
+    const { data: saved } = await a.admin
+      .from("messages")
+      .insert({
+        conversation_id: a.conversationId, role: "assistant",
+        content: typeof orchBody?.details === "string" ? orchBody.details : WRITING_ROLE_REFUSAL,
+        agent_slug: "pilot", model_used: a.modelUsed, metadata: { refused: PAID_OPERATION_FORBIDDEN },
+      })
+      .select("*")
+      .single();
+    return json({ type: "reply", conversation_id: a.conversationId, message: saved });
+  }
+
   if (!orchResponse.ok) {
     console.error("[pilot-chat] orchestrate failed:", orchResponse.status, orchBody);
     // ── A DELEGATION FAILURE MUST SAY WHAT IT SENT ────────────────────────
@@ -1433,7 +1450,7 @@ async function delegateToOrchestrate(a: DelegateArgs): Promise<Response> {
   const planSteps: any[] = Array.isArray(orchBody?.plan?.steps) ? orchBody.plan.steps : [];
   const executionMode: string = orchBody?.execution_mode ?? a.toolInput?.execution_mode ?? "fast";
 
-  const agentNames: Record<string, string> = { scout: "Scout", aria: "Aria", penn: "Penn", hawk: "Hawk", scribe: "Scribe" };
+  const agentNames: Record<string, string> = { scout: "Scout", aria: "Aria", penn: "Penn", hawk: "Hawk", scribe: "Lyra" };
   const chain = planSteps.map((s) => `${agentNames[s.agent_slug] ?? s.agent_slug} will ${(s.task_title || "").toString().toLowerCase() || "work the step"}`).join(", ");
 
   const needsApproval = planSteps.some((s) => s.requires_approval && s.tool_needed === "send_email");
@@ -1445,7 +1462,7 @@ async function delegateToOrchestrate(a: DelegateArgs): Promise<Response> {
     const intent = (a.toolInput as any)?.intent;
     const isContent = intent === "create_content" || intent === "content_creation";
     // Phase 1 patch: content workflows must NOT claim "I'll source signals and rank them".
-    if (isContent) modeNote = " Scribe will draft the content. I'll ask for source context if needed.";
+    if (isContent) modeNote = " Lyra will draft the content. I'll ask for source context if needed.";
     else if (executionMode === "fast") modeNote = " (fast mode — I'll source signals and rank them; ask me to enrich or draft outreach next.)";
     else if (executionMode === "deep") modeNote = ` (deep mode — I'll enrich the top ${Math.min(5, a.toolInput.max_results)} after sourcing.)`;
     else if (executionMode === "outreach") modeNote = ` (outreach mode — I'll draft messages for the top ${Math.min(5, a.toolInput.max_results)}; nothing will be sent without your approval.)`;
@@ -2839,7 +2856,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       // question.
       //
       // A compose-content request resolves its own referent against the
-      // workspace's content, in `resolveLatestContentItem`, scoped and typed.
+      // workspace's content, in `resolveContentTarget`, scoped and typed.
       // So the lead-shaped clarification is skipped for exactly that case —
       // and for nothing else: every other route still asks before guessing.
       // (A signal handed over by a card is not a referent at all by this point:
@@ -2857,7 +2874,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       // which is right: acting on the wrong reading can spend money on the
       // wrong entity. But Chat Brain marks `subject.references` blocking for
       // "that post" too, and the Content surface CAN answer it — deterministic,
-      // scoped to the workspace, newest first, in `resolveLatestContentItem`.
+      // scoped to the workspace, in `resolveContentTarget`.
       //
       // Live: after Pilot wrote a post, "Generate an image for that post."
       // returned "Which post should the image be generated for?" — about the
@@ -3836,6 +3853,19 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           });
         }
 
+        // WHO MAY HAVE SOMETHING WRITTEN (audit B8): before a draft row, a card or a spend. An unreadable
+        // role is refused like a viewer's.
+        {
+          const { data: writer } = await admin.from("workspace_members").select("role")
+            .eq("workspace_id", workspaceId).eq("user_id", userId).maybeSingle();
+          if (!canRunPaidOperation((writer as { role?: unknown } | null)?.role)) {
+            return await replyAndReturn(WRITING_ROLE_REFUSAL, {
+              followup: "role_forbidden", reason: PAID_OPERATION_FORBIDDEN,
+              chat_brain: { route: "compose", kind: plan.kind, served: false },
+            });
+          }
+        }
+
         if (plan.kind === "outreach") {
           // NOBODY TO WRITE TO IS NOT A DRAFT. It is a question about who.
           if (memory.lead_candidates.length === 0) {
@@ -3932,8 +3962,22 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         let target: ContentReference | null = null;
         let createdSignalId: string | null = null;
         if (objective !== "create") {
-          const found = await resolveLatestContentItem(contentDb, workspaceId);
-          if (!found.ok || !found.reference) {
+          const found = await resolveContentTarget(contentDb, workspaceId, {
+            message, conversationItemIds: await conversationContentIds(contentDb, conversationId ?? null),
+          });
+          if (!found.ok && found.reason === "ambiguous") {
+            return await replyAndReturn(whichDraftText(found.choices), {
+              followup: "content_reference_ambiguous", reason: "content_reference_ambiguous",
+              chat_brain: { route: "compose", kind: "content", objective, served: false },
+            });
+          }
+          if (!found.ok && found.reason === "unavailable") {
+            return await replyAndReturn("I could not read your drafts just now, so I changed nothing. Please try again.", {
+              followup: "content_unavailable", reason: "content_unavailable",
+              chat_brain: { route: "compose", kind: "content", objective, served: false },
+            });
+          }
+          if (!found.ok) {
             return await replyAndReturn(
               "I don't have a content draft saved in this workspace yet. Ask me to write one first — for example \"write a LinkedIn post about why AI workforces beat disconnected tools\" — and I'll keep it so you can regenerate it or add an image next.",
               {
@@ -3976,7 +4020,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
             // own field, with its subject, so the brief still says whose news
             // it is — never the card's own generated sentence as the idea.
             idea: angle,
-            created_by: null,
+            created_by: userId,
           });
           if (!created.ok || !created.reference) {
             return await replyAndReturn(
@@ -4043,10 +4087,16 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         // mechanism by which the result is canonical. The instruction is the
         // brief STORED ON THE ROW, so a regeneration answers the same question
         // the first draft answered.
+        //
+        // A REVISION CARRIES WHAT WAS ASKED (audit B4). "Make it shorter" used to send the brief alone, so
+        // Lyra wrote a new post and the request was lost. Only a bare "regenerate it" is a rewrite.
+        const hasDraft = objective === "regenerate_text" && !!(target!.body ?? "").trim();
+        const revision = hasDraft && !isPlainRegenerate(message) ? message.trim() : null;
+        const base = revision ? revisionBase({ body: target!.body, metadata: target!.metadata ?? null }) : null;
         return await delegateToOrchestrate({
           admin, SUPABASE_URL, SUPABASE_ANON_KEY, authHeader,
           conversationId, workspaceId,
-          instruction: target!.brief,
+          instruction: base ? revisionInstruction(target!.brief, revision!, base.draft, { edited: base.edited }) : target!.brief,
           missionOrigin: "chat_brain_compose_content",
           toolInput: {
             intent: "content_creation",
@@ -4065,6 +4115,7 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
               // The real FK, so the draft's provenance and the Signal Feed
               // agree about which signal produced it.
               source_signal_id: createdSignalId,
+              revision,
             }),
             content_result: {
               content_item_id: target!.content_item_id,

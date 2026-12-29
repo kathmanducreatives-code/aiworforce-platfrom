@@ -29,11 +29,15 @@ export function useContentItems(workspaceId: string | null | undefined): UseCont
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Another workspace's drafts never stay on screen.
+  useEffect(() => { setItems([]); setError(null); }, [workspaceId]);
+
   const reload = useCallback(async () => {
     if (!workspaceId) { setItems([]); return; }
     setLoading(true);
     const { items: rows, error: err } = await listContentItems(workspaceId);
-    setItems(rows);
+    // A failed read keeps what is on screen: an empty list would say the drafts are gone.
+    if (!err) setItems(rows);
     setError(err);
     setLoading(false);
   }, [workspaceId]);

@@ -1,3 +1,4 @@
+import { useContentItems } from '@/hooks/useContentItems';
 import { useMemo } from 'react';
 import { useSignalFeed } from './useSignalFeed';
 import { useApprovals } from './useApprovals';
@@ -35,16 +36,18 @@ export interface DecisionItem {
 export function useWorkforceState(workspaceId: string | null) {
   // The ONE signal read on the dashboard. The Live Intelligence bar consumes it
   // through `signalFeed` below rather than calling the hook a second time.
-  const { signals, clusters, relevance, coverage, error: signalError, refresh: refreshSignals, drafts, savedOutputs, loading } = useSignalFeed(workspaceId);
+  const { signals, clusters, relevance, coverage, error: signalError, refresh: refreshSignals, drafts, loading } = useSignalFeed(workspaceId);
   const { approvals, loading: approvalsLoading } = useApprovals(workspaceId);
   const { data: brain } = useCompanyBrain();
+  const { items: contentItems } = useContentItems(workspaceId);
 
   return useMemo(() => {
     const brainComplete = Boolean(brain?.onboarding_completed);
 
     const hotSignals = signals.filter((s) => (s.signal_label ?? '').toLowerCase().includes('hot')).length;
     const competitorSignals = signals.filter((s) => (s.signal_type ?? '').toLowerCase().includes('competitor')).length;
-    const contentDrafts = savedOutputs.filter((o) => (o.type ?? '').match(/content|post/i)).length;
+    // Lyra's drafts live in `content_item`; `saved_outputs` holds only older, read-only ones.
+    const contentDrafts = contentItems.filter((c) => c.status === 'draft').length;
     const outreachDrafts = drafts.length;
     const approvalsCount = approvals.length;
     // "New" means the last 24 hours — not every row the feed happened to load.
@@ -182,5 +185,5 @@ export function useWorkforceState(workspaceId: string | null) {
       totals: { signals: signals.length, signals24h, outreachDrafts, contentDrafts, approvals: approvalsCount, hotSignals, competitorSignals },
       signalFeed: { signals, clusters, relevance, coverage, loading, error: signalError, refresh: refreshSignals },
     };
-  }, [signals, clusters, relevance, coverage, signalError, refreshSignals, drafts, savedOutputs, approvals, approvalsLoading, brain, loading]);
+  }, [signals, clusters, relevance, coverage, signalError, refreshSignals, drafts, contentItems, approvals, approvalsLoading, brain, loading]);
 }

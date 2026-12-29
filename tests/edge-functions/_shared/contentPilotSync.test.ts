@@ -157,11 +157,11 @@ Deno.test("11. Pilot goes through the canonical content operations", async () =>
 
 Deno.test("12. NO DUPLICATE ARTIFACT: a canonical draft writes no saved_output", async () => {
   const s = stripComments(await read("_shared/memoryWriter.ts"));
-  const i = s.indexOf('type: "content_draft"');
+  const i = s.indexOf("return { status: \"saved\", content_item_ids: canonicalIds, findings: [] };");
   assert(i > 0, "the saved_outputs content write must still exist for id-less runs");
-  const before = s.slice(Math.max(0, i - 400), i);
+  const before = s.slice(Math.max(0, i - 500), i);
   assert(
-    /if\s*\(!cl\?\.content_item_id\s*&&\s*canonicalIds\.length === 0\)/.test(before),
+    /if\s*\(!cl\?\.content_item_id\s*&&\s*\(canonicalIds\.length === 0 \|\| uncommitted !== cleaned\)\)/.test(before),
     "the saved_outputs insert must be guarded on there being no content_item_id AND " +
     "no canonical engagement-comment items — " +
     "unguarded, every canonical draft gets a read-only twin and the Content page " +

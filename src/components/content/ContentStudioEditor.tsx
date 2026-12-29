@@ -15,14 +15,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2, PenLine, RefreshCw, Image as ImageIcon, Check, Archive, RotateCcw, Save,
-  ChevronDown, MoreHorizontal, Eye, ExternalLink, Shapes, Compass, AlertTriangle,
+  ChevronDown, MoreHorizontal, Eye, ExternalLink, Shapes, Compass, AlertTriangle, Copy,
 } from "lucide-react";
 import type { ContentItem, ContentItemVersion } from "@/lib/content/contentItems";
-import type { ContentAssetRow } from "@/lib/content/contentService";
+import type { ContentAssetRow, ContentApprovalRow } from "@/lib/content/contentService";
+import { ContentReviewError, type ContentFinding } from "@/lib/content/contentReview";
 import type { ContentBriefFields, SignalSubject } from "@/lib/content/contentInstruction";
 import {
   briefFieldsOf, deriveHook, describeContentSource, studioActions, versionLabel,
-  studioStrategyOf, artifactOf, reviewFlagsOf, switchableFormats, REVIEW_FLAG_TEXT, STATUS_LABEL,
+  studioStrategyOf, artifactOf, reviewFlagsOf, switchableFormats, REVIEW_FLAG_TEXT, STATUS_LABEL, VIEWER_REASON,
 } from "@/lib/content/contentStudioModel";
 import { FORMAT_SPECS, type ContentFormatKind } from "../../../supabase/functions/_shared/contentFormats";
 import ContentArtifactView from "@/components/content/ContentArtifactView";
@@ -44,7 +45,7 @@ type Busy = null | "save" | "text" | "image" | "approve" | "archive" | "restore"
 export default function ContentStudioEditor({
   item, versions, assets, signal, preview, onExitPreview,
   onSave, onWriteText, onImage, onApprove, onArchive, onRestore, onDirtyChange,
-  onChangeFormat, onChangeAngle,
+  onChangeFormat, onChangeAngle, canEdit = true, findings = null, approvals = [],
 }: {
   item: ContentItem;
   versions: ContentItemVersion[];
@@ -57,7 +58,14 @@ export default function ContentStudioEditor({
   onSave: (patch: { body?: string; fields?: ContentBriefFields }) => Promise<void>;
   onWriteText: () => Promise<void>;
   onImage: () => Promise<void>;
-  onApprove: () => Promise<void>;
+  /** Approve the version on screen, with the ids of the warnings the person accepted. */
+  onApprove: (acknowledged: string[]) => Promise<void>;
+  /** False for a viewer: everything can be read and copied, nothing changed. */
+  canEdit?: boolean;
+  /** What the server's checks say about the saved text. Null until they have answered. */
+  findings?: ContentFinding[] | null;
+  /** The review record, newest first. */
+  approvals?: ContentApprovalRow[];
   onArchive: () => Promise<void>;
   onRestore: () => Promise<void>;
   /** Lets the page (and Scribe) know an unsaved edit exists, so nothing overwrites it. */
@@ -75,6 +83,11 @@ export default function ContentStudioEditor({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState<string[]>([]);
+  // A refused approval says what it found; that is newer than what the page had.
+  const [refused, setRefused] = useState<ContentFinding[] | null>(null);
+  // Text Lyra wrote that could not be saved. Kept on screen until the person dismisses it.
+  const [unsaved, setUnsaved] = useState<string | null>(null);
 
   // What the editor was last seeded from — not state, so it never renders.
   const seeded = useRef(item.body ?? "");
@@ -93,8 +106,12 @@ export default function ContentStudioEditor({
     setAngleDraft("");
     setError(null);
     setNotice(null);
+    setUnsaved(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.id]);
+
+  // An acceptance is for one version. New text, new reading.
+  useEffect(() => { setAccepted([]); setRefused(null); }, [item.id, item.current_version_id]);
 
   // THE SAME draft changed underneath us — Scribe writes the row server-side
   // and the page re-reads it. Adopt the new copy ONLY when nothing is unsaved.
@@ -117,13 +134,21 @@ export default function ContentStudioEditor({
   const strategy = studioStrategyOf(item);
   // A version snapshot carries its own structure; the live item carries the current one.
   const artifact = previewing ? artifactOf(preview!.prompt_context as Record<string, unknown>) : artifactOf(item.metadata);
-  const flags = previewing ? [] : reviewFlagsOf(item);
+  const checked = refused ?? findings;
+  // The live checks replace the flags the writer left: a flag stays on a draft whose wording was fixed.
+  const flags = previewing || checked ? [] : reviewFlagsOf(item);
+  const shown = previewing || dirtyBody || item.status === "archived" ? [] : checked ?? [];
+  const blockers = shown.filter((f) => f.severity === "block");
+  const warnings = shown.filter((f) => f.severity === "warn");
+  const notes = shown.filter((f) => f.severity === "note");
+  const lastApproval = item.status === "approved" ? approvals.find((a) => a.decision === "approved") ?? null : null;
   const hook = (!previewing && strategy.hook) || deriveHook(shownBody);
   const formats = switchableFormats(item);
   const visualFormat = FORMAT_SPECS[strategy.format].visual !== "none";
   const actions = studioActions({
     status: item.status, body: draftBody, dirtyBody, dirtyBrief,
-    assetCount: readyAssets.length, busy: busy !== null || previewing,
+    assetCount: readyAssets.length, busy: busy !== null || previewing, canEdit,
+    blockers: blockers.length, openWarnings: item.status === "draft" ? warnings.filter((w) => !accepted.includes(w.id)).length : 0,
   });
   const versionNo = (id: string | null) => versions.find((v) => v.id === id)?.version ?? null;
   const strategySummary = [fields.audience, fields.objective, fields.angle].filter(Boolean).join(" · ");
@@ -139,9 +164,18 @@ export default function ContentStudioEditor({
       // The user's text stays in the editor. A failed write must never look
       // like a successful one, and must never cost them what they typed.
       setError(err instanceof Error ? err.message : "Something went wrong");
+      if (err instanceof ContentReviewError) setRefused(err.review.findings);
+      const lost = (err as { unsavedText?: unknown } | null)?.unsavedText;
+      if (typeof lost === "string" && lost.trim()) setUnsaved(lost);
     } finally {
       setBusy(null);
     }
+  };
+
+  const copy = async (text: string) => {
+    setError(null); setNotice(null);
+    try { await navigator.clipboard.writeText(text); setNotice("Copied. Nothing is posted — paste it where you publish."); }
+    catch { setError("Your browser did not allow copying. Select the text and copy it by hand."); }
   };
 
   const save = () => run("save", async () => {
@@ -160,6 +194,9 @@ export default function ContentStudioEditor({
         <span>{strategy.label} · LinkedIn</span>
         <Dot />
         <StatusText status={item.status} />
+        {lastApproval && (
+          <span>v{versionNo(lastApproval.content_version_id) ?? "?"} approved {new Date(lastApproval.created_at).toLocaleDateString()} by {lastApproval.reviewer_role ?? "a reviewer"}</span>
+        )}
         {versionNo(item.current_version_id) !== null && (<><Dot /><span>v{versionNo(item.current_version_id)}</span></>)}
         <Dot />
         <span className="min-w-0 truncate">{source.label}{source.about ? ` — ${source.about}` : ""}</span>
@@ -197,6 +234,41 @@ export default function ContentStudioEditor({
         </div>
       )}
 
+      {/* ── what must be fixed, and what must be read and accepted ───────── */}
+      {(blockers.length > 0 || warnings.length > 0 || notes.length > 0) && (
+        <section className="mt-4 space-y-1.5" aria-label="Checks before approval">
+          {blockers.map((f) => (
+            <Finding key={f.id} finding={f} label="Fix before approving" />
+          ))}
+          {warnings.map((f) => (
+            <Finding key={f.id} finding={f} label="Check this">
+              {canEdit && item.status === "draft" && (
+                <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-foreground/85">
+                  <input type="checkbox" checked={accepted.includes(f.id)}
+                    onChange={(e) => setAccepted((a) => e.target.checked ? [...a, f.id] : a.filter((x) => x !== f.id))} />
+                  I have checked this and accept it
+                </label>
+              )}
+            </Finding>
+          ))}
+          {notes.map((f) => <p key={f.id} className="px-3 text-[12px] text-[var(--ag-fg-3)]">{f.message}</p>)}
+        </section>
+      )}
+
+      {/* ── text Lyra wrote that could not be saved: never lost silently ── */}
+      {unsaved && (
+        <section className="mt-4 ag-glass rounded-xl px-4 py-3.5" aria-label="Unsaved text from Lyra">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12.5px] font-medium text-foreground/85">Lyra's text was not saved to this draft</p>
+            <span className="flex gap-1.5">
+              <ActionButton onClick={() => void copy(unsaved)} icon={Copy}>Copy text</ActionButton>
+              <ActionButton onClick={() => setUnsaved(null)} icon={Check}>Dismiss</ActionButton>
+            </span>
+          </div>
+          <p className="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/85">{unsaved}</p>
+        </section>
+      )}
+
       {/* ── what Scribe decided — shown, never asked for first ─────────── */}
       {!previewing && (
         <section className="mt-5 ag-glass rounded-xl px-4 py-3.5" aria-label="Lyra's strategy">
@@ -211,7 +283,7 @@ export default function ContentStudioEditor({
               {strategy.reason && <p className="mt-1 text-[12.5px] text-[var(--ag-fg-3)]">{strategy.reason}</p>}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              {formats.length > 0 && onChangeFormat && (
+              {canEdit && formats.length > 0 && onChangeFormat && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button disabled={busy !== null || item.status === "archived" || dirtyBody}
@@ -234,7 +306,7 @@ export default function ContentStudioEditor({
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              {onChangeAngle && (
+              {canEdit && onChangeAngle && (
                 <button onClick={() => setAngleOpen((v) => !v)}
                   disabled={busy !== null || item.status === "archived" || dirtyBody}
                   title={dirtyBody ? "Save your edit first" : undefined} aria-expanded={angleOpen}
@@ -273,7 +345,7 @@ export default function ContentStudioEditor({
             </span>
             <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--ag-fg-3)] transition-transform ${strategyOpen ? "rotate-180" : ""}`} />
           </button>
-          {strategyOpen && (
+          {strategyOpen && canEdit && (
             <div className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <Field label="Audience" value={fields.audience} onChange={(v) => setFields({ ...fields, audience: v })} placeholder="Who is this for?" />
               <Field label="Objective" value={fields.objective} onChange={(v) => setFields({ ...fields, objective: v })} placeholder="What should it achieve?" />
@@ -293,6 +365,11 @@ export default function ContentStudioEditor({
         <p className="mt-2 text-[19px] font-semibold leading-snug tracking-[-0.01em] text-foreground">
           {hook ?? <span className="font-normal text-[var(--ag-fg-3)]">The draft's opening line appears here.</span>}
         </p>
+        {!previewing && strategy.alternative_hooks.length > 0 && (
+          <ul className="mt-3 space-y-1 text-[13px] text-foreground/85" aria-label="Alternative opening lines">
+            {strategy.alternative_hooks.map((h) => <li key={h}><span className="text-[var(--ag-fg-3)]">Or: </span>{h}</li>)}
+          </ul>
+        )}
       </section>
 
       {/* ── the structure Scribe made, in its own shape ──────────────────── */}
@@ -307,7 +384,7 @@ export default function ContentStudioEditor({
         )}
         <textarea
           value={shownBody}
-          readOnly={previewing || item.status === "archived"}
+          readOnly={previewing || item.status === "archived" || !canEdit}
           onChange={(e) => { setDraftBody(e.target.value); setNotice(null); }}
           rows={14}
           placeholder="Write your draft, or ask Lyra to draft it. It is saved to this workspace — never posted."
@@ -362,11 +439,12 @@ export default function ContentStudioEditor({
           </ActionButton>
         )}
         {item.status !== "archived" && (
-          <ActionButton onClick={() => run("approve", onApprove, "Approved. Nothing is posted — publish it yourself.")}
-            disabled={!actions.approve.enabled} busy={busy === "approve"} icon={Check}>
+          <ActionButton onClick={() => run("approve", () => onApprove(accepted), "Approved. Nothing is posted — publish it yourself.")}
+            disabled={!actions.approve.enabled} busy={busy === "approve"} icon={Check} title={actions.approve.reason ?? undefined}>
             Approve
           </ActionButton>
         )}
+        <ActionButton onClick={() => void copy(shownBody)} disabled={!shownBody.trim()} icon={Copy}>Copy</ActionButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button aria-label="More actions" className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[var(--ag-fg-3)] hover:border-white/[0.08] hover:bg-white/[0.04] hover:text-foreground">
@@ -391,6 +469,8 @@ export default function ContentStudioEditor({
           {actions.writeText.reason && (dirtyBody || dirtyBrief) && !previewing && (
             <p className="text-[var(--ag-fg-3)]">{actions.writeText.reason}</p>
           )}
+          {!canEdit && <p className="text-[var(--ag-fg-3)]">{VIEWER_REASON}</p>}
+          {canEdit && actions.approve.reason && !dirtyBody && !previewing && <p className="text-[var(--ag-fg-3)]">{actions.approve.reason}</p>}
           {notice && !error && <p className="text-emerald-300/85">{notice}</p>}
           {error && <p className="text-amber-300/90">{error}</p>}
         </div>
@@ -402,6 +482,19 @@ export default function ContentStudioEditor({
 function subjectText(s: SignalSubject): string {
   const base = { competitor: "Competitor", external_company: "Company", market: "Market trend", external: "External" }[s.relationship];
   return s.name ? `${base} · ${s.name}` : base;
+}
+
+function Finding({ finding, label, children }: { finding: ContentFinding; label: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 rounded-lg bg-amber-500/[0.07] px-3 py-2 text-[12.5px] text-amber-200/90 shadow-[inset_0_0_0_1px_rgba(245,158,11,0.22)]">
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <div className="min-w-0">
+        <p><span className="font-medium">{label}: </span>{finding.message}</p>
+        {finding.excerpt && <p className="mt-0.5 text-foreground/70">“{finding.excerpt}”</p>}
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function Dot() { return <span className="h-0.5 w-0.5 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />; }

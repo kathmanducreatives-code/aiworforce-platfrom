@@ -91,6 +91,8 @@ export interface GenerateResult {
   provider: ProviderName | "none";
   model: string;
   usage?: unknown;
+  /** True when the vendor says it stopped at the token limit: `content` is cut off, not finished. */
+  truncated?: boolean;
   error?: string;
   errorCode?: string;
   latencyMs: number;
@@ -363,7 +365,7 @@ async function callOpenAICompat(
   opts: GenerateOpts,
   apiKey: string,
   effort?: RouteEffort | null,
-): Promise<{ ok: boolean; content: string; usage?: unknown; error?: string; errorCode?: string }> {
+): Promise<{ ok: boolean; content: string; usage?: unknown; truncated?: boolean; error?: string; errorCode?: string }> {
   const messages: ChatMessage[] = [];
   if (opts.systemPrompt) messages.push({ role: "system", content: opts.systemPrompt });
   for (const m of opts.messages) messages.push(m);
@@ -390,7 +392,7 @@ async function callOpenAICompat(
     }
     const data = JSON.parse(text);
     const content: string = data?.choices?.[0]?.message?.content ?? "";
-    return { ok: true, content, usage: data?.usage };
+    return { ok: true, content, usage: data?.usage, truncated: data?.choices?.[0]?.finish_reason === "length" };
   } catch (e) {
     clearTimeout(timer);
     return { ok: false, content: "", error: `openai fetch failed: ${String(e)}`, errorCode: "network_error" };
@@ -401,7 +403,7 @@ async function callAnthropic(
   opts: GenerateOpts,
   apiKey: string,
   model: string = ANTHROPIC_MODEL,
-): Promise<{ ok: boolean; content: string; usage?: unknown; error?: string; errorCode?: string }> {
+): Promise<{ ok: boolean; content: string; usage?: unknown; truncated?: boolean; error?: string; errorCode?: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30_000);
   try {
@@ -429,7 +431,7 @@ async function callAnthropic(
     }
     const data = JSON.parse(text);
     const content: string = (data?.content ?? []).map((c: any) => c?.text ?? "").join("\n").trim();
-    return { ok: true, content, usage: data?.usage };
+    return { ok: true, content, usage: data?.usage, truncated: data?.stop_reason === "max_tokens" };
   } catch (e) {
     clearTimeout(timer);
     return { ok: false, content: "", error: `anthropic fetch failed: ${String(e)}`, errorCode: "network_error" };
@@ -580,6 +582,7 @@ export async function generateText(opts: GenerateOpts): Promise<GenerateResult> 
       return {
         ok: true, content: r.content, provider: att.provider, model: att.model,
         usage: r.usage, latencyMs,
+        ...(r.truncated ? { truncated: true } : {}),
         degraded: !att.intended,
         intendedModel: policy.model,
         ...routeDecision(att.model),

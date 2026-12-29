@@ -33,6 +33,11 @@ const ENGINE_OWNED_AUTHORITIES: ReadonlySet<string> = new Set(PERSISTENCE_AUTHOR
 import { dualWritePeopleProfileV2, dualWriteHiringSignalV2 } from "./signalsV2DualWrite.ts";
 import { jobRecordToSignalEvent, type NormalizedJobLike } from "./jobsSignalAdapter.ts";
 import { createCanonicalContentItem, type ContentDb } from "./contentOperations.ts";
+import { parseContentReply, REPLY_PROBLEM_TEXT, type ReplyProblem } from "./contentReply.ts";
+import { CONTENT_CHECKS_VERSION, checkContent, checkInputFrom, type ContentFinding } from "./contentChecks.ts";
+import type { ContentEvidence } from "./contentEvidence.ts";
+import type { ContentBrain, RecentContent } from "./contentBrainContext.ts";
+import { matchDraftsToLeads, type OutreachTarget } from "./outreachRecipients.ts";
 import {
   validateScribePlan, artifactBody, artifactTitle, visualBriefOf, salvageBody, isContentFormatKind,
   CONTENT_FORMATS_VERSION,
@@ -172,7 +177,13 @@ function normalizeAriaRankings(output: any): AriaRanking[] {
   }));
 }
 
-interface PennDraft { subject?: string; body?: string; linkedin?: string; personalization?: string; }
+interface PennDraft {
+  subject?: string; body?: string; linkedin?: string; personalization?: string;
+  /** Whom the writer says it is for. Checked against the leads that were asked for. */
+  lead_id?: string | null; recipient_name?: string | null; company?: string | null; email?: string | null;
+}
+const idText = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+
 function normalizePennDrafts(output: any): PennDraft[] {
   if (!output) return [];
   const list =
@@ -186,6 +197,10 @@ function normalizePennDrafts(output: any): PennDraft[] {
       body: d.body ?? d.email ?? d.text ?? d.html,
       linkedin: d.linkedin ?? d.linkedin_note ?? d.dm,
       personalization: d.personalization ?? d.notes,
+      lead_id: idText(d.lead_id ?? d.lead_candidate_id),
+      recipient_name: idText(d.recipient_name ?? d.recipient ?? d.name ?? d.to_name),
+      company: idText(d.company ?? d.company_name),
+      email: idText(d.email_address ?? d.recipient_email ?? (/^\S+@\S+$/.test(String(d.to ?? "")) ? d.to : null)),
     }));
 }
 
@@ -289,6 +304,18 @@ interface AgentResultCtx extends BaseCtx {
    */
   /** The model and provider that produced `output_text`, for provenance. */
   model_used?: string | null;
+  /** The provider said it stopped at the token limit, so `output_text` is unfinished. */
+  output_truncated?: boolean;
+  /** What a content draft was written against, read by the server: kept with the draft and used to check it. */
+  content_basis?: {
+    /** The version the reply answers. A different current version means the person changed the draft meanwhile. */
+    base_version_id?: string | null;
+    evidence?: ContentEvidence | null;
+    brain?: ContentBrain | null;
+    facts?: string[];
+    brain_read?: boolean;
+    recent?: RecentContent[];
+  };
   /** Company Brain V2 · B2.4: the shared Brain context a content draft was written against. */
   brain_context_id?: string | null;
   provider_used?: string | null;
@@ -408,28 +435,60 @@ export async function writeMemoryFromToolCall(ctx: ToolCallCtx): Promise<void> {
 
 // ---------- Public entry: agent outputs ----------
 
-export async function writeMemoryFromAgentResult(ctx: AgentResultCtx): Promise<void> {
+/** Whether a content reply is now on the draft. Never assume it is: read this. */
+export type ContentSaveOutcome =
+  | { status: "saved"; content_item_ids: string[]; findings: ContentFinding[] }
+  | {
+    status: "not_saved";
+    code: "draft_incomplete" | "draft_changed" | "draft_missing" | "save_failed";
+    /** Shown to the person as is. */
+    message: string;
+    /** What Lyra wrote, when it is readable: the person must not lose work they paid for. */
+    unsaved_text: string | null;
+    /** The text was kept in `saved_outputs`, which the Content page lists read-only. */
+    kept_copy: boolean;
+  };
+
+export interface AgentWriteOutcome {
+  content?: ContentSaveOutcome;
+  outreach?: OutreachSaveOutcome;
+}
+
+/**
+ * Persist what an agent produced, and SAY WHETHER IT WAS KEPT. It used to return nothing and swallow
+ * every failure, so a draft that never reached the database was reported as finished (audit B3).
+ */
+export async function writeMemoryFromAgentResult(ctx: AgentResultCtx): Promise<AgentWriteOutcome> {
+  const slug = (ctx.agent_slug || "").toLowerCase();
   try {
     if (!ctx.conversation_id && ctx.plan_id) {
       ctx.conversation_id = await resolveConversationId(ctx.admin, ctx.plan_id);
     }
-    const slug = (ctx.agent_slug || "").toLowerCase();
     if (slug === "aria") {
       await writeAriaRankings(ctx);
-      return;
+      return {};
     }
     if (slug === "penn") {
-      await writePennDrafts(ctx);
-      return;
+      return { outreach: await writePennDrafts(ctx) };
     }
     if (slug === "scribe") {
-      await writeScribeContent(ctx);
-      return;
+      return { content: await writeScribeContent(ctx) };
     }
   } catch (e) {
     console.warn("[memoryWriter] agent write failed:", e);
+    if (slug === "scribe") {
+      const reply = parseContentReply(ctx.output_text, { truncated: ctx.output_truncated });
+      return { content: { status: "not_saved", code: "save_failed", message: SAVE_FAILED_TEXT,
+        unsaved_text: reply.kind === "unusable" ? null : reply.body || null, kept_copy: false } };
+    }
+    if (slug === "penn") return { outreach: { drafts: 0, saved: 0, blocked: 0, unmatched: [], failed: 1, reason: null } };
   }
+  return {};
 }
+
+const SAVE_FAILED_TEXT = "Lyra finished writing, but the draft could not be saved. Copy the text below before you leave this page, then try again.";
+const DRAFT_CHANGED_TEXT = "This draft was edited while Lyra was writing, so your version was kept. Lyra's text is below if you want to use it.";
+const DRAFT_MISSING_TEXT = "The draft Lyra was writing for no longer exists. Its text is below.";
 
 async function resolveConversationId(admin: SupabaseClient, planId: string): Promise<string | null> {
   try {
@@ -1186,14 +1245,94 @@ function safeParseRankings(text: string): unknown {
 
 // ---------- Penn outreach drafts ----------
 
-async function writePennDrafts(ctx: AgentResultCtx): Promise<void> {
+/** What happened to a set of outreach drafts, so a run never reports drafts it did not keep. */
+export interface OutreachSaveOutcome {
+  drafts: number;
+  saved: number;
+  /** Refused by the exclusions or the contact gate. */
+  blocked: number;
+  /** Why each unmatched draft was not saved (outreachRecipients.ts). */
+  unmatched: string[];
+  /** The database refused the row. */
+  failed: number;
+  reason: "mode_forbids_drafts" | "broken_reply" | "recipients_unavailable" | "exclusions_unavailable" | null;
+}
+
+type OutreachLead = {
+  id: string; account_id: string | null; contact_id: string | null; raw?: Record<string, unknown> | null;
+  account?: { name?: string | null } | null; contact?: { full_name?: string | null; email?: string | null } | null;
+};
+const LEAD_COLUMNS = "id, account_id, contact_id, raw, account:accounts(name), contact:contacts(full_name, email)";
+
+export function outreachTargetOf(l: OutreachLead): OutreachTarget {
+  const raw = (l.raw ?? {}) as Record<string, unknown>;
+  return {
+    id: l.id,
+    full_name: l.contact?.full_name ?? idText(raw.full_name) ?? idText(raw.name) ?? idText(raw.person_name),
+    company: l.account?.name ?? idText(raw.company) ?? idText(raw.company_name),
+    email: l.contact?.email ?? idText(raw.email),
+  };
+}
+
+/** The leads one outreach step is about. `ok: false` when the database did not answer. */
+export async function loadOutreachLeads(admin: SupabaseClient, i: {
+  workspace_id: string; lead_candidate_ids?: string[]; plan_id?: string | null; conversation_id?: string | null;
+}): Promise<{ ok: true; rows: OutreachLead[] } | { ok: false }> {
+  const wanted = (i.lead_candidate_ids ?? []).filter((x) => typeof x === "string" && x).slice(0, 100);
+  if (wanted.length) {
+    const { data, error } = await admin.from("lead_candidates").select(LEAD_COLUMNS)
+      .eq("workspace_id", i.workspace_id).in("id", wanted);
+    return error ? { ok: false } : { ok: true, rows: (data ?? []) as unknown as OutreachLead[] };
+  }
+  for (const [col, val] of [["plan_id", i.plan_id], ["conversation_id", i.conversation_id]] as const) {
+    if (!val) continue;
+    const { data, error } = await admin.from("lead_candidates").select(LEAD_COLUMNS)
+      .eq("workspace_id", i.workspace_id).eq(col, val)
+      .order("fit_score", { ascending: false, nullsFirst: false }).limit(100);
+    if (error) return { ok: false };
+    if (data?.length) return { ok: true, rows: data as unknown as OutreachLead[] };
+  }
+  return { ok: true, rows: [] };
+}
+
+/**
+ * The contact gate for one lead (draftGate.ts), shared by the check BEFORE the model is paid and the
+ * check before a draft is saved, so the two cannot disagree.
+ */
+export function outreachGateFor(link: OutreachLead | null, execution_mode: string | null | undefined) {
+  const raw = (link?.raw ?? {}) as Record<string, unknown>;
+  // Provider-backed identity MUST come from the persisted provenance record
+  // (verified=true), never from raw-field presence or an LLM boolean. A
+  // person-level draft additionally requires provenance.level === "person".
+  const prov = (raw.provider_provenance ?? null) as { verified?: boolean; level?: string } | null;
+  const provVerified = prov?.verified === true;
+  const evidenceUrl = (raw.evidence_url ?? raw.source_url ?? (raw.run_trace as Record<string, unknown> | undefined)?.evidence_type) as unknown;
+  return evaluateDraftGate({
+    execution_mode: execution_mode,
+    canonical_final_decision: (raw.canonical_final_decision as string) ?? null,
+    contact_ready: raw.contact_ready === true,
+    provider_company_identity: provVerified,
+    provider_or_verified_person_identity: provVerified && prov?.level === "person",
+    person_company_association: provVerified && prov?.level === "person" && !!(raw.company || raw.company_name),
+    evidence_url_supported: typeof evidenceUrl === "string" && /^https?:\/\//i.test(evidenceUrl),
+    hard_disqualifier_hit: (raw.canonical_final_decision as string) === "skip",
+    persisted_lead_candidate_id: link?.id ?? null,
+  });
+}
+
+async function writePennDrafts(ctx: AgentResultCtx): Promise<OutreachSaveOutcome> {
+  const none: OutreachSaveOutcome = { drafts: 0, saved: 0, blocked: 0, unmatched: [], failed: 0, reason: null };
   // Global safety: never write an outreach draft in source_and_qualify_only.
   if (isSourceAndQualifyOnly(ctx.execution_mode)) {
     console.warn("[memoryWriter] draft persistence blocked: source_and_qualify_only mode");
-    return;
+    return { ...none, reason: "mode_forbids_drafts" };
   }
-  const drafts = normalizePennDrafts(ctx.structured ?? safeParseRankings(ctx.output_text) ?? { body: ctx.output_text });
-  if (drafts.length === 0) return;
+  // A cut-off or broken reply is not an email: its braces and keys were once saved as the message.
+  const reply = ctx.structured ? null : parseContentReply(ctx.output_text, { truncated: ctx.output_truncated });
+  if (reply?.kind === "unusable") return { ...none, reason: "broken_reply" };
+  const drafts = normalizePennDrafts(ctx.structured
+    ?? (reply!.kind === "structured" ? (reply!.value.items ?? reply!.value) : { body: reply!.body }));
+  if (drafts.length === 0) return none;
 
   // Try to attach to most recent approval for this task (if any).
   let approvalId: string | null = null;
@@ -1208,87 +1347,54 @@ async function writePennDrafts(ctx: AgentResultCtx): Promise<void> {
     approvalId = appr?.id ?? null;
   }
 
-  // Attach each draft to a lead. Resolution priority:
-  //   1) explicit lead_candidate_ids (memory-driven draft_outreach follow-up) —
-  //      those leads live in a PRIOR plan, so plan_id lookup wouldn't find them;
-  //   2) lead_candidates created in this plan (sourcing → outreach in one plan);
-  //   3) most recent leads in this conversation (memory follow-up, no ids given).
-  type LeadRef = { id: string; account_id: string | null; contact_id: string | null; raw?: Record<string, unknown> | null };
-  let leadIds: LeadRef[] = [];
-  if (Array.isArray(ctx.lead_candidate_ids) && ctx.lead_candidate_ids.length > 0) {
-    const wanted = ctx.lead_candidate_ids.slice(0, drafts.length);
-    const { data: ls } = await ctx.admin
-      .from("lead_candidates")
-      .select("id, account_id, contact_id, raw")
-      .eq("workspace_id", ctx.workspace_id)
-      .in("id", wanted);
-    const byId = new Map((ls ?? []).map((l: any) => [l.id, l as LeadRef]));
-    leadIds = wanted.map((id) => byId.get(id)).filter(Boolean) as LeadRef[];
-  }
-  if (leadIds.length === 0 && ctx.plan_id) {
-    const { data: ls } = await ctx.admin
-      .from("lead_candidates")
-      .select("id, account_id, contact_id, raw")
-      .eq("workspace_id", ctx.workspace_id)
-      .eq("plan_id", ctx.plan_id)
-      .order("fit_score", { ascending: false, nullsFirst: false })
-      .limit(drafts.length);
-    leadIds = (ls ?? []) as LeadRef[];
-  }
-  if (leadIds.length === 0 && ctx.conversation_id) {
-    const { data: ls } = await ctx.admin
-      .from("lead_candidates")
-      .select("id, account_id, contact_id, raw")
-      .eq("workspace_id", ctx.workspace_id)
-      .eq("conversation_id", ctx.conversation_id)
-      .order("fit_score", { ascending: false, nullsFirst: false })
-      .limit(drafts.length);
-    leadIds = (ls ?? []) as LeadRef[];
+  // WHO THE DRAFTS MAY BE FOR. Explicit lead ids first (they live in a PRIOR plan), then this plan's
+  // leads, then this conversation's. Explicit ids are the whole answer: when none of them exists here,
+  // the drafts are not handed to some other lead.
+  const leads = await loadOutreachLeads(ctx.admin, {
+    workspace_id: ctx.workspace_id, lead_candidate_ids: ctx.lead_candidate_ids,
+    plan_id: ctx.plan_id, conversation_id: ctx.conversation_id,
+  });
+  if (!leads.ok) {
+    console.warn("[memoryWriter] draft persistence blocked: the recipients could not be read");
+    return { ...none, drafts: drafts.length, failed: drafts.length, reason: "recipients_unavailable" };
   }
 
-  // The order above is the outreach order (or the caller's list): it says who is first, never who may be
-  // contacted. Excluded, rejected and proven-ineligible companies get no draft (companyGate.ts).
-  const gated = await gateLeads(ctx.admin, { workspaceId: ctx.workspace_id, leadIds: leadIds.map((l) => l.id) });
+  // The lead order says who is first, never who may be contacted. Excluded, rejected and
+  // proven-ineligible companies get no draft (companyGate.ts).
+  const gated = await gateLeads(ctx.admin, { workspaceId: ctx.workspace_id, leadIds: leads.rows.map((l) => l.id) });
   if (!gated.ok) {
     console.warn("[memoryWriter] draft persistence blocked: exclusions and earlier rejections could not be checked");
-    return;
+    return { ...none, drafts: drafts.length, blocked: drafts.length, reason: "exclusions_unavailable" };
   }
 
-  let blocked = 0;
+  // WHICH DRAFT IS FOR WHOM: by identity, never by position (outreachRecipients.ts, audit B9).
+  const byId = new Map(leads.rows.map((l) => [l.id, l]));
+  const matches = matchDraftsToLeads(
+    drafts.map((d) => ({ lead_id: d.lead_id ?? null, recipient_name: d.recipient_name ?? null, company: d.company ?? null,
+      email: d.email ?? null, body: String(d.body ?? ""), channel: d.linkedin ? "linkedin" as const : "email" as const })),
+    leads.rows.map(outreachTargetOf));
+
+  let blocked = 0, saved = 0, failed = 0;
+  const unmatched: string[] = [];
   for (let i = 0; i < drafts.length; i++) {
     const d = drafts[i];
     if (!d.body || !d.body.trim()) continue;
-    const link = leadIds[i] ?? null;
+    const match = matches[i];
+    if (!match.ok) { unmatched.push(match.reason); continue; }
+    const link = byId.get(match.lead_id) ?? null;
     if (link && gated.blocked.has(link.id)) { blocked++; continue; }
 
     // Global draft gate: a draft may be persisted ONLY for a real persisted lead
     // that is contact-ready with canonical decision `contact`. This blocks drafts
     // to LLM-fabricated recipients and drafts with 0 qualified leads (the Q1 bug),
     // in every execution mode.
-    const raw = (link?.raw ?? {}) as Record<string, unknown>;
-    // Provider-backed identity MUST come from the persisted provenance record
-    // (verified=true), never from raw-field presence or an LLM boolean. A
-    // person-level draft additionally requires provenance.level === "person".
-    const prov = (raw.provider_provenance ?? null) as { verified?: boolean; level?: string } | null;
-    const provVerified = prov?.verified === true;
-    const evidenceUrl = (raw.evidence_url ?? raw.source_url ?? (raw.run_trace as Record<string, unknown> | undefined)?.evidence_type) as unknown;
-    const gate = evaluateDraftGate({
-      execution_mode: ctx.execution_mode,
-      canonical_final_decision: (raw.canonical_final_decision as string) ?? null,
-      contact_ready: raw.contact_ready === true,
-      provider_company_identity: provVerified,
-      provider_or_verified_person_identity: provVerified && prov?.level === "person",
-      person_company_association: provVerified && prov?.level === "person" && !!(raw.company || raw.company_name),
-      evidence_url_supported: typeof evidenceUrl === "string" && /^https?:\/\//i.test(evidenceUrl),
-      hard_disqualifier_hit: (raw.canonical_final_decision as string) === "skip",
-      persisted_lead_candidate_id: link?.id ?? null,
-    });
+    const gate = outreachGateFor(link, ctx.execution_mode);
     if (!gate.allowed) {
       blocked++;
       continue; // never persist an ungated draft
     }
 
-    await ctx.admin.from("outreach_drafts").insert({
+    const { error } = await ctx.admin.from("outreach_drafts").insert({
       workspace_id: ctx.workspace_id,
       lead_candidate_id: link!.id,
       account_id: link?.account_id ?? null,
@@ -1301,69 +1407,31 @@ async function writePennDrafts(ctx: AgentResultCtx): Promise<void> {
       status: "draft",
       raw: d,
     });
+    if (error) { failed++; console.warn("[memoryWriter] outreach draft not saved:", error.message); } else saved++;
   }
   if (blocked > 0) console.warn(`[memoryWriter] draft gate blocked ${blocked}/${drafts.length} draft(s): excluded or rejected company / not contact-ready / no persisted lead`);
+  if (unmatched.length) console.warn(`[memoryWriter] ${unmatched.length}/${drafts.length} draft(s) not saved: the recipient could not be identified`, unmatched);
+  return { drafts: drafts.length, saved, blocked, unmatched, failed, reason: null };
 }
 
 // ---------- Scribe content/reports ----------
 
-/** Render a parsed JSON content object/array into clean readable text. */
-function renderStructuredContent(parsed: unknown): string | null {
-  if (parsed == null) return null;
-  if (typeof parsed === "string") return parsed.trim() || null;
-  const parts: string[] = [];
-  if (Array.isArray(parsed)) {
-    parsed.forEach((x, i) => {
-      if (typeof x === "string" && x.trim()) parts.push(`${i + 1}. ${x.trim()}`);
-      else if (x && typeof x === "object") {
-        const o = x as Record<string, unknown>;
-        const t = (o.text ?? o.comment ?? o.content ?? o.post ?? o.body) as string | undefined;
-        if (typeof t === "string" && t.trim()) parts.push(`${i + 1}. ${t.trim()}`);
-      }
-    });
-    return parts.join("\n\n") || null;
-  }
-  const o = parsed as Record<string, unknown>;
-  const main = (o.post ?? o.content ?? o.body ?? o.text) as string | undefined;
-  if (typeof main === "string" && main.trim()) parts.push(main.trim());
-  if (Array.isArray(o.post_ideas)) o.post_ideas.forEach((p, i) => { if (typeof p === "string" && p.trim()) parts.push(`Idea ${i + 1}: ${p.trim()}`); });
-  if (Array.isArray(o.comments)) o.comments.forEach((c, i) => {
-    const t = typeof c === "string" ? c : ((c as Record<string, unknown>)?.comment ?? (c as Record<string, unknown>)?.text);
-    if (typeof t === "string" && t.trim()) parts.push(`Comment ${i + 1}: ${t.trim()}`);
-  });
-  return parts.length ? parts.join("\n\n") : null;
-}
+interface CleanedReply { title: string; body: string; structured: Record<string, unknown> | null }
 
-/**
- * Clean a Scribe output for storage/display: strip markdown ```json fences,
- * parse JSON to readable prose when possible, and derive a clean title. Never
- * stores a raw "```json" fence as the title/body.
- */
-export function cleanScribeOutput(raw: string): { body: string; title: string; structured: Record<string, unknown> | null } {
-  let text = (raw ?? "").trim();
-  let structured: Record<string, unknown> | null = null;
-  const fence = text.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/);
-  const inner = (fence ? fence[1] : text).trim();
-  if (/^[[{]/.test(inner)) {
-    try {
-      const parsed = JSON.parse(inner);
-      if (parsed && typeof parsed === "object") structured = Array.isArray(parsed) ? { items: parsed } : parsed as Record<string, unknown>;
-      text = renderStructuredContent(parsed) ?? inner;
-    } catch {
-      text = inner; // parse failed → at least drop the fences
-    }
-  } else if (fence) {
-    text = inner; // non-JSON fenced text → drop the fences
-  }
-  text = text.trim();
-  const title = (text.split("\n").find((l) => l.trim()) ?? "Content draft").replace(/^#+\s*/, "").replace(/^[`*_>\-\s]+/, "").slice(0, 120) || "Content draft";
-  return { body: text, title, structured };
-}
+const notSaved = (
+  code: Extract<ContentSaveOutcome, { status: "not_saved" }>["code"], message: string,
+  unsaved_text: string | null = null, kept_copy = false,
+): ContentSaveOutcome => ({ status: "not_saved", code, message, unsaved_text, kept_copy });
 
-async function writeScribeContent(ctx: AgentResultCtx): Promise<void> {
-  const text = (ctx.output_text ?? "").trim();
-  if (!text) return;
-  const cleaned = cleanScribeOutput(text);
+async function writeScribeContent(ctx: AgentResultCtx): Promise<ContentSaveOutcome> {
+  // A BROKEN REPLY IS NEVER A DRAFT (contentReply.ts, audit B1). Nothing is written, so whatever the
+  // person already had stays exactly as it was; the raw reply is still on the task for diagnosis.
+  const reply = parseContentReply(ctx.output_text, { truncated: ctx.output_truncated });
+  if (reply.kind === "unusable") {
+    console.warn("[memoryWriter] scribe reply not saved:", reply.reason);
+    return notSaved("draft_incomplete", REPLY_PROBLEM_TEXT[reply.reason as ReplyProblem]);
+  }
+  const cleaned: CleanedReply = { title: reply.title, body: reply.body, structured: reply.kind === "structured" ? reply.value : null };
   const cl = ctx.content_loop;
   // Content-loop drafts carry source/subtype/topic/audience/angle so the Signal
   // Feed can surface founder posts, post ideas, and comment drafts distinctly.
@@ -1388,9 +1456,31 @@ async function writeScribeContent(ctx: AgentResultCtx): Promise<void> {
   // filled by the same update every other draft uses, so the version trigger
   // writes one version each. See `engagementCommentItems.ts`.
   let canonicalIds: string[] = [];
+  let uncommitted = cleaned;
   if (cl && !cl.content_item_id && cl.subtype === "comment_draft") {
-    canonicalIds = await writeEngagementCommentItems(ctx, cleaned, cl);
+    const comments = await writeEngagementCommentItems(ctx, cleaned, cl);
+    canonicalIds = comments.ids;
+    // SOME comments may have found no row. They are kept too, not dropped because the others were fine.
+    if (canonicalIds.length && comments.failed.length) {
+      const body = comments.failed.join("\n\n");
+      uncommitted = { title: "Comments that could not be saved as drafts", body, structured: null };
+    }
   }
+  const saveOutput = async (d: CleanedReply, extra: Record<string, unknown> = {}): Promise<boolean> => {
+    const { error } = await ctx.admin.from("saved_outputs").insert({
+      workspace_id: ctx.workspace_id,
+      conversation_id: ctx.conversation_id ?? null,
+      plan_id: ctx.plan_id ?? null,
+      task_id: ctx.task_id ?? null,
+      type: "content_draft",
+      title: d.title,
+      body: d.body,
+      raw: { ...(d.structured ? { ...raw, structured: d.structured } : raw), ...extra,
+        ...(ctx.brain_context_id ? { brain_context_id: ctx.brain_context_id } : {}) },
+    });
+    if (error) console.warn("[memoryWriter] saved_outputs insert failed:", error.message);
+    return !error;
+  };
 
   // ── ONE DRAFT, ONE ROW ───────────────────────────────────────────────────
   //
@@ -1406,18 +1496,11 @@ async function writeScribeContent(ctx: AgentResultCtx): Promise<void> {
   // ONLY when no canonical row holds this output at all — engagement comments
   // included, once they have items — and then only so a run whose canonical
   // write failed does not lose what it produced.
-  if (!cl?.content_item_id && canonicalIds.length === 0) {
-    await ctx.admin.from("saved_outputs").insert({
-      workspace_id: ctx.workspace_id,
-      conversation_id: ctx.conversation_id ?? null,
-      plan_id: ctx.plan_id ?? null,
-      task_id: ctx.task_id ?? null,
-      type: "content_draft",
-      title: cleaned.title,
-      body: cleaned.body,
-      raw: { ...(cleaned.structured ? { ...raw, structured: cleaned.structured } : raw),
-        ...(ctx.brain_context_id ? { brain_context_id: ctx.brain_context_id } : {}) },
-    });
+  if (!cl?.content_item_id && (canonicalIds.length === 0 || uncommitted !== cleaned)) {
+    const text = uncommitted.body;
+    if (!text.trim()) return notSaved("draft_incomplete", REPLY_PROBLEM_TEXT.malformed_reply);
+    if (!await saveOutput(uncommitted)) return notSaved("save_failed", SAVE_FAILED_TEXT, text);
+    return { status: "saved", content_item_ids: canonicalIds, findings: [] };
   }
 
   // ── AND INTO THE OBJECT THE USER CAN ACTUALLY OPEN ───────────────────────
@@ -1432,8 +1515,15 @@ async function writeScribeContent(ctx: AgentResultCtx): Promise<void> {
   // second thing beside it.
   if (cl?.content_item_id) {
     const planned = await planFromScribe(ctx, cl.content_item_id, cleaned, cl);
-    await fillContentItem(ctx, cl.content_item_id, planned.draft, cl, planned.plan);
+    if (!planned.ok) return notSaved("draft_incomplete", planned.message);
+    const filled = await fillContentItem(ctx, cl.content_item_id, planned.draft, cl, planned.plan);
+    if (filled.ok) return { status: "saved", content_item_ids: [cl.content_item_id], findings: filled.findings };
+    // THE WORDS OUTLIVE THE FAILURE: a copy the Content page can list, and the text itself in the answer.
+    const kept = await saveOutput({ ...planned.draft, structured: null }, { unsaved_for_item: cl.content_item_id, unsaved_reason: filled.reason });
+    return notSaved(filled.reason, { draft_changed: DRAFT_CHANGED_TEXT, draft_missing: DRAFT_MISSING_TEXT, save_failed: SAVE_FAILED_TEXT }[filled.reason],
+      planned.draft.body, kept);
   }
+  return { status: "saved", content_item_ids: canonicalIds, findings: [] };
 }
 
 const RELATIONSHIPS: Record<string, SourceRelationship> = {
@@ -1463,15 +1553,16 @@ interface PersistablePlan {
 async function planFromScribe(
   ctx: AgentResultCtx,
   itemId: string,
-  cleaned: { title: string; body: string; structured: Record<string, unknown> | null },
+  cleaned: CleanedReply,
   cl: NonNullable<AgentResultCtx["content_loop"]>,
-): Promise<{ draft: { title: string; body: string }; plan: PersistablePlan | null }> {
+): Promise<{ ok: true; draft: { title: string; body: string }; plan: PersistablePlan | null } | { ok: false; message: string }> {
   if (!cleaned.structured || !("artifact" in cleaned.structured || "strategy" in cleaned.structured)) {
-    return { draft: { title: cleaned.title, body: cleaned.body }, plan: null };
+    if (!cleaned.body.trim()) return { ok: false, message: REPLY_PROBLEM_TEXT.malformed_reply };
+    return { ok: true, draft: { title: cleaned.title, body: cleaned.body }, plan: null };
   }
   const { data: row } = await ctx.admin
     .from("content_item")
-    .select("format, metadata")
+    .select("format, metadata, body")
     .eq("id", itemId)
     .eq("workspace_id", ctx.workspace_id)
     .maybeSingle();
@@ -1487,14 +1578,24 @@ async function planFromScribe(
   const v = validateScribePlan(cleaned.structured, { surface, forcedFormat: forced, relationship });
   if (v.strategy && v.artifact) {
     return {
+      ok: true,
       draft: { title: artifactTitle(v.artifact, v.strategy), body: artifactBody(v.artifact) },
       plan: { strategy: v.strategy, artifact: v.artifact, review_flags: v.ok ? [] : v.violations, violations: v.violations },
     };
   }
   console.warn("[memoryWriter] scribe plan rejected:", v.violations.join(","));
-  const body = salvageBody(cleaned.structured) ?? (cleaned.body.trim().startsWith("{") ? "" : cleaned.body);
+  // SALVAGE FILLS AN EMPTY DRAFT; IT NEVER REPLACES A WRITTEN ONE. Pieces of an incomplete reply are
+  // better than nothing on a blank page, and worse than the text the person already has.
+  const has = ((row as { body?: string | null } | null)?.body ?? "").trim().length > 0;
+  const body = salvageBody(cleaned.structured) ?? cleaned.body.trim();
+  if (has || !body) {
+    return { ok: false, message: v.violations.some((x) => x.startsWith("forced_format_ignored"))
+      ? "Lyra did not produce the format you asked for, so your draft was left as it is. Try again."
+      : REPLY_PROBLEM_TEXT.malformed_reply };
+  }
   return {
-    draft: { title: body ? (body.split("\n").find((l) => l.trim()) ?? "Content draft").slice(0, 120) : cleaned.title, body },
+    ok: true,
+    draft: { title: (body.split("\n").find((l) => l.trim()) ?? "Content draft").slice(0, 120), body },
     plan: { strategy: null, artifact: null, review_flags: ["plan_unusable"], violations: v.violations },
   };
 }
@@ -1510,7 +1611,26 @@ async function fillContentItem(
   draft: { title: string; body: string },
   cl: NonNullable<AgentResultCtx["content_loop"]>,
   plan: PersistablePlan | null = null,
-): Promise<boolean> {
+): Promise<FillResult> {
+  // A MOMENTARY FAILURE IS TRIED AGAIN; A LOST ONE IS REPORTED (audit B3). The update carries the row's
+  // own `updated_at`, so a brief or an edit saved in between is read again and never overwritten (B12).
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((done) => setTimeout(done, 150 * attempt));
+    const r = await tryFillContentItem(ctx, itemId, draft, cl, plan);
+    if (r.ok || r.reason === "draft_changed" || r.reason === "draft_missing") return r;
+  }
+  return { ok: false, reason: "save_failed" };
+}
+
+type FillResult = { ok: true; findings: ContentFinding[] } | { ok: false; reason: "draft_changed" | "draft_missing" | "save_failed" };
+
+async function tryFillContentItem(
+  ctx: AgentResultCtx,
+  itemId: string,
+  draft: { title: string; body: string },
+  cl: NonNullable<AgentResultCtx["content_loop"]>,
+  plan: PersistablePlan | null,
+): Promise<FillResult> {
   // SCOPED BY WORKSPACE, not by id alone. The id arrives from the client
   // through `tool_input`, and this writer holds the service role — an
   // unscoped update would let a forged id overwrite another tenant's draft.
@@ -1518,17 +1638,86 @@ async function fillContentItem(
   // METADATA IS MERGED, NOT REPLACED. The row already carries the brief it was
   // created with; overwriting the whole object would erase the only record of
   // what this draft was asked to be — which is also what a regeneration reads.
-  const { data: existing } = await ctx.admin
+  const { data: existing, error: readError } = await ctx.admin
     .from("content_item")
-    .select("metadata")
+    .select("metadata, body, format, source_type, source_signal_id, current_version_id, updated_at")
     .eq("id", itemId)
     .eq("workspace_id", ctx.workspace_id)
     .maybeSingle();
-  const prior = (existing?.metadata && typeof existing.metadata === "object")
+  if (readError) {
+    console.warn("[memoryWriter] content_item read failed:", readError.message);
+    return { ok: false, reason: "save_failed" };
+  }
+  if (!existing) return { ok: false, reason: "draft_missing" };
+  const prior = (existing.metadata && typeof existing.metadata === "object")
     ? existing.metadata as Record<string, unknown>
     : {};
+  // An earlier try whose answer was lost may have landed. Writing it twice would look like a conflict.
+  if (ctx.task_id && prior.last_task_id === ctx.task_id && existing.body === draft.body) {
+    return { ok: true, findings: (prior.content_checks as { findings?: ContentFinding[] } | undefined)?.findings ?? [] };
+  }
+  // THE PERSON'S EDIT WINS. The reply answers one version; if the draft moved on, it is not replaced.
+  const base = ctx.content_basis?.base_version_id;
+  if (base !== undefined && (existing.current_version_id ?? null) !== (base ?? null)) return { ok: false, reason: "draft_changed" };
 
-  const { error } = await ctx.admin
+  const revision = typeof cl.revision === "string" && cl.revision.trim() ? cl.revision.trim() : null;
+  const asked = Array.isArray(prior.revision_requests) ? prior.revision_requests.filter((x): x is string => typeof x === "string") : [];
+  const basis = ctx.content_basis;
+  const metadata: Record<string, unknown> = {
+    ...prior,
+    // ── WHAT SCRIBE DECIDED, AND WHAT IT MADE ─────────────────────────
+    //
+    // The CURRENT strategy and artifact live on the item, so a manual
+    // edit of the caption keeps the structure beside it. Each Scribe
+    // version also snapshots them through `last_prompt_context` below.
+    // `content_format`/`platform` drive the generated columns; the
+    // visual brief is what `generate-content-image` already prefers.
+    ...(plan?.strategy && plan.artifact
+      ? {
+        platform: "linkedin",
+        content_format: plan.artifact.format,
+        content_strategy: plan.strategy,
+        content_artifact: plan.artifact,
+        visual_brief: visualBriefOf(plan.artifact) ?? plan.strategy.visual_direction ?? null,
+        content_formats_version: CONTENT_FORMATS_VERSION,
+      }
+      // An unusable plan must not leave the PREVIOUS structure beside new
+      // text — a carousel's slides next to a caption about something else.
+      : plan ? { content_format: null, content_strategy: null, content_artifact: null, visual_brief: null } : {}),
+    content_review_flags: plan ? plan.review_flags : [],
+    last_task_id: ctx.task_id ?? null,
+    last_model: ctx.model_used ?? null,
+    last_provider: ctx.provider_used ?? null,
+    last_prompt_context: {
+      topic: cl.topic ?? null,
+      subtype: cl.subtype ?? null,
+      source: cl.source ?? null,
+      related_signal_ids: Array.isArray(cl.related_signal_ids) ? cl.related_signal_ids : [],
+      // What the person asked Scribe to change, when it was a revision.
+      // The trigger copies this onto the version, so history can show it.
+      revision: revision ? revision.slice(0, 300) : null,
+      // The version's own record of the decision and the structure — so
+      // History can show "v3 was a carousel, v4 a text post".
+      ...(plan?.strategy && plan.artifact
+        ? { content_format: plan.artifact.format, strategy: plan.strategy, artifact: plan.artifact }
+        : {}),
+      ...(plan && plan.violations.length ? { plan_violations: plan.violations } : {}),
+    },
+    // What the person has asked for so far, in their words. A figure they gave in an earlier request
+    // is still theirs after the next one.
+    revision_requests: revision ? [...asked, revision.slice(0, 600)].slice(-10) : asked,
+    // The evidence this text was written from, kept with it: the reviewer compares the two.
+    ...(basis?.evidence !== undefined ? { content_evidence: basis.evidence } : {}),
+  };
+  const findings = basis ? checkContent(checkInputFrom(
+    { body: draft.body, format: existing.format, source_type: existing.source_type, source_signal_id: existing.source_signal_id,
+      last_generation_source: cl.regenerate ? "scribe_regeneration" : "scribe_generation", metadata },
+    { brain: basis.brain ?? null, facts: basis.facts ?? [], brainRead: basis.brain_read, evidence: basis.evidence ?? null, recent: basis.recent ?? [] },
+  )) : [];
+  if (basis) metadata.content_checks = { version: CONTENT_CHECKS_VERSION, checked_at: new Date().toISOString(), findings };
+
+  // `.select()` so an update that matched NO row is seen: the database calls that a success.
+  let update = ctx.admin
     .from("content_item")
     .update({
       title: draft.title,
@@ -1541,55 +1730,18 @@ async function fillContentItem(
       // pre-approval state V1 has; `in_review` was removed because nothing
       // ever transitioned out of it.
       status: "draft",
-      metadata: {
-        ...prior,
-        // ── WHAT SCRIBE DECIDED, AND WHAT IT MADE ─────────────────────────
-        //
-        // The CURRENT strategy and artifact live on the item, so a manual
-        // edit of the caption keeps the structure beside it. Each Scribe
-        // version also snapshots them through `last_prompt_context` below.
-        // `content_format`/`platform` drive the generated columns; the
-        // visual brief is what `generate-content-image` already prefers.
-        ...(plan?.strategy && plan.artifact
-          ? {
-            platform: "linkedin",
-            content_format: plan.artifact.format,
-            content_strategy: plan.strategy,
-            content_artifact: plan.artifact,
-            visual_brief: visualBriefOf(plan.artifact) ?? plan.strategy.visual_direction ?? null,
-            content_formats_version: CONTENT_FORMATS_VERSION,
-          }
-          // An unusable plan must not leave the PREVIOUS structure beside new
-          // text — a carousel's slides next to a caption about something else.
-          : plan ? { content_format: null, content_strategy: null, content_artifact: null, visual_brief: null } : {}),
-        content_review_flags: plan ? plan.review_flags : [],
-        last_task_id: ctx.task_id ?? null,
-        last_model: ctx.model_used ?? null,
-        last_provider: ctx.provider_used ?? null,
-        last_prompt_context: {
-          topic: cl.topic ?? null,
-          subtype: cl.subtype ?? null,
-          source: cl.source ?? null,
-          related_signal_ids: Array.isArray(cl.related_signal_ids) ? cl.related_signal_ids : [],
-          // What the person asked Scribe to change, when it was a revision.
-          // The trigger copies this onto the version, so history can show it.
-          revision: typeof cl.revision === "string" && cl.revision.trim() ? cl.revision.trim().slice(0, 300) : null,
-          // The version's own record of the decision and the structure — so
-          // History can show "v3 was a carousel, v4 a text post".
-          ...(plan?.strategy && plan.artifact
-            ? { content_format: plan.artifact.format, strategy: plan.strategy, artifact: plan.artifact }
-            : {}),
-          ...(plan && plan.violations.length ? { plan_violations: plan.violations } : {}),
-        },
-      },
+      metadata,
     })
     .eq("id", itemId)
     .eq("workspace_id", ctx.workspace_id);
+  if (typeof existing.updated_at === "string") update = update.eq("updated_at", existing.updated_at);
+  const { data: written, error } = await update.select("id");
   if (error) {
     console.warn("[memoryWriter] content_item update failed:", error.message);
-    return false;
+    return { ok: false, reason: "save_failed" };
   }
-  return true;
+  if (!Array.isArray(written) || written.length === 0) return { ok: false, reason: "save_failed" };
+  return { ok: true, findings };
 }
 
 /**
@@ -1599,10 +1751,11 @@ async function fillContentItem(
  */
 async function writeEngagementCommentItems(
   ctx: AgentResultCtx,
-  cleaned: { title: string; body: string; structured: Record<string, unknown> | null },
+  cleaned: CleanedReply,
   cl: NonNullable<AgentResultCtx["content_loop"]>,
-): Promise<string[]> {
+): Promise<{ ids: string[]; failed: string[] }> {
   const ids: string[] = [];
+  const failed: string[] = [];
   for (const opp of commentOpportunitiesFrom(cleaned.structured, cleaned.body)) {
     // ONE ITEM'S FAILURE IS ONE ITEM'S. A thrown error here would abort the
     // whole writer — including the saved_outputs fallback — and the comments
@@ -1627,6 +1780,7 @@ async function writeEngagementCommentItems(
       });
       if (!created.ok || !created.reference) {
         console.warn("[memoryWriter] engagement comment item not created:", created.error);
+        failed.push(opp.comment);
         continue;
       }
       const filled = await fillContentItem(
@@ -1637,10 +1791,11 @@ async function writeEngagementCommentItems(
           related_signal_ids: src.kind === "signal" ? [src.signal_id] : [],
         },
       );
-      if (filled) ids.push(created.reference.content_item_id);
+      if (filled.ok) ids.push(created.reference.content_item_id); else failed.push(opp.comment);
     } catch (e) {
+      failed.push(opp.comment);
       console.warn("[memoryWriter] engagement comment item failed:", (e as Error)?.message ?? String(e));
     }
   }
-  return ids;
+  return { ids, failed };
 }

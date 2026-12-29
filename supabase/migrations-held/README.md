@@ -457,3 +457,19 @@ Company Brain strategic intelligence F1 (`docs/plans/company-brain/STRATEGIC_INT
 **Depends on** `20261224120000_brain_decision_events.sql`. **Apply both together** when TEST gets decision learning, so TEST never collects reason-less decisions only. Without this file, learning still runs (feedback is treated as absent and the Learning tab says reasons are not enabled). **Not approved for any hosted project.**
 
 Rollback: `rollback/20261225120000_brain_decision_feedback.down.sql`. It drops the table, the writer and the index; decision events and proposals stay.
+
+## `20261229120000_content_approval_integrity.sql`
+
+Phase A of the LYRA/Content work (`docs/plans/content/PHASE_A_REPORT.md`): who may write content, what exactly was approved, and by whom.
+
+- **Roles:** owner, admin and editor insert, edit and delete `content_item`; every member reads. Reviewed content cannot be deleted, only archived.
+- **`content_approval`**: append-only review record (version, reviewer, role, findings, accepted warnings, note), and a `withdrawn` row when an approval ends. Members read their own workspace; nobody writes it directly, the service role included.
+- **`approve_content_version(...)`**, service role only: the only way to `status = 'approved'`. It reads the reviewer's role, the version and `updated_at` again under a lock, and refuses blocking findings and unaccepted warnings.
+- **`content_item_guard`**: changing the text, structure or image of approved content returns it to draft. Browsers cannot change server-owned columns or metadata keys. A draft's signal must be in its own workspace.
+- Version rows are written only by the trigger and must match the draft's workspace. Client inserts on versions and assets are removed.
+
+**Existing data:** no row is rewritten. Content approved before this file stays `approved` with no review record; its next text change returns it to draft.
+
+**Depends on** `20260911150000_content_version_empty_draft.sql`. **Order:** this file, then the edge functions (`content-review` is new), then the frontend. The old frontend's Approve button is refused after this file is applied. **HELD — NOT APPLIED, not approved for any hosted project.**
+
+Rollback: `rollback/20261229120000_content_approval_integrity.down.sql`. It restores the earlier policies and functions and KEEPS the review record.

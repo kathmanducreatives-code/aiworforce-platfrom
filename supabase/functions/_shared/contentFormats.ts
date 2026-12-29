@@ -168,6 +168,8 @@ export interface ContentStrategy {
   /** What any visual should show. Feeds the image provider. */
   visual_direction: string | null;
   cta: string | null;
+  /** Other opening lines to choose from. Only when the person asked for some; never part of the post. */
+  alternative_hooks?: string[];
 }
 
 const STRATEGY_REQUIRED: (keyof ContentStrategy)[] = [
@@ -322,11 +324,26 @@ export function normalizeArtifact(raw: unknown, format: ContentFormatKind): Cont
  * Only fires when the source is somebody else's news — for our own news "we
  * launched" is simply true.
  */
-const CLAIMING = /\b(we (just )?(shipped|launched|released|raised|announced|hired)|our (new )?(release|launch|funding|round))\b/i;
+const NEWS_VERB = "(?:shipped|launched|released|raised|announced|hired|acquired|unveiled|introduced|rolled out|debuted|closed (?:a|our|the))";
+const CLAIMING = [
+  // "We just shipped", "we've officially launched", "our team has released"
+  new RegExp(`\\b(?:we|our (?:team|company))(?:'ve|’ve| have| has)?(?: (?:just|also|now|finally|recently|officially|proudly|today))* ${NEWS_VERB}\\b`, "gi"),
+  // "Our new release", "our Series B round"
+  /\bour (?:(?:new|latest|big|own|recent|february|january|march|april|may|june|july|august|september|october|november|december|series [a-f]|seed) )*(?:release|launch|funding|round|acquisition)\b(?! (?:cost|spend|channel|funnel|date is))/gi,
+  // "We're thrilled to announce", "excited to launch", "proud to introduce our"
+  /(?:\b(?:we(?:'re|’re| are)|i(?:'m|’m| am))|(?:^|[.!?\n])\s*(?:so |very |super )?)\s*(?:so |very |super |incredibly )?(?:thrilled|excited|proud|delighted|happy) to (?:announce|launch|introduce|release|unveil|share that we)\b/gi,
+];
+/** "When we launched in 2020", "since we raised two years ago": our own history, not this news. */
+const OWN_HISTORY = /^\s*(?:\S+\s+){0,5}?(?:in|back in|since) (?:19|20)\d\d\b|^\s*(?:\S+\s+){0,5}?(?:\w+ )?(?:years?|months?) ago\b/i;
 
 export function claimsSomeoneElsesNews(text: string, relationship: SourceRelationship): boolean {
   if (relationship === "ours" || relationship === "none") return false;
-  return CLAIMING.test(text);
+  for (const re of CLAIMING) {
+    for (const m of text.matchAll(re)) {
+      if (!OWN_HISTORY.test(text.slice(m.index! + m[0].length))) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -403,6 +420,8 @@ export function validateScribePlan(raw: unknown, ctx: {
     visual_direction: sOrNull(st.visual_direction) ?? visualBriefOf(artifact),
     cta: sOrNull(st.cta),
   };
+  const hooks = list(st.alternative_hooks).map(s).filter((x): x is string => !!x).slice(0, 5);
+  if (hooks.length) strategy.alternative_hooks = hooks;
   // Rejected — but RETURNED, so the writer can keep the paid draft with a
   // visible flag instead of either losing it or saving the false claim quietly.
   if (claimsSomeoneElsesNews(artifactText(artifact), relationship)) {

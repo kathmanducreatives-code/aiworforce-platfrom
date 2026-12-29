@@ -163,6 +163,8 @@ export interface StudioStrategy {
   core_insight: string | null;
   cta: string | null;
   visual_direction: string | null;
+  /** Opening lines to choose from, when the person asked for some. */
+  alternative_hooks: string[];
 }
 
 /** The current decision on an item, or the format its surface implies for an older row. */
@@ -184,6 +186,7 @@ export function studioStrategyOf(item: StudioItem): StudioStrategy {
     core_insight: str(st?.core_insight),
     cta: str(st?.cta),
     visual_direction: str(st?.visual_direction),
+    alternative_hooks: (Array.isArray(st?.alternative_hooks) ? st.alternative_hooks : []).map(str).filter((x): x is string => !!x),
   };
 }
 
@@ -230,6 +233,8 @@ export const GENERATION_LABEL: Record<string, string> = {
   scribe_regeneration: "Rewritten by Lyra",
 };
 
+export const VIEWER_REASON = "You can read and copy content. Ask an owner, admin or editor to change it.";
+
 /**
  * WHICH ACTIONS ARE OFFERED, and why not when they are not.
  *
@@ -240,9 +245,21 @@ export const GENERATION_LABEL: Record<string, string> = {
  */
 export function studioActions(i: {
   status: string; body: string; dirtyBody: boolean; dirtyBrief: boolean; assetCount: number; busy: boolean;
+  /** Absent means yes, for callers that already know. A viewer reads and copies; the server enforces it. */
+  canEdit?: boolean;
+  /** Warnings not yet accepted, and problems that must be fixed. */
+  openWarnings?: number; blockers?: number;
 }) {
   const hasCopy = i.body.trim().length > 0;
   const archived = i.status === "archived";
+  if (i.canEdit === false) {
+    const off = { enabled: false, reason: VIEWER_REASON };
+    return {
+      save: off, writeText: { label: hasCopy ? "Regenerate text" : "Draft with Lyra", ...off },
+      image: { label: i.assetCount > 0 ? "Regenerate image" : "Generate image", ...off },
+      approve: off, archive: off, restore: off,
+    };
+  }
   return {
     save: { enabled: !i.busy && (i.dirtyBody || i.dirtyBrief), reason: null as string | null },
     writeText: {
@@ -257,9 +274,13 @@ export function studioActions(i: {
       enabled: !i.busy && hasCopy && !archived,
       reason: hasCopy ? null : "Write the copy first — an image illustrates the draft.",
     },
-    approve: { enabled: !i.busy && hasCopy && i.status === "draft" && !i.dirtyBody },
-    archive: { enabled: !i.busy && !archived },
-    restore: { enabled: !i.busy && archived },
+    approve: {
+      enabled: !i.busy && hasCopy && i.status === "draft" && !i.dirtyBody && !(i.blockers ?? 0) && !(i.openWarnings ?? 0),
+      reason: i.blockers ? "Fix the problems above before approving."
+        : i.openWarnings ? "Read and accept each warning above before approving." : null as string | null,
+    },
+    archive: { enabled: !i.busy && !archived, reason: null as string | null },
+    restore: { enabled: !i.busy && archived, reason: null as string | null },
   };
 }
 
@@ -289,7 +310,7 @@ export const SCRIBE_ACTIONS: ReadonlyArray<{ id: ScribeActionId; label: string; 
   { id: "educational", label: "Make more educational",
     revision: "Make it more educational: teach one concrete thing the audience can apply today, with a specific example." },
   { id: "alternatives", label: "Give 3 alternatives",
-    revision: "Start with three alternative hooks labelled A, B and C, then the full draft using option A." },
+    revision: "Give three alternative versions of the opening line for me to choose from. Put them in the strategy as alternative_hooks, and leave the post itself exactly as it is." },
   { id: "visual", label: "Generate visual", revision: null },
 ];
 
@@ -385,20 +406,5 @@ export function forYou<T extends SourceSignalLike>(signals: readonly T[], n = 5)
     .slice(0, n);
 }
 
-/**
- * The instruction for a Scribe revision: the draft's own brief first — so who
- * is writing and whose news it is never change — then the request, then the
- * draft it applies to. One generation path; this only composes its input.
- */
-export function revisionInstruction(brief: string, revision: string, currentDraft: string): string {
-  return [
-    brief,
-    "",
-    "REVISION REQUEST — apply it to the current draft below. Keep who is writing and whose news it is exactly as stated above.",
-    revision.trim(),
-    "Return the full JSON object again, in the shape specified above.",
-    "",
-    "CURRENT DRAFT:",
-    currentDraft.trim(),
-  ].join("\n");
-}
+/** The one revision builder, shared with chat (audit B2/B4). */
+export { revisionInstruction, revisionBase } from "../../../supabase/functions/_shared/contentRevision.ts";

@@ -44,6 +44,13 @@ import { summarizeRegistryForPrompt } from "../_shared/actorRegistry.ts";
 import { renderCompanyBrainBlock } from "../_shared/companyBrainContext.ts";
 import { buildIntegrationStatus } from "../_shared/integrationReadiness.ts";
 import { renderContentBrain, type RecentContent } from "../_shared/contentBrainContext.ts";
+import { isSourceAndQualifyOnly } from "../_shared/executionMode.ts";
+import { contentBrainFrom } from "../_shared/contentBrainContext.ts";
+import {
+  CONTENT_ROLE_REFUSAL, CONTENT_RUN_REFUSAL_TEXT, mayStartAgent, prepareContentRun, type ContentRunStart,
+} from "../_shared/contentRun.ts";
+import { paidRoleRefusal } from "../_shared/paidOperationRole.ts";
+import type { ContentSaveOutcome } from "../_shared/memoryWriter.ts";
 import { loadCompanyBrainContext, type LoaderDb } from "../_shared/companyBrainContextLoader.ts";
 import { renderBrainMemoryBlock } from "../_shared/companyBrainAgentViews.ts";
 import { strategyPromptBlock, strategyPromptEnabled } from "../_shared/brainStrategy/promptBlock.ts";
@@ -1299,6 +1306,21 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
   }
   agent_slug = agent.slug ?? agent_slug;
 
+  // ── WHO MAY SPEND ON THIS (contentRun.ts, audit B8) ───────────────────────
+  // Before the task row and before any model call. Membership is not enough: a viewer may read.
+  {
+    const principal = bearerIsServiceRole ? user_id : authenticatedUserId;
+    const direct = !bearerIsServiceRole;
+    if (!mayStartAgent({ direct, agentSlug: agent_slug, role: null })) { // a role is needed: read it
+      const { data: member } = await supabase.from("workspace_members").select("role")
+        .eq("workspace_id", workspace_id).eq("user_id", principal as string).maybeSingle();
+      const role = (member as { role?: unknown } | null)?.role;
+      if (!mayStartAgent({ direct, agentSlug: agent_slug, role })) {
+        return json({ success: false, ...paidRoleRefusal(role), message: CONTENT_ROLE_REFUSAL }, 403);
+      }
+    }
+  }
+
   // Insert task row with real columns. `tasks.user_id` is NOT NULL: orchestrate
   // threads body.user_id, but the direct Workbench action only carries a JWT, so
   // fall back to the user the workspace guard already authenticated. Passing null
@@ -1772,12 +1794,38 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
   // same onboarding gate applies: an unfinished brain is not injected.
   const contentLoop = (agent_slug === "scribe" && tool_input_body?.content_loop
     && typeof tool_input_body.content_loop === "object")
-    ? tool_input_body.content_loop as { content_item_id?: string; use_company_brain?: boolean }
+    ? tool_input_body.content_loop as { content_item_id?: string; use_company_brain?: boolean; base_version_id?: string | null }
     : null;
+  // A DRAFT THAT IS NOT SAVED IS NOT A FINISHED RUN. The one way a content run ends without a saved
+  // draft: the task and the plan say failed, the text is kept on the task, and the caller is told why.
+  const contentNotSaved = async (code: string, message: string, extra: Record<string, unknown> = {}) => {
+    console.warn("[run-agent][content] not saved", { task_id: task.id, code });
+    await writeTaskResult(
+      supabase as unknown as TaskResultDb, task.id,
+      { content_save: { status: "not_saved", code, message, ...extra } },
+      { status: "failed", error_message: message },
+      { log: (m, meta) => console.warn(`[run-agent][task-result] ${m}`, meta) },
+    );
+    await supabase.from("activity_feed").insert({
+      workspace_id, plan_id, agent_id: agent.id, event_type: "plan_failed",
+      title: `${agent.name}'s draft was not saved`, body: message,
+      metadata: { step_index, task_id: task.id, code },
+    });
+    if (plan_id) await supabase.from("task_plans").update({ status: "failed" }).eq("id", plan_id);
+    return json({ success: false, error: code, message, task_id: task.id, ...extra });
+  };
+  let contentRun: Extract<ContentRunStart, { ok: true }> | null = null;
+  let contentBasis: Record<string, unknown> | undefined;
   let brainBlock = renderBrainForAgent(brain, brainContextAllowed);
   // B2.4: set by the content branch below; recorded on the saved draft.
   let lyraBrainContextId: string | null = null;
   if (contentLoop) {
+    // The draft, its version and its evidence, before anything is paid for (contentRun.ts).
+    const start = await prepareContentRun(supabase as never, workspace_id as string, contentLoop);
+    if (!start.ok) return await contentNotSaved(start.code, start.message);
+    contentRun = start;
+    let brainRead = true;
+    let approvedFacts: string[] = [];
     let recent: RecentContent[] = [];
     try {
       let q = supabase.from("content_item")
@@ -1811,8 +1859,14 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
     // save landing mid-run cannot make LYRA gate on one Brain and write from
     // another. The run is stamped with that context's id (saved with the draft).
     let contentGate = brainContextAllowed;
+    let brainFailed = false;
     try {
       const loaded = await loadCompanyBrainContext(supabase as unknown as LoaderDb, workspace_id, { skipMembershipCheck: true });
+      brainFailed = !loaded.ok || loaded.context.warnings.includes("brain_unavailable");
+      if (loaded.ok && loaded.context.warnings.includes("memory_unavailable")) brainRead = false;
+      if (loaded.ok) {
+        approvedFacts = loaded.context.facts.map((f) => typeof f.value === "string" ? f.value : JSON.stringify(f.value ?? ""));
+      }
       if (loaded.ok && loaded.context.status !== "missing") {
         contentProfile = loaded.context.effective_profile;
         memoryBlock = renderBrainMemoryBlock(loaded.context, "lyra");
@@ -1828,13 +1882,21 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
           : loaded.context.onboarding_completed;
         lyraBrainContextId = loaded.context.context_id;
       }
-    } catch { /* the stored profile still drafts; memory is additive context */ }
+    } catch { brainFailed = true; }
     const useBrain = contentLoop.use_company_brain !== false;
+    // Without the Brain there is no voice, no proof and no list of what we never claim. With the
+    // switch off the person asked for none of it, so the draft goes ahead and is marked unchecked.
+    if (brainFailed && useBrain) return await contentNotSaved("brain_unavailable", CONTENT_RUN_REFUSAL_TEXT.brain_unavailable);
+    if (brainFailed) brainRead = false;
     brainBlock = renderContentBrain(contentGate ? contentProfile : null, {
       onboardingCompleted: contentGate,
       useCompanyBrain: useBrain,
       recent,
     }) + (contentGate && useBrain && memoryBlock ? `\n\n${memoryBlock}` : "");
+    contentBasis = {
+      base_version_id: contentRun.item ? contentRun.item.current_version_id : undefined,
+      evidence: contentRun.evidence, brain: contentBrainFrom(contentProfile), facts: approvedFacts, brain_read: brainRead, recent,
+    };
   }
   const systemPrompt = `${agent.role_prompt ?? `You are ${agent.name}.`}\n\n${getAgentorySystemPrompt({
     taskType: "agent_execution",
@@ -8659,6 +8721,32 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
   if (toolContext) contextParts.push(toolContext);
   const toolNotice = toolNotices.length > 0 ? toolNotices.join(" ") : null;
 
+  // ── WHO AN OUTREACH STEP MAY WRITE TO, before it is paid for (audit B9) ────
+  //
+  // The exclusions and the contact gate ran only after the model call, so drafts for people who may not
+  // be contacted were bought and thrown away; and the writer was never told which lead each draft is for.
+  let outreachSkipped: string | null = null;
+  if (agent_slug === "penn" && !isSourceAndQualifyOnly(execution_mode_body)) {
+    const { loadOutreachLeads, outreachGateFor, outreachTargetOf } = await import("../_shared/memoryWriter.ts");
+    const { gateLeads } = await import("../_shared/companyGate.ts");
+    const { renderOutreachTargets } = await import("../_shared/outreachRecipients.ts");
+    const leads = await loadOutreachLeads(supabase as never, {
+      workspace_id: workspace_id as string, plan_id: plan_id ?? null,
+      lead_candidate_ids: Array.isArray(tool_input_body?.lead_candidate_ids) ? tool_input_body.lead_candidate_ids : undefined,
+    });
+    const gated = leads.ok ? await gateLeads(supabase as never, { workspaceId: workspace_id as string, leadIds: leads.rows.map((l) => l.id) }) : null;
+    if (!leads.ok || !gated?.ok) {
+      outreachSkipped = "I could not check who may be contacted just now, so I wrote no drafts. Nothing was sent or charged. Please try again.";
+    } else {
+      const allowed = leads.rows.filter((l) => !gated.blocked.has(l.id) && outreachGateFor(l, execution_mode_body).allowed);
+      if (allowed.length) contextParts.push(renderOutreachTargets(allowed.slice(0, 20).map(outreachTargetOf)));
+      else outreachSkipped = leads.rows.length
+        ? "None of these leads can be contacted yet: each needs a verified person at a company that fits and is not on your exclusion list. I wrote no drafts. Nothing was sent or charged."
+        : "There is no saved lead to write to yet, so I wrote no drafts. Nothing was sent or charged.";
+    }
+  }
+  if (contentRun?.evidenceBlock) contextParts.push(contentRun.evidenceBlock);
+
   const userMessage = contextParts.length > 0
     ? `${buildUserMessage(instruction, input)}\n\n${contextParts.join("\n\n")}${toolNotice ? `\n\nNOTE TO AGENT: ${toolNotice} Do NOT fabricate data beyond what is provided.` : ""}`
     : toolNotice
@@ -8691,7 +8779,9 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
   // and nothing was passed to it.
   const genericModelCalls = new ModelCallCollector(resolveRunBudget());
 
-  const ai = await generateText({
+  const ai: Awaited<ReturnType<typeof generateText>> = outreachSkipped
+    ? { ok: true, content: outreachSkipped, provider: "none", model: "none", latencyMs: 0 }
+    : await generateText({
     taskType: "agent_execution",
     systemPrompt,
     messages: [{ role: "user", content: userMessage }],
@@ -8703,9 +8793,11 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
     workspaceId: workspace_id,
     onModelCall: genericModelCalls.sink,
     // LYRA drafts may opt into Terra (benchmark first; off by default).
+    // A draft is a draft: its brief always contains the word "strategy", which sent every one of them down
+    // the strategy route (audit B13).
     // LYRA: content STRATEGY may route to a Terra-class model; routine drafts stay cheap.
     ...(departmentOf(agent_slug) === "lyra"
-      ? { workforceTask: lyraTaskFor(userMessage), terraLimiter: createTerraRunLimiter() }
+      ? { workforceTask: contentLoop ? "lyra_content" as const : lyraTaskFor(userMessage), terraLimiter: createTerraRunLimiter() }
       : {}),
     // LAYER 2, for models with no price. `check()` counts only unpriced calls —
     // priced spend is money and belongs to the ceiling above — so this is what
@@ -8816,7 +8908,9 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
       terminal_status: finalPrior.terminal_status ?? null,
     });
   }
-  const finalStatus = needs_approval ? "awaiting_approval" : "complete";
+  // Nobody could be written to: there is no output to approve.
+  const awaitsApproval = needs_approval && !outreachSkipped;
+  const finalStatus = awaitsApproval ? "awaiting_approval" : "complete";
   // ── MERGED. THIS TAIL ONCE ERASED A WHOLE CAPABILITY RUN ─────────────────
   //
   // Task ca3d047d: the engine discovered 30 companies, resolved 5 identities
@@ -8851,10 +8945,11 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
   );
 
   // Phase 2: persist agent outputs into structured GTM memory. Fire-and-forget.
-  if (agent_slug === "aria" || agent_slug === "penn" || agent_slug === "scribe") {
+  let contentSaved: ContentSaveOutcome | null = null;
+  if ((agent_slug === "aria" || agent_slug === "penn" || agent_slug === "scribe") && !outreachSkipped) {
     try {
       const { writeMemoryFromAgentResult } = await import("../_shared/memoryWriter.ts");
-      await writeMemoryFromAgentResult({
+      const written = await writeMemoryFromAgentResult({
         admin: supabase,
         workspace_id,
         plan_id,
@@ -8862,6 +8957,8 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
         agent_slug,
         execution_mode: execution_mode_body,
         output_text: apiText,
+        output_truncated: ai.truncated === true,
+        content_basis: contentBasis as never,
         // THE MODEL THAT WROTE IT. `content_item_version.model` was null on
         // every row because this was never passed — the writer had no way to
         // know, so provenance stopped at the task id.
@@ -8879,9 +8976,31 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
           : undefined,
         brain_context_id: lyraBrainContextId,
       });
+      contentSaved = written.content ?? null;
+      const o = written.outreach;
+      if (o && o.saved < o.drafts) {
+        // SAID, NOT HIDDEN: how many drafts were kept, and why the others were not.
+        await writeTaskResult(supabase as unknown as TaskResultDb, task.id, { outreach_save: o }, {},
+          { log: (m, meta) => console.warn(`[run-agent][task-result] ${m}`, meta) });
+        await supabase.from("activity_feed").insert({
+          workspace_id, plan_id, agent_id: agent.id, event_type: "outreach_drafts_not_saved",
+          title: `${o.saved} of ${o.drafts} outreach drafts saved`,
+          body: o.unmatched.length ? "Some drafts could not be matched to one lead, so they were not saved against anybody." : "Some drafts were not saved because the lead may not be contacted or the save failed.",
+          metadata: { step_index, task_id: task.id, outreach_save: o },
+        });
+      }
     } catch (e) {
       console.warn("[run-agent] memoryWriter failed:", e);
+      if (contentLoop) contentSaved = { status: "not_saved", code: "save_failed", message: "The draft could not be saved. Please try again.", unsaved_text: null, kept_copy: false };
     }
+  }
+  if (contentSaved?.status === "not_saved" && !contentLoop) {
+    // A REPORT AT THE END OF ANOTHER PLAN: the plan's other work stands, and the task says the copy failed.
+    await writeTaskResult(supabase as unknown as TaskResultDb, task.id, { content_save: contentSaved }, {},
+      { log: (m, meta) => console.warn(`[run-agent][task-result] ${m}`, meta) });
+  } else if (contentSaved?.status === "not_saved") {
+    return await contentNotSaved(contentSaved.code, contentSaved.message,
+      { unsaved_text: contentSaved.unsaved_text, kept_copy: contentSaved.kept_copy });
   }
 
   // Load plan steps to find next.
@@ -8991,7 +9110,7 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
 
   // AFTER the guards and the query threading above, so the approval snapshots
   // exactly the hand-off this chain would have made (approvalResume.ts).
-  if (needs_approval) {
+  if (awaitsApproval) {
     // The plan first: an approval someone can see must have a plan that waits.
     await supabase.from("task_plans").update({ status: "awaiting_approval" }).eq("id", plan_id);
     const { error: approvalErr } = await supabase.from("approvals").insert(stepApprovalRow({

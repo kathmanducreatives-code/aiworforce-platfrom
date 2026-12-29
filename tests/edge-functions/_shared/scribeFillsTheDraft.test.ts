@@ -33,7 +33,7 @@ const SCRIBE = (() => {
     assert(start > 0, `${name} must exist`);
     return WRITER.slice(start, WRITER.indexOf("\n}", start));
   };
-  return ["writeScribeContent", "fillContentItem", "writeEngagementCommentItems"].map(body).join("\n");
+  return ["writeScribeContent", "fillContentItem", "tryFillContentItem", "writeEngagementCommentItems"].map(body).join("\n");
 })();
 
 Deno.test("scribe is still the agent content dispatches to", () => {
@@ -42,7 +42,7 @@ Deno.test("scribe is still the agent content dispatches to", () => {
   // Mira's name. Content belongs to scribe; if that gate moves, the Content
   // surface is addressing an agent that does not write content.
   assert(
-    /if \(slug === "scribe"\)\s*\{\s*await writeScribeContent/.test(WRITER),
+    /if \(slug === "scribe"\)\s*\{\s*return \{ content: await writeScribeContent/.test(WRITER),
     "writeMemoryFromAgentResult must dispatch scribe to writeScribeContent",
   );
 });
@@ -109,7 +109,7 @@ Deno.test("metadata is MERGED, never replaced", () => {
   const upd = SCRIBE.slice(SCRIBE.indexOf('.from("content_item")'));
   assert(upd.includes("...prior"), "the existing metadata must be spread into the update");
   assert(
-    /\.select\("metadata"\)/.test(SCRIBE),
+    /\.select\("metadata, /.test(SCRIBE),
     "which means it has to be read first",
   );
 });
@@ -124,15 +124,16 @@ Deno.test("filling a draft is opt-in, so other scribe paths are unaffected", () 
   );
 });
 
-Deno.test("a failed content_item write does not fail the run", () => {
-  // The generation has already been paid for and saved_outputs already has it.
-  // Throwing here would turn a bookkeeping miss into a failed task.
+Deno.test("a failed content_item write is logged and REPORTED, never thrown away", () => {
+  // It used to be logged only, so the run said "done" over a draft that was not saved (audit B3).
+  // The writer still does not throw: it returns what happened. The behaviour is in contentPhaseA.test.ts.
   const upd = SCRIBE.slice(SCRIBE.indexOf('.from("content_item")'));
   assert(
     /console\.warn\("\[memoryWriter\] content_item update failed:/.test(upd),
     "a failed update must be logged, not thrown",
   );
   assert(!/throw /.test(upd), "writeScribeContent must not throw on a content_item failure");
+  assert(upd.includes('return { ok: false, reason: "save_failed" }'), "and the failure must reach the caller");
 });
 
 Deno.test("run-agent still routes scribe results to the writer", () => {

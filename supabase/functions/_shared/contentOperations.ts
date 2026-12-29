@@ -103,6 +103,8 @@ export interface ContentReference {
   current_asset_id: string | null;
   /** The brief the row was created with. A regeneration reads this back. */
   brief: string;
+  /** The row's metadata: the structure Lyra made and the brief's typed input. */
+  metadata?: Record<string, unknown>;
 }
 
 /** The minimum database surface these operations need. */
@@ -118,6 +120,11 @@ export interface ContentDb {
         };
         order(col: string, opts: { ascending: boolean }): {
           limit(n: number): Promise<{ data: unknown; error: unknown }>;
+        };
+        neq(col: string, val: string): {
+          order(col: string, opts: { ascending: boolean }): {
+            limit(n: number): Promise<{ data: unknown; error: unknown }>;
+          };
         };
       };
     };
@@ -220,6 +227,8 @@ export function buildContentToolInput(i: {
   objective: ContentObjective;
   source_signal_id?: string | null;
   topic?: string | null;
+  /** What the person asked to change. Recorded on the version, as the page does. */
+  revision?: string | null;
 }): Record<string, unknown> {
   return {
     content_loop: {
@@ -231,6 +240,12 @@ export function buildContentToolInput(i: {
       // the trigger copies this onto the version row.
       regenerate: i.objective === "regenerate_text",
       related_signal_ids: i.source_signal_id ? [i.source_signal_id] : [],
+      revision: i.revision ?? null,
+      // The version this request was made against: an edit saved meanwhile is not overwritten.
+      base_version_id: i.reference.current_version_id,
+      // The draft's own choices hold in chat too: a chosen format, and "Use Company Brain" off.
+      content_format: forcedFormatOf(i.reference),
+      use_company_brain: briefInputOf(i.reference).useCompanyBrain !== false,
     },
   };
 }
@@ -251,26 +266,85 @@ export async function loadContentReference(
   return { ok: true, reference: toReference(row, String(meta.brief ?? "")), error: null };
 }
 
+const briefInputOf = (r: ContentReference): Record<string, unknown> => {
+  const v = (r.metadata ?? {}).brief_input;
+  return v && typeof v === "object" ? v as Record<string, unknown> : {};
+};
+const forcedFormatOf = (r: ContentReference): string | null => {
+  const f = briefInputOf(r).contentFormat;
+  return typeof f === "string" && f !== "auto" ? f : null;
+};
+
+export type ContentLookup =
+  | { ok: true; reference: ContentReference }
+  /** `ambiguous` carries the choices: the person is asked, never guessed for. */
+  | { ok: false; reason: "none" | "unavailable" }
+  | { ok: false; reason: "ambiguous"; choices: ContentReference[] };
+
+const COMMON = new Set(("the a an and or of to in on for with my your our this that it is about post posts draft drafts comment linkedin make write " +
+  "rewrite regenerate change image generate more less shorter longer please can you from one latest last").split(" "));
+const words = (t: string) => new Set(t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 2 && !COMMON.has(w)));
+
 /**
- * The draft a bare "that post" means.
+ * WHICH DRAFT DOES "THAT POST" MEAN (audit B4). It was the newest row in the workspace, archived ones
+ * included, so a colleague's draft saved a minute ago was rewritten instead of the person's own.
  *
- * Newest first, scoped to the workspace. A reference with nothing to resolve
- * returns not-found rather than creating something — inventing a draft because
- * the pronoun was ambiguous is how a user ends up with two.
+ * In order: the draft this conversation last produced, unless the message names another by its title;
+ * a draft the message names; the only open draft there is. Otherwise the person is asked which.
  */
-export async function resolveLatestContentItem(
-  db: ContentDb, workspaceId: string,
-): Promise<ContentOperationResult> {
+export async function resolveContentTarget(
+  db: ContentDb, workspaceId: string, o: { message: string; conversationItemIds: string[] },
+): Promise<ContentLookup> {
   const { data, error } = await db
     .from("content_item")
     .select("id, title, body, format, status, current_version_id, current_asset_id, metadata")
     .eq("workspace_id", workspaceId)
+    .neq("status", "archived")
     .order("updated_at", { ascending: false })
-    .limit(1);
-  const rows = Array.isArray(data) ? data as Record<string, unknown>[] : [];
-  if (error || rows.length === 0) return { ok: false, reference: null, error: "no_content_to_reference" };
-  const meta = (rows[0].metadata ?? {}) as Record<string, unknown>;
-  return { ok: true, reference: toReference(rows[0], String(meta.brief ?? "")), error: null };
+    .limit(50);
+  if (error) return { ok: false, reason: "unavailable" };
+  const refs = (Array.isArray(data) ? data as Record<string, unknown>[] : [])
+    .map((r) => toReference(r, String(((r.metadata ?? {}) as Record<string, unknown>).brief ?? "")));
+  if (!refs.length) return { ok: false, reason: "none" };
+
+  const asked = words(o.message);
+  const scored = refs.map((r) => {
+    const t = words(r.title ?? "");
+    const hit = [...t].filter((w) => asked.has(w)).length;
+    return { r, hit, share: t.size ? hit / t.size : 0 };
+  }).filter((x) => x.hit >= 2 && x.share >= 0.5).sort((x, y) => y.share - x.share || y.hit - x.hit);
+  if (scored.length && (scored.length === 1 || scored[0].share > scored[1].share)) return { ok: true, reference: scored[0].r };
+  if (scored.length > 1) return { ok: false, reason: "ambiguous", choices: scored.slice(0, 5).map((x) => x.r) };
+
+  for (const id of o.conversationItemIds) {
+    const r = refs.find((x) => x.content_item_id === id);
+    if (r) return { ok: true, reference: r };
+  }
+  if (refs.length === 1) return { ok: true, reference: refs[0] };
+  return { ok: false, reason: "ambiguous", choices: refs.slice(0, 5) };
+}
+
+/** The drafts this conversation produced, newest first, from its own messages and plans. */
+export async function conversationContentIds(db: ContentDb, conversationId: string | null): Promise<string[]> {
+  if (!conversationId) return [];
+  const ids: string[] = [];
+  const add = (v: unknown) => { if (typeof v === "string" && v && !ids.includes(v)) ids.push(v); };
+  const of = (v: unknown) => (v && typeof v === "object" ? v as Record<string, unknown> : {});
+  try {
+    const { data } = await db.from("messages").select("metadata, created_at")
+      .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(40);
+    for (const m of Array.isArray(data) ? data : []) {
+      const meta = of((m as Record<string, unknown>).metadata);
+      add(of(meta.content_result).content_item_id);
+      add(of(of(meta.tool_input).content_result).content_item_id);
+      add(of(of(meta.tool_input).content_loop).content_item_id);
+    }
+  } catch { /* the plans below may still say; otherwise the person is asked */ }
+  return ids;
+}
+
+export function whichDraftText(choices: ContentReference[]): string {
+  return `Which draft do you mean? Tell me its title:\n${choices.map((c) => `- ${(c.title ?? "").trim() || "Untitled draft"}`).join("\n")}`;
 }
 
 function toReference(row: Record<string, unknown>, brief: string): ContentReference {
@@ -284,5 +358,6 @@ function toReference(row: Record<string, unknown>, brief: string): ContentRefere
     body: row.body == null ? null : String(row.body),
     current_asset_id: row.current_asset_id ? String(row.current_asset_id) : null,
     brief: brief || String(meta.brief ?? ""),
+    metadata: meta,
   };
 }

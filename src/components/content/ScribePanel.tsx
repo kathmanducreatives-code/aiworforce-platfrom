@@ -20,20 +20,22 @@ import {
 } from "lucide-react";
 import type { ContentItem, ContentItemVersion } from "@/lib/content/contentItems";
 import type { StudioAsset } from "@/components/content/ContentStudioEditor";
-import { SCRIBE_ACTIONS, versionLabel } from "@/lib/content/contentStudioModel";
+import { SCRIBE_ACTIONS, VIEWER_REASON, versionLabel } from "@/lib/content/contentStudioModel";
 import AgentStatus from "@/components/layout/department/AgentStatus";
 import { ACCENT, FIELD, ROW_IDLE, ROW_SELECTED } from "@/components/content/studioStyles";
 
 type Tab = "scribe" | "history";
 
 export default function ScribePanel({
-  collapsed, onToggle, item, dirty, versions, assets, previewId, onPreview, onRevise, onImage, status = null,
+  collapsed, onToggle, item, dirty, versions, assets, previewId, onPreview, onRevise, onImage, status = null, canEdit = true,
 }: {
   collapsed: boolean;
   onToggle: () => void;
   item: ContentItem | null;
   /** An unsaved edit exists: Scribe would write over it, so it waits. */
   dirty: boolean;
+  /** False for a viewer: history can be read, nothing asked for. */
+  canEdit?: boolean;
   versions: ContentItemVersion[];
   assets: StudioAsset[];
   previewId: string | null;
@@ -66,6 +68,7 @@ export default function ScribePanel({
 
   const hasCopy = !!item && (item.body ?? "").trim().length > 0;
   const blocked = !item ? "Open a draft — Lyra works on the one you are editing."
+    : !canEdit ? VIEWER_REASON
     : item.status === "archived" ? "This draft is archived. Restore it to keep working."
     : dirty ? "Save your edit first — Lyra would write over it."
     : null;

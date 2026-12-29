@@ -666,7 +666,7 @@ export default function SignalFeed() {
       {/* Saved outputs tab */}
       {!loading && tab === "saved" && (
         savedOutputs.length === 0
-          ? <Empty text="No saved outputs yet. Ask Scribe to write a founder post, post ideas, or comment drafts — or build a content loop." />
+          ? <Empty text="No saved outputs yet. Ask Lyra to write a founder post, post ideas, or comment drafts — or build a content loop." />
           : <>
               <div className="inline-flex items-center gap-0.5 rounded-md border border-white/[0.08] bg-white/[0.02] p-0.5 mb-2">
                 {([["all", "All"], ["posts", "Content drafts"], ["comments", "Comment drafts"]] as [SavedFilter, string][]).map(([k, label]) => (

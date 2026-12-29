@@ -115,7 +115,7 @@ export const EMPLOYEES: Employee[] = [
     specialty: 'Turns company knowledge, market intelligence and customer insight into content worth publishing.',
     status: 'Drafting',
     headlineClaim: 'Lyra turned one signal into 4 pieces of content.',
-    capabilities: ['RESEARCH', 'IDEATION', 'LINKEDIN', 'BLOGS', 'CAROUSELS', 'REPURPOSING', 'CONTENT CALENDAR', 'PERFORMANCE'],
+    capabilities: ['RESEARCH', 'IDEATION', 'LINKEDIN', 'BLOGS', 'CAROUSELS', 'REPURPOSING'],
     handsOffTo: 'orion',
     accent: PUBLIC_AGENTS.lyra.accentHex,
     portrait: portraitFor('lyra'),

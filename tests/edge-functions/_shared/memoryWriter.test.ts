@@ -75,12 +75,14 @@ function makeFake() {
       single() { return b.maybeSingle(); },
       then(resolve: any) {
         if (state._patch) {
+          const changed: unknown[] = []; // the rows an update touched, which the content writer checks
           for (const row of tables[name]) {
             if (state.filters.every(([k, v]: [string, any]) => row[k] === v)) {
               Object.assign(row, state._patch);
+              changed.push(row);
             }
           }
-          return resolve({ data: null, error: null });
+          return resolve({ data: changed, error: null });
         }
         const rows = tables[name].filter((row) =>
           state.filters.every(([k, v, op]: [string, any, string?]) =>
@@ -418,8 +420,8 @@ Deno.test("writeMemoryFromAgentResult: Penn links drafts to explicit remembered 
     task_id: "task-1",
     agent_slug: "penn",
     output_text: JSON.stringify([
-      { subject: "Hi 1", body: "Personalized body one." },
-      { subject: "Hi 2", body: "Personalized body two." },
+      { lead_id: "lead-1", subject: "Hi 1", body: "Personalized body one." },
+      { lead_id: "lead-2", subject: "Hi 2", body: "Personalized body two." },
     ]),
     lead_candidate_ids: ["lead-1", "lead-2"],
   });

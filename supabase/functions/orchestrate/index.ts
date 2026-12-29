@@ -3,6 +3,8 @@
 // content, screening, brief) with tool + approval metadata, then deterministic
 // expansion to guarantee depth. Tool availability is annotated, never faked.
 
+import { isWritingRequest, WRITING_ROLE_REFUSAL } from "../_shared/contentRun.ts";
+import { canRunPaidOperation, paidRoleRefusal } from "../_shared/paidOperationRole.ts";
 import { GATE_UNAVAILABLE, gateLeads, skippedText } from "../_shared/companyGate.ts";
 import { criteriaOf } from "../_shared/missionCriteriaReader.ts";
 import { type GuardDb, legacyExecutionGuard, referencedTaskIds } from "../_shared/legacyExecutionGuard.ts";
@@ -770,12 +772,17 @@ async function handleOrchestrate(req: Request): Promise<Response> {
     // Membership.
     const { data: member } = await admin
       .from("workspace_members")
-      .select("workspace_id")
+      .select("workspace_id, role")
       .eq("user_id", userId)
       .eq("workspace_id", workspace_id)
       .maybeSingle();
     if (!member) {
       return json({ error: "workspace_not_found", details: "User is not a member", workspace_id }, 404);
+    }
+    // WRITING COSTS MONEY AND CHANGES THE WORKSPACE (audit B8): content and outreach need a role that may
+    // edit, refused here before a plan, a message or a task exists. run-agent checks the writer again.
+    if (isWritingRequest(b.tool_input) && !canRunPaidOperation((member as { role?: unknown }).role)) {
+      return json({ ...paidRoleRefusal((member as { role?: unknown }).role), details: WRITING_ROLE_REFUSAL }, 403);
     }
 
     // THE LEGACY PRE-EFFECT GUARD (legacyExecutionGuard.ts), before the

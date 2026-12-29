@@ -103,7 +103,7 @@ Deno.test("every Studio action goes through the Content service — the page wri
   for (const call of [
     "saveContentBrief(studioItem, fields)", "saveContentEdit(studioItem.id, { body })",
     "regenerateContentText(workspaceId, studioItem)", "draftContentText(workspaceId, studioItem)",
-    "generateContentImage(workspaceId, studioItem.id)", "approveContent(studioItem.id)",
+    "generateContentImage(workspaceId, studioItem.id)", "approveContent(studioItem, acknowledged)",
     "archiveContent(studioItem.id)", "restoreContent(studioItem.id)",
   ]) assert(handlers.includes(call), call);
   assert(!/supabase\s*\.from\(/.test(handlers) && !/functions\.invoke\(/.test(handlers));

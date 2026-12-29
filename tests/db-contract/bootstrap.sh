@@ -172,3 +172,13 @@ for f in "${held_m1[@]}"; do
   if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
   apply "$held/$f"
 done
+
+# Phase A (2026-12-29): content roles, version-specific approval and the review record. Depends on the content
+# migrations (20260910120000 .. 20260911150000) and signal_events. HELD: contract lane only.
+held_content=(
+  20261229120000_content_approval_integrity.sql
+)
+for f in "${held_content[@]}"; do
+  if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
+  apply "$held/$f"
+done

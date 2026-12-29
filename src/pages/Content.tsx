@@ -35,8 +35,12 @@ import {
   regenerateContentText, draftContentText, reviseContentText, generateContentImage, getContentAssets, signedAssetUrl,
   changeContentFormat, changeContentAngle,
   saveContentEdit, saveContentBrief, approveContent, archiveContent, restoreContent, signalForItem,
+  getContentApprovals, type ContentApprovalRow, type ContentResult,
 } from '@/lib/content/contentService';
 import { forYou } from '@/lib/content/contentStudioModel';
+import { checkContentItem, ContentReviewError, type ContentFinding } from '@/lib/content/contentReview';
+import { useWorkspaceRole } from '@/hooks/useWorkspaceRole';
+import { canBrain } from '@/lib/brainRole';
 import { toast } from 'sonner';
 import { useSignalReviews } from '@/hooks/useSignalReviews';
 import { useIntegrationReadiness } from '@/hooks/useIntegrationReadiness';
@@ -76,6 +80,11 @@ function contentItemAsOutput(item: ContentItem) {
   };
 }
 
+/** A failed action, with the server's sentence and any text that must not be lost. */
+function failure(res: Pick<ContentResult, 'error' | 'message' | 'unsavedText'>, fallback: string): Error {
+  return Object.assign(new Error(res.message ?? res.error ?? fallback), { unsavedText: res.unsavedText ?? null });
+}
+
 /** Small screens show one area at a time. */
 type Pane = 'sources' | 'studio' | 'scribe';
 
@@ -91,8 +100,12 @@ export default function Content() {
   const { savedOutputs, drafts, signals, loading } = useSignalFeed(workspaceId);
   const {
     items: contentItems, create: createContentDraft, reload: reloadContentDrafts,
+    loading: draftsLoading, error: draftsError,
   } = useContentItems(workspaceId);
   const { reviewsBySignal } = useSignalReviews(workspaceId);
+  // A viewer reads and copies. The server and the database enforce it; this only avoids dead buttons.
+  const { role, loading: roleLoading } = useWorkspaceRole();
+  const canEdit = canBrain(role, 'edit');
   const { providers } = useIntegrationReadiness();
 
   // THE OPEN DRAFT LIVES IN THE URL — a reload reopens the same persisted item.
@@ -111,6 +124,7 @@ export default function Content() {
   const [editorDirty, setEditorDirty] = useState(false);
   const [scribeCollapsed, setScribeCollapsed] = useState(readScribeCollapsed);
   const [scribeOverlay, setScribeOverlay] = useState(false);
+  const [lostText, setLostText] = useState<string | null>(null);
 
   const toggleScribe = useCallback(() => {
     setScribeCollapsed((v) => {
@@ -172,6 +186,7 @@ export default function Content() {
 
   // A count that has not loaded is shown as a dash, never as zero.
   const known = (n: number) => (loading ? null : n);
+  const knownDrafts = (n: number) => (draftsLoading || draftsError ? null : n);
   const lyra = resolveAgent('lyra');
 
   // ---- opening things -------------------------------------------------------
@@ -243,7 +258,7 @@ export default function Content() {
         topic: i.idea || i.signal?.title || null, ...(source?.metadata ?? {}),
       },
     });
-    if (!item) return { ok: false, error: 'Could not create the draft' };
+    if (!item) return { ok: false, error: canEdit ? 'Could not create the draft' : 'Only an owner, admin or editor can create content' };
     openInStudio(item.id);
     const forced = briefInput.contentFormat && briefInput.contentFormat !== 'auto' ? briefInput.contentFormat : null;
     const res = await generateContentDraft({
@@ -251,13 +266,17 @@ export default function Content() {
       topic: i.idea || i.signal?.title || null,
       // Scribe's related signals are canonical ids only, like the FK.
       relatedSignalIds: source?.source_signal_id ? [source.source_signal_id] : [],
+      baseVersionId: item.current_version_id,
       contentFormat: forced,
       useCompanyBrain: briefInput.useCompanyBrain !== false,
     });
     await reloadContentDrafts();
     // The draft exists either way; only the generation can fail.
-    return res.ok ? { ok: true } : { ok: false, error: res.error ?? 'Lyra could not write this draft' };
-  }, [workspaceId, createContentDraft, reloadContentDrafts, openInStudio, forYouSignals]);
+    if (res.ok) return { ok: true };
+    // Lyra wrote it but it could not be saved: the page keeps the text on screen to copy.
+    if (res.unsavedText) setLostText(res.unsavedText);
+    return { ok: false, error: res.message ?? res.error ?? 'Lyra could not write this draft' };
+  }, [workspaceId, createContentDraft, reloadContentDrafts, openInStudio, forYouSignals, canEdit]);
 
   // SIGNAL -> CONTENT: Scribe decides what it becomes. A comment is only ever a
   // reply, so it stays an explicit, separate choice.
@@ -317,6 +336,26 @@ export default function Content() {
     return () => { live = false; };
   }, [studioItem?.source_type, studioItem?.source_signal_id]);
 
+  // THE CHECKS ON THE SAVED TEXT, asked again whenever the version changes. No model is called.
+  const [findings, setFindings] = useState<ContentFinding[] | null>(null);
+  const [approvals, setApprovals] = useState<ContentApprovalRow[]>([]);
+  const reviewId = studioItem?.id ?? null;
+  const reviewVersion = studioItem?.current_version_id ?? null;
+  const reviewStatus = studioItem?.status ?? null;
+  useEffect(() => {
+    let live = true;
+    setFindings(null);
+    setApprovals([]);
+    if (!reviewId || !workspaceId) return;
+    void getContentApprovals(reviewId).then((a) => { if (live) setApprovals(a); });
+    if (reviewVersion && reviewStatus === 'draft') {
+      void checkContentItem(workspaceId, reviewId).then((c) => {
+        if (live && c.ok && c.versionId === reviewVersion) setFindings(c.findings);
+      });
+    }
+    return () => { live = false; };
+  }, [reviewId, reviewVersion, reviewStatus, workspaceId]);
+
   /** After any write: re-read the row, its versions and its assets — the server is the writer. */
   const refreshStudio = useCallback(async () => {
     await reloadContentDrafts();
@@ -345,18 +384,18 @@ export default function Content() {
       const res = (studioItem.body ?? '').trim()
         ? await regenerateContentText(workspaceId, studioItem)
         : await draftContentText(workspaceId, studioItem);
-      if (!res.ok) throw new Error(res.error ?? 'Lyra could not write this draft');
+      if (!res.ok) throw failure(res, 'Lyra could not write this draft');
       await refreshStudio();
     },
     // Scribe's decision, overridden by the user — a new version either way.
     onChangeFormat: async (format: ContentFormatKind | 'auto') => {
       const res = await changeContentFormat(workspaceId, studioItem, format);
-      if (!res.ok) throw new Error(res.error ?? 'Lyra could not remake this draft');
+      if (!res.ok) throw failure(res, 'Lyra could not remake this draft');
       await refreshStudio();
     },
     onChangeAngle: async (angle: string) => {
       const res = await changeContentAngle(workspaceId, studioItem, angle);
-      if (!res.ok) throw new Error(res.error ?? 'Lyra could not rewrite this draft');
+      if (!res.ok) throw failure(res, 'Lyra could not rewrite this draft');
       await refreshStudio();
     },
     onImage: async () => {
@@ -365,9 +404,12 @@ export default function Content() {
       if (!res.ok) throw new Error(res.error ?? 'Could not generate an image');
       await refreshStudio();
     },
-    onApprove: async () => {
-      const res = await approveContent(studioItem.id);
-      if (!res.ok) throw new Error(res.error ?? 'Could not approve');
+    onApprove: async (acknowledged: string[]) => {
+      const res = await approveContent(studioItem, acknowledged);
+      if (!res.ok) {
+        if (res.review) throw new ContentReviewError(res.review);
+        throw new Error(res.message ?? res.error ?? 'Could not approve');
+      }
       await refreshStudio();
     },
     onArchive: async () => {
@@ -386,7 +428,10 @@ export default function Content() {
   const onRevise = useCallback(async (revision: string) => {
     if (!studioItem || !workspaceId) throw new Error('Open a draft first');
     const res = await reviseContentText(workspaceId, studioItem, revision);
-    if (!res.ok) throw new Error(res.error ?? 'Lyra could not revise this draft');
+    if (!res.ok) {
+      if (res.unsavedText) setLostText(res.unsavedText);
+      throw failure(res, 'Lyra could not revise this draft');
+    }
     await refreshStudio();
   }, [studioItem, workspaceId, refreshStudio]);
 
@@ -396,6 +441,7 @@ export default function Content() {
       onToggle={toggleScribe}
       item={studioItem}
       dirty={editorDirty}
+      canEdit={canEdit}
       versions={versions}
       assets={studioAssets}
       previewId={previewVersion?.id ?? null}
@@ -418,13 +464,13 @@ export default function Content() {
           actions={
             <>
               <button onClick={() => setScribeOverlay(true)} className={`${SECONDARY_BUTTON} !hidden lg:!inline-flex xl:!hidden`} aria-haspopup="dialog"><PanelRightOpen aria-hidden /> Open Lyra</button>
-              <button onClick={() => setCreateOpen(true)} className={PRIMARY_BUTTON}><Plus aria-hidden /> New content</button>
+              <button onClick={() => setCreateOpen(true)} disabled={!canEdit} title={!canEdit && !roleLoading ? 'Only an owner, admin or editor can create content' : undefined} className={PRIMARY_BUTTON}><Plus aria-hidden /> New content</button>
             </>
           }
         />
         <HeaderMetrics label="Content counts" items={[
-          { label: 'Trends', value: known(stats.trends) }, { label: 'Drafts', value: known(stats.drafts) },
-          { label: 'Awaiting review', value: known(stats.awaiting) }, { label: 'Approved', value: known(stats.approved) },
+          { label: 'Trends', value: known(stats.trends) }, { label: 'Drafts', value: knownDrafts(stats.drafts) },
+          { label: 'Awaiting review', value: knownDrafts(stats.awaiting) }, { label: 'Approved', value: knownDrafts(stats.approved) },
         ]} />
       </div>
 
@@ -464,6 +510,22 @@ export default function Content() {
         {/* ── CONTENT STUDIO — the dominant area ─────────────────────── */}
         <main className={`${pane === 'studio' ? 'block' : 'hidden'} min-w-0 flex-1 overflow-y-auto lg:block`}>
           <div className="mx-auto w-full max-w-[760px] px-5 py-7 lg:px-10 lg:py-9">
+            {/* A FAILED LOAD IS NOT AN EMPTY LIST. */}
+            {draftsError && (
+              <p role="alert" className="mb-5 rounded-lg bg-amber-500/[0.07] px-3 py-2 text-[12.5px] text-amber-200/90">
+                Your drafts could not be loaded. They are not lost.{' '}
+                <button onClick={() => void reloadContentDrafts()} className="font-medium underline">Try again</button>
+              </p>
+            )}
+            {lostText && (
+              <section className="mb-5 ag-glass rounded-xl px-4 py-3.5" aria-label="Unsaved text from Lyra">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[12.5px] font-medium text-foreground/85">Lyra wrote this, but it was not saved. Copy it to keep it.</p>
+                  <button onClick={() => setLostText(null)} className="text-[12px] text-[var(--ag-fg-3)] hover:text-foreground">Dismiss</button>
+                </div>
+                <p className="mt-2 max-h-64 select-all overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/85">{lostText}</p>
+              </section>
+            )}
             {studioItem && studioHandlers ? (
               <ContentStudioEditor
                 item={studioItem}
@@ -473,6 +535,9 @@ export default function Content() {
                 preview={previewVersion}
                 onExitPreview={() => setPreviewVersion(null)}
                 onDirtyChange={setEditorDirty}
+                canEdit={canEdit}
+                findings={findings}
+                approvals={approvals}
                 {...studioHandlers}
               />
             ) : selectedSignal ? (
@@ -515,6 +580,7 @@ export default function Content() {
                 onToggle={() => setScribeOverlay(false)}
                 item={studioItem}
                 dirty={editorDirty}
+                canEdit={canEdit}
                 versions={versions}
                 assets={studioAssets}
                 previewId={previewVersion?.id ?? null}
@@ -532,6 +598,7 @@ export default function Content() {
             onToggle={() => setPane('studio')}
             item={studioItem}
             dirty={editorDirty}
+            canEdit={canEdit}
             versions={versions}
             assets={studioAssets}
             previewId={previewVersion?.id ?? null}

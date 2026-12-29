@@ -321,6 +321,8 @@ Decisions behind it:
 
 Sizes are relative: **S** one or two files; **M** several files or a small migration; **L** a new surface or integration. "Shared" means it touches files Account 2 also works in and needs coordination first.
 
+**Update, 2026-12-29:** Phase A is implemented in code and not deployed; see `docs/plans/content/PHASE_A_REPORT.md`. LinkedIn and Social Intelligence is added as a separate Phase B workstream, not started: `docs/plans/content/LINKEDIN_INTELLIGENCE.md`. The quality target is now 85% usable with light edits: `docs/plans/content/WRITING_BENCHMARK.md`.
+
 ### Phase A: launch blockers
 
 | # | Work | Fixes | Size | Depends on |

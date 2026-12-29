@@ -31,7 +31,8 @@ import {
 } from '@/lib/content/contentInstruction';
 import { generateContentDraft } from '@/lib/content/generateContentDraft';
 import { functionErrorDetail } from '@/lib/content/functionError';
-import { revisionInstruction, formatChangeRevision } from '@/lib/content/contentStudioModel';
+import { revisionBase, revisionInstruction, formatChangeRevision } from '@/lib/content/contentStudioModel';
+import { approveContentVersion, type ContentReview } from '@/lib/content/contentReview';
 import { isContentFormatKind, type ContentFormatKind } from '../../../supabase/functions/_shared/contentFormats';
 import { proposeFromApprovedContent } from '@/lib/companyBrain/memoryApi';
 
@@ -69,6 +70,12 @@ export interface ContentResult {
   item?: ContentItem | null;
   assetId?: string | null;
   error?: string;
+  /** The server's sentence for the person, when it gave one. */
+  message?: string;
+  /** Text Lyra wrote that could not be saved: shown so the person can copy it. */
+  unsavedText?: string | null;
+  /** What a refused approval found. */
+  review?: ContentReview;
 }
 
 /**
@@ -120,11 +127,12 @@ export async function createContent(req: ContentGenerationRequest): Promise<Cont
     format: req.contentType,
     topic: req.idea || req.sourceSignalTitle,
     relatedSignalIds: req.sourceSignalId ? [req.sourceSignalId] : [],
+    baseVersionId: item.current_version_id,
     ...draftOptions(briefInput),
   });
   // The draft is real either way. Only the generation failed, and saying so
   // truthfully is what lets the user press Regenerate.
-  if (!gen.ok) return { ok: false, item, error: gen.error ?? 'generation_failed' };
+  if (!gen.ok) return { ok: false, item, error: gen.error ?? 'generation_failed', message: gen.message, unsavedText: gen.unsavedText };
 
   const fresh = await getContentItem(item.id);
   return { ok: true, item: fresh.item ?? item };
@@ -231,24 +239,22 @@ async function writeContentText(
     const { error } = await updateContentItem(item.id, { metadata: merged });
     if (error) return { ok: false, item, error };
   }
-  // A structured draft is revised AS STRUCTURE: Scribe sees the slides or the
-  // panels it made, not just the caption, and returns the whole plan again.
-  const artifact = item.metadata?.content_artifact;
-  const currentDraft = artifact && typeof artifact === 'object'
-    ? JSON.stringify({ strategy: item.metadata?.content_strategy ?? null, artifact })
-    : (item.body ?? '');
+  // THE TEXT ON SCREEN IS WHAT IS REVISED (audit B2). A structured draft still travels as structure, so
+  // Lyra sees the slides it made, but with the caption the person has now, not the one Lyra once wrote.
+  const base = revisionBase({ body: item.body, metadata: item.metadata });
   const gen = await generateContentDraft({
     contentItemId: item.id,
     workspaceId,
-    instruction: revision ? revisionInstruction(brief.text, revision, currentDraft) : brief.text,
+    instruction: revision ? revisionInstruction(brief.text, revision, base.draft, { edited: base.edited }) : brief.text,
     format: item.format,
     topic: (item.metadata?.topic as string | undefined) ?? item.title,
     relatedSignalIds: item.source_signal_id ? [item.source_signal_id] : [],
     regenerate,
     revision: revision ?? null,
+    baseVersionId: item.current_version_id,
     ...draftOptions(brief.input),
   });
-  if (!gen.ok) return { ok: false, item, error: gen.error ?? 'regeneration_failed' };
+  if (!gen.ok) return { ok: false, item, error: gen.error ?? 'regeneration_failed', message: gen.message, unsavedText: gen.unsavedText };
   const fresh = await getContentItem(item.id);
   return { ok: true, item: fresh.item ?? item };
 }
@@ -344,14 +350,22 @@ export async function saveContentEdit(
   return { ok: true, item };
 }
 
-export async function approveContent(itemId: string): Promise<ContentResult> {
-  const { item, error } = await updateContentItem(itemId, { status: 'approved' });
-  if (error || !item) return { ok: false, error: error ?? 'approve_failed' };
+/**
+ * Approve the version on screen. The server checks the text, needs every warning accepted by its id and
+ * records who approved what (`content-review`). The browser never sets the status itself.
+ */
+export async function approveContent(
+  item: Pick<ContentItem, 'id' | 'workspace_id' | 'current_version_id'>, acknowledged: string[] = [],
+): Promise<ContentResult> {
+  const review = await approveContentVersion({
+    workspaceId: item.workspace_id, itemId: item.id, versionId: item.current_version_id, acknowledged,
+  });
+  if (!review.ok) return { ok: false, error: review.code ?? 'approve_failed', message: review.message, review };
   // LYRA: offer the approved angle back to the Company Brain as a PENDING
   // suggestion. The server derives it from the stored, approved row; it never
   // becomes knowledge without a person. Best-effort — never blocks the approval.
   void proposeFromApprovedContent(item.workspace_id, item.id);
-  return { ok: true, item };
+  return { ok: true, review };
 }
 
 /**
@@ -446,4 +460,26 @@ export async function signedAssetUrl(storagePath: string, expiresInSeconds = 360
     .createSignedUrl(storagePath, expiresInSeconds);
   if (error) return { url: null, error: error.message };
   return { url: data?.signedUrl ?? null, error: null };
+}
+
+export interface ContentApprovalRow {
+  id: string;
+  content_version_id: string;
+  decision: 'approved' | 'withdrawn';
+  reviewer_id: string | null;
+  reviewer_role: string | null;
+  acknowledged: string[];
+  reason: string | null;
+  created_at: string;
+}
+
+/** Who approved which version, newest first. Read-only; empty when the record is not available yet. */
+export async function getContentApprovals(contentItemId: string): Promise<ContentApprovalRow[]> {
+  // The table is newer than the generated types.
+  const { data, error } = await (supabase as unknown as {
+    from(t: string): { select(c: string): { eq(c: string, v: string): { order(c: string, o: { ascending: boolean }): Promise<{ data: unknown; error: unknown }> } } };
+  }).from('content_approval')
+    .select('id, content_version_id, decision, reviewer_id, reviewer_role, acknowledged, reason, created_at')
+    .eq('content_item_id', contentItemId).order('created_at', { ascending: false });
+  return error || !Array.isArray(data) ? [] : data as ContentApprovalRow[];
 }
