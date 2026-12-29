@@ -14,6 +14,7 @@ import { pilotChat } from '@/lib/pilotChat';
 import { resolveAgent } from '@/lib/agentResolver';
 import { subscribeChatCommand } from '@/lib/chatCommandBus';
 import { agentExperience } from '@/lib/agentExperience/experience';
+import { useEntryAgent } from '@/hooks/useEntryAgent';
 import { toast } from 'sonner';
 
 const DEPTS: { id: AgentDept; label: string; description: string }[] = [
@@ -114,6 +115,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
   const [localAgent, setLocalAgent] = useState<ComposerAgentChoice>('auto');
   const chosenAgent = shareDraft ? shared.agent : localAgent;
   const setChosenAgent = useCallback((a: ComposerAgentChoice) => { if (shareDraft) setComposerDraft({ agent: a }); else setLocalAgent(a); }, [shareDraft]);
+  // On the Overview the recipient is one answer for the heading, the cards and this selector (useEntryAgent).
+  const [entryAgent, chooseEntryAgent] = useEntryAgent();
   // The record a page's prepared question is about: only on the page of the agent it was prepared for.
   const draftAbout = useDraftAbout();
   const about = shareDraft && view.kind === 'agent' && view.slug === draftAbout?.agent ? draftAbout : null;
@@ -470,7 +473,7 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
 
   const contextLabel =
     view.kind === 'channel' ? `# ${view.dept}` :
-    view.kind === 'agent' ? `@ ${AGENT_PROFILES.find(p => p.id === view.slug)?.name ?? view.slug}` :
+    view.kind === 'agent' && !(openOnFocus && entryAgent !== 'auto') ? `@ ${AGENT_PROFILES.find(p => p.id === view.slug)?.name ?? view.slug}` :
     null;
 
   const hasText = value.trim().length > 0;
@@ -589,8 +592,8 @@ export default function ChatComposerPro({ restrictDepartment, placeholder, autoF
 
         <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
           {!contextLabel && <AgentSelector
-            value={chosenAgent}
-            onChange={setChosenAgent}
+            value={openOnFocus ? entryAgent : chosenAgent}
+            onChange={openOnFocus ? chooseEntryAgent : setChosenAgent}
             replyingAs={view.kind === 'chat' ? view.agentSlug : null}
             // in the chat, keep writing; on the dashboard, focusing the input would open the chat, so leave focus be
             onPicked={openOnFocus ? undefined : () => { const el = taRef.current; if (!el) return; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }}

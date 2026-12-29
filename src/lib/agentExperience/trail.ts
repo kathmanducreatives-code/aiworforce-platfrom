@@ -72,10 +72,12 @@ export interface CompanyTrail {
   opener: { at: string | null } | null;
 }
 export function companyTrail(t: CompanyTrail): TrailStep[] {
+  // A verification that reached a verdict stores both at one moment: that is one step, not two.
+  const oneRun = !!t.verdict && !!t.decidedAt && !!t.verifiedAt && Date.parse(t.decidedAt) === Date.parse(t.verifiedAt);
   return inOrder([
     ...(t.signal ? [{ key: 'signal', agent: 'lisa' as const, what: 'Found the signal it came from', detail: text(t.signal.title), at: t.signal.at, route: `/signals?signal=${encodeURIComponent(t.signal.id)}` }] : []),
-    ...(t.verdict && t.decidedAt ? [{ key: 'decided', agent: 'atlas' as const, what: t.verdict === 'pending' ? 'Checked it, with criteria still open' : t.verdict === 'qualified' ? 'Qualified it against your criteria' : 'Checked it: it does not qualify', detail: null, at: t.decidedAt, route: null }] : []),
-    ...(t.verifiedAt ? [{ key: 'verified', agent: 'atlas' as const, what: 'Ran the company verification', detail: null, at: t.verifiedAt, route: null }] : []),
+    ...(t.verdict && t.decidedAt ? [{ key: 'decided', agent: 'atlas' as const, what: t.verdict === 'pending' ? 'Checked it, with criteria still open' : t.verdict === 'qualified' ? 'Qualified it against your criteria' : 'Checked it: it does not qualify', detail: oneRun ? 'Company verification' : null, at: t.decidedAt, route: null }] : []),
+    ...(t.verifiedAt && !oneRun ? [{ key: 'verified', agent: 'atlas' as const, what: 'Ran the company verification', detail: null, at: t.verifiedAt, route: null }] : []),
     ...(t.researchedAt ? [{ key: 'researched', agent: 'atlas' as const, what: 'Researched the company', detail: null, at: t.researchedAt, route: null }] : []),
     ...(t.leadId ? briefStep(t.briefs, new Set([t.leadId])) : []),
     ...(t.opener ? [{ key: 'opener', agent: null, what: 'First message drafted', detail: 'Not sent', at: t.opener.at, route: null }] : []),

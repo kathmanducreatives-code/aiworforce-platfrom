@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import ChatComposerPro from '@/components/chat/workspace/ChatComposerPro';
 import { brainSuggestions } from '@/lib/dashboard/premiumDashboardModel';
 import { agentExperience } from '@/lib/agentExperience/experience';
-import { useComposerAgent } from '@/lib/chat/composerDraft';
+import { useEntryAgent } from '@/hooks/useEntryAgent';
 import { lookupPublicAgent } from '@/config/agentRegistry';
 import AgentPortrait from '@/components/agents/AgentPortrait';
 import type { PremiumDashboardData } from './usePremiumDashboardData';
@@ -21,7 +21,7 @@ import type { PremiumDashboardData } from './usePremiumDashboardData';
  * suggestions are that specialist's; the request goes to them.
  */
 export default function DashboardComposer({ data, draft }: { data: PremiumDashboardData; draft: { text: string; nonce: number } | null }) {
-  const chosen = useComposerAgent();
+  const [chosen] = useEntryAgent();
   const experience = agentExperience(chosen);
   const agent = experience ? lookupPublicAgent(chosen) : null;
   const suggestions = useMemo(
@@ -30,7 +30,7 @@ export default function DashboardComposer({ data, draft }: { data: PremiumDashbo
       : brainSuggestions(data.brain, { approvals: data.approvals.length, brainReady: data.brainReady }),
     [experience, data.agentRecords, data.brain, data.approvals.length, data.brainReady],
   );
-  const brain = data.brainLoading ? 'Reading Company Brain…' : data.brainReady ? 'Company Brain connected' : 'Company Brain incomplete';
+  const brain = data.brainLoading ? 'Reading Company Brain…' : data.brainFailed ? 'Company Brain unavailable' : data.brainReady ? 'Company Brain connected' : 'Company Brain incomplete';
   return (
     <section className="pd-command ag-chat ag-ws" aria-label="Ask your AI workforce">
       <div className="pd-command__surface">

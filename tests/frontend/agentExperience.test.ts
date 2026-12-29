@@ -125,7 +125,7 @@ Deno.test("looking at, choosing or opening an agent starts nothing", () => {
   const welcome = code("src/components/chat/workspace/AgentWelcome.tsx");
   assert(welcome.includes("prepareChatDraft(s.prompt)"), "a starter fills the composer; Send is the person's");
   const grid = code("src/components/dashboard/v2/WorkforceGrid.tsx");
-  assert(grid.includes("setComposerDraft({ agent: chosen === id ? 'auto'"), "the card and the composer's selector are one choice");
+  assert(grid.includes("address(chosen === id ? 'auto'") && grid.includes("useEntryAgent()"), "the card and the composer's selector are one choice");
   assert(grid.includes("aria-pressed={selected}"));
 });
 

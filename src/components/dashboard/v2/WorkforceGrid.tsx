@@ -16,7 +16,8 @@ import type { Primary } from './agentPrimary';
 import AgentPortrait from '@/components/agents/AgentPortrait';
 import { AgentMark } from '@/components/agents/AgentMark';
 import { agentExperience, type AgentMark as Mark } from '@/lib/agentExperience/experience';
-import { setComposerDraft, useComposerAgent, type ComposerAgentChoice } from '@/lib/chat/composerDraft';
+import type { ComposerAgentChoice } from '@/lib/chat/composerDraft';
+import { useEntryAgent } from '@/hooks/useEntryAgent';
 
 interface Metric { label: string; value: string }
 
@@ -63,8 +64,8 @@ export default function WorkforceGrid({ data }: { data: PremiumDashboardData }) 
   const gridRef = useRef<HTMLDivElement>(null);
   useEffect(() => (gridRef.current ? attachCardTilt(gridRef.current, '.pd-agent') : undefined), []);
   // Choosing a card addresses the composer below to that specialist: the same choice as its own selector.
-  const chosen = useComposerAgent();
-  const choose = (id: PublicAgentId) => setComposerDraft({ agent: chosen === id ? 'auto' : id as ComposerAgentChoice });
+  const [chosen, address] = useEntryAgent();
+  const choose = (id: PublicAgentId) => address(chosen === id ? 'auto' : id as ComposerAgentChoice);
   const talk = (id: PublicAgentId) => { chat.setView({ kind: 'agent', slug: id }); chat.open(); };
 
   return (

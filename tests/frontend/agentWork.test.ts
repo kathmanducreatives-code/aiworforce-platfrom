@@ -92,3 +92,18 @@ Deno.test("the Overview never says there is no work when the workflows could not
   assert(header.indexOf("Workflows unavailable") > 0 && header.indexOf("Workflows unavailable") < header.indexOf("No live work"));
   assert(header.indexOf("data.brainFailed") > 0 && header.indexOf("data.brainFailed") < header.indexOf("Company Brain incomplete"));
 });
+
+Deno.test("one verification that reached a verdict is one step in a company's history", () => {
+  const base = { leadId: null, signal: null, researchedAt: null, briefs: null, opener: null, verdict: "pending" as const, decidedAt: "2026-12-26T15:01:02.561Z" };
+  const same = companyTrail({ ...base, verifiedAt: "2026-12-26T15:01:02.561+00:00" });
+  assertEquals(same.map((x) => x.key), ["decided"]);
+  assertEquals(same[0].detail, "Company verification");
+  assertEquals(companyTrail({ ...base, verifiedAt: "2026-12-27T09:00:00Z" }).map((x) => x.key), ["decided", "verified"], "a separate run keeps its own step");
+});
+
+Deno.test("the Overview's heading, cards and selector name the agent that will receive the message", () => {
+  for (const f of ["dashboard/v2/DashboardComposer.tsx", "dashboard/v2/WorkforceGrid.tsx", "chat/workspace/ChatComposerPro.tsx"]) {
+    assert(read(`src/components/${f}`).includes("= useEntryAgent()"), f);
+  }
+  assert(read("src/components/dashboard/v2/DashboardComposer.tsx").includes("data.brainFailed ? 'Company Brain unavailable'"));
+});
