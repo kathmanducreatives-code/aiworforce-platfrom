@@ -27,7 +27,7 @@ export function DataTable({ table, label }: { table: TableData; label: string })
 }
 
 export function Panel({ title, hint, sub, span = 12, sources, what, empty, table, link, actions, children, foot }: {
-  title: string; /** What is counted, in one or two sentences. */ hint?: string; /** Beside the name: the key, or one short fact. */ sub?: ReactNode; span?: 4 | 5 | 6 | 7 | 8 | 12;
+  title: string; /** What is counted, in one or two sentences. */ hint?: string; /** Under the name: the legend, or one short fact. */ sub?: ReactNode; span?: 4 | 5 | 6 | 7 | 8 | 12;
   sources: Pick<Source<unknown>, 'loading' | 'failed' | 'retry'>[]; /** "Signals", for "Signals could not be read". */ what: string;
   /** Said instead of an empty chart. */ empty?: ReactNode; table?: () => TableData; link?: [string, string]; actions?: ReactNode; children: () => ReactNode; foot?: ReactNode;
 }) {
@@ -38,13 +38,13 @@ export function Panel({ title, hint, sub, span = 12, sources, what, empty, table
     <section className="an-panel" data-span={span} aria-label={title}>
       <header>
         <h2>{hint ? <Hint text={hint}>{title}</Hint> : title}</h2>
-        {ready && !empty && sub && <div className="an-sub">{sub}</div>}
         <div className="an-acts">
           {ready && !empty && table && <button type="button" className="an-icon" aria-pressed={asTable} aria-label={asTable ? `Show ${title} as a chart` : `Show ${title} as a table`} title={asTable ? 'Show as a chart' : 'Show as a table'} onClick={() => setAsTable((v) => !v)}>{asTable ? <BarChart2 aria-hidden /> : <Rows3 aria-hidden />}</button>}
           {actions}
           {link && <button type="button" className="an-link" onClick={() => navigate(link[1])}>{link[0]}<ArrowRight aria-hidden /></button>}
         </div>
       </header>
+      {ready && !empty && sub && <div className="an-sub">{sub}</div>}
       <div className="an-body">
         {failed.length ? <p className="an-note" role="alert"><b>{what} could not be read.</b> Nothing is shown rather than a wrong number. <button type="button" className="an-inline" onClick={() => failed.forEach((s) => s.retry())}>Try again</button></p>
           : loading ? <div className="an-skel" role="status" aria-label={`Loading ${title.toLowerCase()}`}><i /><i /></div>

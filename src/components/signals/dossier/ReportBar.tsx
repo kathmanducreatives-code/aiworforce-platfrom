@@ -5,11 +5,11 @@ import { ArrowLeft, ChevronDown, ChevronUp, Maximize2, Minimize2, X } from 'luci
 
 export interface ReportNav { position: number | null; total: number; onPrev?: () => void; onNext?: () => void }
 interface Props { nav?: ReportNav; company: string | null; headline: string; showTitle: boolean; expanded: boolean; onToggleExpand?: () => void; onClose?: () => void;
-  /** What is being read: "signal" or "company". */ noun?: string; /** Full-screen on a phone: a named way back instead of a cross. */ back?: string; /** The specialist to ask about this record. */ ask?: ReactNode }
-export default function ReportBar({ nav, company, headline, showTitle, expanded, onToggleExpand, onClose, noun = 'signal', back, ask }: Props) {
+  /** What is being read: "signal" or "company". */ noun?: string; /** Full-screen on a phone: a named way back instead of a cross. */ back?: string; /** The list this was opened from, in the same panel: `back` returns to it and the cross still closes. */ onBack?: () => void; /** The specialist to ask about this record. */ ask?: ReactNode }
+export default function ReportBar({ nav, company, headline, showTitle, expanded, onToggleExpand, onClose, noun = 'signal', back, onBack, ask }: Props) {
   return (
     <div className="sd-bar" data-back={back ? true : undefined}>
-      {back && onClose && <button type="button" className="sd-bar__read sd-bar__back" onClick={onClose}><ArrowLeft aria-hidden />{back}</button>}
+      {back && (onBack ?? onClose) && <button type="button" className="sd-bar__read sd-bar__back" onClick={onBack ?? onClose}><ArrowLeft aria-hidden />{back}</button>}
       {nav && (
         <div className="sd-bar__nav" role="group" aria-label={`Move between ${noun === 'company' ? 'companies' : `${noun}s`}`}>
           <button type="button" className="rd-close" onClick={nav.onPrev} disabled={!nav.onPrev} aria-label={`Previous ${noun}`} title={`Previous ${noun}`}><ChevronUp /></button>
@@ -25,7 +25,7 @@ export default function ReportBar({ nav, company, headline, showTitle, expanded,
             {expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}{expanded ? noun === 'signal' ? 'Show inbox' : 'Show list' : 'Full width'}
           </button>
         )}
-        {onClose && !back && <button type="button" className="rd-close" onClick={onClose} aria-label={`Close ${noun} intelligence`} title="Close (Esc)"><X /></button>}
+        {onClose && (!back || onBack) && <button type="button" className="rd-close" onClick={onClose} aria-label={`Close ${noun} intelligence`} title={onBack ? 'Close' : 'Close (Esc)'}><X /></button>}
       </div>
     </div>
   );

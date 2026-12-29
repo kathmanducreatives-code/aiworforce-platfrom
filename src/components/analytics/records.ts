@@ -1,8 +1,7 @@
 // Stored rows as lines in the records sheet.
-import { approvalState, stageReached, taskOutcome, time, type AnalyticsAccount, type AnalyticsApproval, type AnalyticsSignal, type AnalyticsTask, type Bucket, type FitState, type FunnelStage, type ReviewState, type TaskOutcome } from '@/lib/analytics/analyticsModel';
+import { approvalState, stageReached, taskOutcome, time, type AnalyticsAccount, type AnalyticsApproval, type AnalyticsTask, type Bucket, type FitState, type FunnelStage, type ReviewState, type TaskOutcome } from '@/lib/analytics/analyticsModel';
 import { planState, WORKFLOW_STATE_LABEL, type PlanLike, type WorkflowState } from '@/lib/dashboard/premiumDashboardModel';
 import { lookupPublicAgent } from '@/config/agentRegistry';
-import { safeSourceUrl } from '@/lib/orion/executiveBrief';
 import type { RecordItem } from './RecordsSheet';
 import type { Tone } from './charts';
 
@@ -17,7 +16,6 @@ export const day = (iso: string | null | undefined) => (Number.isFinite(time(iso
 export const agentName = (id: string | null) => (id && lookupPublicAgent(id)?.name) || 'Not attributed';
 export const inBucket = (b: Bucket, iso: string | null | undefined) => { const t = time(iso); return t >= b.start && t < b.end; };
 
-export const signalRecord = (s: AnalyticsSignal): RecordItem => ({ id: s.id, title: s.company && !s.title.includes(s.company) ? `${s.company}: ${s.title}` : s.title, meta: [s.type, day(s.at)], state: s.verified ? { label: 'Verified', tone: 'teal' } : { label: 'Not verified' }, href: safeSourceUrl(s.url) });
 export const accountRecord = (a: AnalyticsAccount): RecordItem => ({
   id: a.id, title: a.name, to: `/leads?lead=${encodeURIComponent(a.id)}`, state: { label: FIT_LABEL[a.fit], tone: a.fit === 'qualified' ? 'teal' : undefined },
   meta: [a.detail, a.fit === 'qualified' ? ['Next: find the buyer', 'Next: verify the buyer', 'Next: draft a message', 'Message drafted', 'Outreach sent'][stageReached(a)] : null, a.at && `Added ${day(a.at)}`],

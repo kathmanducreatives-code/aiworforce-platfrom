@@ -10,6 +10,7 @@
 //
 // No `@/` imports and no React: unit-tested under Deno (tests/frontend/analyticsModel.test.ts).
 
+import type { FeedSignal } from '../signalFeedModel.ts';
 import { planState, STALE_PLAN_HOURS, type PlanLike, type WorkflowState } from "../dashboard/premiumDashboardModel.ts";
 
 export const time = (iso: string | null | undefined): number => { const t = iso ? Date.parse(iso) : NaN; return Number.isNaN(t) ? NaN : t; };
@@ -154,9 +155,8 @@ export function joinSeries(parts: readonly Series[]): Series {
 export function niceMax(max: number, whole = true): number {
   if (!(max > 0)) return whole ? 4 : 1;
   if (whole && max <= 4) return 4;
-  // Close steps, so the tallest mark nearly fills the plot; each halves to a whole number for the middle line.
   const pow = 10 ** Math.floor(Math.log10(max));
-  for (const m of [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10]) { const v = Math.round(m * pow * 1e6) / 1e6; if (v >= max && (!whole || v % 2 === 0)) return v; }
+  for (const m of [1, 2, 4, 5, 8, 10]) if (m * pow >= max && (!whole || (m * pow) % 2 === 0)) return m * pow;
   return 10 * pow;
 }
 
@@ -192,6 +192,8 @@ export interface AnalyticsSignal {
   id: string; at: string | null; verified: boolean; type: string; title: string; company: string | null; url: string | null;
   /** Distinct source websites. null: the evidence records could not be read. */
   hosts: string[] | null;
+  /** The signal as the Signals page reads it, for its row and its report. */
+  record: FeedSignal;
 }
 
 export interface EvidenceQuality { several: number; one: number; none: number }

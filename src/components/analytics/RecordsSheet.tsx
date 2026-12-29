@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, ExternalLink } from 'lucide-react';
+import type { AnalyticsSignal } from '@/lib/analytics/analyticsModel';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 
 export interface RecordItem { id: string; title: string; meta: (string | null | undefined)[]; state?: { label: string; tone?: 'teal' | 'amber' | 'red' }; to?: string; href?: string | null }
-export interface Drill { title: string; note?: string; items: RecordItem[]; all?: [string, string] }
+export interface Drill { title: string; note?: string; items: RecordItem[]; /** Signals have a list and a report of their own (SignalsDrill). */ signals?: readonly AnalyticsSignal[]; all?: [string, string] }
 const PAGE = 50;
 
 export default function RecordsSheet({ drill, onClose }: { drill: Drill | null; onClose: () => void }) {

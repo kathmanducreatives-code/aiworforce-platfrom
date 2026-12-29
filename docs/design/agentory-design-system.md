@@ -62,8 +62,9 @@ First applied to Analytics, the Overview's Business intelligence and the sidebar
   `--tx-figure` 28. Weights: 400 reads, 500 names, 600 titles. Use `font: var(--tx-label)`; do not add a size between two steps.
 - **One sheet, no boxes.** A page is divided by one hairline above each section. A panel is only for something that lies over
   or apart from the page (the Overview's intelligence card, a sheet, a menu).
-- **Every mark is a record.** While counts are small, a column is stacked from one block per record and a pipeline row has one cell per
-  account. Past that, marks become solid. A day known to be empty has a short tick on the ground line; an unknown day has none.
+- **Charts are continuous and settled.** Solid columns, lines with a soft area, thin progress bars, rings and one funnel, as approved in
+  `0258e236` and restored 2026-12-29. One block or cell per record was tried and rejected; a new chart form needs approval first.
+  A day known to be empty has a short tick on the ground line; an unknown day has none.
 - **Figures share one line**: name, number and note on common baselines, rules in the middle of the gap. A figure never truncates.
 - **A class belongs to one component.** Two components sharing a class name is how the metrics bar came to be clipped.
 - **Colour means state**: teal is verified, qualified or completed; amber waits for you; red failed; everything else is grey.

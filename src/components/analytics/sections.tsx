@@ -10,7 +10,7 @@ import { lookupPublicAgent } from '@/config/agentRegistry';
 import { useRecentActivity } from '@/hooks/useRecentActivity';
 import type { AnalyticsData, Source } from '@/hooks/useAnalytics';
 import {
-  accountFunnel, agentWork, approvalState, callUsd, creditsUsed, duration, evidenceKey, evidenceQuality, firstOf, fitCounts, FUNNEL_STAGES, inPeriod, joinSeries, latestRecord, periodCount, RANGES,
+  accountFunnel, agentWork, approvalState, callUsd, creditsUsed, duration, evidenceKey, evidenceQuality, firstOf, fitCounts, FUNNEL_STAGES, inPeriod, joinSeries, latestRecord, periodCount, RANGES, runningTotal,
   series, share, spendByProvider, stageReached, summarizeApprovals, summarizeCalls, tally, taskOutcome, usd, workflowCounts, WORKFLOW_ORDER,
   type AnalyticsAccount, type AnalyticsCall, type AnalyticsScan, type AnalyticsSignal, type Bucket, type FitState, type Period, type RangeId, type Read, type ReviewState, type Series, type TaskOutcome,
 } from '@/lib/analytics/analyticsModel';
@@ -18,10 +18,10 @@ import { briefState, planState, WORKFLOW_STATE_LABEL, type PlanLike } from '@/li
 import { briefHeadline, briefStories } from '@/lib/orion/briefStories';
 import { isThinBrief } from '@/lib/orion/executiveBrief';
 import { formatAgo } from '@/lib/liveIntelligence';
-import { BarList, bucketLabel, Cohort, Key, Split, Strip, TimeChart, type SeriesName } from './charts';
+import { BarList, bucketLabel, Donut, FlowFunnel, Legend, Strip, TimeChart, type SeriesName } from './charts';
 import { AskFigures, askedOf, beforeNote, KpiStrip, Panel, shownCount, type Kpi } from './Panel';
 import type { Drill } from './RecordsSheet';
-import { accountRecord, agentName, approvalRecord, day, FIT_LABEL, inBucket, planRecord, REVIEW_LABEL, signalRecord, STAGE_LABEL, taskRecord, WORKFLOW_TONE } from './records';
+import { accountRecord, agentName, approvalRecord, day, FIT_LABEL, inBucket, planRecord, REVIEW_LABEL, STAGE_LABEL, taskRecord, WORKFLOW_TONE } from './records';
 
 export interface ViewProps { data: AnalyticsData; period: Period; workspaceId: string | null; onDrill: (d: Drill) => void; agent: string; onAgent: (a: string) => void; onRange: (r: RangeId) => void }
 
@@ -64,23 +64,22 @@ function useAccounts(d: AnalyticsData, p: Period) {
     return { read, now, found: periodCount(read, p, atOf), qualified: periodCount(read, p, atOf, (a) => a.fit === 'qualified'), fit: fitCounts(now), funnel: accountFunnel(now) };
   }, [d.accounts.data, p]);
 }
-const drillSignals = (title: string, rows: readonly AnalyticsSignal[], note?: string): Drill => ({ title, note, items: rows.map(signalRecord), all: ['Open Signals', '/signals'] });
+const drillSignals = (title: string, rows: readonly AnalyticsSignal[], note?: string): Drill => ({ title, note, items: [], signals: rows, all: ['Open Signals', '/signals'] });
 const drillAccounts = (title: string, rows: readonly AnalyticsAccount[], note?: string): Drill => ({ title, note, items: rows.map(accountRecord), all: ['Open Lead Library', '/leads'] });
 
-function PipelinePanel({ data, period, onDrill, onRange, link }: Pick<ViewProps, 'data' | 'period' | 'onDrill' | 'onRange'> & { link?: [string, string] }) {
-  const navigate = useNavigate();
+function FunnelPanel({ data, period, onDrill, onRange, link }: Pick<ViewProps, 'data' | 'period' | 'onDrill' | 'onRange'> & { link?: [string, string] }) {
   const a = useAccounts(data, period);
   const found = a?.funnel.stages[0].n ?? 0, outside = a?.funnel.outside ?? 0;
   return (
-    <Panel title="Pipeline" hint={FUNNEL_HINT} span={6} sources={[data.accounts]} what="The Lead Library" link={link}
+    <Panel title="Account progress" hint={FUNNEL_HINT} span={12} sources={[data.accounts]} what="The Lead Library" link={link}
       empty={a && !found && nothingIn(a.read, period, atOf, 'No accounts were added', NO_ACCOUNTS, onRange)}
       table={() => ({ head: ['Step', 'Accounts', 'Of accounts found', 'Of the step before'], rows: a!.funnel.stages.map((s, i) => [STAGE_LABEL[s.id], s.n, share(s.n, found), i ? share(s.n, a!.funnel.stages[i - 1].n) || '–' : '–']) })}
       foot={[outside > 0 && `${outside} more ${outside === 1 ? 'account has' : 'accounts have'} a verified buyer or a message without having passed the steps before it, so ${outside === 1 ? 'it is' : 'they are'} not counted further along.`,
         a && a.fit.archived > 0 && `${a.fit.archived} archived ${a.fit.archived === 1 ? 'account counts' : 'accounts count'} as found, without a result.`].filter(Boolean).join(' ')}>
-      {() => <Cohort label="Accounts at each step" onOpen={(id) => navigate(`/leads?lead=${encodeURIComponent(id)}`)} members={a!.now.map((x) => ({ id: x.id, name: x.name, reached: stageReached(x) + 1 }))} stages={a!.funnel.stages.map((s, i) => ({
-          key: s.id, label: STAGE_LABEL[s.id], n: s.n, note: i && s.n ? share(s.n, found) : '',
-          onOpen: () => onDrill(drillAccounts(STAGE_LABEL[s.id], a!.now.filter((x) => stageReached(x) >= FUNNEL_STAGES.indexOf(s.id)), `Added ${periodWord(period)}.`)),
-        }))} />}
+      {() => <FlowFunnel label="Accounts at each step" stages={a!.funnel.stages.map((s, i) => ({
+        key: s.id, label: STAGE_LABEL[s.id], n: s.n, note: i === 0 ? 'starting group' : `${share(s.n, found)} of found`,
+        onOpen: () => onDrill(drillAccounts(STAGE_LABEL[s.id], a!.now.filter((x) => stageReached(x) >= FUNNEL_STAGES.indexOf(s.id)), `Added ${periodWord(period)}.`)),
+      }))} />}
     </Panel>
   );
 }
@@ -91,6 +90,8 @@ export function OverviewView({ data, period, onDrill, onRange }: ViewProps) {
   const done = useMemo(() => count(data.plans, period, (p) => p.created_at, (p) => planState(p, data.now) === 'completed'), [data.plans, period, data.now]);
   const waiting = data.approvals.data?.rows.filter((x) => approvalState(x) === 'waiting') ?? null;
   const oldest = waiting?.map((x) => x.at).filter(Boolean).sort()[0];
+  const lines = useMemo(() => s && runningTotal(series(s.read, period, atOf, [() => 1, (x) => x.verified])), [s, period]);
+  const names: SeriesName[] = [{ label: 'Found, running total', tone: 'plain' }, { label: 'Verified, running total', tone: 'teal' }];
   const kpis: Kpi[] = [
     { label: 'Signals found', hint: SIGNAL_HINT, source: data.signals, value: s && shownCount(s.found), note: s && beforeNote(s.found, before), onOpen: () => onDrill(drillSignals('Signals found', s!.now, `Seen ${note}.`)) },
     { label: 'Signals verified', hint: 'Confirmed by enough independent evidence. Verified describes the event, not whether the company fits you.', source: data.signals, value: s && shownCount(s.verified), note: s && (s.now.length ? `${share(s.verified.n, s.now.length)} of found` : ''), onOpen: () => onDrill(drillSignals('Verified signals', s!.now.filter((x) => x.verified), `Seen ${note}.`)) },
@@ -103,12 +104,11 @@ export function OverviewView({ data, period, onDrill, onRange }: ViewProps) {
     <KpiStrip items={kpis} label="Overview figures">
       <OrionLine data={data} ask={<AskFigures title="Overview" period={periodSaid(period)} figures={askedOf(kpis)} disabled={kpis.some((k) => k.source.loading)} />} />
     </KpiStrip>
-    <Panel title="Market" hint={SIGNAL_HINT} span={6} sources={[data.signals]} what="Signals" link={['Market intelligence', viewLink('market', period)]}
-      sub={<Key items={[{ ...SIGNAL_NAMES[0], onOpen: () => onDrill(drillSignals('Verified signals', s!.now.filter((x) => x.verified))) }, { ...SIGNAL_NAMES[1], onOpen: () => onDrill(drillSignals('Signals not verified', s!.now.filter((x) => !x.verified))) }]} />}
-      empty={s && !s.found.n && !s.found.atLeast && nothingIn(s.read, period, atOf, 'No signals were recorded', NO_SIGNALS, onRange)} table={() => bySeries(s!.stacked, SIGNAL_NAMES)()} foot={cutNote([data.signals.data], `${data.signals.data?.rows.length} signals`)}>
-      {() => <TimeChart label="Signals by verification" series={s!.stacked} names={SIGNAL_NAMES} tall height={212} onPick={(b, t) => onDrill(drillSignals(`Signals, ${t}`, s!.now.filter((x) => inBucket(b, x.at))))} />}
+    <Panel title="Market activity" hint={`${SIGNAL_HINT} The lines add up from the start of the period.`} span={12} sources={[data.signals]} what="Signals" sub={<Legend names={names} />} link={['Market intelligence', viewLink('market', period)]}
+      empty={s && !s.found.n && !s.found.atLeast && nothingIn(s.read, period, atOf, 'No signals were recorded', NO_SIGNALS, onRange)} table={() => bySeries(lines!, names)()} foot={cutNote([data.signals.data], `${data.signals.data?.rows.length} signals`)}>
+      {() => <TimeChart kind="lines" label="Signals found and verified" series={lines!} names={names} height={228} onPick={(b, t) => onDrill(drillSignals(`Signals, ${t}`, s!.now.filter((x) => inBucket(b, x.at))))} />}
     </Panel>
-    <PipelinePanel data={data} period={period} onDrill={onDrill} onRange={onRange} link={['Sales intelligence', viewLink('sales', period)]} />
+    <FunnelPanel data={data} period={period} onDrill={onDrill} onRange={onRange} link={['Sales intelligence', viewLink('sales', period)]} />
   </>;
 }
 
@@ -148,23 +148,27 @@ export function MarketView({ data, period, onDrill, onRange }: ViewProps) {
       { label: 'Several sources', hint: 'Signals backed by two or more different websites.', source: data.signals, value: q && String(q.several), note: q ? [`${q.one} with one source`, q.none > 0 && `${q.none} with none`].filter(Boolean).join(', ') : 'Evidence records could not be read in full', onOpen: () => onDrill(drillSignals('Signals with several sources', rows.filter((x) => evidenceKey(x) === 'several'), note)) },
       { label: 'Reviewed by you', hint: 'Your own reviews. Reviews by others in the workspace are private to them.', source: { loading: data.signals.loading || data.reviews.loading, failed: data.signals.failed || data.reviews.failed }, value: reviewed === null || reviewed === undefined ? null : String(reviewed), note: `of ${rows.length} found`, onOpen: () => onDrill(drillSignals('Reviewed by you', rows.filter((x) => reviewOf(x) !== 'new'), note)) },
     ]} />
-    <Panel title="Signals over time" hint={SIGNAL_HINT} span={7} sources={[data.signals]} what="Signals" sub={<Key items={SIGNAL_NAMES} />} empty={none} table={() => bySeries(s!.stacked, SIGNAL_NAMES)()} foot={cutNote([data.signals.data], `${data.signals.data?.rows.length} signals`)}>
-      {() => <TimeChart label="Signals by verification" series={s!.stacked} names={SIGNAL_NAMES} height={208} onPick={(b, t) => onDrill(drillSignals(`Signals, ${t}`, rows.filter((x) => inBucket(b, x.at))))} />}
+    <Panel title="Signals over time" hint={SIGNAL_HINT} span={12} sources={[data.signals]} what="Signals" sub={<Legend names={SIGNAL_NAMES} />} empty={none} table={() => bySeries(s!.stacked, SIGNAL_NAMES)()} foot={cutNote([data.signals.data], `${data.signals.data?.rows.length} signals`)}>
+      {() => <TimeChart label="Signals by verification" series={s!.stacked} names={SIGNAL_NAMES} height={216} onPick={(b, t) => onDrill(drillSignals(`Signals, ${t}`, rows.filter((x) => inBucket(b, x.at))))} />}
     </Panel>
-    <Panel title="Your review decisions" hint="What you decided about the signals in this period. Only your own reviews are visible to you." span={5} sources={[data.signals, data.reviews]} what="Your reviews" empty={none} table={() => ({ head: ['Decision', 'Signals'], rows: REVIEWS.map((r) => [REVIEW_LABEL[r], rows.filter((x) => reviewOf(x) === r).length]) })}>
-      {() => <BarList items={REVIEWS.map((r) => ({ key: r, label: REVIEW_LABEL[r], tone: r === 'new' ? 'faint' : r === 'ignored' ? 'soft' : 'plain', n: rows.filter((x) => reviewOf(x) === r).length, onOpen: () => onDrill(drillSignals(REVIEW_LABEL[r], rows.filter((x) => reviewOf(x) === r), note)) }))} />}
-    </Panel>
-    <Panel title="What kind of change" span={6} sources={[data.signals]} what="Signals" empty={none} sub={<Key items={SIGNAL_NAMES} />} table={() => ({ head: ['Category', 'Found', 'Verified'], rows: types.map((t) => [t.key, t.n, t.of!]) })}>
+    <Panel title="What kind of change" span={6} sources={[data.signals]} what="Signals" empty={none} sub={<Legend names={[{ label: 'Verified', tone: 'teal' }, { label: 'All found', tone: 'soft' }]} />} table={() => ({ head: ['Category', 'Found', 'Verified'], rows: types.map((t) => [t.key, t.n, t.of!]) })}>
       {() => <BarList partLabel="verified" items={types.map((t) => ({ key: t.key, label: t.key, n: t.n, part: t.of, onOpen: () => onDrill(drillSignals(t.key, rows.filter((x) => inTop(types, t.key, x.type)), note)) }))} />}
     </Panel>
     <Panel title="Where the evidence comes from" hint="Websites cited by the signals in this period. A signal with several sources counts once for each." span={6} sources={[data.signals]} what="Signals" empty={none || (!hosts.length && (q === null ? 'The evidence records could not be read in full, so sources are not counted.' : 'No source websites are recorded for these signals.'))} table={() => ({ head: ['Website', 'Signals', 'Verified'], rows: hosts.map((h) => [h.key, h.n, h.of!]) })}
       foot={q === null ? 'The evidence records could not be read in full, so this counts only part of the sources.' : null}>
       {() => <BarList partLabel="verified" items={hosts.map((h) => ({ key: h.key, label: h.key === 'Other' ? 'Other websites' : h.key, n: h.n, part: h.of, onOpen: () => onDrill(drillSignals(h.key === 'Other' ? 'Other websites' : h.key, rows.filter((x) => (x.hosts ?? []).some((k) => inTop(hosts, h.key, k))), note)) }))} />}
     </Panel>
+    <Panel title="Evidence quality" hint="How many different websites support each signal." span={6} sources={[data.signals]} what="Signals" empty={none || (!q && 'The evidence records could not be read in full, so sources per signal are not counted.')} table={() => ({ head: ['Evidence', 'Signals'], rows: [['Several sources', q!.several], ['One source', q!.one], ['No source recorded', q!.none]] })}>
+      {() => <Donut total={String(rows.length)} caption={rows.length === 1 ? 'signal' : 'signals'} parts={([['several', 'Several sources', 'teal'], ['one', 'One source', 'plain'], ['none', 'No source recorded', 'faint']] as const).map(([key, label, tone]) => ({ key, label, tone, n: q![key], onOpen: () => onDrill(drillSignals(label, rows.filter((x) => evidenceKey(x) === key), note)) }))} />}
+    </Panel>
+    <Panel title="Your review decisions" hint="What you decided about the signals in this period. Only your own reviews are visible to you." span={6} sources={[data.signals, data.reviews]} what="Your reviews" empty={none} table={() => ({ head: ['Decision', 'Signals'], rows: REVIEWS.map((r) => [REVIEW_LABEL[r], rows.filter((x) => reviewOf(x) === r).length]) })}>
+      {() => <BarList items={REVIEWS.map((r) => ({ key: r, label: REVIEW_LABEL[r], tone: r === 'new' ? 'faint' : r === 'ignored' ? 'soft' : 'plain', n: rows.filter((x) => reviewOf(x) === r).length, onOpen: () => onDrill(drillSignals(REVIEW_LABEL[r], rows.filter((x) => reviewOf(x) === r), note)) }))} />}
+    </Panel>
   </>;
 }
 
 // ── Sales intelligence (Atlas) ───────────────────────────────────────────
+const FIT_PARTS: [FitState, 'teal' | 'plain' | 'soft' | 'faint'][] = [['qualified', 'teal'], ['undecided', 'plain'], ['watch', 'soft'], ['rejected', 'faint']];
 export function SalesView({ data, period, onDrill, onRange }: ViewProps) {
   const navigate = useNavigate();
   const a = useAccounts(data, period), rows = a?.now ?? [], before = range(period).before, note = `Added ${periodWord(period)}.`;
@@ -183,12 +187,15 @@ export function SalesView({ data, period, onDrill, onRange }: ViewProps) {
       kpi('Partial match', 'watch', 'Close, but not every requirement is met.', 'Kept to watch'),
       kpi('Rejected', 'rejected', 'Did not pass your rules. Companies rejected during a search, before they reached the Lead Library, are not stored as accounts.', 'Did not fit'),
     ]} />
-    <PipelinePanel data={data} period={period} onDrill={onDrill} onRange={onRange} />
-    <Panel title="How they were found" hint="The strongest recorded reason each account came up." span={6} sources={[data.accounts]} what="The Lead Library" empty={none} sub={<Key items={names} />} table={() => ({ head: ['Source', 'Found', 'Qualified'], rows: sources.map((s) => [s.key, s.n, s.of!]) })}>
-      {() => <BarList partLabel="qualified" items={sources.map((s) => ({ key: s.key, label: s.key, n: s.n, part: s.of, onOpen: () => onDrill(drillAccounts(s.key, rows.filter((x) => { const k = x.source ?? 'Source not recorded'; return s.key === 'Other' ? !sources.some((t) => t.key === k) : k === s.key; }), note)) }))} />}
-    </Panel>
-    <Panel title="Accounts added over time" hint="By the day each account entered the Lead Library, split by where it stands today." span={6} sources={[data.accounts]} what="The Lead Library" empty={none} sub={<Key items={names} />} table={() => bySeries(added!, names)()} foot={cutNote([data.accounts.data], `${data.accounts.data?.rows.length} accounts`)}>
+    <FunnelPanel data={data} period={period} onDrill={onDrill} onRange={onRange} />
+    <Panel title="Accounts added over time" hint="By the day each account entered the Lead Library, split by where it stands today." span={8} sources={[data.accounts]} what="The Lead Library" empty={none} sub={<Legend names={names} />} table={() => bySeries(added!, names)()} foot={cutNote([data.accounts.data], `${data.accounts.data?.rows.length} accounts`)}>
       {() => <TimeChart label="Accounts added" series={added!} names={names} height={208} onPick={(b, t) => onDrill(drillAccounts(`Accounts added, ${t}`, rows.filter((x) => inBucket(b, x.at))))} />}
+    </Panel>
+    <Panel title="Qualification" span={4} sources={[data.accounts]} what="The Lead Library" empty={none} table={() => ({ head: ['Result', 'Accounts'], rows: FIT_PARTS.map(([f]) => [FIT_LABEL[f], a!.fit[f]]) })} foot={a?.fit.archived ? `${a.fit.archived} archived ${a.fit.archived === 1 ? 'account is' : 'accounts are'} left out.` : null}>
+      {() => <Donut total={String(rows.length - a!.fit.archived)} caption="accounts" parts={FIT_PARTS.map(([f, tone]) => ({ key: f, label: FIT_LABEL[f], tone, n: a!.fit[f], onOpen: by(f) }))} />}
+    </Panel>
+    <Panel title="How they were found" hint="The strongest recorded reason each account came up." span={6} sources={[data.accounts]} what="The Lead Library" empty={none} sub={<Legend names={[{ label: 'Qualified', tone: 'teal' }, { label: 'All found', tone: 'soft' }]} />} table={() => ({ head: ['Source', 'Found', 'Qualified'], rows: sources.map((s) => [s.key, s.n, s.of!]) })}>
+      {() => <BarList partLabel="qualified" items={sources.map((s) => ({ key: s.key, label: s.key, n: s.n, part: s.of, onOpen: () => onDrill(drillAccounts(s.key, rows.filter((x) => { const k = x.source ?? 'Source not recorded'; return s.key === 'Other' ? !sources.some((t) => t.key === k) : k === s.key; }), note)) }))} />}
     </Panel>
     <Panel title="Qualified accounts, furthest along first" span={6} sources={[data.accounts]} what="The Lead Library" empty={none || (!next.length && 'None of these accounts has passed qualification yet.')} link={['Lead Library', '/leads']}>
       {() => <ul className="an-list" data-rows>{next.map((x) => <li key={x.id}><button type="button" onClick={() => navigate(`/leads?lead=${encodeURIComponent(x.id)}`)}>{x.name}<ArrowRight aria-hidden /></button><span>{[STAGE_LABEL[FUNNEL_STAGES[stageReached(x)]], x.detail].filter(Boolean).join(' · ')}</span></li>)}</ul>}
@@ -224,7 +231,7 @@ export function WorkforceView({ data, period, workspaceId, onDrill, agent, onAge
           {known ? <AgentPortrait agentId={w.agent} name={p?.name} size={40} decorative interactive={false} /> : <AgentMark agent={null} />}
           <span className="an-agents__who"><b>{known ? p?.name : 'Not attributed'}</b><span>{known ? p?.title : 'No agent recorded'}</span></span>
           <span className="an-agents__n"><b>{w.tasks}</b><span>{w.tasks === 1 ? 'task' : 'tasks'}</span></span>
-          <span className="an-agents__bar">{w.tasks > 0 && <Strip of={Math.max(...work.map((x) => x.tasks))} parts={[{ key: 'c', label: '', n: w.outcomes.completed, tone: 'teal' }, { key: 'p', label: '', n: w.outcomes.partial, tone: 'plain' }, { key: 'f', label: '', n: w.outcomes.failed, tone: 'red' }, { key: 'o', label: '', n: rest, tone: 'faint' }]} />}
+          <span className="an-agents__bar">{w.tasks > 0 && <Strip list={false} parts={[{ key: 'c', label: '', n: w.outcomes.completed, tone: 'teal' }, { key: 'p', label: '', n: w.outcomes.partial, tone: 'plain' }, { key: 'f', label: '', n: w.outcomes.failed, tone: 'red' }, { key: 'o', label: '', n: rest, tone: 'faint' }]} />}
             <span>{w.tasks ? [`${w.outcomes.completed} completed`, w.outcomes.partial && `${w.outcomes.partial} partly`, w.outcomes.failed && `${w.outcomes.failed} failed`, rest && `${rest} other`].filter(Boolean).join(', ') : 'No tasks in this period'}</span></span>
           <span className="an-agents__end">{w.waiting > 0 ? <span data-tone="amber">{w.waiting} waiting for you</span> : <span>{w.lastAt ? `Last active ${formatAgo(w.lastAt, now)}` : ''}</span>}</span>
         </>;
@@ -238,12 +245,12 @@ export function WorkforceView({ data, period, workspaceId, onDrill, agent, onAge
       { label: 'Failed', source: data.tasks, value: tasks && String(of('failed').length), note: finished ? `of ${finished} that finished` : '', onOpen: () => drillTasks('Failed tasks', of('failed')) },
       { label: 'Waiting for you', hint: 'Requests waiting for your decision now, whatever the period.', source: data.approvals, value: data.approvals.data && String(waiting.length), tone: waiting.length ? 'amber' : undefined, note: waiting.length ? 'Work is paused' : 'Nothing is waiting', onOpen: () => onDrill({ title: 'Waiting for you', items: waiting.map(approvalRecord), all: ['Open Awaiting You', '/awaiting-you'] }) },
     ]} />
-    <Panel title="Task results over time" hint="By the day each task was created. “Everything else” is work in progress, waiting, stopped or skipped." span={8} sources={[data.tasks]} what="Tasks" sub={<Key items={TASK_NAMES} />} empty={none} table={() => bySeries(overTime!, TASK_NAMES)()} foot={cutNote([data.tasks.data], `${data.tasks.data?.rows.length} tasks`)}>
+    <Panel title="Task results over time" hint="By the day each task was created. “Everything else” is work in progress, waiting, stopped or skipped." span={8} sources={[data.tasks]} what="Tasks" sub={<Legend names={TASK_NAMES} />} empty={none} table={() => bySeries(overTime!, TASK_NAMES)()} foot={cutNote([data.tasks.data], `${data.tasks.data?.rows.length} tasks`)}>
       {() => <TimeChart label="Task results" series={overTime!} names={TASK_NAMES} height={208} onPick={(b, t) => drillTasks(`Tasks, ${t}`, shown.filter((x) => inBucket(b, x.at)))} />}
     </Panel>
     <Panel title="Your decisions" hint="Approval requests made in this period. The time is the middle value, from request to decision." span={4} sources={[data.approvals]} what="Approvals" empty={!decided.length && 'No approvals were requested in this period.'}
       sub={appr.medianHours !== null && `Usually decided in ${duration(appr.medianHours)}`} table={() => ({ head: ['Decision', 'Requests'], rows: [['Approved', appr.approved], ['Rejected', appr.rejected], ['Waiting', appr.waiting], ...(appr.other ? [['Other', appr.other] as [string, number]] : [])] })}>
-      {() => <Split parts={([['approved', 'Approved', 'teal'], ['rejected', 'Rejected', 'soft'], ['waiting', 'Waiting', 'amber'], ['other', 'Expired or withdrawn', 'faint']] as const).filter(([k]) => k !== 'other' || appr.other).map(([key, label, tone]) => ({ key, label, tone, n: appr[key], onOpen: () => onDrill({ title: `${label} requests`, items: decided.filter((x) => approvalState(x) === key).map(approvalRecord) }) }))} />}
+      {() => <Donut total={String(decided.length)} caption={decided.length === 1 ? 'request' : 'requests'} parts={([['approved', 'Approved', 'teal'], ['rejected', 'Rejected', 'soft'], ['waiting', 'Waiting', 'amber'], ['other', 'Expired or withdrawn', 'faint']] as const).filter(([k]) => k !== 'other' || appr.other).map(([key, label, tone]) => ({ key, label, tone, n: appr[key], onOpen: () => onDrill({ title: `${label} requests`, items: decided.filter((x) => approvalState(x) === key).map(approvalRecord) }) }))} />}
     </Panel>
     <Panel title="Workflow results" hint="Workflows started in this period, each in one state. They involve several agents, so the agent filter does not change them." span={5} sources={[data.plans]} what="Workflows" empty={!plans.length && 'No workflows were started in this period.'} table={() => ({ head: ['Result', 'Workflows'], rows: WORKFLOW_ORDER.map((s) => [WORKFLOW_STATE_LABEL[s], wf[s]]) })}>
       {() => <BarList items={WORKFLOW_ORDER.filter((s) => wf[s] > 0).map((s) => ({ key: s, label: WORKFLOW_STATE_LABEL[s], n: wf[s], tone: WORKFLOW_TONE[s], onOpen: () => onDrill({ title: `${WORKFLOW_STATE_LABEL[s]} workflows`, items: plans.filter((p: PlanLike) => planState(p, now) === s).map((p) => planRecord(p, now)), all: ['Open Workflows', '/workflows'] }) }))} />}
@@ -289,7 +296,7 @@ export function UsageView({ data, period, onDrill }: ViewProps) {
     <Panel title="Credits over time" span={6} sources={[credits]} what="Credits" empty={!used && 'No credits were used in this period.'} table={() => bySeries(creditTime!, creditNames)()}>
       {() => <TimeChart label="Credits used" series={creditTime!} names={creditNames} height={196} />}
     </Panel>
-    <Panel title="Recorded spend over time" hint="US dollars. Calls without a recorded cost are not in the bars." span={6} sources={[providerCalls, modelCalls, scans]} what="Spend" sub={<Key items={usdNames} />} empty={!(p.usd + m.usd + scanUsd + scanModel) && 'No spend was recorded in this period.'} table={() => bySeries(spendTime!, usdNames, usd)()}>
+    <Panel title="Recorded spend over time" hint="US dollars. Calls without a recorded cost are not in the bars." span={6} sources={[providerCalls, modelCalls, scans]} what="Spend" sub={<Legend names={usdNames} />} empty={!(p.usd + m.usd + scanUsd + scanModel) && 'No spend was recorded in this period.'} table={() => bySeries(spendTime!, usdNames, usd)()}>
       {() => <TimeChart label="Recorded spend" series={spendTime!} names={usdNames} height={196} whole={false} format={usd} />}
     </Panel>
     <Panel title="By provider" hint="Cost per accepted result divides cost by results, only over calls that recorded both. An accepted result is a record a search kept, not a qualified account or a customer." span={12} sources={[providerCalls, scans]} what="Provider calls" empty={none && 'No provider calls were recorded in this period.'} >

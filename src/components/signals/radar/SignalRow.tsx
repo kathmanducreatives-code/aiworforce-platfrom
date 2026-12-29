@@ -19,6 +19,8 @@ interface Props {
   selected?: boolean;
   /** One line of the inbox: who, what, when, verified or not, and its review. */
   compact?: boolean;
+  /** With `compact`, outside the inbox: what kind of change, said beside the company; the date then says which date it is. */
+  kind?: string;
   savedBrain?: readonly string[];
   onOpen: () => void;
   onReview?: (status: CardReview) => void | Promise<void>;
@@ -27,7 +29,7 @@ interface Props {
 export const VERIFICATION_TONE = { verified: 'positive', caution: 'attention', unknown: 'muted' } as const;
 const REVIEW_WORD: Record<string, string> = { reviewed: 'Reviewed', saved: 'Saved', ignored: 'Ignored' };
 
-export default function SignalRow({ signal, reviewStatus, selected, compact, savedBrain, onOpen, onReview }: Props) {
+export default function SignalRow({ signal, reviewStatus, selected, compact, kind, savedBrain, onOpen, onReview }: Props) {
   const v = signalView(signal);
   const [busy, setBusy] = useState<CardReview | null>(null);
   const act = async (s: CardReview) => { if (!onReview) return; setBusy(s); try { await onReview(s); } finally { setBusy(null); } };
@@ -41,7 +43,7 @@ export default function SignalRow({ signal, reviewStatus, selected, compact, sav
     return (
       <button type="button" className="rd-item" data-testid="signal-card" data-signal-id={v.id} data-store={v.store} data-category={v.category} data-selected={selected || undefined}
         aria-current={selected || undefined} onClick={onOpen}>
-        <span className="rd-item__top"><b>{v.company ?? 'Company not identified'}</b><span>{fmtDate(v.eventDate ?? v.detectedAt) ?? 'Date unknown'}</span></span>
+        <span className="rd-item__top"><b>{v.company ?? 'Company not identified'}</b>{kind && <span className="rd-item__kind">{kind}</span>}<span>{kind ? date : fmtDate(v.eventDate ?? v.detectedAt) ?? 'Date unknown'}</span></span>
         <span className="rd-item__title" title={headline}>{headline}</span>
         <span className="rd-item__meta">
           <span className={`rd-dot rd-dot--${tone}`} aria-hidden /><span className="rd-item__status">{v.isFixture ? 'Test fixture' : v.verification.label}</span>

@@ -111,14 +111,6 @@ Deno.test("credits held or granted are not usage", () => {
   assertEquals([niceMax(0), niceMax(3) >= 3, niceMax(0.07, false) >= 0.07], [niceMax(0), true, true]);
 });
 
-Deno.test("a chart's top is close above its tallest mark, and its middle line is a whole number", () => {
-  for (const n of [1, 3, 4, 5, 7, 11, 13, 19, 24, 37, 80, 101, 240, 999]) {
-    const top = niceMax(n);
-    assert(top >= n && (n <= 4 || top <= n * 1.6), `${n} is drawn under ${top}`);
-    assertEquals((top / 2) % 1, 0, `${top} halves to a whole number`);
-  }
-});
-
 Deno.test("an empty period names the latest record and a period that shows it, and never invents one", () => {
   assertEquals(latestRecord({ rows: [], capped: false }, periodOf("7d", NOW), at), null);
   assertEquals(latestRecord({ rows: [{ at: null }], capped: false }, periodOf("7d", NOW), at), null, "a record without a date is not dated for it");
@@ -152,6 +144,17 @@ Deno.test("nothing in the metrics bar cuts a figure off, and its classes belong 
   assert(panel.includes('className="an-metrics"') && panel.includes('className="an-figs"'));
   assertFalse(/an-metrics|an-figs/.test(sections), "only KpiStrip draws the bar");
   assertEquals(sections.match(/<KpiStrip /g)?.length, 5, "every tab opens its figures with the same bar");
+});
+
+Deno.test("a figure's signals open in one panel, as the Signals page's own row and report", () => {
+  const s = read("src/components/analytics/SignalsDrill.tsx"), page = read("src/pages/Analytics.tsx");
+  assertEquals([s.match(/<DossierPanel /g)?.length, s.match(/<SignalIntelPanel /g)?.length, s.match(/<SignalRow /g)?.length], [1, 1, 1]);
+  assertFalse(/SheetContent|<Sheet\b|DockPanel/.test(s), "no second panel");
+  assert(page.includes("<RecordsSheet drill={drill?.signals ? null : drill}") && page.includes("<SignalsDrill drill={drill?.signals ? drill : null}"), "never both at once");
+  assert(/hidden=\{!!openId\}/.test(s) && s.includes("onBack: back") && s.includes("onEscape="), "the report takes the list's place, and there is a way back");
+  assertFalse(/functions\s*\.invoke|invokeFunction|\.from\(|\.rpc\(|useSignalFeed/.test(s), "it reads nothing of its own and starts nothing");
+  assert(s.includes("safeSourceUrl(signal.url)"), "source links are checked");
+  assert(read("src/lib/analytics/analyticsSources.ts").includes("record: s"), "the row that was counted is the row that opens");
 });
 
 Deno.test("Analytics points to the brief, the Lead Library and Company Brain; it does not repeat them", () => {

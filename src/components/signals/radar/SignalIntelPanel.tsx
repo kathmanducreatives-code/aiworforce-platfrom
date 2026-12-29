@@ -47,6 +47,8 @@ interface Props {
   onToggleExpand?: () => void;
   onClose?: () => void;
   nav?: ReportNav;
+  /** The list this was opened from, when both share one panel. */
+  back?: { label: string; onBack: () => void };
   /** The open tab is the page's, so moving through signals keeps comparing the same thing. */
   tab: ReportTab;
   onTab: (t: ReportTab) => void;
@@ -60,7 +62,7 @@ interface Props {
 export type ReportTab = 'overview' | 'evidence' | 'fit' | 'actions';
 const TABS: Array<[ReportTab, string]> = [['overview', 'Overview'], ['evidence', 'Evidence'], ['fit', 'Company fit'], ['actions', 'Actions']];
 
-export default function SignalIntelPanel({ signal, reviewStatus, onReview, expanded = false, onToggleExpand, onClose, nav, tab, onTab, active = true, onHold, canAsk = true }: Props) {
+export default function SignalIntelPanel({ signal, reviewStatus, onReview, expanded = false, onToggleExpand, onClose, nav, back, tab, onTab, active = true, onHold, canAsk = true }: Props) {
   const { workspaceId } = useWorkspace();
   const { data: brainRow } = useCompanyBrain();
   const qc = useQueryClient();
@@ -151,7 +153,7 @@ export default function SignalIntelPanel({ signal, reviewStatus, onReview, expan
 
   return (
     <div className="sd" data-dossier-panel data-expanded={expanded} hidden={!active}>
-      <ReportBar nav={nav} company={v.company} headline={v.company ? headline.short : headline.text} showTitle={past || qualifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose}
+      <ReportBar nav={nav} back={back?.label} onBack={back?.onBack} company={v.company} headline={v.company ? headline.short : headline.text} showTitle={past || qualifying} expanded={expanded} onToggleExpand={onToggleExpand} onClose={onClose}
         ask={canAsk && !qualifying && <AskAgent agent="lisa" ask={() => askSignalLisa(asked)} />} />
 
       <div className="sd-body" ref={body} onScroll={onScroll}>

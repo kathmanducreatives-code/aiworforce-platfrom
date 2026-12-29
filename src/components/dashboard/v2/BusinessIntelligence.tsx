@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, X } from 'lucide-react';
-import { Cohort, Key, Strip, TimeChart, type Part, type SeriesName } from '@/components/analytics/charts';
+import { Strip, TimeChart, type Part, type SeriesName } from '@/components/analytics/charts';
 import { usePriorities } from '@/hooks/usePriorities';
 import { analyticsAccount } from '@/lib/analytics/accounts';
-import { accountFunnel, stageReached, type FunnelStage, type Series } from '@/lib/analytics/analyticsModel';
+import { accountFunnel, type FunnelStage, type Series } from '@/lib/analytics/analyticsModel';
 import { shortDate } from '@/lib/dashboard/priorities';
 import { signalDays } from '@/lib/dashboard/premiumDashboardModel';
 import { formatAgo } from '@/lib/liveIntelligence';
@@ -68,13 +68,12 @@ export default function BusinessIntelligence({ data, onPlan, onAskOrion }: { dat
     unit: 'day',
     buckets: signalDays(signalItems.map((x) => ({ created_at: x.created_at, verified: x.show_by_default })), now, CHART_DAYS, s.capped).map((d, i, all) => ({ start: d.start, end: all[i + 1]?.start ?? now + 1, values: [d.verified, d.count - d.verified], total: d.count, coverage: d.coverage })),
   }, [s, signalItems, now]);
-  const accounts = useMemo(() => leads.data?.map(analyticsAccount) ?? null, [leads.data]);
-  const funnel = useMemo(() => (accounts ? accountFunnel(accounts) : null), [accounts]);
+  const funnel = useMemo(() => (leads.data ? accountFunnel(leads.data.map(analyticsAccount)) : null), [leads.data]);
   const found = funnel?.stages[0].n ?? 0, qualified = funnel?.stages[1].n ?? 0;
   const latest = signalItems.reduce<string | null>((m, x) => (x.created_at && (!m || x.created_at > m) ? x.created_at : m), null);
   const steps = funnel?.stages.filter((x) => x.id !== 'sent' || x.n > 0) ?? [];
   const states: Part[] = [
-    { key: 'running', label: 'running', n: w.running, tone: 'teal' }, { key: 'planned', label: 'planned', n: w.planned, tone: 'plain' }, { key: 'awaiting', label: 'to approve', n: w.awaiting, tone: 'amber' }, { key: 'stalled', label: 'stalled', n: w.stalled, tone: 'faint' },
+    { key: 'running', label: 'Running', n: w.running, tone: 'teal' }, { key: 'planned', label: 'Planned', n: w.planned, tone: 'plain' }, { key: 'awaiting', label: 'To approve', n: w.awaiting, tone: 'amber' }, { key: 'stalled', label: 'Stalled', n: w.stalled, tone: 'faint' },
   ];
 
   return (
@@ -83,20 +82,20 @@ export default function BusinessIntelligence({ data, onPlan, onAskOrion }: { dat
       <div ref={body}>
         <div className="bi-snap">
           <Figure id="signals" label="Market signals" aside={days && s!.total > 0 ? `Chart shows ${CHART_DAYS} days` : undefined} onOpen={() => navigate('/analytics?view=market')} loading={data.signalFeed.loading} value={s && `${s.total}${plus}`}
-            status={s && (s.total ? <Key items={[{ ...SIGNAL_NAMES[0], label: 'verified', n: `${s.verified}${plus}` }, { ...SIGNAL_NAMES[1], label: 'not verified', n: s.total - s.verified }]} /> : 'None recorded yet')}>
-            {days && s!.total > 0 && (days.buckets.some((b) => b.total > 0) ? <TimeChart compact label={`Market signals, last ${CHART_DAYS} days`} series={days} names={SIGNAL_NAMES} height={92} />
+            status={s && (s.total ? `${s.verified}${plus} verified${s.last24h ? `, ${s.last24h} new today` : ''}` : 'None recorded yet')}>
+            {days && s!.total > 0 && (days.buckets.some((b) => b.total > 0) ? <TimeChart compact label={`Market signals, last ${CHART_DAYS} days`} series={days} names={SIGNAL_NAMES} height={84} />
               : <p className="bi-quiet">None in the last {CHART_DAYS} days{latest && `. The latest is from ${shortDate(latest)}`}.</p>)}
             {s?.capped && <p className="bi-quiet">From the latest {SIGNAL_READ_CAP} signals; days before them are not known.</p>}
           </Figure>
 
           <Figure id="accounts" label="Accounts qualified" onOpen={() => navigate('/analytics?view=sales&range=all')} loading={leads.isLoading} value={funnel && String(qualified)} status={funnel && (found ? `of ${found} accounts found` : 'No accounts yet')}>
-            {found > 0 && <Cohort compact label="Accounts that passed each step and every step before it" members={accounts!.map((x) => ({ id: x.id, name: x.name, reached: stageReached(x) + 1 }))} stages={steps.map((x) => ({ key: x.id, label: STEP[x.id], n: x.n }))} />}
+            {found > 0 && <ol className="bi-steps" aria-label="Accounts that passed each step and every step before it">{steps.map((x) => <li key={x.id}><span>{STEP[x.id]}</span><i aria-hidden><i data-step={x.id} style={{ width: `${(x.n / found) * 100}%` }} /></i><b>{x.n}</b></li>)}</ol>}
           </Figure>
 
           <div className="bi-snap__pair">
             <Figure id="workflows" label="Active workflows" onOpen={() => navigate('/analytics?view=workforce')} loading={data.plansLoading && !data.plans.length} value={data.plansError ? null : String(w.active)}
               status={!w.active && (w.stalled ? `None moving, ${w.stalled} stalled` : 'Nothing running')} tone={!w.active && w.stalled ? 'attention' : undefined}>
-              {w.active + w.stalled > 0 && <Strip parts={states}><Key items={states.filter((x) => x.n > 0)} /></Strip>}
+              {w.active + w.stalled > 0 && <Strip parts={states.filter((x) => x.n > 0)} />}
             </Figure>
             <Figure id="decisions" label="Awaiting decisions" expanded={open === 'decisions'} onOpen={() => (open === 'decisions' ? close() : go('decisions'))} loading={waiting === null && !data.approvalsError} value={waiting === null ? null : String(waiting)}
               status={waiting ? (oldest ? `Oldest from ${formatAgo(oldest, now)}` : 'Work is paused') : 'Nothing is waiting'} tone={waiting ? 'attention' : undefined} />

@@ -1,6 +1,6 @@
 // ANALYTICS: how the market, the pipeline and the AI workforce are doing, from the workspace's own records.
 // Reading only. Opening or refreshing it starts no scan, no search and no model call (hooks/useAnalytics.ts).
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { RefreshCw } from 'lucide-react';
 import '@/components/signals/radar/radar.css';
@@ -10,6 +10,7 @@ import DepartmentHeader from '@/components/layout/department/DepartmentHeader';
 import DepartmentTabs from '@/components/layout/department/DepartmentTabs';
 import { MarketView, OverviewView, SalesView, UsageView, WorkforceView } from '@/components/analytics/sections';
 import RecordsSheet, { type Drill } from '@/components/analytics/RecordsSheet';
+import SignalsDrill from '@/components/analytics/SignalsDrill';
 import { PUBLIC_AGENT_LIST } from '@/config/agentRegistry';
 import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { ANALYTICS_VIEWS, useAnalytics, type AnalyticsView } from '@/hooks/useAnalytics';
@@ -38,6 +39,7 @@ export default function Analytics() {
   const today = new Date(data.now).setHours(23, 59, 59, 999);
   const period = useMemo(() => ({ ...periodOf(range, today) }), [range, today]);
   const [drill, setDrill] = useState<Drill | null>(null);
+  const closeDrill = useCallback(() => setDrill(null), []);
   const View = VIEW[view];
   // On a phone the tabs scroll sideways; a view opened from a link brings its own tab into sight.
   const page = useRef<HTMLDivElement>(null);
@@ -53,7 +55,8 @@ export default function Analytics() {
       <div className="an-page" role="tabpanel" aria-label={TABS.find((t) => t.id === view)!.label}>
         <View data={data} period={period} workspaceId={workspaceId} onDrill={setDrill} agent={agent} onAgent={(a) => set('agent', a, 'all')} onRange={setRange} />
       </div>
-      <RecordsSheet drill={drill} onClose={() => setDrill(null)} />
+      <RecordsSheet drill={drill?.signals ? null : drill} onClose={closeDrill} />
+      <SignalsDrill drill={drill?.signals ? drill : null} onClose={closeDrill} />
     </div>
   );
 }
