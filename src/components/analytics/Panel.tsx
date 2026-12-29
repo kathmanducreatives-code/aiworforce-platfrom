@@ -56,12 +56,6 @@ export function Panel({ title, hint, sub, span = 12, sources, what, empty, table
   );
 }
 
-/** The one figure a section is about, with its unit beside it. */
-export function Lead({ value, unit, note, tone, small, onOpen, label }: { value: string; unit: string; note?: ReactNode; tone?: 'amber'; small?: boolean; onOpen?: () => void; label?: string }) {
-  const inner = <><b>{value}</b><span><span>{unit}</span>{note && <small data-tone={tone}>{note}</small>}</span></>;
-  return onOpen ? <button type="button" className="an-lead" data-small={small || undefined} onClick={onOpen} aria-label={`${label ?? `${value} ${unit}`}. Open the records`}>{inner}</button> : <div className="an-lead" data-small={small || undefined}>{inner}</div>;
-}
-
 export interface Kpi { label: string; hint?: string; source: Pick<Source<unknown>, 'loading' | 'failed'>; value: string | null; note?: ReactNode; tone?: 'amber'; onOpen?: () => void }
 type Asked = { label: string; value: string | null; note?: string | null };
 /** Orion, about exactly the figures on screen. Opens a prepared question; nothing is sent. */
@@ -69,21 +63,30 @@ export function AskFigures({ title, period, figures, disabled }: { title: string
   return <AskAgent agent="orion" face={false} className="an-ask" label="Ask about these figures" ask={() => askFigures(title, figures, period)} disabled={disabled} />;
 }
 
-/** The headline figures of a view, on one line: the first leads and the rest qualify it. `stack` sets them one under another. */
-export function KpiStrip({ items, label, period, stack }: { items: Kpi[]; label: string; /** Adds Orion's ask about them. */ period?: string; stack?: boolean }) {
+/**
+ * The metrics bar: the figures a view opens with. Every tab uses this one. Each figure shares three rows with its
+ * neighbours (name, number, note), so they stay on one line however long a name or a note is. The columns follow the
+ * width of the bar itself, not of the window. A number is never cut: a very long one wraps.
+ */
+export function KpiStrip({ items, label, period, children }: { items: Kpi[]; label: string; /** Adds Orion's ask about them. */ period?: string; /** One line under the figures. */ children?: ReactNode }) {
   return (
-    <div className="an-figs-row" data-stack={stack || undefined}>
-      <ul className="an-figs" aria-label={label}>
-        {items.map((k) => {
-          const unread = k.source.failed || (!k.source.loading && k.value === null);
-          const inner = <><span className="an-figs__n">{k.source.loading ? <><i className="an-skelbar" /><span className="sr-only">Loading</span></> : unread ? <em>Unavailable</em> : k.value}</span><span className="an-figs__note" data-tone={unread ? 'amber' : k.tone}>{k.source.loading ? '' : k.source.failed ? 'Could not be read' : k.note}</span></>;
-          return <li key={k.label}><div className="an-figs__l">{k.hint ? <Hint text={k.hint}>{k.label}</Hint> : k.label}</div>{k.onOpen && !unread && !k.source.loading ? <button type="button" onClick={k.onOpen} aria-label={`${k.label}: ${k.value}. Open the records`}>{inner}</button> : <div>{inner}</div>}</li>;
-        })}
-      </ul>
-      {period && <AskFigures title={label.replace(/ figures$/, '')} period={period} disabled={items.some((k) => k.source.loading)} figures={items.map((k) => ({ label: k.label, value: k.source.failed ? null : k.value, note: typeof k.note === 'string' ? k.note : null }))} />}
+    <div className="an-metrics">
+      <div className="an-metrics__row">
+        <ul className="an-figs" aria-label={label} data-n={items.length}>
+          {items.map((k) => {
+            const unread = k.source.failed || (!k.source.loading && k.value === null);
+            const inner = <><span className="an-figs__n">{k.source.loading ? <><i className="an-skelbar" /><span className="sr-only">Loading</span></> : unread ? <em>Unavailable</em> : k.value}</span><span className="an-figs__note" data-tone={unread ? 'amber' : k.tone}>{k.source.loading ? '' : k.source.failed ? 'Could not be read' : k.note}</span></>;
+            return <li key={k.label}><div className="an-figs__l">{k.hint ? <Hint text={k.hint}>{k.label}</Hint> : k.label}</div>{k.onOpen && !unread && !k.source.loading ? <button type="button" onClick={k.onOpen} aria-label={`${k.label}: ${k.value}. Open the records`}>{inner}</button> : <div>{inner}</div>}</li>;
+          })}
+        </ul>
+        {period && <AskFigures title={label.replace(/ figures$/, '')} period={period} disabled={items.some((k) => k.source.loading)} figures={askedOf(items)} />}
+      </div>
+      {children}
     </div>
   );
 }
+/** The figures as Orion is asked about them: a failed read is named as not known. */
+export const askedOf = (items: readonly Kpi[]): Asked[] => items.map((k) => ({ label: k.label, value: k.source.failed ? null : k.value, note: typeof k.note === 'string' ? k.note : null }));
 
 /** "12", or "12+" when the read stopped inside the period. */
 export const shownCount = (c: PeriodCount) => `${c.n.toLocaleString('en-US')}${c.atLeast ? '+' : ''}`;

@@ -90,7 +90,7 @@
   --ag-type-numeric: .875rem;
   --ag-leading-reading: 1.6;
 
-  /* THE PRODUCT SCALE. Six steps far enough apart to be told from one another, in three weights (400 reads,
+  /* THE PRODUCT SCALE. Five sizes far enough apart to be told from one another, in three weights (400 reads,
      500 names, 600 titles). Use the shorthand, `font: var(--tx-label)`, then its tracking. Text that sits
      between two steps belongs to one of them. Large numbers take proportional figures, so "11" and "1.5" are
      evenly spaced; anything compared down a column takes tabular ones. */
@@ -99,9 +99,7 @@
   --tx-text: 400 14px/22px var(--ag-font);      /* sentences, rows */
   --tx-head: 500 14px/20px var(--ag-font);      /* the name of a section: weight and colour, not size */
   --tx-lead: 500 22px/30px var(--ag-font);      /* the one sentence a section says */
-  --tx-figure: 500 26px/32px var(--ag-font);    /* a figure among others */
-  --tx-display: 500 46px/48px var(--ag-font);   /* the one figure a section is about */
+  --tx-figure: 500 28px/36px var(--ag-font);    /* a figure among others */
   --tx-lead-track: -0.018em;
   --tx-figure-track: -0.028em;
-  --tx-display-track: -0.045em;
 }

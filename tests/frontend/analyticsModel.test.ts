@@ -138,6 +138,24 @@ Deno.test("Analytics is reachable, and says what is not recorded", () => {
   assert(/path="\/analytics" element=\{\s*<ProtectedRoute><MainLayout><Analytics/.test(read("src/App.tsx")), "signed-in only, inside the shell");
   for (const f of ["src/components/Sidebar.tsx", "src/components/MobileHeader.tsx", "src/components/shared/CommandPalette.tsx"]) assert(/['"]\/analytics['"]/.test(read(f)), f);
   const s = read("src/components/analytics/sections.tsx");
-  for (const said of ["Replies, meetings and customers are not recorded", "No numeric targets are stored", "It is not a qualified prospect", "without a recorded cost", "Only your own reviews"]) assert(s.includes(said), said);
+  for (const said of ["Replies, meetings and customers are not recorded", "It is not a qualified prospect", "without a recorded cost", "Only your own reviews"]) assert(s.includes(said), said);
   assertFalse(/\brevenue\b|\bROI\b/i.test(s));
+});
+
+// The metrics bar was once cut off after its fourth line: its wrapper shared a class with a headline that is clamped.
+Deno.test("nothing in the metrics bar cuts a figure off, and its classes belong to it alone", () => {
+  const css = read("src/components/analytics/analytics.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /\.an-(metrics|figs)/.test(m[1]) && !/an-hint/.test(m[1]));
+  assert(rules.length > 8);
+  for (const [, selector, body] of rules) assertFalse(/line-clamp|text-overflow|overflow:\s*(hidden|clip)|white-space:\s*nowrap|(?<![-\w])(max-)?height:/.test(body), selector.trim());
+  const panel = read("src/components/analytics/Panel.tsx"), sections = read("src/components/analytics/sections.tsx");
+  assert(panel.includes('className="an-metrics"') && panel.includes('className="an-figs"'));
+  assertFalse(/an-metrics|an-figs/.test(sections), "only KpiStrip draws the bar");
+  assertEquals(sections.match(/<KpiStrip /g)?.length, 5, "every tab opens its figures with the same bar");
+});
+
+Deno.test("Analytics points to the brief, the Lead Library and Company Brain; it does not repeat them", () => {
+  const s = read("src/components/analytics/sections.tsx");
+  assertFalse(/useCompanyBrain|normalizeCompanyBrain/.test(s), "who you are looking for lives in Company Brain");
+  assert(s.includes("'/dashboard?open=brief'") && s.includes("['Lead Library', '/leads']"));
 });

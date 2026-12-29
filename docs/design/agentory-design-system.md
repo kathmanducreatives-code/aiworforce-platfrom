@@ -54,12 +54,13 @@ New names were used deliberately: `index.css` defines `--ag-text`/`--ag-surface`
 First applied to Analytics, the Overview's Business intelligence and the sidebar; other pages still use the older sizes.
 
 - **One scale** (`styles/typography.css`): `--tx-note` 12, `--tx-label` 13, `--tx-text` 14, `--tx-head` 14/500, `--tx-lead` 22,
-  `--tx-figure` 26, `--tx-display` 46. Weights: 400 reads, 500 names, 600 titles. Use `font: var(--tx-label)`; do not add a size between two steps.
+  `--tx-figure` 28. Weights: 400 reads, 500 names, 600 titles. Use `font: var(--tx-label)`; do not add a size between two steps.
 - **One sheet, no boxes.** A page is divided by one hairline above each section. A panel is only for something that lies over
   or apart from the page (the Overview's intelligence card, a sheet, a menu).
 - **Every mark is a record.** While counts are small, a column is stacked from one block per record and a pipeline row has one cell per
   account. Past that, marks become solid. A day known to be empty has a short tick on the ground line; an unknown day has none.
-- **One figure leads a section**; what it means sits beside it. A figure never truncates.
+- **Figures share one line**: name, number and note on common baselines, rules in the middle of the gap. A figure never truncates.
+- **A class belongs to one component.** Two components sharing a class name is how the metrics bar came to be clipped.
 - **Colour means state**: teal is verified, qualified or completed; amber waits for you; red failed; everything else is grey.
 - **Say it once.** No label, badge or link repeats what is already on screen. An explanation sits behind the title's dotted underline.
 - Grids that hold text use `minmax(0, 1fr)`, or one unwrapped line widens the page.

@@ -8,6 +8,10 @@
 See "Craft rules" in `../agentory-design-system.md`. Parts: `Panel.tsx` (section, one leading figure, figure row), `charts.tsx`
 (`TimeChart`, `Cohort`, `BarList`, `Strip`, `Split`, `Key`). Charts are plain SVG and CSS, read with the arrow keys, and have a table view.
 
+The metrics bar (`KpiStrip`) is shared by all five tabs. Its columns follow its own width (container query), and nothing in it may hide
+overflow. The Overview shows one line from Orion's brief and links to it; it does not repeat the brief, account details or Company Brain.
+A chart that only redraws the metrics bar does not belong under it.
+
 ## Rules the figures follow
 - An empty period says when the latest record was, and offers a period that shows it.
 - A failed read says "Unavailable". It is never 0.
