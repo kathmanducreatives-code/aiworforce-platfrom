@@ -24,6 +24,7 @@
 //
 // Pure — no DB, no network, no model. The edge handler owns the conditional
 // write that makes the version check atomic.
+import { withoutClientFieldSources } from "./companyBrainFieldSources.ts";
 import { mergeV2Patch, type CompanyBrainV2Patch } from "./companyBrainV2Save.ts";
 import { normalizeCompanyBrain, type CompanyBrainV2 } from "./normalizeCompanyBrain.ts";
 import { computeCompanyBrainCompleteness } from "./companyBrainCompleteness.ts";
@@ -113,7 +114,8 @@ export function planBrainUpdate(i: BrainUpdateInput): BrainUpdatePlan {
   if (!isObj(i.patch)) return { ok: false, reason: "invalid_patch", detail: "patch must be an object" };
   const unknown = Object.keys(i.patch).filter((k) => !UPDATABLE_KEYS.has(k));
   if (unknown.length) return { ok: false, reason: "invalid_patch", detail: `not updatable: ${unknown.join(", ")}` };
-  const cleanPatch: Raw = { ...i.patch };
+  // The page sends an evidence object back whole; the server's own source records in it are not the page's to write.
+  const cleanPatch: Raw = { ...withoutClientFieldSources(i.patch) };
   for (const top of ["goals", "gtm", "evidence"] as const) {
     if (!(top in cleanPatch)) continue;
     const r = sanitizeCompletionPatch(top, cleanPatch[top]);

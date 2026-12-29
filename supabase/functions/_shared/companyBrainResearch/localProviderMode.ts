@@ -321,10 +321,10 @@ export function mockLinkedInCompanyRow(companyUrl: string): Record<string, unkno
     website: `https://${slug}.example`,
     description: `${name} is a B2B SaaS company. ${FIXTURE_NOTE}`,
     employeeCount: 18,
-    employeeCountRange: "11-50",
+    employeeCountRange: { start: 11, end: 50 },
     industries: [{ name: "Software Development" }, { name: "Technology, Information and Internet" }],
     foundedOn: { year: 2023, month: 6, day: 1 },
-    specialties: ["Go-to-market", "AI agents"],
+    specialities: ["Go-to-market", "AI agents"],
     followerCount: 1240,
     locations: [
       { country: "NP", city: "Kathmandu", headquarter: true,

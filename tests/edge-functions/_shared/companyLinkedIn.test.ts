@@ -49,16 +49,29 @@ Deno.test("4. LinkedIn is optional — absent URL skips without a provider call"
   assertEquals(called, false);
 });
 
-Deno.test("5. stub actor → one company max, configurable actor id", async () => {
-  let usedActor = "", input: any = null;
-  const r = await enrichCompanyFromLinkedIn({ companyUrl: URL_ }, {
-    actorId: (env, fb) => (env === "APIFY_ACTOR_LINKEDIN_COMPANY_SCRAPER" ? "custom/company-actor" : fb),
-    runApifyActor: async (a, i) => { usedActor = a; input = i; return [fixture]; },
+Deno.test("5. one approved actor, its documented input, one company, one run", async () => {
+  const calls: Array<{ actor: string; input: unknown }> = [];
+  const read = (actorId?: (env: string, fb: string) => string) => enrichCompanyFromLinkedIn({ companyUrl: `${URL_}/?trk=x` }, {
+    actorId, runApifyActor: async (actor, input) => { calls.push({ actor, input }); return [fixture]; },
   });
-  assertEquals(r.ok, true);
-  assertEquals(usedActor, "custom/company-actor");
-  assertEquals(input.companyUrls.length, 1);
-  assertEquals(input.maxItems, 1);
+  assertEquals((await read()).ok, true);
+  assertEquals(calls, [{ actor: "harvestapi/linkedin-company", input: { companies: [URL_] } }]);
+  // An override whose input nobody here knows cannot be paid for on a guess.
+  assertEquals((await read(() => "curious_coder/linkedin-company-scraper")).actor_used, "harvestapi/linkedin-company");
+});
+
+Deno.test("5b. a failed or empty read is not bought again", async () => {
+  let n = 0;
+  const empty = await enrichCompanyFromLinkedIn({ companyUrl: URL_ }, { runApifyActor: async () => { n++; return []; } });
+  assertEquals([empty.ok, empty.error, n], [false, "no_company_returned", 1]);
+  const threw = await enrichCompanyFromLinkedIn({ companyUrl: URL_ }, { runApifyActor: async () => { n++; throw new Error("apify_timeout"); } });
+  assertEquals([threw.ok, threw.error, n], [false, "apify_timeout", 2]);
+});
+
+Deno.test("5c. company size is the declared band, never the member count", () => {
+  const r = normalizeCompanyLinkedIn({ name: "Cekura", employeeCount: 48, employeeCountRange: { start: 11, end: 50 } }, URL_);
+  assertEquals([r.company_size, r.employee_count], ["11-50", "48"]);
+  assertEquals(normalizeCompanyLinkedIn({ name: "Cekura", employeeCount: 48 }, URL_).company_size, "");
 });
 
 Deno.test("6. unconfigured provider → honest skip", async () => {

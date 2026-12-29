@@ -26,6 +26,10 @@ export interface DraftInput {
   company_research?: CompanyWebsiteResearch | null;
   company_linkedin?: CompanyLinkedInResearch | null;
   existing_company_brain?: Record<string, unknown> | null;
+  /** What the person answered when the sources disagreed, by point. Outranks every source. */
+  settled?: Record<string, string> | null;
+  /** Leave gaps empty instead of filling them from the built-in software-sales templates: the person is told every suggestion rests on their own pages. */
+  no_templates?: boolean;
 }
 
 const SYSTEM_PROMPT = [
@@ -80,6 +84,7 @@ export function buildDraftPrompt(input: DraftInput): { system: string; user: str
       company: input.company_input,
       // Called out explicitly so the model prefers it over a noisy scrape.
       company_description: asString(input.company_input?.description),
+      ...(input.settled && Object.keys(input.settled).length ? { confirmed_answers: input.settled } : {}),
     },
     founder_research: input.founder_research ?? null,
     company_linkedin: input.company_linkedin ?? null,
@@ -95,10 +100,14 @@ export function buildDraftPrompt(input: DraftInput): { system: string; user: str
     ].join("\n")
     : "";
 
+  const settledNote = input.settled && Object.keys(input.settled).length
+    ? "\nThe user settled where the sources disagreed (user_provided.confirmed_answers). Those answers are correct: base the target customer, buyers and signals on them, and ignore a source that says otherwise."
+    : "";
+
   const user = [
     "RESEARCH EVIDENCE:",
     JSON.stringify(payload, null, 2),
-    guidance,
+    guidance + settledNote,
     "",
     "Draft the Company Brain as a strategic hypothesis. Return ONLY this JSON shape:",
     JSON.stringify({
@@ -169,8 +178,10 @@ export function mapDraftToV2(aiJson: unknown, input: DraftInput): BrainDraft {
     category: firstStr(aiCompany.category, web?.understanding?.product_category, web?.product_category, li?.industry),
     business_model: firstStr(web?.business_model, web?.understanding?.business_model, aiCompany.business_model),
     stage: firstStr(input.company_input?.stage, aiCompany.stage),
-    team_size: firstStr(input.company_input?.team_size, li?.employee_count, aiCompany.team_size),
-    location: firstStr(li?.locations?.[0], aiCompany.location),
+    // The declared band. A bare member count ("48") is not a company size.
+    team_size: firstStr(input.company_input?.team_size, li?.company_size, /[-–+]/.test(li?.employee_count ?? "") ? li?.employee_count : "", aiCompany.team_size),
+    // The flagged headquarters; an office only when it is the only one listed.
+    location: firstStr(li?.headquarters, li?.locations?.length === 1 ? li.locations[0] : "", aiCompany.location),
   };
 
   const aiFounder = obj(ai.founder);
@@ -242,12 +253,13 @@ export function mapDraftToV2(aiJson: unknown, input: DraftInput): BrainDraft {
     user_description: asString(input.company_input?.description),
   };
   const hasCompanyContext = !!(personaCtx.product_category || personaCtx.one_line_summary);
+  const fill = hasCompanyContext && !input.no_templates;
   const suggested_fields: string[] = [];
 
   // ---- ICP fallbacks: thin model output still yields a useful, confirmed draft --
   // (Research System v3 — the founder should confirm suggestions, not invent
   // obvious fields from scratch.)
-  if (hasCompanyContext) {
+  if (fill) {
     if (!target_customer.industries.length && !target_customer.business_models.length) {
       const t = suggestTargetCustomer(personaCtx);
       target_customer.industries = t.industries;
@@ -281,14 +293,14 @@ export function mapDraftToV2(aiJson: unknown, input: DraftInput): BrainDraft {
 
   // Brand voice: never leave it blank when we know who this is for.
   let brand_voice = obj(ai.brand_voice);
-  if (hasCompanyContext && !asString(brand_voice.tone)) {
+  if (fill && !asString(brand_voice.tone)) {
     const v = suggestVoiceAndAngles(personaCtx);
     if (v.brand_voice.tone) {
       brand_voice = { ...brand_voice, ...v.brand_voice };
       suggested_fields.push("brand_voice");
     }
   }
-  if (persona_profiles.length < 3 && hasCompanyContext) {
+  if (persona_profiles.length < 3 && fill) {
     const suggested = suggestBuyerPersonas(personaCtx, ceiling);
     for (const s of suggested) {
       if (persona_profiles.length >= 3) break;
@@ -305,7 +317,7 @@ export function mapDraftToV2(aiJson: unknown, input: DraftInput): BrainDraft {
   // ---- disqualifiers: mandatory when we know who we target OR what we sell ----
   const disq = target_customer.disqualifiers;
   const hasTarget = target_customer.industries.length > 0 || target_customer.business_models.length > 0;
-  if (countDisqualifiers(disq) < 5 && (hasTarget || hasCompanyContext)) {
+  if (!input.no_templates && countDisqualifiers(disq) < 5 && (hasTarget || hasCompanyContext)) {
     const s = suggestDisqualifiers({
       product_category: personaCtx.product_category,
       business_model: company.business_model,
@@ -322,7 +334,7 @@ export function mapDraftToV2(aiJson: unknown, input: DraftInput): BrainDraft {
 
   // ---- qualification rules: always complete ----
   const aiRules = obj(ai.qualification_rules);
-  const suggestedRules = suggestQualificationRules({
+  const suggestedRules = input.no_templates ? { required_evidence: [], reject_if: [], manual_review_if: [] } : suggestQualificationRules({
     hasIndustries: target_customer.industries.length > 0,
     hasTriggers: triggers.length > 0 || jobs_to_watch.length > 0,
   });
