@@ -53,9 +53,9 @@ export default function Agents() {
   }});
   // Read on its own: not every environment has this table, and the roster must not disappear without it.
   const capabilities = useQuery({ queryKey: ['agent-capabilities', workspaceId, roster.data?.map(a => a.id)], enabled: !!roster.data?.length, retry: false, queryFn: async () => {
-    const { data, error } = await supabase.from('agent_capabilities' as never).select('agent_id, capability, enabled').in('agent_id', roster.data!.map(a => a.id));
+    const { data, error } = await supabase.from('agent_capabilities' as never).select('agent_id, capability').in('agent_id', roster.data!.map(a => a.id));
     if (error) throw error;
-    return data as unknown as { agent_id: string; capability: string; enabled: boolean }[];
+    return data as unknown as { agent_id: string; capability: string }[];
   }});
   const activity = useQuery({ queryKey: ['agent-roster-activity', workspaceId], enabled: !!workspaceId, refetchInterval: 30000, queryFn: async () => {
     const { data, error } = await supabase.from('activity_feed').select('*').eq('workspace_id', workspaceId!).order('created_at', { ascending: false }).limit(100);
@@ -68,7 +68,7 @@ export default function Agents() {
     return { ...p, records: rows.filter(a => a.is_default !== false && (a.slug === id || (p.legacySlugs as readonly string[]).includes(a.slug))), slug: id } as Member;
   });
   const known = new Set(canonical.flatMap(a => a.records.map(r => r.id)));
-  const custom: Member[] = rows.filter(a => !known.has(a.id)).map(a => ({ id: a.id, name: a.name, title: `${a.department} specialist`, description: a.role_prompt || 'A specialist created for your workspace.', accentHex: '#39c4a9', capabilities: (capabilities.data ?? []).filter(c => c.agent_id === a.id && c.enabled).map(c => c.capability), records: [a], slug: a.slug, custom: true }));
+  const custom: Member[] = rows.filter(a => !known.has(a.id)).map(a => ({ id: a.id, name: a.name, title: `${a.department} specialist`, description: a.role_prompt || 'A specialist created for your workspace.', accentHex: '#39c4a9', capabilities: (capabilities.data ?? []).filter(c => c.agent_id === a.id).map(c => c.capability), records: [a], slug: a.slug, custom: true }));
   const members = [...canonical, ...custom];
   const member = members.find(a => a.id === selected);
   const loading = roster.isPending;
