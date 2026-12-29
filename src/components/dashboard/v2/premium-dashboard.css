@@ -450,12 +450,14 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
    The supplied files put the chin at 39–46% of the image (Lisa lowest, then Lyra), so each is shifted
    to a shared line. The box stops above the name; its lower part fades out. */
 .pd .pd-agent[data-material='glass'] .pd-agent__portrait {
-  top: 34px; bottom: 88px; left: 0; right: 0; overflow: hidden; /* starts below the status line, so no label sits on hair */ transform: none;
+  top: 34px; bottom: 88px; left: 0; right: 0; overflow: hidden; container-type: size; /* starts below the status line, so no label sits on hair */ transform: none;
   -webkit-mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
           mask-image: linear-gradient(180deg, #000 52%, rgb(0 0 0 / 0.55) 74%, transparent 100%);
 }
 .pd .pd-agent[data-material='glass'] .pd-agent__portrait :is(img, canvas) {
-  position: absolute; left: 50%; top: 0; width: calc(var(--tg-figure-w) * var(--tg-scale, 1)); height: auto; aspect-ratio: 4 / 5;
+  position: absolute; left: 50%; top: 0; height: auto; aspect-ratio: 4 / 5;
+  /* never taller than the box can show down to the chin: a wide, short card (two across, or a low window) cut the face at the eyes */
+  width: calc(min(var(--tg-figure-w), 108cqh) * var(--tg-scale, 1));
   object-fit: fill;
   transform: translate3d(calc(-50% + var(--tilt-px)), calc(var(--tg-shift, 0%) + var(--tilt-py)), 0);
   transform-origin: 50% 30%;

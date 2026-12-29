@@ -107,3 +107,8 @@ Deno.test("the Overview's heading, cards and selector name the agent that will r
   }
   assert(read("src/components/dashboard/v2/DashboardComposer.tsx").includes("data.brainFailed ? 'Company Brain unavailable'"));
 });
+
+Deno.test("a portrait is sized by the card's height as well as its width, so a wide, short card keeps the whole face", () => {
+  const css = read("src/components/dashboard/v2/premium-dashboard.css");
+  assert(css.includes("container-type: size") && /width: calc\(min\(var\(--tg-figure-w\), \d+cqh\)/.test(css));
+});
