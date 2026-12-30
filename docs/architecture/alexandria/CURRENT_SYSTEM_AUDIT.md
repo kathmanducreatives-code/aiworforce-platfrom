@@ -49,6 +49,8 @@ This is a gap in the code. No evidence was found that it has happened, and Firec
 
 `_shared/lisa/providers.ts:77-110` returns `credits: 0` for a timeout, a connection error or a server error. The provider may still have charged. The discovery ledger already handles this properly by holding the reservation as `uncertain`.
 
+**Fixed on this branch, not deployed:** a search or job request that breaks after it was sent now counts at its maximum against the run's cost cap. The customer's credit is still returned.
+
 ## What exists, and what to do with it
 
 | Area | What is there today (verified) | Decision |

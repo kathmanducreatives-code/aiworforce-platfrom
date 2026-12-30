@@ -17,16 +17,18 @@ deno test --allow-read tests/edge-functions/_shared/alexandriaBench.test.ts
 | Website known, and correct | 1 of 10 | 8 of 10 |
 | Fit decided, and correct | 1 of 10 | 8 of 10 |
 | Confirmed by two independent sources | 0 | 1 |
-| Contradictions shown | 0 | 2 |
-| Recommended, and right | 0 | 2 |
+| Contradictions shown | 0 | 1 |
+| Recommended, and right | 0 | 3 |
 | Recommended wrongly | 0 | 0 |
 | Dropped correctly | 0 | 4 |
 | Paid for the same question twice | not measured | 0 credits |
-| Cost, using invented responses at published prices | $0.004 | $0.134 |
+| Cost, using invented responses at published prices | $0.004 | $0.144 |
 
 **These figures do not predict real quality.** The answers were written by us, including the mistakes. They show that the rules behave: two companies sharing a name stay unknown, a copied press release is not a second source, a cancelled project is dropped, an empty job board is not read as an error, and an unclear charge stays held.
 
-The run uses the product's real modules for evidence levels, copied text, record merging and the ledger. It approximates two things: reading an event from a headline, and the final fit decision (country and size only). The "today" column therefore understates today's path when page reading is on.
+**Corrected after the first version.** The first set of invented answers used wrong field names for job boards and SEC filings, and treated an amount *offered* in a filing as the amount raised. The answers now follow the providers' published examples and are read by the real mapper (`_shared/lisa/alexandriaMap.ts`).
+
+The run uses the product's real modules for reading provider answers, evidence levels, copied text, record merging and the ledger. It approximates two things: what today's search extracts from a headline, and the final fit decision (country and size only). The "today" column therefore understates today's path when page reading is on.
 
 ## Live test: same companies, both ways
 

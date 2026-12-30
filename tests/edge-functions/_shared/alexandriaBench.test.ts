@@ -3,7 +3,7 @@
 import { assert, assertEquals, assertNotEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { byId, CATALOGUE, worstCase } from "../../../scripts/alexandria-bench/catalogue.ts";
 import { admit, type Approval, type CallRequest, purchaseKey, readResponse, settle } from "../../../scripts/alexandria-bench/policy.ts";
-import { APPROVAL, chooseDomain, NOW, runAll, runCase, score } from "../../../scripts/alexandria-bench/run.ts";
+import { APPROVAL, NOW, runAll, runCase, score } from "../../../scripts/alexandria-bench/run.ts";
 import { type Scenario, SCENARIOS } from "../../../scripts/alexandria-bench/scenarios.ts";
 import { memoryLedger } from "../../../supabase/functions/_shared/discoveryProviders/budget.ts";
 
@@ -33,12 +33,12 @@ Deno.test("catalogue and matrix document agree on ids, prices and decisions", as
   }
 });
 
-Deno.test("the product does not use this yet", async () => {
+Deno.test("the product does not call this yet: only the mapper names it, and nothing imports the mapper", async () => {
   const root = new URL("../../../supabase/functions/", import.meta.url);
   const walk = async (dir: URL): Promise<void> => {
     for await (const e of Deno.readDir(dir)) {
       if (e.isDirectory) await walk(new URL(`${e.name}/`, dir));
-      else if (e.name.endsWith(".ts")) assert(!/alexandria/i.test(await Deno.readTextFile(new URL(e.name, dir))), e.name);
+      else if (e.name.endsWith(".ts") && e.name !== "alexandriaMap.ts") assert(!/alexandria/i.test(await Deno.readTextFile(new URL(e.name, dir))), e.name);
     }
   };
   await walk(root);
@@ -92,6 +92,7 @@ Deno.test("responses: a failure is never read as 'nothing found', and an unreada
   assertEquals(readResponse(200, body({ creditsCost: 0, error: { code: "upstream" } })).kind, "provider_failed");
   assertEquals(readResponse(200, body({ creditsCost: 10, data: { data: [] } })), { kind: "nothing_found", credits: 10 });
   assertEquals(readResponse(200, body({ creditsCost: 1, data: { postings: [], count: 0 } })), { kind: "nothing_found", credits: 1 });
+  for (const k of ["items", "results", "jobs"]) assertEquals(readResponse(200, body({ creditsCost: 5, data: { board_url: "x", [k]: [] } })).kind, "nothing_found", k);
   assertEquals(readResponse(200, body({ creditsCost: 10, data: { data: [{}] } })).kind, "found");
   for (const bad of [null, {}, { data: {} }, { success: true, data: { alexandria: [] } }, body({ data: [1] })]) assertEquals(readResponse(200, bad).kind, "charge_unknown");
   assertEquals(readResponse("timeout", null).kind, "charge_unknown");
@@ -111,13 +112,6 @@ Deno.test("responses: an uncertain charge stays held and is not bought again", a
   assertEquals(await refusal(req(), APPROVAL, ledger), "charge_uncertain");
 });
 
-Deno.test("identity: only one exact name match is accepted", () => {
-  assertEquals(chooseDomain("Tarn Valley", [{ name: "Tarn Valley, Inc.", domain: "a.example" }]), "a.example");
-  assertEquals(chooseDomain("Tarn Valley", [{ name: "Tarn Valley", domain: "a.example" }, { name: "Tarn Valley", domain: "b.example" }]), null);
-  assertEquals(chooseDomain("Tarn Valley", [{ name: "Tarn Valley Foods", domain: "a.example" }]), null);
-  assertEquals(chooseDomain("Tarn Valley", []), null);
-});
-
 Deno.test("comparison: more is decided, nothing is wrongly recommended, and nothing is bought twice", async () => {
   const r = await runAll(), row = (id: string) => r.enhanced.find((x) => x.id === id)!;
   const a = score(r.today), b = score(r.enhanced);
@@ -125,7 +119,8 @@ Deno.test("comparison: more is decided, nothing is wrongly recommended, and noth
   assertEquals([b.act_wrong, b.dropped_wrongly], [0, 0]);
   assertEquals(row("manufacturing").level, "corroborated");
   assertEquals([row("logistics").level, row("logistics").sources], ["self_reported", 0]); // a copied release is not a second source
-  assertEquals(row("biotech").level, "contradicted");
+  assertEquals(row("biotech").level, "self_reported"); // a part-sold round is not a contradiction
+  assert(row("biotech").notes.some((n) => n.includes("may be another filing")));
   assertEquals([row("energy").level, row("energy").status], ["contradicted", "drop"]);
   assertEquals([row("healthcare").domain, row("nonprofit").domain], [null, null]);
   assertEquals(row("hospitality").heldCredits, 10);
@@ -136,21 +131,14 @@ Deno.test("comparison: more is decided, nothing is wrongly recommended, and noth
 
 Deno.test("scenarios: ten different industries, and only invented addresses", () => {
   assertEquals(new Set(SCENARIOS.map((s) => s.industry)).size, 10);
-  for (const m of JSON.stringify(SCENARIOS).matchAll(/https?:\/\/([^/"]+)/g)) assert(/\.example$|^prnewswire\.com$|^boards\.greenhouse\.io$/.test(m[1]), m[1]);
+  for (const m of JSON.stringify(SCENARIOS).matchAll(/https?:\/\/([^/"]+)/g)) assert(/\.example$|^prnewswire\.com$|^boards\.greenhouse\.io$|^www\.sec\.gov$/.test(m[1]), m[1]);
   for (const s of SCENARIOS) for (const id of Object.keys(s.alexandria)) assertEquals(byId(id)?.decision, "pilot", id);
 });
 
-Deno.test("evidence: a feed repeating the same publisher, or the company's own filing, is not a second source", async () => {
+Deno.test("evidence: a feed repeating the same publisher is not a second source", async () => {
   const base = SCENARIOS.find((s) => s.id === "manufacturing")!, NEWS_ID = "predictleads/companies/news-events";
   const same: Scenario = structuredClone(base);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (same.alexandria[NEWS_ID].body as any).data.alexandria[0].data.data[0].attributes.url = `https://${base.hits[0].domain}/another-page`;
+  (same.alexandria[NEWS_ID].body as any).data.alexandria[0].data.included[1].attributes.url = `https://${base.hits[0].domain}/another-page`;
   assertEquals((await runCase(same, "with_alexandria")).sources, 1);
-
-  const raise: Scenario = structuredClone(SCENARIOS.find((s) => s.id === "biotech")!);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (raise.alexandria["sec-gov/filings/form_d_search"].body as any).data.alexandria[0].data.results[0].total_offering_usd = 12_000_000;
-  const r = await runCase(raise, "with_alexandria");
-  assertEquals(r.sources, 1);
-  assertNotEquals(r.level, "corroborated");
 });

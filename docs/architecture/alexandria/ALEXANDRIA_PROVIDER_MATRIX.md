@@ -87,7 +87,7 @@ Everything in the tables is **verified as published**. Whether the data is accur
 
 ### PredictLeads: company events
 
-- **In / out:** `company_id_or_domain` (required), `categories`, `location`, `found_at_from`, `found_at_until`, `limit` up to 1,000 → `data[]` with `id`, `type`, `attributes`, `relationships`. Described as carrying a category, confidence and triggering sentence, but the published example leaves `attributes` empty. **Exact field names are to validate.**
+- **In / out:** `company_id_or_domain` (required), `categories`, `location`, `found_at_from`, `found_at_until`, `limit` up to 1,000 → `data[]` with `id`, `type`, `attributes`, `relationships`. Firecrawl's example leaves `attributes` empty, but [PredictLeads' own reference](https://docs.predictleads.com/v3) lists them: `article_sentence`, `category`, `planning`, `effective_date`, `found_at`, and a linked article with `url`, `title`, `body` and `published_at`. **To validate:** that Firecrawl passes them through unchanged.
 - **Coverage and source:** news and company pages. Country or industry coverage is not published.
 - **Limits:** `found_at` is when it was found, not when it happened. An unknown company is free; an empty list costs 10 credits.
 - **Improves:** no hosted signal had a second source, 15 of 25 had no date, and all were expansion.
@@ -97,7 +97,7 @@ Everything in the tables is **verified as published**. Whether the data is accur
 
 ### PredictLeads: job openings
 
-- **In / out:** `company_id_or_domain`, `active_only`, `first_seen_at_from`, `categories`, `limit` up to 1,000 → same record shape. **Field names to validate.**
+- **In / out:** `company_id_or_domain`, `active_only`, `first_seen_at_from`, `categories`, `limit` up to 1,000 → `title`, `url`, `posted_at`, `first_seen_at`, `last_seen_at`, `status`, `location`, from PredictLeads' reference. `posted_at` is often empty, so Agentory says "first seen" instead of "posted".
 - **Source:** the company's own careers site. Coverage not published.
 - **Limits:** flat 10 credits even for one opening. An opening is not team growth.
 - **Against today:** Apify's LinkedIn job search is $0.001 per posting plus a start fee, so it stays cheaper for one or two openings. This gives the whole list, from the employer, without LinkedIn.
@@ -126,7 +126,7 @@ Everything in the tables is **verified as published**. Whether the data is accur
 - **Source:** the US regulator. US filings only.
 - **Limits:** many rounds are never filed or are filed late. Investment funds and property deals appear too. Officers are personal data: do not store them for this purpose.
 - **Against today:** authoritative and dated, where Apify's funding data is about four weeks old. SEC data is also free at the source.
-- **Check:** exact issuer name plus address. The amount *offered* is not the amount raised. **Fallback:** news search.
+- **Check:** exact issuer name plus address. The amount *offered* is not the amount raised, and rounds are filed in parts, so a lower figure is shown as a question rather than a contradiction. **Fallback:** news search.
 
 ### Search trends
 

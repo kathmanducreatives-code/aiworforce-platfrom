@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Nothing below has started. Each step needs its own approval where marked. Step sizes are not estimated in days because both accounts share the work.
+**Status, 30 December 2026:** architecture approved (step 1). Step 4 is done on `claude/agentory-audit-roadmap-64uq8n`, and that branch now contains canonical `d0f678a8`. Steps 0a, 0b, 2 and 3 are with Account B. Nothing is deployed. Each step needs its own approval where marked. Step sizes are not estimated in days because both accounts share the work.
 
 ## Sequence
 
@@ -36,15 +36,15 @@ If step 7 shows no clear gain, stop there. Steps 0a and 0b are still worth havin
 | `_shared/providerCapabilities.ts` | Capability cards with permitted agents | B |
 | `_shared/smokeAdmission.ts` | Tell an Alexandria purchase from a page read | B |
 | `_shared/firecrawlRequestGuard.ts`, `firecrawlCostModel.ts` | Social links, real provider cost | B edits, A reviews |
-| `_shared/lisa/providers.ts` | Treat a timeout as unclear, not free | A |
-| `_shared/lisa/` (new mapper and shortlist step) | Steps 4 and 9 | A |
+| `_shared/lisa/pipeline.ts` | Treat a timeout as unclear, not free. **Done** | A |
+| `_shared/lisa/alexandriaMap.ts` (step 4, **done**) and the shortlist step (step 9) | Steps 4 and 9 | A |
 | `_shared/orionRecommendations.ts`, `_shared/contentIntel/` | Step 11 | A |
 | `_shared/collab/contract.ts` | Optional `evidence_gap` | A, after B agrees |
 | `_shared/companyBrainResearch/` | Step 12 | B |
 | `_shared/evidenceAuthority.ts` | **No change** | B |
 | `pilot-chat/index.ts` | Wiring only, one account at a time | Agree each time |
 
-Branches: this branch is based on work that canonical does not have yet (`aac6e454`, LYRA Phase B). Canonical has 16 commits this branch lacks. A trial merge was clean. Merge before step 2.
+Branches: this branch holds work that canonical does not have yet: LYRA Phase B (`aac6e454`), these documents and step 4. Canonical `d0f678a8` has been merged into this branch. Account B should take this branch into canonical before step 2.
 
 ## Safety on every step
 
@@ -73,4 +73,9 @@ Branches: this branch is based on work that canonical does not have yet (`aac6e4
 > 2. **Urgent and separate from Alexandria:** Firecrawl now sends LinkedIn, Instagram, TikTok and X addresses to paid providers by default, at 1 to 40 credits. `allowedScrapeUrl` lets them through and we record 1 credit. Please check Firecrawl's usage page for such charges.
 > 3. Your `members_self_insert` finding should be fixed before any purchased evidence is stored.
 > 4. Steps 2, 3 and 10 are proposed as yours, and 4, 9 and 11 as mine. `evidenceAuthority.ts` stays as it is.
-> Please do not start step 2 until the architecture is approved.
+> The architecture was approved on 30 December, so steps 0a, 0b, 2 and 3 can start. Migrations, deployments and spending still need separate approval.
+> For step 2:
+> - Port `scripts/alexandria-bench/policy.ts`. Its tests are in `tests/edge-functions/_shared/alexandriaBench.test.ts`.
+> - Hand the inner `data` of each answer to `_shared/lisa/alexandriaMap.ts`. It is pure and needs nothing from you. `companiesFromOpenings` returns `ProviderCompany` without `provider`; your adapter adds it.
+> - Treat 408, 409, 5xx, timeouts and unreadable answers as an unclear charge, and retry only with the same request id.
+> - The test "the product does not call this yet" will fail when you wire it in. Replace it then with one that checks the flag is off by default.

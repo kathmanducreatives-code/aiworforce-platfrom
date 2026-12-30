@@ -2,14 +2,15 @@
 //   deno run scripts/alexandria-bench/run.ts            readable table
 //   deno run scripts/alexandria-bench/run.ts --json     machine-readable
 //
-// Evidence levels, copy detection, record merging and the ledger are the PRODUCT's own modules.
+// Reading provider answers, evidence levels, copy detection, record merging and the ledger are the PRODUCT's own modules.
 // Two things are approximations and are marked so in QUALITY_BENCHMARK_PLAN.md: reading an event
 // out of a headline (the case states it), and the final fit decision (country and size only).
 
 import { memoryLedger } from "../../supabase/functions/_shared/discoveryProviders/budget.ts";
 import { mergeRecords } from "../../supabase/functions/_shared/discoveryProviders/normalize.ts";
 import type { ProviderCompany } from "../../supabase/functions/_shared/discoveryProviders/types.ts";
-import { markSyndication, normalizeCompany } from "../../supabase/functions/_shared/lisa/sourceQuality.ts";
+import { chooseWebsite, filingDifference, type Mapped, mapFormD, mapNewsEvents, mapOpenings, observeOpenings } from "../../supabase/functions/_shared/lisa/alexandriaMap.ts";
+import { markSyndication } from "../../supabase/functions/_shared/lisa/sourceQuality.ts";
 import type { Observation } from "../../supabase/functions/_shared/lisa/types.ts";
 import { isStale, RETRACTION_RE, verify } from "../../supabase/functions/_shared/lisa/verify.ts";
 import { CATALOGUE, USD_PER_CREDIT } from "./catalogue.ts";
@@ -28,20 +29,10 @@ export interface Row {
   sources: number; dated: boolean; usd: number; credits: number; heldCredits: number; ms: number; notes: string[];
 }
 
-const hostOf = (u: string) => new URL(u).hostname.replace(/^www\./, "");
 const obs = (s: Scenario, o: Partial<Observation> & Pick<Observation, "source_domain" | "source_type" | "title" | "description" | "event_date">): Observation => ({
   category: s.category, company_name: s.name, company_domain: null, attributes: { ...s.attributes }, source_url: `https://${o.source_domain}`, excerpt: o.description,
   negation: RETRACTION_RE.exec(o.description)?.[0] ?? null, ...o,
 });
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- invented rows from scenarios.ts
-const rowsOf = (d: unknown, k: string) => (d as Record<string, any[]>)[k];
-
-/** One suggestion with exactly this name, or none. A near miss or a tie is not an answer. */
-export function chooseDomain(name: string, rows: { name: string; domain: string }[]): string | null {
-  const same = [...new Set(rows.filter((r) => normalizeCompany(r.name) === normalizeCompany(name)).map((r) => r.domain))];
-  return same.length === 1 ? same[0] : null;
-}
 
 export async function runCase(s: Scenario, arm: Row["arm"], ledger = memoryLedger()): Promise<Row> {
   const notes: string[] = [];
@@ -67,26 +58,25 @@ export async function runCase(s: Scenario, arm: Row["arm"], ledger = memoryLedge
 
   if (!domain) {
     const o = await ask("companyenrich/companies/autocomplete", { query: s.name });
-    if (o?.kind === "found") { domain = chooseDomain(s.name, o.data as { name: string; domain: string }[]); if (!domain) notes.push("no single exact name match"); }
+    if (o?.kind === "found") { const w = chooseWebsite(s.name, o.data); domain = w.website; if (!domain) notes.push(w.why); }
   }
+  const take = (m: Mapped<Observation>) => { seen.push(...m.rows); for (const [why, n] of Object.entries(m.left_out)) notes.push(`left out ${n}: ${why}`); };
   let boardEmpty = false;
   if (domain) {
+    const about = { name: s.name, domain, board_confirmed: true }, signal = seen[0];
     const news = await ask("predictleads/companies/news-events", { company_id_or_domain: domain });
-    // The origin is the ARTICLE, never the aggregator that passed it on.
-    if (news?.kind === "found") for (const e of rowsOf(news.data, "data")) {
-      const a = e.attributes;
-      seen.push(obs(s, { source_domain: hostOf(a.url), source_type: "news", title: a.article_sentence, description: a.article_sentence, event_date: a.found_at }));
-    }
-    for (const [cap, list] of [["greenhouse-io/jobs/jobs", "jobs"], ["lever-co/jobs/postings", "postings"]] as const) {
+    if (news?.kind === "found") take(mapNewsEvents(news.data, about, s.category, signal));
+    for (const [cap, source] of [["greenhouse-io/jobs/jobs", "greenhouse"], ["lever-co/jobs/postings", "lever"]] as const) {
       const jobs = await ask(cap, { board: domain });
-      if (jobs?.kind === "found") for (const j of rowsOf(jobs.data, list)) seen.push(obs(s, { source_domain: hostOf(j.absolute_url), source_type: "job_board", title: j.title, description: j.title, event_date: j.updated_at }));
+      if (jobs?.kind === "found") take(observeOpenings(mapOpenings(source, jobs.data, about).rows, { watchTitles: s.roles ?? [], now: NOW, windowDays: 60 }));
       if (jobs?.kind === "nothing_found") boardEmpty = true;
     }
     const filing = await ask("sec-gov/filings/form_d_search", { query: s.name });
-    // A company's own filing is its own statement, so it is not counted as an independent source.
-    if (filing?.kind === "found") for (const f of rowsOf(filing.data, "results")) {
-      if (normalizeCompany(f.issuer_name) !== normalizeCompany(s.name)) continue;
-      seen.push(obs(s, { source_domain: "sec.gov", source_type: "press_release", title: "Form D", description: "Form D notice", event_date: f.filed, attributes: { ...s.attributes, amount_usd_m: f.total_offering_usd / 1e6 } }));
+    if (filing?.kind === "found") {
+      const notice = await ask("sec-gov/filings/form_d", { query: s.name });
+      const filed = mapFormD(filing.data, about, signal, notice?.kind === "found" ? notice.data : undefined);
+      take(filed);
+      for (const f of filed.rows) { const d = filingDifference(signal, f); if (d) notes.push(d); }
     }
   }
 

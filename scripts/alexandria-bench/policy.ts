@@ -86,7 +86,7 @@ export function readResponse(status: number | "timeout", body: unknown): Outcome
   if (!r || typeof r !== "object" || (!r.error && typeof r.creditsCost !== "number")) return { kind: "charge_unknown", detail: "unreadable_result" };
   if (r.error) return { kind: "provider_failed", credits: 0, detail: String(r.error.code ?? "error") };
   const d = r.data;
-  const rows = Array.isArray(d) ? d : [d?.data, d?.jobs, d?.postings, d?.results, d?.companies].find(Array.isArray);
+  const rows = Array.isArray(d) ? d : [d?.data, d?.items, d?.jobs, d?.postings, d?.results, d?.companies].find(Array.isArray);
   const empty = d == null || (rows ? rows.length === 0 : typeof d === "object" && Object.keys(d).length === 0);
   return empty ? { kind: "nothing_found", credits: r.creditsCost } : { kind: "found", data: d, credits: r.creditsCost };
 }

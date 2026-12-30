@@ -344,6 +344,15 @@ async function withTimeout<T>(ms: number, fn: (signal: AbortSignal) => Promise<T
   finally { clearTimeout(timer); }
 }
 
+/**
+ * Units to record against the run's own cost cap. A request that timed out or broke AFTER it was sent
+ * may still have been billed, so it counts at its reserved maximum, never as free. The customer's
+ * credit is a separate matter: budget.settle still returns it when the call gave nothing.
+ */
+const UNCLEAR_CHARGE = /^(?:timeout|transport_error|provider_threw|invalid_response|http_408|http_5\d\d)$/;
+export const unitsToRecord = (reported: number, reserved: number, error: string | null): number =>
+  !reported && error && UNCLEAR_CHARGE.test(error) ? reserved : reported;
+
 /** Run one subject end to end. Never throws; every failure is in the result. */
 export async function runPass(input: PassInput): Promise<PassResult> {
   const counts = emptyCounts();
@@ -359,7 +368,8 @@ export async function runPass(input: PassInput): Promise<PassResult> {
   for (const step of plan) {
     if (stopNow()) { errors.push("stopped: emergency stop or cancellation before the next call"); break; }
     if (input.max_candidates && observations.length >= input.max_candidates) { errors.push(`stopped: candidate cap ${input.max_candidates} reached`); break; }
-    const res = input.meter ? input.meter.reserve("firecrawl_search", firecrawlSearchCredits(limit, input.sources_per_query ?? 1)) : null;
+    const worst = firecrawlSearchCredits(limit, input.sources_per_query ?? 1);
+    const res = input.meter ? input.meter.reserve("firecrawl_search", worst) : null;
     if (res && !res.ok) { counts.budget_refused++; errors.push(`cost cap: ${res.reason}`); break; }
     const auth = await input.budget.authorize(step.query);
     if (!auth.ok) { if (res?.ok) input.meter!.settle(res.id, 0, false); counts.budget_refused++; errors.push(`budget: ${auth.reason}`); break; }
@@ -374,7 +384,7 @@ export async function runPass(input: PassInput): Promise<PassResult> {
     const error = result?.error ?? (hits ? null : "invalid_response");
     counts.credits += Number(result?.credits) || 0;
     await input.budget.settle(auth.token, Number(result?.credits) || 0, !error);
-    if (res?.ok) input.meter!.settle(res.id, Number(result?.credits) || 0, true);
+    if (res?.ok) input.meter!.settle(res.id, unitsToRecord(Number(result?.credits) || 0, worst, error), true);
     (counts.queries ??= []).push({ q: step.query.slice(0, 200), category: step.category, hits: hits ? hits.length : null, ...(error ? { error } : {}) });
     if (error) { counts.provider_errors++; errors.push(`${step.category}: ${error}`); if (error === "http_429" || error === "rate_limited") { errors.push("stopped: provider rate limit (no retry in this run)"); break; } continue; }
     counts.queries_completed = (counts.queries_completed ?? 0) + 1;
@@ -411,7 +421,7 @@ export async function runPass(input: PassInput): Promise<PassResult> {
       const billed = Number(jr?.results_billed) || 0;
       counts.job_results = (counts.job_results ?? 0) + billed;
       await input.budget.settle(auth.token, billed, !jr?.error);
-      if (res?.ok) input.meter!.settle(res.id, billed, true);
+      if (res?.ok) input.meter!.settle(res.id, unitsToRecord(billed, jobPlan.max_results, jr?.error ?? null), true);
       if (jr?.error) { counts.provider_errors++; errors.push(`jobs: ${jr.error}`); }
       else {
         counts.queries_completed = (counts.queries_completed ?? 0) + 1;
