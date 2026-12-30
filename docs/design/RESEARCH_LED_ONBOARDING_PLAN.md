@@ -4,7 +4,7 @@
 
 Nothing was run on Apify, Firecrawl or a paid model. Nothing was deployed, and no setting changed. Scraper contracts were read from Apify's public listing pages, which is free.
 
-> **Status, 2026-12-29: built on `feat/research-led-onboarding`, off by default (`VITE_RESEARCH_ONBOARDING=true`). Not merged or deployed.**
+> **Status, 2026-12-29: built on `feat/research-led-onboarding`, off by default (`VITE_RESEARCH_ONBOARDING=true`). Merged into the canonical branch 2026-12-30 (`b0168f62`), not deployed.**
 > Rehearsed only with made-up provider answers. No Apify, Firecrawl or model call has been made.
 >
 > **To turn it on, in this order:** deploy `generate-company-brain-draft` (no migration), then build the frontend with the flag. The screens need the new function; the old screens work with either.
@@ -13,7 +13,9 @@ Nothing was run on Apify, Firecrawl or a paid model. Nothing was deployed, and n
 > - The older draft code fills gaps with software-sales templates (RevOps buyers, "Facilities Manager" as an exclusion). Drafts made by this flow never do, because the person is told what each suggestion rests on. The older flow is unchanged.
 > - The finish screen was skipped, because the refreshed "complete" status redirected first. Fixed in both flows.
 >
-> **Still open:** who pays for a new workspace's first research; one live check of the LinkedIn reader's output; the older `research_company` and `research_founder` requests still reserve no credits.
+> **First research, decided 2026-12-30:** a new account gets 10 credits once, added when its owner authorizes the reading (`firstResearchCredits.ts`). Off unless the server setting `FIRST_RESEARCH_CREDITS=true`. Once per person, recorded on the sign-in account, because a member can delete a workspace and its ledger with it. Needs a confirmed email, an account under 30 days old, and a workspace with no credit history or finished Brain. At most 50 grants per UTC day, checked before each grant, so simultaneous requests can pass it slightly. No migration. A person with several email addresses can still get it several times.
+>
+> **Still open:** one live check of the LinkedIn reader's output; the older `research_company` and `research_founder` requests still reserve no credits.
 
 ## 1. The answer
 
@@ -190,5 +192,5 @@ Phases 1–2 keep the old request shape working, so the current screens are unaf
 
 1. **Look and flow:** approve the prototype, or say what to change.
 2. **LinkedIn scraper:** approve switching Company Brain to `harvestapi/linkedin-company`.
-3. **Who pays for the first research:** new workspaces have no credits. Recommended: a one-time setup allowance of 10 credits per workspace, granted through the existing credit system. This changes spending policy, so it is yours to decide.
+3. **Who pays for the first research:** new workspaces have no credits. **Decided 2026-12-30:** 10 credits, once per person, through the existing credit system (see the status note).
 4. **Live check and deploy:** asked for separately, after phases 1–3 pass offline.

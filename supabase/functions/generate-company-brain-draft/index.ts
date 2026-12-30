@@ -10,6 +10,7 @@
 // JWT-validated + workspace-membership enforced. The service_role client never
 // leaves this function.
 
+import { FIRST_RESEARCH_ENV, FIRST_RESEARCH_KEY, firstResearchOffer, grantFirstResearch, type FirstResearchDeps } from "../_shared/companyBrainResearch/firstResearchCredits.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { generateJson, logProviderCall } from "../_shared/aiProvider.ts";
 import { enrichFounderFromLinkedIn } from "../_shared/companyBrainResearch/founderLinkedIn.ts";
@@ -19,7 +20,7 @@ import {
   type LocalProviderMode,
 } from "../_shared/companyBrainResearch/localProviderMode.ts";
 import {
-  AUTHORIZED_PAGES, PAGE_CONCURRENCY, parseResearchAuthorization, parseResearchSources, runAuthorizedSource,
+  AUTHORIZED_PAGES, canonicalResearchUrl, PAGE_CONCURRENCY, parseResearchAuthorization, parseResearchSources, runAuthorizedSource,
   type ProviderReceiptNote, type ResearchRunRow, type ResearchRunStore, type ResearchSource,
 } from "../_shared/companyBrainResearch/authorizedResearch.ts";
 import { readCompanyActor } from "../_shared/companyBrainResearch/apifyCompanyRead.ts";
@@ -335,6 +336,37 @@ Deno.serve(withBuildStamp(async (req) => {
     return { ok: true, runs };
   }
 
+  const firstResearch = { person: userData.user, role, workspaceId: workspace_id };
+  const firstResearchDeps: FirstResearchDeps = {
+    // Fixture reads cost nothing, so there is nothing to fund.
+    enabled: (Deno.env.get(FIRST_RESEARCH_ENV) ?? "").trim().toLowerCase() === "true" && providerMode !== "mock",
+    now: () => Date.now(),
+    async hasLedger(ws) {
+      const { count, error } = await admin.from("credit_transactions").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
+      if (error || count === null) throw new Error("ledger not readable");
+      return count > 0;
+    },
+    async onboarded(ws) {
+      const { data, error } = await admin.from("company_brain").select("onboarding_completed").eq("workspace_id", ws).maybeSingle();
+      if (error) throw new Error("brain not readable");
+      return data?.onboarding_completed === true;
+    },
+    async grantedSince(iso) {
+      const { count, error } = await admin.from("credit_transactions").select("id", { count: "exact", head: true }).eq("idempotency_key", FIRST_RESEARCH_KEY).gte("created_at", iso);
+      if (error || count === null) throw new Error("ledger not readable");
+      return count;
+    },
+    async mark(id, mark) {
+      const { error } = await admin.auth.admin.updateUserById(id, { app_metadata: { first_research: mark } });
+      if (error) throw new Error("account not marked");
+    },
+    async grant(ws, amount, key, reason) {
+      const { data, error } = await admin.rpc("credits_grant", { p_workspace: ws, p_amount: amount, p_idempotency_key: key, p_reason: reason });
+      if (error) throw new Error("grant refused");
+      return (data as { ok?: boolean } | null)?.ok === true;
+    },
+  };
+
   try {
     // ---------------- Step 1: founder (consent + explicit click required) ----
     if (action === "research_founder") {
@@ -366,9 +398,14 @@ Deno.serve(withBuildStamp(async (req) => {
       const sources = parseResearchSources(body.sources);
       if (!sources) return json({ error: "invalid_sources" }, 400);
       const authorization = parseResearchAuthorization(body.authorization);
+      const urlOf = (source: ResearchSource) => String((source === "website" ? body.website_url : body.linkedin_url) ?? "");
+      // Only once the reading is authorized and can happen: a refused request grants nothing.
+      if (authorization && sources.some((x) => canonicalResearchUrl(x, urlOf(x)) && (x === "website" ? firecrawlReady : apifyReady))) {
+        await grantFirstResearch(firstResearch, firstResearchDeps);
+      }
       const results = await Promise.all(sources.map((source) => runAuthorizedSource({
         workspaceId: workspace_id, source, authorization,
-        url: String((source === "website" ? body.website_url : body.linkedin_url) ?? ""),
+        url: urlOf(source),
       }, {
         store: runStore, credits: admin as unknown as CreditDb, creditMode: resolveCreditEnforcement(), providerMode,
         readWebsite: firecrawlReady
@@ -377,6 +414,11 @@ Deno.serve(withBuildStamp(async (req) => {
         readLinkedIn: apifyReady ? (companyUrl, note) => enrichCompanyFromLinkedIn({ companyUrl }, companyDeps(note)) : null,
       })));
       return json({ ok: results.some((r) => r.status === "completed"), results, provider_mode: providerMode });
+    }
+
+    // Whether this person's first research is paid for. Reads only; grants nothing.
+    if (action === "research_offer") {
+      return json({ ok: true, included_credits: await firstResearchOffer(firstResearch, firstResearchDeps) });
     }
 
     // What the stored reads say, side by side. Reads only; free.
