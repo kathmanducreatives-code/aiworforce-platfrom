@@ -73,6 +73,8 @@ export default function ResearchSetup() {
   const [problem, setProblem] = useState<{ title: string; body: string; retry?: () => void } | null>(null);
   const [touched, setTouched] = useState(false);
   const [noCredits, setNoCredits] = useState(false);
+  /** Credits a new account gets for its first research. The server decides; null until it answers. */
+  const [included, setIncluded] = useState<number | null>(null);
   const [restored, setRestored] = useState(false);
   const [localCopy, setLocalCopy] = useState<ProgressCopy | null>(null);
   const alive = useRef(true);
@@ -102,6 +104,12 @@ export default function ResearchSetup() {
   }, [s, storageKey, restored]);
 
   const call = useCallback((action: string, payload: Record<string, unknown> = {}) => callCompanyBrain(workspaceId, action, payload), [workspaceId]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    setIncluded(null);
+    call('research_offer').then((r) => { if (alive.current) setIncluded(typeof r?.included_credits === 'number' ? r.included_credits : 0); }, () => { if (alive.current) setIncluded(0); });
+  }, [call, workspaceId]);
 
   const progress = useMemo(() => progressOf(s), [s]);
   const now = useRef(s); now.current = s;
@@ -142,7 +150,10 @@ export default function ResearchSetup() {
   const wanted: ResearchSource[] = hasLi ? ['website', 'linkedin'] : ['website'];
   const todo = wanted.filter((x) => s.results[x]?.status !== 'completed');
   const cost = todo.length === wanted.length ? maxCredits(hasLi) : todo.reduce((n, x) => n + (x === 'website' ? maxCredits(false) : 1), 0);
-  const short = noCredits || (credits !== null && cost > 0 && credits.credit_balance < cost);
+  const under = credits !== null && cost > 0 && credits.credit_balance < cost;
+  const covered = !noCredits && under && (included ?? 0) >= cost;
+  const checking = !noCredits && under && included === null;
+  const short = noCredits || (under && !covered && !checking);
   const siteOk = validSite(s.site); const linkOk = !hasLi || validLinkedIn(s.link);
 
   const runIds = useCallback((x: State) => ({
@@ -200,7 +211,7 @@ export default function ResearchSetup() {
       if (alive.current) set((v) => ({ results: { ...v.results, [src]: out } }));
     }));
     if (!alive.current) return;
-    setBusy(null); void refreshCredits();
+    setBusy(null); setIncluded(0); void refreshCredits();
     if (sources.some((src) => results[src]?.reason === 'insufficient_credits')) { setNoCredits(true); set({ stage: 'authorize', authorization: null }); return; }
     if (sources.every((src) => results[src]?.status === 'completed')) await compare({ ...x, results });
   }, [call, compare, refreshCredits, set]);
@@ -286,13 +297,13 @@ export default function ResearchSetup() {
 
   else if (s.stage === 'authorize') view = <Panel title={short ? 'Research needs credits' : 'Here’s what we’ll read'}
     helper={short ? `This can use up to ${cost} ${cost === 1 ? 'credit' : 'credits'} and this workspace has ${credits?.credit_balance ?? 'too few'}. Agentory is in private beta and adds credits for approved workspaces. You can set up by hand now.` : 'Public pages only. Nothing is posted, and nobody is contacted.'}
-    footer={<><Back onClick={() => set({ stage: 'start' })} />{short ? <Primary onClick={byHand}>Set up by hand</Primary> : <Primary onClick={authorize}>Authorize research</Primary>}</>}>
+    footer={<><Back onClick={() => set({ stage: 'start' })} />{short ? <Primary onClick={byHand}>Set up by hand</Primary> : <Primary disabled={checking} onClick={authorize}>Authorize research</Primary>}</>}>
     <ul className="ob-reads" data-off={short || undefined}>
       {todo.includes('website') && <li><Globe aria-hidden /><div><b>{shortUrl(s.site)}</b><span>Up to 8 pages: product, pricing, customers, about</span></div><small>Firecrawl</small></li>}
       {todo.includes('linkedin') && <li><Linkedin aria-hidden /><div><b>{shortUrl(s.link)}</b><span>Your public company profile</span></div><small>Apify</small></li>}
       <li><PenLine aria-hidden /><div><b>Company Brain draft</b><span>Written only from what was read, plus suggestions you’ll check</span></div><small>AI model</small></li>
     </ul>
-    {!short && cost > 0 && <p className="ob-limit"><span>The most this can use</span><b>{cost} {cost === 1 ? 'credit' : 'credits'}</b><span>One run. We ask again before any retry.</span></p>}
+    {!short && cost > 0 && <p className="ob-limit"><span>The most this can use</span><b>{cost} {cost === 1 ? 'credit' : 'credits'}</b><span>{covered ? 'Included with your new account. ' : ''}One run. We ask again before any retry.</span></p>}
   </Panel>;
 
   else if (s.stage === 'research') {
