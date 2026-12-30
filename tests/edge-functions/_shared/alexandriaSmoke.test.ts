@@ -47,6 +47,11 @@ Deno.test("contract check: free lookups only, and any difference stops", async (
   assertEquals(await main(["--contract"], inputs, io((c) => page(c, 1)).x), 1);
   const down = io(() => "lost"); assertEquals(await main(["--contract"], inputs, down.x), 1);
   assert(!down.w.said.some((s) => s.startsWith("missing")) && down.w.said.some((s) => s.startsWith("not_checked")));
+  // The answer of 30 December: Hirebase says it is not per record. Known, counted at the higher price, not a stop.
+  const real = (c: Call, change = 0) => { const p = page(c, change); for (const i of p.data.alexandria[0].data.items) i.perRecord = false; return p; };
+  const known = io((c) => real(c)); assertEquals(await main(["--contract"], inputs, known.x), 0);
+  assert(known.w.said.some((s) => s.startsWith("unit_disputed") && s.includes("hirebase")) && known.w.said.at(-1)!.startsWith("All 12 are safe to use: 11 are the same, 1 has"));
+  assertEquals(await main(["--contract"], inputs, io((c) => real(c, 1)).x), 1);
   // Tools on the second page are found, and a page pointing at a paid tool is not followed.
   const two = (c: Call, next: unknown) => { const p = page(c.options.p ? { ...c, options: { providers: [c.options.p] } } : c); if (!c.options.p) p.data.alexandria[0].data = { items: [{ id: "other" }], next } as never; return p; };
   const paged = io((c) => two(c, { provider: "firecrawl", capability: "find-tools", options: { p: (c.options.providers as string[])?.[0] } })); assertEquals(await main(["--contract"], inputs, paged.x), 0);
@@ -76,6 +81,18 @@ Deno.test("live: a price above the reviewed one, or a lost answer, ends the test
   const r = io(ok, { journal: b.w.journal }); assertEquals([await main([`--recover=${id}`, TERMS], inputs, r.x), r.w.sent[0].id], [0, id]);
   assertEquals(await main([`--recover=${id}`], inputs, io(ok, { journal: b.w.journal }).x), 1);
   assertEquals(await main(["--recover=alx_unknown"], inputs, io(ok).x), 1);
+});
+
+Deno.test("live, the billing question: Hirebase alone, two jobs, and a lower stated cost is shown, not trusted", async () => {
+  const jobs = (creditsCost: number) => () => ({ data: { alexandria: [{ creditsCost, records: 2, data: { jobs: [{ _id: "1" }, { _id: "2" }] } }] } });
+  const flat = io(jobs(4)); assertEquals(await main(["--live=unit", "--terms-accepted=hirebase"], inputs, flat.x), 0);
+  const line = (flat.w.report as { used_or_held: number; lines: Record<string, unknown>[] });
+  assertEquals([flat.w.sent.length, flat.w.asked, line.used_or_held, line.lines[0].credits, line.lines[0].stated_credits, line.lines[0].returned], [1, ["SPEND 8"], 8, 8, 4, 2]);
+  assert(flat.w.said.some((s) => s.startsWith("CHECK: Firecrawl stated 4 credits for 2 records")));
+  const per = io(jobs(8)); await main(["--live=unit", "--terms-accepted=hirebase"], inputs, per.x);
+  assert(!per.w.said.some((s) => s.startsWith("CHECK")));
+  const all = io(ok, { journal: per.w.journal }); await main(["--live=all", TERMS], inputs, all.x);
+  assert(all.w.sent.every((s) => s.call.provider !== "hirebase"), "not bought twice");
 });
 
 Deno.test("shape: names and types, never values", () => {

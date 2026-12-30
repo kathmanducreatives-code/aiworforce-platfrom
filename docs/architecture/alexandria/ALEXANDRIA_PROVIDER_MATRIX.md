@@ -155,6 +155,23 @@ Everything in the tables is **verified as published**. Whether the data is accur
 
 **LinkedIn and other social sites.** The catalogue has providers for these. None offers unrestricted access, and a tool being listed does not make collection permitted. LinkedIn [restricts](https://learn.microsoft.com/en-us/linkedin/marketing/restricted-use-cases?view=li-lms-2026-03) these uses and [has taken legal action](https://news.linkedin.com/2025/LinkedInWinsLegalBattleToProtectMemberData) against a data seller. LinkedIn intelligence stays a separate workstream, based on accounts customers connect. The existing Apify LinkedIn tools raise the same question; they stay as they are.
 
+## How Hirebase job search is billed
+
+Firecrawl contradicts itself, so we count the reading that costs more.
+
+| Source, 30 December 2026 | Says |
+|---|---|
+| [The tool's own page](https://alexandria.firecrawl.dev/agents/providers/hirebase/jobs/search) | "4 Firecrawl credits per job returned, at most 100 per call; a posting folded into another as a duplicate counts. An empty page costs nothing." |
+| Its `limit` option, on the same page | "Each job returned costs 4 credits" |
+| Live contract, `perRecord` | `false`, which Firecrawl's API reference defines as a price per call |
+
+The page is specific and repeats itself. The flag is one field. If we trusted the flag, a search for 10 jobs would reserve 4 credits and could cost 40.
+
+- **Reserved:** 4 credits for every job asked for. A search without a limit is refused.
+- **Counted:** the higher of the stated cost and 4 times the jobs returned. A lower stated cost is kept beside it.
+- **Contract check:** this one contradiction is reported as `unit_disputed` and does not stop the test. A new price, a missing option, or any other tool changing its unit still does.
+- **Settled by:** one live search for two jobs. 8 credits on the usage page means per job, 4 means per call.
+
 ## Questions for Firecrawl
 
 Send to help@firecrawl.com before any customer sees this data:
@@ -165,3 +182,4 @@ Send to help@firecrawl.com before any customer sees this data:
 4. How long does an `x-request-id` replay remain available?
 5. Can provider routing for social links be switched off completely for one key?
 6. How does a response show that Hirebase data came from your cache, and does lead research count as a "competing company data product"?
+8. `hirebase/jobs/search` is published at 4 credits per job returned, but the live contract has `perRecord: false`. Which is right?

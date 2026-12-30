@@ -78,9 +78,11 @@ export async function admit(r: CallRequest, approval: Approval | null, config: A
   return res.replay ? { ok: true, capability: k, key: res.key, credits: 0, replay: true, result: res.result, deleteBy: res.deleteBy } : { ok: true, capability: k, key, credits, replay: false };
 }
 
+/** Only for tools priced per record: how many came back, and Firecrawl's stated cost when it is lower than price times records. */
+export interface Counted { records?: number; statedCredits?: number }
 export type Outcome =
-  | { kind: "found"; data: unknown; credits: number }
-  | { kind: "nothing_found"; credits: number }
+  | { kind: "found"; data: unknown; credits: number } & Counted
+  | { kind: "nothing_found"; credits: number } & Counted
   | { kind: "provider_failed"; credits: number; detail: string }
   | { kind: "needs_terms" | "needs_plan" | "key_rejected" | "out_of_credits"; credits: 0; detail: string }
   | { kind: "charge_unknown"; detail: string };
@@ -88,7 +90,7 @@ export type Outcome =
 const cost = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.ceil(v) : null;
 
 /** Read one response. An outer `success: true` can hold a failed call, so the inner result decides. */
-export function readResponse(status: number | "no_answer", body: unknown): Outcome {
+export function readResponse(status: number | "no_answer", body: unknown, k?: Capability | null): Outcome {
   if (status === "no_answer" || status === 408 || status === 409 || status >= 500 || (status >= 300 && status < 400)) return { kind: "charge_unknown", detail: String(status) };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untrusted provider JSON, checked field by field
   const b = (body ?? {}) as Record<string, any>;
@@ -102,13 +104,16 @@ export function readResponse(status: number | "no_answer", body: unknown): Outco
   if (!r || typeof r !== "object") return { kind: "charge_unknown", detail: "unreadable_result" };
   // Documented as always free. If one ever states a cost, the cost is recorded.
   if (r.error) return { kind: "provider_failed", credits: Math.max(cost(r.creditsCost) ?? 0, cost(b.data?.creditsCost) ?? 0), detail: String(r.error.code ?? "error").slice(0, 80) };
-  const credits = cost(r.creditsCost);
+  const stated = cost(r.creditsCost);
   // A 200 we cannot price was probably billed. Never report it as free or as "nothing found".
-  if (credits === null) return { kind: "charge_unknown", detail: "unreadable_cost" };
+  if (stated === null) return { kind: "charge_unknown", detail: "unreadable_cost" };
   const d = r.data;
   const rows = Array.isArray(d) ? d : [d?.data, d?.items, d?.jobs, d?.postings, d?.results, d?.companies].find(Array.isArray);
   const empty = d == null || (rows ? rows.length === 0 : typeof d === "object" && Object.keys(d).length === 0);
-  return empty ? { kind: "nothing_found", credits } : { kind: "found", data: d, credits };
+  // Per-record prices: the higher of the stated cost and price times records counts against every limit.
+  const records = Math.max(rows?.length ?? 0, cost(r.records) ?? 0), least = k?.unit === "record" ? k.credits * records : 0;
+  const credits = Math.max(stated, least), counted: Counted = k?.unit === "record" ? { records, ...(stated < least ? { statedCredits: stated } : {}) } : {};
+  return empty ? { kind: "nothing_found", credits, ...counted } : { kind: "found", data: d, credits, ...counted };
 }
 
 /** Finish the reservation. An unclear charge stays held at its maximum and is not bought again. */

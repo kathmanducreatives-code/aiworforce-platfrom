@@ -33,7 +33,7 @@ Found by Account B. The `members_self_insert` policy on `workspace_members` chec
 
 Purchased evidence is licensed to one customer at a time, so workspace isolation must hold first. The fix is a migration and needs its own approval.
 
-**Status, 30 December 2026: still open, as far as the repository shows.** The checks P1 to P9 passed, and the same report lists this as finding 1, not changed. No branch holds a fix. The live policy could not be read from this session; `pre.sql` in this folder shows it.
+**Status, 30 December 2026: closed on Brain TEST, open elsewhere until checked.** The owner ran `pre.sql`: there is no insert policy on `workspace_members`, and signed-in users may not insert. No branch holds the change that did this, so a database built from the repository still has the hole, and production has not been checked. The change should be committed as a migration by whoever made it.
 
 ### 2. Social links can cost up to 40 credits and be recorded as 1
 

@@ -48,7 +48,7 @@ export const CATALOGUE: readonly Capability[] = [
   c("companyenrich/companies/autocomplete", 0, "call", 1, "pilot", "allowed", "identity_hint", ["atlas", "lisa", "brain"], 30, "Free name to website suggestion. 24 of 25 hosted signals had no website."),
   c("predictleads/companies/news-events", 10, "call", 100, "pilot", "allowed", "provider_claim", ["lisa", "atlas"], 7, "Classified events for one company, with the sentence that triggered each."),
   c("predictleads/companies/job-openings", 10, "call", 100, "pilot", "allowed", "provider_claim", ["lisa", "atlas"], 7, "Openings read from the company's own careers site. Flat price for up to 1,000."),
-  c("hirebase/jobs/search", 4, "record", 10, "pilot", "allowed", "provider_claim", ["lisa", "atlas"], 7, "Finds companies by open role, and returns their website."),
+  c("hirebase/jobs/search", 4, "record", 10, "pilot", "allowed", "provider_claim", ["lisa", "atlas"], 7, "Finds companies by open role, and returns their website. Billed per job returned, folded duplicates included; an empty page is free. See DISPUTED_UNIT in contract.ts."),
   c("greenhouse-io/jobs/jobs", 5, "call", 1, "pilot", "public_source", "job_board", ["lisa", "atlas"], 7, "The employer's own board."),
   c("ashbyhq-com/jobs/jobs", 5, "call", 1, "pilot", "public_source", "job_board", ["lisa", "atlas"], 7, "The employer's own board."),
   c("lever-co/jobs/postings", 1, "call", 1, "pilot", "public_source", "job_board", ["lisa", "atlas"], 7, "The employer's own board."),

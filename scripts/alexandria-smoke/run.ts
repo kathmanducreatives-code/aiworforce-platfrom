@@ -4,6 +4,7 @@
 //   run.ts                     the plan and its cost. Sends nothing, needs no key
 //   run.ts --contract          FREE. Do the 12 tools still exist at the reviewed price?
 //   run.ts --live=first        at most 1 credit: one free lookup and one 1-credit job board
+//   run.ts --live=unit         at most 8 credits: two Hirebase jobs, to see how it is billed
 //   run.ts --live=all          at most 80 credits in total, the first stage included
 //   run.ts --recover=<id>      repeat ONE unclear request under its own id (after a minute, within 24 hours)
 //   --terms-accepted=a,b       providers whose terms YOU have read and accepted (needed for --live)
@@ -16,7 +17,7 @@
 import { byId, providerOf, REVIEWED_AT, USD_PER_CREDIT } from "../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
 import { sendAlexandria } from "../../supabase/functions/_shared/discoveryProviders/alexandria/client.ts";
 import type { AlexandriaConfig } from "../../supabase/functions/_shared/discoveryProviders/alexandria/config.ts";
-import { compareContract, contractRequest, type ContractRow, nextPage, pilots } from "../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
+import { acceptable, compareContract, contractRequest, type ContractRow, nextPage, pilots } from "../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
 import { type AlexandriaRequest, type MemoryPurchase, memoryPurchases, type PurchaseLedger } from "../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
 import { type Need, type Plan, planLookups } from "../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
 import { type Outcome, readResponse } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
@@ -33,12 +34,16 @@ export interface Io {
   load(): MemoryPurchase[]; save(rows: MemoryPurchase[]): void; report(r: unknown): void; now(): Date;
 }
 
-export async function plans(i: Inputs, stage: "first" | "all"): Promise<Plan[]> {
+/** first: at most 1 credit. unit: Hirebase alone, two jobs, to see how it is billed. all: everything. */
+export type Stage = "first" | "unit" | "all";
+export async function plans(i: Inputs, stage: Stage): Promise<Plan[]> {
   const board = (system: "greenhouse" | "ashby" | "lever" | "workable", slug: string): Need => ({ need: "company_openings", domain: i.openings_domain, board: { system, slug, confirmed: true } });
   const first: Need[] = [{ need: "company_website", name: i.website_name }, board("lever", i.lever_board)];
+  const hiring: Need = { need: "companies_hiring", titles: [i.hiring_title], country: i.hiring_country, limit: 2 };
   if (stage === "first") return [await planLookups("lisa", first)];
+  if (stage === "unit") return [await planLookups("lisa", [hiring])];
   return [
-    await planLookups("lisa", [...first, { need: "company_events", domain: i.events_domain }, { need: "company_openings", domain: i.openings_domain }, { need: "companies_hiring", titles: [i.hiring_title], country: i.hiring_country, limit: 2 },
+    await planLookups("lisa", [...first, { need: "company_events", domain: i.events_domain }, { need: "company_openings", domain: i.openings_domain }, hiring,
       board("greenhouse", i.greenhouse_board), board("ashby", i.ashby_board), board("workable", i.workable_board), { need: "funding_filing", name: i.filing_name }, { need: "filing_detail", accession: i.filing_accession }]),
     await planLookups("lyra", [{ need: "search_interest", terms: [i.trend_term], geo: i.trend_country }, { need: "related_searches", term: i.trend_term, geo: i.trend_country }]),
   ];
@@ -66,7 +71,7 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
   const known = args.filter((a) => a === "--contract" || /^--(live|recover|terms-accepted)=/.test(a));
   if (known.length !== args.length) { io.say(`Unknown option: ${args.find((a) => !known.includes(a))}`); return 2; }
   const live = flag("live"), recover = flag("recover");
-  if (live !== null && live !== "first" && live !== "all") { io.say("Use --live=first or --live=all"); return 2; }
+  if (live !== null && live !== "first" && live !== "unit" && live !== "all") { io.say("Use --live=first, --live=unit or --live=all"); return 2; }
 
   if (args.includes("--contract")) {
     io.say(`Free contract check against the list reviewed on ${REVIEWED_AT}. No tool is run.`);
@@ -88,10 +93,10 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
       for (const c of pilots().filter((c) => providerOf(c.id) === provider)) rows.push(compareContract(c, { items }));
     }
     for (const r of rows) io.say(`${r.findings.join("+").padEnd(18)} ${r.id.padEnd(46)} reviewed ${r.reviewed}, now ${r.now ?? "?"}${r.detail ? `  (${r.detail})` : ""}`);
-    const bad = rows.filter((r) => r.findings[0] !== "same");
+    const bad = rows.filter((r) => !acceptable(r)), disputed = rows.filter((r) => r.findings[0] === "unit_disputed");
     io.report({ kind: "contract", at: io.now().toISOString(), rows });
     if (rows.some((r) => r.findings[0] === "not_checked")) { io.say("Some tools could not be checked: no answer. Try again before any --live run."); return 1; }
-    io.say(bad.length ? `${bad.length} of ${rows.length} differ. Do not run --live until the list is corrected.` : `All ${rows.length} are the same. Credits used: 0.`);
+    io.say(bad.length ? `${bad.length} of ${rows.length} differ. Do not run --live until the list is corrected.` : disputed.length && !bad.length ? `All ${rows.length} are safe to use: ${rows.length - disputed.length} are the same, ${disputed.length} has a known contradiction and is counted at the higher price. Credits used: 0.` : `All ${rows.length} are the same. Credits used: 0.`);
     return bad.length ? 1 : 0;
   }
 
@@ -107,7 +112,7 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
     io.say(JSON.stringify(r)); return r.status === "settled" || r.status === "released" ? 0 : 1;
   }
 
-  const todo = await plans(inputs, live === "first" ? "first" : "all"), most = todo.reduce((n, p) => n + p.maxCredits, 0), used = spent(ledger.rows);
+  const todo = await plans(inputs, live === "first" || live === "unit" ? live : "all"), most = todo.reduce((n, p) => n + p.maxCredits, 0), used = spent(ledger.rows);
   for (const p of todo) {
     for (const s of p.steps) io.say(`${String(s.maxCredits).padStart(3)}  ${p.agent.padEnd(5)} ${s.capability.padEnd(46)} ${JSON.stringify(s.options)}`);
     for (const s of p.skipped) io.say(`  -  ${p.agent.padEnd(5)} ${s.need}: ${s.reason}`);
@@ -118,7 +123,7 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
 
   const missing = [...new Set(todo.flatMap((p) => p.capabilities.map(providerOf)))].filter((p) => !config.termsAccepted.has(p));
   if (missing.length) { io.say(`Terms not marked as accepted: ${missing.join(", ")}. Nothing was sent.`); return 1; }
-  if (used + most > CAP && live === "first") { io.say("The limit is used up. Nothing was sent."); return 1; }
+  if (used + most > CAP && live !== "all") { io.say("The limit is used up. Nothing was sent."); return 1; }
   if (!io.confirm(`This spends real credits: at most ${most}.`, `SPEND ${most}`)) { io.say("Nothing sent."); return 1; }
 
   const deps: Deps = { config: { ...config, apiKey: io.key() }, ledger, fetch: io.fetch, now: io.now }, results: LookupResult[] = [];
@@ -129,10 +134,11 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
     if (results.some((r) => r.status === "stopped" || r.status === "charge_unknown" || r.status === "not_recorded")) break;
   }
   const lines = results.map((r) => {
-    const row = ledger.rows.find((x) => x.key === r.provenance?.requestId), stored = row?.result as { data?: unknown } | null | undefined;
-    return { capability: r.capability, status: r.status, credits: r.credits, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, records: r.evidence ? r.evidence.observations.length : null, companies: r.evidence?.companies.length ?? null, website_found: r.evidence?.website ? r.evidence.website.website !== null : null, left_out: r.evidence?.left_out ?? null, shape: stored?.data === undefined ? null : shape(stored.data) };
+    const row = ledger.rows.find((x) => x.key === r.provenance?.requestId), stored = row?.result as { data?: unknown; records?: number; statedCredits?: number } | null | undefined;
+    return { capability: r.capability, status: r.status, credits: r.credits, returned: stored?.records ?? null, stated_credits: stored?.statedCredits ?? null, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, records: r.evidence ? r.evidence.observations.length : null, companies: r.evidence?.companies.length ?? null, website_found: r.evidence?.website ? r.evidence.website.website !== null : null, left_out: r.evidence?.left_out ?? null, shape: stored?.data === undefined ? null : shape(stored.data) };
   });
   for (const l of lines) io.say(`${l.status.padEnd(16)} ${String(l.credits).padStart(3)} credits  ${l.held ? `${l.held} held  ` : ""}${l.reused ? "reused  " : ""}${l.capability}`);
+  for (const l of lines) if (l.stated_credits !== null) io.say(`CHECK: Firecrawl stated ${l.stated_credits} credits for ${l.returned} records of ${l.capability}. Counted at the higher price until the usage page shows which is right.`);
   const total = spent(ledger.rows), unclear = ledger.rows.filter((r) => r.state === "uncertain" || r.state === "reserved");
   io.report({ kind: "live", stage: live, at: io.now().toISOString(), used_or_held: total, cap: CAP, unclear: unclear.map((r) => ({ id: r.key, capability: r.capability, held: r.credits })), lines });
   io.say(`Used or held in total: ${total} of ${CAP} (${usd(total)}). Compare it with Firecrawl's own usage page.`);

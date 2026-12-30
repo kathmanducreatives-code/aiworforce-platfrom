@@ -96,7 +96,7 @@ export async function runLookups(plan: Plan, approval: Approval | null, scope: {
       continue;
     }
     const answer = await sendAlexandria({ apiKey: d.config.apiKey!, fetch: d.fetch }, a.key, { provider: providerOf(step.capability), capability: step.capability.slice(providerOf(step.capability).length + 1), options: step.options });
-    let o = readResponse(answer.status, answer.body);
+    let o = readResponse(answer.status, answer.body, a.capability);
     if (o.kind === "found") o = { ...o, data: withoutPeople(o.data) };
     // If the record cannot be written, the row stays reserved and then becomes unclear: never free.
     try { await settle(d.ledger, scope.workspaceId, a.key, o); }
@@ -127,7 +127,7 @@ export async function recoverPurchase(workspaceId: string, key: string, d: Deps)
   if (byId(c.capability)?.decision !== "pilot") return { status: "refused", reason: "not_reviewed" };
   if (!d.config.termsAccepted.has(providerOf(c.capability))) return { status: "refused", reason: "terms_not_accepted" };
   const answer = await sendAlexandria({ apiKey: d.config.apiKey, fetch: d.fetch }, key, c.request);
-  let o = readResponse(answer.status, answer.body);
+  let o = readResponse(answer.status, answer.body, byId(c.capability));
   // Only a result tells what the first request did. A refusal of the REPEAT (401, 402, 403…) does not.
   if (answer.status !== 200 || o.kind === "charge_unknown") return { status: "still_unclear" };
   if (o.kind === "found") o = { ...o, data: withoutPeople(o.data) };

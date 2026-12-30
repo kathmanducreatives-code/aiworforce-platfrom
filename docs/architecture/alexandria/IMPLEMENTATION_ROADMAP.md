@@ -6,14 +6,14 @@
 
 | Step | Work | Status | Your approval |
 |---|---|---|---|
-| **0a** | Fix the workspace-joining hole: migration, tests, Brain TEST, then check production | **Open.** No branch has a fix. Decide who takes it | Migration and deploy |
+| **0a** | Fix the workspace-joining hole: migration, tests, Brain TEST, then check production | **Closed on Brain TEST** (preflight, 30 December). Still to do: commit that change as a migration, and check production | Migration and deploy |
 | **0b** | Refuse social links, record the provider's real price, classify requests by body | **Built** | Deploy |
 | **0c** | Send the licence questions to Firecrawl. Check the plan and the usage page | Yours | None |
 | **1** | Architecture | **Approved** | |
 | **2** | Adapter: reviewed tools, agent permissions, selection, contracts, errors, switches | **Built, off** | |
 | **3** | Ledger: monthly limit, buy once, unclear charges, licences, deletion | **Built, held migration** | Migration |
 | **4** | Mappers, now connected to the adapter | **Built** | |
-| **5** | Free contract check, then first calls with a hard limit of 80 credits | **Prepared** in `LIVE_TEST_RUNBOOK.md` | **Spending** |
+| **5** | Free contract check, then first calls with a hard limit of 80 credits | Free check run once: 11 of 12 match, and Hirebase contradicts itself about its unit. Corrected, to be repeated. Paid calls not started. `LIVE_TEST_RUNBOOK.md` | **Spending** |
 | **6** | Correct mappers and prices from real answers | After 5 | None |
 | **7** | Paired benchmark on 30 real companies | After 6 | **Spending** |
 | **8** | Decide per tool: keep, change or drop | After 7 | **Decision** |
@@ -86,4 +86,4 @@ For Account B to review. Behaviour for Apify, LeadOcean and ordinary Firecrawl p
 
 ## Message for Account B
 
-> I now own the complete Alexandria integration, so steps 0b, 2 and 3 are done and no longer yours. They are on `claude/agentory-audit-roadmap-64uq8n`, off by default and not deployed. I edited files you normally own: please read "Shared files edited" in `docs/architecture/alexandria/IMPLEMENTATION_ROADMAP.md` before your next change to them. Your `members_self_insert` finding is still open on every branch: please say whether you have started a fix.
+> I now own the complete Alexandria integration, so steps 0b, 2 and 3 are done and no longer yours. They are on `claude/agentory-audit-roadmap-64uq8n`, off by default and not deployed. I edited files you normally own: please read "Shared files edited" in `docs/architecture/alexandria/IMPLEMENTATION_ROADMAP.md` before your next change to them. `members_self_insert` is gone on Brain TEST, but no branch holds that change. If you made it, please commit it as a migration.

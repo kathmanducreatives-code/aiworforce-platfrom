@@ -32,8 +32,18 @@ export function nextPage(data: unknown): AlexandriaRequest | null {
   return n && n.provider === "firecrawl" && n.capability === "find-tools" && n.options && typeof n.options === "object" ? { provider: n.provider, capability: n.capability, options: n.options } : null;
 }
 
+/**
+ * Reviewed cases where Firecrawl contradicts itself about the unit. We keep the reading that can cost
+ * MORE, so the reservation covers both. Any other difference still blocks.
+ */
+export const DISPUTED_UNIT: Readonly<Record<string, { livePerRecord: boolean; why: string }>> = {
+  // Read 2026-12-30: the tool's own page says "4 Firecrawl credits per job returned, at most 100 per
+  // call; a posting folded into another as a duplicate counts. An empty page costs nothing."
+  "hirebase/jobs/search": { livePerRecord: false, why: "the live flag says per call, the published price says per job returned; counted per job" },
+};
+
 /** `not_checked`: the lookup gave no answer, which says nothing about the tool. */
-export type Finding = "same" | "not_checked" | "missing" | "price_changed" | "unit_changed" | "price_not_stated" | "option_unknown";
+export type Finding = "same" | "not_checked" | "missing" | "price_changed" | "unit_changed" | "unit_disputed" | "price_not_stated" | "option_unknown";
 export interface ContractRow { id: string; findings: Finding[]; reviewed: number; now: number | null; detail: string }
 
 /** `data` is `data.alexandria[0].data` of the lookup for this tool's provider. */
@@ -45,9 +55,20 @@ export function compareContract(k: Capability, data: unknown): ContractRow {
   if (!t) return { id: k.id, findings: ["missing"], reviewed: k.credits, now: null, detail: "" };
   const now = typeof t.creditsCost === "number" ? t.creditsCost : null, findings: Finding[] = [];
   if (now === null) findings.push("price_not_stated"); else if (now !== k.credits) findings.push("price_changed");
-  if (typeof t.perRecord === "boolean" && t.perRecord !== (k.unit === "record")) findings.push("unit_changed");
+  const disputed = DISPUTED_UNIT[k.id];
+  let note = "";
+  if (typeof t.perRecord === "boolean" && t.perRecord !== (k.unit === "record")) {
+    const known = k.unit === "record" && disputed?.livePerRecord === t.perRecord;
+    findings.push(known ? "unit_disputed" : "unit_changed");
+    // What the live entry itself says about credits, so the contradiction can be read, not guessed.
+    const said = [...new Set(JSON.stringify(t).match(/[^".\\]*\bcredits? (?:per|each)\b[^".\\]*|[^".\\]*\bcosts? \d+ credits?\b[^".\\]*/gi) ?? [])].slice(0, 2).map((s) => s.trim().slice(0, 160));
+    note = `perRecord: ${t.perRecord}; ${known ? disputed.why : "not reviewed"}; live text: ${said.length ? said.map((s) => `"${s}"`).join(", ") : "says nothing about it"}`;
+  }
   // The shape of `options` is not documented, so names are looked for as quoted keys or names.
   const text = JSON.stringify(t.options ?? null), unknown = (SENT[k.id] ?? []).filter((o) => !text.includes(`"${o}"`));
   if (unknown.length) findings.push("option_unknown");
-  return { id: k.id, findings: findings.length ? findings : ["same"], reviewed: k.credits, now, detail: unknown.join(", ") };
+  return { id: k.id, findings: findings.length ? findings : ["same"], reviewed: k.credits, now, detail: [unknown.join(", "), note].filter(Boolean).join("; ") };
 }
+
+/** Safe to go on: identical, or the reviewed contradiction alone. */
+export const acceptable = (r: ContractRow): boolean => r.findings.length === 1 && (r.findings[0] === "same" || r.findings[0] === "unit_disputed");

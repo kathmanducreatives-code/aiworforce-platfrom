@@ -4,7 +4,7 @@ import { assert, assertEquals, assertNotEquals, assertRejects } from "https://de
 import { byId, CATALOGUE, providerOf } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
 import { sendAlexandria } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/client.ts";
 import { type AlexandriaConfig, purposeFor, readAlexandriaConfig } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/config.ts";
-import { compareContract, nextPage, pilots, SENT } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
+import { acceptable, compareContract, DISPUTED_UNIT, nextPage, pilots, SENT } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
 import { memoryPurchases } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
 import { choose, type Need, type Plan, planLookups } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
 import { type Approval, type CallRequest, check, questionHash, readResponse } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
@@ -275,6 +275,35 @@ Deno.test("a price above the approved one is recorded in full and ends the plan"
   assertEquals([r[0].credits, r[1].status, w.ledger.month(WS), w.sent.length], [25, "stopped", 25, 1]);
 });
 
+Deno.test("per-record tools: the higher reading is reserved, counted and capped", async () => {
+  const jobs = (n: number) => ({ jobs: Array.from({ length: n }, (_, i) => ({ _id: `j${i}` })) }), HIRE = (limit: number): Need => ({ need: "companies_hiring", titles: ["Buyer"], limit });
+  const reply = (n: number, creditsCost: number, records?: number) => () => ({ status: 200, body: { data: { alexandria: [{ creditsCost, data: jobs(n), ...(records === undefined ? {} : { records }) }] } } });
+  // [rows, stated cost, stated records] gives [status, counted]
+  const cases: [[number, number, number?], [string, number]][] = [
+    [[2, 8, 2], ["found", 8]], [[2, 4, 2], ["found", 8]], [[2, 4], ["found", 8]],
+    [[1, 8, 2], ["found", 8]], [[1, 8], ["found", 8]], [[1, 4, 2], ["found", 8]], // one posting folded into the other still bills
+    [[0, 0, 0], ["nothing_found", 0]], [[0, 4, 0], ["nothing_found", 4]],
+  ];
+  for (const [[n, c, r], want] of cases) {
+    const w = world(reply(n, c, r)), out = (await go(w, [HIRE(2)]))[0];
+    assertEquals([out.status, out.credits, w.ledger.month(WS)], [...want, want[1]], JSON.stringify([n, c, r]));
+  }
+  const w = world(reply(2, 4, 2)); await go(w, [HIRE(2)]);
+  assertEquals([(w.ledger.rows[0].result as { statedCredits?: number }).statedCredits, w.ledger.rows[0].credits], [4, 8]);
+  // The limit is in the request itself, so no more than the reserved number can come back.
+  assertEquals(w.sent[0].body.alexandria.options.limit, 2);
+  // One credit short of the per-job maximum is refused, although the flat reading would fit.
+  assertEquals((await go(world(reply(2, 4), { limit: 7 }), [HIRE(2)]))[0].status, "month_cap");
+  assertEquals((await go(world(reply(2, 4)), [HIRE(2)], { maxCredits: 7 }))[0].status, "mission_cap");
+  // More records than were asked for: counted in full, and the plan ends.
+  const over = world(reply(5, 4)); const r = await go(over, [HIRE(2), NEWS]);
+  assertEquals([r[0].credits, r[1].status], [20, "stopped"]);
+  // Recovery counts the same way. Flat prices never do.
+  let t = T0; const lost = world((_s, n) => n === 1 ? "timeout" : reply(2, 4, 2)(), { now: () => t }); await go(lost, [HIRE(2)]); t = new Date(T0.getTime() + 120_000);
+  assertEquals(await recoverPurchase(WS, lost.sent[0].id, lost.deps), { status: "settled", credits: 8 });
+  assertEquals(readResponse(200, { data: { alexandria: [{ creditsCost: 10, data: { data: [1, 2, 3] }, records: 3 }] } }, byId("predictleads/companies/news-events")!), { kind: "found", data: { data: [1, 2, 3] }, credits: 10 });
+});
+
 Deno.test("terms still open for one provider: its other calls are skipped, the rest go on", async () => {
   const w = world((s) => s.body.alexandria.provider === "predictleads" ? { status: 403, body: { code: "THIRD_PARTY_DATA_TERMS_REQUIRED" } } : { status: 200, body: answer({ postings: [] }, 1) });
   const r = await go(w, [NEWS, { need: "company_openings", domain: "acme.example" }, { need: "company_openings", domain: "acme.example", board: { system: "lever", slug: "acme", confirmed: true } }]);
@@ -302,7 +331,17 @@ Deno.test("contract check: price, unit, missing tool and unknown options are all
   const item = (x: Record<string, unknown> = {}) => ({ items: [{ id: "a", execute: { provider: "hirebase", capability: "jobs/search" }, creditsCost: 4, perRecord: true, options, ...x }] });
   assertEquals(compareContract(k, item()).findings, ["same"]);
   assertEquals(compareContract(k, item({ creditsCost: 6 })).findings, ["price_changed"]);
-  assertEquals(compareContract(k, item({ perRecord: false })).findings, ["unit_changed"]);
+  // Hirebase, as it really answered on 30 December: the flag contradicts the published price.
+  const live = compareContract(k, item({ perRecord: false, description: "Live jobs. 4 credits per job returned, up to 100 per page." }));
+  assertEquals([live.findings, acceptable(live)], [["unit_disputed"], true]);
+  assert(live.detail.includes('perRecord: false') && live.detail.includes('"4 credits per job returned, up to 100 per page"'));
+  assert(compareContract(k, item({ perRecord: false })).detail.includes("says nothing about it"));
+  // The exception covers nothing else: not a new price, not a missing option, not another tool.
+  for (const x of [{ creditsCost: 6 }, { options: {} }]) assertEquals(acceptable(compareContract(k, item({ perRecord: false, ...x }))), false);
+  const flat = byId("lever-co/jobs/postings")!;
+  const other = compareContract(flat, { items: [{ execute: { provider: "lever-co", capability: "jobs/postings" }, creditsCost: 1, perRecord: true, options: ["company", "limit"] }] });
+  assertEquals([other.findings, acceptable(other)], [["unit_changed"], false], "a flat price turning into a per-record one always blocks");
+  for (const id of Object.keys(DISPUTED_UNIT)) assertEquals(byId(id)!.unit, "record", "only the dearer reading may be kept");
   assertEquals(compareContract(k, item({ creditsCost: undefined })).findings, ["price_not_stated"]);
   assertEquals(compareContract(k, item({ options: { limit: {} } })).findings, ["option_unknown"]);
   assertEquals(compareContract(k, { items: [] }).findings, ["missing"]);
