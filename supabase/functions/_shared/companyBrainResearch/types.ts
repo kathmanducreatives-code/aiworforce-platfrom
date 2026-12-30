@@ -8,6 +8,8 @@
 // Pure types + pure normalizers live beside these. Network calls are injected
 // (see `ResearchDeps`) so tests run on fixtures and no provider is ever called.
 
+import type { SourceStatements } from "./sourceStatements.ts";
+
 export type ResearchConfidence = "low" | "medium" | "high";
 
 /**
@@ -208,6 +210,8 @@ export interface CompanyWebsiteResearch {
   /** True when the site's signals conflict or are too thin to commit. */
   ambiguous: boolean;
   needs_confirmation: string[];
+  /** Values with the sentence and page that state them. Absent on runs stored before 2026-12-29. */
+  statements?: SourceStatements;
 }
 
 export interface CompanyLinkedInResearch {

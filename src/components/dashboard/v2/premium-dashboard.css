@@ -220,11 +220,11 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 }
 .pd-agent[data-material='glass'] .pd-agent__glass {
   display: block; position: absolute; inset: 0; z-index: 0; border-radius: inherit;
-  background: var(--glass-smoked);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-line);
-  transition: box-shadow var(--pd-t) ease;
+  transition: box-shadow var(--pd-t) ease, background-color var(--pd-t) ease; /* the material is .ag-smoked--card */
 }
+/* four cards, one stretch of haze */
+.pd-workforce__grid > .pd-agent { --haze-w: 400%; }
+.pd-workforce__grid > :nth-child(1) { --haze-x: 0%; } .pd-workforce__grid > :nth-child(2) { --haze-x: 33.33%; } .pd-workforce__grid > :nth-child(3) { --haze-x: 66.67%; } .pd-workforce__grid > :nth-child(4) { --haze-x: 100%; }
 /* 3. the character: about 4:5, head to upper torso, top-anchored; its foot dissolves into the glass */
 /* The figure has its own box that ends just above the name, at every card height, so text never sits on it. */
 .pd-agent[data-material='glass'] .pd-agent__portrait { top: 22px; bottom: 104px; left: -4px; right: -4px; }
@@ -235,10 +235,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   filter: drop-shadow(0 16px 22px rgb(0 0 0 / 0.38));
 }
 @media (hover: hover) and (pointer: fine) {
-  .pd-agent[data-material='glass']:hover .pd-agent__glass { box-shadow: inset 0 0 0 1px var(--glass-line-hover); }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .pd-agent[data-material='glass'] .pd-agent__glass { background: rgb(18 19 21 / 0.92); }
+  .pd-agent[data-material='glass']:hover .pd-agent__glass { background-color: var(--glass-card-lift); box-shadow: inset 0 0 0 1px var(--glass-line-hover), var(--glass-rim); }
 }
 .pd-agent__status { position: absolute; top: 16px; left: 18px; z-index: 4; }
 /* status on the card is a dot and a word, set on the glass — no capsule */
@@ -485,7 +482,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd-agent__select:focus-visible { outline: 2px solid var(--tg-focus); outline-offset: 2px; }
 .pd-agent__select ~ .pd-agent__body { pointer-events: none; }
 .pd-agent__select ~ .pd-agent__body .pd-agent__action { pointer-events: auto; }
-.pd .pd-agent[data-material='glass'][data-selected] .pd-agent__glass { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.36); }
+.pd .pd-agent[data-material='glass'][data-selected] .pd-agent__glass { background-color: var(--glass-card-lift); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.36), var(--glass-rim); }
 .pd-agent__mark { position: absolute; top: 20px; right: 18px; z-index: 2; opacity: 0; transition: opacity 260ms ease; }
 .pd-agent__line { display: grid; }
 .pd-agent__line > p { grid-area: 1 / 1; transition: opacity 220ms ease; }
@@ -522,9 +519,7 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
 .pd-command { max-width: 920px; margin-inline: auto; width: 100%; position: relative; }
 .pd-command__surface {
   position: relative; border-radius: 20px; padding: 14px 10px 8px;
-  background: var(--tg-cmd-fill);
-  -webkit-backdrop-filter: var(--tg-glass-filter); backdrop-filter: var(--tg-glass-filter);
-  box-shadow: var(--tg-card-shadow);
+  --tg-card-shadow: var(--glass-rim), var(--glass-rise); /* the material is .ag-smoked--command */
   transition: box-shadow var(--tg-t) ease;
 }
 .pd-command__surface::after {
@@ -604,7 +599,6 @@ button.pd-chip:focus-visible { outline: 2px solid var(--pd-emerald); outline-off
   --tg-data: #39c4a9;
   --tg-card-r: 18px; --tg-figure-w: 85%;
   --tg-glass-fill: var(--ag-ti-fill);
-  --tg-cmd-fill: var(--ag-ti-fill-solid);
   --tg-glass-filter: var(--ag-ti-filter);
   --tg-glass-inset: var(--ag-ti-inset);
   --tg-edge: var(--ag-ti-edge);

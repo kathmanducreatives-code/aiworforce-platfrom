@@ -180,7 +180,7 @@ Deno.test("held (source): the client RPCs are called only from _shared/clientBra
   const at = (needle: string) => { const i = gen.indexOf(needle); assert(i > 0, needle); return i; };
   assert(at("const brainScope = resolveBrainScope(body);") > at("if (!canBrain(role, required))"), "after the role gate");
   assert(at('if (!clientBrainsEnabled((k) => Deno.env.get(k))) return json({ error: "client_brains_disabled" }, 409);') < at("handleClientBrainAction({"));
-  assert(at("handleClientBrainAction({") < at("const { deps, apifyReady, firecrawlReady, llmReady, providerMode } = buildDeps();"), "before any provider dependency");
+  assert(at("handleClientBrainAction({") < at("const { deps, companyDeps, apifyReady, firecrawlReady, llmReady, providerMode } = buildDeps();"), "before any provider dependency");
   // setup-company-brain: the wizard never serves a client scope.
   const setup = read("supabase/functions/setup-company-brain/index.ts");
   assert(/if \(brainScope\.scope\.kind === "client"\) return json\(\{ error: "client_scope_not_supported", action \}, 400\);/.test(setup));

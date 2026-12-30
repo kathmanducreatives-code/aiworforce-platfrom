@@ -1,3 +1,4 @@
+import { goalCode } from './goalCode';
 import type { ToolAvailabilityMap } from './tools';
 
 export interface NextStepParams {
@@ -24,7 +25,7 @@ export function getRecommendedNextStep({
   capabilities,
   onboardingGoal
 }: NextStepParams): NextStepResult {
-  const goal = onboardingGoal || companyBrain?.founder?.first_help_goal || 'not_sure';
+  const goal = goalCode(onboardingGoal || companyBrain?.founder?.first_help_goal) || 'not_sure';
   const hasRows = workbenchRows && workbenchRows.length > 0;
 
   // ──────────────── GTM / Leads Loop ────────────────

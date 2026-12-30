@@ -13,34 +13,36 @@ import {
 } from "./types.ts";
 import { stripContactFields, unwrapActorRow } from "./founderLinkedIn.ts";
 import { linkedInLocationEntries } from "../hiringActorNormalizers.ts";
+import { linkedInDeclaredSizeBand, sizeBandLabel } from "../companySize.ts";
+import { COMPANY_DETAILS_ACTOR_ID, normalizeCompanyLinkedInUrl } from "../structuredCompanyEnrichment.ts";
 
 export const COMPANY_ACTOR_ENV = "APIFY_ACTOR_LINKEDIN_COMPANY_SCRAPER";
-// Default points at a company scraper from a vendor that exists in the current
-// Apify store (verified 2026-07). ALWAYS override via env with the actor your
-// Apify account can run — a non-existent id 404s every run.
-export const COMPANY_ACTOR_FALLBACK = "curious_coder/linkedin-company-scraper";
-/** Secondary actor tried when the primary returns nothing or sparse data. */
-export const COMPANY_ACTOR_FALLBACK_ENV = "APIFY_ACTOR_LINKEDIN_COMPANY_SCRAPER_FALLBACK";
-export const COMPANY_ACTOR_FALLBACK_DEFAULT = "apimaestro/linkedin-company-detail";
+/**
+ * The company actor this app already runs for lead enrichment. The two earlier
+ * defaults could never succeed: `curious_coder/linkedin-company-scraper` needs a
+ * LinkedIn cookie, and `apimaestro/linkedin-company-detail` takes an
+ * `identifier` array this module never sent (public input schemas, 2026-12-29).
+ */
+export const COMPANY_ACTOR_FALLBACK = COMPANY_DETAILS_ACTOR_ID;
 
-/** The `/company/<slug>` handle from a company URL (some actors key on it). */
-export function companySlug(companyUrl: string): string {
-  const m = asString(companyUrl).match(/\/company\/([^/?#]+)/i);
-  return m ? decodeURIComponent(m[1]) : "";
+/**
+ * Actors whose input this module knows how to build. An env override naming any
+ * other actor is ignored: a paid run with a guessed input cannot succeed.
+ */
+const COMPANY_ACTOR_INPUT: Record<string, (url: string) => Record<string, unknown>> = {
+  [COMPANY_DETAILS_ACTOR_ID]: (url) => ({ companies: [url] }),
+};
+
+export function resolveCompanyActor(deps: Pick<ResearchDeps, "actorId">): string {
+  const asked = (deps.actorId?.(COMPANY_ACTOR_ENV, COMPANY_ACTOR_FALLBACK) ?? COMPANY_ACTOR_FALLBACK).replace("~", "/");
+  if (asked in COMPANY_ACTOR_INPUT) return asked;
+  console.warn(`[company-brain] ${COMPANY_ACTOR_ENV} names an actor with no known input; using ${COMPANY_ACTOR_FALLBACK}`);
+  return COMPANY_ACTOR_FALLBACK;
 }
 
-/** Input the common company scrapers all understand — URL/slug driven only. */
-export function buildCompanyActorInput(companyUrl: string): Record<string, unknown> {
-  const slug = companySlug(companyUrl);
-  return {
-    companyUrls: [companyUrl],
-    urls: [companyUrl],
-    startUrls: [{ url: companyUrl }],
-    companyUrl,
-    url: companyUrl,
-    ...(slug ? { username: slug, identifier: slug, companyName: slug } : {}),
-    maxItems: 1,
-  };
+/** Exactly one company page, by its canonical URL. */
+export function buildCompanyActorInput(actor: string, companyUrl: string): Record<string, unknown> {
+  return COMPANY_ACTOR_INPUT[actor](normalizeCompanyLinkedInUrl(companyUrl) ?? companyUrl);
 }
 
 /** Only linkedin.com/company/<slug> URLs are accepted. */
@@ -105,7 +107,10 @@ export function normalizeCompanyLinkedIn(raw: unknown, sourceUrl: string): Compa
   const employee_count = employeeCount(
     row.employeeCount ?? row.employeesCount ?? row.employee_count ?? row.employees ?? row.staffCount ?? row.staff_count,
   );
-  const company_size = employeeCount(row.companySize ?? row.company_size ?? row.employeeRange ?? row.size);
+  // The size the company DECLARES. `employeeCount` is LinkedIn members who name
+  // it as an employer, which is a different fact (companySize.ts).
+  const band = linkedInDeclaredSizeBand(row);
+  const company_size = band ? sizeBandLabel(band) : employeeCount(row.employeeCountRange ?? row.companySize ?? row.company_size ?? row.employeeRange ?? row.size);
   // ── LOCATIONS ARE OBJECTS, NOT STRINGS ───────────────────────────────────
   //
   // The catalog documents what these actors send:
@@ -180,13 +185,15 @@ export interface CompanyLinkedInResult {
   error?: string;
   skipped?: boolean;
   reason?: string;
-  /** Which actor produced the result (primary or fallback). */
+  /** Which actor produced the result. */
   actor_used?: string;
 }
 
-/** Enrich a company from its LinkedIn page. Optional — website research is
- * sufficient. Primary actor first; one fallback actor when the primary returns
- * nothing or sparse data. Sparse-after-fallback is ok:false, never a success. */
+/**
+ * Read a company from its LinkedIn page. Optional: the website is enough. One
+ * actor, one company, one run. A failed or sparse read is reported as such;
+ * nothing is retried here, because a retry is a second purchase.
+ */
 export async function enrichCompanyFromLinkedIn(
   input: { companyUrl: string },
   deps: ResearchDeps,
@@ -200,36 +207,15 @@ export async function enrichCompanyFromLinkedIn(
   if (!deps.runApifyActor) {
     return { ok: false, research: null, skipped: true, reason: "apify_not_configured" };
   }
-
-  const primary = deps.actorId?.(COMPANY_ACTOR_ENV, COMPANY_ACTOR_FALLBACK) ?? COMPANY_ACTOR_FALLBACK;
-  const fallback = deps.actorId?.(COMPANY_ACTOR_FALLBACK_ENV, COMPANY_ACTOR_FALLBACK_DEFAULT) ?? COMPANY_ACTOR_FALLBACK_DEFAULT;
-  const actorInput = buildCompanyActorInput(input.companyUrl);
-
-  const runOne = async (actor: string): Promise<CompanyLinkedInResearch | null> => {
-    // Cap: exactly one company page. No employee enumeration.
-    const items = await deps.runApifyActor!(actor, actorInput);
-    const first = Array.isArray(items) ? items[0] : null;
-    return first ? normalizeCompanyLinkedIn(first, input.companyUrl) : null;
-  };
-
+  const actor_used = resolveCompanyActor(deps);
   try {
-    let actor_used = primary;
-    let research = await runOne(primary).catch(() => null);
-
-    if ((!research || isSparseCompanyLinkedIn(research)) && fallback && fallback !== primary) {
-      const second = await runOne(fallback).catch(() => null);
-      if (second && (!research || !isSparseCompanyLinkedIn(second))) {
-        research = second;
-        actor_used = fallback;
-      }
-    }
-
-    if (!research) return { ok: false, research: null, error: "no_company_returned" };
-    if (isSparseCompanyLinkedIn(research)) {
-      return { ok: false, research, error: "sparse_company_data", actor_used };
-    }
+    const items = await deps.runApifyActor(actor_used, buildCompanyActorInput(actor_used, input.companyUrl));
+    const first = Array.isArray(items) ? items[0] : null;
+    if (!first) return { ok: false, research: null, error: "no_company_returned", actor_used };
+    const research = normalizeCompanyLinkedIn(first, input.companyUrl);
+    if (isSparseCompanyLinkedIn(research)) return { ok: false, research, error: "sparse_company_data", actor_used };
     return { ok: true, research, actor_used };
   } catch (e) {
-    return { ok: false, research: null, error: e instanceof Error ? e.message : String(e) };
+    return { ok: false, research: null, error: e instanceof Error ? e.message : String(e), actor_used };
   }
 }

@@ -73,6 +73,8 @@ export interface BrainEvidence {
   source_pages: string[];
   linkedin_sources: string[];
   confidence_notes: string[];
+  /** Where each confirmed value came from, by path. Written by the server only (companyBrainFieldSources.ts). */
+  fields?: Record<string, unknown>;
 }
 
 export interface CompanyBrainV2 {
@@ -195,6 +197,7 @@ function normalizeEvidence(v: unknown): BrainEvidence {
     source_pages: asStringArray(o.source_pages),
     linkedin_sources: asStringArray(o.linkedin_sources),
     confidence_notes: asStringArray(o.confidence_notes),
+    ...(Object.keys(asObject(o.fields)).length ? { fields: asObject(o.fields) } : {}),
   };
 }
 

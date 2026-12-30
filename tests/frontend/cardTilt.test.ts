@@ -63,8 +63,9 @@ Deno.test("the glass material is layered, applies only to a transparent portrait
   for (const layer of ["pd-agent__glass", "pd-agent__portrait", "pd-agent__body"]) assert(grid.includes(layer), layer);
   assert(!/pd-agent__(sheen|glare|rim)/.test(grid), "a card has no reflection of its own");
   const css = read("src/components/dashboard/v2/premium-dashboard.css");
-  const glass = css.slice(css.indexOf(".pd-agent[data-material='glass'] .pd-agent__glass {"));
-  assert(/backdrop-filter: var\(--glass-blur\)/.test(glass.slice(0, 900)), "the glass layer blurs the room behind it");
+  assert(grid.includes('className="pd-agent__glass ag-smoked--card"'), "the pane is the shared card material");
+  const shared = read("src/styles/agentory-foundation.css"), card = shared.slice(shared.indexOf(".ag-smoked--card {"));
+  assert(/backdrop-filter: var\(--glass-blur\)/.test(card.slice(0, card.indexOf("}"))), "the glass layer blurs the room behind it");
   const img = css.slice(css.indexOf(".pd-agent[data-material='glass'] .pd-agent__portrait img {"));
   assert(!/backdrop-filter/.test(img.slice(0, img.indexOf("}"))), "the character is never under a blur");
   assert(!/aurora|pd__aura/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "the dashboard paints no light of its own: the app backdrop is the one light");

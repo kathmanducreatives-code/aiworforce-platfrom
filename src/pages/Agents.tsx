@@ -53,9 +53,9 @@ export default function Agents() {
   }});
   // Read on its own: not every environment has this table, and the roster must not disappear without it.
   const capabilities = useQuery({ queryKey: ['agent-capabilities', workspaceId, roster.data?.map(a => a.id)], enabled: !!roster.data?.length, retry: false, queryFn: async () => {
-    const { data, error } = await supabase.from('agent_capabilities' as never).select('agent_id, capability, enabled').in('agent_id', roster.data!.map(a => a.id));
+    const { data, error } = await supabase.from('agent_capabilities' as never).select('agent_id, capability').in('agent_id', roster.data!.map(a => a.id));
     if (error) throw error;
-    return data as unknown as { agent_id: string; capability: string; enabled: boolean }[];
+    return data as unknown as { agent_id: string; capability: string }[];
   }});
   const activity = useQuery({ queryKey: ['agent-roster-activity', workspaceId], enabled: !!workspaceId, refetchInterval: 30000, queryFn: async () => {
     const { data, error } = await supabase.from('activity_feed').select('*').eq('workspace_id', workspaceId!).order('created_at', { ascending: false }).limit(100);
@@ -68,7 +68,7 @@ export default function Agents() {
     return { ...p, records: rows.filter(a => a.is_default !== false && (a.slug === id || (p.legacySlugs as readonly string[]).includes(a.slug))), slug: id } as Member;
   });
   const known = new Set(canonical.flatMap(a => a.records.map(r => r.id)));
-  const custom: Member[] = rows.filter(a => !known.has(a.id)).map(a => ({ id: a.id, name: a.name, title: `${a.department} specialist`, description: a.role_prompt || 'A specialist created for your workspace.', accentHex: '#39c4a9', capabilities: (capabilities.data ?? []).filter(c => c.agent_id === a.id && c.enabled).map(c => c.capability), records: [a], slug: a.slug, custom: true }));
+  const custom: Member[] = rows.filter(a => !known.has(a.id)).map(a => ({ id: a.id, name: a.name, title: `${a.department} specialist`, description: a.role_prompt || 'A specialist created for your workspace.', accentHex: '#39c4a9', capabilities: (capabilities.data ?? []).filter(c => c.agent_id === a.id).map(c => c.capability), records: [a], slug: a.slug, custom: true }));
   const members = [...canonical, ...custom];
   const member = members.find(a => a.id === selected);
   const loading = roster.isPending;
@@ -104,7 +104,7 @@ export default function Agents() {
         <div className="mt-5 pt-4 border-t border-border flex items-start gap-2 text-xs text-muted-foreground"><Activity className="h-3.5 w-3.5 shrink-0 mt-0.5" /><p className="line-clamp-2">{workState(a) === 'loading' ? 'Loading activity…' : workState(a) === 'failed' ? 'Activity unavailable' : recent(a)[0]?.title ?? 'No recent activity recorded'}</p></div><div className="mt-auto pt-5 flex items-center justify-between"><button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setSelected(a.id)}>View profile</button><button className="inline-flex items-center gap-2 text-xs font-medium hover:text-primary" onClick={() => assign(a)}>Assign task<ArrowUpRight className="h-3.5 w-3.5" /></button></div>
       </AgentDepthCard>)}</div>{visible.length === 0 && <div className="rounded-2xl border border-dashed border-border py-12 text-center"><p className="text-sm text-muted-foreground">{search ? 'No agents match your search.' : 'Build a specialist for the way your team works.'}</p>{!search && <Button className="mt-4" variant="outline" onClick={() => openAgentBuilder()}>Create your first agent</Button>}</div>}
     </section>
-    <Sheet open={!!member} onOpenChange={open => !open && setSelected(null)}><SheetContent className="w-full sm:max-w-xl overflow-y-auto">{member && <AgentProfile
+    <Sheet open={!!member} onOpenChange={open => !open && setSelected(null)}><SheetContent className="ag-smoked--sheet w-full sm:max-w-xl overflow-y-auto">{member && <AgentProfile
       member={member} status={statusOf(member)} tone={toneOf(member)} onAssign={() => assign(member)} onLeave={() => setSelected(null)}
       work={recent(member)} workState={workState(member)} capabilitiesFailed={capabilities.isError}
       onSaved={() => queryClient.invalidateQueries({ queryKey: ['agent-roster', workspaceId] })}

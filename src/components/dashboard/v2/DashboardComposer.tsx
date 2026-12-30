@@ -33,7 +33,7 @@ export default function DashboardComposer({ data, draft }: { data: PremiumDashbo
   const brain = data.brainLoading ? 'Reading Company Brain…' : data.brainFailed ? 'Company Brain unavailable' : data.brainReady ? 'Company Brain connected' : 'Company Brain incomplete';
   return (
     <section className="pd-command ag-chat ag-ws" aria-label="Ask your AI workforce">
-      <div className="pd-command__surface">
+      <div className="pd-command__surface ag-smoked--command">
         <h2 className="sr-only">Ask your AI workforce</h2>
         <p className="pd-command__id">
           {agent

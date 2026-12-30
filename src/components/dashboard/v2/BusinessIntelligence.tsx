@@ -5,6 +5,7 @@ import { Strip, TimeChart, type Part, type SeriesName } from '@/components/analy
 import { usePriorities } from '@/hooks/usePriorities';
 import { analyticsAccount } from '@/lib/analytics/accounts';
 import { accountFunnel, type FunnelStage, type Series } from '@/lib/analytics/analyticsModel';
+import { shortDate } from '@/lib/dashboard/priorities';
 import { signalDays } from '@/lib/dashboard/premiumDashboardModel';
 import { formatAgo } from '@/lib/liveIntelligence';
 import OrionBriefing from './OrionBriefing';
@@ -69,6 +70,7 @@ export default function BusinessIntelligence({ data, onPlan, onAskOrion }: { dat
   }, [s, signalItems, now]);
   const funnel = useMemo(() => (leads.data ? accountFunnel(leads.data.map(analyticsAccount)) : null), [leads.data]);
   const found = funnel?.stages[0].n ?? 0, qualified = funnel?.stages[1].n ?? 0;
+  const latest = signalItems.reduce<string | null>((m, x) => (x.created_at && (!m || x.created_at > m) ? x.created_at : m), null);
   const steps = funnel?.stages.filter((x) => x.id !== 'sent' || x.n > 0) ?? [];
   const states: Part[] = [
     { key: 'running', label: 'Running', n: w.running, tone: 'teal' }, { key: 'planned', label: 'Planned', n: w.planned, tone: 'plain' }, { key: 'awaiting', label: 'To approve', n: w.awaiting, tone: 'amber' }, { key: 'stalled', label: 'Stalled', n: w.stalled, tone: 'faint' },
@@ -79,9 +81,10 @@ export default function BusinessIntelligence({ data, onPlan, onAskOrion }: { dat
       <header className="bi-top"><h2 id="bi-title">Business intelligence</h2><button type="button" className="bi-link" onClick={() => navigate('/analytics')}>View analytics<ArrowRight aria-hidden /></button></header>
       <div ref={body}>
         <div className="bi-snap">
-          <Figure id="signals" label="Market signals" onOpen={() => navigate('/analytics?view=market')} loading={data.signalFeed.loading} value={s && `${s.total}${plus}`}
+          <Figure id="signals" label="Market signals" aside={days && s!.total > 0 ? `Chart shows ${CHART_DAYS} days` : undefined} onOpen={() => navigate('/analytics?view=market')} loading={data.signalFeed.loading} value={s && `${s.total}${plus}`}
             status={s && (s.total ? `${s.verified}${plus} verified${s.last24h ? `, ${s.last24h} new today` : ''}` : 'None recorded yet')}>
-            {days && s!.total > 0 && <TimeChart compact label={`Market signals, last ${CHART_DAYS} days`} series={days} names={SIGNAL_NAMES} height={84} />}
+            {days && s!.total > 0 && (days.buckets.some((b) => b.total > 0) ? <TimeChart compact label={`Market signals, last ${CHART_DAYS} days`} series={days} names={SIGNAL_NAMES} height={84} />
+              : <p className="bi-quiet">None in the last {CHART_DAYS} days{latest && `. The latest is from ${shortDate(latest)}`}.</p>)}
             {s?.capped && <p className="bi-quiet">From the latest {SIGNAL_READ_CAP} signals; days before them are not known.</p>}
           </Figure>
 
@@ -106,29 +109,24 @@ export default function BusinessIntelligence({ data, onPlan, onAskOrion }: { dat
           </div>
         )}
 
-        <OrionBriefing data={data} open={open === 'brief'} onToggle={(o) => (o ? go('brief') : close())} />
+        <OrionBriefing data={data} open={open === 'brief'} onToggle={(o) => (o ? go('brief') : close())}
+          ask={<button type="button" className="bi-link" onClick={onAskOrion} disabled={!data.workspaceId} title="Opens the chat with a prepared question. Nothing is sent until you press Send.">Ask Orion about these numbers</button>} />
       </div>
 
-      <footer className="bi-status">
-        <BrainStatus data={data} onOpen={() => navigate('/company-brain')} />
-        <button type="button" className="bi-link bi-status__ask" onClick={onAskOrion} disabled={!data.workspaceId} title="Opens the chat with a prepared question. Nothing is sent until you press Send.">Ask Orion about these numbers</button>
-        {waiting === null ? <span className="bi-quiet">{data.approvalsError ? 'Decisions could not be read' : ''}</span>
-          : !waiting ? <span className="bi-quiet">No decisions waiting</span>
-            : <button type="button" className="bi-link" onClick={() => navigate('/awaiting-you')}><span data-tone="attention">{waiting} {waiting === 1 ? 'decision' : 'decisions'} waiting</span>Review<ArrowRight aria-hidden /></button>}
-      </footer>
+      <BrainStatus data={data} onOpen={() => navigate('/company-brain')} />
     </section>
   );
 }
 
 /** One figure and its picture. The label opens what is behind it; the chart keeps its own keyboard and tooltip. */
-function Figure({ id, label, value, status, tone, loading, expanded, onOpen, children }: {
-  id: string; label: string; /** null: could not be read, which is not zero. */ value: string | null; status?: ReactNode; tone?: 'attention'; loading: boolean; /** Set when it opens in place. */ expanded?: boolean; onOpen: () => void; children?: ReactNode;
+function Figure({ id, label, aside, value, status, tone, loading, expanded, onOpen, children }: {
+  id: string; label: string; aside?: string; /** null: could not be read, which is not zero. */ value: string | null; status?: ReactNode; tone?: 'attention'; loading: boolean; /** Set when it opens in place. */ expanded?: boolean; onOpen: () => void; children?: ReactNode;
 }) {
   const unread = !loading && value === null;
   return (
     <div className="bi-part" data-part={id}>
       <button type="button" className="bi-part__open" onClick={onOpen} aria-expanded={expanded} aria-controls={expanded === undefined ? undefined : 'bi-metric-detail'}>
-        <span className="bi-metric__label">{label}<ArrowRight aria-hidden /></span>
+        <span className="bi-metric__label">{label}<ArrowRight aria-hidden />{aside && <small>{aside}</small>}</span>
         <span className="bi-part__line">{loading ? <><i className="bi-skelbar" /><span className="sr-only">Loading</span></> : unread ? <span className="bi-metric__none">Unavailable</span> : <span className="bi-metric__n">{value}</span>}
           <span className="bi-metric__status" data-tone={unread ? 'attention' : tone}>{loading ? '' : unread ? 'Could not be read' : status}</span></span>
       </button>
@@ -137,9 +135,9 @@ function Figure({ id, label, value, status, tone, loading, expanded, onOpen, chi
   );
 }
 
+/** Only when these figures rest on an incomplete or unread Company Brain; the page's header says when it is well. */
 function BrainStatus({ data, onOpen }: { data: PremiumDashboardData; onOpen: () => void }) {
   const gaps = data.brain?.missing_fields.length ?? 0;
-  const [tone, text] = data.brainLoading ? [undefined, 'Reading Company Brain'] : data.brainFailed ? ['attention', 'Company Brain could not be read']
-    : !data.brainReady ? ['attention', 'Company Brain incomplete'] : gaps ? ['attention', `Company Brain connected, ${gaps} ${gaps === 1 ? 'gap' : 'gaps'}`] : ['positive', 'Company Brain connected'];
-  return <button type="button" className="bi-brain" data-dot={tone} onClick={onOpen}>{text}</button>;
+  const text = data.brainLoading ? null : data.brainFailed ? 'Company Brain could not be read' : !data.brainReady ? 'Company Brain incomplete' : gaps ? `Company Brain has ${gaps} ${gaps === 1 ? 'gap' : 'gaps'}` : null;
+  return text && <footer className="bi-status"><button type="button" className="bi-brain" onClick={onOpen}>{text}<ArrowRight aria-hidden /></button></footer>;
 }

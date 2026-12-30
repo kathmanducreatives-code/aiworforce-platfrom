@@ -70,7 +70,19 @@ export function decideResult(): Promise<{ data: unknown; error: unknown }> {
 export const extraActivity = (ws: string) => LOAD !== 'heavy' ? [] : ([
   ['ag-atlas', 'plan_complete', 'plan-4', 26], ['ag-orion', 'plan_created', 'plan-2', 3.1], ['ag-lyra', 'awaiting_approval', 'plan-3', 6], ['ag-orion', 'plan_failed', 'px1', 8.6], ['ag-atlas', 'approved', 'plan-4', 30], ['ag-orion', 'plan_failed', 'plan-5', 51], ['ag-orion', 'plan_created', 'px2', 31], ['ag-lisa', 'plan_complete', 'plan-1', 1.4],
 ] as const).map(([agent_id, event_type, plan_id, h], i) => ({ id: `ex-${i}`, workspace_id: ws, plan_id, agent_id, event_type, title: event_type, body: null, metadata: {}, created_at: ago(h) }));
-/** Heavy: the sample signals spread over the last two weeks, so the day chart has something to draw. */
-export const spreadSignals = <T extends object>(xs: T[]): T[] => LOAD !== 'heavy' ? xs : [0.2, 0.9, 1.1, 1.2, 3, 5, 5.4, 8, 11, 12.5].map((d, i) => ({ ...xs[i % xs.length], id: `spread-${i}`, created_at: ago(d * 24) }));
+/**
+ * The sample signals, dated so the charts have something to draw. `?signals=`
+ *   month (default: 24 over a month, some days several) | few (5 on two days) | old (none in the last 30 days) | many (180) | sample (their own dates)
+ */
+const SPREAD: Record<string, number[]> = {
+  month: [0.2, 0.9, 1.1, 1.2, 3, 5, 5.2, 5.4, 6, 8, 8.1, 8.3, 8.4, 11, 12.5, 14, 14.2, 17, 19, 19.3, 19.5, 22, 25, 27, 33, 36, 36.2, 41, 52],
+  few: [9, 9.1, 9.2, 19, 19.2], old: [44, 45, 52, 60], sample: [], many: Array.from({ length: 180 }, (_, i) => ((i * 7919) % 2900) / 100),
+};
+export const spreadSignals = <T extends object>(xs: T[]): T[] => { const at = SPREAD[P.get('signals') ?? 'month'] ?? []; return at.length ? at.map((d, i) => ({ ...xs[(i * 3) % xs.length], id: `spread-${i}`, created_at: ago(d * 24) })) : xs; };
+/** The same signals as their stored rows. */
+export const signalRows = (ws: string, xs: readonly unknown[]) => spreadSignals(xs as { created_at: string; raw: Record<string, unknown>; signal_type: string; source_url: string | null }[]).map((s) => ({
+  id: (s as unknown as { id: string }).id, workspace_id: ws, signal_type: s.signal_type, origin: s.raw.origin, subject_type: s.raw.subject_type, subject_key: `${s.raw.subject_key}-${(s as unknown as { id: string }).id}`, occurred_at: s.raw.occurred_at, occurred_at_basis: s.raw.occurred_at_basis,
+  observed_at: s.created_at, created_at: s.created_at, verification_status: s.raw.verification_status, confidence: s.raw.confidence, provider: 'firecrawl', source_url: s.source_url, legacy_signal_id: null, lifecycle_status: 'active', dedupe_key: (s as unknown as { id: string }).id, normalized_value: s.raw,
+}));
 /** Heavy: several near-identical drafts nobody started, as on the TEST workspace. */
 export const extraDrafts = <T extends { id: string; title: string }>(plans: readonly T[]): T[] => LOAD !== 'heavy' ? [...plans] : [...plans, ...['Monitor US manufacturing with 10–200 employees', 'Monitor US manufacturers with 10–200 employees', 'Monitor United States Manufacturing, Distribution, Field Services, Contracting with 10–200 employees', 'Monitor US manufacturing with 10–200 employees'].map((title, i) => ({ ...plans[0], id: `draft-${i}`, status: 'draft', title, created_at: ago(30 + i * 7) }))];

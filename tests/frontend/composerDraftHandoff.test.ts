@@ -59,7 +59,7 @@ Deno.test("composer wiring: entry points hand off on intent (focus/click/typing/
 Deno.test("desktop history is a docked column; Escape then closes the chat, not the sidebar", () => {
   const ws = read("src/components/chat/workspace/ChatWorkspace.tsx");
   assertStringIncludes(ws, "<Sheet open={!docked && historyOpen}");
-  assertStringIncludes(ws, 'className="ag-chat-sidebar"');
+  assertStringIncludes(ws, 'className="ag-chat-sidebar ag-smoked"');
   const ctx = read("src/contexts/ChatWorkspaceContext.tsx");
   assertStringIncludes(ctx, "if (historyOpenRef.current && !historyDockedRef.current) { setHistoryOpen(false); return; }");
 });

@@ -10,6 +10,7 @@
 //
 // No `@/` imports and no React: unit-tested under Deno (tests/frontend/analyticsModel.test.ts).
 
+import type { FeedSignal } from '../signalFeedModel.ts';
 import { planState, STALE_PLAN_HOURS, type PlanLike, type WorkflowState } from "../dashboard/premiumDashboardModel.ts";
 
 export const time = (iso: string | null | undefined): number => { const t = iso ? Date.parse(iso) : NaN; return Number.isNaN(t) ? NaN : t; };
@@ -159,6 +160,14 @@ export function niceMax(max: number, whole = true): number {
   return 10 * pow;
 }
 
+/** The latest record's time, and the shortest period that would show it. null when nothing is recorded. */
+export function latestRecord<T>(read: Read<T>, p: Period, at: (r: NoInfer<T>) => string | null | undefined, keep: (r: NoInfer<T>) => boolean = () => true): { at: number; range: RangeId } | null {
+  let last = -Infinity;
+  for (const r of read.rows) { const t = keep(r) ? time(at(r)) : NaN; if (t > last) last = t; }
+  if (last === -Infinity) return null;
+  return { at: last, range: RANGES.find((r) => last >= periodOf(r.id, p.now).start)!.id };
+}
+
 export interface Slice { key: string; n: number; /** How many of them satisfy the second question (e.g. verified). */ of?: number }
 
 /** Counts by key, largest first; past `limit` the rest fold into "Other". */
@@ -183,6 +192,8 @@ export interface AnalyticsSignal {
   id: string; at: string | null; verified: boolean; type: string; title: string; company: string | null; url: string | null;
   /** Distinct source websites. null: the evidence records could not be read. */
   hosts: string[] | null;
+  /** The signal as the Signals page reads it, for its row and its report. */
+  record: FeedSignal;
 }
 
 export interface EvidenceQuality { several: number; one: number; none: number }

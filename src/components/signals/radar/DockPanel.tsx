@@ -70,7 +70,7 @@ export default function DockPanel({ open, onClose, label, description, docked, w
   }
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="right" className="rd w-full max-w-full border-l border-white/[0.08] p-0 sm:max-w-[480px]" data-testid={testId}>
+      <SheetContent side="right" className="rd ag-smoked--sheet w-full max-w-full border-l p-0 sm:max-w-[480px]" data-testid={testId}>
         <SheetTitle className="sr-only">{label}</SheetTitle>
         <SheetDescription className="sr-only">{description ?? label}</SheetDescription>
         <div className="rd-panel">{children}</div>

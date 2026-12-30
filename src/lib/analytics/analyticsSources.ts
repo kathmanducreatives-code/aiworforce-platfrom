@@ -56,7 +56,7 @@ export async function readSignals(workspaceId: string): Promise<Read<AnalyticsSi
     rows: signals.map((s) => {
       const v = signalView(s), own = host(s.source_url);
       return {
-        id: s.id, at: s.created_at, verified: s.show_by_default === true, type: sentence(signalTypeLabel(s.signal_type)), title: signalHeadline(s, v).text, company: v.company ?? null, url: s.source_url,
+        id: s.id, record: s, at: s.created_at, verified: s.show_by_default === true, type: sentence(signalTypeLabel(s.signal_type)), title: signalHeadline(s, v).text, company: v.company ?? null, url: s.source_url,
         hosts: known || s.store === 'signals' ? [...new Set([...(sources.get(s.id) ?? []), ...(own ? [own] : [])])] : null,
       };
     }),

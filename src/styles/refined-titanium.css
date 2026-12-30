@@ -4,10 +4,17 @@
  * lets more or less of that light through and adds nothing. No surface may paint a gradient, a glow, a sheen
  * or a coloured edge (tests/frontend/appBackdrop.test.ts holds the line).
  *
- *   MATTE    tables, forms, evidence, settings, history, sidebar   --rt-l1-*   .rt-matte (= .ag-glass, Card)
- *   GLASS    agent cards, composers, Lisa's brief                  --glass-smoked, blurred   .rt-glass
- *   DENSE    docked detail panes and Lyra's panel                  --glass-dense             .rt-pane
- *   OVERLAY  menus, dialogs, the command centre                    --glass-overlay, blurred  .rt-elevated (= .ag-float)
+ *   MATTE    tables, forms, evidence, settings, history            --rt-l1-*   .rt-matte (= .ag-glass, Card)
+ *   NAV      the sidebar and the conversation list               --glass-nav, blurred      .ag-smoked
+ *   SHEET    a detail panel that slides over a page              --glass-sheet, blurred
+ *   CARD     agent cards                                          --glass-card, blurred     .ag-smoked--card
+ *   COMMAND  composers: where you type a request                  --glass-command           .ag-smoked--command
+ *   FLOAT    menus, search, dialogs                               --glass-float, blurred    .ag-float (= .rt-elevated)
+ *   GLASS    Lisa's brief, an approval, the intelligence card     --glass-smoked, blurred   .rt-glass
+ *   DENSE    docked detail panes and Lyra's panel                 --glass-dense             .rt-pane
+ *
+ * One family: a neutral film over soft smoke, a fine light line with a dark one outside it (--glass-rim). The nearer a
+ * surface is and the more there is to read on it, the denser its film. Charts, tables and forms are not glass.
  *
  * Blur is used where something other than the (already soft) light can sit behind: cards over stars, overlays,
  * sticky bars over scrolling content. A docked pane needs none.
@@ -30,10 +37,10 @@
   --rt-l2-shadow: var(--glass-shadow);
 
   /* overlay */
-  --rt-l3-bg: var(--glass-overlay);
+  --rt-l3-bg: var(--glass-float);
   --rt-l3-line: rgb(255 255 255 / 0.1);
   --rt-l3-top: var(--rt-l3-line);
-  --rt-l3-shadow: 0 24px 64px -28px rgb(0 0 0 / 0.8);
+  --rt-l3-shadow: var(--glass-rim), var(--glass-rise);
 
   /* what is chosen: a neutral lift and a two-pixel teal rail — the same on every list, tab and row */
   --rt-select: linear-gradient(#4ac2a5, #4ac2a5) 0 50% / 2px calc(100% - 22px) no-repeat, rgb(255 255 255 / 0.05);
@@ -78,6 +85,7 @@
   background-color: var(--rt-l3-bg);
   border: 1px solid var(--rt-l3-line);
   border-top-color: var(--rt-l3-top);
+  -webkit-backdrop-filter: var(--glass-float-blur); backdrop-filter: var(--glass-float-blur);
   box-shadow: var(--rt-l3-shadow);
 }
 
@@ -99,7 +107,7 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   transition: opacity var(--rt-t) var(--rt-ease);
 }
-.ag-composer:not(.ag-composer--embedded):focus-within { box-shadow: var(--ag-ti-inset), var(--rt-composer-halo), 0 12px 32px -18px rgb(0 0 0 / 0.7); }
+.ag-composer:not(.ag-composer--embedded):focus-within { box-shadow: var(--ag-ti-inset), var(--rt-composer-halo), var(--glass-rim), var(--glass-rise); }
 .ag-composer:focus-within::before { opacity: 1; }
 .ag-composer--embedded::before { display: none; }
 /* send: platinum when there is something to send; a quiet, clearly inert well when there is not */
@@ -121,23 +129,26 @@
 .ag-composer :is(button, [role='combobox']):focus-visible,
 .pd-command :is(button, [role='combobox']):focus-visible { outline: 2px solid rgb(var(--ag-emerald) / 0.7); outline-offset: 2px; }
 
-/* ── SIDEBAR — neutral charcoal navigation ──────────────────────────────────────────────── */
+/* ── SIDEBAR — smoked glass (.ag-smoked, agentory-foundation.css) ──────────────────────────────────────────────── */
 /* doubled class: beats sidebar.css, which a component imports after this sheet */
 .sb.sb {
-  --sb-bg: rgb(16 16 18 / 0.93);
-  --sb-edge: rgb(255 255 255 / 0.07);
   --sb-divider: rgb(255 255 255 / 0.055);
-  --sb-text: #a9adb2;
+  --sb-text: #b0b4ba;
   --sb-text-hover: #e6e8ea;
-  --sb-icon: #8a8e94;
+  --sb-icon: #93979d;
   --sb-icon-hover: #c5c9cd;
   /* the open page: a neutral lift, marked by its teal rail and icon */
-  --sb-surface-active: rgb(255 255 255 / 0.065);
-  --sb-surface-hover: rgb(255 255 255 / 0.035);
+  --sb-surface-active: rgb(255 255 255 / 0.08);
+  --sb-surface-hover: rgb(255 255 255 / 0.04);
 }
-.sb .sb__surface { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04); }
+/* a pane set in the glass: held by an even line, not by light */
+.sb .sb__surface { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05); }
+/* search is cut into the glass, so it is darker than it */
+:root:not([data-theme='light']) .sb:not([data-collapsed='true']) .sb__search { background: rgb(0 0 0 / 0.24); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+:root:not([data-theme='light']) .sb:not([data-collapsed='true']) .sb__search:hover { background: rgb(0 0 0 / 0.16); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.sb .sb__search:focus-visible { box-shadow: var(--sb-focus) !important; }
 .sb .sb__row[data-active='true'] .sb__icon { color: var(--ag-mint); }
-.sb .sb__rail { top: 11px; height: 14px; }
+.sb .sb__rail { top: 10px; height: 13px; }
 [data-theme='light'] .sb .sb__surface { box-shadow: none; }
 
 /* ── AGENT CARDS — the material is --glass-smoked (premium-dashboard.css) ── */

@@ -2,7 +2,7 @@
 // recorded is not counted as free, and opening the page only reads.
 import { assert, assertEquals, assertFalse } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  accountFunnel, agentWork, bucketsFor, callUsd, creditsUsed, evidenceKey, evidenceQuality, joinSeries, knownFrom, niceMax, periodCount, periodOf, runningTotal,
+  accountFunnel, agentWork, bucketsFor, callUsd, creditsUsed, evidenceKey, evidenceQuality, joinSeries, knownFrom, latestRecord, niceMax, periodCount, periodOf, runningTotal,
   series, spendByProvider, stageReached, summarizeApprovals, summarizeCalls, tally, taskOutcome, workflowCounts,
   type AnalyticsAccount, type AnalyticsApproval, type AnalyticsCall, type AnalyticsSignal, type AnalyticsTask, type RangeId,
 } from "../../src/lib/analytics/analyticsModel.ts";
@@ -111,6 +111,13 @@ Deno.test("credits held or granted are not usage", () => {
   assertEquals([niceMax(0), niceMax(3) >= 3, niceMax(0.07, false) >= 0.07], [niceMax(0), true, true]);
 });
 
+Deno.test("an empty period names the latest record and a period that shows it, and never invents one", () => {
+  assertEquals(latestRecord({ rows: [], capped: false }, periodOf("7d", NOW), at), null);
+  assertEquals(latestRecord({ rows: [{ at: null }], capped: false }, periodOf("7d", NOW), at), null, "a record without a date is not dated for it");
+  assertEquals(latestRecord({ rows: rows(24 * 40, 24 * 60), capped: false }, periodOf("7d", NOW), at), { at: Date.parse(ago(24 * 40)), range: "90d" });
+  assertEquals(latestRecord({ rows: rows(24 * 400), capped: false }, periodOf("7d", NOW), at)?.range, "all");
+});
+
 Deno.test("Analytics only reads: no function call, no write, no brief request", () => {
   const files = ["src/lib/analytics/analyticsSources.ts", "src/lib/analytics/analyticsModel.ts", "src/lib/analytics/accounts.ts", "src/hooks/useAnalytics.ts", "src/pages/Analytics.tsx", ...["sections.tsx", "records.ts", "charts.tsx", "Panel.tsx", "RecordsSheet.tsx"].map((f) => `src/components/analytics/${f}`)].map(read).join("\n").replace("n.delete(key)", ""); // clearing an address parameter
   assertFalse(/functions\s*\.invoke|invokeFunction|requestExecutiveBrief|sendAgentCommand|\.rpc\(|\.(insert|update|upsert|delete)\(/.test(files));
@@ -123,6 +130,35 @@ Deno.test("Analytics is reachable, and says what is not recorded", () => {
   assert(/path="\/analytics" element=\{\s*<ProtectedRoute><MainLayout><Analytics/.test(read("src/App.tsx")), "signed-in only, inside the shell");
   for (const f of ["src/components/Sidebar.tsx", "src/components/MobileHeader.tsx", "src/components/shared/CommandPalette.tsx"]) assert(/['"]\/analytics['"]/.test(read(f)), f);
   const s = read("src/components/analytics/sections.tsx");
-  for (const said of ["Replies, meetings and customers are not recorded", "No numeric targets are stored", "It is not a qualified prospect", "without a recorded cost", "Only your own reviews"]) assert(s.includes(said), said);
+  for (const said of ["Replies, meetings and customers are not recorded", "It is not a qualified prospect", "without a recorded cost", "Only your own reviews"]) assert(s.includes(said), said);
   assertFalse(/\brevenue\b|\bROI\b/i.test(s));
+});
+
+// The metrics bar was once cut off after its fourth line: its wrapper shared a class with a headline that is clamped.
+Deno.test("nothing in the metrics bar cuts a figure off, and its classes belong to it alone", () => {
+  const css = read("src/components/analytics/analytics.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /\.an-(metrics|figs)/.test(m[1]) && !/an-hint/.test(m[1]));
+  assert(rules.length > 8);
+  for (const [, selector, body] of rules) assertFalse(/line-clamp|text-overflow|overflow:\s*(hidden|clip)|white-space:\s*nowrap|(?<![-\w])(max-)?height:/.test(body), selector.trim());
+  const panel = read("src/components/analytics/Panel.tsx"), sections = read("src/components/analytics/sections.tsx");
+  assert(panel.includes('className="an-metrics"') && panel.includes('className="an-figs"'));
+  assertFalse(/an-metrics|an-figs/.test(sections), "only KpiStrip draws the bar");
+  assertEquals(sections.match(/<KpiStrip /g)?.length, 5, "every tab opens its figures with the same bar");
+});
+
+Deno.test("a figure's signals open in one panel, as the Signals page's own row and report", () => {
+  const s = read("src/components/analytics/SignalsDrill.tsx"), page = read("src/pages/Analytics.tsx");
+  assertEquals([s.match(/<DossierPanel /g)?.length, s.match(/<SignalIntelPanel /g)?.length, s.match(/<SignalRow /g)?.length], [1, 1, 1]);
+  assertFalse(/SheetContent|<Sheet\b|DockPanel/.test(s), "no second panel");
+  assert(page.includes("<RecordsSheet drill={drill?.signals ? null : drill}") && page.includes("<SignalsDrill drill={drill?.signals ? drill : null}"), "never both at once");
+  assert(/hidden=\{!!openId\}/.test(s) && s.includes("onBack: back") && s.includes("onEscape="), "the report takes the list's place, and there is a way back");
+  assertFalse(/functions\s*\.invoke|invokeFunction|\.from\(|\.rpc\(|useSignalFeed/.test(s), "it reads nothing of its own and starts nothing");
+  assert(s.includes("safeSourceUrl(signal.url)"), "source links are checked");
+  assert(read("src/lib/analytics/analyticsSources.ts").includes("record: s"), "the row that was counted is the row that opens");
+});
+
+Deno.test("Analytics points to the brief, the Lead Library and Company Brain; it does not repeat them", () => {
+  const s = read("src/components/analytics/sections.tsx");
+  assertFalse(/useCompanyBrain|normalizeCompanyBrain/.test(s), "who you are looking for lives in Company Brain");
+  assert(s.includes("'/dashboard?open=brief'") && s.includes("['Lead Library', '/leads']"));
 });

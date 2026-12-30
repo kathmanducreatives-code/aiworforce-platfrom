@@ -128,15 +128,10 @@ Deno.test("v3-5. company actor shapes normalize with name/HQ/founded", async () 
   assertEquals(b.employee_count, "87");
   assert(!isSparseCompanyLinkedIn(b));
 
-  // Fallback actor engages when the primary returns junk.
-  const { deps, calls } = actorDeps({
-    "curious_coder/linkedin-company-scraper": [{ id: "junk" }],
-    "apimaestro/linkedin-company-detail": [ACTOR_COMPANY_SHAPE_A],
-  });
+  // Junk is a failed read, reported once. A second actor would be a second purchase.
+  const { deps, calls } = actorDeps({ "harvestapi/linkedin-company": [{ id: "junk" }] });
   const r = await enrichCompanyFromLinkedIn({ companyUrl: COMPANY_URL }, deps);
-  assert(r.ok);
-  assertEquals(calls.length, 2);
-  assertEquals(r.actor_used, "apimaestro/linkedin-company-detail");
+  assertEquals([r.ok, r.error, calls.length], [false, "sparse_company_data", 1]);
 });
 
 // ------------------------------------------------ 6-7. page selection rules --

@@ -144,7 +144,7 @@ export function AgentCard({ agent, state, live, cutout, primary, onPrimary, cove
       aria-label={`${agent.name}, ${agent.title}`}
       style={cutout ? ({ '--pd-portrait': `url("${cutout}")` } as CSSProperties) : undefined}
     >
-      <div className="pd-agent__glass" aria-hidden />
+      <div className="pd-agent__glass ag-smoked--card" aria-hidden />
       <div className="pd-agent__portrait" aria-hidden>
         {/* sync: with async decoding Safari's first paint can leave some portraits blank */}
         <img src={src} ref={face} alt="" decoding="sync" />

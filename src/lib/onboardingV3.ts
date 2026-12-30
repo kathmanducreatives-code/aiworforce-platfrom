@@ -147,6 +147,8 @@ export function buildSavePatch(args: {
       description: company.description || brain.company.description,
       stage: company.stage || brain.company.stage,
       team_size: company.team_size || brain.company.team_size,
+      // The address the person typed; omitted when blank so a saved one is not cleared.
+      ...(company.linkedin_url ? { linkedin_url: company.linkedin_url } : {}),
     },
     founder: {
       ...brain.founder,

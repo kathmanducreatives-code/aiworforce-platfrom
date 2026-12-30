@@ -41,13 +41,49 @@ dashboard and calm on tables, chat and settings; it never resets between pages a
 Rules:
 
 - Neutral surfaces dominate. Emerald marks *the one thing to do* and *where you are* — never a background wash.
-- Glass (translucent fill + hairline + blur) only on the dashboard hero and floating surfaces over imagery.
+- Glass (translucent film, hairline, blur) only on navigation, agent cards, composers and surfaces that float over the page.
+- **Navigation is smoked glass** (`.ag-smoked`: the sidebar, the chat's conversation list). The room is almost black at its left edge, so
+  glass there has nothing to show; a still layer of smoke (`--ag-smoke`) stands behind it, cut to its exact width, and the page beside it is
+  untouched. Keep the glass between about 9 and 38 of 255 so that the smallest label stays above 4.5:1.
+- **The same glass at five strengths** (tokens `--glass-*` in `styles/agentory-foundation.css`, ladder in `styles/refined-titanium.css`):
+
+  | Class | For | Film | Haze |
+  |---|---|---|---|
+  | `.ag-smoked` | sidebar, conversation list | 50% | the room's smoke behind it |
+  | `.ag-smoked--card` | agent cards | 62% | yes, one stretch shared by the row (`--haze-w`, `--haze-x`) |
+  | `.ag-smoked--command` (and `.ag-composer`) | where a request is typed | 78% | yes, broad |
+  | `.ag-float` | menus, popovers, tooltips; search and dialogs | 80%, page dimmed behind | only the large ones |
+  | `.ag-sheet` / `.ag-smoked--sheet` | a panel that slides over a page | 80% | no |
+
+  What makes them one family is the neutral film and the edge: a fine light line with a dark one outside it (`--glass-rim`). `--glass-haze` is
+  the sidebar's smoke, thinner. No surface is brighter than the sidebar's brightest point (about 30 of 255), and the faintest text stays above
+  4.5:1. Popover, DropdownMenu, Select, Tooltip, Dialog and Sheet already use the material: do not restyle them, and do not write a new
+  `rgb()` fill or `blur()` for a floating surface.
+- **Not glass:** charts, tables, forms, evidence, docked reading panes, and the Overview's Business intelligence card (plain fill, shared edge).
+  Every strength turns solid without `backdrop-filter` or when reduced transparency is asked for.
   Dense pages (tables, lists, settings) use opaque `--ag-elevated` — no `backdrop-filter`.
 - One moving ambient light for the whole app (see above); chat adds only a faint static glow at the top.
 - Composer: one surface, no nested boxes (`.ag-composer`, `.ag-composer--embedded` inside a glass card).
 
 New names were used deliberately: `index.css` defines `--ag-text`/`--ag-surface` as RGB triplets while
 `agentory-chat.css` defines the same names as hex. The foundation re-points the old names only inside `.ag-chat`.
+
+## 1.1 Craft rules (2026-12-29)
+
+First applied to Analytics, the Overview's Business intelligence and the sidebar; other pages still use the older sizes.
+
+- **One scale** (`styles/typography.css`): `--tx-note` 12, `--tx-label` 13, `--tx-text` 14, `--tx-head` 14/500, `--tx-lead` 22,
+  `--tx-figure` 28. Weights: 400 reads, 500 names, 600 titles. Use `font: var(--tx-label)`; do not add a size between two steps.
+- **One sheet, no boxes.** A page is divided by one hairline above each section. A panel is only for something that lies over
+  or apart from the page (the Overview's intelligence card, a sheet, a menu).
+- **Charts are continuous and settled.** Solid columns, lines with a soft area, thin progress bars, rings and one funnel, as approved in
+  `0258e236` and restored 2026-12-29. One block or cell per record was tried and rejected; a new chart form needs approval first.
+  A day known to be empty has a short tick on the ground line; an unknown day has none.
+- **Figures share one line**: name, number and note on common baselines, rules in the middle of the gap. A figure never truncates.
+- **A class belongs to one component.** Two components sharing a class name is how the metrics bar came to be clipped.
+- **Colour means state**: teal is verified, qualified or completed; amber waits for you; red failed; everything else is grey.
+- **Say it once.** No label, badge or link repeats what is already on screen. An explanation sits behind the title's dotted underline.
+- Grids that hold text use `minmax(0, 1fr)`, or one unwrapped line widens the page.
 
 ## 1a. Agent status language (`lib/agent3d/agentStatus.ts`, `AgentStatusChip`, `.ag-status`)
 
@@ -68,7 +104,7 @@ same chip. Chat activity dots use the working blue; per-agent identity hues are 
 ## 1b. Sidebar
 
 Graphite `rgb(13 17 17 / 0.94)`, 1.5px strokes on one icon chassis (chat included), 18px group rhythm,
-a neutral lit active pane with a 2px emerald rail and emerald icon, real tooltips when collapsed
+a neutral active pane (no outline) with a 2px emerald rail and emerald icon, one label weight in every state, counts as plain numbers rather than pills, real tooltips when collapsed
 (keyboard focus shows them), 220ms collapse. Credits are neutral; a failed read says "Credits unavailable"
 instead of a fabricated "0 / Low".
 
