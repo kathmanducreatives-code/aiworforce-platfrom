@@ -1,5 +1,6 @@
 // ALEXANDRIA PROVIDER ADAPTER: off by default, decided by code, bought once, never "free" when unclear.
 // Every answer is invented. No network.
+import { POSTING_WINDOW_DAYS } from "../../../../supabase/functions/_shared/lisa/extract.ts";
 import { assert, assertEquals, assertNotEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { byId, CATALOGUE, providerOf } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
 import { sendAlexandria } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/client.ts";
@@ -8,7 +9,7 @@ import { acceptable, compareContract, DISPUTED_UNIT, nextPage, pilots, SENT } fr
 import { memoryPurchases } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
 import { choose, type Need, type Plan, planLookups } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
 import { type Approval, type CallRequest, check, questionHash, readResponse } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
-import { type Deps, recoverPurchase, runLookups, withoutPeople } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
+import { type Deps, recoverPurchase, runLookups, withoutPeople, translate } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
 import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
 import { planDiscovery } from "../../../../supabase/functions/_shared/discoveryProviders/routing.ts";
 import { PROVIDER_IDS } from "../../../../supabase/functions/_shared/discoveryProviders/types.ts";
@@ -324,6 +325,23 @@ Deno.test("answers become our own records, and people are removed before anythin
   // Events need a confirmed company. Without one, nothing is guessed.
   const n = await go(world(() => ({ status: 200, body: answer(FOUND, 10) })), [NEWS]);
   assertEquals(n[0].evidence, { observations: [], companies: [], website: null, raw: null, left_out: { no_company: 1 } });
+});
+
+Deno.test("an answer about one company is never written down under another", async () => {
+  const job = { postings: [{ id: "1", title: "Buyer", hosted_url: "https://jobs.lever.co/acme/1", created_at: "2026-12-20T00:00:00Z" }] };
+  const need: Need = { need: "company_openings", domain: "acme.example", board: { system: "lever", slug: "acme", confirmed: true } };
+  const read = async (n: Need, domain: string, data: unknown) => translate((await planLookups("lisa", [n])).steps[0], data, { about: { name: "Acme", domain }, category: "expansion", watchTitles: ["Buyer"] }, new Date("2026-12-30T00:00:00Z"));
+  const right = await read(need, "acme.example", job);
+  assertEquals(right.observations.map((o) => [o.company_name, o.company_domain]), [["Acme", "acme.example"]]);
+  for (const n of [need, NEWS]) { const e = await read(n, "other.example", n === NEWS ? FOUND : job); assertEquals([e.observations.length, e.left_out], [0, { asked_about_another_company: 1 }]); }
+});
+
+Deno.test("hiring: old jobs are neither paid for nor used to call a company hiring", async () => {
+  const p = await planLookups("lisa", [{ need: "companies_hiring", titles: ["Plant Manager"], limit: 2 }]);
+  assertEquals(p.steps[0].options.days_ago, POSTING_WINDOW_DAYS);
+  const j = (id: string, job_title: string, date_posted: string | null) => ({ _id: id, job_title, company_name: `Co ${id}`, company_link: `https://${id}.example`, application_link: `https://${id}.example/job`, date_posted });
+  const e = translate(p.steps[0], { jobs: [j("now", "Plant Manager", "2026-12-20"), j("old", "Plant Manager", "2026-11-01"), j("undated", "Plant Manager", null), j("other", "Receptionist", "2026-12-20")] }, {}, new Date("2026-12-30T00:00:00Z"));
+  assertEquals([e.companies.map((c) => c.domain), e.observations.length, e.left_out], [["now.example"], 1, { outside_date_window: 1, undated: 1, not_a_watched_role: 1 }]);
 });
 
 Deno.test("contract check: price, unit, missing tool and unknown options are all noticed", () => {

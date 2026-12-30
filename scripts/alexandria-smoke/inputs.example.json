@@ -1,15 +1,20 @@
 {
   "note": "Public test questions. Copy to inputs.json and change them if you like. No customer data.",
   "website_name": "GitLab",
+  "website_domain": "gitlab.com",
   "events_domain": "gitlab.com",
   "openings_domain": "gitlab.com",
+  "watch_titles": ["Account Executive", "Product Manager", "Software Engineer"],
   "hiring_title": "Plant Manager",
   "hiring_country": "United States",
-  "greenhouse_board": "gitlab",
-  "ashby_board": "ashby",
-  "lever_board": "outreach",
-  "workable_board": "workable",
+  "boards": {
+    "greenhouse": { "slug": "gitlab", "name": "GitLab", "domain": "gitlab.com" },
+    "ashby": { "slug": "ashby", "name": "Ashby", "domain": "ashbyhq.com" },
+    "lever": { "slug": "outreach", "name": "Outreach", "domain": "outreach.io" },
+    "workable": { "slug": "workable", "name": "Workable", "domain": "workable.com" }
+  },
   "filing_name": "Anduril Industries",
+  "filing_domain": "anduril.com",
   "filing_accession": "0002076887-26-000001",
   "trend_term": "warehouse automation",
   "trend_country": "US"

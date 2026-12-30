@@ -4,6 +4,7 @@ import { assert, assertEquals, assertStringIncludes } from "https://deno.land/st
 import { chooseWebsite, companiesFromOpenings, filingDifference, mapFormD, mapNewsEvents, mapOpenings, observeOpenings } from "../../../../supabase/functions/_shared/lisa/alexandriaMap.ts";
 import { firecrawlSearchCredits } from "../../../../supabase/functions/_shared/lisa/costModel.ts";
 import { unitsToRecord } from "../../../../supabase/functions/_shared/lisa/pipeline.ts";
+import { POSTING_WINDOW_DAYS } from "../../../../supabase/functions/_shared/lisa/extract.ts";
 import type { Observation } from "../../../../supabase/functions/_shared/lisa/types.ts";
 import { eventInstance, verify } from "../../../../supabase/functions/_shared/lisa/verify.ts";
 
@@ -22,6 +23,21 @@ Deno.test("website: one exact name only, and a bad address is not an address", (
   assertEquals(chooseWebsite("Tarn Valley", [{ name: "Tarn Valley Foods", domain: "a.example" }]).why, "no_exact_name");
   for (const bad of [null, {}, "x", [null], [{ name: "Tarn Valley", domain: "not a site" }], [{ name: "Tarn Valley" }]]) assertEquals(chooseWebsite("Tarn Valley", bad).website, null);
   assertEquals(chooseWebsite("", [{ name: "", domain: "a.example" }]).website, null);
+});
+
+Deno.test("website: a page of the same site is not a second company, another address still is", () => {
+  const n = "Tarn Valley", at = (...d: string[]) => chooseWebsite(n, d.map((domain) => ({ name: n, domain })));
+  assertEquals(at("about.tarnvalley.example", "tarnvalley.example", "https://www.tarnvalley.example/x").website, "tarnvalley.example");
+  for (const two of [["tarnvalley.example", "tarnvalley.test"], ["tarnvalley.example", "nottarnvalley.example"], ["a.tarnvalley.example", "b.tarnvalley.example"]]) assertEquals(at(...two), { website: null, why: "several_companies" });
+});
+
+Deno.test("openings: live but old, closed, unwatched and 'no roles given' are four different reasons", () => {
+  const post = (id: string, title: string, created_at: string) => ({ id, title, hosted_url: `https://jobs.lever.co/t/${id}`, created_at });
+  const rows = mapOpenings("lever", { postings: [post("1", "Senior Account Executive", "2026-12-15T09:28:15Z"), post("2", "Account Executive", "2026-10-19T00:00:00Z"), post("3", "Forklift Driver", "2026-12-15T00:00:00Z"), post("4", "Account Executive", "2026-11-30T23:59:00Z"), post("5", "Account Executive", "2026-11-29T00:00:00Z")] }, { ...ABOUT, board_confirmed: true }).rows;
+  const at = { now: NOW, windowDays: POSTING_WINDOW_DAYS };
+  const got = observeOpenings([...rows, { ...rows[0], provider_job_id: "6", closed: true }], { ...at, watchTitles: ["Account Executive"] });
+  assertEquals([got.rows.map((o) => o.attributes.provider_job_id), got.kept.map((o) => o.provider_job_id), got.left_out], [["1", "4"], ["1", "4"], { outside_date_window: 2, not_a_watched_role: 1, closed: 1 }]);
+  assertEquals(observeOpenings(rows, { ...at, watchTitles: [] }).left_out, { outside_date_window: 2, no_watched_roles_given: 3 });
 });
 
 Deno.test("events: the article is the source, and its date is not the date the provider found it", () => {
@@ -86,9 +102,9 @@ Deno.test("openings: 'first seen' is never told as 'posted', and closed or forei
   assert(!/posted/.test(seen.description));
   assertEquals([seen.date_precision, seen.attributes.posted_at, seen.attributes.first_seen_at], ["approximate", null, "2026-12-12"]);
   assertStringIncludes(observeOpenings(mapOpenings("predictleads", pl({ posted_at: "2026-12-11T00:00:00Z" }), ABOUT).rows, ctx).rows[0].description, "on 2026-12-11");
-  assertEquals(observeOpenings(mapOpenings("predictleads", pl({ status: "closed" }), ABOUT).rows, ctx).left_out, { expired_posting: 1 });
+  assertEquals(observeOpenings(mapOpenings("predictleads", pl({ status: "closed" }), ABOUT).rows, ctx).left_out, { closed: 1 });
   assertEquals(mapOpenings("predictleads", pl({}, "other.example"), ABOUT).left_out, { other_company: 1 });
-  assertEquals(observeOpenings(mapOpenings("predictleads", pl({ title: "Forklift Driver" }), ABOUT).rows, ctx).left_out, { below_significance: 1 });
+  assertEquals(observeOpenings(mapOpenings("predictleads", pl({ title: "Forklift Driver" }), ABOUT).rows, ctx).left_out, { not_a_watched_role: 1 });
 });
 
 Deno.test("openings: similar titles are refused, and found companies carry no size", () => {

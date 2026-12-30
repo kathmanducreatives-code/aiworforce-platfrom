@@ -519,6 +519,8 @@ export function extract(hit: SearchHit, subject: WatchSubject, category: LisaCat
 // says to watch (jobs_to_watch + hiring triggers), never for its buyer personas (a CEO may be the
 // buyer; an Account Executive vacancy is the signal). Closed, out-of-window, undated and duplicate
 // postings never become a current event.
+/** A posting older than this is not current hiring. One number for every source of postings. */
+export const POSTING_WINDOW_DAYS = 30;
 export interface JobExtractContext {
   /** Titles whose hiring is a buying signal (jobs_to_watch ∪ hiring triggers). */
   watchTitles: string[];

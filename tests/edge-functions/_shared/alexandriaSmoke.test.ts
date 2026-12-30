@@ -1,6 +1,6 @@
 // The script a person runs for the first real calls. Every answer here is invented.
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { CAP, type Inputs, type Io, main, plans, shape } from "../../../scripts/alexandria-smoke/run.ts";
+import { CAP, contextFor, type Inputs, type Io, main, plans, shape, websiteCheck } from "../../../scripts/alexandria-smoke/run.ts";
 import { pilots, SENT } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
 import { byId, CATALOGUE, providerOf } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
 
@@ -93,6 +93,53 @@ Deno.test("live, the billing question: Hirebase alone, two jobs, and a lower sta
   assert(!per.w.said.some((s) => s.startsWith("CHECK")));
   const all = io(ok, { journal: per.w.journal }); await main(["--live=all", TERMS], inputs, all.x);
   assert(all.w.sent.every((s) => s.call.provider !== "hirebase"), "not bought twice");
+});
+
+// ── What the first real answers showed (30 December): invented rows in the same shape ──
+const LEVER = [["Senior Product Manager", "2026-12-02"], ["Billing Supervisor", "2026-12-04"], ["Account Executive", "2026-10-19"], ["Staff Software Engineer", "2024-09-24"]]
+  .map(([title, d], n) => ({ id: `job-${n}`, title, created_at: `${d}T09:28:15Z`, hosted_url: `https://jobs.lever.co/outreach/job-${n}` }));
+const NAMES = [{ name: "GitLab", domain: "gitlab.com" }, { name: "GitLab Pages", domain: "pages.example" }, { name: "Gitlab Inc.", domain: "gitlab.example" }];
+const first = (c: Call) => ({ data: { alexandria: [c.provider === "lever-co" ? { creditsCost: 1, data: { postings: LEVER } } : { creditsCost: 0, data: NAMES }] } });
+
+Deno.test("each answer is read as its own company, with roles to look for", async () => {
+  const steps = (await plans(inputs, "all")).flatMap((p) => p.steps);
+  const about = Object.fromEntries(steps.map((s) => [s.capability, contextFor(s, inputs).about?.domain ?? null]));
+  assertEquals([about["lever-co/jobs/postings"], about["ashbyhq-com/jobs/jobs"], about["greenhouse-io/jobs/jobs"], about["sec-gov/filings/form_d_search"]], ["outreach.io", "ashbyhq.com", "gitlab.com", "anduril.com"]);
+  for (const s of steps) if ("domain" in s.need) assertEquals(contextFor(s, inputs).about?.domain, s.need.domain, s.capability);
+  assert(inputs.watch_titles.length > 0);
+  const a = io(first); await main(["--live=first", TERMS], inputs, a.x);
+  const [web, jobs] = (a.w.report as { lines: Record<string, unknown>[] }).lines;
+  assertEquals([jobs.records, jobs.left_out], [1, { not_a_watched_role: 1, outside_date_window: 2 }]);
+  assertEquals(web.website, { why: "several_companies", right: null, suggestions: 3, with_this_exact_name: 2, different_addresses: 2, expected_position: 1, others_inside_expected: 0, others_same_word_other_ending: 1 });
+});
+
+Deno.test("reread: the stored answers again, with no key, no request and no change", async () => {
+  const a = io(first); await main(["--live=first", TERMS], inputs, a.x);
+  const later = io(() => { throw new Error("must not send"); }, { journal: a.w.journal }); later.x.now = () => new Date("2027-03-01T00:00:00Z");
+  assertEquals([await main(["--reread"], inputs, later.x), later.w.sent.length, later.w.keys, later.w.asked.length, later.w.journal === a.w.journal], [0, 0, 0, 0, true]);
+  const pick = (r: unknown) => (r as { lines: Record<string, unknown>[] }).lines.map((l) => [l.capability, l.records, l.left_out, l.website]);
+  assertEquals(pick(later.w.report), pick(a.w.report), "the same counts, whatever the day");
+  assert(!/GitLab|Billing|job-|example/.test(JSON.stringify(later.w.report) + later.w.said.join()));
+  assertEquals(await main(["--reread"], inputs, io(ok).x), 1);
+  assertEquals(await main(["--reread", "--live=all"], inputs, later.x), 2);
+  const other = io(ok, { journal: a.w.journal }); await main(["--reread"], { ...inputs, website_name: "Other" }, other.x);
+  assert(other.w.said.some((s) => s.startsWith("skipped")));
+  // One lost answer has nothing to read, and does not stop the others.
+  const lost = io((c, n) => n === 2 ? "lost" : first(c)); await main(["--live=first", TERMS], inputs, lost.x);
+  assertEquals(await main(["--reread"], inputs, lost.x), 0);
+});
+
+Deno.test("website check: position of the known address, without choosing it", () => {
+  assertEquals(websiteCheck("GitLab", "gitlab.com", [{ name: "GitLab", domain: "gitlab.com" }]).right, true);
+  assertEquals(websiteCheck("GitLab", "gitlab.com", [{ name: "GitLab", domain: "gitlab.example" }]).right, false);
+  const none = websiteCheck("GitLab", "gitlab.com", [{ name: "GitLab Pages", domain: "x.example" }]);
+  assertEquals([none.why, none.right, none.expected_position], ["no_exact_name", null, null]);
+});
+
+Deno.test("live: a price that is too high on the last request of one part also stops the next part", async () => {
+  const a = io((c) => c.provider === "sec-gov" && c.capability.endsWith("form_d") ? { data: { alexandria: [{ creditsCost: 9, data: {} }] } } : ok(c));
+  assertEquals(await main(["--live=all", TERMS], inputs, a.x), 1);
+  assert(a.w.sent.every((s) => s.call.provider !== "firecrawl-trends"));
 });
 
 Deno.test("shape: names and types, never values", () => {

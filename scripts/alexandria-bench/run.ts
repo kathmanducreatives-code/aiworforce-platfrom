@@ -6,6 +6,7 @@
 // Two things are approximations and are marked so in QUALITY_BENCHMARK_PLAN.md: reading an event
 // out of a headline (the case states it), and the final fit decision (country and size only).
 
+import { POSTING_WINDOW_DAYS } from "../../supabase/functions/_shared/lisa/extract.ts";
 import { mergeRecords } from "../../supabase/functions/_shared/discoveryProviders/normalize.ts";
 import type { ProviderCompany } from "../../supabase/functions/_shared/discoveryProviders/types.ts";
 import { chooseWebsite, filingDifference, type Mapped, mapFormD, mapNewsEvents, mapOpenings, observeOpenings } from "../../supabase/functions/_shared/lisa/alexandriaMap.ts";
@@ -73,7 +74,7 @@ export async function runCase(s: Scenario, arm: Row["arm"], ledger = ledgerFor()
     if (news?.kind === "found") take(mapNewsEvents(news.data, about, s.category, signal));
     for (const [cap, source] of [["greenhouse-io/jobs/jobs", "greenhouse"], ["lever-co/jobs/postings", "lever"]] as const) {
       const jobs = await ask(cap, { board: domain });
-      if (jobs?.kind === "found") take(observeOpenings(mapOpenings(source, jobs.data, about).rows, { watchTitles: s.roles ?? [], now: NOW, windowDays: 60 }));
+      if (jobs?.kind === "found") take(observeOpenings(mapOpenings(source, jobs.data, about).rows, { watchTitles: s.roles ?? [], now: NOW, windowDays: POSTING_WINDOW_DAYS }));
       if (jobs?.kind === "nothing_found") boardEmpty = true;
     }
     const filing = await ask("sec-gov/filings/form_d_search", { query: s.name });

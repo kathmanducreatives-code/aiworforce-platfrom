@@ -6,6 +6,7 @@
 // evidenceAuthority.ts, the Company Brain rules and human approval decide what they are worth.
 
 import { companiesFromOpenings, chooseWebsite, mapFormD, mapNewsEvents, mapOpenings, observeOpenings, type WebsiteChoice } from "../../lisa/alexandriaMap.ts";
+import { POSTING_WINDOW_DAYS } from "../../lisa/extract.ts";
 import type { LisaCategory, Observation } from "../../lisa/types.ts";
 import type { FetchLike } from "../http.ts";
 import type { ProviderCompany } from "../types.ts";
@@ -47,6 +48,8 @@ const SOURCE = { "greenhouse-io/jobs/jobs": "greenhouse", "ashbyhq-com/jobs/jobs
 export function translate(step: Step, data: unknown, ctx: Context, now: Date): Evidence {
   const e: Evidence = { observations: [], companies: [], website: null, raw: null, left_out: {} };
   const missing = () => ({ ...e, left_out: { no_company: 1 } });
+  // The question named one company. Its answer is never written down under another one.
+  if ((step.need.need === "company_events" || step.need.need === "company_openings") && ctx.about && ctx.about.domain !== step.need.domain) return { ...e, left_out: { asked_about_another_company: 1 } };
   switch (step.need.need) {
     case "company_website": return { ...e, website: chooseWebsite(step.need.name, data) };
     case "company_events": {
@@ -58,10 +61,10 @@ export function translate(step: Step, data: unknown, ctx: Context, now: Date): E
     case "companies_hiring": {
       const finding = step.need.need === "companies_hiring";
       const m = mapOpenings(SOURCE[step.capability as keyof typeof SOURCE], data, finding ? null : ctx.about ? { ...ctx.about, board_confirmed: step.need.need === "company_openings" && !!step.need.board?.confirmed } : null);
-      const o = observeOpenings(m.rows, { watchTitles: step.need.need === "companies_hiring" ? step.need.titles : ctx.watchTitles ?? [], now, windowDays: ctx.windowDays ?? 60 });
+      const o = observeOpenings(m.rows, { watchTitles: step.need.need === "companies_hiring" ? step.need.titles : ctx.watchTitles ?? [], now, windowDays: ctx.windowDays ?? POSTING_WINDOW_DAYS });
       const left = { ...m.left_out };
       for (const [k, n] of Object.entries(o.left_out)) left[k] = (left[k] ?? 0) + n;
-      return { ...e, observations: o.rows, companies: finding ? companiesFromOpenings(m.rows, now.toISOString()).map((c) => ({ provider: "alexandria" as const, ...c })) : [], left_out: left };
+      return { ...e, observations: o.rows, companies: finding ? companiesFromOpenings(o.kept, now.toISOString()).map((c) => ({ provider: "alexandria" as const, ...c })) : [], left_out: left };
     }
     case "funding_filing": {
       if (!ctx.about) return missing();

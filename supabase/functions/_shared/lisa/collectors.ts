@@ -17,6 +17,7 @@
 //
 // PURE.
 
+import { POSTING_WINDOW_DAYS } from "./extract.ts";
 import type { LisaCategory, WatchSubject } from "./types.ts";
 
 export const EXTENSION_CATEGORIES = ["pricing", "website_change", "acquisition", "partnership"] as const;
@@ -239,5 +240,5 @@ export function planJobSearch(subject: WatchSubject, ctx: CollectContext, maxRes
   const titles = [...new Set((ctx.jobTitles ?? []).map((t) => t.trim()).filter(Boolean))].slice(0, MAX_JOB_KEYWORDS);
   if (!titles.length) return null;
   const keywords = subject.kind === "market" ? titles : titles.map((t) => `${t} ${subject.name}`);
-  return { keywords, location: firstGeo(ctx) || null, max_results: Math.min(Math.max(10, maxResults), MAX_JOB_RESULTS), posted_within_days: 30 };
+  return { keywords, location: firstGeo(ctx) || null, max_results: Math.min(Math.max(10, maxResults), MAX_JOB_RESULTS), posted_within_days: POSTING_WINDOW_DAYS };
 }

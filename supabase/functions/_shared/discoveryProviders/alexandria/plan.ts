@@ -2,6 +2,7 @@
 // tool or passes raw options. The same needs always give the same plan, and a person approves that
 // exact plan: the hash covers the agent, every request and every price.
 
+import { POSTING_WINDOW_DAYS } from "../../lisa/extract.ts";
 import { type Agent, byId } from "./catalogue.ts";
 import { canonical, maximumCredits, sha256 } from "./policy.ts";
 
@@ -51,9 +52,10 @@ export function choose(n: Need): { capability: string; options: Record<string, u
       return { capability: "predictleads/companies/job-openings", options: { company_id_or_domain: n.domain, not_closed: true, limit: 100 } };
     }
     case "companies_hiring": {
-      const job_titles = texts(n.titles, 5), country = n.country === undefined ? undefined : text(n.country, 60), days = n.days;
-      if (!job_titles || country === null || (days !== undefined && !(Number.isInteger(days) && days >= 1 && days <= 365))) return null;
-      return { capability: "hirebase/jobs/search", options: { job_titles, hide_recruiting_agencies: true, limit: n.limit, ...(country ? { geo_locations: [{ country }] } : {}), ...(days ? { days_ago: days } : {}) } };
+      const job_titles = texts(n.titles, 5), country = n.country === undefined ? undefined : text(n.country, 60), days = n.days ?? POSTING_WINDOW_DAYS;
+      if (!job_titles || country === null || !(Number.isInteger(days) && days >= 1 && days <= 365)) return null;
+      // Every job costs money, so older ones, which LISA would refuse, are not asked for.
+      return { capability: "hirebase/jobs/search", options: { job_titles, hide_recruiting_agencies: true, limit: n.limit, ...(country ? { geo_locations: [{ country }] } : {}), days_ago: days } };
     }
     case "funding_filing": { const name = text(n.name)?.replace(/"/g, ""); return name ? { capability: "sec-gov/filings/form_d_search", options: { query: `"${name}"`, include_amendments: true } } : null; }
     case "filing_detail": return /^\d{10}-\d{2}-\d{6}$/.test(n.accession) ? { capability: "sec-gov/filings/form_d", options: { accession_number: n.accession } } : null;

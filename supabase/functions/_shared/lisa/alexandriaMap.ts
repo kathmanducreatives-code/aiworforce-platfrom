@@ -14,7 +14,8 @@
 //   · people named in filings, articles or openings are never read
 //
 // Field names: PredictLeads' public API reference and Firecrawl's published examples, both read on
-// 2026-12-30. No real answer has been seen yet (roadmap step 5 checks them).
+// 2026-12-30. Lever and name suggestions were checked against real
+// answers that day (runbook, C1); the others were not yet.
 
 import type { ProviderCompany } from "../discoveryProviders/types.ts";
 import { domainOf, extract, extractJobPosting, type JobExtractContext, NEGATION_RE } from "./extract.ts";
@@ -54,6 +55,8 @@ export type WebsiteChoice = { website: string; why: "exact_name" } | { website: 
  */
 export function chooseWebsite(name: string, data: unknown): WebsiteChoice {
   const hits = new Set(list(data).filter((r) => sameName(str(r.name), name)).map((r) => site(r.domain)).filter((d): d is string => !!d));
+  // "about.acme.com" beside "acme.com" is the same company's site, not a second company.
+  for (const d of [...hits]) if ([...hits].some((x) => d.endsWith(`.${x}`))) hits.delete(d);
   if (hits.size === 1) return { website: [...hits][0], why: "exact_name" };
   return { website: null, why: hits.size ? "several_companies" : "no_exact_name" };
 }
@@ -147,17 +150,24 @@ export function mapOpenings(source: OpeningSource, data: unknown, about: (About 
   return done(m);
 }
 
-/** Openings through LISA's own posting rules (watched roles, age, duplicates, closed). */
-export function observeOpenings(openings: readonly Opening[], ctx: JobExtractContext, seen: Set<string> = new Set()): Mapped<Observation> {
-  const m = out<Observation>();
+/**
+ * Openings through LISA's own posting rules (watched roles, age, duplicates, closed). `kept`: the
+ * openings that passed. The rules use one word for "closed" and "too old", and one for "not a role we
+ * watch" and "no roles were given"; the counts keep them apart, because a live old job is not a closed one.
+ */
+export function observeOpenings(openings: readonly Opening[], ctx: JobExtractContext, seen: Set<string> = new Set()): Mapped<Observation> & { kept: Opening[] } {
+  const m = out<Observation>(), kept: Opening[] = [];
+  const reason = (p: Opening, d: string | null) =>
+    d === "expired_posting" ? (p.closed ? "closed" : "outside_date_window") : d === "below_significance" ? (ctx.watchTitles.length ? "not_a_watched_role" : "no_watched_roles_given") : d ?? "invalid_hit";
   for (const p of openings) {
     const { observation: o, dropped } = extractJobPosting(p, ctx, seen);
-    if (!o) { m.drop(dropped ?? "invalid_hit"); continue; }
+    if (!o) { m.drop(reason(p, dropped)); continue; }
+    kept.push(p);
     if (p.date_basis !== "first_seen") { m.rows.push(o); continue; }
     m.rows.push({ ...o, description: `${p.company} was advertising a ${p.title} role${p.location ? ` in ${p.location}` : ""}, first seen on ${p.posted_at}.`,
       attributes: { ...o.attributes, posted_at: null, first_seen_at: p.posted_at }, date_precision: "approximate" });
   }
-  return done(m);
+  return { ...done(m), kept };
 }
 
 // ── SEC Form D ───────────────────────────────────────────────────────────────────────────────

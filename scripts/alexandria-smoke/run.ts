@@ -6,6 +6,7 @@
 //   run.ts --live=first        at most 1 credit: one free lookup and one 1-credit job board
 //   run.ts --live=unit         at most 8 credits: two Hirebase jobs, to see how it is billed
 //   run.ts --live=all          at most 80 credits in total, the first stage included
+//   run.ts --reread            FREE and offline. Reads the stored answers again; no key, nothing sent or changed
 //   run.ts --recover=<id>      repeat ONE unclear request under its own id (after a minute, within 24 hours)
 //   --terms-accepted=a,b       providers whose terms YOU have read and accepted (needed for --live)
 //
@@ -19,16 +20,17 @@ import { sendAlexandria } from "../../supabase/functions/_shared/discoveryProvid
 import type { AlexandriaConfig } from "../../supabase/functions/_shared/discoveryProviders/alexandria/config.ts";
 import { acceptable, compareContract, contractRequest, type ContractRow, nextPage, pilots } from "../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
 import { type AlexandriaRequest, type MemoryPurchase, memoryPurchases, type PurchaseLedger } from "../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
-import { type Need, type Plan, planLookups } from "../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
-import { type Outcome, readResponse } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
-import { type Deps, type LookupResult, recoverPurchase, runLookups } from "../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
+import { type BoardSystem, type Need, type Plan, planLookups, type Step } from "../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
+import { canonical, type Outcome, readResponse } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
+import { type Context, type Deps, type Evidence, type LookupResult, recoverPurchase, runLookups, translate } from "../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
+import { chooseWebsite } from "../../supabase/functions/_shared/lisa/alexandriaMap.ts";
 import type { FetchLike } from "../../supabase/functions/_shared/discoveryProviders/http.ts";
 
 /** Not a parameter: raising it is a code change. */
 export const CAP = 80;
 const WS = "00000000-0000-4000-8000-00000000a1ea", MISSION = "smoke-1";
 
-export type Inputs = Record<"website_name" | "events_domain" | "openings_domain" | "hiring_title" | "hiring_country" | "greenhouse_board" | "ashby_board" | "lever_board" | "workable_board" | "filing_name" | "filing_accession" | "trend_term" | "trend_country", string>;
+export type Inputs = { watch_titles: string[]; boards: Record<BoardSystem, { slug: string; name: string; domain: string }> } & Record<"website_name" | "website_domain" | "events_domain" | "openings_domain" | "hiring_title" | "hiring_country" | "filing_name" | "filing_domain" | "filing_accession" | "trend_term" | "trend_country", string>;
 export interface Io {
   fetch: FetchLike; say(s: string): void; key(): string; confirm(question: string, answer: string): boolean;
   load(): MemoryPurchase[]; save(rows: MemoryPurchase[]): void; report(r: unknown): void; now(): Date;
@@ -37,16 +39,42 @@ export interface Io {
 /** first: at most 1 credit. unit: Hirebase alone, two jobs, to see how it is billed. all: everything. */
 export type Stage = "first" | "unit" | "all";
 export async function plans(i: Inputs, stage: Stage): Promise<Plan[]> {
-  const board = (system: "greenhouse" | "ashby" | "lever" | "workable", slug: string): Need => ({ need: "company_openings", domain: i.openings_domain, board: { system, slug, confirmed: true } });
-  const first: Need[] = [{ need: "company_website", name: i.website_name }, board("lever", i.lever_board)];
+  const board = (system: BoardSystem): Need => ({ need: "company_openings", domain: i.boards[system].domain, board: { system, slug: i.boards[system].slug, confirmed: true } });
+  const first: Need[] = [{ need: "company_website", name: i.website_name }, board("lever")];
   const hiring: Need = { need: "companies_hiring", titles: [i.hiring_title], country: i.hiring_country, limit: 2 };
   if (stage === "first") return [await planLookups("lisa", first)];
   if (stage === "unit") return [await planLookups("lisa", [hiring])];
   return [
     await planLookups("lisa", [...first, { need: "company_events", domain: i.events_domain }, { need: "company_openings", domain: i.openings_domain }, hiring,
-      board("greenhouse", i.greenhouse_board), board("ashby", i.ashby_board), board("workable", i.workable_board), { need: "funding_filing", name: i.filing_name }, { need: "filing_detail", accession: i.filing_accession }]),
+      board("greenhouse"), board("ashby"), board("workable"), { need: "funding_filing", name: i.filing_name }, { need: "filing_detail", accession: i.filing_accession }]),
     await planLookups("lyra", [{ need: "search_interest", terms: [i.trend_term], geo: i.trend_country }, { need: "related_searches", term: i.trend_term, geo: i.trend_country }]),
   ];
+}
+
+/** Each answer is read as being about the company its own question named, never one company for all. */
+export function contextFor(step: Step, i: Inputs): Context {
+  const n = step.need, known = [{ name: i.website_name, domain: i.website_domain }, ...Object.values(i.boards).map(({ name, domain }) => ({ name, domain }))];
+  const about = n.need === "funding_filing" ? { name: i.filing_name, domain: i.filing_domain } : "domain" in n ? known.find((k) => k.domain === n.domain) : undefined;
+  return { about, category: "expansion", watchTitles: i.watch_titles };
+}
+
+/** Why a website was or was not chosen, in counts only. `expected` is the address we know is right. */
+export function websiteCheck(name: string, expected: string, data: unknown) {
+  const rows = Array.isArray(data) ? data : [], exact = rows.map((r) => chooseWebsite(name, [r]).website), sites = [...new Set(exact.filter((d): d is string => !!d))], got = chooseWebsite(name, data);
+  const others = sites.filter((d) => d !== expected), word = (d: string) => d.split(".")[0], at = exact.indexOf(expected);
+  return { why: got.why, right: got.website === null ? null : got.website === expected, suggestions: rows.length, with_this_exact_name: exact.filter(Boolean).length, different_addresses: sites.length,
+    expected_position: at < 0 ? null : at + 1, others_inside_expected: others.filter((d) => d.endsWith(`.${expected}`)).length, others_same_word_other_ending: others.filter((d) => word(d) === word(expected)).length };
+}
+
+/** Counts and field names of one answer. No provider data. */
+function summary(step: Step, e: Evidence | null, data: unknown, i: Inputs) {
+  const website = e?.website && step.need.need === "company_website" ? websiteCheck(step.need.name, i.website_domain, data) : null;
+  return { records: e ? e.observations.length : null, companies: e?.companies.length ?? null, website, left_out: e?.left_out ?? null, shape: data === undefined || data === null ? null : shape(data) };
+}
+function explain(l: ReturnType<typeof summary>): string | null {
+  if (l.website) return `     website: ${l.website.why}; ${l.website.suggestions} suggestions, ${l.website.with_this_exact_name} with this exact name on ${l.website.different_addresses} addresses; expected address ${l.website.expected_position ? `at position ${l.website.expected_position}` : "not among them"}`;
+  if (l.records === null) return null;
+  return `     kept ${l.records}, companies ${l.companies}${Object.keys(l.left_out ?? {}).length ? `; left out: ${Object.entries(l.left_out!).map(([k, n]) => `${n} ${k}`).join(", ")}` : ""}`;
 }
 
 /** Field names and types only: enough to correct the translation, with no provider data in it. */
@@ -68,7 +96,7 @@ const usd = (credits: number) => `$${(credits * USD_PER_CREDIT.free_topup).toFix
 
 export async function main(args: string[], inputs: Inputs, io: Io): Promise<number> {
   const flag = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null;
-  const known = args.filter((a) => a === "--contract" || /^--(live|recover|terms-accepted)=/.test(a));
+  const known = args.filter((a) => a === "--contract" || a === "--reread" || /^--(live|recover|terms-accepted)=/.test(a));
   if (known.length !== args.length) { io.say(`Unknown option: ${args.find((a) => !known.includes(a))}`); return 2; }
   const live = flag("live"), recover = flag("recover");
   if (live !== null && live !== "first" && live !== "unit" && live !== "all") { io.say("Use --live=first, --live=unit or --live=all"); return 2; }
@@ -100,6 +128,22 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
     return bad.length ? 1 : 0;
   }
 
+  if (args.includes("--reread")) {
+    if (args.length > 1) { io.say("Use --reread alone."); return 2; }
+    const steps = (await plans(inputs, "all")).flatMap((p) => p.steps), lines: unknown[] = [];
+    for (const row of io.load()) {
+      const o = row.result as Outcome | null, step = steps.find((s) => s.capability === row.capability && canonical(s.options) === canonical(row.request.options));
+      if (row.state !== "settled" || o?.kind !== "found") { io.say(`${row.state.padEnd(10)} ${row.capability}: no stored answer to read`); continue; }
+      if (!step) { io.say(`skipped    ${row.capability}: asked with other questions than the present inputs`); continue; }
+      // Read as on the day it was bought, so the same answer always gives the same counts.
+      const l = { capability: row.capability, bought: new Date(row.createdAt).toISOString(), ...summary(step, translate(step, o.data, contextFor(step, inputs), new Date(row.createdAt)), o.data, inputs) };
+      lines.push(l); io.say(`read       ${row.capability}`); const x = explain(l); if (x) io.say(x);
+    }
+    io.report({ kind: "reread", at: io.now().toISOString(), lines });
+    io.say(`${lines.length} stored answers read. Nothing was sent, bought or changed.`);
+    return lines.length ? 0 : 1;
+  }
+
   const ledger = journal(io);
   const config: AlexandriaConfig = { enabled: true, workspaces: new Set([WS]), testingWorkspaces: new Set([WS]), monthlyCredits: CAP, termsAccepted: new Set((flag("terms-accepted") ?? "").split(",").map((s) => s.trim()).filter(Boolean)), customerUseConfirmed: new Set(), apiKey: null };
 
@@ -126,24 +170,24 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
   if (used + most > CAP && live !== "all") { io.say("The limit is used up. Nothing was sent."); return 1; }
   if (!io.confirm(`This spends real credits: at most ${most}.`, `SPEND ${most}`)) { io.say("Nothing sent."); return 1; }
 
-  const deps: Deps = { config: { ...config, apiKey: io.key() }, ledger, fetch: io.fetch, now: io.now }, results: LookupResult[] = [];
+  const deps: Deps = { config: { ...config, apiKey: io.key() }, ledger, fetch: io.fetch, now: io.now }, results: { r: LookupResult; step: Step }[] = [];
   for (const p of todo) {
-    const about = { name: inputs.website_name, domain: inputs.openings_domain };
-    results.push(...await runLookups(p, { workspaceId: WS, missionId: MISSION, planHash: p.planHash, capabilities: p.capabilities, maxCredits: CAP, contactAuthorization: false, approvedBy: "operator", approvedAt: io.now().toISOString() }, { workspaceId: WS, missionId: MISSION }, { about, category: "expansion", watchTitles: [], windowDays: 60 }, deps));
+    const got = await runLookups(p, { workspaceId: WS, missionId: MISSION, planHash: p.planHash, capabilities: p.capabilities, maxCredits: CAP, contactAuthorization: false, approvedBy: "operator", approvedAt: io.now().toISOString() }, { workspaceId: WS, missionId: MISSION }, {}, deps);
+    results.push(...got.map((r, n) => ({ r, step: p.steps[n] })));
     // An unclear charge or a wrong price ends the whole test, not only this part.
-    if (results.some((r) => r.status === "stopped" || r.status === "charge_unknown" || r.status === "not_recorded")) break;
+    if (results.some(({ r, step }) => r.credits > step.maxCredits || r.status === "stopped" || r.status === "charge_unknown" || r.status === "not_recorded")) break;
   }
-  const lines = results.map((r) => {
+  const lines = results.map(({ r, step }) => {
     const row = ledger.rows.find((x) => x.key === r.provenance?.requestId), stored = row?.result as { data?: unknown; records?: number; statedCredits?: number } | null | undefined;
-    return { capability: r.capability, status: r.status, credits: r.credits, returned: stored?.records ?? null, stated_credits: stored?.statedCredits ?? null, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, records: r.evidence ? r.evidence.observations.length : null, companies: r.evidence?.companies.length ?? null, website_found: r.evidence?.website ? r.evidence.website.website !== null : null, left_out: r.evidence?.left_out ?? null, shape: stored?.data === undefined ? null : shape(stored.data) };
+    return { capability: r.capability, status: r.status, credits: r.credits, returned: stored?.records ?? null, stated_credits: stored?.statedCredits ?? null, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, ...summary(step, r.status === "found" && stored?.data !== undefined ? translate(step, stored.data, contextFor(step, inputs), io.now()) : null, stored?.data, inputs) };
   });
-  for (const l of lines) io.say(`${l.status.padEnd(16)} ${String(l.credits).padStart(3)} credits  ${l.held ? `${l.held} held  ` : ""}${l.reused ? "reused  " : ""}${l.capability}`);
+  for (const l of lines) { io.say(`${l.status.padEnd(16)} ${String(l.credits).padStart(3)} credits  ${l.held ? `${l.held} held  ` : ""}${l.reused ? "reused  " : ""}${l.capability}`); const x = explain(l); if (x) io.say(x); }
   for (const l of lines) if (l.stated_credits !== null) io.say(`CHECK: Firecrawl stated ${l.stated_credits} credits for ${l.returned} records of ${l.capability}. Counted at the higher price until the usage page shows which is right.`);
   const total = spent(ledger.rows), unclear = ledger.rows.filter((r) => r.state === "uncertain" || r.state === "reserved");
   io.report({ kind: "live", stage: live, at: io.now().toISOString(), used_or_held: total, cap: CAP, unclear: unclear.map((r) => ({ id: r.key, capability: r.capability, held: r.credits })), lines });
   io.say(`Used or held in total: ${total} of ${CAP} (${usd(total)}). Compare it with Firecrawl's own usage page.`);
   for (const r of unclear) io.say(`UNCLEAR: ${r.capability}. Within 24 hours: --recover=${r.key} --terms-accepted=${providerOf(r.capability)}`);
-  return unclear.length || lines.some((l) => l.status === "stopped") ? 1 : 0;
+  return unclear.length || lines.some((l) => l.status === "stopped") || results.some(({ r, step }) => r.credits > step.maxCredits) ? 1 : 0;
 }
 
 /** Reads one line without showing it. */
@@ -174,6 +218,6 @@ if (import.meta.main) {
   Deno.exit(await main(Deno.args, inputs, {
     fetch: (u, i) => fetch(u, i), say: (s) => console.log(s), now: () => new Date(), key: () => hidden("Firecrawl test key (hidden): "),
     confirm: (q, a) => prompt(`${q}\nType "${a}" to continue:`)?.trim() === a,
-    load: () => JSON.parse(read(file("journal.json")) ?? "[]"), save: (r) => write("journal.json", r), report: (r) => write(`report.json`, r),
+    load: () => JSON.parse(read(file("journal.json")) ?? "[]"), save: (r) => write("journal.json", r), report: (r) => write((r as { kind?: string }).kind === "reread" ? "reread.json" : "report.json", r),
   }));
 }
