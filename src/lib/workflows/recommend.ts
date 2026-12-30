@@ -2,6 +2,7 @@
 // Company Brain (founder.first_help_goal, gtm.motion/primary_channel,
 // workflow_preferences.priority_workflows). Pure / deterministic.
 
+import { goalCode } from './goalCode';
 import { WORKFLOWS, type WorkflowDefinition } from './registry';
 
 type BrainLike = Record<string, any> | null | undefined;
@@ -48,7 +49,7 @@ export function recommendWorkflows(
   const wfp = (brain?.workflow_preferences ?? {}) as Record<string, unknown>;
 
   const priority = arr(wfp.priority_workflows);
-  const goal = lower(founder.first_help_goal);
+  const goal = goalCode(founder.first_help_goal);
   const motion = lower(gtm.motion);
   const primary = lower(gtm.primary_channel);
   const channels = arr(gtm.preferred_channels);
@@ -202,7 +203,7 @@ export function recommendFirstMove(brain: BrainLike): FirstMove {
   const wfp = (brain?.workflow_preferences ?? {}) as Record<string, unknown>;
   const priority = arr(wfp.priority_workflows);
   const founder = (brain?.founder ?? {}) as Record<string, unknown>;
-  const goal = lower(founder.first_help_goal);
+  const goal = goalCode(founder.first_help_goal);
 
   // Helper to map workflow output type to description
   const mapOutput = (outputType: string) => {

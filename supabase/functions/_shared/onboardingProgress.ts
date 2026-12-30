@@ -29,6 +29,8 @@ const MAX_BYTES = 8 * 1024;
 export const SETUP_ANSWER_FIELDS = {
   company: ["name", "website_url", "linkedin_url", "description", "stage", "team_size"],
   founder: ["name", "role", "linkedin_url", "timezone", "first_help_goal"],
+  // Which stored reads this setup already has, so another device continues from them instead of buying them again.
+  research: ["website_run_id", "linkedin_run_id", "draft_run_id"],
 } as const;
 
 export type SetupAnswers = { [F in keyof typeof SETUP_ANSWER_FIELDS]?: Partial<Record<(typeof SETUP_ANSWER_FIELDS)[F][number], string>> };

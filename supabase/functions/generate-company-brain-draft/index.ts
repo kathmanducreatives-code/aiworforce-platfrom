@@ -18,10 +18,19 @@ import {
   resolveLocalProviderMode, mockResearchDeps, LOCAL_PROVIDER_MODE_ENV,
   type LocalProviderMode,
 } from "../_shared/companyBrainResearch/localProviderMode.ts";
+import {
+  AUTHORIZED_PAGES, PAGE_CONCURRENCY, parseResearchAuthorization, parseResearchSources, runAuthorizedSource,
+  type ProviderReceiptNote, type ResearchRunRow, type ResearchRunStore, type ResearchSource,
+} from "../_shared/companyBrainResearch/authorizedResearch.ts";
+import { readCompanyActor } from "../_shared/companyBrainResearch/apifyCompanyRead.ts";
+import { reconcileResearch, type Reconciliation } from "../_shared/companyBrainResearch/companyBrainReconcile.ts";
+import { resolveFieldSources, withFieldSources, withoutClientFieldSources } from "../_shared/companyBrainFieldSources.ts";
+import { apifyHttpTransport } from "../_shared/leadPipeline/apifyRuns.ts";
+import { resolveCreditEnforcement, type CreditDb } from "../_shared/creditAuthorization.ts";
 import { planBrainUpdate } from "../_shared/companyBrainUpdate.ts";
 import { enrichCompanyFromLinkedIn } from "../_shared/companyBrainResearch/companyLinkedIn.ts";
 import { generateBrainDraft, type DraftInput } from "../_shared/companyBrainResearch/generateBrainDraft.ts";
-import type { FirecrawlPage, ResearchDeps, ResearchSourceType, ResearchProvider } from "../_shared/companyBrainResearch/types.ts";
+import type { CompanyLinkedInResearch, CompanyWebsiteResearch, FirecrawlPage, ResearchDeps, ResearchSourceType, ResearchProvider } from "../_shared/companyBrainResearch/types.ts";
 import { brainPermissionForAction, canBrain, normalizeWorkspaceRole } from "../_shared/brainRole.ts";
 import { authorizedBrainWrite, brainWriteRefusal, sessionIdFromBearer } from "../_shared/brainWriter.ts";
 import { parseProvenanceClaim, provenanceForOrigin, resolveUpdateProvenance } from "../_shared/companyBrainProvenance.ts";
@@ -65,9 +74,14 @@ function actorId(envName: string, fallback: string): string {
 }
 
 const FIRECRAWL_V2 = "https://api.firecrawl.dev/v2";
+/** One slow page must not hold the whole read open. */
+const PAGE_TIMEOUT_MS = 25_000;
 
 function buildDeps(): {
-  deps: ResearchDeps; apifyReady: boolean; firecrawlReady: boolean; llmReady: boolean;
+  deps: ResearchDeps;
+  /** `deps` for one company profile, capped at the provider and reporting its run id. */
+  companyDeps: (note?: (n: ProviderReceiptNote) => void) => ResearchDeps;
+  apifyReady: boolean; firecrawlReady: boolean; llmReady: boolean;
   providerMode: LocalProviderMode;
 } {
   const apifyToken = Deno.env.get("APIFY_API_TOKEN");
@@ -92,8 +106,9 @@ function buildDeps(): {
     // `llmReady: true` as well — the draft is the step that turns research into
     // a Brain, and a local flow that stops one step short of the write proves
     // nothing about the write.
+    const mock = mockResearchDeps(deps);
     return {
-      deps: mockResearchDeps(deps), apifyReady: true, firecrawlReady: true,
+      deps: mock, companyDeps: () => mock, apifyReady: true, firecrawlReady: true,
       llmReady: true, providerMode,
     };
   }
@@ -115,7 +130,7 @@ function buildDeps(): {
   if (firecrawlKey) {
     deps.firecrawlScrape = async (url): Promise<FirecrawlPage | null> => {
       const res = await fetch(`${FIRECRAWL_V2}/scrape`, {
-        method: "POST",
+        method: "POST", signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${firecrawlKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ url, formats: ["markdown"], onlyMainContent: true }),
       });
@@ -132,7 +147,7 @@ function buildDeps(): {
     };
     deps.firecrawlMap = async (url): Promise<string[]> => {
       const res = await fetch(`${FIRECRAWL_V2}/map`, {
-        method: "POST",
+        method: "POST", signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${firecrawlKey}`, "Content-Type": "application/json" },
         // Hard cap: onboarding never maps a whole site.
         body: JSON.stringify({ url, limit: 60 }),
@@ -144,7 +159,14 @@ function buildDeps(): {
     };
   }
 
-  return { deps, apifyReady: !!apifyToken, firecrawlReady: !!firecrawlKey, llmReady, providerMode };
+  const companyDeps = (note?: (n: ProviderReceiptNote) => void): ResearchDeps => !apifyToken ? deps : {
+    ...deps,
+    runApifyActor: (actor, input) => readCompanyActor({
+      transport: apifyHttpTransport({ token: apifyToken, fetch }), actor, input: input as Record<string, unknown>, note,
+    }),
+  };
+
+  return { deps, companyDeps, apifyReady: !!apifyToken, firecrawlReady: !!firecrawlKey, llmReady, providerMode };
 }
 
 Deno.serve(withBuildStamp(async (req) => {
@@ -217,7 +239,7 @@ Deno.serve(withBuildStamp(async (req) => {
     }
   }
 
-  const { deps, apifyReady, firecrawlReady, llmReady, providerMode } = buildDeps();
+  const { deps, companyDeps, apifyReady, firecrawlReady, llmReady, providerMode } = buildDeps();
 
   async function loadProfile(): Promise<AnyObj> {
     const { data } = await admin.from("company_brain").select("profile").eq("workspace_id", workspace_id).maybeSingle();
@@ -226,11 +248,13 @@ Deno.serve(withBuildStamp(async (req) => {
 
   /** Best-effort audit trail. Never blocks onboarding if the table is absent. */
   async function recordRun(run: {
+    id?: string;
     source_type: ResearchSourceType; provider: ResearchProvider; source_url?: string;
     status: "completed" | "failed"; input?: unknown; output?: unknown; evidence?: unknown; error_message?: string;
-  }) {
+  }): Promise<boolean> {
     try {
-      await admin.from("company_brain_research_runs").insert({
+      const { error } = await admin.from("company_brain_research_runs").insert({
+        ...(run.id ? { id: run.id } : {}),
         workspace_id, user_id: userId,
         source_type: run.source_type, provider: run.provider,
         source_url: run.source_url ?? null, status: run.status,
@@ -241,9 +265,74 @@ Deno.serve(withBuildStamp(async (req) => {
         output: run.output ?? {}, evidence: run.evidence ?? {},
         error_message: run.error_message ?? null,
       });
+      if (error) console.warn("research run not recorded", { code: (error as { code?: string }).code });
+      return !error;
     } catch (e) {
       console.warn("research run not recorded (table may not exist yet)", e);
+      return false;
     }
+  }
+
+  const RUN_COLUMNS = "id, source_type, status, source_url, input, output, error_message, created_at";
+  const sourceType = (s: ResearchSource): ResearchSourceType => s === "website" ? "company_website" : "company_linkedin";
+
+  /** This workspace's stored runs. Unlike `recordRun`, a failed claim stops the read: unrecorded research is not paid for. */
+  const runStore: ResearchRunStore = {
+    async claim(run) {
+      const { error } = await admin.from("company_brain_research_runs").insert({
+        id: run.id, workspace_id, user_id: userId, source_type: sourceType(run.source),
+        provider: run.source === "website" ? "firecrawl" : "apify", source_url: run.url, status: "pending", input: run.input,
+      });
+      if (!error) return true;
+      if ((error as { code?: string }).code === "23505") return false;
+      throw new Error("research run not recorded");
+    },
+    async get(id) {
+      const { data } = await admin.from("company_brain_research_runs").select(RUN_COLUMNS)
+        .eq("workspace_id", workspace_id).eq("id", id).maybeSingle();
+      return (data as ResearchRunRow | null) ?? null;
+    },
+    async latestCompleted(source, url, sinceIso, mode) {
+      const { data } = await admin.from("company_brain_research_runs").select(RUN_COLUMNS)
+        .eq("workspace_id", workspace_id).eq("source_type", sourceType(source)).eq("source_url", url)
+        .eq("status", "completed").gte("created_at", sinceIso)
+        // Only reads made under these rules carry an authorization; older ones have other shapes.
+        .not("input->authorization", "is", null).eq("input->>provider_mode", mode)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      return (data as ResearchRunRow | null) ?? null;
+    },
+    async finish(id, r) {
+      const { error } = await admin.from("company_brain_research_runs").update({
+        status: r.status, output: r.output, evidence: r.evidence, input: r.input, error_message: r.error,
+      }).eq("workspace_id", workspace_id).eq("id", id);
+      if (error) console.error("[company-brain] research result not stored", { id, code: (error as { code?: string }).code });
+    },
+  };
+
+  type LoadedRuns = {
+    website: { run_id: string; research: CompanyWebsiteResearch } | null;
+    linkedin: { run_id: string; research: CompanyLinkedInResearch } | null;
+    draft: { run_id: string; output: AnyObj; typed: AnyObj } | null;
+    confirmed_same: boolean;
+  };
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  /**
+   * The runs a request names, read from this workspace's own records. A run that
+   * is missing, unfinished, of another kind or another workspace's is refused:
+   * the browser may choose among stored reads, never supply one.
+   */
+  async function loadRuns(v: unknown): Promise<{ ok: true; runs: LoadedRuns } | { ok: false }> {
+    const o = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as AnyObj;
+    const runs: LoadedRuns = { website: null, linkedin: null, draft: null, confirmed_same: o.same_company === true };
+    for (const [key, type] of [["website", "company_website"], ["linkedin", "company_linkedin"], ["draft", "ai_draft"]] as const) {
+      const id = o[key];
+      if (id === undefined || id === null || id === "") continue;
+      const row = typeof id === "string" && UUID.test(id) ? await runStore.get(id) : null;
+      if (!row || row.source_type !== type || row.status !== "completed" || !row.output) return { ok: false };
+      if (key === "draft") runs.draft = { run_id: row.id, output: row.output, typed: (row.input?.typed ?? {}) as AnyObj };
+      else (runs as AnyObj)[key] = { run_id: row.id, research: row.output };
+    }
+    return { ok: true, runs };
   }
 
   try {
@@ -266,6 +355,35 @@ Deno.serve(withBuildStamp(async (req) => {
         ok: r.ok, research: r.research, skipped: r.skipped, reason: r.reason, error: r.error,
         provider_mode: providerMode,
       });
+    }
+
+    // ---------------- company research, authorized -------------------------
+    //
+    // The research-led flow: names its sources, carries the person's
+    // authorization, reserves credits and reuses a recent read. One source's
+    // failure never costs the other. The older form below is unchanged.
+    if (action === "research_company" && body.sources !== undefined) {
+      const sources = parseResearchSources(body.sources);
+      if (!sources) return json({ error: "invalid_sources" }, 400);
+      const authorization = parseResearchAuthorization(body.authorization);
+      const results = await Promise.all(sources.map((source) => runAuthorizedSource({
+        workspaceId: workspace_id, source, authorization,
+        url: String((source === "website" ? body.website_url : body.linkedin_url) ?? ""),
+      }, {
+        store: runStore, credits: admin as unknown as CreditDb, creditMode: resolveCreditEnforcement(), providerMode,
+        readWebsite: firecrawlReady
+          ? (websiteUrl) => enrichCompanyFromWebsite({ websiteUrl, maxPages: AUTHORIZED_PAGES, concurrency: PAGE_CONCURRENCY }, deps)
+          : null,
+        readLinkedIn: apifyReady ? (companyUrl, note) => enrichCompanyFromLinkedIn({ companyUrl }, companyDeps(note)) : null,
+      })));
+      return json({ ok: results.some((r) => r.status === "completed"), results, provider_mode: providerMode });
+    }
+
+    // What the stored reads say, side by side. Reads only; free.
+    if (action === "reconcile") {
+      const loaded = await loadRuns(body.run_ids);
+      if (!loaded.ok) return json({ ok: false, reason: "research_run_not_found" }, 404);
+      return json({ ok: true, reconciliation: reconcileResearch(loaded.runs), draft: loaded.runs.draft?.output ?? null, provider_mode: providerMode });
     }
 
     // ---------------- Step 2: company (website required, LinkedIn optional) --
@@ -291,7 +409,7 @@ Deno.serve(withBuildStamp(async (req) => {
       // Optional — never required, only when the user supplied a company URL.
       let li = null as Awaited<ReturnType<typeof enrichCompanyFromLinkedIn>> | null;
       if (companyLinkedIn && apifyReady) {
-        li = await enrichCompanyFromLinkedIn({ companyUrl: companyLinkedIn }, deps);
+        li = await enrichCompanyFromLinkedIn({ companyUrl: companyLinkedIn }, companyDeps());
         await recordRun({
           source_type: "company_linkedin", provider: "apify", source_url: companyLinkedIn,
           status: li.ok ? "completed" : "failed",
@@ -315,6 +433,17 @@ Deno.serve(withBuildStamp(async (req) => {
     if (action === "draft") {
       if (!llmReady) return json({ ok: false, skipped: true, reason: "llm_not_configured" });
 
+      // With `run_ids`, the research comes from this workspace's stored runs and
+      // nothing the browser sends is treated as a source.
+      const named = body.run_ids === undefined ? null : await loadRuns(body.run_ids);
+      if (named && !named.ok) return json({ ok: false, reason: "research_run_not_found" }, 404);
+      const reconciliation: Reconciliation | null = named?.ok ? reconcileResearch(named.runs) : null;
+      const settled = Object.fromEntries(
+        Object.entries((body.settled && typeof body.settled === "object" && !Array.isArray(body.settled) ? body.settled : {}) as AnyObj)
+          .filter(([k, v]) => /^[a-z_]{2,24}$/.test(k) && typeof v === "string" && v.trim())
+          .slice(0, 12).map(([k, v]) => [k, (v as string).trim().slice(0, 300)]),
+      );
+
       const draftInput: DraftInput = {
         founder_input: (body.founder_input ?? {}) as DraftInput["founder_input"],
         founder_research: (body.founder_research ?? null) as DraftInput["founder_research"],
@@ -322,6 +451,13 @@ Deno.serve(withBuildStamp(async (req) => {
         company_research: (body.company_research ?? null) as DraftInput["company_research"],
         company_linkedin: (body.company_linkedin ?? null) as DraftInput["company_linkedin"],
         existing_company_brain: await loadProfile(),
+        ...(named?.ok ? {
+          founder_research: null,
+          company_research: named.runs.website?.research ?? null,
+          // A page for another company never informs this one's draft.
+          company_linkedin: reconciliation!.identity.status === "different" ? null : named.runs.linkedin?.research ?? null,
+          settled, no_templates: true,
+        } : {}),
       };
 
       // ── THE DRAFT'S MODEL CALL ENTERS THE LEDGER ─────────────────────────
@@ -425,6 +561,11 @@ Deno.serve(withBuildStamp(async (req) => {
           // `unknown` inside the classifier, so a competitor URL cannot pass.
           userConfirmedAsSeller: true,
         });
+        // Set up by hand: no page was read and no address given, so the only source is the
+        // person describing their own company. There is no other site to protect against.
+        const ownWords = named?.ok && !named.runs.website && !named.runs.linkedin
+          && !String((draftInput.company_input as AnyObj)?.website_url ?? "").trim();
+        if (ownWords) decision.role = "seller";
         const { safePatch, stripped } = stripNonSellerIdentityFields(draftObj, decision.role);
         safeDraft = safePatch;
         source_role = decision.role;
@@ -436,14 +577,20 @@ Deno.serve(withBuildStamp(async (req) => {
         });
       }
 
-      await recordRun({
+      const draftRunId = crypto.randomUUID();
+      const draftRecorded = await recordRun({
+        id: draftRunId,
         source_type: "ai_draft", provider: "claude",
         status: r.ok ? "completed" : "failed",
-        input: { has_founder_research: !!draftInput.founder_research, has_company_research: !!draftInput.company_research },
+        input: { ...(named?.ok ? { run_ids: { website: named.runs.website?.run_id ?? null, linkedin: named.runs.linkedin?.run_id ?? null }, settled, typed: draftInput.company_input ?? {} } : {}), has_founder_research: !!draftInput.founder_research, has_company_research: !!draftInput.company_research },
         output: r.draft ?? {}, evidence: r.draft?.evidence ?? {},
         error_message: r.ok ? undefined : r.error,
       });
-      return json({ ok: r.ok, draft: safeDraft, source_role, stripped_seller_fields, refresh_diff, error: r.error });
+      return json({
+        ok: r.ok, draft: safeDraft, source_role, stripped_seller_fields, refresh_diff, error: r.error,
+        provider_mode: providerMode,
+        ...(named?.ok ? { reconciliation, run_id: r.ok && draftRecorded ? draftRunId : null } : {}),
+      });
     }
 
     // ---------------- edit an existing Brain (Company Brain page, Signals) ------
@@ -501,7 +648,8 @@ Deno.serve(withBuildStamp(async (req) => {
 
     // ---------------- Step 4/5: save draft, then activate -------------------
     if (action === "save_draft" || action === "activate") {
-      const patch = (body.patch ?? {}) as CompanyBrainV2Patch;
+      // Where a value came from is the server's to say (companyBrainFieldSources.ts).
+      const patch = withoutClientFieldSources((body.patch ?? {}) as CompanyBrainV2Patch);
 
       // Phase 2 autosave: a save that carries `setup` (onboarding progress) is
       // VERSIONED. It names the version it builds on and lands only if that is
@@ -574,6 +722,14 @@ Deno.serve(withBuildStamp(async (req) => {
 
       const result = applyBrainSave(existing, saveDecision.safe_patch as CompanyBrainV2Patch, { activate: action === "activate" });
       saveProvenance = provenanceForOrigin(saveDecision.effective_origin);
+      // The person has just confirmed these values: record what each one rests on.
+      if (body.run_ids !== undefined && saveDecision.effective_origin === "onboarding_seller_confirmation") {
+        const loaded = await loadRuns(body.run_ids);
+        if (!loaded.ok) return json({ ok: false, rejected_reason: "research_run_not_found" }, 404);
+        result.profile = withFieldSources(result.profile, resolveFieldSources({
+          profile: result.profile, reconciliation: reconcileResearch(loaded.runs), draft: loaded.runs.draft, nowIso: new Date().toISOString(),
+        }));
+      }
       if (setup) result.profile = withSetupProgress(result.profile, setup, new Date().toISOString());
 
       if (action === "activate" && !result.onboarding_completed) {

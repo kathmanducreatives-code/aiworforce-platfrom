@@ -1,0 +1,6 @@
+@import '../../../src/components/onboarding/research/research-setup.css';
+body { background: var(--ag-room); }
+.ob-proto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 32px; border-top: 1px dashed var(--ag-hairline-strong); font-size: 12px; color: var(--ag-fg-3); } .ob-proto b { font-weight: 500; color: var(--ag-attention); } .ob-proto label { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.ob-proto :is(select, button) { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--ag-hairline-strong); background: var(--ag-control); color: var(--ag-fg-2); }
+
+@media (max-width: 640px) { .ob-proto { padding: 12px 20px; } .ob-proto label { margin-left: 0; } }

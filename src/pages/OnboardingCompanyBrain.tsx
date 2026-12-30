@@ -9,7 +9,7 @@
 // enrichment also requires consent, nothing sends automatically, and no Scout
 // Radar scan is triggered.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { GuidedSetup } from '@/components/onboarding/GuidedSetup';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -29,10 +29,18 @@ import {
 } from '@/lib/onboardingV3';
 import type { CompanyBrainV2 } from '@/lib/normalizeCompanyBrain';
 import { preserveSetupEdits } from '@/lib/guidedSetup';
+import { researchOnboarding } from '@/lib/researchOnboarding';
 
 const FN = 'generate-company-brain-draft';
 
+const ResearchSetup = lazy(() => import('@/components/onboarding/research/ResearchSetup'));
+
+/** The research-led setup when VITE_RESEARCH_ONBOARDING is on; the manual steps otherwise. */
 export default function OnboardingCompanyBrain() {
+  return researchOnboarding() ? <Suspense fallback={null}><ResearchSetup /></Suspense> : <ManualSetup />;
+}
+
+function ManualSetup() {
   const { workspaceId, principal } = useWorkspace();
   const setupUserId = principal?.userId ?? null;
   const queryClient = useQueryClient();
@@ -280,8 +288,11 @@ export default function OnboardingCompanyBrain() {
         //
         // `await` before navigating: refetching after the route change would
         // race the gate and reintroduce the same bounce, just less often.
-        await queryClient.invalidateQueries({ queryKey: companyBrainKey(workspaceId, AGENCY_SCOPE, principal) });
+        //
+        // Before the refetch: the refreshed row says "complete", and the redirect
+        // below would otherwise skip the finish screen of this very visit.
         setActivated(true);
+        await queryClient.invalidateQueries({ queryKey: companyBrainKey(workspaceId, AGENCY_SCOPE, principal) });
       }
     } catch {
       setError({ title: 'Save failed', body: 'Nothing was lost — try again.' });

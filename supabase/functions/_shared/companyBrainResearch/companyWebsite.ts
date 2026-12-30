@@ -13,6 +13,7 @@ import {
   isHttpUrl,
 } from "./types.ts";
 import { buildCompanyUnderstanding } from "./companyUnderstanding.ts";
+import { extractStatements } from "./sourceStatements.ts";
 
 /** Hard ceiling on pages fetched during onboarding (spec: 8–12). */
 export const MAX_PAGES = 10;
@@ -126,6 +127,7 @@ export function extractFromPages(
     understanding: u,
     ambiguous: u.ambiguous,
     needs_confirmation: u.needs_confirmation,
+    statements: extractStatements(pages, input.websiteUrl),
   };
 }
 
@@ -133,6 +135,8 @@ export interface CompanyWebsiteResult {
   ok: boolean;
   research: CompanyWebsiteResearch | null;
   pages_fetched: number;
+  /** Pages the site map listed (0 when it could not be read). */
+  pages_mapped?: number;
   error?: string;
   skipped?: boolean;
   reason?: string;
@@ -143,7 +147,7 @@ export interface CompanyWebsiteResult {
  * on-host pages. No provider call happens without `deps.firecrawlScrape`.
  */
 export async function enrichCompanyFromWebsite(
-  input: { websiteUrl: string; nameHint?: string; descriptionHint?: string; maxPages?: number },
+  input: { websiteUrl: string; nameHint?: string; descriptionHint?: string; maxPages?: number; concurrency?: number },
   deps: ResearchDeps,
 ): Promise<CompanyWebsiteResult> {
   if (!isHttpUrl(input.websiteUrl)) {
@@ -158,15 +162,21 @@ export async function enrichCompanyFromWebsite(
     const mapped = deps.firecrawlMap ? await deps.firecrawlMap(input.websiteUrl).catch(() => []) : [];
     const urls = selectPages(input.websiteUrl, mapped, cap);
 
-    const pages: FirecrawlPage[] = [];
-    for (const u of urls) {
-      if (pages.length >= cap) break; // hard cap, defence in depth
-      const p = await deps.firecrawlScrape(u).catch(() => null);
-      if (p) pages.push(p);
-    }
-    if (!pages.length) return { ok: false, research: null, pages_fetched: 0, error: "no_pages_fetched" };
+    // `urls` is already capped. Reading a few at once keeps the wait short; the
+    // order (homepage first) is kept, because it decides what outranks what.
+    const width = Math.max(1, Math.min(4, input.concurrency ?? 1));
+    const read: Array<FirecrawlPage | null> = new Array(urls.length).fill(null);
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(width, urls.length) }, async () => {
+      while (next < urls.length) {
+        const i = next++;
+        read[i] = await deps.firecrawlScrape!(urls[i]).catch(() => null);
+      }
+    }));
+    const pages = read.filter((p): p is FirecrawlPage => !!p);
+    if (!pages.length) return { ok: false, research: null, pages_fetched: 0, pages_mapped: mapped.length, error: "no_pages_fetched" };
 
-    return { ok: true, research: extractFromPages(pages, input), pages_fetched: pages.length };
+    return { ok: true, research: extractFromPages(pages, input), pages_fetched: pages.length, pages_mapped: mapped.length };
   } catch (e) {
     return { ok: false, research: null, pages_fetched: 0, error: e instanceof Error ? e.message : String(e) };
   }
