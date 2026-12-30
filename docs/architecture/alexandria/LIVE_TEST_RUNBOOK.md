@@ -72,7 +72,7 @@ See the plan first. This sends nothing and needs no key:
 deno run --allow-read=scripts/alexandria-smoke scripts/alexandria-smoke/run.ts
 ```
 
-**Expected:** 12 lines and `At most 64 credits ($0.127). Already used or held: 0. Hard limit: 80 ($0.158).` The questions are public companies in `inputs.example.json`. The job board names there are not verified: a wrong one gives an empty or failed answer.
+**Expected:** 12 lines and `At most 64 credits ($0.128). Already used or held: 0. Hard limit: 80 ($0.160).` The questions are public companies in `inputs.example.json`. The job board names there are not verified: a wrong one gives an empty or failed answer.
 
 **C1, at most 1 credit.** It asks you to type `SPEND 1`, then the key.
 
