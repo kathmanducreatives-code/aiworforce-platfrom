@@ -1,12 +1,12 @@
 # Alexandria: first live test and Brain TEST database
 
-**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **Next: C1.** No paid call has been made.
+**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **Next: reread the stored answers (free), then C2.**
 
 Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
 
 | | |
 |---|---|
-| Code | `acf37833ef5047fc74df87556621071015c34d22` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `025c39bef6fbb674f3f4fbad4d6dec9dcfe70d36` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -30,7 +30,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria acf37833ef5047fc74df87556621071015c34d22 && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria 025c39bef6fbb674f3f4fbad4d6dec9dcfe70d36 && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -42,7 +42,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach acf37833ef5047fc74df87556621071015c34d22
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 025c39bef6fbb674f3f4fbad4d6dec9dcfe70d36
 ```
 
 ## A. Preflight (read only)
@@ -111,13 +111,42 @@ deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --a
 
 **Expected:** two lines and `Used or held in total: 1 of 80`. Compare with Firecrawl's usage page: it must show at most 1 credit more. **If it shows more, stop.**
 
-**C2, the billing question, at most 8 credits.** One Hirebase search for two jobs, and nothing else. Note the usage page just before and just after.
+**What C1 showed.** Prices and dates were read correctly. All 14 jobs were left out because of this test, not the provider:
+
+- The script gave LISA no roles to look for, so every recent job was refused. It now has three, in `inputs.example.json`.
+- Seven jobs were posted more than 60 days earlier. They are still open, but an old post is not a new hiring signal. The count now says `outside_date_window`, not "expired".
+- LISA's own limit is 30 days. Alexandria used 60 by mistake and now uses LISA's number.
+- The script read Outreach's jobs as GitLab's. Nothing was kept, so nothing was recorded wrongly. Each answer is now read as the company its question named, and the product code refuses a mismatch.
+
+For the website, the report did not say why none was chosen. The free step below does.
+
+**Reread the stored answers (0 credits, offline, no key):**
+
+```bash
+deno run --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --reread
+```
+
+**Expected:** `read` for both tools and `2 stored answers read. Nothing was sent, bought or changed.` For Lever: `kept 1, companies 0; left out: 9 outside_date_window, 4 not_a_watched_role`. For the website: the reason, and where the known address stands among the suggestions. The result is in `out/reread.json`; `report.json` is not touched.
+
+**C2, the billing question, at most 8 credits.** One Hirebase search for two "Plant Manager" jobs in the United States from the last 30 days, and nothing else. Read the balance just before and a few minutes after.
+
+Terms: [Schedule CD-1.0.0](https://www.firecrawl.dev/terms/third-party-data/hirebase/CD-1.0.0). Use in our own apps and agents is allowed. Reselling the data, or building a competing job or company data product, is not. Answers served from a cache may not be shared or compiled into lists for others. An owner or administrator of the Firecrawl account must accept it.
 
 ```bash
 deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --live=unit --terms-accepted=hirebase
 ```
 
-**Expected:** one line. With two jobs returned, the usage page shows 8 credits more if billing is per job, or 4 if it is per call. We count 8 in both cases. A line starting with `CHECK` means Firecrawl stated less than that. **If the usage page shows more than 8, stop.**
+It must show one line with `"limit":2` and `"days_ago":30`, then `At most 8 credits ($0.016). Already used or held: 1.` Only then type `SPEND 8`.
+
+| The balance falls by | Meaning |
+|---|---|
+| 8, with two jobs returned | Billed per job. Our count is right |
+| 4, with two jobs returned | Billed per call. A `CHECK` line appears and we still count 8 |
+| 4, with one job returned | Does not settle the question |
+| 0, `nothing_found` | No job matched. Does not settle the question |
+| more than 8 | **Stop** |
+
+`similar_title_only` means Hirebase had no such job and offered others: paid for, but correctly not used.
 
 **C3, the rest.** The answers from C1 and C2 are reused, not bought again. It asks for `SPEND 64`, which includes C1 and C2.
 
