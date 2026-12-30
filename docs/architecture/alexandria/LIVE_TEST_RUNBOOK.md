@@ -1,10 +1,12 @@
 # Alexandria: first live test and Brain TEST database
 
-**Nothing here has been run.** Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
+**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). **Next: repeat part B.** No paid call has been made.
+
+Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
 
 | | |
 |---|---|
-| Code | `c5821e0eb34b5b7123a8c15636b484299de6c89e` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `c5dd759aa7fdf7df265d62457c35bd77cbd675ba` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -13,7 +15,8 @@
 | **A** | Preflight, including the workspace-joining check | Read only | 0 |
 | **B** | Free contract check, on your Mac | Read only | 0 credits |
 | **C1** | Two first calls, on your Mac | **Spends** | At most 1 credit |
-| **C2** | The other ten tools | **Spends** | 64 credits expected with C1, 80 at most ($0.16) |
+| **C2** | One Hirebase search for two jobs, to settle how it is billed | **Spends** | At most 8 credits |
+| **C3** | The other nine tools | **Spends** | 64 credits expected with C1 and C2, 80 at most ($0.16) |
 | **D** | Database rules on Brain TEST, everything still off | **Changes the database** | 0 |
 
 B and C use no database, no hosted function and no customer data. D can wait until C is done.
@@ -27,7 +30,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria c5821e0eb34b5b7123a8c15636b484299de6c89e && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria c5dd759aa7fdf7df265d62457c35bd77cbd675ba && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -35,6 +38,12 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 ```
 
 **Expected:** the commit and the SHA-256 above, and Deno 2. All later commands run in this folder.
+
+If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
+
+```bash
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach c5dd759aa7fdf7df265d62457c35bd77cbd675ba
+```
 
 ## A. Preflight (read only)
 
@@ -45,6 +54,8 @@ AGENTORY_TEST_CONF="$HOME/.config/agentory/brain-test-db.conf" scripts/test-env/
 ```
 
 **Expected:** every line marked "must be true" is `true`. The provider rule lists only apollo, leadocean and apify.
+
+**Result on 30 December:** all passed, and the policy is `none` with inserting `false`, so workspace joining is closed on Brain TEST. The ledger holds one uncertain Apify entry of 805, see the end of this page.
 
 **The two lines starting with 1 answer the security question.** If the policy check says only `(user_id = auth.uid())` and the second line is `true`, any signed-in user can still join any workspace. That does not block B or C. It must be fixed before purchased data is stored for customers.
 
@@ -60,9 +71,9 @@ AGENTORY_TEST_CONF="$HOME/.config/agentory/brain-test-db.conf" scripts/test-env/
 deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --contract
 ```
 
-**Expected:** 12 lines starting with `same`, then `All 12 are the same. Credits used: 0.`
+**Expected:** 11 lines starting with `same`, one starting with `unit_disputed` for `hirebase/jobs/search`, then `All 12 are safe to use: 11 are the same, 1 has a known contradiction and is counted at the higher price. Credits used: 0.` The Hirebase line also quotes what the live entry says about its price.
 
-**Stop if** any line differs, or it reports a cost. Send me the output. I correct the reviewed list first.
+**Stop if** any other line differs, the last line does not say "safe to use", or it reports a cost. Send me the output. I correct the reviewed list first.
 
 ## C. First calls (spends credits)
 
@@ -82,7 +93,15 @@ deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --a
 
 **Expected:** two lines and `Used or held in total: 1 of 80`. Compare with Firecrawl's usage page: it must show at most 1 credit more. **If it shows more, stop.**
 
-**C2, the rest.** The two answers from C1 are reused, not bought again. It asks for `SPEND 64`, which includes C1.
+**C2, the billing question, at most 8 credits.** One Hirebase search for two jobs, and nothing else. Note the usage page just before and just after.
+
+```bash
+deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --live=unit --terms-accepted=hirebase
+```
+
+**Expected:** one line. With two jobs returned, the usage page shows 8 credits more if billing is per job, or 4 if it is per call. We count 8 in both cases. A line starting with `CHECK` means Firecrawl stated less than that. **If the usage page shows more than 8, stop.**
+
+**C3, the rest.** The answers from C1 and C2 are reused, not bought again. It asks for `SPEND 64`, which includes C1 and C2.
 
 ```bash
 deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --live=all --terms-accepted=companyenrich,lever-co,predictleads,hirebase,greenhouse-io,ashbyhq-com,workable,sec-gov,firecrawl-trends
@@ -98,7 +117,7 @@ deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --a
 cat scripts/alexandria-smoke/out/report.json
 ```
 
-**Pass:** our total equals Firecrawl's; no price above the reviewed one; no unclear charge left; every answer is read or its rows are counted under a reason. This proves the calls and the prices. It does not prove quality: that is the paired 30-company test, approved separately.
+**Pass:** our total equals Firecrawl's, except for a Hirebase difference shown by `CHECK`; no price above the reviewed one; no unclear charge left; every answer is read or its rows are counted under a reason. This proves the calls and the prices. It does not prove quality: that is the paired 30-company test, approved separately.
 
 **Undo:** spent credits cannot be returned. Delete the test key in Firecrawl. `out/` also holds the licensed answers and the spending record that enforces the 80 limit. Do not delete it or run from another folder during the test. When I confirm that the report is read and nothing is unclear, delete it:
 
@@ -140,4 +159,16 @@ Only after `out/` has been deleted as described in part C: this removes the fold
 
 ```bash
 cd - && git worktree remove ../agentory-alexandria
+```
+
+## The uncertain Apify entry (leave it as it is)
+
+Apify entries count in units of $0.00001, so 805 is **$0.00805**, not 805 credits. It matches the run of 25 December 2026, 14:03 UTC, already recorded in `docs/release/2026-12-25-pre-apify-rc/RELEASE_CANDIDATE.md`: Apify's answer was lost, so the most it could have cost stays counted.
+
+It is doing its job. It stops that same step from being bought again, counts only against its own mission, and does not touch Alexandria's limits or the migration in part D. Only Apify's console can show whether it was charged: look for a run started at that time.
+
+To confirm that it is the same entry (read only):
+
+```bash
+AGENTORY_TEST_CONF="$HOME/.config/agentory/brain-test-db.conf" scripts/test-env/agentory-test-env run -- bash -c '{ echo "begin read only;"; echo "select created_at, updated_at, state, credits_reserved, credits_actual, left(idempotency_key, 60) as key_start from public.provider_usage_ledger where provider = \$\$apify\$\$ and state = \$\$uncertain\$\$;"; echo "rollback;"; } | psql -w "$TEST_DB_URL" -X -q -v ON_ERROR_STOP=1'
 ```
