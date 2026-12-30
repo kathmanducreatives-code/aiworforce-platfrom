@@ -1,12 +1,12 @@
 # Alexandria: first live test and Brain TEST database
 
-**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). **Next: repeat part B.** No paid call has been made.
+**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **Next: C1.** No paid call has been made.
 
 Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
 
 | | |
 |---|---|
-| Code | `c5dd759aa7fdf7df265d62457c35bd77cbd675ba` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `acf37833ef5047fc74df87556621071015c34d22` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -30,7 +30,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria c5dd759aa7fdf7df265d62457c35bd77cbd675ba && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria acf37833ef5047fc74df87556621071015c34d22 && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -42,7 +42,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach c5dd759aa7fdf7df265d62457c35bd77cbd675ba
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach acf37833ef5047fc74df87556621071015c34d22
 ```
 
 ## A. Preflight (read only)
@@ -83,7 +83,25 @@ See the plan first. This sends nothing and needs no key:
 deno run --allow-read=scripts/alexandria-smoke scripts/alexandria-smoke/run.ts
 ```
 
-**Expected:** 12 lines and `At most 64 credits ($0.128). Already used or held: 0. Hard limit: 80 ($0.160).` The questions are public companies in `inputs.example.json`. The job board names there are not verified: a wrong one gives an empty or failed answer.
+**Expected:** 12 lines and `At most 64 credits ($0.128). Already used or held: 0. Hard limit: 80 ($0.160).` The questions are public companies in `inputs.example.json`. On 30 December 2026 the employers' own public pages showed 14 open jobs on Lever (`outreach`), 244 on Greenhouse and 58 on Ashby. The Workable board could not be confirmed.
+
+**Terms for C1, read on 30 December 2026.** An owner or administrator of the Firecrawl account must accept. The first use counts as acceptance.
+
+| Applies to | Terms | What matters for C1 |
+|---|---|---|
+| Both | [Firecrawl third-party data terms 2.1.0](https://www.firecrawl.dev/terms/third-party-data/general/2.1.0) | What our software does counts as ours. Credits are not refunded |
+| CompanyEnrich | [Schedule AF-1.0.0](https://www.firecrawl.dev/terms/third-party-data/companyenrich/AF-1.0.0), which includes [CompanyEnrich's own terms](https://companyenrich.com/terms-and-conditions) | Storing the data is allowed. Delete it within 30 days after the licence ends |
+| Lever | No schedule on Firecrawl's page, so only Firecrawl's [general terms](https://www.firecrawl.dev/terms-of-service) were found | Published job ads, which Lever describes as publicly viewable. Internal test only |
+
+This covers an internal test, not showing the data to Agentory's customers.
+
+**Balance, before and after C1 (read only, 0 credits).** The key is typed hidden and is not stored:
+
+```bash
+bash -c 'read -rsp "Firecrawl test key (hidden): " K; echo; date; for u in credit-usage "credit-usage/historical?byApiKey=true"; do printf "header = \"Authorization: Bearer %s\"\n" "$K" | curl -sS -K - "https://api.firecrawl.dev/v2/team/$u"; echo; done'
+```
+
+The first line of the answer has `remainingCredits`. The second lists `totalCredits` for each key in each billing period. Nothing else may use this Firecrawl account between the two readings.
 
 **C1, at most 1 credit.** It asks you to type `SPEND 1`, then the key.
 

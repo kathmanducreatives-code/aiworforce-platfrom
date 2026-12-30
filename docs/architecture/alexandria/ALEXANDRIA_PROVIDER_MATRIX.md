@@ -176,10 +176,11 @@ The page is specific and repeats itself. The flag is one field. If we trusted th
 
 Send to help@firecrawl.com before any customer sees this data:
 
-1. May a multi-customer product show PredictLeads, CompanyEnrich and Hirebase results to its signed-in customers under one Firecrawl account?
+1. May a multi-customer product show PredictLeads, CompanyEnrich and Hirebase results to its signed-in customers under one Firecrawl account? CompanyEnrich's own terms allow this inside a paid product, but Firecrawl's terms 3 and 6.1 give a right that cannot be passed on.
 2. What terms cover `firecrawl-trends` and Fireround?
 3. How long can results be stored, and what must be deleted when we stop?
 4. How long does an `x-request-id` replay remain available?
 5. Can provider routing for social links be switched off completely for one key?
 6. How does a response show that Hirebase data came from your cache, and does lead research count as a "competing company data product"?
 8. `hirebase/jobs/search` is published at 4 credits per job returned, but the live contract has `perRecord: false`. Which is right?
+9. No schedule is published for Lever, Greenhouse, Ashby or Workable. Which terms cover their data?
