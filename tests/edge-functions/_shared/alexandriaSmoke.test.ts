@@ -1,0 +1,83 @@
+// The script a person runs for the first real calls. Every answer here is invented.
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { CAP, type Inputs, type Io, main, plans, shape } from "../../../scripts/alexandria-smoke/run.ts";
+import { pilots, SENT } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
+import { byId, CATALOGUE, providerOf } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
+
+const inputs = JSON.parse(await Deno.readTextFile(new URL("../../../scripts/alexandria-smoke/inputs.example.json", import.meta.url))) as Inputs;
+const TERMS = `--terms-accepted=${[...new Set(pilots().map((c) => providerOf(c.id)))].join(",")}`;
+type Call = { provider: string; capability: string; options: Record<string, unknown> };
+function io(reply: (c: Call, n: number) => unknown | "lost", o: { yes?: boolean; journal?: string } = {}) {
+  const w = { sent: [] as { id: string; call: Call; journal: string }[], said: [] as string[], keys: 0, journal: o.journal ?? "[]", report: null as unknown, asked: [] as string[] };
+  const x: Io = {
+    say: (s) => { w.said.push(s); }, key: () => { w.keys++; return "fc-SECRETKEY"; }, confirm: (_q, a) => { w.asked.push(a); return o.yes ?? true; },
+    load: () => JSON.parse(w.journal), save: (r) => { w.journal = JSON.stringify(r); }, report: (r) => { w.report = r; }, now: () => new Date("2026-12-30T10:00:00Z"),
+    fetch: (_u, i) => { const call = JSON.parse(i.body!).alexandria as Call; w.sent.push({ id: i.headers["x-request-id"], call, journal: w.journal }); const r = reply(call, w.sent.length); return r === "lost" ? Promise.reject(new Error("lost")) : Promise.resolve(new Response(JSON.stringify(r))); },
+  };
+  return { w, x };
+}
+const ok = (c: Call) => { const k = byId(`${c.provider}/${c.capability}`)!, n = k.unit === "record" ? Number(c.options.limit) : 1; return { data: { alexandria: [{ creditsCost: k.credits * n, data: { data: [{ id: "PRIVATE VALUE", when: "2026-01-02" }] } }] } }; };
+
+Deno.test("dry run by default: shows the cost, sends nothing, asks for no key", async () => {
+  const { w, x } = io(() => { throw new Error("must not send"); });
+  assertEquals(await main([], inputs, x), 0);
+  assertEquals([w.sent.length, w.keys, w.asked.length, w.journal], [0, 0, 0, "[]"]);
+  assert(w.said.some((s) => s.startsWith("At most 64 credits")));
+});
+
+Deno.test("the plan uses every pilot tool once and fits the cap", async () => {
+  const p = await plans(inputs, "all");
+  assertEquals(p.flatMap((x) => x.capabilities).sort(), pilots().map((c) => c.id).sort());
+  assertEquals([p.reduce((n, x) => n + x.maxCredits, 0), p.flatMap((x) => x.skipped).length, CAP], [64, 0, 80]);
+  assertEquals((await plans(inputs, "first"))[0].maxCredits, 1);
+});
+
+Deno.test("nothing is spent without the terms, the typed confirmation, or with an unknown option", async () => {
+  for (const [args, yes] of [[["--live=all"], true], [["--live=all", TERMS], false], [["--live=everything", TERMS], true], [["--live=all", TERMS, "--max=500"], true], [["--live"], true]] as [string[], boolean][]) {
+    const { w, x } = io(() => { throw new Error("must not send"); }, { yes });
+    assert(await main(args, inputs, x) !== 0, args.join(" "));
+    assertEquals([w.sent.length, w.journal], [0, "[]"]);
+  }
+});
+
+Deno.test("contract check: free lookups only, and any difference stops", async () => {
+  const page = (c: Call, change = 0) => ({ data: { alexandria: [{ creditsCost: 0, data: { items: CATALOGUE.filter((k) => providerOf(k.id) === (c.options.providers as string[])[0]).map((k) => ({ execute: { provider: providerOf(k.id), capability: k.id.slice(providerOf(k.id).length + 1) }, creditsCost: k.credits + change, perRecord: k.unit === "record", options: Object.fromEntries((SENT[k.id] ?? []).map((o) => [o, {}])) })) } }] } });
+  const a = io((c) => page(c)); assertEquals(await main(["--contract"], inputs, a.x), 0);
+  assert(a.w.sent.every((s) => s.call.provider === "firecrawl" && s.call.capability === "find-tools"));
+  assertEquals(await main(["--contract"], inputs, io((c) => page(c, 1)).x), 1);
+  const down = io(() => "lost"); assertEquals(await main(["--contract"], inputs, down.x), 1);
+  assert(!down.w.said.some((s) => s.startsWith("missing")) && down.w.said.some((s) => s.startsWith("not_checked")));
+  // Tools on the second page are found, and a page pointing at a paid tool is not followed.
+  const two = (c: Call, next: unknown) => { const p = page(c.options.p ? { ...c, options: { providers: [c.options.p] } } : c); if (!c.options.p) p.data.alexandria[0].data = { items: [{ id: "other" }], next } as never; return p; };
+  const paged = io((c) => two(c, { provider: "firecrawl", capability: "find-tools", options: { p: (c.options.providers as string[])?.[0] } })); assertEquals(await main(["--contract"], inputs, paged.x), 0);
+  const lured = io((c) => two(c, { provider: "hirebase", capability: "jobs/search", options: { limit: 10 } })); assertEquals(await main(["--contract"], inputs, lured.x), 1);
+  assert(lured.w.sent.every((s) => s.call.provider === "firecrawl"));
+  const b = io(() => ({ data: { alexandria: [{ creditsCost: 2, data: { items: [] } }] } })); assertEquals([await main(["--contract"], inputs, b.x), b.w.sent.length], [1, 1]);
+});
+
+Deno.test("live: written down before each request, one first credit, then the rest, and a rerun is free", async () => {
+  const a = io(ok); assertEquals(await main(["--live=first", TERMS], inputs, a.x), 0);
+  assertEquals([a.w.sent.length, a.w.asked], [2, ["SPEND 1"]]);
+  for (const s of a.w.sent) assert(s.journal.includes(s.id), "the id is on disk before the request leaves");
+  const b = io(ok, { journal: a.w.journal }); assertEquals(await main(["--live=all", TERMS], inputs, b.x), 0);
+  assertEquals([b.w.sent.length, (b.w.report as { used_or_held: number }).used_or_held], [10, 64]);
+  const c = io(ok, { journal: b.w.journal }); assertEquals([await main(["--live=all", TERMS], inputs, c.x), c.w.sent.length], [0, 0]);
+  const shared = JSON.stringify(b.w.report) + b.w.said.join("\n");
+  assert(!shared.includes("PRIVATE VALUE") && !shared.includes("SECRETKEY") && !b.w.journal.includes("SECRETKEY"));
+});
+
+Deno.test("live: a price above the reviewed one, or a lost answer, ends the test; recovery repeats the same id", async () => {
+  const a = io((c) => c.provider === "predictleads" ? { data: { alexandria: [{ creditsCost: 60, data: { data: [1] } }] } } : ok(c));
+  assertEquals([await main(["--live=all", TERMS], inputs, a.x), a.w.sent.length, (a.w.report as { used_or_held: number }).used_or_held], [1, 3, 61]);
+  const again = io(ok, { journal: a.w.journal }); await main(["--live=all", TERMS], inputs, again.x);
+  assert((again.w.report as { used_or_held: number }).used_or_held <= CAP);
+  const b = io((c, n) => n === 2 ? "lost" : ok(c)); assertEquals([await main(["--live=all", TERMS], inputs, b.x), b.w.sent.length], [1, 2]);
+  const id = b.w.sent[1].id; assert(b.w.said.some((s) => s.includes(`--recover=${id}`)));
+  const r = io(ok, { journal: b.w.journal }); assertEquals([await main([`--recover=${id}`, TERMS], inputs, r.x), r.w.sent[0].id], [0, id]);
+  assertEquals(await main([`--recover=${id}`], inputs, io(ok, { journal: b.w.journal }).x), 1);
+  assertEquals(await main(["--recover=alx_unknown"], inputs, io(ok).x), 1);
+});
+
+Deno.test("shape: names and types, never values", () => {
+  assertEquals(shape({ a: "secret", d: "2026-01-02", n: null, l: [{ b: 1 }, { b: 2 }], "Jane Doe": 1 }), { a: "string", d: "date text", n: "null", l: { rows: 2, row: { b: "number" } }, "(key)": "number" });
+});

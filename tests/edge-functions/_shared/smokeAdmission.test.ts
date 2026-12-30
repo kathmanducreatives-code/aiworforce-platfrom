@@ -36,6 +36,14 @@ Deno.test("classify: the project's own REST/Auth/Storage are free; its functions
   }
 });
 
+Deno.test("classify: a Firecrawl request is judged by its body, not only its path", () => {
+  const U = "https://api.firecrawl.dev/v2/scrape", c = (b: unknown, u = U) => classify("POST", u, JSON.stringify(b));
+  assertEquals(c({ url: "https://acme.example", formats: ["markdown"] }).kind, "provider");
+  assertEquals(c({ url: "https://www.linkedin.com/jobs/view/1" }).kind, "provider");
+  for (const a of [{ provider: "x", capability: "y", options: {} }, [], null]) assertEquals(c({ alexandria: a }), { kind: "forbidden", reason: "firecrawl_alexandria_not_admitted" });
+  for (const p of ["scrape", "crawl", "map"]) assertEquals(c({ url: "https://uk.linkedin.com/in/a" }, `https://api.firecrawl.dev/v2/${p}`), { kind: "forbidden", reason: "firecrawl_provider_routed_url" });
+});
+
 Deno.test("classify: purchases, polls and model attempts", () => {
   assertEquals(classify("POST", "https://api.apify.com/v2/acts/curious_coder~linkedin-jobs-scraper/runs?token=t"),
     { kind: "provider", vendor: "apify", actor: "apify:curious_coder~linkedin-jobs-scraper", captures: "apify_run" });

@@ -28,9 +28,9 @@ flowchart TD
 
 | Need | Design | Built on |
 |---|---|---|
-| **Tool discovery** | People review Alexandria's catalogue offline and add tools to a code-owned list with a pinned price and field list. The product never browses the catalogue to choose a tool | `scripts/alexandria-bench/catalogue.ts` becomes the source for capability cards |
+| **Tool discovery** | People review Alexandria's catalogue offline and add tools to a code-owned list with a pinned price and field list. The product never browses the catalogue to choose a tool | `discoveryProviders/alexandria/catalogue.ts` |
 | **Selection** | Capability to an ordered list: reuse, free source, cheapest allowed tool, fallback. Fixed order | `providerCapabilities.ts`, `routing.ts` |
-| **Agent permissions** | Each tool names the agents that may use it. ORION buys nothing except search interest; it asks specialists | New field on the card |
+| **Agent permissions** | Each tool names the agents that may use it. ORION buys nothing except search interest; it asks specialists | `catalogue.ts` (`agents`). `providerCapabilities.ts` is unchanged: nothing reads its cards at run time |
 | **Policy** | Twelve checks before any reservation, listed below | `budget.ts`, `flags.ts` |
 | **Spending** | A separate Alexandria allowance, default 0, inside the existing mission cap. Reserve the worst case, settle the actual | `provider_usage_ledger` |
 | **Customer credits** | The customer's own Agentory credits are reserved through the existing path. What each capability costs a customer is a pricing decision for you | `creditAuthorization.ts` |
@@ -55,7 +55,15 @@ flowchart TD
 11. Provider cap.
 12. Mission cap.
 
-Verified in the offline reference model (`scripts/alexandria-bench/policy.ts`), with tests for each refusal, for simultaneous calls at the cap, and for reuse.
+Built in `discoveryProviders/alexandria/` and tested offline: each refusal, simultaneous calls at the cap, and reuse. Not connected to any function. The code adds four checks to this list: the integration is switched on, the workspace is on the list, customers may see this provider's data, and a per-record tool carries its own record limit. The monthly limit per workspace replaces the provider cap.
+
+### Rules decided while building
+
+- **An unclear charge is never free.** It is held at its maximum, stops the plan, and blocks the same question. A person can repeat the same request under the same id, three times at most and within 24 hours, because Firecrawl does not say how long an id can be replayed. After that an owner or admin states the real cost from Firecrawl's usage page, with a note.
+- **A refused repeat proves nothing.** Only a result settles the first charge.
+- **Our testing or a customer** is decided by configuration, never by the caller. The database checks the licence again.
+- **People are removed** from an answer before it is stored: officers, signatories, recruiters, phone numbers and emails.
+- **Answers are deleted** on their date, or at once when a licence ends. The spending record stays. There is no timer: each purchase clears what is due in its own workspace. A workspace that stops buying needs `provider_purchase_purge()` run by an operator, or a schedule, before customer use.
 
 ## What Alexandria data may prove
 

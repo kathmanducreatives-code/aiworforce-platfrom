@@ -1,10 +1,11 @@
-// Alexandria capabilities Agentory has reviewed. BENCHMARK AND REVIEW ONLY: nothing in the
-// product imports this file. It is the machine-readable side of
+// THE REVIEWED LIST: which Alexandria tools exist for Agentory, which agent may ask for them, what
+// they cost, and what their licence allows. A tool that is not here cannot be called, whatever a
+// model or a caller suggests. It is the machine-readable side of
 // docs/architecture/alexandria/ALEXANDRIA_PROVIDER_MATRIX.md; a test keeps the two in step.
 //
 // Read from the public catalogue on 2026-12-30 with unauthenticated page reads. No tool was run.
 // Prices and terms change: `reviewedAt` is checked before any use, and a live price that differs
-// from the one here must refuse the call (policy.ts `price_changed`).
+// from the one here must refuse the call (`price_changed`).
 
 export const REVIEWED_AT = "2026-12-30";
 
@@ -34,7 +35,7 @@ export interface Capability {
   evidence: EvidenceClass;
   agents: Agent[];
   personalData: boolean;
-  /** Days a stored result may be reused inside the same workspace. 0 = never store. */
+  /** Days a result is kept, and reused inside the same workspace, before it is deleted. 0 = never store. */
   reuseDays: number;
   why: string;
 }
@@ -86,9 +87,11 @@ export const CATALOGUE: readonly Capability[] = [
   c("harvestapi/linkedin/company-posts", 2, "call", 0, "refused", "unconfirmed", "public_discussion", [], 0, "Scraped LinkedIn posts: excluded by the LinkedIn decision in LINKEDIN_INTELLIGENCE.md.", true),
 ];
 
+/** The provider part of an id: licences and terms are per provider. */
+export const providerOf = (id: string): string => id.split("/")[0];
 export const byId = (id: string): Capability | null => CATALOGUE.find((x) => x.id === id) ?? null;
 /** The most one call can cost, in credits. */
-export const worstCase = (k: Capability, records = k.maxRecords): number => k.unit === "call" ? k.credits : k.credits * Math.min(records, k.maxRecords);
+export const worstCase = (k: Capability, records = k.maxRecords): number => k.unit === "call" ? k.credits : k.credits * records;
 
 /** Published pay-as-you-go and plan rates (USD per credit), 2026-12-30. */
 export const USD_PER_CREDIT = { free_topup: 5 / 2500, hobby: 19 / 15000, standard: 99 / 100000 } as const;

@@ -204,7 +204,9 @@ export function specGovernedPageFetcher(i: SpecGovernedFetcherInput): PageFetche
       throw e;
     }
     const produced = res.ok === true || (res.status_code != null && res.status_code > 0);
-    const credits = firecrawlCredits({ pages: 1, formats: ["markdown", "summary"], producedResult: produced });
+    const published = firecrawlCredits({ pages: 1, formats: ["markdown", "summary"], producedResult: produced });
+    // A page served by a paid provider costs more than the rule says. Never less.
+    const credits = typeof res.credits === "number" && Number.isFinite(res.credits) ? Math.max(published, res.credits) : published;
     // Intended ⇒ priced: an unpriced spec was refused above and never sent.
     const usd = firecrawlUsd(credits, i.usd_per_credit) ?? 0;
     markExecuted(ledger, spec.idempotency_key, usd);

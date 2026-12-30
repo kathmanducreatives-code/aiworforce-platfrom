@@ -15,6 +15,24 @@
 // Pure, and exported on its own so the rules can be tested without starting a
 // server.
 
+/**
+ * ADDRESSES FIRECRAWL ANSWERS THROUGH A PAID DATA PROVIDER instead of reading the page, by default
+ * and at 1 to 40 credits each, charged again on every retry (docs.firecrawl.dev/billing, "Provider-
+ * routed URLs", read 2026-12-30). An ordinary page costs 1. We never ask for one of these:
+ * it would be a purchase of licensed personal data that nobody approved. LinkedIn's public job
+ * pages are not routed and stay readable.
+ */
+export function providerRouted(raw: unknown): boolean {
+  let u: URL;
+  try { u = new URL(String(raw).trim()); } catch { return false; }
+  const h = u.hostname.toLowerCase().replace(/\.$/, "");
+  const on = (d: string) => h === d || h.endsWith(`.${d}`);
+  if (on("linkedin.com")) return !/^\/jobs(\/|$)/i.test(u.pathname);
+  return ["instagram.com", "tiktok.com", "x.com", "twitter.com"].some(on);
+}
+/** The refusal every caller reports, so a refused address never looks like an empty page. */
+export const PROVIDER_ROUTED = "social_page_not_read";
+
 export function allowedScrapeUrl(raw: unknown): URL | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   let u: URL;
@@ -28,6 +46,7 @@ export function allowedScrapeUrl(raw: unknown): URL | null {
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return null;
   if (/^169\.254\./.test(h)) return null;       // cloud metadata
   if (/^0\./.test(h) || h === "0.0.0.0") return null;
+  if (providerRouted(u)) return null;
   return u;
 }
 

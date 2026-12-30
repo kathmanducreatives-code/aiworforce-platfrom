@@ -31,7 +31,9 @@ Source: `docs/benchmarks/lisa-atlas-quality/REPORT.md`.
 
 Found by Account B. The `members_self_insert` policy on `workspace_members` checks only that the new row names the person adding it. They proved it on Brain TEST in a rolled-back transaction: an outsider became owner and read eight drafts. The policy is also in `migrations-held/20260816120000_baseline_schema.sql:10140`. Production has not been checked.
 
-Purchased evidence is licensed to one customer at a time, so workspace isolation must hold first. The fix is a migration, needs its own approval and belongs to Account B.
+Purchased evidence is licensed to one customer at a time, so workspace isolation must hold first. The fix is a migration and needs its own approval.
+
+**Status, 30 December 2026: still open, as far as the repository shows.** The checks P1 to P9 passed, and the same report lists this as finding 1, not changed. No branch holds a fix. The live policy could not be read from this session; `pre.sql` in this folder shows it.
 
 ### 2. Social links can cost up to 40 credits and be recorded as 1
 
@@ -43,7 +45,9 @@ Agentory does not know this:
 - `scrape_url` (`_shared/toolRegistry.ts:192`) accepts any public web address, and so does the page LISA picks to read (`_shared/lisa/sourceReading.ts`).
 - `firecrawlCostModel.ts` counts one credit per page. Nothing reads `metadata.provider.creditsCost`.
 
-This is a gap in the code. No evidence was found that it has happened, and Firecrawl's usage page would show it. It also means third-party licence terms can apply to a request nobody thinks of as Alexandria.
+**Fixed on this branch, not deployed.** These addresses are refused before anything is sent, in every place that reads a page. LinkedIn job pages stay allowed: Firecrawl does not list them as routed. If a page is served by a paid provider anyway, its stated price is recorded, or 40 credits when no price can be read.
+
+When this was found, no evidence was found that it has happened, and Firecrawl's usage page would show it. It also means third-party licence terms can apply to a request nobody thinks of as Alexandria.
 
 ### 3. A LISA search that times out is recorded as free
 
@@ -77,9 +81,11 @@ This is a gap in the code. No evidence was found that it has happened, and Firec
 
 `firecrawl-scrape/index.ts`, `run-radar-scan/index.ts:135`, `generate-company-brain-draft/index.ts:131`, `_shared/toolRegistry.ts:125-400`, `_shared/lisa/providers.ts:77,149` and the page fetch behind `_shared/webEvidenceSpec.ts`. They use two keys (`FIRECRAWL_API_KEY`, `LISA_FIRECRAWL_API_KEY`) and three ways of counting cost. Alexandria must not become a seventh.
 
-One specific trap: Alexandria calls go to the same `/v2/scrape` address as a page read. `_shared/smokeAdmission.ts` classifies requests by address only, so an Alexandria purchase would pass as an ordinary page scrape. It must look at the request body.
+One specific trap: Alexandria calls go to the same `/v2/scrape` address as a page read. `_shared/smokeAdmission.ts` classifies requests by address only, so an Alexandria purchase would pass as an ordinary page scrape. It must look at the request body. **Fixed on this branch:** such a request is refused there.
 
 ### Purchase ledger gaps
+
+All four are closed by the held migration `20261230120000_alexandria_purchases.sql`, which is not applied anywhere.
 
 1. The provider check allows only apollo, leadocean and apify (`migrations-held/20261027120000_provider_connections.sql`).
 2. Caps are per mission. Nothing caps a workspace per month.
@@ -99,11 +105,11 @@ LISA's own ledger key contains the run id (`lisa:<run>:<seq>:<query>`), so the s
 
 ## Ownership
 
-Taken from commit history and earlier agreements. Account B should confirm it.
+On 30 December 2026 the owner moved the whole Alexandria integration to Account A: adapter, ledger, mapper, scripts, tests and documents. Shared files edited for it are listed in `IMPLEMENTATION_ROADMAP.md`.
 
 | Owner | Modules |
 |---|---|
-| **Account B** | `discoveryProviders/`, `leadPipeline/`, `evidenceAuthority.ts`, `providerCapabilities.ts`, `toolRegistry.ts`, `smokeAdmission.ts`, `effectFence.ts`, `creditAuthorization.ts`, `creditPricing.ts`, `companyBrainResearch/`, `webEvidence*.ts`, all migrations, all deployments |
-| **This session (Account A)** | `lisa/`, `collab/`, `brainStrategy/`, `workforce/`, `orionRecommendations.ts`, `content*`, `contentIntel/`, `scripts/content-bench`, `scripts/alexandria-bench` |
+| **Account A (this branch)** | `discoveryProviders/alexandria/`, `scripts/alexandria-*`, `20261230120000_alexandria_purchases.sql`, `lisa/`, `collab/`, `brainStrategy/`, `workforce/`, `orionRecommendations.ts`, `content*`, `contentIntel/`, `scripts/content-bench` |
+| **Account B** | The rest of `discoveryProviders/`, `leadPipeline/`, `evidenceAuthority.ts`, `providerCapabilities.ts`, `toolRegistry.ts`, `smokeAdmission.ts`, `effectFence.ts`, `creditAuthorization.ts`, `creditPricing.ts`, `companyBrainResearch/`, `webEvidence*.ts`, all other migrations and deployments |
 | **Shared, agree before editing** | `pilot-chat/index.ts`, `firecrawlRequestGuard.ts`, `firecrawlCostModel.ts`, `run-radar-scan/`, Company Brain rules |
 | **Design session** | `src/` layout and visual design |

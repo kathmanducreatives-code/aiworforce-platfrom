@@ -8,7 +8,8 @@
 //
 // Pure types. No network, no database, no Deno APIs.
 
-export type ProviderId = "apollo" | "leadocean" | "apify";
+/** `alexandria` supplies evidence through its own module (alexandria/): it is never a search provider, so it is not in PROVIDER_IDS. */
+export type ProviderId = "apollo" | "leadocean" | "apify" | "alexandria";
 export const PROVIDER_IDS: readonly ProviderId[] = ["apollo", "leadocean", "apify"];
 
 export type ProviderCapability =

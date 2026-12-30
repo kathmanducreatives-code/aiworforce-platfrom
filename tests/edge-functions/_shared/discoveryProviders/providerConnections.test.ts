@@ -32,7 +32,7 @@ Deno.test("flags: everything is off by default", async () => {
   const f = readFlags(() => undefined);
   assertFalse(f.enabled);
   assertEquals(f.workspaces.size, 0);
-  assertEquals(f.provider, { apollo: false, leadocean: false, apify: false });
+  assertEquals(f.provider, { apollo: false, leadocean: false, apify: false, alexandria: false });
   assertEquals(f.commercialTerms.leadocean, false);
   const store = memoryConnectionStore(members);
   const r = await handleConnections({ action: "list", workspaceId: WS }, { userId: "owner", flags: f, store, verify: okVerifier });

@@ -6,15 +6,16 @@
 // Two things are approximations and are marked so in QUALITY_BENCHMARK_PLAN.md: reading an event
 // out of a headline (the case states it), and the final fit decision (country and size only).
 
-import { memoryLedger } from "../../supabase/functions/_shared/discoveryProviders/budget.ts";
 import { mergeRecords } from "../../supabase/functions/_shared/discoveryProviders/normalize.ts";
 import type { ProviderCompany } from "../../supabase/functions/_shared/discoveryProviders/types.ts";
 import { chooseWebsite, filingDifference, type Mapped, mapFormD, mapNewsEvents, mapOpenings, observeOpenings } from "../../supabase/functions/_shared/lisa/alexandriaMap.ts";
 import { markSyndication } from "../../supabase/functions/_shared/lisa/sourceQuality.ts";
 import type { Observation } from "../../supabase/functions/_shared/lisa/types.ts";
 import { isStale, RETRACTION_RE, verify } from "../../supabase/functions/_shared/lisa/verify.ts";
-import { CATALOGUE, USD_PER_CREDIT } from "./catalogue.ts";
-import { admit, ALEXANDRIA, type Approval, type CallRequest, readResponse, settle } from "./policy.ts";
+import { CATALOGUE, providerOf, USD_PER_CREDIT } from "../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
+import { type AlexandriaConfig } from "../../supabase/functions/_shared/discoveryProviders/alexandria/config.ts";
+import { memoryPurchases } from "../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
+import { admit, type Approval, type CallRequest, readResponse, settle } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
 import { type Scenario, SCENARIOS } from "./scenarios.ts";
 
 export const NOW = new Date("2026-12-30T00:00:00Z");
@@ -22,7 +23,11 @@ const ICP = { country: "US", min: 10, max: 200 };
 const APIFY_RECORD_USD = 0.004;
 const WS = "00000000-0000-4000-8000-000000000001", MISSION = "bench", PLAN = "bench-plan";
 const pilots = CATALOGUE.filter((c) => c.decision === "pilot");
-export const APPROVAL: Approval = { workspaceId: WS, missionId: MISSION, planHash: PLAN, capabilities: pilots.map((c) => c.id), maxCredits: 200, purpose: "our_testing", termsAccepted: [...new Set(pilots.map((c) => c.id.split("/")[0]))], contactAuthorization: false };
+export const APPROVAL: Approval = { workspaceId: WS, missionId: MISSION, planHash: PLAN, capabilities: pilots.map((c) => c.id), maxCredits: 200, contactAuthorization: false, approvedBy: "bench", approvedAt: NOW.toISOString() };
+const providers = new Set(pilots.map((c) => providerOf(c.id)));
+/** Switched on for the offline comparison only. The product's default is everything off. */
+export const CONFIG: AlexandriaConfig = { enabled: true, workspaces: new Set([WS]), testingWorkspaces: new Set([WS]), monthlyCredits: 200, termsAccepted: providers, customerUseConfirmed: new Set(), apiKey: null };
+export const ledgerFor = () => memoryPurchases({ [WS]: 200 }, () => NOW);
 
 export interface Row {
   id: string; arm: "today" | "with_alexandria"; domain: string | null; fit: "fits" | "does_not_fit" | "unknown"; level: string; status: "act" | "check" | "drop";
@@ -34,7 +39,7 @@ const obs = (s: Scenario, o: Partial<Observation> & Pick<Observation, "source_do
   negation: RETRACTION_RE.exec(o.description)?.[0] ?? null, ...o,
 });
 
-export async function runCase(s: Scenario, arm: Row["arm"], ledger = memoryLedger()): Promise<Row> {
+export async function runCase(s: Scenario, arm: Row["arm"], ledger = ledgerFor()): Promise<Row> {
   const notes: string[] = [];
   let usd = 0, credits = 0, held = 0, ms = 0;
   const own = s.hits.find((h) => h.kind === "company_site");
@@ -45,11 +50,11 @@ export async function runCase(s: Scenario, arm: Row["arm"], ledger = memoryLedge
     const answer = s.alexandria[capability];
     if (arm === "today" || !answer) return null;
     const req: CallRequest = { workspaceId: WS, missionId: MISSION, planHash: PLAN, agent: "lisa", capability, options };
-    const a = await admit(req, APPROVAL, ledger, NOW);
+    const a = await admit(req, APPROVAL, CONFIG, ledger);
     if (!a.ok) { notes.push(`${capability}: ${a.reason}`); return null; }
     if (a.replay) { notes.push(`${capability}: reused`); return a.result as ReturnType<typeof readResponse>; }
     const o = readResponse(answer.status, answer.body);
-    await settle(ledger, a.key, o);
+    await settle(ledger, WS, a.key, o);
     ms += answer.ms;
     if (o.kind === "charge_unknown") held += a.credits; else credits += o.credits;
     if (o.kind !== "found") notes.push(`${capability}: ${o.kind}`);
@@ -85,7 +90,7 @@ export async function runCase(s: Scenario, arm: Row["arm"], ledger = memoryLedge
     usd += APIFY_RECORD_USD; ms += 4000;
     const at = NOW.toISOString();
     const rows: ProviderCompany[] = [
-      { provider: ALEXANDRIA, recordId: `s:${s.id}`, retrievedAt: at, name: s.name, domain },
+      { provider: "alexandria", recordId: `s:${s.id}`, retrievedAt: at, name: s.name, domain },
       { provider: "apify", recordId: `r:${s.id}`, retrievedAt: at, name: s.name, domain: s.record.domain, hqCountry: s.record.country, employeeRange: { min: s.record.min, max: s.record.max } },
     ];
     const m = mergeRecords(rows, []);
@@ -127,7 +132,7 @@ export function score(rows: Row[], cases: readonly Scenario[] = SCENARIOS) {
 }
 
 export async function runAll() {
-  const ledger = memoryLedger();
+  const ledger = ledgerFor();
   const today: Row[] = [], enhanced: Row[] = [], repeat: Row[] = [];
   for (const s of SCENARIOS) today.push(await runCase(s, "today"));
   for (const s of SCENARIOS) enhanced.push(await runCase(s, "with_alexandria", ledger));

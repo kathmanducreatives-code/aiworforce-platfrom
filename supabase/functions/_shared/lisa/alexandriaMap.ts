@@ -1,6 +1,6 @@
 // ALEXANDRIA ANSWERS → LISA'S OWN RECORDS. Pure: no network, no clock, no ledger, no provider id.
 //
-// NOT CALLED BY THE PRODUCT YET. docs/architecture/alexandria/IMPLEMENTATION_ROADMAP.md, step 4.
+// CALLED ONLY BY discoveryProviders/alexandria/service.ts, WHICH IS OFF BY DEFAULT. docs/architecture/alexandria/IMPLEMENTATION_ROADMAP.md, step 4.
 //
 // This file only TRANSLATES. A provider's article becomes a search hit and goes through extract();
 // a provider's opening becomes a JobPosting and goes through extractJobPosting(). So the rules about

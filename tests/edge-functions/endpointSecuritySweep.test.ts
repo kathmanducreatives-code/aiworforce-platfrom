@@ -229,3 +229,12 @@ Deno.test("firecrawl-scrape: internal addresses are still refused before any spe
   }
   assertEquals(n.rpcCalls, []);
 });
+
+Deno.test("firecrawl-scrape: a social profile is refused by name, before any spend", async () => {
+  const { n } = scrapeWorld();
+  for (const url of ["https://www.linkedin.com/in/someone", "https://x.com/acme"]) {
+    const r = await handleFirecrawlScrape(scrape({ url, workspace_id: WS_A }, "jwt-a"), { env: n.env, fetch: n.fetch });
+    assertEquals([r.status, (await r.json()).error], [400, "social_page_not_read"], url);
+  }
+  assertEquals([n.rpcCalls, n.external], [[], []]);
+});

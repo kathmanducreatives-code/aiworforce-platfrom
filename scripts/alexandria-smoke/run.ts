@@ -1,0 +1,173 @@
+// THE FIRST REAL ALEXANDRIA CALLS, run by a person on their own computer. Uses the product's own
+// plan, policy, client and reader. No database, no hosted function, no customer.
+//
+//   run.ts                     the plan and its cost. Sends nothing, needs no key
+//   run.ts --contract          FREE. Do the 12 tools still exist at the reviewed price?
+//   run.ts --live=first        at most 1 credit: one free lookup and one 1-credit job board
+//   run.ts --live=all          at most 80 credits in total, the first stage included
+//   run.ts --recover=<id>      repeat ONE unclear request under its own id (after a minute, within 24 hours)
+//   --terms-accepted=a,b       providers whose terms YOU have read and accepted (needed for --live)
+//
+// The key is typed into a hidden prompt and kept in memory only. Every purchase is written to
+// out/journal.json BEFORE it is sent, so stopping the script never loses track of a charge.
+// out/ holds licensed answers: it is git-ignored, stays on this computer, and should be deleted
+// after the test. out/report.json has no provider data in it and is the file to share.
+
+import { byId, providerOf, REVIEWED_AT, USD_PER_CREDIT } from "../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
+import { sendAlexandria } from "../../supabase/functions/_shared/discoveryProviders/alexandria/client.ts";
+import type { AlexandriaConfig } from "../../supabase/functions/_shared/discoveryProviders/alexandria/config.ts";
+import { compareContract, contractRequest, type ContractRow, nextPage, pilots } from "../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
+import { type AlexandriaRequest, type MemoryPurchase, memoryPurchases, type PurchaseLedger } from "../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
+import { type Need, type Plan, planLookups } from "../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
+import { type Outcome, readResponse } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
+import { type Deps, type LookupResult, recoverPurchase, runLookups } from "../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
+import type { FetchLike } from "../../supabase/functions/_shared/discoveryProviders/http.ts";
+
+/** Not a parameter: raising it is a code change. */
+export const CAP = 80;
+const WS = "00000000-0000-4000-8000-00000000a1ea", MISSION = "smoke-1";
+
+export type Inputs = Record<"website_name" | "events_domain" | "openings_domain" | "hiring_title" | "hiring_country" | "greenhouse_board" | "ashby_board" | "lever_board" | "workable_board" | "filing_name" | "filing_accession" | "trend_term" | "trend_country", string>;
+export interface Io {
+  fetch: FetchLike; say(s: string): void; key(): string; confirm(question: string, answer: string): boolean;
+  load(): MemoryPurchase[]; save(rows: MemoryPurchase[]): void; report(r: unknown): void; now(): Date;
+}
+
+export async function plans(i: Inputs, stage: "first" | "all"): Promise<Plan[]> {
+  const board = (system: "greenhouse" | "ashby" | "lever" | "workable", slug: string): Need => ({ need: "company_openings", domain: i.openings_domain, board: { system, slug, confirmed: true } });
+  const first: Need[] = [{ need: "company_website", name: i.website_name }, board("lever", i.lever_board)];
+  if (stage === "first") return [await planLookups("lisa", first)];
+  return [
+    await planLookups("lisa", [...first, { need: "company_events", domain: i.events_domain }, { need: "company_openings", domain: i.openings_domain }, { need: "companies_hiring", titles: [i.hiring_title], country: i.hiring_country, limit: 2 },
+      board("greenhouse", i.greenhouse_board), board("ashby", i.ashby_board), board("workable", i.workable_board), { need: "funding_filing", name: i.filing_name }, { need: "filing_detail", accession: i.filing_accession }]),
+    await planLookups("lyra", [{ need: "search_interest", terms: [i.trend_term], geo: i.trend_country }, { need: "related_searches", term: i.trend_term, geo: i.trend_country }]),
+  ];
+}
+
+/** Field names and types only: enough to correct the translation, with no provider data in it. */
+export function shape(v: unknown, depth = 0): unknown {
+  if (Array.isArray(v)) return { rows: v.length, ...(v.length && depth < 6 ? { row: shape(v.find((x) => x && typeof x === "object") ?? v[0], depth + 1) } : {}) };
+  if (v && typeof v === "object") return depth < 6 ? Object.fromEntries(Object.entries(v).slice(0, 60).map(([k, x]) => [/^[a-z_][a-z0-9_.]{0,40}$/i.test(k) ? k : "(key)", shape(x, depth + 1)])) : "object";
+  return v === null ? "null" : typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? "date text" : typeof v;
+}
+
+/** The product's ledger, saved to disk before anything is sent and after every answer. */
+function journal(io: Io): PurchaseLedger & { rows: MemoryPurchase[]; month(ws: string): number } {
+  const l = memoryPurchases({ [WS]: CAP }, io.now);
+  l.rows.push(...io.load());
+  const saved = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { const r = await f(...a); io.save(l.rows); return r; };
+  return { ...l, reserve: saved(l.reserve), finish: saved(l.finish), claimRecovery: saved(l.claimRecovery) };
+}
+const spent = (rows: MemoryPurchase[]) => rows.reduce((n, r) => n + (r.state === "released" ? 0 : r.state === "settled" ? r.actual ?? r.credits : r.credits), 0);
+const usd = (credits: number) => `$${(credits * USD_PER_CREDIT.free_topup).toFixed(3)}`;
+
+export async function main(args: string[], inputs: Inputs, io: Io): Promise<number> {
+  const flag = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null;
+  const known = args.filter((a) => a === "--contract" || /^--(live|recover|terms-accepted)=/.test(a));
+  if (known.length !== args.length) { io.say(`Unknown option: ${args.find((a) => !known.includes(a))}`); return 2; }
+  const live = flag("live"), recover = flag("recover");
+  if (live !== null && live !== "first" && live !== "all") { io.say("Use --live=first or --live=all"); return 2; }
+
+  if (args.includes("--contract")) {
+    io.say(`Free contract check against the list reviewed on ${REVIEWED_AT}. No tool is run.`);
+    const key = io.key(), rows: ContractRow[] = [];
+    for (const provider of [...new Set(pilots().map((c) => providerOf(c.id)))]) {
+      const items: unknown[] = [];
+      let ask: AlexandriaRequest | null = contractRequest(provider), o: Outcome = { kind: "nothing_found", credits: 0 };
+      for (let page = 0; ask && page < 20; page++) {
+        const a = await sendAlexandria({ apiKey: key, fetch: io.fetch }, `alx_${crypto.randomUUID()}`, ask);
+        o = readResponse(a.status, a.body);
+        if (o.kind !== "found" || o.credits > 0) break;
+        const d = o.data as { items?: unknown };
+        if (Array.isArray(d.items)) items.push(...d.items);
+        ask = nextPage(o.data);
+      }
+      if (o.kind === "key_rejected") { io.say("The key was rejected. Nothing was charged."); return 1; }
+      if ("credits" in o && o.credits > 0) { io.say(`STOP: a free lookup reported ${o.credits} credits.`); return 1; }
+      if (o.kind !== "found") { io.say(`${provider}: no answer (${o.kind}${"detail" in o ? `, ${o.detail}` : ""})`); for (const c of pilots().filter((c) => providerOf(c.id) === provider)) rows.push({ id: c.id, findings: ["not_checked"], reviewed: c.credits, now: null, detail: o.kind }); continue; }
+      for (const c of pilots().filter((c) => providerOf(c.id) === provider)) rows.push(compareContract(c, { items }));
+    }
+    for (const r of rows) io.say(`${r.findings.join("+").padEnd(18)} ${r.id.padEnd(46)} reviewed ${r.reviewed}, now ${r.now ?? "?"}${r.detail ? `  (${r.detail})` : ""}`);
+    const bad = rows.filter((r) => r.findings[0] !== "same");
+    io.report({ kind: "contract", at: io.now().toISOString(), rows });
+    if (rows.some((r) => r.findings[0] === "not_checked")) { io.say("Some tools could not be checked: no answer. Try again before any --live run."); return 1; }
+    io.say(bad.length ? `${bad.length} of ${rows.length} differ. Do not run --live until the list is corrected.` : `All ${rows.length} are the same. Credits used: 0.`);
+    return bad.length ? 1 : 0;
+  }
+
+  const ledger = journal(io);
+  const config: AlexandriaConfig = { enabled: true, workspaces: new Set([WS]), testingWorkspaces: new Set([WS]), monthlyCredits: CAP, termsAccepted: new Set((flag("terms-accepted") ?? "").split(",").map((s) => s.trim()).filter(Boolean)), customerUseConfirmed: new Set(), apiKey: null };
+
+  if (recover) {
+    const row = ledger.rows.find((r) => r.key === recover);
+    if (!row) { io.say("That id is not in out/journal.json."); return 1; }
+    if (!config.termsAccepted.has(providerOf(row.capability))) { io.say(`Add --terms-accepted=${providerOf(row.capability)}. Nothing was sent.`); return 1; }
+    if (!io.confirm(`Repeat ${row.capability} under the same id. It costs nothing if Firecrawl finished it, and at most ${row.credits} credits if it never arrived.`, "RECOVER")) { io.say("Nothing sent."); return 1; }
+    const r = await recoverPurchase(WS, recover, { config: { ...config, apiKey: io.key() }, ledger, fetch: io.fetch, now: io.now });
+    io.say(JSON.stringify(r)); return r.status === "settled" || r.status === "released" ? 0 : 1;
+  }
+
+  const todo = await plans(inputs, live === "first" ? "first" : "all"), most = todo.reduce((n, p) => n + p.maxCredits, 0), used = spent(ledger.rows);
+  for (const p of todo) {
+    for (const s of p.steps) io.say(`${String(s.maxCredits).padStart(3)}  ${p.agent.padEnd(5)} ${s.capability.padEnd(46)} ${JSON.stringify(s.options)}`);
+    for (const s of p.skipped) io.say(`  -  ${p.agent.padEnd(5)} ${s.need}: ${s.reason}`);
+  }
+  io.say(`At most ${most} credits (${usd(most)}). Already used or held: ${used}. Hard limit: ${CAP} (${usd(CAP)}).`);
+  if (todo.some((p) => p.skipped.length)) { io.say("A question is not valid. Correct inputs.json first."); return 1; }
+  if (!live) { io.say("Dry run. Nothing was sent."); return 0; }
+
+  const missing = [...new Set(todo.flatMap((p) => p.capabilities.map(providerOf)))].filter((p) => !config.termsAccepted.has(p));
+  if (missing.length) { io.say(`Terms not marked as accepted: ${missing.join(", ")}. Nothing was sent.`); return 1; }
+  if (used + most > CAP && live === "first") { io.say("The limit is used up. Nothing was sent."); return 1; }
+  if (!io.confirm(`This spends real credits: at most ${most}.`, `SPEND ${most}`)) { io.say("Nothing sent."); return 1; }
+
+  const deps: Deps = { config: { ...config, apiKey: io.key() }, ledger, fetch: io.fetch, now: io.now }, results: LookupResult[] = [];
+  for (const p of todo) {
+    const about = { name: inputs.website_name, domain: inputs.openings_domain };
+    results.push(...await runLookups(p, { workspaceId: WS, missionId: MISSION, planHash: p.planHash, capabilities: p.capabilities, maxCredits: CAP, contactAuthorization: false, approvedBy: "operator", approvedAt: io.now().toISOString() }, { workspaceId: WS, missionId: MISSION }, { about, category: "expansion", watchTitles: [], windowDays: 60 }, deps));
+    // An unclear charge or a wrong price ends the whole test, not only this part.
+    if (results.some((r) => r.status === "stopped" || r.status === "charge_unknown" || r.status === "not_recorded")) break;
+  }
+  const lines = results.map((r) => {
+    const row = ledger.rows.find((x) => x.key === r.provenance?.requestId), stored = row?.result as { data?: unknown } | null | undefined;
+    return { capability: r.capability, status: r.status, credits: r.credits, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, records: r.evidence ? r.evidence.observations.length : null, companies: r.evidence?.companies.length ?? null, website_found: r.evidence?.website ? r.evidence.website.website !== null : null, left_out: r.evidence?.left_out ?? null, shape: stored?.data === undefined ? null : shape(stored.data) };
+  });
+  for (const l of lines) io.say(`${l.status.padEnd(16)} ${String(l.credits).padStart(3)} credits  ${l.held ? `${l.held} held  ` : ""}${l.reused ? "reused  " : ""}${l.capability}`);
+  const total = spent(ledger.rows), unclear = ledger.rows.filter((r) => r.state === "uncertain" || r.state === "reserved");
+  io.report({ kind: "live", stage: live, at: io.now().toISOString(), used_or_held: total, cap: CAP, unclear: unclear.map((r) => ({ id: r.key, capability: r.capability, held: r.credits })), lines });
+  io.say(`Used or held in total: ${total} of ${CAP} (${usd(total)}). Compare it with Firecrawl's own usage page.`);
+  for (const r of unclear) io.say(`UNCLEAR: ${r.capability}. Within 24 hours: --recover=${r.key} --terms-accepted=${providerOf(r.capability)}`);
+  return unclear.length || lines.some((l) => l.status === "stopped") ? 1 : 0;
+}
+
+/** Reads one line without showing it. */
+function hidden(question: string): string {
+  if (!Deno.stdin.isTerminal()) throw new Error("Run this in a terminal: the key is typed, never piped or passed as an option.");
+  Deno.stderr.writeSync(new TextEncoder().encode(question));
+  Deno.stdin.setRaw(true);
+  const bytes: number[] = [], b = new Uint8Array(1);
+  try {
+    while (Deno.stdin.readSync(b)) {
+      if (b[0] === 3) { Deno.stdin.setRaw(false); Deno.exit(130); }
+      if (b[0] === 13 || b[0] === 10) break;
+      if (b[0] === 127 || b[0] === 8) bytes.pop(); else if (b[0] > 32 && b[0] < 127) bytes.push(b[0]);
+    }
+  } finally { Deno.stdin.setRaw(false); Deno.stderr.writeSync(new TextEncoder().encode("\n")); }
+  // Pasting in some terminals wraps the text in "ESC[200~ … ESC[201~"; ESC is dropped above.
+  const key = String.fromCharCode(...bytes).replace(/^\[200~/, "").replace(/\[201~$/, "");
+  if (!/^fc-[A-Za-z0-9_-]{8,200}$/.test(key)) throw new Error("That does not look like a Firecrawl key (fc-…). Nothing was sent.");
+  return key;
+}
+
+if (import.meta.main) {
+  const here = new URL("./", import.meta.url), out = new URL("out/", here), file = (n: string) => new URL(n, out);
+  const read = (u: URL): string | null => { try { return Deno.readTextFileSync(u); } catch (e) { if (e instanceof Deno.errors.NotFound) return null; throw e; } };
+  // Written beside the old file and then swapped, so an interruption cannot leave half a journal.
+  const write = (n: string, v: unknown) => { Deno.mkdirSync(out, { recursive: true }); Deno.writeTextFileSync(file(`${n}.new`), JSON.stringify(v, null, 2), { mode: 0o600 }); Deno.renameSync(file(`${n}.new`), file(n)); };
+  const inputs = JSON.parse(read(new URL("inputs.json", here)) ?? read(new URL("inputs.example.json", here))!) as Inputs;
+  Deno.exit(await main(Deno.args, inputs, {
+    fetch: (u, i) => fetch(u, i), say: (s) => console.log(s), now: () => new Date(), key: () => hidden("Firecrawl test key (hidden): "),
+    confirm: (q, a) => prompt(`${q}\nType "${a}" to continue:`)?.trim() === a,
+    load: () => JSON.parse(read(file("journal.json")) ?? "[]"), save: (r) => write("journal.json", r), report: (r) => write(`report.json`, r),
+  }));
+}

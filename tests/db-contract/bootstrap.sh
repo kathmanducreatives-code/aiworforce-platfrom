@@ -182,3 +182,14 @@ for f in "${held_content[@]}"; do
   if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
   apply "$held/$f"
 done
+
+# Alexandria (2026-12-30): purchases on the existing usage ledger. provider_connections comes first (it creates that
+# ledger and reads the lane's empty Vault view; its own key tests are in provider-connections/). HELD: contract lane only.
+held_alexandria=(
+  20261027120000_provider_connections.sql
+  20261230120000_alexandria_purchases.sql
+)
+for f in "${held_alexandria[@]}"; do
+  if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi
+  apply "$held/$f"
+done

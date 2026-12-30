@@ -113,6 +113,19 @@ export const PROVIDERS: Record<ProviderId, ProviderDescriptor> = {
     requiresCommercialTermsFlag: false,
     docs: "supabase/functions/_shared/actorRegistry.ts",
   },
+  // Listed so that every provider has a descriptor. No search capability, so no search plan can pick it.
+  alexandria: {
+    id: "alexandria",
+    label: "Firecrawl Alexandria",
+    capabilities: [],
+    native: {},
+    returnsFields: {},
+    cost: {},
+    limits: { maxPageSize: 0, maxPages: 0, requestsPerHour: null },
+    searchReturnsContactValues: false,
+    requiresCommercialTermsFlag: true,
+    docs: "docs/architecture/alexandria/INTELLIGENCE_ARCHITECTURE.md",
+  },
 };
 
 /**

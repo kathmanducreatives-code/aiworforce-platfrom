@@ -1,0 +1,16 @@
+{
+  "note": "Public test questions. Copy to inputs.json and change them if you like. No customer data.",
+  "website_name": "GitLab",
+  "events_domain": "gitlab.com",
+  "openings_domain": "gitlab.com",
+  "hiring_title": "Plant Manager",
+  "hiring_country": "United States",
+  "greenhouse_board": "gitlab",
+  "ashby_board": "ashby",
+  "lever_board": "spotify",
+  "workable_board": "workable",
+  "filing_name": "Anduril Industries",
+  "filing_accession": "0002076887-26-000001",
+  "trend_term": "warehouse automation",
+  "trend_country": "US"
+}

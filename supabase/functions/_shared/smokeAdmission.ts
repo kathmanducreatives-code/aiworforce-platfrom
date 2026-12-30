@@ -43,6 +43,7 @@
 // larger than the bound: refused before any money moves.
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { providerRouted } from "./firecrawlRequestGuard.ts";
 import {
   ADMISSION_GATE_MARK, ADMISSION_REFUSED_STATUS, ADMISSION_REFUSED_TYPE, APIFY_SETTLED_SOURCE, apifyRunSettled,
   isAdmissionRefusal, planSmokeStart, SMOKE_ADMISSION_ENV, SMOKE_APPROVED_ACTORS_MARK, SMOKE_READ_STATE_MARK,
@@ -118,6 +119,11 @@ export function classifyRequest(req: PhysicalRequest, ownApi: URL | null): Class
       return { kind: "forbidden", reason: `apify_${method.toLowerCase()}_${path.split("/")[2] ?? "root"}` };
     case FIRECRAWL:
       if (method === "POST" && (m = /^\/v2\/(scrape|map|crawl)$/.exec(path))) {
+        // The path does not say what is bought. A body can turn a 1-credit page read into a data
+        // purchase: an `alexandria` tool, or an address a paid provider answers.
+        const b = parseBody(req.body);
+        if (b && "alexandria" in b) return { kind: "forbidden", reason: "firecrawl_alexandria_not_admitted" };
+        if (b && providerRouted(b.url)) return { kind: "forbidden", reason: "firecrawl_provider_routed_url" };
         return { kind: "provider", vendor: "firecrawl", actor: `firecrawl:${m[1]}`, captures: m[1] === "crawl" ? "firecrawl_crawl" : null };
       }
       if (method === "GET" && (m = /^\/v2\/crawl\/([^/]+)$/.exec(path))) {

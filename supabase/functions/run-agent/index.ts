@@ -5106,6 +5106,7 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
                             ? data.source_url
                             : null) ?? url,
                           status_code: code,
+                          credits: (data.firecrawl_cost as { credits?: number } | undefined)?.credits ?? null,
                           status: r.ok === true
                             ? (md.trim() ? "ok" : "empty")
                             : String(r.error ?? "").includes("timeout")

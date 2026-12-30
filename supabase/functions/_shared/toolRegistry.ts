@@ -195,6 +195,8 @@ async function execScrapeUrl(input: unknown): Promise<ToolResult> {
 
   if (!url) return { ok: false, error: "missing 'url'" };
   if (!isValidHttpUrl(url)) return { ok: false, error: "invalid_url" };
+  // Firecrawl would buy this from a data provider at up to 40 credits. Nothing is sent.
+  if (providerRouted(url)) return { ok: false, error: PROVIDER_ROUTED };
 
   // ── MAP: WHICH PAGES DOES THIS SITE ACTUALLY HAVE? ────────────────────────
   //
@@ -293,12 +295,10 @@ async function execScrapeUrl(input: unknown): Promise<ToolResult> {
         // `producedResult` is true because a document came back. A page that
         // answered 404 and still returned content IS charged, which is why
         // this keys on the document rather than on the page's health.
-        firecrawl_cost: {
-          credits: firecrawlCredits({
-            pages: 1, formats: ["markdown", "summary"], producedResult: true,
-          }),
-          basis: "published_rate" as const,
-        },
+        // If a paid provider served it after all, its stated price is recorded instead.
+        firecrawl_cost: documentCredits(metadata, firecrawlCredits({
+          pages: 1, formats: ["markdown", "summary"], producedResult: true,
+        })),
       },
     };
   }
@@ -335,14 +335,7 @@ async function execScrapeUrl(input: unknown): Promise<ToolResult> {
           metadata: d?.metadata ?? {},
         })),
         // Inline results carry no `creditsUsed`, so the published rule answers.
-        firecrawl_cost: {
-          credits: firecrawlCredits({
-            pages: (Array.isArray(docs) ? docs : []).length,
-            formats: ["markdown"],
-            producedResult: (Array.isArray(docs) ? docs : []).length > 0,
-          }),
-          basis: "published_rate" as const,
-        },
+        firecrawl_cost: documentsCredits(Array.isArray(docs) ? docs : [], firecrawlCredits({ pages: 1, formats: ["markdown"], producedResult: true })),
       },
     };
   }
@@ -369,12 +362,7 @@ async function execScrapeUrl(input: unknown): Promise<ToolResult> {
   const reportedCredits = Number(status?.creditsUsed);
   const crawlCost = Number.isFinite(reportedCredits) && reportedCredits >= 0
     ? { credits: Math.floor(reportedCredits), basis: "provider_reported_credits" as const }
-    : {
-      credits: firecrawlCredits({
-        pages: docs.length, formats: ["markdown"], producedResult: docs.length > 0,
-      }),
-      basis: "published_rate" as const,
-    };
+    : documentsCredits(docs, firecrawlCredits({ pages: 1, formats: ["markdown"], producedResult: true }));
   return {
     ok: true,
     data: {
@@ -399,8 +387,9 @@ import { apifyEventPrices, billableResultCount,
   priceProviderCall, type ProviderRunUsage,
 } from "./providerCostModel.ts";
 import {
-  firecrawlCredits, priceFirecrawlCall, type FirecrawlCreditBasis,
+  documentCredits, documentsCredits, firecrawlCredits, priceFirecrawlCall, type FirecrawlCreditBasis,
 } from "./firecrawlCostModel.ts";
+import { PROVIDER_ROUTED, providerRouted } from "./firecrawlRequestGuard.ts";
 import type { ExecutionCost } from "./executionLedger.ts";
 import {
   authorizeProviderCall, settleProviderCall, resolveCreditEnforcement, creditSettlementFor,

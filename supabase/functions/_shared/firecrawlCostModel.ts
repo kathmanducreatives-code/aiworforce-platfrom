@@ -131,11 +131,41 @@ export function firecrawlCredits(i: FirecrawlCreditsInput): number {
   return pages * perPage + pdf * FIRECRAWL_PDF_SURCHARGE_PER_PAGE;
 }
 
+/** The highest documented price of one provider-served page (a LinkedIn profile or company, 2026-12-30). */
+export const FIRECRAWL_PROVIDER_PAGE_MAX = 40;
+
+/**
+ * WHAT ONE RETURNED DOCUMENT COST, WHEN A PAID PROVIDER MAY HAVE SERVED IT.
+ *
+ * We refuse such addresses (firecrawlRequestGuard.ts), but Firecrawl decides what it routes and can
+ * change that. A document served by a provider says so in `metadata.provider`, with the credits that
+ * replace the 1-credit page. Those are recorded. If it names a provider but no readable price, the
+ * documented maximum is recorded: an unknown charge is never written down as a cheap one.
+ * `published` is what the ordinary rule gives for this one page.
+ */
+export function documentCredits(metadata: unknown, published: number): { credits: number; basis: FirecrawlCreditBasis; provider: string | null } {
+  const p = (metadata as { provider?: unknown } | null | undefined)?.provider;
+  if (p === undefined || p === null || p === false || p === "") return { credits: published, basis: "published_rate", provider: null };
+  const o = typeof p === "object" ? p as { id?: unknown; creditsCost?: unknown } : { id: p, creditsCost: undefined };
+  const stated = o.creditsCost, known = typeof stated === "number" && Number.isFinite(stated) && stated >= 0;
+  return {
+    credits: (known ? Math.ceil(stated) : FIRECRAWL_PROVIDER_PAGE_MAX) + Math.max(0, published - 1),
+    basis: known ? "provider_reported_credits" : "published_rate",
+    provider: typeof o.id === "string" && o.id ? o.id.slice(0, 60) : "unnamed",
+  };
+}
+
+/** The same for several documents. */
+export function documentsCredits(docs: readonly unknown[], publishedPerPage: number): { credits: number; basis: FirecrawlCreditBasis } {
+  const each = docs.map((d) => documentCredits((d as { metadata?: unknown } | null)?.metadata, publishedPerPage));
+  return { credits: each.reduce((n, x) => n + x.credits, 0), basis: each.some((x) => x.basis === "provider_reported_credits") ? "provider_reported_credits" : "published_rate" };
+}
+
 /** How the credit count was arrived at. Recorded so a wrong figure is traceable. */
 export type FirecrawlCreditBasis =
-  /** `/crawl` status returned `creditsUsed` — Firecrawl's own count. */
+  /** `/crawl` status returned `creditsUsed`, or a document's provider stated its `creditsCost`. */
   | "provider_reported_credits"
-  /** Computed from the published per-page rule; `/scrape` reports nothing. */
+  /** Computed from the published rule; an ordinary `/scrape` page reports nothing. */
   | "published_rate";
 
 export interface FirecrawlCallCost extends ExecutionCost {

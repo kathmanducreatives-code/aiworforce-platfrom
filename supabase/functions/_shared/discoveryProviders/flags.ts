@@ -32,12 +32,15 @@ export function readFlags(env: Env): DiscoveryFlags {
       apollo: on(env("PROVIDER_APOLLO_ENABLED")),
       leadocean: on(env("PROVIDER_LEADOCEAN_ENABLED")),
       apify: on(env("PROVIDER_APIFY_DISCOVERY_ENABLED")),
+      // Never a search provider. Its own switches are in alexandria/config.ts.
+      alexandria: false,
     },
     commercialTerms: {
       apollo: on(env("APOLLO_COMMERCIAL_TERMS_CONFIRMED")),
       leadocean: on(env("LEADOCEAN_COMMERCIAL_TERMS_CONFIRMED")),
       // Apify runs through the platform's existing integration.
       apify: true,
+      alexandria: false,
     },
   };
 }

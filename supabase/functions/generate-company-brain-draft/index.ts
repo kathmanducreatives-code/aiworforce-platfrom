@@ -58,6 +58,8 @@ import {
   describeSpend, MODEL_SPEND_REFUSED, type SpendDb,
 } from "../_shared/modelSpendCeiling.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
+import { documentCredits } from "../_shared/firecrawlCostModel.ts";
+import { allowedScrapeUrl } from "../_shared/firecrawlRequestGuard.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -130,6 +132,7 @@ function buildDeps(): {
 
   if (firecrawlKey) {
     deps.firecrawlScrape = async (url): Promise<FirecrawlPage | null> => {
+      if (!allowedScrapeUrl(url)) return null;
       const res = await fetch(`${FIRECRAWL_V2}/scrape`, {
         method: "POST", signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${firecrawlKey}`, "Content-Type": "application/json" },
@@ -139,6 +142,8 @@ function buildDeps(): {
       const j = await res.json();
       const d = (j?.data ?? {}) as AnyObj;
       const meta = (d.metadata ?? {}) as AnyObj;
+      const cost = documentCredits(meta, 1);
+      if (cost.provider) console.warn("[company-brain] page served by a paid provider", { provider: cost.provider, credits: cost.credits });
       return {
         url,
         title: (meta.title as string) ?? null,
@@ -147,6 +152,7 @@ function buildDeps(): {
       };
     };
     deps.firecrawlMap = async (url): Promise<string[]> => {
+      if (!allowedScrapeUrl(url)) return [];
       const res = await fetch(`${FIRECRAWL_V2}/map`, {
         method: "POST", signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${firecrawlKey}`, "Content-Type": "application/json" },

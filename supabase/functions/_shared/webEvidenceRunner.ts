@@ -95,6 +95,8 @@ export type PageFetcher = (i: {
    * content heuristic: a real 404 needs no guessing. */
   status_code?: number | null;
   provider_run_id?: string | null;
+  /** Credits the page cost, when the tool that fetched it says so. */
+  credits?: number | null;
 }>;
 
 /**

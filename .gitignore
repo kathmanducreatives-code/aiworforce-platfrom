@@ -50,3 +50,6 @@ dev-sim/
 .orion-pilot-activation.state
 release-backups/
 .release-build/
+
+# Alexandria smoke-test answers (licensed provider data: never committed)
+scripts/alexandria-smoke/out/

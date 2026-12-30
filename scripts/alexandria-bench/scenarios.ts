@@ -7,7 +7,7 @@
 
 export interface Hit { domain: string; url: string; title: string; text: string; date: string | null; kind: "company_site" | "news" | "press_release" }
 export interface Truth { domain: string; fits: boolean; eventReal: boolean; relevant: boolean }
-export interface Response { status: number | "timeout"; body?: unknown; ms: number }
+export interface Response { status: number | "no_answer"; body?: unknown; ms: number }
 export interface Scenario {
   id: string; industry: string; name: string; category: "expansion" | "hiring" | "funding"; attributes: Record<string, string | number | null>;
   /** Roles the customer watches. */
@@ -85,7 +85,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: "hospitality", industry: "Hotels", name: "Marram Hotels", category: "expansion", attributes: { location: "Porto", facility: "hotel" },
     hits: [hit("hotelnews.example", "Marram Hotels signs Porto site", "The small hotel group signed a lease on a former bank building in Porto and plans to open sixty rooms there by the end of next year.", "2026-12-11")],
     record: { domain: "marram.example", country: "PT", min: 51, max: 200 },
-    alexandria: { [AC]: suggest(["Marram Hotels", "marram.example"]), [NEWS]: { status: "timeout", ms: 30_000 } },
+    alexandria: { [AC]: suggest(["Marram Hotels", "marram.example"]), [NEWS]: { status: "no_answer", ms: 30_000 } },
     truth: { domain: "marram.example", fits: false, eventReal: true, relevant: false } },
 
   { id: "construction", industry: "Commercial construction", name: "Kestrow Builders", category: "expansion", attributes: { location: "Boise, Idaho", facility: "office" },

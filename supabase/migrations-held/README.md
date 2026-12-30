@@ -473,3 +473,15 @@ Phase A of the LYRA/Content work (`docs/plans/content/PHASE_A_REPORT.md`): who m
 **Depends on** `20260911150000_content_version_empty_draft.sql`. **Order:** this file, then the edge functions (`content-review` is new), then the frontend. The old frontend's Approve button is refused after this file is applied. **HELD — NOT APPLIED, not approved for any hosted project.**
 
 Rollback: `rollback/20261229120000_content_approval_integrity.down.sql`. It restores the earlier policies and functions and KEEPS the review record.
+
+## `20261230120000_alexandria_purchases.sql`
+
+Alexandria roadmap step 3 (`docs/architecture/alexandria/`): purchase rules on the existing `provider_usage_ledger`. No second ledger.
+
+- **`provider_monthly_limits`**: credits per workspace and calendar month. No row means zero. Members read; only an operator with SQL access writes.
+- **`provider_purchase_reserve / _finish / _recover / _resolve / _purge`**, service role only: exact monthly limit under one lock per workspace; the same question is bought once per workspace while its answer is kept; an unclear charge stays held until it is recovered or settled by an owner or admin; unconfirmed licences are refused for customers; answers are deleted on their date.
+- `provider_usage_reserve / _finish` are unchanged, and cannot write an Alexandria row.
+
+**Depends on** `20261027120000_provider_connections.sql`. The file has no `begin`/`commit`: apply it with `psql -1`. Without it, a purchase attempt fails before anything is sent. **HELD — NOT APPLIED, not approved for any hosted project.** Proven by `tests/db-contract/alexandriaPurchases.contract.test.ts`.
+
+Rollback: `rollback/20261230120000_alexandria_purchases.down.sql` (it has its own transaction). It refuses while any Alexandria purchase is recorded; switch the integration off instead.

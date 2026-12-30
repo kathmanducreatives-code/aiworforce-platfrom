@@ -20,6 +20,7 @@ import type { CallBudget } from "./pipeline.ts";
 import type { JobPosting, JobPostingSource, JobSearchResult, SearchHit, SearchResult, SearchSource } from "./types.ts";
 import { buildLinkedInJobsSearchUrls, JOBS_ACTOR_MAX_COUNT, JOBS_ACTOR_MIN_COUNT } from "../curiousCoderJobsInput.ts";
 import { normalizeApifyJobRow } from "../apifyJobsNormalizer.ts";
+import { documentCredits } from "../firecrawlCostModel.ts";
 import { allowedScrapeUrl } from "../firecrawlRequestGuard.ts";
 import { originalSourceUrl } from "./sourceQuality.ts";
 
@@ -161,14 +162,15 @@ export function firecrawlPageSource(apiKey: string | undefined, fetchImpl: typeo
         const md = typeof data?.data?.markdown === "string" ? data.data.markdown.slice(0, PAGE_MAX_BYTES) : "";
         const finalUrl = typeof data?.data?.metadata?.sourceURL === "string" ? data.data.metadata.sourceURL
           : typeof data?.data?.metadata?.url === "string" ? data.data.metadata.url : null;
+        const cost = documentCredits(data?.data?.metadata, 1).credits;
         const code = Number(data?.data?.metadata?.statusCode);
-        if (code === 404) return { ...none("not_found", "page_404", 1) };
+        if (code === 404) return { ...none("not_found", "page_404", cost) };
         // A document that turned out to be a PDF (content type, or base64 instead of text) cost its credit
         // but is never sent to the model.
         const ctype = String(data?.data?.metadata?.contentType ?? "").toLowerCase();
-        if (ctype.includes("pdf") || /^(?:JVBERi|data:application\/pdf)/.test(md.trim())) return { ...none("empty", "pdf_not_parsed", 1), final_url: finalUrl };
-        if (!md.trim()) return { ...none("empty", "no_content", 1), final_url: finalUrl };
-        return { status: "ok", markdown: md, final_url: finalUrl, credits: 1, detail: null };
+        if (ctype.includes("pdf") || /^(?:JVBERi|data:application\/pdf)/.test(md.trim())) return { ...none("empty", "pdf_not_parsed", cost), final_url: finalUrl };
+        if (!md.trim()) return { ...none("empty", "no_content", cost), final_url: finalUrl };
+        return { status: "ok", markdown: md, final_url: finalUrl, credits: cost, detail: null };
       } catch (_e) {
         return signal?.aborted ? none("timeout", "timeout") : none("error", "transport_error");
       }

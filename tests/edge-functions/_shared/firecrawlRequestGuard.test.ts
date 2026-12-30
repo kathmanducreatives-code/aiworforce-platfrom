@@ -10,7 +10,7 @@
 
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  allowedScrapeUrl, boundedPrompt, MAX_PROMPT_CHARS,
+  allowedScrapeUrl, boundedPrompt, MAX_PROMPT_CHARS, providerRouted,
 } from "../../../supabase/functions/_shared/firecrawlRequestGuard.ts";
 
 Deno.test("ordinary public pages are allowed", () => {
@@ -50,6 +50,24 @@ Deno.test("addresses that only mean something inside our network are refused", (
   for (const u of ["http://172.15.0.1/", "http://172.32.0.1/", "http://11.0.0.1/", "http://193.168.1.1/"]) {
     assert(allowedScrapeUrl(u), u);
   }
+});
+
+Deno.test("an address Firecrawl buys from a data provider is refused, on every subdomain and spelling", () => {
+  for (const u of [
+    "https://www.linkedin.com/in/someone", "https://linkedin.com/company/acme", "https://uk.linkedin.com/in/someone/", "https://m.linkedin.com/posts/x",
+    "https://www.linkedin.com/pulse/x", "https://www.linkedin.com/feed/update/urn:li:1", "https://LinkedIn.com./in/x", "https://www.linkedin.com/jobsearch-tips",
+    "https://www.instagram.com/acme", "https://www.tiktok.com/@a/video/1", "https://x.com/acme", "https://twitter.com/acme/status/1", "https://mobile.twitter.com/acme",
+    "http://user@x.com/acme", " https://x.com/acme ",
+  ]) {
+    assert(providerRouted(u), u);
+    assertEquals(allowedScrapeUrl(u), null, u);
+  }
+  // Ordinary pages, including ones that only look similar.
+  for (const u of ["https://www.linkedin.com/jobs/view/123", "https://linkedin.com/jobs", "https://netflix.com", "https://notlinkedin.com/in/x", "https://linkedin.com.example.org/in/x", "https://acme.example/?u=https://x.com/a", "https://box.com"]) {
+    assert(!providerRouted(u), u);
+    assert(allowedScrapeUrl(u), u);
+  }
+  assertEquals(providerRouted("not a url"), false);
 });
 
 Deno.test("a prompt is text, and bounded", () => {

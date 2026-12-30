@@ -24,7 +24,8 @@
 
 import { withBuildStamp } from "../_shared/buildStamp.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { allowedScrapeUrl, boundedPrompt } from "../_shared/firecrawlRequestGuard.ts";
+import { documentCredits } from "../_shared/firecrawlCostModel.ts";
+import { allowedScrapeUrl, boundedPrompt, PROVIDER_ROUTED, providerRouted } from "../_shared/firecrawlRequestGuard.ts";
 import { authenticateUser, defaultAuthDeps, type AuthDeps } from "../_shared/requestAuth.ts";
 import { authorizeProviderCall, settleProviderCall, type CreditDb } from "../_shared/creditAuthorization.ts";
 import { canRunPaidOperation, paidRoleRefusal } from "../_shared/paidOperationRole.ts";
@@ -71,6 +72,9 @@ export async function handleFirecrawlScrape(req: Request, deps: ScrapeDeps = def
 
   const workspaceId = typeof body.workspace_id === "string" ? body.workspace_id.trim() : "";
   if (!UUID_RE.test(workspaceId)) return json({ ok: false, error: "workspace_id_required" }, 400);
+  if (providerRouted(body.url)) {
+    return json({ ok: false, error: PROVIDER_ROUTED, detail: "Social media pages are not read. Paste the text instead." }, 400);
+  }
   const url = allowedScrapeUrl(body.url);
   if (!url) return json({ ok: false, error: "invalid_url" }, 400);
 
@@ -139,6 +143,8 @@ export async function handleFirecrawlScrape(req: Request, deps: ScrapeDeps = def
       return json({ ok: false, error: "firecrawl_failed", status: res.status, detail: String(payload?.error ?? "").slice(0, 300) }, 502);
     }
     const data = payload.data ?? {};
+    const cost = documentCredits(data.metadata, 1);
+    if (cost.provider) console.warn("[firecrawl-scrape] page served by a paid provider", { provider: cost.provider, credits: cost.credits, workspace_id: workspaceId });
     return json({
       ok: true,
       data: { url: url.toString(), markdown: data.markdown ?? null, json: data.json ?? null, metadata: data.metadata ?? null },
