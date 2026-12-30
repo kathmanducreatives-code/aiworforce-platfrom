@@ -31,7 +31,7 @@ const CREATE_MODAL = await read("src/components/content/CreatePostModal.tsx");
 
 Deno.test("THE MISSING CALL: generation invokes run-agent as scribe", () => {
   assert(
-    /functions\.invoke\('run-agent'/.test(GEN),
+    /functions\.invoke\(writerFunction\(/.test(GEN) && GEN.includes(": 'run-agent')"),
     "generation must reach run-agent, which is what creates the task",
   );
   assert(
@@ -63,7 +63,7 @@ Deno.test("THE 400 THIS ACTUALLY RETURNED: the orchestrated contract is satisfie
   // And must not proceed to spend if the plan could not be created.
   const planAt = GEN.indexOf(".from('task_plans')");
   const guardAt = GEN.indexOf("plan_create_failed");
-  const invokeAt = GEN.indexOf("functions.invoke('run-agent'");
+  const invokeAt = GEN.indexOf("functions.invoke(writerFunction(");
   assert(planAt < guardAt && guardAt < invokeAt,
     "a failed plan insert must return before invoking the model");
 });

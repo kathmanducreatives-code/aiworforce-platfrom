@@ -11,6 +11,7 @@ import { contractOf, runtimeBrainGatesFromContract } from "../_shared/missionCon
 import { companyBrainReadiness } from "../_shared/companyBrainReadiness.ts";
 import { normalizeCompanyBrain } from "../_shared/normalizeCompanyBrain.ts";
 import { withBuildStamp } from "../_shared/buildStamp.ts";
+import { runAgentIsImported } from "../_shared/runAgentImported.ts";
 import { type GuardDb, legacyExecutionGuard, referencedPlanId, referencedTaskIds } from "../_shared/legacyExecutionGuard.ts";
 import { bindEffectPrincipal, type EffectPrincipalDb, installEffectFence, withEffectScope } from "../_shared/effectFence.ts";
 import { buildQualificationContext } from "../_shared/missionQualificationContext.ts";
@@ -9488,4 +9489,6 @@ export { handleRunAgent };
 // An explicit opt-out that production never sets cannot fail that way. The
 // LeadMission V2 worker and the tests set RUN_AGENT_IMPORT_ONLY before import.
 // The edge path passes the request ONLY — no in-process options — so V1 is unchanged.
-if (!Deno.env.get("RUN_AGENT_IMPORT_ONLY")) Deno.serve(withBuildStamp((req) => handleRunAgent(req)));
+// `lyra-write` serves a narrower door onto this handler from the same bundle: it marks the module as imported
+// (lyra-write/importOnly.ts) so this server never starts beside its own.
+if (!Deno.env.get("RUN_AGENT_IMPORT_ONLY") && !runAgentIsImported()) Deno.serve(withBuildStamp((req) => handleRunAgent(req)));

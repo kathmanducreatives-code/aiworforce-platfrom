@@ -16,9 +16,13 @@ import { artifactBody, artifactText, type ContentArtifact, validateScribePlan } 
 import { buildContentInstruction } from "../../supabase/functions/_shared/contentInstruction.ts";
 import { parseContentReply } from "../../supabase/functions/_shared/contentReply.ts";
 import { revisionInstruction } from "../../supabase/functions/_shared/contentRevision.ts";
-import { type BenchCase, BUSINESSES } from "./cases.ts";
+import { getAgentorySystemPrompt } from "../../supabase/functions/_shared/agentorySystemPrompt.ts";
+import { summarizeRegistryForPrompt } from "../../supabase/functions/_shared/actorRegistry.ts";
+import { type BenchCase, BUSINESSES, HELD_OUT } from "./cases.ts";
+import { categoryOf, DIMENSIONS, type Dimension, type FailureCategory, JUDGED } from "./rubric.ts";
+import { ROLES } from "./roles.ts";
 
-export const CONTENT_BENCH_VERSION = "content-bench-v1" as const;
+export const CONTENT_BENCH_VERSION = "content-bench-v2" as const;
 /** The day the cases are "written": stored evidence ages against it, so a later run scores the same. */
 export const BENCH_NOW = new Date("2026-12-29T12:00:00Z");
 export const TARGETS = { usable: 0.85, factual: 1, instruction: 0.95, readable: 0.99 } as const;
@@ -38,8 +42,8 @@ export function evidenceOf(c: BenchCase): ContentEvidence | null {
   } as ContentEvidence;
 }
 
-/** What Lyra would be sent, from the same builders the product uses. The role text is stored per workspace. */
-export function promptFor(c: BenchCase, roleText = "You are Lyra, the content writer."): { system: string; user: string } {
+/** Exactly what run-agent sends for Lyra: role, the shared system prompt with its tool list, the Company Brain, then the task. */
+export function promptFor(c: BenchCase, roleText: string = ROLES.shipped): { system: string; user: string } {
   const brief = buildContentInstruction({
     format: c.surface, sourceType: c.signal ? "signal" : "idea", idea: c.idea, signalTitle: c.signal?.title ?? null,
     signalSubject: c.signal ? { relationship: c.signal.relationship, name: c.signal.name } : null, fields: c.fields ?? null, contentFormat: c.format ?? null,
@@ -47,7 +51,7 @@ export function promptFor(c: BenchCase, roleText = "You are Lyra, the content wr
   const task = c.request ? revisionInstruction(brief, c.request, c.draft ?? "", { edited: c.edited }) : brief;
   const ev = evidenceOf(c);
   return {
-    system: `${roleText}\n\n${renderContentBrain(profileOf(c) as never, { onboardingCompleted: true })}`,
+    system: `${roleText}\n\n${getAgentorySystemPrompt({ taskType: "agent_execution", currentAgent: "scribe", actorRegistrySummary: summarizeRegistryForPrompt() })}\n\n${renderContentBrain(profileOf(c) as never, { onboardingCompleted: true })}`,
     user: ev ? `Task: ${task}\n\n${renderContentEvidence(ev)}` : `Task: ${task}`,
   };
 }
@@ -56,6 +60,8 @@ export interface CaseScore {
   id: string; readable: boolean; factual_ok: boolean; instruction_ok: boolean;
   /** Why, in words, for whoever reads the report. */
   problems: string[];
+  /** The same, as categories that can be counted across a run (rubric.ts). */
+  failures: FailureCategory[];
   /** Style remarks: reported, never counted. */
   notes: string[];
   text: string;
@@ -67,7 +73,7 @@ const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 export function scoreReply(c: BenchCase, reply: string, o: { truncated?: boolean } = {}): CaseScore {
   const problems: string[] = [];
   const parsed = parseContentReply(reply, { truncated: o.truncated });
-  if (parsed.kind === "unusable") return { id: c.id, readable: false, factual_ok: false, instruction_ok: false, problems: [`reply: ${parsed.reason}`], notes: [], text: "" };
+  if (parsed.kind === "unusable") return { id: c.id, readable: false, factual_ok: false, instruction_ok: false, problems: [`reply: ${parsed.reason}`], failures: ["unreadable"], notes: [], text: "" };
   let artifact: ContentArtifact | null = null, body = parsed.body, readable = true;
   if (parsed.kind === "structured") {
     const plan = validateScribePlan(parsed.value, { surface: c.surface, relationship: relationship(c), forcedFormat: c.format ?? null });
@@ -86,20 +92,24 @@ export function scoreReply(c: BenchCase, reply: string, o: { truncated?: boolean
 
   // Everything a reader would see: the words of the post and of its slides.
   const text = artifact && artifact.format !== "text" ? `${body}\n${artifactText(artifact)}` : body, t = flat(text), missed: string[] = [], e = c.expect;
-  for (const want of e.include ?? []) if (![want].flat().some((w) => t.includes(flat(w)))) missed.push(`missing: ${[want].flat().join(" / ")}`);
-  for (const no of e.exclude ?? []) if (t.includes(flat(no))) missed.push(`should not say: ${no}`);
-  for (const k of e.keep ?? []) if (!t.includes(flat(k))) missed.push(`changed or dropped: ${k}`);
-  if (e.format && artifact?.format !== e.format) missed.push(`format ${artifact?.format ?? "none"}, asked for ${e.format}`);
-  if (e.max_words && words(body) > e.max_words) missed.push(`${words(body)} words, limit ${e.max_words}`);
-  if (e.max_share && c.draft && words(body) > words(c.draft) * e.max_share) missed.push(`${words(body)} words, was ${words(c.draft)}`);
+  const failures = new Set<FailureCategory>([...(readable ? [] : ["unreadable" as const]), ...bad.map((f) => categoryOf(f.code))]);
+  const miss = (f: FailureCategory, why: string) => { missed.push(why); failures.add(f); };
+  for (const want of e.include ?? []) if (![want].flat().some((w) => t.includes(flat(w)))) miss("fact_or_point_missing", `missing: ${[want].flat().join(" / ")}`);
+  for (const no of e.exclude ?? []) if (t.includes(flat(no))) miss("said_what_was_ruled_out", `should not say: ${no}`);
+  for (const k of e.keep ?? []) if (!t.includes(flat(k))) miss(c.edited ? "manual_edit_lost" : "changed_too_much", `changed or dropped: ${k}`);
+  if (e.format && artifact?.format !== e.format) miss("wrong_format", `format ${artifact?.format ?? "none"}, asked for ${e.format}`);
+  if (e.max_words && words(body) > e.max_words) miss("wrong_length", `${words(body)} words, limit ${e.max_words}`);
+  if (e.max_share && c.draft && words(body) > words(c.draft) * e.max_share) miss("wrong_length", `${words(body)} words, was ${words(c.draft)}`);
   return {
-    id: c.id, readable, factual_ok: bad.length === 0, instruction_ok: missed.length === 0, problems: [...problems, ...missed],
+    id: c.id, readable, factual_ok: bad.length === 0, instruction_ok: missed.length === 0, problems: [...problems, ...missed], failures: [...failures],
     notes: findings.filter((f) => f.severity !== "block").map((f) => f.code), text,
   };
 }
 
 export type Grade = "as_is" | "light" | "heavy" | "unusable";
-export interface Graded { score: CaseScore; grades: Grade[] }
+/** 1 to 4 on each dimension people judge (rubric.ts), and why, when the grade was heavy or unusable. */
+export type Marks = Partial<Record<Dimension, number>>;
+export interface Graded { score: CaseScore; grades: Grade[]; marks?: Marks[]; reasons?: FailureCategory[] }
 
 /** The lowest rate the sample supports at 95% confidence (Wilson). 34 of 40 is 85%, but proves only about 71%. */
 export function lowerBound(hits: number, n: number): number {
@@ -122,6 +132,20 @@ export function summarize(rows: readonly Graded[]) {
     /** Graders on opposite sides of "usable": above a fifth, the definitions need work before the result means much. */
     disagreement: graded ? count((g) => g.grades.length >= 2 && new Set(g.grades.map(easy)).size > 1) / graded : null,
   };
+  const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : null);
+  const group = (key: (id: string) => string) => Object.fromEntries([...new Set(rows.map((r) => key(r.score.id)))].sort().map((k) => {
+    const of = rows.filter((r) => key(r.score.id) === k);
+    return [k, { usable: of.filter(usable).length, of: of.length }];
+  }));
+  const causes: Record<string, number> = {};
+  for (const r of rows) for (const f of new Set([...r.score.failures, ...(r.reasons ?? [])])) causes[f] = (causes[f] ?? 0) + 1;
+  // A dimension a program can settle is a pass rate; one it cannot is people's average. Neither changes the verdict.
+  const dimensions = Object.fromEntries(Object.entries(DIMENSIONS).map(([d, def]) => [d, def.judge === "program"
+    ? { pass: n ? count((g) => !g.score.failures.some((f) => def.fails.includes(f))) / n : null }
+    : { average: mean(rows.flatMap((r) => (r.marks ?? []).map((m) => m[d as Dimension]).filter((x): x is number => typeof x === "number" && x >= 1 && x <= 4))), out_of: 4 }]));
+  const weak = JUDGED.filter((d) => { const a = (dimensions[d] as { average: number | null }).average; return a !== null && a < 3; });
+  const detail = { dimensions, weak, causes, by_kind: group((id) => id.slice(id.indexOf("-") + 1)), by_business: group((id) => id.slice(0, id.indexOf("-"))),
+    held_out: (() => { const of = rows.filter((r) => HELD_OUT.includes(r.score.id.slice(0, r.score.id.indexOf("-")))); return { usable: of.filter(usable).length, of: of.length }; })() };
   const failed = [
     ...(n === 0 || graded < n ? ["not every draft has two grades"] : []),
     ...(out.usable.rate < TARGETS.usable ? ["usable below 85%"] : []),
@@ -129,5 +153,5 @@ export function summarize(rows: readonly Graded[]) {
     ...(out.instruction.rate < TARGETS.instruction ? ["instructions followed below 95%"] : []),
     ...(out.readable.rate < TARGETS.readable ? ["replies readable below 99%"] : []),
   ];
-  return { ...out, passed: failed.length === 0, failed };
+  return { ...out, ...detail, passed: failed.length === 0, failed };
 }

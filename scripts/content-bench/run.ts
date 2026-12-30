@@ -1,14 +1,15 @@
 // WRITING BENCHMARK, OFFLINE. There is no code here that calls a model: replies are recorded elsewhere, after
-// a paid run has been approved, and brought back as a file.
+// a paid run has been approved (live.ts), and brought back as a file.
 //
 //   deno run --allow-read scripts/content-bench/run.ts                      what the set covers
 //   deno run --allow-read scripts/content-bench/run.ts --prompts            every prompt, as JSONL
 //   deno run --allow-read scripts/content-bench/run.ts --score replies.jsonl    {id, run?, reply, truncated?} per line
 //   deno run --allow-read scripts/content-bench/run.ts --sheet replies.jsonl    shuffled drafts for graders, no run names
-//   deno run --allow-read scripts/content-bench/run.ts --summary replies.jsonl grades.jsonl   {ref, grade} per line
+//   deno run --allow-read scripts/content-bench/run.ts --summary replies.jsonl grades.jsonl   {ref, grade, marks?, reason?} per line
 
 import { BUSINESSES, CASES } from "./cases.ts";
-import { type Grade, promptFor, scoreReply, summarize } from "./score.ts";
+import { type FailureCategory, JUDGED } from "./rubric.ts";
+import { type Grade, type Marks, promptFor, scoreReply, summarize } from "./score.ts";
 
 interface Reply { id: string; run?: string; reply: string; truncated?: boolean }
 const lines = async <T>(p: string): Promise<T[]> => (await Deno.readTextFile(p)).split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as T);
@@ -27,14 +28,14 @@ if (import.meta.main) {
   else if (mode === "--sheet" && a) {
     const rows = await Promise.all((await lines<Reply>(a)).map(async (r) => {
       const c = caseOf(r.id);
-      return { ref: await refOf(r), business: BUSINESSES.find((x) => x.id === c.business)!.audience, asked: c.request ?? (c.idea || c.signal?.title), previous: c.draft ?? null, watch_for: c.trap, facts: c.signal?.facts ?? [], text: scoreReply(c, r.reply, r).text, grade: "" };
+      return { ref: await refOf(r), business: BUSINESSES.find((x) => x.id === c.business)!.audience, asked: c.request ?? (c.idea || c.signal?.title), previous: c.draft ?? null, watch_for: c.trap, facts: c.signal?.facts ?? [], text: scoreReply(c, r.reply, r).text, grade: "", marks: Object.fromEntries(JUDGED.map((d) => [d, null])), reason: "" };
     }));
     rows.sort((x, y) => x.ref.localeCompare(y.ref)).forEach(print);
   } else if (mode === "--summary" && a && b) {
-    const grades = await lines<{ ref: string; grade: Grade }>(b);
+    const grades = await lines<{ ref: string; grade: Grade; marks?: Marks; reason?: FailureCategory | "" }>(b);
     const rows = await Promise.all((await lines<Reply>(a)).map(async (r) => {
-      const ref = await refOf(r);
-      return { run: r.run ?? "run", score: scoreReply(caseOf(r.id), r.reply, r), grades: grades.filter((g) => g.ref === ref).map((g) => g.grade) };
+      const ref = await refOf(r), mine = grades.filter((g) => g.ref === ref);
+      return { run: r.run ?? "run", score: scoreReply(caseOf(r.id), r.reply, r), grades: mine.map((g) => g.grade), marks: mine.map((g) => g.marks ?? {}), reasons: mine.map((g) => g.reason).filter((x): x is FailureCategory => !!x) };
     }));
     for (const run of new Set(rows.map((r) => r.run))) print({ run, ...summarize(rows.filter((r) => r.run === run)) });
   } else {

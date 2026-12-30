@@ -1,5 +1,7 @@
 # LinkedIn and Social Intelligence (proposed Phase B workstream)
 
+> **Updated 30 December 2026:** the architecture, data-access findings and offline results are now in [CONTENT_INTELLIGENCE.md](CONTENT_INTELLIGENCE.md). This page is kept as the earlier proposal.
+
 Status: **proposal.** No code, provider connection or data collection has started. Each step below that costs money or connects a provider needs its own approval.
 
 I found no written record of the earlier LinkedIn discussion, so this plan works from the capability list in the Phase A approval.

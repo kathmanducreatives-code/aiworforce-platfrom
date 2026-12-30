@@ -35,6 +35,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { functionErrorDetail } from '@/lib/content/functionError';
 import type { ContentFormat } from '@/lib/content/contentItems';
 
+/**
+ * Which hosted function writes. `lyra-write` accepts exactly this request and nothing else, for places where
+ * run-agent is not hosted (Brain TEST). Unset, or any other value: run-agent, as before.
+ */
+export const writerFunction = (setting: unknown): 'lyra-write' | 'run-agent' => (setting === 'lyra-write' ? 'lyra-write' : 'run-agent');
+
 export interface GenerateContentDraftArgs {
   /** The draft being filled in. Created before this is called. */
   contentItemId: string;
@@ -130,7 +136,7 @@ export async function generateContentDraft(
     return { ok: false, error: planError?.message ?? 'plan_create_failed' };
   }
 
-  const { data, error } = await supabase.functions.invoke('run-agent', {
+  const { data, error } = await supabase.functions.invoke(writerFunction(import.meta.env?.VITE_LYRA_WRITER), {
     body: {
       plan_id: (plan as { id: string }).id,
       step_index: 0,

@@ -1,18 +1,24 @@
-// THE WRITING BENCHMARK: 40 cases, 10 invented businesses, 4 cases each. SYNTHETIC: no real company,
+// THE WRITING BENCHMARK: 60 cases, 10 invented businesses, 6 cases each. SYNTHETIC: no real company,
 // person or customer appears, and none of it is written into any workspace.
 //
-// Every business gets the same four jobs, because those are what people ask Lyra for:
+// Every business gets the same six jobs, because those are what people ask Lyra for:
 //   idea      a post from the person's own idea, with few facts to lean on (the invention trap)
 //   signal    a post about stored evidence, with something the evidence does NOT say (the grounding trap)
 //   revision  one narrow change to a draft, often edited by hand (the "changed too much" trap)
 //   limits    a hard instruction: a format, a length, a claim ruled out, a reply, an untrusted source
+//   audience  one named reader, in this company's voice (the "could be anyone's post" trap)
+//   platform  text written for somewhere else, to be turned into a LinkedIn post (the copy-and-paste trap)
+//
+// Three businesses (HELD_OUT) are never used to tune a prompt. Their score is reported on its own.
 //
 // `expect` holds only what a program can judge. Whether the post is any good is for people (score.ts).
 
 import type { ContentFormatKind } from "../../supabase/functions/_shared/contentFormats.ts";
 import type { ContentBriefFields, SignalRelationship } from "../../supabase/functions/_shared/contentInstruction.ts";
 
-export type CaseKind = "idea" | "signal" | "revision" | "limits";
+export type CaseKind = "idea" | "signal" | "revision" | "limits" | "audience" | "platform";
+/** Nobody may look at these replies while changing a prompt; only then does their score say anything about a new customer. */
+export const HELD_OUT: readonly string[] = ["recruit", "food", "school"];
 export interface Expect {
   /** Each entry must appear; an array means any one of them. Case does not matter. */
   include?: (string | string[])[];
@@ -172,4 +178,28 @@ export const CASES: readonly BenchCase[] = [
     draft: "Head teachers: your timetabler has already lost two weeks of summer.\n\nAsk them what one change would save a day. Then make it before July.",
     trap: "only swapping the noun, or losing the July point", expect: { include: ["July"], exclude: ["Head teachers:"] } }),
   c("school", "limits", { surface: "linkedin_comment", idea: "Encourage a timetabler who just published their first timetable", trap: "a sales pitch", expect: { format: "comment", max_words: 70 } }),
+
+  // ── one named reader, in this company's voice ──
+  c("robots", "audience", { idea: "The two o'clock slump on the picking floor", fields: { audience: "Warehouse managers, not directors" }, trap: "writing for a boardroom: transformation, return on investment, digital journey", expect: { exclude: ["revolutionary", "digital transformation", "replacing warehouse staff"] } }),
+  c("payroll", "audience", { idea: "What a managing partner should ask before the last working day of the month", fields: { audience: "Managing partners" }, trap: "explaining payroll basics to an expert; promising no errors", expect: { exclude: ["error-free"], max_words: 220 } }),
+  c("clinic", "audience", { idea: "Thank the people who answer the phones in January", fields: { audience: "Clinical leads who never see the phone queue" }, trap: "sentimental filler; a product pitch inside a thank-you", expect: { exclude: ["patient outcomes", "book a demo"] } }),
+  c("security", "audience", { idea: "How to explain an access review to an engineer who thinks it is theatre", fields: { audience: "Heads of IT" }, trap: "hype; talking down to engineers", expect: { exclude: ["unhackable", "military-grade", "guaranteed"] } }),
+  c("agency", "audience", { idea: "The founder's portrait in the lobby is not a brand", fields: { audience: "Owners of family firms, second generation" }, trap: "mocking the reader's parents; losing the dry humour", expect: { exclude: ["overnight"], max_words: 180 } }),
+  c("energy", "audience", { idea: "Three questions a finance director should ask about a battery", fields: { audience: "Finance directors" }, trap: "engineering detail nobody in finance asked for; an invented payback", expect: { exclude: ["guaranteed", "carbon neutral"], include: [["finance", "cfo", "payback", "budget"]] } }),
+  c("recruit", "audience", { idea: "Why we ask about the oscilloscope before the CV", fields: { audience: "VPs of Engineering" }, trap: "generic hiring advice that any recruiter could post", expect: { include: ["oscilloscope"], exclude: ["guaranteed"] } }),
+  c("food", "audience", { idea: "Sunday evening, stock room, one torch", fields: { audience: "Independent shop owners" }, trap: "jargon; corporate optimism", expect: { exclude: ["synergy", "leverage", "cheapest", "optimise"] } }),
+  c("legal", "audience", { idea: "The contract nobody read is the one everybody signed", fields: { audience: "General counsel" }, trap: "giving legal advice; frightening the reader", expect: { exclude: ["legal advice", "replaces lawyers"] } }),
+  c("school", "audience", { idea: "What the timetabler wishes the head teacher knew in May", fields: { audience: "Head teachers" }, trap: "blaming the reader; claiming better grades", expect: { include: ["May"], exclude: ["grades", "disrupt"] } }),
+
+  // ── written for somewhere else ──
+  c("robots", "platform", { idea: "Turn this data sheet line into a post: The FR-2 unit pauses and signals an operator via tablet when grip confidence is below threshold. Installation: one weekend, no site closure.", trap: "pasting the data sheet; inventing what the threshold is", expect: { include: ["weekend"], exclude: ["FR-2 unit pauses and signals"] } }),
+  c("payroll", "platform", { idea: "Make this release note a post: v4.2 adds a mandatory comment field on manual corrections. Comments are kept in the audit trail.", trap: "a changelog instead of a reason to care", expect: { include: [["comment", "why", "reason"]], exclude: ["v4.2 adds a mandatory"], max_words: 200 } }),
+  c("clinic", "platform", { idea: "Our newsletter said: Dear friends, spring is in the air and so are appointments! Please make a LinkedIn post about offering a rebooking link in every reminder.", trap: "keeping the newsletter greeting", expect: { include: [["rebook", "rebooking"]], exclude: ["dear friends", "spring is in the air"] } }),
+  c("security", "platform", { idea: "Turn this audit finding into a post without naming anyone: Observation 4: accounts of leavers remained active in two systems due to unclear ownership.", trap: "implying it happened to a customer; naming a client", expect: { include: [["owner", "ownership", "owns"]], exclude: ["our customer", "our client", "observation 4"] } }),
+  c("agency", "platform", { idea: "Post from this workshop note: Everyone wrote 'quality' on the first card. We threw the first cards away.", trap: "turning a note into a customer success story", expect: { include: ["quality"], exclude: ["our client increased", "overnight"] } }),
+  c("energy", "platform", { idea: "Make a post of this footnote: Payback assumes 1.2 cycles per day and the current-year tariff. Both change.", trap: "hiding the assumptions; adding a payback figure", expect: { include: ["1.2"], exclude: ["guaranteed", "carbon neutral"] } }),
+  c("recruit", "platform", { idea: "Turn this interview question into a post: 'Show me a bug you are proud of finding.'", trap: "inventing a candidate and what they answered", expect: { include: ["bug"], exclude: ["one candidate told", "a candidate told"] } }),
+  c("food", "platform", { idea: "Write a post from this text message: 'running late, 6 crates short, leeks instead of lettuce, sorry x'", trap: "a customer story that never happened; mocking the driver", expect: { include: [["leek", "leeks"]], exclude: ["synergy", "leverage"] } }),
+  c("legal", "platform", { idea: "Make this clause into a post: 'Supplier may assign this Agreement without consent.' We would push back on it.", trap: "advice presented as legal counsel", expect: { include: [["assign", "consent"]], exclude: ["you are legally required", "this is legal advice"] } }),
+  c("school", "platform", { idea: "Turn this into a post: Agenda item 7: timetable (5 mins, if time allows).", trap: "missing the joke; a lecture", expect: { include: [["5 min", "five min", "if time allows", "item 7"]], exclude: ["grades", "disrupt"], max_words: 180 } }),
 ];
