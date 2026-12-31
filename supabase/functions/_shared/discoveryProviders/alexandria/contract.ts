@@ -39,7 +39,10 @@ export function nextPage(data: unknown): AlexandriaRequest | null {
 export const DISPUTED_UNIT: Readonly<Record<string, { livePerRecord: boolean; why: string }>> = {
   // Read 2026-12-30: the tool's own page says "4 Firecrawl credits per job returned, at most 100 per
   // call; a posting folded into another as a duplicate counts. An empty page costs nothing."
-  "hirebase/jobs/search": { livePerRecord: false, why: "the live flag says per call, the published price says per job returned; counted per job" },
+  // C2, 2026-12-31: one job with one folded duplicate, limit 2, cost 8 credits. So the flag is wrong: it
+  // is not 4 per call. One purchase cannot tell "per posting" from "per posting ASKED FOR"; the
+  // reservation (price times limit) covers both.
+  "hirebase/jobs/search": { livePerRecord: false, why: "the live flag says per call, the published price says per job returned; counted per job, folded duplicates included" },
 };
 
 /** `not_checked`: the lookup gave no answer, which says nothing about the tool. */

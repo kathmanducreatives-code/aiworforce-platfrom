@@ -78,8 +78,11 @@ export async function admit(r: CallRequest, approval: Approval | null, config: A
   return res.replay ? { ok: true, capability: k, key: res.key, credits: 0, replay: true, result: res.result, deleteBy: res.deleteBy } : { ok: true, capability: k, key, credits, replay: false };
 }
 
-/** Only for tools priced per record: how many came back, and Firecrawl's stated cost when it is lower than price times records. */
-export interface Counted { records?: number; statedCredits?: number }
+/**
+ * Only for tools priced per record. `records`: how many were billed, folded duplicates included.
+ * `duplicates`: how many of them were folded into another. `statedCredits`: Firecrawl's own figure, when it is lower than ours.
+ */
+export interface Counted { records?: number; duplicates?: number; statedCredits?: number }
 export type Outcome =
   | { kind: "found"; data: unknown; credits: number } & Counted
   | { kind: "nothing_found"; credits: number } & Counted
@@ -88,6 +91,12 @@ export type Outcome =
   | { kind: "charge_unknown"; detail: string };
 
 const cost = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.ceil(v) : null;
+
+/** The list of records in an answer, whatever the provider calls it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untrusted provider JSON
+export const rowsOf = (d: any): unknown[] | undefined => Array.isArray(d) ? d : [d?.data, d?.items, d?.jobs, d?.postings, d?.results, d?.companies].find(Array.isArray);
+/** Postings the provider folded into another one. They are billed like the rest ("a posting folded into another as a duplicate counts"). */
+export const foldedIn = (d: unknown): number => (rowsOf(d) ?? []).reduce<number>((n, r) => { const f = (r as { duplicates?: unknown } | null)?.duplicates; return n + (Array.isArray(f) ? f.length : 0); }, 0);
 
 /** Read one response. An outer `success: true` can hold a failed call, so the inner result decides. */
 export function readResponse(status: number | "no_answer", body: unknown, k?: Capability | null): Outcome {
@@ -108,11 +117,11 @@ export function readResponse(status: number | "no_answer", body: unknown, k?: Ca
   // A 200 we cannot price was probably billed. Never report it as free or as "nothing found".
   if (stated === null) return { kind: "charge_unknown", detail: "unreadable_cost" };
   const d = r.data;
-  const rows = Array.isArray(d) ? d : [d?.data, d?.items, d?.jobs, d?.postings, d?.results, d?.companies].find(Array.isArray);
+  const rows = rowsOf(d);
   const empty = d == null || (rows ? rows.length === 0 : typeof d === "object" && Object.keys(d).length === 0);
   // Per-record prices: the higher of the stated cost and price times records counts against every limit.
-  const records = Math.max(rows?.length ?? 0, cost(r.records) ?? 0), least = k?.unit === "record" ? k.credits * records : 0;
-  const credits = Math.max(stated, least), counted: Counted = k?.unit === "record" ? { records, ...(stated < least ? { statedCredits: stated } : {}) } : {};
+  const duplicates = foldedIn(d), records = Math.max((rows?.length ?? 0) + duplicates, cost(r.records) ?? 0), least = k?.unit === "record" ? k.credits * records : 0;
+  const credits = Math.max(stated, least), counted: Counted = k?.unit === "record" ? { records, ...(duplicates ? { duplicates } : {}), ...(stated < least ? { statedCredits: stated } : {}) } : {};
   return empty ? { kind: "nothing_found", credits, ...counted } : { kind: "found", data: d, credits, ...counted };
 }
 

@@ -22,7 +22,7 @@ Deno.test("dry run by default: shows the cost, sends nothing, asks for no key", 
   const { w, x } = io(() => { throw new Error("must not send"); });
   assertEquals(await main([], inputs, x), 0);
   assertEquals([w.sent.length, w.keys, w.asked.length, w.journal], [0, 0, 0, "[]"]);
-  assert(w.said.some((s) => s.startsWith("At most 64 credits")));
+  assert(w.said.some((s) => s.startsWith("At most 64 more credits")));
 });
 
 Deno.test("the plan uses every pilot tool once and fits the cap", async () => {
@@ -65,6 +65,7 @@ Deno.test("live: written down before each request, one first credit, then the re
   assertEquals([a.w.sent.length, a.w.asked], [2, ["SPEND 1"]]);
   for (const s of a.w.sent) assert(s.journal.includes(s.id), "the id is on disk before the request leaves");
   const b = io(ok, { journal: a.w.journal }); assertEquals(await main(["--live=all", TERMS], inputs, b.x), 0);
+  assertEquals(b.w.asked, ["SPEND 63"], "the question names what is still to be spent, not what already was");
   assertEquals([b.w.sent.length, (b.w.report as { used_or_held: number }).used_or_held], [10, 64]);
   const c = io(ok, { journal: b.w.journal }); assertEquals([await main(["--live=all", TERMS], inputs, c.x), c.w.sent.length], [0, 0]);
   const shared = JSON.stringify(b.w.report) + b.w.said.join("\n");
@@ -74,8 +75,9 @@ Deno.test("live: written down before each request, one first credit, then the re
 Deno.test("live: a price above the reviewed one, or a lost answer, ends the test; recovery repeats the same id", async () => {
   const a = io((c) => c.provider === "predictleads" ? { data: { alexandria: [{ creditsCost: 60, data: { data: [1] } }] } } : ok(c));
   assertEquals([await main(["--live=all", TERMS], inputs, a.x), a.w.sent.length, (a.w.report as { used_or_held: number }).used_or_held], [1, 3, 61]);
-  const again = io(ok, { journal: a.w.journal }); await main(["--live=all", TERMS], inputs, again.x);
-  assert((again.w.report as { used_or_held: number }).used_or_held <= CAP);
+  const again = io(ok, { journal: a.w.journal }); assertEquals(await main(["--live=all", TERMS], inputs, again.x), 1);
+  assertEquals([again.w.sent.length, again.w.asked.length], [0, 0], "61 used and 53 to come would pass 80, so nothing starts");
+  assert(again.w.said.at(-1)!.includes(String(CAP)));
   const b = io((c, n) => n === 2 ? "lost" : ok(c)); assertEquals([await main(["--live=all", TERMS], inputs, b.x), b.w.sent.length], [1, 2]);
   const id = b.w.sent[1].id; assert(b.w.said.some((s) => s.includes(`--recover=${id}`)));
   const r = io(ok, { journal: b.w.journal }); assertEquals([await main([`--recover=${id}`, TERMS], inputs, r.x), r.w.sent[0].id], [0, id]);
@@ -93,6 +95,30 @@ Deno.test("live, the billing question: Hirebase alone, two jobs, and a lower sta
   assert(!per.w.said.some((s) => s.startsWith("CHECK")));
   const all = io(ok, { journal: per.w.journal }); await main(["--live=all", TERMS], inputs, all.x);
   assert(all.w.sent.every((s) => s.call.provider !== "hirebase"), "not bought twice");
+});
+
+Deno.test("after C1 and C2: at most 55 more, 64 together, and C2 is explained by its folded duplicate", async () => {
+  // C2 as it went on 31 December: one job with one duplicate inside it, 8 credits. Invented values.
+  const c2 = { jobs: [{ _id: "PRIVATE1", job_title: "Plant Manager", company_name: "PRIVATE2", company_link: "private3.example", "company_data.linkedin_link": "https://linkedin.com/company/private4", company_data: { size_range: { min: 51, max: 200 }, industries: ["PRIVATE5"], services: [] }, company_logo: null, application_link: "https://private3.example/1", date_posted: "2026-12-20", locations: [{ country: "United States" }], duplicates: [{ _id: "PRIVATE6" }] }] };
+  const reply = (c: Call) => c.provider === "hirebase" ? { data: { alexandria: [{ creditsCost: 8, data: c2 }] } } : ok(c);
+  const one = io(reply); await main(["--live=first", TERMS], inputs, one.x);
+  const two = io(reply, { journal: one.w.journal }); await main(["--live=unit", TERMS], inputs, two.x);
+  const line = (two.w.report as { lines: Record<string, unknown>[] }).lines[0];
+  assertEquals([line.credits, line.returned, line.folded_duplicates, line.stated_credits, line.companies], [8, 2, 1, null, 1]);
+  const re = io(reply, { journal: two.w.journal }); await main(["--reread"], inputs, re.x);
+  const read = (re.w.report as { lines: Record<string, unknown>[] }).lines.find((l) => l.capability === "hirebase/jobs/search")!;
+  assertEquals([read.recorded_credits, read.billing], [8, { listed: 1, folded: 1, price: 4, expected: 8, asked_for: 2 }]);
+  assertEquals(read.company_fields, ["company_data.industries", "company_data.linkedin_link", "company_data.size_range", "company_link", "company_name"], "names of filled-in fields only");
+  assert(re.w.said.some((s) => s.includes("1 listed + 1 folded duplicates, times 4 = 8 credits; 2 asked for")));
+  assert(!/PRIVATE|private/.test(JSON.stringify(re.w.report) + re.w.said.join("\n")));
+  const dry = io(reply, { journal: two.w.journal }); await main([], inputs, dry.x);
+  assert(dry.w.said.some((s) => s === "At most 55 more credits ($0.110). Already used or held: 9. Together at most 64. Hard limit: 80 ($0.160)."));
+  assertEquals(dry.w.said.filter((s) => s.startsWith("kept")).map((s) => s.split(/ +/)[2]), ["companyenrich/companies/autocomplete", "lever-co/jobs/postings", "hirebase/jobs/search"]);
+  const all = io(reply, { journal: two.w.journal }); assertEquals(await main(["--live=all", TERMS], inputs, all.x), 0);
+  assertEquals([all.w.asked, all.w.sent.length, (all.w.report as { used_or_held: number }).used_or_held], [["SPEND 55"], 9, 64]);
+  // Ten days later the Lever and Hirebase answers have expired: they cost again, the question says so, and 80 still holds.
+  const late = io(reply, { journal: two.w.journal }); late.x.now = () => new Date("2027-01-09T10:00:00Z");
+  await main([], inputs, late.x); assert(late.w.said.some((s) => s.startsWith("At most 64 more credits") && s.includes("Together at most 73")));
 });
 
 // ── What the first real answers showed (30 December): invented rows in the same shape ──

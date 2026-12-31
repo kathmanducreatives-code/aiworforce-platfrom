@@ -15,7 +15,8 @@
 //
 // Field names: PredictLeads' public API reference and Firecrawl's published examples, both read on
 // 2026-12-30. Lever and name suggestions were checked against real
-// answers that day (runbook, C1); the others were not yet.
+// answers that day (runbook, C1). Hirebase: its own API schema and Firecrawl's page, and one real job with
+// one folded duplicate on 2026-12-31 (C2) was read. The rest wait for C3.
 
 import type { ProviderCompany } from "../discoveryProviders/types.ts";
 import { domainOf, extract, extractJobPosting, type JobExtractContext, NEGATION_RE } from "./extract.ts";
@@ -110,15 +111,32 @@ export interface Opening extends JobPosting { /** What `posted_at` really is. */
 const place = (v: unknown): string | null => str(v) ?? (() => { const l = obj(v); return [l.city, l.region, l.country].map(str).filter(Boolean).join(", ") || null; })();
 
 /**
+ * A folded Hirebase posting "lists every location", and the first need not be the one that matched the
+ * search. So a place in the country that was asked for comes first; without one, the first is kept.
+ */
+function hirebasePlace(v: unknown, country?: string): string | null {
+  const all = (Array.isArray(v) ? v : []).map((x) => ({ text: place(x), country: str(obj(x).country) ?? str(x) })).filter((x) => x.text);
+  const want = country?.trim().toLowerCase();
+  return (want ? all.find((x) => x.country?.toLowerCase().split(",").at(-1)!.trim() === want) : undefined)?.text ?? all[0]?.text ?? null;
+}
+/** Hirebase writes the company's fields flat ("company_data.x"); its own API nests them. */
+const companyField = (r: Row, k: string): unknown => r[`company_data.${k}`] ?? obj(r.company_data)[k];
+const plain = (v: unknown): string | null => str(str(v)?.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " "));
+
+/**
+ * `country`: the country the search was limited to, if any.
  * `board_confirmed`: the board's address was read from the company's own website. Only Greenhouse
  * states the employer on each row; on the others a board name proves nothing by itself.
  */
-export function mapOpenings(source: OpeningSource, data: unknown, about: (About & { board_confirmed?: boolean }) | null): Mapped<Opening> {
+export function mapOpenings(source: OpeningSource, data: unknown, about: (About & { board_confirmed?: boolean }) | null, country?: string): Mapped<Opening> {
   const m = out<Opening>(), root = obj(data);
   // Hirebase answers a title nobody advertises with SIMILAR titles. Those were not asked for.
-  if (source === "hirebase" && root.title_fallback) { for (const _ of list(root.jobs)) m.drop("similar_title_only"); return done(m); }
+  if (source === "hirebase" && root.title_fallback && !(Array.isArray(root.title_fallback) && !root.title_fallback.length)) { for (const _ of list(root.jobs)) m.drop("similar_title_only"); return done(m); }
   if (source !== "hirebase" && !about) { m.drop("no_company"); return done(m); }
   const rows = list(source === "lever" ? root.postings : source === "predictleads" ? root.data : source === "hirebase" ? root.jobs : root.items);
+  // One call reads one page of a board. The rest is said to be unread, so a large board never looks fully checked.
+  const total = source === "greenhouse" || source === "ashby" || source === "workable" ? num(root.total) : null;
+  if (total !== null && total > rows.length) m.left_out.on_further_pages = total - rows.length;
   const owners = new Map(list(root.included).map((x) => [String(x.id), site(obj(x.attributes).domain)]));
   for (const r of rows) {
     const a = source === "predictleads" ? obj(r.attributes) : r;
@@ -139,9 +157,11 @@ export function mapOpenings(source: OpeningSource, data: unknown, about: (About 
       o.url = str(a.url); o.closed = a.status === "closed"; o.posted_at = day(a.posted_at);
       if (!o.posted_at && day(a.first_seen_at)) { o.posted_at = day(a.first_seen_at); o.date_basis = "first_seen"; }
     } else {
-      o.company = str(r.company_name); o.company_domain = site(r.company_link); o.company_linkedin = str(r["company_data.linkedin_link"]) ?? str(obj(r.company_data).linkedin_link);
+      // An agency's advert does not show that the named company is the one hiring. The search already asks to leave them out.
+      if (r.recruiter_agency === true || companyField(r, "is_recruiting_agency") === true) { m.drop("recruiting_agency"); continue; }
+      o.company = str(r.company_name); o.company_domain = site(r.company_link); o.company_linkedin = str(companyField(r, "linkedin_link"));
       if (about && !sameName(o.company, about.name) && o.company_domain !== about.domain) { m.drop("other_company"); continue; }
-      o.title = str(r.job_title); o.url = str(r.application_link); o.posted_at = day(r.date_posted); o.location = place(list(r.locations)[0]) ?? (Array.isArray(r.locations) ? str(r.locations[0]) : null);
+      o.title = str(r.job_title); o.url = str(r.application_link); o.posted_at = day(r.date_posted); o.location = hirebasePlace(r.locations, country); o.description = plain(r.description);
       o.employment_type = str(r.job_type); o.closed = r.expired === true; o.provider_job_id = str(r._id);
     }
     if (o.posted_at && !o.date_basis) o.date_basis = "posted";
@@ -209,8 +229,10 @@ export function filingDifference(reported: Observation, filing: Observation): st
 // ── Companies found through their openings, for ATLAS ────────────────────────────────────────
 
 /**
- * Name, website and LinkedIn page only. Hirebase also states a size; it is left out because the
- * authority rules let no source but the LinkedIn company record prove size (evidenceAuthority.ts).
+ * Name, website and LinkedIn page only. Hirebase can also state a size, an industry and a summary. They
+ * are left out: no rule lets them prove anything (evidenceAuthority.ts), and tested in the shared engine
+ * they change no verdict. What helps is the LinkedIn page: it leads to the record that CAN prove size.
+ * docs/architecture/alexandria/ALEXANDRIA_PROVIDER_MATRIX.md, "What Hirebase says about a company".
  * The ATLAS adapter adds its own provider id.
  */
 export function companiesFromOpenings(openings: readonly Opening[], retrievedAt: string): Omit<ProviderCompany, "provider">[] {

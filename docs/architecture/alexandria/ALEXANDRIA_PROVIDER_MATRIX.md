@@ -116,7 +116,7 @@ Everything in the tables is **verified as published**. Whether the data is accur
 
 - **In / out:** the employer's board name or address → open posts with title, location, link and date. Ashby and Lever include pay when published.
 - **Source:** public job board of that employer. Works worldwide, for companies using these systems.
-- **Limits:** the board name must be known. Read it from a careers page link, never guess it.
+- **Limits:** the board name must be known. Read it from a careers page link, never guess it. One call reads one page (100 jobs, 10 on Workable) and each page is paid. Jobs on later pages are counted as `on_further_pages`. On 31 December the first page of GitLab's 243 jobs held 10 of its 26 recent matching ones, so a large board needs a keyword or more pages before anyone says "no such opening".
 - **Against today:** the most direct proof that an opening is live. Greenhouse, Lever and Ashby also offer free public access, so call them directly if volume grows.
 - **Check:** company name on the board matches. **Fallback:** read the careers page for 1 credit.
 
@@ -157,20 +157,36 @@ Everything in the tables is **verified as published**. Whether the data is accur
 
 ## How Hirebase job search is billed
 
-Firecrawl contradicts itself, so we count the reading that costs more.
+**Per posting, folded duplicates included.** C2 on 31 December 2026 asked for two jobs. It returned one job with one duplicate folded into it and cost 8 credits, on the balance, on the test key and in our record.
 
-| Source, 30 December 2026 | Says |
-|---|---|
-| [The tool's own page](https://alexandria.firecrawl.dev/agents/providers/hirebase/jobs/search) | "4 Firecrawl credits per job returned, at most 100 per call; a posting folded into another as a duplicate counts. An empty page costs nothing." |
-| Its `limit` option, on the same page | "Each job returned costs 4 credits" |
-| Live contract, `perRecord` | `false`, which Firecrawl's API reference defines as a price per call |
+| Reading | Would cost | Result |
+|---|---|---|
+| 4 per job, duplicates included, as [the tool's page](https://alexandria.firecrawl.dev/agents/providers/hirebase/jobs/search) says | 8 | Fits |
+| 4 per search, as the live `perRecord: false` flag says | 4 | Ruled out |
+| 4 per job, duplicates free | 4 | Ruled out |
+| 4 per job *asked for*, whatever comes back | 8 | Also fits. No source says this, but one purchase cannot exclude it |
 
-The page is specific and repeats itself. The flag is one field. If we trusted the flag, a search for 10 jobs would reserve 4 credits and could cost 40.
+The safeguards cover both readings that fit:
 
 - **Reserved:** 4 credits for every job asked for. A search without a limit is refused.
-- **Counted:** the higher of the stated cost and 4 times the jobs returned. A lower stated cost is kept beside it.
-- **Contract check:** this one contradiction is reported as `unit_disputed` and does not stop the test. A new price, a missing option, or any other tool changing its unit still does.
-- **Settled by:** one live search for two jobs. 8 credits on the usage page means per job, 4 means per call.
+- **Counted:** the higher of the stated cost and 4 times the jobs returned. Folded duplicates now count as jobs here. Before, one job with one duplicate and a stated cost of 4 would have been recorded as 4.
+- **Contract check:** the wrong flag is still reported as `unit_disputed` and does not stop a test. A new price, a missing option, or any other tool changing its unit still does.
+
+**What it means for cost:** duplicates use up paid places. C2 paid 8 credits ($0.016) for one company. Plan with 4 credits times the limit, not 4 per company. There is no option to leave duplicates out.
+
+## What Hirebase says about a company
+
+Beside each job, Hirebase gives the company's website and LinkedIn page. Its own API also describes size, industry, a summary and whether it is a recruiting agency. Firecrawl's page shows only the website and LinkedIn page, so which others really arrive must be read from the C2 answer (`--reread` lists the field names).
+
+| Field | Use | Why |
+|---|---|---|
+| Website, LinkedIn page | **Used already** | The LinkedIn page leads to the company record, the only source allowed to prove size. It can save a search before that |
+| Recruiting agency | **Used now, to leave a job out** | An agency's advert does not show that the named company is hiring |
+| Locations | **Corrected** | A folded job lists every location. We showed the first, which could be in another country. Now one in the requested country comes first |
+| Size, industry | **Not carried over** | Tested in the shared engine with right and wrong values: no verdict changes. Later they could decide which company is checked *first*, never who is rejected or skipped |
+| Summary, services, technologies | **Not carried over** | LISA judges relevance and exclusions from a signal's text. A provider's description there could exclude or promote a company without evidence |
+
+**Conclusion.** For ATLAS the gain is a shorter way to the proof. For LISA it is cleaner hiring signals. Neither needs a change to the evidence rules, and none was made. Ordering by size is worth building only if the 30-company test shows that checks are being wasted.
 
 ## Questions for Firecrawl
 
@@ -182,5 +198,5 @@ Send to help@firecrawl.com before any customer sees this data:
 4. How long does an `x-request-id` replay remain available?
 5. Can provider routing for social links be switched off completely for one key?
 6. How does a response show that Hirebase data came from your cache, and does lead research count as a "competing company data product"?
-8. `hirebase/jobs/search` is published at 4 credits per job returned, but the live contract has `perRecord: false`. Which is right?
+8. `hirebase/jobs/search` charged us per posting, folded duplicates included, but the live contract still says `perRecord: false`. Please correct the flag. Is the charge for postings returned, or for postings asked for? Can duplicates be left out?
 9. No schedule is published for Lever, Greenhouse, Ashby or Workable. Which terms cover their data?

@@ -11,7 +11,7 @@
     "greenhouse": { "slug": "gitlab", "name": "GitLab", "domain": "gitlab.com" },
     "ashby": { "slug": "ashby", "name": "Ashby", "domain": "ashbyhq.com" },
     "lever": { "slug": "outreach", "name": "Outreach", "domain": "outreach.io" },
-    "workable": { "slug": "workable", "name": "Workable", "domain": "workable.com" }
+    "workable": { "slug": "blueground", "name": "Blueground", "domain": "theblueground.com" }
   },
   "filing_name": "Anduril Industries",
   "filing_domain": "anduril.com",

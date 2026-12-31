@@ -299,6 +299,16 @@ Deno.test("per-record tools: the higher reading is reserved, counted and capped"
   // More records than were asked for: counted in full, and the plan ends.
   const over = world(reply(5, 4)); const r = await go(over, [HIRE(2), NEWS]);
   assertEquals([r[0].credits, r[1].status], [20, "stopped"]);
+  // A duplicate folded into a job is billed like a job. C2 on 31 December: one job, one duplicate, 8 credits.
+  const folded = (creditsCost: number, duplicates: unknown) => ({ data: { alexandria: [{ creditsCost, data: { jobs: [{ _id: "1", duplicates }] } }] } }), H = byId("hirebase/jobs/search")!;
+  const counted = (body: unknown) => { const o = readResponse(200, body, H); return o.kind === "found" ? [o.credits, o.records, o.duplicates, o.statedCredits] : [o.kind]; };
+  assertEquals(counted(folded(8, [{ _id: "2" }])), [8, 2, 1, undefined]);
+  assertEquals(counted(folded(4, [{ _id: "2" }])), [8, 2, 1, 4], "a lower stated cost is kept beside it, not trusted");
+  assertEquals(counted(folded(4, [])), [4, 1, undefined, undefined]);
+  for (const odd of [null, undefined, "x", 3]) assertEquals(counted(folded(4, odd)), [4, 1, undefined, undefined]);
+  const more = world(() => ({ status: 200, body: folded(8, [{}, {}]) })); const m = await go(more, [HIRE(2), NEWS]);
+  assertEquals([m[0].credits, m[1].status], [12, "stopped"], "more than was reserved ends the plan");
+  assertEquals((readResponse(200, folded(8, [{ _id: "2" }]), byId("lever-co/jobs/postings")!) as { credits: number }).credits, 8, "a flat price is what was stated");
   // Recovery counts the same way. Flat prices never do.
   let t = T0; const lost = world((_s, n) => n === 1 ? "timeout" : reply(2, 4, 2)(), { now: () => t }); await go(lost, [HIRE(2)]); t = new Date(T0.getTime() + 120_000);
   assertEquals(await recoverPurchase(WS, lost.sent[0].id, lost.deps), { status: "settled", credits: 8 });
@@ -313,14 +323,14 @@ Deno.test("terms still open for one provider: its other calls are skipped, the r
 
 Deno.test("answers become our own records, and people are removed before anything is stored", async () => {
   const about = { name: "Acme Foods", domain: "acmefoods.example" };
-  const jobs = { jobs: [{ _id: "j1", job_title: "Plant Manager", company_name: "Acme Foods", company_link: "https://acmefoods.example", application_link: "https://acmefoods.example/j1", date_posted: "2026-12-20", company_size: 90, recruiter: { name: "Pat" } }] };
+  const jobs = { jobs: [{ _id: "j1", job_title: "Plant Manager", company_name: "Acme Foods", company_link: "https://acmefoods.example", application_link: "https://acmefoods.example/j1", date_posted: "2026-12-20", company_size: 90, recruiter: { name: "Pat" }, contact_email: "Pat@acmefoods.example", contact_phone: "555-0100", duplicates: [{ _id: "j2", contact_email: "Pat@acmefoods.example" }] }] };
   const w = world((s) => ({ status: 200, body: s.body.alexandria.provider === "hirebase" ? answer(jobs, 4) : answer({ accession_number: "0002076887-26-000001", related_persons: [{ last_name: "Doe" }], issuer: { phone: "1", city: "Austin" } }, 5) }));
   const p = await planLookups("lisa", [{ need: "companies_hiring", titles: ["Plant Manager"], limit: 2 }, { need: "filing_detail", accession: "0002076887-26-000001" }]);
   const r = await runLookups(p, approve(p), scope, { about, category: "hiring", windowDays: 60 }, w.deps);
   assertEquals(r[0].evidence!.companies.map((c) => [c.provider, c.name, c.domain, c.employeeRange]), [["alexandria", "Acme Foods", "acmefoods.example", undefined]], "a stated size is not taken over");
   assertEquals(r[0].evidence!.observations.map((o) => [o.category, o.company_domain]), [["hiring", "acmefoods.example"]]);
   assertEquals(r[1].evidence!.raw, { accession_number: "0002076887-26-000001", issuer: { city: "Austin" } });
-  assert(!/Doe|Pat/.test(JSON.stringify(w.ledger.rows)));
+  assert(!/Doe|Pat|555-0100/.test(JSON.stringify(w.ledger.rows)));
   assertEquals(withoutPeople([{ email: "a", x: [{ phone: 1, y: 2 }] }]), [{ x: [{ y: 2 }] }]);
   // Events need a confirmed company. Without one, nothing is guessed.
   const n = await go(world(() => ({ status: 200, body: answer(FOUND, 10) })), [NEWS]);
@@ -342,6 +352,12 @@ Deno.test("hiring: old jobs are neither paid for nor used to call a company hiri
   const j = (id: string, job_title: string, date_posted: string | null) => ({ _id: id, job_title, company_name: `Co ${id}`, company_link: `https://${id}.example`, application_link: `https://${id}.example/job`, date_posted });
   const e = translate(p.steps[0], { jobs: [j("now", "Plant Manager", "2026-12-20"), j("old", "Plant Manager", "2026-11-01"), j("undated", "Plant Manager", null), j("other", "Receptionist", "2026-12-20")] }, {}, new Date("2026-12-30T00:00:00Z"));
   assertEquals([e.companies.map((c) => c.domain), e.observations.length, e.left_out], [["now.example"], 1, { outside_date_window: 1, undated: 1, not_a_watched_role: 1 }]);
+});
+
+Deno.test("hiring: the place told is one in the country that was asked for", async () => {
+  const p = await planLookups("lisa", [{ need: "companies_hiring", titles: ["Plant Manager"], country: "United States", limit: 2 }]);
+  const job = { _id: "1", job_title: "Plant Manager", company_name: "Acme", company_link: "acme.example", application_link: "https://acme.example/1", date_posted: "2026-12-20", locations: [{ city: "Monterrey", country: "Mexico" }, { city: "Dayton", region: "Ohio", country: "United States" }] };
+  assertEquals(translate(p.steps[0], { jobs: [job] }, {}, new Date("2026-12-31T00:00:00Z")).observations[0].attributes.location, "Dayton, Ohio, United States");
 });
 
 Deno.test("contract check: price, unit, missing tool and unknown options are all noticed", () => {

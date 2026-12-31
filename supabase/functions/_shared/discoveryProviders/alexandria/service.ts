@@ -38,7 +38,7 @@ export interface LookupResult {
 export interface Deps { config: AlexandriaConfig; ledger: PurchaseLedger; fetch: FetchLike; now?: () => Date; newId?: () => string }
 
 /** Contact details and named people are never needed here, so they are removed before anything is stored. */
-const PEOPLE = new Set(["related_persons", "signature", "signatures", "sales_compensation", "phone", "email", "emails", "phone_number", "recruiter", "recruiters", "hiring_manager"]);
+const PEOPLE = new Set(["related_persons", "signature", "signatures", "sales_compensation", "phone", "email", "emails", "phone_number", "recruiter", "recruiters", "hiring_manager", "contact_email", "contact_phone"]);
 export const withoutPeople = (v: unknown): unknown =>
   Array.isArray(v) ? v.map(withoutPeople) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => !PEOPLE.has(k)).map(([k, x]) => [k, withoutPeople(x)])) : v;
 
@@ -60,7 +60,7 @@ export function translate(step: Step, data: unknown, ctx: Context, now: Date): E
     case "company_openings":
     case "companies_hiring": {
       const finding = step.need.need === "companies_hiring";
-      const m = mapOpenings(SOURCE[step.capability as keyof typeof SOURCE], data, finding ? null : ctx.about ? { ...ctx.about, board_confirmed: step.need.need === "company_openings" && !!step.need.board?.confirmed } : null);
+      const m = mapOpenings(SOURCE[step.capability as keyof typeof SOURCE], data, finding ? null : ctx.about ? { ...ctx.about, board_confirmed: step.need.need === "company_openings" && !!step.need.board?.confirmed } : null, step.need.need === "companies_hiring" ? step.need.country : undefined);
       const o = observeOpenings(m.rows, { watchTitles: step.need.need === "companies_hiring" ? step.need.titles : ctx.watchTitles ?? [], now, windowDays: ctx.windowDays ?? POSTING_WINDOW_DAYS });
       const left = { ...m.left_out };
       for (const [k, n] of Object.entries(o.left_out)) left[k] = (left[k] ?? 0) + n;

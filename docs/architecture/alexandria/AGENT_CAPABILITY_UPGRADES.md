@@ -25,7 +25,7 @@ One rule covers every agent: spend little on many, then more on a few. Broad sea
 | **Works with** | ORION through `lisaToOrion`, ATLAS through `signalToAtlas`, LYRA through `lisaToLyra`. No contract change |
 | **Must not** | Call an event "confirmed" because two feeds carried one article, or treat a found date as the event date |
 
-**New hiring route:** Hirebase finds companies hiring for a role with their website attached (4 per posting, 10 at most by default). Results marked as similar titles are dropped.
+**New hiring route:** Hirebase finds companies hiring for a role with their website attached (4 per posting, folded duplicates included, 10 at most by default). Similar titles and recruiting agencies' adverts are dropped. What Hirebase says about size or industry is not used: `ALEXANDRIA_PROVIDER_MATRIX.md`.
 
 **Website monitoring:** for pages the customer approves, a weekly 1-credit read, compared with the last copy. Only a real change becomes a signal.
 

@@ -93,6 +93,8 @@ Deno.test("openings: each board's own fields; an edit date is not a posting date
   assertEquals([mapOpenings("ashby", ashby(true), yes).rows.length, mapOpenings("ashby", ashby(false), yes).left_out.not_public], [1, 1]);
   const w = mapOpenings("workable", { items: [{ id: 5, title: "Account Executive", url: "https://apply.workable.com/t/j/5/", published_at: "2026-12-01T00:00:00.000Z", state: "closed", location: { city: "Athens", country: "Greece" } }] }, yes).rows[0];
   assertEquals([w.closed, w.location], [true, "Athens, Greece"]);
+  // A board of 243 jobs answered with one page: the jobs not read are counted.
+  assertEquals([mapOpenings("ashby", { ...ashby(true), total: 243 }, yes).left_out, mapOpenings("ashby", { ...ashby(true), total: 1 }, yes).left_out], [{ on_further_pages: 242 }, {}]);
 });
 
 Deno.test("openings: 'first seen' is never told as 'posted', and closed or foreign rows do not count", () => {
@@ -113,6 +115,38 @@ Deno.test("openings: similar titles are refused, and found companies carry no si
   const m = mapOpenings("hirebase", { jobs: [job, { ...job, _id: "h2" }, { ...job, _id: "h3", company_link: null }] }, null);
   const found = companiesFromOpenings(m.rows, NOW.toISOString());
   assertEquals(found, [{ recordId: "h", retrievedAt: NOW.toISOString(), name: "Oakfin Payroll", domain: "oakfin.example", linkedinUrl: "https://linkedin.com/company/oakfin" }]);
+});
+
+// Hirebase's own API schema with the changes Firecrawl documents (flat LinkedIn link, `duplicates`, `expired`). Invented values.
+const HIREBASE = {
+  _id: "68a1", job_title: "Plant Manager", job_title_raw: "Plant Manager - 2nd Shift (m/f)", description: "<p>Run the <b>stamping</b> plant.</p><ul><li>Safety &amp; quality</li></ul>",
+  application_link: "https://careers.oakfin.example/jobs/77", company_name: "Oakfin Metals", company_slug: "oakfin-metals", company_link: "oakfin.example", company_logo: "https://cdn.example/o.png", "company_data.linkedin_link": "https://www.linkedin.com/company/oakfin-metals",
+  company_data: { description_summary: "Makes parts.", size_range: { min: 201, max: 500 }, industries: ["Manufacturing"], subindustries: [], type: null, is_recruiting_agency: false, is_3rd_party_agency: null },
+  job_type: "Full Time", location_type: "In-Person", location_raw: "Multiple",
+  locations: [{ city: "Toronto", region: "Ontario", country: "Canada", coordinates: { type: "Point", coordinates: [-79, 43] }, bbox: [1, 2, 3, 4], address: "x" }, { city: null, region: "Ohio", country: "United States" }, { city: "Dayton", region: "Ohio", country: "United States" }],
+  salary_range: null, salary_range_rejected: { min: 1 }, salary_flags: [], yoe_range: null, recruiter_agency: false, date_posted: "2026-12-20", job_board: "greenhouse", expired: false,
+  duplicates: [{ _id: "68a2", locations: [{ city: "Dayton", region: "Ohio", country: "United States" }] }],
+};
+const hire = (x: Record<string, unknown> = {}, root: Record<string, unknown> = {}, country?: string) => mapOpenings("hirebase", { jobs: [{ ...HIREBASE, ...x }], total_count: 1, page: 1, ...root }, null, country);
+
+Deno.test("Hirebase as it is documented: one opening, one company, the right place, no markup", () => {
+  const m = hire({}, {}, "United States"), o = m.rows[0];
+  assertEquals([m.rows.length, m.left_out], [1, {}], "a folded duplicate is not a second opening");
+  assertEquals([o.company, o.company_domain, o.company_linkedin, o.title, o.url, o.posted_at, o.employment_type, o.provider_job_id, o.closed],
+    ["Oakfin Metals", "oakfin.example", "https://www.linkedin.com/company/oakfin-metals", "Plant Manager", "https://careers.oakfin.example/jobs/77", "2026-12-20", "Full Time", "68a1", false]);
+  assertEquals([o.location, hire().rows[0].location, hire({}, {}, "Brazil").rows[0].location], ["Ohio, United States", "Toronto, Ontario, Canada", "Toronto, Ontario, Canada"]);
+  assertEquals([hire({ locations: ["Toronto, Canada", "Austin, TX, United States"] }, {}, "united states").rows[0].location, hire({ locations: [] }).rows[0].location, hire({ locations: null }).rows[0].location], ["Austin, TX, United States", null, null]);
+  assertEquals(o.description, "Run the stamping plant. Safety & quality");
+  const seen = observeOpenings(m.rows, { ...ctx, watchTitles: ["Plant Manager"] });
+  assertEquals([seen.rows.length, seen.rows[0].source_type], [1, "provider_structured"]);
+  assert(!/201|500|Manufacturing|Makes parts/.test(JSON.stringify([m, seen, companiesFromOpenings(seen.kept, NOW.toISOString())])), "what Hirebase says about the company is not carried over");
+});
+
+Deno.test("Hirebase: an agency's advert is not the company hiring; an empty fallback is not a fallback", () => {
+  for (const x of [{ recruiter_agency: true }, { "company_data.is_recruiting_agency": true }, { company_data: { is_recruiting_agency: true } }]) assertEquals(hire(x).left_out, { recruiting_agency: 1 });
+  for (const v of [false, null, undefined]) assertEquals(hire({ recruiter_agency: v }).rows.length, 1);
+  assertEquals([hire({}, { title_fallback: [] }).rows.length, hire({}, { title_fallback: ["Manager"] }).left_out], [1, { similar_title_only: 1 }]);
+  assertEquals(hire({ "company_data.linkedin_link": null, company_data: { linkedin_link: "https://www.linkedin.com/company/o" } }).rows[0].company_linkedin, "https://www.linkedin.com/company/o");
 });
 
 Deno.test("filing: the company's own word, joined to its raise, with no officer and no false contradiction", () => {

@@ -5,7 +5,7 @@
 //   run.ts --contract          FREE. Do the 12 tools still exist at the reviewed price?
 //   run.ts --live=first        at most 1 credit: one free lookup and one 1-credit job board
 //   run.ts --live=unit         at most 8 credits: two Hirebase jobs, to see how it is billed
-//   run.ts --live=all          at most 80 credits in total, the first stage included
+//   run.ts --live=all          all 12 tools. Kept answers are reused; at most 80 credits in total, earlier stages included
 //   run.ts --reread            FREE and offline. Reads the stored answers again; no key, nothing sent or changed
 //   run.ts --recover=<id>      repeat ONE unclear request under its own id (after a minute, within 24 hours)
 //   --terms-accepted=a,b       providers whose terms YOU have read and accepted (needed for --live)
@@ -21,7 +21,7 @@ import type { AlexandriaConfig } from "../../supabase/functions/_shared/discover
 import { acceptable, compareContract, contractRequest, type ContractRow, nextPage, pilots } from "../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
 import { type AlexandriaRequest, type MemoryPurchase, memoryPurchases, type PurchaseLedger } from "../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
 import { type BoardSystem, type Need, type Plan, planLookups, type Step } from "../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
-import { canonical, type Outcome, readResponse } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
+import { canonical, foldedIn, type Outcome, readResponse, rowsOf } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
 import { type Context, type Deps, type Evidence, type LookupResult, recoverPurchase, runLookups, translate } from "../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
 import { chooseWebsite } from "../../supabase/functions/_shared/lisa/alexandriaMap.ts";
 import type { FetchLike } from "../../supabase/functions/_shared/discoveryProviders/http.ts";
@@ -69,9 +69,29 @@ export function websiteCheck(name: string, expected: string, data: unknown) {
 /** Counts and field names of one answer. No provider data. */
 function summary(step: Step, e: Evidence | null, data: unknown, i: Inputs) {
   const website = e?.website && step.need.need === "company_website" ? websiteCheck(step.need.name, i.website_domain, data) : null;
-  return { records: e ? e.observations.length : null, companies: e?.companies.length ?? null, website, left_out: e?.left_out ?? null, shape: data === undefined || data === null ? null : shape(data) };
+  return { records: e ? e.observations.length : null, companies: e?.companies.length ?? null, website, left_out: e?.left_out ?? null, billing: billing(step, data), company_fields: step.need.need === "companies_hiring" ? companyFields(data) : null, shape: data === undefined || data === null ? null : shape(data) };
+}
+/** Per-record prices only: do the records in the answer explain the charge? */
+function billing(step: Step, data: unknown) {
+  const k = byId(step.capability), listed = rowsOf(data)?.length;
+  if (k?.unit !== "record" || listed === undefined) return null;
+  const folded = foldedIn(data);
+  return { listed, folded, price: k.credits, expected: (listed + folded) * k.credits, asked_for: Number(step.options.limit) };
+}
+/** Names of the filled-in fields that describe the company. Names only, never a value. */
+export function companyFields(data: unknown): string[] {
+  const names = new Set<string>(), full = (v: unknown) => v !== null && v !== undefined && v !== "" && !(typeof v === "object" && !Object.keys(v).length);
+  for (const r of rowsOf(data) ?? []) for (const [k, v] of Object.entries((r ?? {}) as Record<string, unknown>)) {
+    if (k === "company_data" && v && typeof v === "object") { for (const [n, x] of Object.entries(v)) if (full(x) && /^[a-z0-9_]{1,40}$/i.test(n)) names.add(`company_data.${n}`); }
+    else if (/^(company_[a-z0-9_.]{1,40}|recruiter_agency)$/i.test(k) && full(v)) names.add(k);
+  }
+  return [...names].sort();
 }
 function explain(l: ReturnType<typeof summary>): string | null {
+  const more = [l.billing ? `     billing: ${l.billing.listed} listed + ${l.billing.folded} folded duplicates, times ${l.billing.price} = ${l.billing.expected} credits; ${l.billing.asked_for} asked for` : "", l.company_fields?.length ? `     company fields: ${l.company_fields.join(", ")}` : ""].filter(Boolean);
+  return [counts(l), ...more].filter(Boolean).join("\n") || null;
+}
+function counts(l: ReturnType<typeof summary>): string | null {
   if (l.website) return `     website: ${l.website.why}; ${l.website.suggestions} suggestions, ${l.website.with_this_exact_name} with this exact name on ${l.website.different_addresses} addresses; expected address ${l.website.expected_position ? `at position ${l.website.expected_position}` : "not among them"}`;
   if (l.records === null) return null;
   return `     kept ${l.records}, companies ${l.companies}${Object.keys(l.left_out ?? {}).length ? `; left out: ${Object.entries(l.left_out!).map(([k, n]) => `${n} ${k}`).join(", ")}` : ""}`;
@@ -136,8 +156,8 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
       if (row.state !== "settled" || o?.kind !== "found") { io.say(`${row.state.padEnd(10)} ${row.capability}: no stored answer to read`); continue; }
       if (!step) { io.say(`skipped    ${row.capability}: asked with other questions than the present inputs`); continue; }
       // Read as on the day it was bought, so the same answer always gives the same counts.
-      const l = { capability: row.capability, bought: new Date(row.createdAt).toISOString(), ...summary(step, translate(step, o.data, contextFor(step, inputs), new Date(row.createdAt)), o.data, inputs) };
-      lines.push(l); io.say(`read       ${row.capability}`); const x = explain(l); if (x) io.say(x);
+      const l = { capability: row.capability, bought: new Date(row.createdAt).toISOString(), recorded_credits: row.actual, ...summary(step, translate(step, o.data, contextFor(step, inputs), new Date(row.createdAt)), o.data, inputs) };
+      lines.push(l); io.say(`read       ${row.capability}: ${row.actual} credits recorded`); const x = explain(l); if (x) io.say(x);
     }
     io.report({ kind: "reread", at: io.now().toISOString(), lines });
     io.say(`${lines.length} stored answers read. Nothing was sent, bought or changed.`);
@@ -156,30 +176,33 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
     io.say(JSON.stringify(r)); return r.status === "settled" || r.status === "released" ? 0 : 1;
   }
 
-  const todo = await plans(inputs, live === "first" || live === "unit" ? live : "all"), most = todo.reduce((n, p) => n + p.maxCredits, 0), used = spent(ledger.rows);
+  const todo = await plans(inputs, live === "first" || live === "unit" ? live : "all"), used = spent(ledger.rows);
+  // What this run can still spend: a kept answer is reused, and an unclear one is held, never bought again.
+  const kept = (s: Step) => ledger.rows.some((r) => r.capability === s.capability && canonical(r.request.options) === canonical(s.options) && r.state !== "released" && (r.state !== "settled" || r.deleteBy > io.now().getTime()));
+  const most = todo.flatMap((p) => p.steps).reduce((n, s) => n + (kept(s) ? 0 : s.maxCredits), 0);
   for (const p of todo) {
-    for (const s of p.steps) io.say(`${String(s.maxCredits).padStart(3)}  ${p.agent.padEnd(5)} ${s.capability.padEnd(46)} ${JSON.stringify(s.options)}`);
+    for (const s of p.steps) io.say(`${(kept(s) ? "kept" : String(s.maxCredits)).padStart(4)}  ${p.agent.padEnd(5)} ${s.capability.padEnd(46)} ${JSON.stringify(s.options)}`);
     for (const s of p.skipped) io.say(`  -  ${p.agent.padEnd(5)} ${s.need}: ${s.reason}`);
   }
-  io.say(`At most ${most} credits (${usd(most)}). Already used or held: ${used}. Hard limit: ${CAP} (${usd(CAP)}).`);
+  io.say(`At most ${most} more credits (${usd(most)}). Already used or held: ${used}. Together at most ${used + most}. Hard limit: ${CAP} (${usd(CAP)}).`);
   if (todo.some((p) => p.skipped.length)) { io.say("A question is not valid. Correct inputs.json first."); return 1; }
   if (!live) { io.say("Dry run. Nothing was sent."); return 0; }
 
   const missing = [...new Set(todo.flatMap((p) => p.capabilities.map(providerOf)))].filter((p) => !config.termsAccepted.has(p));
   if (missing.length) { io.say(`Terms not marked as accepted: ${missing.join(", ")}. Nothing was sent.`); return 1; }
-  if (used + most > CAP && live !== "all") { io.say("The limit is used up. Nothing was sent."); return 1; }
-  if (!io.confirm(`This spends real credits: at most ${most}.`, `SPEND ${most}`)) { io.say("Nothing sent."); return 1; }
+  if (used + most > CAP) { io.say(`That could pass the hard limit of ${CAP}. Nothing was sent.`); return 1; }
+  if (!io.confirm(`This spends real credits: at most ${most} more.`, `SPEND ${most}`)) { io.say("Nothing sent."); return 1; }
 
   const deps: Deps = { config: { ...config, apiKey: io.key() }, ledger, fetch: io.fetch, now: io.now }, results: { r: LookupResult; step: Step }[] = [];
   for (const p of todo) {
-    const got = await runLookups(p, { workspaceId: WS, missionId: MISSION, planHash: p.planHash, capabilities: p.capabilities, maxCredits: CAP, contactAuthorization: false, approvedBy: "operator", approvedAt: io.now().toISOString() }, { workspaceId: WS, missionId: MISSION }, {}, deps);
+    const got = await runLookups(p, { workspaceId: WS, missionId: MISSION, planHash: p.planHash, capabilities: p.capabilities, maxCredits: used + most, contactAuthorization: false, approvedBy: "operator", approvedAt: io.now().toISOString() }, { workspaceId: WS, missionId: MISSION }, {}, deps);
     results.push(...got.map((r, n) => ({ r, step: p.steps[n] })));
     // An unclear charge or a wrong price ends the whole test, not only this part.
     if (results.some(({ r, step }) => r.credits > step.maxCredits || r.status === "stopped" || r.status === "charge_unknown" || r.status === "not_recorded")) break;
   }
   const lines = results.map(({ r, step }) => {
-    const row = ledger.rows.find((x) => x.key === r.provenance?.requestId), stored = row?.result as { data?: unknown; records?: number; statedCredits?: number } | null | undefined;
-    return { capability: r.capability, status: r.status, credits: r.credits, returned: stored?.records ?? null, stated_credits: stored?.statedCredits ?? null, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, ...summary(step, r.status === "found" && stored?.data !== undefined ? translate(step, stored.data, contextFor(step, inputs), io.now()) : null, stored?.data, inputs) };
+    const row = ledger.rows.find((x) => x.key === r.provenance?.requestId), stored = row?.result as { data?: unknown; records?: number; duplicates?: number; statedCredits?: number } | null | undefined;
+    return { capability: r.capability, status: r.status, credits: r.credits, returned: stored?.records ?? null, folded_duplicates: stored?.duplicates ?? null, stated_credits: stored?.statedCredits ?? null, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, ...summary(step, r.status === "found" && stored?.data !== undefined ? translate(step, stored.data, contextFor(step, inputs), io.now()) : null, stored?.data, inputs) };
   });
   for (const l of lines) { io.say(`${l.status.padEnd(16)} ${String(l.credits).padStart(3)} credits  ${l.held ? `${l.held} held  ` : ""}${l.reused ? "reused  " : ""}${l.capability}`); const x = explain(l); if (x) io.say(x); }
   for (const l of lines) if (l.stated_credits !== null) io.say(`CHECK: Firecrawl stated ${l.stated_credits} credits for ${l.returned} records of ${l.capability}. Counted at the higher price until the usage page shows which is right.`);
