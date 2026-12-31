@@ -7,8 +7,8 @@ import { answerProblems, CAP, checkCompanies, checkTruth, checkTwo, draftSettled
 const proposed = (JSON.parse(await Deno.readTextFile(new URL("../../../scripts/alexandria-bench/paired/companies.proposed.json", import.meta.url))) as { companies: Company[] }).companies;
 const full = proposed.map((c, n): Company => ({ ...c, name: c.name || `Small ${n}`, ...(n < 10 ? { board: { system: "greenhouse" as const, slug: "x1" }, check_filings: true } : {}) }));
 
-Deno.test("the proposed list has the agreed mix; only six names are still to be filled in", () => {
-  assertEquals(checkCompanies(proposed), ["no name yet: c05, c10, c15, c20, c25, c30"]);
+Deno.test("the proposed list has the agreed mix and all its names; a missing name is reported", () => {
+  assertEquals(checkCompanies(proposed), []); assertEquals(checkCompanies(proposed.map((c) => c.id === "c05" ? { ...c, name: "" } : c)), ["no name yet: c05"]);
   assertEquals(checkCompanies(full), []);
   assert(!/https?:|\.com/.test(JSON.stringify(proposed)), "no website is given away");
   assertEquals(checkCompanies([...full.slice(0, 29), { ...full[0] }]).length > 0, true);

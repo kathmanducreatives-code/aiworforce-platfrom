@@ -8,7 +8,8 @@
    "id": "c01",
    "website": {
     "value": null,
-    "evidence": []
+    "evidence": [],
+    "lands_on": null
    },
    "country": {
     "value": null,
@@ -53,7 +54,8 @@
    "id": "c08",
    "website": {
     "value": null,
-    "evidence": []
+    "evidence": [],
+    "lands_on": null
    },
    "country": {
     "value": "FR",
@@ -88,6 +90,172 @@
    "people": {
     "value": null,
     "evidence": []
+   }
+  },
+  {
+   "id": "c11",
+   "website": {
+    "value": null,
+    "evidence": [],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://tsdr.uspto.gov/statusview/sn97604421",
+      "excerpt": "Owner Name: 37signals LLC Owner Address: 137 N Oak Park Ave, Suite 208 Oak Park, ILLINOIS UNITED STATES 60301",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "5d81a3b119ee6568a6865eaff8d7e9fca26f5ce4aab06ee8ac3dd57fc54bb85a"
+      }
+     }
+    ],
+    "note": "The company says on 37signals.com/jobs that it is fully remote with no physical headquarters, so the address in its official records is used. The state registers of Oregon (as principal place of business), Colorado and Texas give the same Oak Park, IL address (data.oregon.gov, data.colorado.gov, data.texas.gov), and so does its own copyright policy page."
+   },
+   "people": {
+    "value": null,
+    "evidence": []
+   }
+  },
+  {
+   "id": "c14",
+   "website": {
+    "value": null,
+    "evidence": [],
+    "lands_on": null
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": {
+     "at_least": 1100,
+     "at_most": 1100,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://lex.substack.com/p/podcast-inside-mercurys-650m-revenue",
+      "excerpt": "So we're about 1100 people today.",
+      "source": "news",
+      "published": "2026-04-27",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "252b234f6f0378666db33a834556740ac655bf05091f23723e9dcb8fffaef059"
+      }
+     }
+    ],
+    "note": "Said by the CEO Immad Akhund in a published interview transcript. Mercury's own about page (undated) says 1,000+ employees, which agrees. No newer number and no layoffs found."
+   }
+  },
+  {
+   "id": "c15",
+   "website": {
+    "value": null,
+    "evidence": [],
+    "lands_on": null
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": {
+     "at_least": 8,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://buttondown.com/blog/2026",
+      "excerpt": "eight people from five countries who all spend their workdays trying to make it easier and better for you to write and send emails",
+      "source": "company",
+      "published": "2026-12-23",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "7fceac7095be2397fc23798de2cb3bb57ea202a935177735185cdd348d753735"
+      }
+     }
+    ],
+    "note": "Only a lower limit is proven: the sentence is about the people at a company meeting in October 2026 and does not say that this was everyone. The about page shows 14 first names without saying who is employed (own count, not a stated number). Older statements: team of 8 (Indie Bites podcast, February 2025), a half-dozen-or-so full time employees (Open Source Pledge, July 2025). No page found that states the present total."
+   }
+  },
+  {
+   "id": "c16",
+   "website": {
+    "value": null,
+    "evidence": [],
+    "lands_on": null
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "No current number on an accepted page. FreightWaves (21 April 2023): the company said it has 387 employees remaining. FreightWaves (16 March 2024): a further cut of 54 people, no total given. Too old and not far enough from 500, with a known change since. Flock Freight's site, press releases and blog and newer FreightWaves articles give no total; data vendors disagree widely (about 210 to 720) and were not used."
+   }
+  },
+  {
+   "id": "c19",
+   "website": {
+    "value": null,
+    "evidence": [],
+    "lands_on": null
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "The official number exists but only in a scanned document: the group accounts of Worldwide Freight Logistics Limited (Companies House 10551180) for the year to 31 December 2025, filed 16 September 2026, note 6 on page 23, state an average monthly number of employees, including directors, of 137 (2024: 136). The PDF at https://find-and-update.company-information.service.gov.uk/company/10551180/filing-history/MzU0NTI0NTg5MmFkaXF6a2N4/document?format=pdf&download=0 has no text layer, so the check cannot confirm the quote; it was read by eye from the page image. No readable accepted page repeats it. Zencargo's own pages only give older numbers (over 260 people in December 2021, over 250 in May 2022) that the accounts show to be out of date."
+   }
+  },
+  {
+   "id": "c28",
+   "website": {
+    "value": null,
+    "evidence": [],
+    "lands_on": null
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": {
+     "at_least": 100,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://thoughtbot.com/blog/happy-20th-anniversary-thoughtbot",
+      "excerpt": "global, still-evolving expert product consultancy of over 100 incredible people located throughout the Americas, Europe, West Asia, and Africa",
+      "source": "company",
+      "published": "2023-06-02",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3acc1913edfb4025a0d62db0230be851b26546a5fe67eb47895d62856726254c"
+      }
+     }
+    ],
+    "note": "Old number (June 2023); the present staff is probably clearly smaller. The team page thoughtbot.com/team shows about 50 people on 2026-12-31 (own count, the page states no total). No newer stated total found on its site, its blog or in news."
    }
   }
  ]

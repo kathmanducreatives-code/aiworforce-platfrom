@@ -38,10 +38,10 @@ The run uses the product's real modules for reading provider answers, evidence l
 
 | Part | Status |
 |---|---|
-| Company list | Complete: 24 approved names and your six companies under 20 people |
+| Company list | Complete: 30 names. Eight were replaced on 31 December 2026, with the owner's approval and before any test |
 | Ideal customer, job titles, topics | Approved on 31 December 2026: US headquarters, 20 to 500 people, watching for expansion (`profile.proposed.json`) |
 | Truth sheets | An offline review page with links to read, and a stricter checker. **Two people fill them in** |
-| Automated reference, instead of truth sheets | **A separate mode**, built and tested. Its state for the first ten is below, under "The automated mode" |
+| Automated reference, instead of truth sheets | **A separate mode**, built and tested. **The reference is ready for all 30.** See "The automated mode" below |
 | Limits and verdict | Approved and fixed on 31 December 2026, in code, before any result |
 | Highest cost | Calculated from the reviewed prices, and corrected (below) |
 | Scoring | Ready and tested on invented results |
@@ -97,24 +97,44 @@ Without that, the fit stays "unknown" and is not scored. A test compares this ru
 
 Instead of the truth sheets, AI can research the answers and a script checks every quote (`../REFERENCE_DATA.md`). It is a separate mode with its own command (`automated.ts`), file and flag (`--automated`). The same limits apply. Every result says that it was **not** measured against human-reviewed truth. The rules for people's sheets are unchanged, and one test cannot switch between the two.
 
-**The first ten, 31 December 2026: every limit is met for the eight known names.** The two others are only on the owner's Mac, so the set is not ready yet. All 63 accepted quotes were found on their pages.
+**All 30, 31 December 2026: every limit is met.** This is AI research with quotes checked by a script. No person has reviewed it.
 
-| Question | Evidence from two passes | Needed | Passes 1 and 2 agree, where both answered |
+| Question | First ten (8 needed) | All 30 (24 needed) | Passes 1 and 2 agree, where both answered |
 |---|---|---|---|
-| Website | 8 of 10 | 8 | 8 of 8 |
-| Country | 8 of 10 | 8 | 7 of 7 |
-| Size | 8 of 10 | 8 | 8 of 8 |
-| Fit | 8 of 10 | 8 | 8 of 8 |
+| Website | 10 | 30 | 30 of 30 |
+| Country | 10 | 30 | 28 of 28 |
+| Size | 10 | 27 | 27 of 27 |
+| Fit | 10 | 25 | 25 of 25 |
+| Shown not to fit | 6 (3 needed) | 19 (8 needed) | |
 
-- Shown to fit: Marlin Steel, Danuser, Owlet, Electromed. Shown not to fit: Brompton, Trumpf, Phreesia, Doctolib (at least 3 are needed).
-- **Three companies were replaced, with the owner's approval, before any test.** Tormach, Zocdoc and Cerebral had no staff number that two passes could prove: with them, size and fit stood at 5 of 10. Danuser, Owlet and Electromed were chosen because they publish one. That makes the list easier to research than an average company, and three of the five healthcare companies are now listed on the stock market.
+- **Shown to fit, only 7:** Marlin Steel, Danuser, Owlet, Electromed, 37signals, Linear, Skender. So one wrongly refused company weighs a lot, and "missed fits" is a weak measure here.
+- **Fit unknown, 4:** Mercury, Buttondown, Flock Freight, thoughtbot. They are not scored for fit. Their websites are.
+- **Why those 4:** Mercury's own number has no date, and only one pass found a dated one (about 1,100). Buttondown's founder mentions "eight people" without saying that this is everyone. Flock Freight's last number is 387 from 2023, before more cuts. thoughtbot's numbers are over three years old.
+- Zencargo's yearly accounts say 137 people, but as a scan that no script can check. Its size stays unknown. It does not fit anyway, because it is British.
 - No conflict was left for a person to decide.
-- The instruction for "people" was clarified once, in the same words for both passes. Before, both had written only a lower limit for Marlin.
+
+**Eight companies were replaced, all with the owner's approval and before any test:**
+
+| Out | In | Why |
+|---|---|---|
+| Tormach, Zocdoc, Cerebral | Danuser, Owlet, Electromed | No staff number that two passes could prove |
+| Better Health Physical Therapy, Zion Transport, Albion Construction, Northline Growth | HealthLynked, Toppoint Holdings, Range Impact, Specificity | The name belongs to several companies, and nothing said which one was meant |
+| AGAR Machining & Welding | Tofutti Brands | Its page says 10 employees in the text and 20 in its hidden description, both without a date |
+
+**What to keep in mind:**
+
+- **The list became easier than real life.** Seven of the eight new companies file official reports. Small private companies usually do not. A tool can look better here than on ordinary leads.
+- **Toppoint:** its report counts 16 people, of whom 11 are contract staff overseas. About 100 independent drivers are left out. Counting those, the company would not be small.
+- **Range Impact** is only loosely a construction company: it now restores its own land.
+- **Tofutti** has 5 people and lets others make most of its products. Its latest report doubts that it can stay in business.
+- **Mace** Construct takes the name Forco, with a new website, on 1 January 2027. Look at that address again when scoring.
+- **Stord** says its "network includes" 4,000 people, which may count partner staff. It is above 500 either way.
+- The first ten were researched before the rule on shared names was added to the instructions. For Tofutti and HealthLynked it applied.
 - Some numbers rest on one source that both passes read, such as a yearly report.
 
-**Still to settle before the paid test:** some companies use several addresses. `electromed.com` leads to `smartvest.com`, and Doctolib uses one address per country. The score compares addresses exactly, so a right answer could count as a wrong website, and two of those stop the test.
+**Web addresses:** an answer that differs from the known website is now checked before the score, with proof from the sites themselves (`../REFERENCE_DATA.md`). `electromed.com` counts for `smartvest.com` and `doctolib.com` for `doctolib.fr`. `doctolib.de` refuses scripts, so it stays unproven until a person decides. The same rule holds for both paths and both kinds of truth. The limit for wrong websites is unchanged.
 
-The dataset is in `scripts/alexandria-bench/paired/reference/`. The other twenty wait until the first ten are good enough.
+The dataset is in `scripts/alexandria-bench/paired/reference/`. A reference can be used for a test only while its companies are the same as in the list.
 
 **What this mode does not replace:** the two judges who read the claims after the paid test.
 

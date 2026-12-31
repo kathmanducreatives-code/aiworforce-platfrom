@@ -170,7 +170,11 @@ Deno.test("the rest starts only after the first ten are scored, and never past t
   const s = d.store["out/judge.json"] as JudgeSheet; d.store["j.json"] = answer(s, "J", () => ({ supported: false })); d.store["k.json"] = answer(s, "K"); await d.go("--collect=j.json,k.json");
   assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1); assert(d.last().includes("The test ends here")); assertEquals(d.w.sent.length, n);
   d.store["j.json"] = answer(s, "J"); await d.go("--collect=j.json,k.json");
-  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 0, d.last());
+  // A website that differs from the known one is looked at first. Until then it is neither forgiven nor held against a path.
+  const got = d.store["out/results.json"] as Results, right = got.results[0].website!, renamed = structuredClone(got); for (const x of renamed.results) if (x.id === got.results[0].id) x.website = "https://old-name.example"; d.store["out/results.json"] = renamed;
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1); assert(d.last().includes("websites.ts") && d.last().includes("old-name.example")); assertEquals(d.w.sent.length, n);
+  d.store["w.json"] = [{ id: got.results[0].id, answer: "old-name.example", right: right.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""), same: true, proof: "leads_there", seen: "", checked_on: "2026-12-31" }];
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS, "--websites=w.json"), 0, d.last());
   const done = d.kept().done; assertEquals(Object.keys(done).length, 42);
   assertEquals([done["role-1"].today.claims.length, done["role-1"].with_alexandria.claims.length], [1, 1]);
   // The judges answer only the new lines; what they said about the first ten still counts.

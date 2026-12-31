@@ -21,7 +21,8 @@
        "page_sha256": "78fdaaeb95f2ef1b86a675ade30abf1fca80d88019e93c3985566e911de0e2a6"
       }
      }
-    ]
+    ],
+    "lands_on": null
    },
    "country": {
     "value": "US",
@@ -77,7 +78,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "dbf0b5aa91bffefca6db8499bfab9850c73e30eae925006ce5e47d68ac518db4"
+       "page_sha256": "f961e4919ecb747ff1657f711baba53ca553702a9cff1d5d5b311d148c5d7a8e"
       }
      },
      {
@@ -89,10 +90,11 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "df28334f0e2710f6e87fd1d778d656be9594f18e3db232f0fff2e99718e148f4"
+       "page_sha256": "8e32242908d463ce5dd3019b8e8e7c2059018b548e0834a06e06e39675e0aa25"
       }
      }
-    ]
+    ],
+    "lands_on": null
    },
    "country": {
     "value": "US",
@@ -106,7 +108,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "c4f23d8d54f7a20aebee7e1d037182be20b16a484afd9f5b5b7a59afda219f02"
+       "page_sha256": "b42b24f26b8f88d595780f57e86c5111037eff9146795bfcd6d6a0c2dcb14c86"
       }
      }
     ]
@@ -127,7 +129,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "dbf0b5aa91bffefca6db8499bfab9850c73e30eae925006ce5e47d68ac518db4"
+       "page_sha256": "f961e4919ecb747ff1657f711baba53ca553702a9cff1d5d5b311d148c5d7a8e"
       }
      }
     ],
@@ -151,7 +153,8 @@
        "page_sha256": "ecff98c94f2fb57d16cbb1591bf80f416537c8385bced325ea613478c81c6d7c"
       }
      }
-    ]
+    ],
+    "lands_on": null
    },
    "country": {
     "value": "GB",
@@ -186,7 +189,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "5c7569d8338e4b9ca1221f18d1bbfd69b16c3754709105991368e6f1429d2767"
+       "page_sha256": "9e37055148c9bc25067e300d8cf3641ca973c095b0dea302d0d850158701e662"
       }
      }
     ]
@@ -209,7 +212,8 @@
        "page_sha256": "2ac6ddcbd51512162a24fec5de6551e32b82bfa1b1e4b63c88c9161f6c41075c"
       }
      }
-    ]
+    ],
+    "lands_on": null
    },
    "country": {
     "value": "DE",
@@ -263,6 +267,67 @@
    }
   },
   {
+   "id": "c05",
+   "website": {
+    "value": "tofutti.com",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/730349/000149315226016366/form10-k.htm",
+      "excerpt": "Our internet website address is www.tofutti.com.",
+      "source": "filing",
+      "published": "2026-04-13",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "1852996781dc0f3d7c5b4cf9d0d18250ec47597bfde8d5486f2c992a94b8cd6c"
+      }
+     }
+    ],
+    "note": "tofutti.com redirects to www.tofutti.com; the site itself answered 429 to the script.",
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/730349/000149315226016366/form10-k.htm",
+      "excerpt": "Our registered and principal executive office is located at 105 Newfield Ave, Suite H, Edison, New Jersey, 08837.",
+      "source": "filing",
+      "published": "2026-04-13",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "1852996781dc0f3d7c5b4cf9d0d18250ec47597bfde8d5486f2c992a94b8cd6c"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 5,
+     "at_most": 5,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/730349/000149315226016366/form10-k.htm",
+      "excerpt": "We employed five persons as of December 27, 2025 and December 28, 2024 on a full-time basis.",
+      "source": "filing",
+      "published": "2025-12-27",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "1852996781dc0f3d7c5b4cf9d0d18250ec47597bfde8d5486f2c992a94b8cd6c"
+      }
+     }
+    ],
+    "note": "Full-time only. After this date: the owner of the primary co-packer (about 80% of 2025 sales) planned to close that plant effective July 31, 2026 (8-K of 2026-08-11), but the same 8-K reports a new co-packing agreement with the new owner from September 15, 2026. Going concern doubt stated in the 10-Q for the quarter ended September 26, 2026. No newer staff number found."
+   }
+  },
+  {
    "id": "c06",
    "website": {
     "value": "phreesia.com",
@@ -276,10 +341,11 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "016e6bfd2f5eb0839eb989e9aed713d9775915ce3a16ead533d53bee83409195"
+       "page_sha256": "d997db447bf22e1a59898c82c4f5936249f812ad3d9789f78af97c12a6641302"
       }
      }
-    ]
+    ],
+    "lands_on": null
    },
    "country": {
     "value": "US",
@@ -293,7 +359,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "1d4c222a25be3141a9351856287990bd7d46b6b66f5d96d93d07fad8ff860941"
+       "page_sha256": "5879e4f43c227c6e98be8eed77f3f3a79ba683988cb7d35e03b6abc883727939"
       }
      },
      {
@@ -305,7 +371,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "016e6bfd2f5eb0839eb989e9aed713d9775915ce3a16ead533d53bee83409195"
+       "page_sha256": "d997db447bf22e1a59898c82c4f5936249f812ad3d9789f78af97c12a6641302"
       }
      }
     ]
@@ -326,7 +392,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "1d4c222a25be3141a9351856287990bd7d46b6b66f5d96d93d07fad8ff860941"
+       "page_sha256": "5879e4f43c227c6e98be8eed77f3f3a79ba683988cb7d35e03b6abc883727939"
       }
      }
     ]
@@ -346,10 +412,11 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
+       "page_sha256": "75cee7afee942412199c85baece60725e33d35638930c36803dee82893090b30"
       }
      }
-    ]
+    ],
+    "lands_on": null
    },
    "country": {
     "value": "US",
@@ -363,7 +430,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
+       "page_sha256": "75cee7afee942412199c85baece60725e33d35638930c36803dee82893090b30"
       }
      }
     ]
@@ -384,7 +451,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
+       "page_sha256": "75cee7afee942412199c85baece60725e33d35638930c36803dee82893090b30"
       }
      }
     ],
@@ -408,7 +475,8 @@
        "page_sha256": "4e4632523a66f7545ef7bb41131e492e48f2d5f127ce8cc91c1df5bc8855f44f"
       }
      }
-    ]
+    ],
+    "lands_on": null
    },
    "country": {
     "value": null,
@@ -463,11 +531,12 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
+       "page_sha256": "f682224db40c4104e3852e61025d1646ea3a4557ebec5077f8ec440c895df097"
       }
      }
     ],
-    "note": "electromed.com redirects to www.smartvest.com (seen 2026-12-31)."
+    "note": "electromed.com redirects to www.smartvest.com (seen 2026-12-31).",
+    "lands_on": null
    },
    "country": {
     "value": "US",
@@ -481,7 +550,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
+       "page_sha256": "f682224db40c4104e3852e61025d1646ea3a4557ebec5077f8ec440c895df097"
       }
      }
     ]
@@ -502,10 +571,1256 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
+       "page_sha256": "f682224db40c4104e3852e61025d1646ea3a4557ebec5077f8ec440c895df097"
       }
      }
     ]
+   }
+  },
+  {
+   "id": "c10",
+   "website": {
+    "value": "healthlynked.com",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1680139/000121390026037499/ea0282013-10k_health.htm",
+      "excerpt": "are available free of charge through the “Investors” section of the Company’s website, www.healthlynked.com",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "b7e28792aab7a53bbb0b7d88f97bfd7ddda81240bd1a7459aa3eff405015f3fc"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1680139/000121390026062879/ea0292204-s1a2_health.htm",
+      "excerpt": "Our address is 1265 Creekside Parkway, Suite 200, Naples, Florida, 34108, and our telephone number is: (800) 928-7144.",
+      "source": "filing",
+      "published": "2026-05-29",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "7880f86b9320897c2236d8fa9fd95ccebb201a0a79fb391879814ae404e5d7c6"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 10,
+     "at_most": 10,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1680139/000121390026062879/ea0292204-s1a2_health.htm",
+      "excerpt": "As of May 29, 2026, we had 10 employees, 6 of whom are full-time and 4 of whom are part-time.",
+      "source": "filing",
+      "published": "2026-05-29",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "7880f86b9320897c2236d8fa9fd95ccebb201a0a79fb391879814ae404e5d7c6"
+      }
+     },
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1680139/000121390026037499/ea0282013-10k_health.htm",
+      "excerpt": "As of March 31, 2026, we had 10 employees, 6 of whom are full-time and 4 of whom are part-time.",
+      "source": "filing",
+      "published": "2026-03-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "b7e28792aab7a53bbb0b7d88f97bfd7ddda81240bd1a7459aa3eff405015f3fc"
+      }
+     }
+    ],
+    "note": "Includes 4 part-time. Contracted clinicians, if any, are not stated."
+   }
+  },
+  {
+   "id": "c11",
+   "website": {
+    "value": "37signals.com",
+    "evidence": [
+     {
+      "url": "https://37signals.com/jobs",
+      "excerpt": "In broad strokes, Managers of One thrive at 37signals.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3488862dfcb5c255548530af1fddff40929a0faaaa09d003ba3356bb200d65dc"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": null,
+    "evidence": [],
+    "note": "Evidence points to US but the check confirms no quote: Colorado business register (entity 20221936139) gives principal address 137 N Oak Park Ave Ste 208, Oak Park IL 60301, US; New York and Oregon registers and the company privacy policy (USA) give the same. Jobs page: fully remote, no physical headquarters. Refused for not naming the country or not saying headquarters."
+   },
+   "people": {
+    "value": {
+     "at_least": 60,
+     "at_most": 60,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://world.hey.com/dhh/we-once-more-have-no-full-time-managers-at-37signals-f8611085",
+      "excerpt": "But that's not the case at around 60 people, which is where we are.",
+      "source": "company",
+      "published": "2024-08-30",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3eedab84b1534601d57020f81c3830a76922b5f2973537c90b37e83701eff8d8"
+      }
+     }
+    ],
+    "note": "Older than 12 months (post by co-founder DHH), used because far from 20 and 500. Summaries of a July 2026 podcast also say about 60, not opened as a source."
+   }
+  },
+  {
+   "id": "c12",
+   "website": {
+    "value": "personio.com",
+    "evidence": [
+     {
+      "url": "https://www.indexventures.com/companies/personio/",
+      "excerpt": "Website personio.com Opens in a new window.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "bedef50e4ea676281f9b85515033b64fe896ca1c346be3c2e239cf322bf541e8"
+      }
+     }
+    ],
+    "note": "personio.com itself answered 429 (bot check); taken from an investor's page.",
+    "lands_on": null
+   },
+   "country": {
+    "value": "DE",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/2071225/000207122525000001/primary_doc.xml",
+      "excerpt": "Personio Group SE SEIDLSTR. 3 MUNICH 2M GERMANY 80335",
+      "source": "filing",
+      "published": "2025-06-23",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3cf525d7159e1a2a001c42f8ec1cd92ad7b12993a8a4b797c957de7513bae68d"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 1500,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://finance.yahoo.com/small-business/articles/personio-acquires-spend-management-platform-080000543.html",
+      "excerpt": "Founded in Munich in 2015, Personio has 6 offices in Europe with more than 1,500 employees.",
+      "source": "company",
+      "published": "2026-10-06",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "63631d97fc1f43b746ce9db21ea93d1197293eaf4dc3f4949cd98a6e99c76416"
+      }
+     }
+    ],
+    "note": "Personalwirtschaft (2025-10-31) said about 1,800, around the time of 165 job cuts."
+   }
+  },
+  {
+   "id": "c13",
+   "website": {
+    "value": "linear.app",
+    "evidence": [
+     {
+      "url": "https://linear.app/about",
+      "excerpt": "Meet the team behind Linear We are designers and engineers.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "28a5a9c0a6c66dd885769a03f3d334908b547f06d5a1220bc435e552a51280f9"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://find-and-update.company-information.service.gov.uk/company/17053491/filing-history/MzUwNjg0NTA5OWFkaXF6a2N4/document?format=pdf&download=0",
+      "excerpt": "LINEAR ORBIT, INC Address 2261 MARKET ST #10632 SAN FRANCISCO CALIFORNIA UNITED STATES",
+      "source": "government",
+      "published": "2026-02-25",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "2f6bd80d15be16ff501250896f2b8802562fb18e754e0ba33dfda36f9278dc57"
+      }
+     }
+    ],
+    "note": "Remote-first. Company's own address in the Companies House incorporation filing of its UK subsidiary; Colorado register and DPA give the same."
+   },
+   "people": {
+    "value": {
+     "at_least": 99,
+     "at_most": 99,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://linear.app/now/designing-remote-work-at-linear",
+      "excerpt": "Today, our 99-person team spans more than 15 countries and 10 time zones.",
+      "source": "company",
+      "published": "2025-10-29",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "fc8a996c67975bd1ebf1889e61379e8e0c2fc408a8a73ba6cb3a8b0c4decadd3"
+      }
+     }
+    ],
+    "note": "14 months old. A blog citing a third party's post gives 160 (August 2026); not used, but the current figure may be higher."
+   }
+  },
+  {
+   "id": "c14",
+   "website": {
+    "value": "mercury.com",
+    "evidence": [
+     {
+      "url": "https://mercury.com/about",
+      "excerpt": "Mercury is a fintech company, not an FDIC-insured bank.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "22b6f9e9c46732b5dac2a092728323fc5b3236633aa89a156b1643d09e0210a3"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://mercury.com/legal/privacy",
+      "excerpt": "Mercury is headquartered in the United States, and we may store and process Personal Information in the United States",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "0e60d26d703f3cb645c937aa2a29383df001353f549d6b08caf8ac5fd03b783c"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 1000,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://mercury.com/about",
+      "excerpt": "Our 1,000+ employees are all encouraged to question processes, voice their opinions, and pursue and recognize excellence.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "22b6f9e9c46732b5dac2a092728323fc5b3236633aa89a156b1643d09e0210a3"
+      }
+     }
+    ],
+    "note": "Undated company page."
+   }
+  },
+  {
+   "id": "c15",
+   "website": {
+    "value": "buttondown.com",
+    "evidence": [
+     {
+      "url": "https://buttondown.com/legal/privacy",
+      "excerpt": "Thank you for choosing to be part of our community at Buttondown, LLC",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "ba5b1d6f826ad17b86fc95dadd589b3ecbd5d6181d798ef528bd569d0093b983"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://buttondown.com/legal/gdpr-eu-compliance",
+      "excerpt": "Although Buttondown is based in the United States, we are fully GDPR compliant.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "2b24189e718308b922bfa73f990018b30c97d8b17949c7bbb3798e59716c9d91"
+      }
+     }
+    ],
+    "note": "Privacy policy (2026-04-01) gives Buttondown, LLC, 1210 E. Cary St #300-7, Richmond, VA; terms page lists a Delaware governing law. Company is remote; no registry record read."
+   },
+   "people": {
+    "value": {
+     "at_least": 8,
+     "at_most": 8,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://buttondown.com/blog/2026",
+      "excerpt": "eight people from five countries who all spend their workdays trying to make it easier and better for you to write and send emails.",
+      "source": "company",
+      "published": "2026-12-23",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "b4ff5c1e83e1041452c615aa8ae2afa4eef231a2cbb3b5ee3347f49c38dec4b8"
+      }
+     }
+    ],
+    "note": "Number present at the October 2026 offsite in Split, given as what the company has grown into; not stated as a formal headcount. Corroboration: Open Source Pledge 2025-07-15 says 'half-dozen-or-so full time employees'. buttondown.com/about lists 14 first names without roles."
+   }
+  },
+  {
+   "id": "c16",
+   "website": {
+    "value": "flockfreight.com",
+    "evidence": [
+     {
+      "url": "https://www.flockfreight.com/company/about-us",
+      "excerpt": "Pat is honored to serve as Flock’s CEO and lead its team of incredibly talented and dedicated employees",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "88e4b9a52df7bd73aa56b5bb3e26312a6b0388be780af7f2f902787d26ccc779"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.freightwaves.com/news/flock-freight-under-fire-insiders-recount-toxic-work-culture-leadership-failures",
+      "excerpt": "Flock Freight, headquartered in Encinitas, California, said it has 387 employees remaining",
+      "source": "news",
+      "published": "2023-04-21",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "173371e13ffe6e778824addbf7618613bf2a9225f7fdcf06e20af2d9cf577624"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "No current figure on a readable accepted source. Only company statement found: 387 employees (FreightWaves, April 2023), too old and not far from 500; a further round of about 54 cuts in March 2024 is reported by a third-party teardown. Tried company pages, job board, news search."
+   }
+  },
+  {
+   "id": "c17",
+   "website": {
+    "value": "sennder.com",
+    "evidence": [
+     {
+      "url": "https://www.sennder.com/en/press/anja-maassen-van-den-brink-hired-as-chief-people-officer/",
+      "excerpt": "sennder is continuously hiring, specifically for tech talent, to digitalize the logistics industry.",
+      "source": "company",
+      "published": "2022-06-16",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "46b553d6438e13eca9242819c5aeed51a8b86a42dc3185592708ed2190c74092"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "DE",
+    "evidence": [
+     {
+      "url": "https://ec.europa.eu/competition/mergers/cases1/202446/M_11742_10342641_100_3.pdf",
+      "excerpt": "Acquirer: sennder Technologies GmbH (including all affiliates “sennder“), Germany,",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "36f573d2f44142543966c5505d5ba3e1715d2a414a6ddaa3e3b6a7685631e2e9"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 1600,
+     "at_most": 1600,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://www.sennder.com/en/press/sennder-announces-successful-closing-of-the-acquisition-of-the-european-surface-transportation-operations-of-c-h-robinson",
+      "excerpt": "has a team of around 1,600 people.",
+      "source": "company",
+      "published": "2025-02-03",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "7e19e1762105e64fd24bfc67b98d61daf79ffff57e2e7b4b177cfd72bdc6cd39"
+      }
+     },
+     {
+      "url": "https://www.sennder.com/en/press/sennder-announces-successful-closing-of-the-acquisition-of-the-european-surface-transportation-operations-of-c-h-robinson",
+      "excerpt": "Together, the combined business will rank among the Top 5 Full Truck Load players in Europe, with a workforce of around 1,600 employees.",
+      "source": "company",
+      "published": "2025-02-03",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "7e19e1762105e64fd24bfc67b98d61daf79ffff57e2e7b4b177cfd72bdc6cd39"
+      }
+     }
+    ],
+    "note": "23 months old, from the C.H. Robinson EST closing; far from 500. Current figure may differ."
+   }
+  },
+  {
+   "id": "c18",
+   "website": {
+    "value": "stord.com",
+    "evidence": [
+     {
+      "url": "https://www.prnewswire.com/news-releases/stord-secures-400-million-credit-facility-led-by-citi-to-scale-its-network-robotics-and-ai-investment-expands-leadership-team-302902244.html",
+      "excerpt": "Stord is headquartered in Atlanta, GA. For more information, visit stord.com",
+      "source": "company",
+      "published": "2026-10-08",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3ac143650ca9e450c7b49da8c6a73c7f3c84d41338b46ad945760543daf8f94a"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.prnewswire.com/news-releases/stord-secures-400-million-credit-facility-led-by-citi-to-scale-its-network-robotics-and-ai-investment-expands-leadership-team-302902244.html",
+      "excerpt": "Stord is headquartered in Atlanta, GA. For more information, visit stord.com",
+      "source": "company",
+      "published": "2026-10-08",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3ac143650ca9e450c7b49da8c6a73c7f3c84d41338b46ad945760543daf8f94a"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 4000,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.stord.com/newsroom/stord-raises-250m-series-f",
+      "excerpt": "today its network includes more than 4,000 people, with over 200 dedicated to software engineering, product, data science, and physical infrastructure.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "173ddb090efab7d3b0568637fb6e7c49346285779276b1d399d067ac85e58726"
+      }
+     }
+    ],
+    "note": "UNCERTAIN: 'network includes' may count contractors, temporary or partner warehouse staff, not only employees. The about page's animated counter ends at 700+ team members (undated, probably stale or corporate only). AMS Fulfillment was acquired later (October 2026)."
+   }
+  },
+  {
+   "id": "c19",
+   "website": {
+    "value": "zencargo.com",
+    "evidence": [
+     {
+      "url": "https://www.zencargo.com/resources/press-release-zencargo-hires-senior-vice-president-emea/",
+      "excerpt": "Zencargo, the AI-powered digital freight forwarder, has appointed Gary Jeffreys as Senior Vice President, EMEA",
+      "source": "company",
+      "published": "2026-01-30",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "0624d37759b871655e3c311d3dcac558a29ed642435fb18005e4a5031b1eace5"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "GB",
+    "evidence": [
+     {
+      "url": "https://find-and-update.company-information.service.gov.uk/company/10551180",
+      "excerpt": "Registered office address Second Floor, 6 Salem Road, London, England, W2 4BU",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "6c932924e1758208b583fcfc51fecd7449795e6728f6753a39c827385dd97a6c"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "Group accounts to 31 December 2025 of Worldwide Freight Logistics Limited (Companies House, filed 2026-09-16, note 6, page 23) show average monthly employees incl. directors of 137 (2024: 136). The PDF is a scan with no text, read by eye from the page image, so the check cannot confirm a quote. No readable page with a figure found. https://find-and-update.company-information.service.gov.uk/company/10551180/filing-history"
+   }
+  },
+  {
+   "id": "c20",
+   "website": {
+    "value": "toppointtrucking.com",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1960847/000121390026034067/ea0282138-10k_toppoint.htm",
+      "excerpt": "The committee charters have been filed as exhibits to this report and are available on our website at https://toppointtrucking.com/",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "b385e8a17e483b1a01ff1412a63fb361c0e7b69b2d965f74d54dd999a3cba8e4"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1960847/000121390026034067/ea0282138-10k_toppoint.htm",
+      "excerpt": "Our principal executive office is located at 1250 Kenas Road, North Wales, PA 19454, United States.",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "b385e8a17e483b1a01ff1412a63fb361c0e7b69b2d965f74d54dd999a3cba8e4"
+      }
+     }
+    ],
+    "note": "Late-2026 8-Ks give 221 W. 9th St., #196, Wilmington, DE as principal executive office; still US."
+   },
+   "people": {
+    "value": {
+     "at_least": 16,
+     "at_most": 16,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1960847/000121390026034067/ea0282138-10k_toppoint.htm",
+      "excerpt": "Department/Function Personnel Management 3 Part-Time 2 Operations 11 TOTALS 16",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "b385e8a17e483b1a01ff1412a63fb361c0e7b69b2d965f74d54dd999a3cba8e4"
+      }
+     }
+    ],
+    "note": "As of 2025-12-31: 3 full-time and 2 part-time US employees plus 11 overseas contractual staff = 16 in the filing's personnel table. Excludes about 100 independent contractor drivers. US employees alone are only 5. CEO and CFO resigned Nov 2026; share purchase agreement to buy an AI company signed Dec 2026."
+   }
+  },
+  {
+   "id": "c21",
+   "website": {
+    "value": "skender.com",
+    "evidence": [
+     {
+      "url": "https://www.skender.com/contact-us/",
+      "excerpt": "Headquartered in Chicago with an office in Indianapolis, Skender serves its clients in the Midwest and across the country.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3c9e4e09442b159692d0c9d68e97346eb7dd36591d209d9b23e0329c14a463e5"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.skender.com/contact-us/",
+      "excerpt": "Chicago Headquarters 1330 West Fulton Market Suite 200 Chicago, Illinois 60607",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3c9e4e09442b159692d0c9d68e97346eb7dd36591d209d9b23e0329c14a463e5"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 400,
+     "at_most": 400,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://www.skender.com/our-company/",
+      "excerpt": "Our team of nearly 400 industry experts has been delivering on these promises for more than 70 years",
+      "source": "company",
+      "published": "2026-08-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "fb2136bd27eb5f631ad82371c7bf33f22856687e81afb9823edbbbe099a5cd9f"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c22",
+   "website": {
+    "value": "suffolk.com",
+    "evidence": [
+     {
+      "url": "https://suffolk.com/location/boston/",
+      "excerpt": "Suffolk Construction unveils new tech center behind its Roxbury headquarters",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "51bb4d35ede9d8f20336f9adea9c7149703fc661b7e67eb8d79ebb3e85dd0d7a"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://nerej.com/suffolk-hosts-interactive-ribbon-cutting-of-new-60-million-headquarters",
+      "excerpt": "Roxbury, MA Suffolk hosted a ribbon cutting ceremony for a new $60 million, 38,000 s/f, three-story addition to its headquarters at 65 Allerton St.",
+      "source": "news",
+      "published": "2017-11-10",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3916db6c9afb88f730ad7a3a79928662abc7e8dfd3da868131343dcc50106a0d"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 4000,
+     "at_most": 4000,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.bostonglobe.com/2026/10/29/business/suffolk-construction-tech-center-ai/",
+      "excerpt": "Of Suffolk’s 4,000 employees across its various subsidiaries, about 500 work at the Roxbury campus.",
+      "source": "news",
+      "published": "2026-10-29",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "c799ff7622c92cb7f4fe17a56ea314698a5b24ed4967c344946b12cdf65b8418"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c23",
+   "website": {
+    "value": "macegroup.com",
+    "evidence": [
+     {
+      "url": "https://resources.macegroup.com/hubfs/construct/external_reports/build_smart_build_better.pdf",
+      "excerpt": "MACE CONSTRUCT 155 MOORGATE LONDON EC2M 6XB MACEGROUP.COM",
+      "source": "company",
+      "published": "2026-06-30",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "116bbe654f46d9f06b703e3f6b6b8f43ebb34727b033d81c4d3d71c9ea356be2"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "GB",
+    "evidence": [
+     {
+      "url": "https://find-and-update.company-information.service.gov.uk/company/04228706",
+      "excerpt": "Registered office address 155 Moorgate, London, EC2M 6XB",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "37001a5ee400d091817b74411118df7b6794e635c186694845d1fff4d13de327"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 1600,
+     "at_most": 1600,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://www.constructionawards.ie/news/mace-construct-reports-ps231bn-turnover-as-it-targets-infrastructure-growth",
+      "excerpt": "with staff numbers down from about 2,000 to 1,600 as several jobs sat at pre-construction stage.",
+      "source": "news",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "dfb4f837d34aecd9f5808a3124a1870d8c34731617da3b1f9ce6f796f6883475"
+      }
+     },
+     {
+      "url": "https://sccsi-constructionclaims.com/news/mace-construct-expects-revenue-to-fall-to-about-1-75bn-pounds-this-year-after-its-split-from-mace-consult/",
+      "excerpt": "staff numbers had fallen from about 2,000 at the start of the year to 1,600",
+      "source": "news",
+      "published": "2026-10-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3d2b44df4a1560bb45ae581e077e5c8c26f6104ff1e81220a83407723a16b708"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c24",
+   "website": {
+    "value": "okland.com",
+    "evidence": [
+     {
+      "url": "https://www.okland.com/press-releases/article/okland-construction-expands-ownership-to-employees-while-remaining-family-led",
+      "excerpt": "Okland Construction is a family-owned, privately held general contractor known for creating remarkable experiences for its clients, partners, and team members.",
+      "source": "company",
+      "published": "2026-05-12",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3ca4cf6de4a8e9569609a7706fc6bc1f211555b264ae0206dba3ce644664fc3c"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.enr.com/articles/61194-intermountain-firm-of-the-year-fourth-generation-firm-grows-by-tradition",
+      "excerpt": "In addition to its South Salt Lake City headquarters, Okland maintains offices in Arizona, Idaho, Colorado, Hawaii and Idaho.",
+      "source": "news",
+      "published": "2025-08-14",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "a5327a32b79a9156cd8ca5f4cc0156099695adf813b5094c0b4537bfcf70d94e"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 1300,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.okland.com/press-releases/article/okland-construction-expands-ownership-to-employees-while-remaining-family-led",
+      "excerpt": "Supported by a team of more than 1,300 employees, the firm delivers complex projects across the Southwest and Mountain West",
+      "source": "company",
+      "published": "2026-05-12",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3ca4cf6de4a8e9569609a7706fc6bc1f211555b264ae0206dba3ce644664fc3c"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c25",
+   "website": {
+    "value": "rangeimpact.com",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1438943/000149315226013689/form10-k.htm",
+      "excerpt": "maintain a corporate website at: www.rangeimpact.com.",
+      "source": "filing",
+      "published": "2026-03-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "a96971bbfae0d7550d0c9cc048425c2f96f6668431176ed7a45b5e4e3e82cf37"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1438943/000149315226052071/form10-q.htm",
+      "excerpt": "Our corporate headquarters is in Cleveland, Ohio, with additional office locations in Fola, West Virginia and Myra, Kentucky.",
+      "source": "filing",
+      "published": "2026-11-16",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "bf6b21c32d32968e3d510c30fcf38f3bac565d4470c5a1bad454c56fa1cf24ff"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 10,
+     "at_most": 10,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1438943/000149315226052071/form10-q.htm",
+      "excerpt": "As of November 13, 2026, we have 10 full-time employees.",
+      "source": "filing",
+      "published": "2026-11-13",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "bf6b21c32d32968e3d510c30fcf38f3bac565d4470c5a1bad454c56fa1cf24ff"
+      }
+     }
+    ],
+    "note": "Full-time only; consultants and contractors also used. Collins Building & Contracting (mine reclamation services subsidiary) was sold at end of 2025, so the company no longer serves third parties."
+   }
+  },
+  {
+   "id": "c26",
+   "website": {
+    "value": "westmonroe.com",
+    "evidence": [
+     {
+      "url": "https://www.westmonroe.com/press-releases/11-new-managing-directors-2026",
+      "excerpt": "West Monroe is a global business and technology consulting firm passionate about creating value for our clients.",
+      "source": "company",
+      "published": "2026-02-26",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "f76bb0935a9117ea446432b293a0efc4b8eb0bc9bea1d55b71f239f425c1c72b"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.westmonroe.com/offices/chicago",
+      "excerpt": "As our largest office and headquarters, we drive transformation across industries, leveraging the best talent and ideas Chicago has to offer Location: 311 W Monroe Street 14th Floor Chicago, IL 60606",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "1c5d97d4f8587cccd660db3d303e32755d984b290ee12904a7638e5ed5254ead"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 2250,
+     "at_most": 2250,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.consulting.us/news/13505/west-monroe-bolsters-senior-team-with-four-new-members",
+      "excerpt": "West Monroe has 2,250 people across offices in the US, UK, and Costa Rica.",
+      "source": "news",
+      "published": "2026-06-09",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "1c5e7c922c288b58072aeab25dddb7fd34e7d175492e34fcdcb93a2cd0a4248a"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c27",
+   "website": {
+    "value": "slalom.com",
+    "evidence": [
+     {
+      "url": "https://www.slalom.com/us/en/legal/terms-of-use",
+      "excerpt": "Slalom, Inc. is a company incorporated under the laws of the State of Delaware, USA.",
+      "source": "company",
+      "published": "2024-01-01",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "726e7e1193a94ed5645cb338908b259ed73bdf211487c080349d03aec335ebc4"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.slalom.com/us/en/legal/terms-of-use",
+      "excerpt": "Our principal place of business is 255 S. King Street, Suite 1800, Seattle, WA 98104.",
+      "source": "company",
+      "published": "2024-01-01",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "726e7e1193a94ed5645cb338908b259ed73bdf211487c080349d03aec335ebc4"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 14000,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.slalom.com/de/de/who-we-are/locations",
+      "excerpt": "helfen unseren Kunden weltweit mit über 14000 Mitarbeiterinnen und Mitarbeitern in acht Ländern",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "e30e79071090c545cc9180f388f0d5f75975de55d8a46147897d3ad2bc0810b4"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c28",
+   "website": {
+    "value": "thoughtbot.com",
+    "evidence": [
+     {
+      "url": "https://thoughtbot.com/our-company",
+      "excerpt": "thoughtbot works with companies in every step of the process to help identify and solve problems.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "bdc6d17c9682bb48448fc57f57b25ae414676218bda0d6fbf8a0d338964c1449"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://api.usaspending.gov/api/v2/recipient/c38bfd96-6a8c-7961-8a91-1e26335e3804-R/",
+      "excerpt": "\"address_line1\":\"41 WINTER ST FL 7\",\"address_line2\":\"41 WINTER ST FL 7\",\"address_line3\":null,\"foreign_province\":null,\"city_name\":\"BOSTON\",\"county_name\":null,\"state_code\":\"MA\",\"zip\":\"02108\",\"zip4\":null,\"foreign_postal_code\":null,\"country_name\":\"UNITED STATES\",\"country_code\":\"USA\"",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "498e2e6b7da53420aeb7bf772bf2c71bd3f2b15c6c09a7d4c94055d8a34250dd"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 100,
+     "at_most": 100,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://podcast.thoughtbot.com/393",
+      "excerpt": "that was the model which brought us to being in six cities in the UK and in the U.S. and about 100 people working",
+      "source": "company",
+      "published": "2021-05-20",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "0298cfa77534870bf6447d9eab83128f4e4f79d3fe56c57ebcde58712551e33a"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c29",
+   "website": {
+    "value": "baringa.com",
+    "evidence": [
+     {
+      "url": "https://www.baringa.com/en/about/",
+      "excerpt": "Baringa is a global consulting firm that partners with leaders to drive change and create value.",
+      "source": "company",
+      "published": "2026-08-13",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "c4a9a14011395ec75d39484bc8725bf5e76b920cf62381f0621d037da029e1cf"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "GB",
+    "evidence": [
+     {
+      "url": "https://find-and-update.company-information.service.gov.uk/company/OC303471",
+      "excerpt": "Registered office address 62 Buckingham Gate, London, England, SW1E 6AJ",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "cc01e472e68d8775ef6093e66726b9b8c92adbba699ef363faffbf0e2a7ee500"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 2000,
+     "at_most": null,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.baringa.com/en/about/",
+      "excerpt": "With over 2,000 people across the UK, Europe, North America, Asia and Australia, we combine global insight with local understanding.",
+      "source": "company",
+      "published": "2026-08-13",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "c4a9a14011395ec75d39484bc8725bf5e76b920cf62381f0621d037da029e1cf"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c30",
+   "website": {
+    "value": "specificityinc.com",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1840102/000152013826000090/spty-20251231_10k.htm",
+      "excerpt": "Our internet address www.specificityinc.com.",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "00f7343f7eb38bdd3bf2f2b0ab26f313c7bab0ac7c2fa1ed0f808a49ffaa8f60"
+      }
+     }
+    ],
+    "lands_on": null
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1840102/000152013826000090/spty-20251231_10k.htm",
+      "excerpt": "Our principal headquarters is located at 8429 Lorraine Rd., Suite 377, Lakewood Ranch, FL 34202.",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "00f7343f7eb38bdd3bf2f2b0ab26f313c7bab0ac7c2fa1ed0f808a49ffaa8f60"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 9,
+     "at_most": 9,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1840102/000152013826000090/spty-20251231_10k.htm",
+      "excerpt": "As of December 31, 2025, we had approximately 9 full-time employees.",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "00f7343f7eb38bdd3bf2f2b0ab26f313c7bab0ac7c2fa1ed0f808a49ffaa8f60"
+      }
+     }
+    ],
+    "note": "Full-time only; independent consultants not counted."
    }
   }
  ]

@@ -49,8 +49,8 @@
   },
   {
    "id": "c05",
-   "name": "",
-   "which": "A company in manufacturing."
+   "name": "Tofutti Brands",
+   "which": "The food maker."
   },
   {
    "id": "c06",
@@ -74,8 +74,120 @@
   },
   {
    "id": "c10",
-   "name": "",
-   "which": "A company in healthcare."
+   "name": "HealthLynked",
+   "which": "The healthcare company with its clinics."
+  },
+  {
+   "id": "c11",
+   "name": "37signals",
+   "which": "The maker of Basecamp and HEY.",
+   "also": [
+    "Basecamp"
+   ]
+  },
+  {
+   "id": "c12",
+   "name": "Personio",
+   "which": "The HR software company, all offices."
+  },
+  {
+   "id": "c13",
+   "name": "Linear",
+   "which": "The maker of the issue-tracking software for product teams. Many companies share this name."
+  },
+  {
+   "id": "c14",
+   "name": "Mercury",
+   "which": "The business banking company for startups. Many companies share this name."
+  },
+  {
+   "id": "c15",
+   "name": "Buttondown",
+   "which": "The maker of newsletter software."
+  },
+  {
+   "id": "c16",
+   "name": "Flock Freight",
+   "which": "The freight company (earlier name: AuptiX).",
+   "also": [
+    "AuptiX"
+   ]
+  },
+  {
+   "id": "c17",
+   "name": "sennder",
+   "which": "The whole company, all countries."
+  },
+  {
+   "id": "c18",
+   "name": "Stord",
+   "which": "The logistics company, with its warehouses."
+  },
+  {
+   "id": "c19",
+   "name": "Zencargo",
+   "which": "The freight forwarder. Its legal name is a different one: Worldwide Freight Logistics Limited.",
+   "also": [
+    "Worldwide Freight Logistics Limited"
+   ]
+  },
+  {
+   "id": "c20",
+   "name": "Toppoint Holdings",
+   "which": "The trucking company, with its subsidiaries."
+  },
+  {
+   "id": "c21",
+   "name": "Skender",
+   "which": "The builder, all offices."
+  },
+  {
+   "id": "c22",
+   "name": "Suffolk Construction",
+   "which": "The national builder, with its subsidiaries. Not a company in a county called Suffolk."
+  },
+  {
+   "id": "c23",
+   "name": "Mace",
+   "which": "The construction group Mace (Mace Group, with Mace Construct). Not Mace Consult, which became independent in March 2026, and not the pepper spray."
+  },
+  {
+   "id": "c24",
+   "name": "Okland Construction",
+   "which": "The builder, all offices."
+  },
+  {
+   "id": "c25",
+   "name": "Range Impact",
+   "which": "The land reclamation and mine services contractor."
+  },
+  {
+   "id": "c26",
+   "name": "West Monroe",
+   "which": "The consulting firm (earlier name: West Monroe Partners).",
+   "also": [
+    "West Monroe Partners"
+   ]
+  },
+  {
+   "id": "c27",
+   "name": "Slalom",
+   "which": "The consulting firm, all countries."
+  },
+  {
+   "id": "c28",
+   "name": "thoughtbot",
+   "which": "The software design and development consultancy. It works remote."
+  },
+  {
+   "id": "c29",
+   "name": "Baringa",
+   "which": "The consulting firm, all countries."
+  },
+  {
+   "id": "c30",
+   "name": "Specificity",
+   "which": "The digital marketing company, Specificity, Inc."
   }
  ]
 }

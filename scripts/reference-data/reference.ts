@@ -17,6 +17,7 @@ import { isoCountry } from "../../supabase/functions/_shared/discoveryProviders/
 import { allowedScrapeUrl } from "../../supabase/functions/_shared/firecrawlRequestGuard.ts";
 import { detectCountryFromRegionText } from "../../supabase/functions/_shared/locationMatch.ts";
 import { registrableDomain } from "../../supabase/functions/_shared/pageIntentResolver.ts";
+import { byPerson, type Follow, followPage, hostOf as siteOf, plainlySame } from "./sameSite.ts";
 
 export const LABEL = "AUTOMATED REFERENCE. Researched by AI, quotes checked by a script. Not reviewed by people.";
 export interface Entity { id: string; name: string; /** Which company is meant. Never an answer. */ which: string; /** Its legal or earlier names, as registers write them. */ also?: string[] }
@@ -27,7 +28,8 @@ export interface Evidence { url: string; /** Copied from the page, word for word
 export interface Check { result: "confirmed" | "not_on_page" | "unreadable" | "refused"; why: string; page_sha256: string | null }
 export interface People { at_least: number | null; at_most: number | null; /** The source says "about" or "nearly". */ about: boolean }
 export interface Answer<T> { value: T | null; evidence: Evidence[]; /** For an unknown answer: what was tried. */ note?: string }
-export interface Row { id: string; website: Answer<string>; country: Answer<string>; people: Answer<People> }
+/** `lands_on`: written by the script when the address leads to another one. So an old and a new address of one company are not a conflict. */
+export interface Row { id: string; website: Answer<string> & { lands_on?: string | null }; country: Answer<string>; people: Answer<People> }
 export interface Pass { kind: "automated_research_pass"; pass: 1 | 2 | 3; benchmark: string; finished_on: string; answers: Row[] }
 type Kind = "website" | "country" | "people";
 
@@ -89,7 +91,7 @@ export const mayOpen = (url: string, task: Task) => /^https:\/\//.test(url) && !
 export type Open = (url: string) => Promise<{ status: number; text: string }>;
 export async function sha(s: string) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 
-export async function verify(task: Task, pass: Pass, open: Open): Promise<Pass> {
+export async function verify(task: Task, pass: Pass, open: Open, follow?: Follow): Promise<Pass> {
   const pages = new Map<string, Promise<{ status: number; text: string }>>(), get = (u: string) => { if (!pages.has(u)) pages.set(u, open(u).catch((e) => ({ status: 0, text: String((e as Error).message ?? "").slice(0, 80) }))); return pages.get(u)!; };
   const one = async (kind: Kind, value: string | People | null, e: Evidence, called: readonly string[]): Promise<Evidence> => {
     const done = (result: Check["result"], why: string, page_sha256: string | null = null): Evidence => { const { check: _, ...rest } = e; return { ...rest, check: { result, why, page_sha256 } }; };
@@ -107,7 +109,8 @@ export async function verify(task: Task, pass: Pass, open: Open): Promise<Pass> 
   };
   const answers = await Promise.all(pass.answers.map(async (r) => {
     const who = task.entities.find((x) => x.id === r.id), called = who ? [who.name, ...(who.also ?? [])] : [], each = <T extends string | People>(k: Kind, a: Answer<T>) => Promise.all((a.evidence ?? []).map((e) => one(k, a.value, e, called))).then((evidence) => ({ ...a, evidence }));
-    return { id: r.id, website: await each("website", r.website), country: await each("country", r.country), people: await each("people", r.people) };
+    const own = r.website.value ? siteOf(r.website.value) : null, end = own && follow && mayOpen(`https://${own}/`, task) ? await follow(`https://${own}/`).then((l) => l.hosts.at(-1) ?? null, () => null) : null;
+    return { id: r.id, website: { ...await each("website", r.website), lands_on: end && own && !plainlySame(end, own) && !refusedHost(`https://${end}`, task) ? end : null }, country: await each("country", r.country), people: await each("people", r.people) };
   }));
   return { ...pass, answers };
 }
@@ -128,7 +131,7 @@ export const bandsOf = (p: People): string[] => { const w = widen(p, p.about ? 1
 interface Found { website: string | null; country: string | null; people: People | null; size: "pass" | "fail" | "unknown"; fits: boolean | null; links: Record<Kind, string[]> }
 export function found(row: Row | undefined, task: Task, today: string): Found {
   const good = (a: Answer<unknown> | undefined) => a && a.value !== null ? a.evidence.filter((e) => e.check?.result === "confirmed") : [];
-  const web = good(row?.website), place = good(row?.country), crowd = good(row?.people), website = web.length ? site(row!.website.value!) : null, country = place.length ? isoCountry(row!.country.value!) ?? row!.country.value!.trim().toUpperCase() : null, people = crowd.length ? row!.people.value : null;
+  const web = good(row?.website), place = good(row?.country), crowd = good(row?.people), website = web.length ? row!.website.lands_on ?? site(row!.website.value!) : null, country = place.length ? isoCountry(row!.country.value!) ?? row!.country.value!.trim().toUpperCase() : null, people = crowd.length ? row!.people.value : null;
   const verdicts = people ? crowd.map((e) => sizeVerdict(people, e, task.customer, today)) : [], size = verdicts.find((v) => v !== "unknown") ?? "unknown";
   return { website, country, people, size, fits: fitOf(country, size, task), links: { website: web.map((e) => e.url), country: place.map((e) => e.url), people: crowd.map((e) => e.url) } };
 }
@@ -137,7 +140,8 @@ export const fitOf = (country: string | null, size: Found["size"], task: Task): 
 export const QUESTIONS = ["website", "country", "size", "fits"] as const;
 type Question = typeof QUESTIONS[number];
 const answered = (f: Found, q: Question) => q === "size" ? f.people !== null : f[q] !== null;
-const same = (x: Found, y: Found, q: Question) => q === "size" ? x.size === y.size && bandsOf(x.people!).some((b) => bandsOf(y.people!).includes(b)) : x[q] === y[q];
+const same = (x: Found, y: Found, q: Question) => q === "website" ? plainlySame(x.website!, y.website!) !== null || plainlySame(y.website!, x.website!) !== null : q === "size" ? x.size === y.size && bandsOf(x.people!).some((b) => bandsOf(y.people!).includes(b)) : x[q] === y[q];
+const overlap = (a: People, b: People) => (a.at_least ?? 0) <= (b.at_most ?? Infinity) && (b.at_least ?? 0) <= (a.at_most ?? Infinity);
 
 /** agreed: both passes. two_of_three: a third pass found the same on another page. one_only and unknown stay unknown. open: a person decides. */
 export type Status = "agreed" | "two_of_three" | "person" | "one_only" | "unknown" | "not_material" | "open";
@@ -171,13 +175,15 @@ export async function compare(task: Task, passes: Pass[], today: string, decisio
       if (backed.length === 1) return { from: backed[0], status: "two_of_three" };
       if (!p && !r) return { from: null, status: s ? "one_only" : "unknown" };
       const all = f.filter((a) => answered(a, q)); if (all.length === 1) return { from: null, status: "one_only" };
+      // One of the first two answered, and the third read only the same page and does not contradict it: still one source, and nothing to decide.
+      if (!(p && r) && !elsewhere(all[0]) && (q === "size" ? overlap(all[0].people!, z.people!) : same(all[0], z, q))) return { from: null, status: "one_only" };
       // Different numbers on the same side of the limits change nothing that is measured.
       if (q === "size" && all[0].size !== "unknown" && all.every((a) => a.size === all[0].size)) return { from: all[0], status: "not_material" };
       const home = f.map((a) => a.country).filter(Boolean); if (q === "size" && home.length > 1 && home.every((c) => c === home[0] && c !== task.customer.country)) return { from: null, status: "not_material" };
       if (q === "size" && all.every((a) => a.size === "unknown")) return { from: null, status: "unknown" };
       const d = decisions.find((v) => v.id === e.id && v.question === q)?.decision;
       const item: Review = { id: e.id, name: e.name, question: q, why: "the passes found different answers, and more research did not settle it", found: evidence.filter((v) => v.question === k && v.check.result === "confirmed").map(({ pass, value, url, excerpt, published }) => ({ pass, value, url, excerpt, published })), decision: null };
-      if (d && d.value !== null && d.decided_by.trim() && !/\b(ai|claude|gpt|bot|automated|model|assistant)\b/i.test(d.decided_by) && isDay(d.decided_on) && d.decided_on <= today && d.reason.trim().length >= 10) {
+      if (d && d.value !== null && byPerson(d) && d.decided_on <= today) {
         const pick = f.find((a) => answered(a, q) && sameValue(q, d.value!, a)); if (pick) { review.push({ ...item, decision: d }); return { from: pick, status: "person" }; }
         problems.push(`${e.id}: ${q}: the decision is none of the answers found`);
       }
@@ -229,8 +235,10 @@ export function brief(task: Task, pass: 1 | 2 | 3, today: string, only: readonly
 
 Isolation: do not look for, open or ask about any other research on these companies in this project, its repository, its documents or its earlier sessions. Do not read benchmark files or results. Use only the public web and what is written here.
 
+First make sure which company is meant. If more than one company fits the name and the description, and nothing written here tells them apart, answer null for all three questions and list the candidates in "note" with their place and website. Never pick the best known one, and never mix facts of two companies. The same holds if the company seems not to exist or to have closed.
+
 For each company below, find three things, each with proof from a public page:
-1. website: its own main website (domain only, like example.com)
+1. website: its own main website (domain only, like example.com). If that address leads to another one, give the one where you end up
 2. country: the country of its headquarters, as a two-letter code. If it works fully remote, use the address in its official record or filing.
 3. people: how many people work there now, for the company as a whole with all its offices. Give at_least and at_most. An exact number: both the same. "Over 750": at_least 750, at_most null. "Fewer than 15": at_least null, at_most 15. "About", "nearly", "roughly": both the same number, and about: true. Write the number the source gives for its own day. Do not adjust it for what happened later, and do not turn an exact number into a lower limit: the script allows for growth by the date. Put later events in "note".
 
@@ -289,7 +297,7 @@ if (import.meta.main) {
   if (!flag("task")) stop("--task=task.json is needed"); const task = read(flag("task")!) as Task;
   if (flag("brief")) { const n = Number(flag("brief")); if (![1, 2, 3].includes(n)) stop("--brief=1, 2 or 3"); const only = (flag("only") ?? "").split(",").filter(Boolean).map((x) => { const [id, question] = x.split(":"); return { id, question }; }); console.log(brief(task, n as 1, today, only)); }
   else if (flag("verify")) {
-    const f = flag("verify")!, p = await verify(task, read(f), openPage); write(f.replace(/(\.checked)?\.json$/, ".checked.json"), p); let bad = 0;
+    const f = flag("verify")!, p = await verify(task, read(f), openPage, followPage); write(f.replace(/(\.checked)?\.json$/, ".checked.json"), p); let bad = 0;
     for (const r of p.answers) for (const q of ["website", "country", "people"] as const) { if (r[q].value === null) { console.log(`${r.id} ${q}: unknown`); continue; } if (!r[q].evidence.length) { bad++; console.log(`${r.id} ${q}: no evidence`); } for (const e of r[q].evidence) { if (e.check!.result !== "confirmed") bad++; console.log(`${r.id} ${q}: ${e.check!.result}${e.check!.why ? `, ${e.check!.why}` : ""}  ${e.url}`); } }
     console.log(bad ? `${bad} not confirmed.` : "Every quote was found on its page.");
   } else if (flag("compare")) {

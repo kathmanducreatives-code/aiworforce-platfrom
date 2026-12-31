@@ -407,6 +407,60 @@
      "what": "directory: only a hint, open the real source"
     }
    ]
+  },
+  "Tofutti Brands": {
+   "which": "The food maker.",
+   "links": [
+    {
+     "url": "https://www.sec.gov/Archives/edgar/data/730349/000149315226016366/form10-k.htm",
+     "what": "official register or filing"
+    }
+   ]
+  },
+  "HealthLynked": {
+   "which": "The healthcare company with its clinics.",
+   "links": [
+    {
+     "url": "https://www.sec.gov/Archives/edgar/data/1680139/000121390026037499/ea0282013-10k_health.htm",
+     "what": "official register or filing"
+    }
+   ]
+  },
+  "Buttondown": {
+   "which": "The maker of newsletter software.",
+   "links": [
+    {
+     "url": "https://buttondown.com/about",
+     "what": "the company's own page"
+    }
+   ]
+  },
+  "Toppoint Holdings": {
+   "which": "The trucking company, with its subsidiaries.",
+   "links": [
+    {
+     "url": "https://www.sec.gov/Archives/edgar/data/1960847/000121390026034067/ea0282138-10k_toppoint.htm",
+     "what": "official register or filing"
+    }
+   ]
+  },
+  "Range Impact": {
+   "which": "The land reclamation and mine services contractor.",
+   "links": [
+    {
+     "url": "https://www.sec.gov/Archives/edgar/data/1438943/000149315226013689/form10-k.htm",
+     "what": "official register or filing"
+    }
+   ]
+  },
+  "Specificity": {
+   "which": "The digital marketing company, Specificity, Inc.",
+   "links": [
+    {
+     "url": "https://www.sec.gov/Archives/edgar/data/1840102/000152013826000090/spty-20251231_10k.htm",
+     "what": "official register or filing"
+    }
+   ]
   }
  }
 }

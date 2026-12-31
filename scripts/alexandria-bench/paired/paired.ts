@@ -11,6 +11,7 @@
 // The limits below were fixed on 2026-12-31, before any result exists. Change them before the test or not at all.
 // The runner that fills in the results: run.ts. How to fill in the files: docs/architecture/alexandria/QUALITY_BENCHMARK_PLAN.md
 
+import { isRight, type SameSite, wasChecked } from "../../reference-data/sameSite.ts";
 import { USD_PER_CREDIT } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
 import { isoCountry } from "../../../supabase/functions/_shared/discoveryProviders/vocabulary.ts";
 import { type Board, type Need, planLookups } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
@@ -259,11 +260,16 @@ export function signTest(better: number, worse: number): number {
 const ratio = (a: number, b: number): number | null => b ? a / b : null;
 const show = (x: number | null, percent = true) => x === null ? "-" : percent ? `${Math.round(x * 100)}%` : String(+x.toFixed(4));
 
-export function armScore(truth: readonly Truth[], rows: readonly Result[]) {
+/** Answers that differ from the known website and were not looked at yet (websites.ts). Until then nobody knows whether they are wrong. */
+export function unchecked(truth: readonly Truth[], r: Results, proven: readonly SameSite[] = []): string[] {
+  return [...new Set(r.results.flatMap((x) => { const t = truth.find((y) => y.id === x.id); return x.website && t && t.website.value !== "unknown" && !wasChecked(x.id, x.website, t.website.value, proven) ? [`${x.id}: ${x.website}`] : []; }))];
+}
+
+export function armScore(truth: readonly Truth[], rows: readonly Result[], proven: readonly SameSite[] = []) {
   const t = (id: string) => truth.find((x) => x.id === id)!, claims = rows.flatMap((r) => r.claims), once = claims.filter((c) => !c.repeats), good = once.filter((c) => c.supported && c.useful);
   const sites = rows.filter((r) => r.website && t(r.id).website.value !== "unknown"), slow = rows.map((r) => r.seconds).sort((a, b) => a - b), usd = rows.reduce((a, r) => a + r.usd, 0);
   return {
-    website_right: sites.filter((r) => host(r.website!) === host(t(r.id).website.value)).length, website_wrong: sites.filter((r) => host(r.website!) !== host(t(r.id).website.value)).length,
+    website_right: sites.filter((r) => isRight(r.id, r.website!, t(r.id).website.value, proven)).length, website_wrong: sites.filter((r) => !isRight(r.id, r.website!, t(r.id).website.value, proven)).length,
     not_checkable: { websites: rows.filter((r) => r.website && t(r.id).website.value === "unknown").length, called_a_fit: rows.filter((r) => r.fits === true && t(r.id).fits === "unknown").length },
     fits_wrongly: rows.filter((r) => r.fits === true && t(r.id).fits === false).length, fit_right: rows.filter((r) => r.fits !== "unknown" && r.fits === t(r.id).fits).length,
     claims: once.length, supported: ratio(once.filter((c) => c.supported).length, once.length), useful: ratio(good.length, once.length), useful_count: good.length, dated: ratio(once.filter((c) => c.dated).length, once.length),
@@ -273,8 +279,9 @@ export function armScore(truth: readonly Truth[], rows: readonly Result[]) {
   };
 }
 
+export const UNCHECKED = "These websites differ from the known ones. First let websites.ts look whether they belong to the same company (free):";
 export interface Line { measure: string; today: string; with_alexandria: string; limit: string; passed: boolean; /** Failing one of these ends the test. */ protects: boolean }
-export function score(truth: readonly Truth[], r: Results) {
+export function score(truth: readonly Truth[], r: Results, proven: readonly SameSite[] = []) {
   const ids = (a: Arm) => r.results.filter((x) => x.arm === a).map((x) => x.id).sort(), problems: string[] = [];
   if (JSON.stringify(ids("today")) !== JSON.stringify(ids("with_alexandria"))) problems.push("the two paths were not run on the same companies");
   if (new Set(ids("today")).size !== ids("today").length) problems.push("a company was counted twice");
@@ -282,7 +289,7 @@ export function score(truth: readonly Truth[], r: Results) {
   if (r.judges_saw_the_path) problems.push("the judges knew which path a claim came from");
   if (new Set(r.judges.map((j) => j.trim().toLowerCase()).filter(Boolean)).size < 2) problems.push("two judges are needed");
   if (problems.length) return { problems, lines: [], paired: null, events_alone: null, asides: [], tools: [], verdict: "not_usable" as const, a: null, b: null };
-  const a = armScore(truth, r.results.filter((x) => x.arm === "today")), b = armScore(truth, r.results.filter((x) => x.arm === "with_alexandria"));
+  const a = armScore(truth, r.results.filter((x) => x.arm === "today"), proven), b = armScore(truth, r.results.filter((x) => x.arm === "with_alexandria"), proven);
   const line = (measure: string, x: string | number, y: string | number, limit: string, passed: boolean, protects = false): Line => ({ measure, today: String(x), with_alexandria: String(y), limit, passed, protects });
   const lines = [
     line("Wrong websites accepted", a.website_wrong, b.website_wrong, "at most 1", b.website_wrong <= 1, true),
@@ -348,7 +355,8 @@ if (import.meta.main) {
     console.log(t.problems.length ? `The truth sheets are not ready:\n  ${t.problems.join("\n  ")}` : part.length < companies.length ? "The first ten hold up. The test needs all of them." : "The truth sheets are usable.");
     if (t.problems.length) Deno.exit(1);
     if (results) {
-      const s = score(sheets[2].companies, results);
+      const proven = flag("websites") ? read(flag("websites")!) as SameSite[] : [], open = unchecked(sheets[2].companies, results, proven); if (open.length) { console.log(`${UNCHECKED}\n  ${open.join("\n  ")}`); Deno.exit(1); }
+      const s = score(sheets[2].companies, results, proven);
       for (const l of showScore(s)) console.log(l);
     }
   } else if (results) { console.log("--score needs --truth."); Deno.exit(2); }

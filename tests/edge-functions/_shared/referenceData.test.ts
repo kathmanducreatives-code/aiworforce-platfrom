@@ -76,6 +76,15 @@ Deno.test("a disagreement goes to a third pass with another page, and only what 
   const three = await run(task(), [one, two, pass(3, [row(5, "third.example", 10)])]); assertEquals(three.reference.items[4].size.status, "open");
 });
 
+Deno.test("a third pass that only repeats the single source is neither proof nor a question for a person", async () => {
+  const one = pass(1, rows("news.example", [100, 5, 5000, 300, 8])), two = pass(2, rows("press.example", [100, 5, 5000, 300, null])), third = (host: string, n: number, change: Partial<People> = {}) => { const r = row(5, host, n); r.people.value = { ...r.people.value!, ...change }; return run(task(), [one, two, pass(3, [r])]); };
+  for (const change of [{}, { at_most: null }]) { const r = await third("news.example", 8, change); assertEquals([r.review.length, r.reference.items[4].size.status, r.reference.items[4].size.value, r.reference.items[4].fits], [0, "one_only", "unknown", "unknown"]); assertEquals(r.reference.parts[0].questions.size.covered, 4, "no coverage from it"); }
+  assertEquals((await third("third.example", 8)).reference.items[4].size.status, "two_of_three", "another page is proof");
+  assertEquals((await third("third.example", 8, { at_most: null })).reference.items[4].size.status, "open", "a second source that says something else is not waved through");
+  assertEquals((await third("third.example", 300)).reference.items[4].size.status, "open", "another page that contradicts is a conflict");
+  const at = pass(3, [row(5, "news.example", 300)]); PAGES[at.answers[0].people.evidence[0].url] += "<p>Acme5 Products, 2026-06-30: we have 8 employees</p>"; assertEquals((await run(task(), [one, two, at])).reference.items[4].size.status, "open", "two readings of one page that cannot both be true are a conflict");
+});
+
 Deno.test("a difference that changes nothing is not a question for a person", async () => {
   const r = await run(task(3), [pass(1, rows("news.example", [60, 600, 100])), pass(2, rows("press.example", [400, 9000, 100]))]);
   assertEquals([r.review.length, r.reference.items[0].size.status, r.reference.items[0].fits, r.reference.items[1].fits], [0, "not_material", true, false]);
@@ -89,6 +98,13 @@ Deno.test("only a real person's dated choice among the answers found settles the
   const d = (x: Partial<NonNullable<Review["decision"]>>) => [{ ...open5, decision: { value: open5.found[0].value, reason: "the other number is from the parent firm", decided_by: "Pat Doe", decided_on: DAY, ...x } }];
   const ok = (await run(task(), ps, d({}))).reference; assertEquals([ok.items[4].size.status, ok.items[4].fits, ok.decided_by_people, ok.human_reviewed], ["person", true, 1, false]);
   for (const x of [{ decided_by: "" }, { decided_by: "Research AI" }, { reason: "ok" }, { decided_on: "2027-02-01" }, { value: null }, { value: { at_least: 77, at_most: 77, about: false } as People }]) assertEquals((await run(task(), ps, d(x))).reference.items[4].size.status, "open", JSON.stringify(x));
+});
+
+Deno.test("an old and a new address of one company are no conflict when one leads to the other; two different sites are", async () => {
+  const one = pass(1, rows("news.example", [100, 5, 5000, 300, 40])), two = pass(2, rows("press.example", [100, 5, 5000, 300, 40])), t = task(); two.answers[0].website = { value: "old-acme1.example", evidence: [e("https://press.example/old", "Acme1 Products was at old-acme1.example")] }; PAGES["https://press.example/old"] = "<p>In 2026 Acme1 Products was at old-acme1.example</p>";
+  const ends = (to: Record<string, string>) => (u: string) => { const h = new URL(u).hostname; return Promise.resolve({ status: 200, hosts: to[h] ? [h, to[h]] : [h], text: "" }); }, go = async (to: Record<string, string>) => (await compare(t, await Promise.all([one, two].map((p) => verify(t, p, open, ends(to)))), DAY)).reference.items[0].website;
+  assertEquals(await go({ "old-acme1.example": "acme1.example" }), { value: "acme1.example", status: "agreed" }); assertEquals((await go({})).status, "open"); assertEquals((await go({ "old-acme1.example": "elsewhere.example" })).status, "open"); assertEquals((await go({ "old-acme1.example": "linkedin.com" })).status, "open");
+  assertEquals((await verify(t, two, open, ends({ "old-acme1.example": "linkedin.com" }))).answers[0].website.lands_on, null, "a refused host is never written down as the website"); assertEquals((await verify(t, two, open, ends({ "old-acme1.example": "acme1.example" }))).answers[0].website.lands_on, "acme1.example");
 });
 
 Deno.test("one pass handed in twice, unchecked quotes, another benchmark or a missing name are refused", async () => {

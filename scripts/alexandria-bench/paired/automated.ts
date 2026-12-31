@@ -4,12 +4,13 @@
 //
 //   automated.ts --task=out/companies.json [--part=first]     prints the task file for scripts/reference-data/reference.ts
 //   automated.ts --check=reference.json --companies=out/companies.json [--part=first]    may the test be measured against it?
-//                [--score=out/results.json]                  the score, with this label on it
+//                [--score=out/results.json --websites=out/websites.json]                  the score, with this label on it
 //
 // The paid test reads the same file: run.ts --live=first --automated=reference.json.
 
 import { gates, LABEL, type Reference, show, type Task } from "../../reference-data/reference.ts";
-import { AGREEMENT, checkCompanies, type Company, COVERAGE, type Customer, customerOf, FIRST_PART, label, NOT_A_FIT, type Results, score, showScore, SIZES, type Truth } from "./paired.ts";
+import type { SameSite } from "../../reference-data/sameSite.ts";
+import { AGREEMENT, checkCompanies, type Company, COVERAGE, type Customer, customerOf, FIRST_PART, label, NOT_A_FIT, type Results, score, showScore, SIZES, type Truth, unchecked, UNCHECKED } from "./paired.ts";
 
 export const BENCHMARK = "alexandria-paired", MODE = "AUTOMATED EVALUATION: measured against AI-researched reference data, not against human-reviewed ground truth.";
 /** The tools under test, and the companies whose data they sell. None of them may supply its own reference. */
@@ -55,7 +56,9 @@ if (import.meta.main) {
     console.log(MODE); if (x.truth.length) for (const l of show({ ...ref, problems: [], ready: true }).slice(1, -1)) console.log(l);
     const problems = [...(part.length === cs.length ? checkCompanies(cs) : []), ...x.problems, ...(results && results.measured_against !== "automated_reference" ? ["these results were not made in the automated mode"] : [])];
     console.log(problems.length ? `Not usable:\n  ${problems.join("\n  ")}` : part.length < cs.length ? "The first ten hold up. The paid test needs all of them." : "Usable for the automated evaluation.");
-    if (!problems.length && results) { for (const l of showScore(score(x.truth, results))) console.log(l); console.log(MODE); }
+    const proven = flag("websites") ? read(flag("websites")!) as SameSite[] : [], open = results ? unchecked(x.truth, results, proven) : [];
+    if (!problems.length && open.length) { console.log(`${UNCHECKED}\n  ${open.join("\n  ")}`); Deno.exit(1); }
+    if (!problems.length && results) { for (const l of showScore(score(x.truth, results, proven))) console.log(l); console.log(MODE); }
     Deno.exit(problems.length ? 1 : 0);
   }
   console.log(JSON.stringify(taskFor(flag("part") === "first" ? cs.slice(0, FIRST_PART) : cs, customer, read(here("evidence.links.json")).companies), null, 1));
