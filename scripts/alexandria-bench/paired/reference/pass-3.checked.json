@@ -50,72 +50,6 @@
    }
   },
   {
-   "id": "c02",
-   "website": {
-    "value": null,
-    "evidence": []
-   },
-   "country": {
-    "value": null,
-    "evidence": []
-   },
-   "people": {
-    "value": {
-     "at_least": 100,
-     "at_most": 100,
-     "about": true
-    },
-    "evidence": [
-     {
-      "url": "https://mishtalk.com/economics/how-one-small-business-owner-is-coping-with-trumps-tariffs/",
-      "excerpt": "Tormach is relatively small, with about 100 employees, split between the U.S. and Mexico",
-      "source": "news",
-      "published": "2025-03-02",
-      "read_on": "2026-12-31",
-      "check": {
-       "result": "confirmed",
-       "why": "",
-       "page_sha256": "e6b1fb55b5419b8e8dbfeb8130da7febeb3d6db323e6e49d80c60665d0718f09"
-      }
-     }
-    ],
-    "note": "The page is an economics blog (MishTalk) that quotes a Wall Street Journal article at length; the original article is behind a login (HTTP 401) and could not be read. Consistent with a government filing: the Form 5500 of the Tormach Employee Stock Ownership Plan for 2025 (filed 2026-09-11, https://efast2-filings-public.s3.amazonaws.com/prd/2026/09/11/20260911155012NAL0007584883001.pdf) counts 97 active participants at the end of 2025. That is a plan count, not a headcount, so it is not used as evidence. An undated ESOP adviser page says about 40 employees, apparently from before the Mexican factory joined."
-   }
-  },
-  {
-   "id": "c07",
-   "website": {
-    "value": null,
-    "evidence": []
-   },
-   "country": {
-    "value": null,
-    "evidence": []
-   },
-   "people": {
-    "value": {
-     "at_least": 1500,
-     "at_most": 1500,
-     "about": true
-    },
-    "evidence": [
-     {
-      "url": "https://commonshealthcare.com/episodes/oliver-kharraz-zocdoc/",
-      "excerpt": "or he could get back to running his roughly 1,500-person, household-name company.",
-      "source": "news",
-      "published": "2026-10-15",
-      "read_on": "2026-12-31",
-      "check": {
-       "result": "confirmed",
-       "why": "",
-       "page_sha256": "30d3e2e8f8063f3106288954163f110a882a4aeffced854c7d5b05ce0b10226e"
-      }
-     }
-    ],
-    "note": "One source only: transcript of a health care podcast that interviewed the chief executive and other Zocdoc staff; the number is spoken by the host. Zocdoc's own site refuses automated reading (HTTP 403). The Form 5500 of the ZocDoc Retirement Savings Plan for 2025 (filed 2026-09-29) counts 749 active participants at the end of 2025; it covers only US staff in the plan, so it is not a total, but it does show the company is well above 500."
-   }
-  },
-  {
    "id": "c08",
    "website": {
     "value": null,
@@ -154,22 +88,6 @@
    "people": {
     "value": null,
     "evidence": []
-   }
-  },
-  {
-   "id": "c09",
-   "website": {
-    "value": null,
-    "evidence": []
-   },
-   "country": {
-    "value": null,
-    "evidence": []
-   },
-   "people": {
-    "value": null,
-    "evidence": [],
-    "note": "No page found that states how many people work at Cerebral now. Tried: company site, careers, press, newsroom and blog; 2025-2026 news on Resilience Lab, the funding round and Inflow (several trade sites refuse automated reading); the Justice Department agreement; court papers; benefit plan filings. Partial numbers, not used: the company says it has 'a pool of over 600' therapists and prescribers (undated, clinicians only, some are contractors); the Form 5500 of the Cerebral Inc. Retirement Savings and Profit Sharing Plan for 2025 (filed 2026-10-15, https://efast2-filings-public.s3.amazonaws.com/prd/2026/10/15/20261015204507NAL0015442146001.pdf) counts 227 active participants at the end of 2025, after 204 at the end of 2024. These are plan participants, not a headcount. Whether the total is above or below 500 cannot be proven."
    }
   }
  ]

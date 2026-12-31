@@ -22,23 +22,14 @@
     }
    ]
   },
-  "Tormach": {
-   "which": "The maker of small CNC machines.",
+  "Danuser": {
+   "which": "The maker of attachments for tractors and construction machines.",
+   "also": [
+    "Danuser Machine Company"
+   ],
    "links": [
     {
-     "url": "https://tormach.com/careers",
-     "what": "the company's own page"
-    },
-    {
-     "url": "https://blog.tormach.com/2022-in-review",
-     "what": "the company's own page"
-    },
-    {
-     "url": "https://linkedin.com/company/tormach",
-     "what": "LinkedIn page: declared size band and headquarters"
-    },
-    {
-     "url": "https://www.wispolitics.com/wp-content/uploads/2021/12/211222-Tormach.pdf",
+     "url": "https://newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
      "what": "news"
     }
    ]
@@ -98,20 +89,12 @@
     }
    ]
   },
-  "Zocdoc": {
-   "which": "The doctor-booking company, all offices.",
+  "Owlet": {
+   "which": "The maker of health monitors for babies, a listed company. Several companies share this name.",
    "links": [
     {
-     "url": "https://www.greatplacetowork.com/en/certified-company/1204818",
-     "what": "directory: only a hint, open the real source"
-    },
-    {
-     "url": "https://builtin.com/company/zocdoc",
-     "what": "directory: only a hint, open the real source"
-    },
-    {
-     "url": "https://pitchbook.com/profiles/company/44794-54",
-     "what": "directory: only a hint, open the real source"
+     "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+     "what": "official register or filing"
     }
    ]
   },
@@ -132,20 +115,12 @@
     }
    ]
   },
-  "Cerebral": {
-   "which": "The online mental health company. Sources name different headquarters: look for the company's own statement or a filing.",
+  "Electromed": {
+   "which": "The maker of airway clearance devices, a listed company.",
    "links": [
     {
-     "url": "https://www.businesswire.com/news/home/20220223005097/en/Cerebral-to-Add-500-Employees-to-Support-Its-Efforts-to-Improve-Access-to-High-Quality-Mental-Health-Care",
-     "what": "news"
-    },
-    {
-     "url": "https://wellfound.com/company/cerebral-4/people",
-     "what": "directory: only a hint, open the real source"
-    },
-    {
-     "url": "https://builtin.com/company/cerebral",
-     "what": "directory: only a hint, open the real source"
+     "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+     "what": "official register or filing"
     }
    ]
   },

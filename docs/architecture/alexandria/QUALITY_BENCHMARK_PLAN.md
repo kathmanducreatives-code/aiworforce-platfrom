@@ -97,20 +97,22 @@ Without that, the fit stays "unknown" and is not scored. A test compares this ru
 
 Instead of the truth sheets, AI can research the answers and a script checks every quote (`../REFERENCE_DATA.md`). It is a separate mode with its own command (`automated.ts`), file and flag (`--automated`). The same limits apply. Every result says that it was **not** measured against human-reviewed truth. The rules for people's sheets are unchanged, and one test cannot switch between the two.
 
-**The first ten, 31 December 2026: not ready.** Two of the names are only on the owner's Mac, so eight could be researched. All 56 accepted quotes were found on their pages.
+**The first ten, 31 December 2026: every limit is met for the eight known names.** The two others are only on the owner's Mac, so the set is not ready yet. All 63 accepted quotes were found on their pages.
 
 | Question | Evidence from two passes | Needed | Passes 1 and 2 agree, where both answered |
 |---|---|---|---|
 | Website | 8 of 10 | 8 | 8 of 8 |
 | Country | 8 of 10 | 8 | 7 of 7 |
-| Size | **5 of 10** | 8 | 5 of 5 |
-| Fit | **5 of 10** | 8 | 5 of 5 |
+| Size | 8 of 10 | 8 | 8 of 8 |
+| Fit | 8 of 10 | 8 | 8 of 8 |
 
-- Shown to fit: Marlin Steel. Shown not to fit: Brompton, Trumpf, Phreesia, Doctolib (at least 3 are needed).
-- Tormach (about 100) and Zocdoc (about 1,500): only the third pass found a number, each on one page. They stay unknown.
-- Cerebral: no current number in public.
+- Shown to fit: Marlin Steel, Danuser, Owlet, Electromed. Shown not to fit: Brompton, Trumpf, Phreesia, Doctolib (at least 3 are needed).
+- **Three companies were replaced, with the owner's approval, before any test.** Tormach, Zocdoc and Cerebral had no staff number that two passes could prove: with them, size and fit stood at 5 of 10. Danuser, Owlet and Electromed were chosen because they publish one. That makes the list easier to research than an average company, and three of the five healthcare companies are now listed on the stock market.
 - No conflict was left for a person to decide.
-- The instruction for "people" was clarified once, in the same words for both passes, before the third pass. Before, both had written only a lower limit for Marlin.
+- The instruction for "people" was clarified once, in the same words for both passes. Before, both had written only a lower limit for Marlin.
+- Some numbers rest on one source that both passes read, such as a yearly report.
+
+**Still to settle before the paid test:** some companies use several addresses. `electromed.com` leads to `smartvest.com`, and Doctolib uses one address per country. The score compares addresses exactly, so a right answer could count as a wrong website, and two of those stop the test.
 
 The dataset is in `scripts/alexandria-bench/paired/reference/`. The other twenty wait until the first ten are good enough.
 

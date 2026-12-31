@@ -22,9 +22,9 @@
   {
    "pass": 1,
    "finished_on": "2026-12-31",
-   "sha256": "b672a62feadca02ffe4e43f5e1bb8d1666c6e083a24fe2617ee11d25e221c993",
+   "sha256": "65eaa716cd296ef59d584a42837ff545bd802b7d01e037a090c3f15a423a009f",
    "quotes": {
-    "confirmed": 28,
+    "confirmed": 33,
     "not_on_page": 0,
     "unreadable": 0,
     "refused": 0
@@ -33,9 +33,9 @@
   {
    "pass": 2,
    "finished_on": "2026-12-31",
-   "sha256": "6672dfaa76946de03add5da548a9b792ec811afd693f29e03ddb1583cce36460",
+   "sha256": "46d7fa6e4db6c53b69984859c2c63c73b896bf5c69b81e1b81524ab4adbe2b3d",
    "quotes": {
-    "confirmed": 23,
+    "confirmed": 27,
     "not_on_page": 0,
     "unreadable": 0,
     "refused": 0
@@ -44,9 +44,9 @@
   {
    "pass": 3,
    "finished_on": "2026-12-31",
-   "sha256": "2b915bb664c8b03d64a5dd03767d9f5c349fc87b2b3691ffcb2d51da56179dcf",
+   "sha256": "545dff15d6076f862a5820a115725e7c48f58214995f9170579056904f0b10c6",
    "quotes": {
-    "confirmed": 5,
+    "confirmed": 3,
     "not_on_page": 0,
     "unreadable": 0,
     "refused": 1
@@ -126,7 +126,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "96a4e4d6ba9f2030bc6cdfba46cee98fae8206508e18d1f798d0c6892bc3fde6"
+      "page_sha256": "d7628ad14f24487a34df037e2771fe018595029da0e7d1463236eb549e707046"
      }
     },
     {
@@ -245,9 +245,9 @@
   },
   {
    "id": "c02",
-   "name": "Tormach",
+   "name": "Danuser",
    "website": {
-    "value": "tormach.com",
+    "value": "danuser.com",
     "status": "agreed"
    },
    "country": {
@@ -255,113 +255,153 @@
     "status": "agreed"
    },
    "size": {
-    "value": "unknown",
-    "people": null,
-    "bands": [],
-    "status": "one_only"
+    "value": "pass",
+    "people": {
+     "at_least": 140,
+     "at_most": 140,
+     "about": false
+    },
+    "bands": [
+     "51-200"
+    ],
+    "status": "agreed"
    },
-   "fits": "unknown",
+   "fits": true,
    "evidence": [
     {
      "pass": 1,
      "question": "website",
-     "value": "tormach.com",
-     "url": "https://tormach.com/careers",
-     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote",
+     "value": "danuser.com",
+     "url": "https://www.danuser.com/",
+     "excerpt": "Danuser and Danuser.com are trademarks of Danuser Machine Company, LLC. All Rights Reserved.",
      "source": "company",
      "published": null,
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+      "page_sha256": "07751c7a7f90c8f09880f417bb071e7d8dc4d94c6d7d7f09300fb8657578cc58"
      }
     },
     {
      "pass": 1,
-     "question": "country",
-     "value": "US",
-     "url": "https://tormach.com/careers",
-     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote / work from home.",
-     "source": "company",
-     "published": null,
-     "read_on": "2026-12-31",
-     "check": {
-      "result": "confirmed",
-      "why": "",
-      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
-     }
-    },
-    {
-     "pass": 1,
-     "question": "country",
-     "value": "US",
-     "url": "https://signsofthetimes.com/tormach-moves-to-new-hq-facility-in-wisconsin/",
-     "excerpt": "has moved to a new corporate headquarters facility in Madison, WI",
+     "question": "website",
+     "value": "danuser.com",
+     "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+     "excerpt": "To find out more about Danuser, head to its website at danuser.com",
      "source": "news",
-     "published": "2021-12-23",
+     "published": "2026-11-19",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "af48207b00e5e9bf642fdc261002c33fb89fc70afc4451f54d3e311435a6bd22"
+      "page_sha256": "77a78cd5579c219ee00138fee8899952afb970718a33a4b96cbbc20c2803378a"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://rurallifestyledealer.com/articles/6263--year-old-danuser-expands-facility-for-the-next-100-years",
+     "excerpt": "is undergoing an expansion and adding 11,500 square feet of administrative space to its Fulton, Mo., headquarters.",
+     "source": "news",
+     "published": "2017-08-21",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "9a910ad9f7d1ce9964334abbdcbcee73daa0530b13c67b0e80e686e4d402c97f"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 140,
+      "at_most": 140,
+      "about": false
+     },
+     "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+     "excerpt": "Danuser is a Fulton-based manufacturer of industrial and agricultural attachments that employs 140 people full-time.",
+     "source": "news",
+     "published": "2026-11-19",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "77a78cd5579c219ee00138fee8899952afb970718a33a4b96cbbc20c2803378a"
      }
     },
     {
      "pass": 2,
      "question": "website",
-     "value": "tormach.com",
-     "url": "https://tormach.com/careers",
-     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote / work from home.",
+     "value": "danuser.com",
+     "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+     "excerpt": "To find out more about Danuser, head to its website at danuser.com.",
+     "source": "news",
+     "published": "2026-11-19",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "dbf0b5aa91bffefca6db8499bfab9850c73e30eae925006ce5e47d68ac518db4"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "danuser.com",
+     "url": "https://www.danuser.com/our-company/about-us",
+     "excerpt": "To give you a short history of Danuser Machine Company, we give you our father Jerry's words.",
      "source": "company",
      "published": null,
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+      "page_sha256": "df28334f0e2710f6e87fd1d778d656be9594f18e3db232f0fff2e99718e148f4"
      }
     },
     {
      "pass": 2,
      "question": "country",
      "value": "US",
-     "url": "https://tormach.com/careers",
-     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote",
-     "source": "company",
-     "published": null,
+     "url": "https://rurallifestyledealer.com/articles/6263--year-old-danuser-expands-facility-for-the-next-100-years",
+     "excerpt": "adding 11,500 square feet of administrative space to its Fulton, Mo., headquarters.",
+     "source": "news",
+     "published": "2017-08-21",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+      "page_sha256": "c4f23d8d54f7a20aebee7e1d037182be20b16a484afd9f5b5b7a59afda219f02"
      }
     },
     {
-     "pass": 3,
+     "pass": 2,
      "question": "people",
      "value": {
-      "at_least": 100,
-      "at_most": 100,
-      "about": true
+      "at_least": 140,
+      "at_most": 140,
+      "about": false
      },
-     "url": "https://mishtalk.com/economics/how-one-small-business-owner-is-coping-with-trumps-tariffs/",
-     "excerpt": "Tormach is relatively small, with about 100 employees, split between the U.S. and Mexico",
+     "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+     "excerpt": "Danuser is a Fulton-based manufacturer of industrial and agricultural attachments that employs 140 people full-time.",
      "source": "news",
-     "published": "2025-03-02",
+     "published": "2026-11-19",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "e6b1fb55b5419b8e8dbfeb8130da7febeb3d6db323e6e49d80c60665d0718f09"
+      "page_sha256": "dbf0b5aa91bffefca6db8499bfab9850c73e30eae925006ce5e47d68ac518db4"
      }
     }
    ],
    "two_or_more": {
     "website": true,
     "country": true,
-    "size": false,
-    "fits": false
+    "size": true,
+    "fits": true
    }
   },
   {
@@ -431,7 +471,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "ff7fbadb2ae789f9d998ee78110284b8cc118b47b63760d8dd59c4751a181551"
+      "page_sha256": "2cfebfd0ef278cb3d6d640ac3ae2c80228dd607a6fb88d9fe7cc822c03c0827a"
      }
     },
     {
@@ -547,7 +587,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "739e899c06ded4c47a9e35e5c4a14603d01d0d5d59cd5bf0519fcaf067237db5"
+      "page_sha256": "d2818d91e59f251000c22f087a136c7efeddcbc1ead6da6cfd3d9c1b0e3de932"
      }
     },
     {
@@ -562,7 +602,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "739e899c06ded4c47a9e35e5c4a14603d01d0d5d59cd5bf0519fcaf067237db5"
+      "page_sha256": "d2818d91e59f251000c22f087a136c7efeddcbc1ead6da6cfd3d9c1b0e3de932"
      }
     },
     {
@@ -742,7 +782,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "8b7b45c9b603c7ef61bfc593cab16a558497e05f106aa552193e726194102d67"
+      "page_sha256": "76da63519b386bcefa732ea8771367787ca9a1eaeefcd9be68e03b6bd63f410f"
      }
     },
     {
@@ -821,7 +861,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+      "page_sha256": "016e6bfd2f5eb0839eb989e9aed713d9775915ce3a16ead533d53bee83409195"
      }
     },
     {
@@ -836,7 +876,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+      "page_sha256": "1d4c222a25be3141a9351856287990bd7d46b6b66f5d96d93d07fad8ff860941"
      }
     },
     {
@@ -851,7 +891,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+      "page_sha256": "016e6bfd2f5eb0839eb989e9aed713d9775915ce3a16ead533d53bee83409195"
      }
     },
     {
@@ -870,7 +910,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+      "page_sha256": "1d4c222a25be3141a9351856287990bd7d46b6b66f5d96d93d07fad8ff860941"
      }
     }
    ],
@@ -883,9 +923,9 @@
   },
   {
    "id": "c07",
-   "name": "Zocdoc",
+   "name": "Owlet",
    "website": {
-    "value": "zocdoc.com",
+    "value": "owletcare.com",
     "status": "agreed"
    },
    "country": {
@@ -893,98 +933,138 @@
     "status": "agreed"
    },
    "size": {
-    "value": "unknown",
-    "people": null,
-    "bands": [],
-    "status": "one_only"
+    "value": "pass",
+    "people": {
+     "at_least": 120,
+     "at_most": 120,
+     "about": true
+    },
+    "bands": [
+     "51-200"
+    ],
+    "status": "agreed"
    },
-   "fits": "unknown",
+   "fits": true,
    "evidence": [
     {
      "pass": 1,
      "question": "website",
-     "value": "zocdoc.com",
-     "url": "https://fortune.com/company/zocdoc",
-     "excerpt": "Website : https://www.zocdoc.com/",
-     "source": "news",
-     "published": "2024-09-12",
+     "value": "owletcare.com",
+     "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+     "excerpt": "Our website address is www.owletcare.com.",
+     "source": "filing",
+     "published": "2026-03-09",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "54fef882e4ac5207f65f0a6f04e8d61db2bc73dc2a1af1909758ee7f2855e15f"
+      "page_sha256": "ff1e6116242a352903d73c5633396727ca63ae2825d9eb33f98bb48e196196bf"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "owletcare.com",
+     "url": "https://owletcare.com/",
+     "excerpt": "© 2026 Owlet Baby Care, Inc.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "7d18ea5b151aebe595e83cd9848205b242b7ca6d195b3e38baf6b4cce6378c17"
      }
     },
     {
      "pass": 1,
      "question": "country",
      "value": "US",
-     "url": "https://fortune.com/company/zocdoc",
-     "excerpt": "Country/Territory : U.S. Headquarters : New York City",
-     "source": "news",
-     "published": "2024-09-12",
+     "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+     "excerpt": "Our corporate headquarters are located at a leased site in Lehi, Utah.",
+     "source": "filing",
+     "published": "2026-03-09",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "54fef882e4ac5207f65f0a6f04e8d61db2bc73dc2a1af1909758ee7f2855e15f"
+      "page_sha256": "ff1e6116242a352903d73c5633396727ca63ae2825d9eb33f98bb48e196196bf"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 120,
+      "at_most": 120,
+      "about": true
+     },
+     "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000063/owlt-20260630.htm",
+     "excerpt": "approximately 120 employees of the Company and its subsidiaries (including two NEOs) and zero consultants of the Company and its subsidiaries",
+     "source": "filing",
+     "published": "2026-06-30",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "89f34c7cad9ec16bdfed8a5f3f34432949904cb076806f3db3f287981017b48c"
      }
     },
     {
      "pass": 2,
      "question": "website",
-     "value": "zocdoc.com",
-     "url": "https://www.prnewswire.com/in/news-releases/zocdoc-launches-the-ai-informed-patient-report-revealing-how-patient-use-of-ai-is-reshaping-the-patient-provider-relationship-302722867.html",
-     "excerpt": "Read the full report here: zocdoc.com/business/ai-report/",
-     "source": "company",
-     "published": "2026-03-24",
+     "value": "owletcare.com",
+     "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+     "excerpt": "Our website address is www.owletcare.com.",
+     "source": "filing",
+     "published": "2026-03-09",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "b8f2feb7f4d4fcbd3ee1519a359d6a8ff2c836794aa79cf88c64c80d61994aa6"
+      "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
      }
     },
     {
      "pass": 2,
      "question": "country",
      "value": "US",
-     "url": "https://www.sec.gov/Archives/edgar/data/1417902/000141790215000002/0001417902-15-000002-index.htm",
-     "excerpt": "Business Address 568 BROADWAY, SUITE 901 New York NY 10012",
-     "source": "government",
-     "published": "2015-08-21",
+     "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+     "excerpt": "Our corporate headquarters are located at a leased site in Lehi, Utah.",
+     "source": "filing",
+     "published": "2026-03-09",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "f0f35006104f63b31d45e9c37c7b42185b3e9e892cc84b877fe51da38ad1bc21"
+      "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
      }
     },
     {
-     "pass": 3,
+     "pass": 2,
      "question": "people",
      "value": {
-      "at_least": 1500,
-      "at_most": 1500,
-      "about": true
+      "at_least": 108,
+      "at_most": 108,
+      "about": false
      },
-     "url": "https://commonshealthcare.com/episodes/oliver-kharraz-zocdoc/",
-     "excerpt": "or he could get back to running his roughly 1,500-person, household-name company.",
-     "source": "news",
-     "published": "2026-10-15",
+     "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+     "excerpt": "As of December 31, 2025, we had 108 full-time employees and 6 part-time employees.",
+     "source": "filing",
+     "published": "2025-12-31",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "30d3e2e8f8063f3106288954163f110a882a4aeffced854c7d5b05ce0b10226e"
+      "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
      }
     }
    ],
    "two_or_more": {
     "website": true,
     "country": true,
-    "size": false,
-    "fits": false
+    "size": true,
+    "fits": true
    }
   },
   {
@@ -1024,7 +1104,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "63d909ad44375834615130b7de561c27880d02587a9e2563a71a832f383a2363"
+      "page_sha256": "884dab0e1162b0dc5c5f5d10200157e598441417abb8556b332e06caa1622c5f"
      }
     },
     {
@@ -1039,7 +1119,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "268d5761b1523faf35c27aceb83e212b21dd16c51561739a6798f794e956f029"
+      "page_sha256": "dc9c3d4c9e7fb67c95779a8f61ace98a17bbb2f44ea58db2390fca4f148864e7"
      }
     },
     {
@@ -1058,7 +1138,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "35d00b6213f74b9554d897f59ca4ec3af57244ff47b1931d9323c0267db240fc"
+      "page_sha256": "61bc203d06c72b349025d8de4636480229c7872409da084d6b0d21fbc16887b0"
      }
     },
     {
@@ -1077,7 +1157,7 @@
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "76cef0bb8418f199e02f162715801f6c2ca921faa0ded86dff039a6fbc90372d"
+      "page_sha256": "8919e7968aeb39a4718e7d15dd7f8df4e8bd8d2893ecd3a757aea8b40cfe2737"
      }
     },
     {
@@ -1173,9 +1253,9 @@
   },
   {
    "id": "c09",
-   "name": "Cerebral",
+   "name": "Electromed",
    "website": {
-    "value": "cerebral.com",
+    "value": "smartvest.com",
     "status": "agreed"
    },
    "country": {
@@ -1183,79 +1263,138 @@
     "status": "agreed"
    },
    "size": {
-    "value": "unknown",
-    "people": null,
-    "bands": [],
-    "status": "unknown"
+    "value": "pass",
+    "people": {
+     "at_least": 197,
+     "at_most": 197,
+     "about": false
+    },
+    "bands": [
+     "51-200"
+    ],
+    "status": "agreed"
    },
-   "fits": "unknown",
+   "fits": true,
    "evidence": [
     {
      "pass": 1,
      "question": "website",
-     "value": "cerebral.com",
-     "url": "https://cerebral.com/contact",
-     "excerpt": "© 2026 Cerebral Inc. All rights reserved.",
+     "value": "smartvest.com",
+     "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+     "excerpt": "Our Internet address is www.smartvest.com.",
+     "source": "filing",
+     "published": "2026-08-25",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "4a9d3c117136ae9291241997e86d8efe405ca923d04d256bcfac296fc2607a06"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "smartvest.com",
+     "url": "https://smartvest.com/",
+     "excerpt": "are registered trademarks of Electromed, Inc.",
      "source": "company",
      "published": null,
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "6d156fcc936e7f6247c2ab114d6a642a9fc7faad9498c28d7a68a265207205d3"
+      "page_sha256": "3dfb673d70ce6ec5892d599a8340c040dffd2c0bab5349bab4773c935a73d1fc"
      }
     },
     {
      "pass": 1,
      "question": "country",
      "value": "US",
-     "url": "https://oag.ca.gov/system/files/FINAL%20BREACH%20NOTIFICATION%20LETTER%203.1.2023.pdf",
-     "excerpt": "2093 Philadelphia Pike #9898 Claymont, DE 19703",
+     "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+     "excerpt": "Our headquarters in New Prague, Minnesota includes a dedicated manufacturing and engineering facility",
      "source": "filing",
-     "published": "2023-03-01",
+     "published": "2026-08-25",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "bbc8e8e4f138a4962b991ade97e7cae7bb4394bf92e63d117c4427ebbedd7b3a"
+      "page_sha256": "4a9d3c117136ae9291241997e86d8efe405ca923d04d256bcfac296fc2607a06"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 197,
+      "at_most": 197,
+      "about": false
+     },
+     "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+     "excerpt": "As of June 30, 2026, we had 197 employees, 195 of which were full-time employees.",
+     "source": "filing",
+     "published": "2026-06-30",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "4a9d3c117136ae9291241997e86d8efe405ca923d04d256bcfac296fc2607a06"
      }
     },
     {
      "pass": 2,
      "question": "website",
-     "value": "cerebral.com",
-     "url": "https://cerebral.com/terms-and-conditions",
-     "excerpt": "Mailing Address: Cerebral Inc. / Cerebral Medical Groups, 2093 Philadelphia Pike #9898, Claymont, DE 19703",
-     "source": "company",
-     "published": null,
+     "value": "smartvest.com",
+     "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+     "excerpt": "Our Internet address is www.smartvest.com.",
+     "source": "filing",
+     "published": "2026-08-25",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "0db8b5a8bb6c37571cd2e04eb61d5a2bd9bf5ee32e318d4ba66a7a100174c7ff"
+      "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
      }
     },
     {
      "pass": 2,
      "question": "country",
      "value": "US",
-     "url": "https://www.sec.gov/Archives/edgar/data/2083019/000208301926000001/0002083019-26-000001-index.htm",
-     "excerpt": "Business Address 2093 PHILADELPHIA PIKE #9898 CLAYMONT DE 19703",
-     "source": "government",
-     "published": "2026-04-01",
+     "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+     "excerpt": "Our headquarters in New Prague, Minnesota includes a dedicated manufacturing and engineering facility",
+     "source": "filing",
+     "published": "2026-08-25",
      "read_on": "2026-12-31",
      "check": {
       "result": "confirmed",
       "why": "",
-      "page_sha256": "792e9d458f35998b9683c015a46a47e03549c2f2a7fdc3f5f44ad904ab6acb67"
+      "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 197,
+      "at_most": 197,
+      "about": false
+     },
+     "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+     "excerpt": "As of June 30, 2026, we had 197 employees, 195 of which were full-time employees.",
+     "source": "filing",
+     "published": "2026-06-30",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
      }
     }
    ],
    "two_or_more": {
     "website": true,
     "country": true,
-    "size": false,
-    "fits": false
+    "size": true,
+    "fits": true
    }
   },
   {
@@ -1290,9 +1429,9 @@
    "part": "first 10",
    "companies": 10,
    "fit": {
-    "yes": 1,
+    "yes": 4,
     "no": 4,
-    "unknown": 5
+    "unknown": 2
    },
    "questions": {
     "website": {
@@ -1313,27 +1452,25 @@
     },
     "size": {
      "of": 10,
-     "both": 5,
+     "both": 8,
      "one": 0,
-     "neither": 5,
-     "same": 5,
-     "covered": 5
+     "neither": 2,
+     "same": 8,
+     "covered": 8
     },
     "fits": {
      "of": 10,
-     "both": 5,
+     "both": 8,
      "one": 0,
-     "neither": 5,
-     "same": 5,
-     "covered": 5
+     "neither": 2,
+     "same": 8,
+     "covered": 8
     }
    }
   }
  ],
  "problems": [
-  "no name given, so nothing could be looked up: c05, c10",
-  "first 10: two passes found evidence for size on only 5 of 10; 8 are needed",
-  "first 10: two passes found evidence for fits on only 5 of 10; 8 are needed"
+  "no name given, so nothing could be looked up: c05, c10"
  ],
  "notes": [],
  "ready": false

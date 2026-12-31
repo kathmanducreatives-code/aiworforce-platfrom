@@ -31,8 +31,11 @@
   },
   {
    "id": "c02",
-   "name": "Tormach",
-   "which": "The maker of small CNC machines."
+   "name": "Danuser",
+   "which": "The maker of attachments for tractors and construction machines.",
+   "also": [
+    "Danuser Machine Company"
+   ]
   },
   {
    "id": "c03",
@@ -56,8 +59,8 @@
   },
   {
    "id": "c07",
-   "name": "Zocdoc",
-   "which": "The doctor-booking company, all offices."
+   "name": "Owlet",
+   "which": "The maker of health monitors for babies, a listed company. Several companies share this name."
   },
   {
    "id": "c08",
@@ -66,8 +69,8 @@
   },
   {
    "id": "c09",
-   "name": "Cerebral",
-   "which": "The online mental health company. Sources name different headquarters: look for the company's own statement or a filing."
+   "name": "Electromed",
+   "which": "The maker of airway clearance devices, a listed company."
   },
   {
    "id": "c10",

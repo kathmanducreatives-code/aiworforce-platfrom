@@ -66,18 +66,30 @@
   {
    "id": "c02",
    "website": {
-    "value": "tormach.com",
+    "value": "danuser.com",
     "evidence": [
      {
-      "url": "https://tormach.com/careers",
-      "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote / work from home.",
+      "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+      "excerpt": "To find out more about Danuser, head to its website at danuser.com.",
+      "source": "news",
+      "published": "2026-11-19",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "dbf0b5aa91bffefca6db8499bfab9850c73e30eae925006ce5e47d68ac518db4"
+      }
+     },
+     {
+      "url": "https://www.danuser.com/our-company/about-us",
+      "excerpt": "To give you a short history of Danuser Machine Company, we give you our father Jerry's words.",
       "source": "company",
       "published": null,
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+       "page_sha256": "df28334f0e2710f6e87fd1d778d656be9594f18e3db232f0fff2e99718e148f4"
       }
      }
     ]
@@ -86,23 +98,40 @@
     "value": "US",
     "evidence": [
      {
-      "url": "https://tormach.com/careers",
-      "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote",
-      "source": "company",
-      "published": null,
+      "url": "https://rurallifestyledealer.com/articles/6263--year-old-danuser-expands-facility-for-the-next-100-years",
+      "excerpt": "adding 11,500 square feet of administrative space to its Fulton, Mo., headquarters.",
+      "source": "news",
+      "published": "2017-08-21",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+       "page_sha256": "c4f23d8d54f7a20aebee7e1d037182be20b16a484afd9f5b5b7a59afda219f02"
       }
      }
     ]
    },
    "people": {
-    "value": null,
-    "evidence": [],
-    "note": "Searched news, trade press (mmsonline) and tormach.com (careers, about-us, contact): no current headcount stated. Only an older Waunakee Tribune article (rate-limited, c.2017) and data vendors, not used."
+    "value": {
+     "at_least": 140,
+     "at_most": 140,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+      "excerpt": "Danuser is a Fulton-based manufacturer of industrial and agricultural attachments that employs 140 people full-time.",
+      "source": "news",
+      "published": "2026-11-19",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "dbf0b5aa91bffefca6db8499bfab9850c73e30eae925006ce5e47d68ac518db4"
+      }
+     }
+    ],
+    "note": "Full-time count. The same article says the expansion is projected to add 35 jobs over five years. Older counts (70-74 full-time around 2014, 135 in 2021) not used."
    }
   },
   {
@@ -247,7 +276,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+       "page_sha256": "016e6bfd2f5eb0839eb989e9aed713d9775915ce3a16ead533d53bee83409195"
       }
      }
     ]
@@ -264,7 +293,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+       "page_sha256": "1d4c222a25be3141a9351856287990bd7d46b6b66f5d96d93d07fad8ff860941"
       }
      },
      {
@@ -276,7 +305,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+       "page_sha256": "016e6bfd2f5eb0839eb989e9aed713d9775915ce3a16ead533d53bee83409195"
       }
      }
     ]
@@ -297,7 +326,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+       "page_sha256": "1d4c222a25be3141a9351856287990bd7d46b6b66f5d96d93d07fad8ff860941"
       }
      }
     ]
@@ -306,18 +335,18 @@
   {
    "id": "c07",
    "website": {
-    "value": "zocdoc.com",
+    "value": "owletcare.com",
     "evidence": [
      {
-      "url": "https://www.prnewswire.com/in/news-releases/zocdoc-launches-the-ai-informed-patient-report-revealing-how-patient-use-of-ai-is-reshaping-the-patient-provider-relationship-302722867.html",
-      "excerpt": "Read the full report here: zocdoc.com/business/ai-report/",
-      "source": "company",
-      "published": "2026-03-24",
+      "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+      "excerpt": "Our website address is www.owletcare.com.",
+      "source": "filing",
+      "published": "2026-03-09",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "b8f2feb7f4d4fcbd3ee1519a359d6a8ff2c836794aa79cf88c64c80d61994aa6"
+       "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
       }
      }
     ]
@@ -326,23 +355,40 @@
     "value": "US",
     "evidence": [
      {
-      "url": "https://www.sec.gov/Archives/edgar/data/1417902/000141790215000002/0001417902-15-000002-index.htm",
-      "excerpt": "Business Address 568 BROADWAY, SUITE 901 New York NY 10012",
-      "source": "government",
-      "published": "2015-08-21",
+      "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+      "excerpt": "Our corporate headquarters are located at a leased site in Lehi, Utah.",
+      "source": "filing",
+      "published": "2026-03-09",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "f0f35006104f63b31d45e9c37c7b42185b3e9e892cc84b877fe51da38ad1bc21"
+       "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
       }
      }
     ]
    },
    "people": {
-    "value": null,
-    "evidence": [],
-    "note": "zocdoc.com refuses the script (403). Searched news and press releases for 2025-2026: no company or news headcount found; only data vendor estimates (not allowed)."
+    "value": {
+     "at_least": 108,
+     "at_most": 108,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+      "excerpt": "As of December 31, 2025, we had 108 full-time employees and 6 part-time employees.",
+      "source": "filing",
+      "published": "2025-12-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "3e9424ef37ad46be714184d7eafdbbe69ed7a3e3010a45cee2eaa96ccf96fb12"
+      }
+     }
+    ],
+    "note": "The filing gives 108 full-time and 6 part-time employees as of 2025-12-31 (114 in total). The value is the full-time count, the number stated in the quote; no single total is printed. Company is Owlet, Inc. (NYSE: OWLT), Lehi, Utah."
    }
   },
   {
@@ -406,43 +452,60 @@
   {
    "id": "c09",
    "website": {
-    "value": "cerebral.com",
+    "value": "smartvest.com",
     "evidence": [
      {
-      "url": "https://cerebral.com/terms-and-conditions",
-      "excerpt": "Mailing Address: Cerebral Inc. / Cerebral Medical Groups, 2093 Philadelphia Pike #9898, Claymont, DE 19703",
-      "source": "company",
-      "published": null,
+      "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+      "excerpt": "Our Internet address is www.smartvest.com.",
+      "source": "filing",
+      "published": "2026-08-25",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "0db8b5a8bb6c37571cd2e04eb61d5a2bd9bf5ee32e318d4ba66a7a100174c7ff"
+       "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
       }
      }
-    ]
+    ],
+    "note": "electromed.com redirects to www.smartvest.com (seen 2026-12-31)."
    },
    "country": {
     "value": "US",
     "evidence": [
      {
-      "url": "https://www.sec.gov/Archives/edgar/data/2083019/000208301926000001/0002083019-26-000001-index.htm",
-      "excerpt": "Business Address 2093 PHILADELPHIA PIKE #9898 CLAYMONT DE 19703",
-      "source": "government",
-      "published": "2026-04-01",
+      "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+      "excerpt": "Our headquarters in New Prague, Minnesota includes a dedicated manufacturing and engineering facility",
+      "source": "filing",
+      "published": "2026-08-25",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "792e9d458f35998b9683c015a46a47e03549c2f2a7fdc3f5f44ad904ab6acb67"
+       "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
       }
      }
     ]
    },
    "people": {
-    "value": null,
-    "evidence": [],
-    "note": "Searched press releases, trade news (bhbusiness, axios refused) and company pages: no current total. Layoff coverage from 2022-2023 gives only percentages or counts of cuts; data vendors not used."
+    "value": {
+     "at_least": 197,
+     "at_most": 197,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+      "excerpt": "As of June 30, 2026, we had 197 employees, 195 of which were full-time employees.",
+      "source": "filing",
+      "published": "2026-06-30",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "e1ef95f43fb492a47e87dfa27944d27be377913abd5ab326ae65bb2b8aeb2933"
+      }
+     }
+    ]
    }
   }
  ]

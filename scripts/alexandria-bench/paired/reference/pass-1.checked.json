@@ -56,7 +56,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "96a4e4d6ba9f2030bc6cdfba46cee98fae8206508e18d1f798d0c6892bc3fde6"
+       "page_sha256": "d7628ad14f24487a34df037e2771fe018595029da0e7d1463236eb549e707046"
       }
      },
      {
@@ -78,18 +78,30 @@
   {
    "id": "c02",
    "website": {
-    "value": "tormach.com",
+    "value": "danuser.com",
     "evidence": [
      {
-      "url": "https://tormach.com/careers",
-      "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote",
+      "url": "https://www.danuser.com/",
+      "excerpt": "Danuser and Danuser.com are trademarks of Danuser Machine Company, LLC. All Rights Reserved.",
       "source": "company",
       "published": null,
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+       "page_sha256": "07751c7a7f90c8f09880f417bb071e7d8dc4d94c6d7d7f09300fb8657578cc58"
+      }
+     },
+     {
+      "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+      "excerpt": "To find out more about Danuser, head to its website at danuser.com",
+      "source": "news",
+      "published": "2026-11-19",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "77a78cd5579c219ee00138fee8899952afb970718a33a4b96cbbc20c2803378a"
       }
      }
     ]
@@ -98,35 +110,41 @@
     "value": "US",
     "evidence": [
      {
-      "url": "https://tormach.com/careers",
-      "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote / work from home.",
-      "source": "company",
-      "published": null,
-      "read_on": "2026-12-31",
-      "check": {
-       "result": "confirmed",
-       "why": "",
-       "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
-      }
-     },
-     {
-      "url": "https://signsofthetimes.com/tormach-moves-to-new-hq-facility-in-wisconsin/",
-      "excerpt": "has moved to a new corporate headquarters facility in Madison, WI",
+      "url": "https://rurallifestyledealer.com/articles/6263--year-old-danuser-expands-facility-for-the-next-100-years",
+      "excerpt": "is undergoing an expansion and adding 11,500 square feet of administrative space to its Fulton, Mo., headquarters.",
       "source": "news",
-      "published": "2021-12-23",
+      "published": "2017-08-21",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "af48207b00e5e9bf642fdc261002c33fb89fc70afc4451f54d3e311435a6bd22"
+       "page_sha256": "9a910ad9f7d1ce9964334abbdcbcee73daa0530b13c67b0e80e686e4d402c97f"
       }
      }
-    ]
+    ],
+    "note": "The November 2026 news article also calls Danuser a Fulton-based manufacturer. The company's contact page gives its only address in Fulton, Missouri; the trade news article calls Fulton the headquarters."
    },
    "people": {
-    "value": null,
-    "evidence": [],
-    "note": "Read the company's story, careers, blog (2022 review, move) and contact pages, Modern Machine Shop 2025, Gear Solutions and Signs of the Times: all say employee-owned, none gives a number of people. Only directories and data vendors (excluded) give numbers, and they disagree. No readable pension plan (Form 5500) filing found."
+    "value": {
+     "at_least": 140,
+     "at_most": 140,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.newstribune.com/news/2026/nov/19/24m-danuser-expansion-to-add-35-new-jobs/",
+      "excerpt": "Danuser is a Fulton-based manufacturer of industrial and agricultural attachments that employs 140 people full-time.",
+      "source": "news",
+      "published": "2026-11-19",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "77a78cd5579c219ee00138fee8899952afb970718a33a4b96cbbc20c2803378a"
+      }
+     }
+    ],
+    "note": "The number covers full-time people; the article gives no part-time number. A $24 million expansion is projected to add 35 jobs over five years."
    }
   },
   {
@@ -172,7 +190,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "ff7fbadb2ae789f9d998ee78110284b8cc118b47b63760d8dd59c4751a181551"
+       "page_sha256": "2cfebfd0ef278cb3d6d640ac3ae2c80228dd607a6fb88d9fe7cc822c03c0827a"
       }
      }
     ]
@@ -214,7 +232,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "739e899c06ded4c47a9e35e5c4a14603d01d0d5d59cd5bf0519fcaf067237db5"
+       "page_sha256": "d2818d91e59f251000c22f087a136c7efeddcbc1ead6da6cfd3d9c1b0e3de932"
       }
      }
     ],
@@ -232,7 +250,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "739e899c06ded4c47a9e35e5c4a14603d01d0d5d59cd5bf0519fcaf067237db5"
+       "page_sha256": "d2818d91e59f251000c22f087a136c7efeddcbc1ead6da6cfd3d9c1b0e3de932"
       }
      }
     ]
@@ -286,7 +304,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "8b7b45c9b603c7ef61bfc593cab16a558497e05f106aa552193e726194102d67"
+       "page_sha256": "76da63519b386bcefa732ea8771367787ca9a1eaeefcd9be68e03b6bd63f410f"
       }
      },
      {
@@ -358,44 +376,72 @@
   {
    "id": "c07",
    "website": {
-    "value": "zocdoc.com",
+    "value": "owletcare.com",
     "evidence": [
      {
-      "url": "https://fortune.com/company/zocdoc",
-      "excerpt": "Website : https://www.zocdoc.com/",
-      "source": "news",
-      "published": "2024-09-12",
+      "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+      "excerpt": "Our website address is www.owletcare.com.",
+      "source": "filing",
+      "published": "2026-03-09",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "54fef882e4ac5207f65f0a6f04e8d61db2bc73dc2a1af1909758ee7f2855e15f"
+       "page_sha256": "ff1e6116242a352903d73c5633396727ca63ae2825d9eb33f98bb48e196196bf"
+      }
+     },
+     {
+      "url": "https://owletcare.com/",
+      "excerpt": "© 2026 Owlet Baby Care, Inc.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "7d18ea5b151aebe595e83cd9848205b242b7ca6d195b3e38baf6b4cce6378c17"
       }
      }
-    ],
-    "note": "zocdoc.com refuses automated reading (403)."
+    ]
    },
    "country": {
     "value": "US",
     "evidence": [
      {
-      "url": "https://fortune.com/company/zocdoc",
-      "excerpt": "Country/Territory : U.S. Headquarters : New York City",
-      "source": "news",
-      "published": "2024-09-12",
+      "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000018/owlt-20251231.htm",
+      "excerpt": "Our corporate headquarters are located at a leased site in Lehi, Utah.",
+      "source": "filing",
+      "published": "2026-03-09",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "54fef882e4ac5207f65f0a6f04e8d61db2bc73dc2a1af1909758ee7f2855e15f"
+       "page_sha256": "ff1e6116242a352903d73c5633396727ca63ae2825d9eb33f98bb48e196196bf"
       }
      }
     ]
    },
    "people": {
-    "value": null,
-    "evidence": [],
-    "note": "No company, filing or news statement for all offices from the last 12 months. Fortune gives 653 (updated 2024-09-12) and Great Place To Work 619 in the US only (Feb 2025) and 244 in India only (undated): old, partial and close to 500. Data vendors (excluded) range from 800 to 1,584. Zocdoc's own pages refuse reading; its open job adverts and 2026 press releases give no number."
+    "value": {
+     "at_least": 120,
+     "at_most": 120,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1816708/000181670826000063/owlt-20260630.htm",
+      "excerpt": "approximately 120 employees of the Company and its subsidiaries (including two NEOs) and zero consultants of the Company and its subsidiaries",
+      "source": "filing",
+      "published": "2026-06-30",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "89f34c7cad9ec16bdfed8a5f3f34432949904cb076806f3db3f287981017b48c"
+      }
+     }
+    ],
+    "note": "From the proxy statement of June 30, 2026, which counts the employees who can take part in the stock plan. It fits the annual report: 108 full-time and 6 part-time employees on December 31, 2025. The 10-Q for September 30, 2026 gives no newer number."
    }
   },
   {
@@ -412,7 +458,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "63d909ad44375834615130b7de561c27880d02587a9e2563a71a832f383a2363"
+       "page_sha256": "884dab0e1162b0dc5c5f5d10200157e598441417abb8556b332e06caa1622c5f"
       }
      }
     ],
@@ -430,7 +476,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "268d5761b1523faf35c27aceb83e212b21dd16c51561739a6798f794e956f029"
+       "page_sha256": "dc9c3d4c9e7fb67c95779a8f61ace98a17bbb2f44ea58db2390fca4f148864e7"
       }
      }
     ]
@@ -451,7 +497,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "35d00b6213f74b9554d897f59ca4ec3af57244ff47b1931d9323c0267db240fc"
+       "page_sha256": "61bc203d06c72b349025d8de4636480229c7872409da084d6b0d21fbc16887b0"
       }
      },
      {
@@ -463,7 +509,7 @@
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "76cef0bb8418f199e02f162715801f6c2ca921faa0ded86dff039a6fbc90372d"
+       "page_sha256": "8919e7968aeb39a4718e7d15dd7f8df4e8bd8d2893ecd3a757aea8b40cfe2737"
       }
      }
     ],
@@ -473,44 +519,72 @@
   {
    "id": "c09",
    "website": {
-    "value": "cerebral.com",
+    "value": "smartvest.com",
     "evidence": [
      {
-      "url": "https://cerebral.com/contact",
-      "excerpt": "© 2026 Cerebral Inc. All rights reserved.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+      "excerpt": "Our Internet address is www.smartvest.com.",
+      "source": "filing",
+      "published": "2026-08-25",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "4a9d3c117136ae9291241997e86d8efe405ca923d04d256bcfac296fc2607a06"
+      }
+     },
+     {
+      "url": "https://smartvest.com/",
+      "excerpt": "are registered trademarks of Electromed, Inc.",
       "source": "company",
       "published": null,
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "6d156fcc936e7f6247c2ab114d6a642a9fc7faad9498c28d7a68a265207205d3"
+       "page_sha256": "3dfb673d70ce6ec5892d599a8340c040dffd2c0bab5349bab4773c935a73d1fc"
       }
      }
-    ]
+    ],
+    "note": "electromed.com redirects to www.smartvest.com."
    },
    "country": {
     "value": "US",
     "evidence": [
      {
-      "url": "https://oag.ca.gov/system/files/FINAL%20BREACH%20NOTIFICATION%20LETTER%203.1.2023.pdf",
-      "excerpt": "2093 Philadelphia Pike #9898 Claymont, DE 19703",
+      "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+      "excerpt": "Our headquarters in New Prague, Minnesota includes a dedicated manufacturing and engineering facility",
       "source": "filing",
-      "published": "2023-03-01",
+      "published": "2026-08-25",
       "read_on": "2026-12-31",
       "check": {
        "result": "confirmed",
        "why": "",
-       "page_sha256": "bbc8e8e4f138a4962b991ade97e7cae7bb4394bf92e63d117c4427ebbedd7b3a"
+       "page_sha256": "4a9d3c117136ae9291241997e86d8efe405ca923d04d256bcfac296fc2607a06"
       }
      }
-    ],
-    "note": "Works remotely; its own site gives the same Claymont, Delaware address, and its board resolution in the 2024 agreement with the US Attorney (justice.gov/usao-edny/media/1376051) says it is headquartered in Delaware. News names San Francisco or California instead; every source is in the US."
+    ]
    },
    "people": {
-    "value": null,
-    "evidence": [],
-    "note": "No current number from the company, filings, government papers or news. News on the 2022-2023 layoffs is old and contradictory (2,500 to 5,500 people before them; about 285 people were 15% in early 2023), and the size changed strongly since. Read the company's about, careers and press pages, the 2024 agreement with the US Attorney, and reports on the Resilience Lab (2025) and Inflow (2026) purchases. Data vendors (excluded) range from about 400 to 900."
+    "value": {
+     "at_least": 197,
+     "at_most": 197,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1488917/000143774926028914/elmd20260630_10k.htm",
+      "excerpt": "As of June 30, 2026, we had 197 employees, 195 of which were full-time employees.",
+      "source": "filing",
+      "published": "2026-06-30",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "4a9d3c117136ae9291241997e86d8efe405ca923d04d256bcfac296fc2607a06"
+      }
+     }
+    ]
    }
   }
  ]
