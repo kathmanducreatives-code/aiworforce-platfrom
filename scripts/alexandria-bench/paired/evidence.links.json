@@ -1,0 +1,425 @@
+{
+ "note": "Places to start reading, for the two people who write down the truth. Found with ordinary web search on 2026-12-31, not opened one by one, and with none of the tools under test. They say WHERE to look, never what the answer is. The runner does not read this file.",
+ "companies": {
+  "Marlin Steel Wire Products": {
+   "which": "The manufacturer in Baltimore, with the plants it owns.",
+   "links": [
+    {
+     "url": "https://business.maryland.gov/?p=6491",
+     "what": "official register or filing"
+    },
+    {
+     "url": "https://www.einpresswire.com/article/928337861/marlin-steel-wire-products-acquires-franklin-display-group",
+     "what": "news"
+    },
+    {
+     "url": "https://www.thomasnet.com/company/marlin-steel-1208662/profile",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://m.wirenet.org/resources/products-services/industry-search/2123-marlin-steel-wire-products",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Tormach": {
+   "which": "The maker of small CNC machines.",
+   "links": [
+    {
+     "url": "https://tormach.com/careers",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://blog.tormach.com/2022-in-review",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://linkedin.com/company/tormach",
+     "what": "LinkedIn page: declared size band and headquarters"
+    },
+    {
+     "url": "https://www.wispolitics.com/wp-content/uploads/2021/12/211222-Tormach.pdf",
+     "what": "news"
+    }
+   ]
+  },
+  "Brompton Bicycle": {
+   "which": "The bicycle maker as a whole, in all countries.",
+   "links": [
+    {
+     "url": "https://find-and-update.company-information.service.gov.uk/company/01261512",
+     "what": "official register or filing"
+    },
+    {
+     "url": "https://gender-pay-gap.service.gov.uk/employers/19208/reporting-year-2024/gender-pay-gap-report",
+     "what": "official register or filing"
+    },
+    {
+     "url": "https://www.brompton.com/legal/modern-slavery-statement",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://road.cc/news/brompton-posts-largest-ever-loss-and-cuts-jobs-for-first-time-in-its-history-and-ceo-admits-more-layoffs-inevitable",
+     "what": "news"
+    }
+   ]
+  },
+  "Trumpf": {
+   "which": "The whole TRUMPF Group, not one national branch.",
+   "links": [
+    {
+     "url": "https://www.trumpf.com/en_INT/company/profile/company-profile/",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://www.trumpf.com/en_GB/newsroom/fiscal-year-figures-2024-25/",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://modernmetals.com/industry-news/trumpf-sales-just-above-previous-year-order-intake-rises-by-7",
+     "what": "news"
+    }
+   ]
+  },
+  "Phreesia": {
+   "which": "The listed company (PHR). It works fully remote: use the address in its latest filing.",
+   "links": [
+    {
+     "url": "https://www.boardroomalpha.com/sec/phr-10-q-2026-05-28-0001412408-26-000172",
+     "what": "official register or filing"
+    },
+    {
+     "url": "https://equibles.com/stocks/phr/documents/79f871f8-df78-4534-93c2-5e6ba7f37e8b",
+     "what": "official register or filing"
+    },
+    {
+     "url": "https://stockanalysis.com/stocks/phr/company",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Zocdoc": {
+   "which": "The doctor-booking company, all offices.",
+   "links": [
+    {
+     "url": "https://www.greatplacetowork.com/en/certified-company/1204818",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://builtin.com/company/zocdoc",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://pitchbook.com/profiles/company/44794-54",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Doctolib": {
+   "which": "The whole company, all countries.",
+   "links": [
+    {
+     "url": "https://pappers.fr/entreprise/794598813",
+     "what": "official register or filing"
+    },
+    {
+     "url": "https://builtin.com/company/doctolib/teams",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://www.cbinsights.com/investor/doctolib",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Cerebral": {
+   "which": "The online mental health company. Sources name different headquarters: look for the company's own statement or a filing.",
+   "links": [
+    {
+     "url": "https://www.businesswire.com/news/home/20220223005097/en/Cerebral-to-Add-500-Employees-to-Support-Its-Efforts-to-Improve-Access-to-High-Quality-Mental-Health-Care",
+     "what": "news"
+    },
+    {
+     "url": "https://wellfound.com/company/cerebral-4/people",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://builtin.com/company/cerebral",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "37signals": {
+   "which": "The maker of Basecamp and HEY.",
+   "links": [
+    {
+     "url": "https://www.builtinchicago.org/company/37signals",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://www.cbinsights.com/company/37signals",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://en.wikipedia.org/wiki/37signals",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Personio": {
+   "which": "The HR software company, all offices.",
+   "links": [
+    {
+     "url": "https://www.personio.com/about-personio/",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://hr.personio.de/hubfs/Key_Facts_EN.pdf",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://en.wikipedia.org/wiki/Personio",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Linear": {
+   "which": "The maker of the issue-tracking software for product teams. Many companies share this name.",
+   "links": [
+    {
+     "url": "https://linear.app/about",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://linkedin.com/company/linearapp",
+     "what": "LinkedIn page: declared size band and headquarters"
+    },
+    {
+     "url": "https://www.indexventures.com/companies/linear/",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Mercury": {
+   "which": "The business banking company for startups. Many companies share this name.",
+   "links": [
+    {
+     "url": "https://job-boards.greenhouse.io/mercury/jobs/5857695004",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://www.cbinsights.com/company/mercury-technologies",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://jobs.a16z.com/jobs/mercury-banking-for-startups",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Flock Freight": {
+   "which": "The freight company (earlier name: AuptiX).",
+   "links": [
+    {
+     "url": "https://job-boards.greenhouse.io/flockfreight/jobs/6547482003",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://businessofsandiego.substack.com/p/flock-freight-holds-steady-amid-san",
+     "what": "news"
+    },
+    {
+     "url": "https://builtin.com/company/flock-freight",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "sennder": {
+   "which": "The whole company, all countries.",
+   "links": [
+    {
+     "url": "https://weforum.org/organizations/sennder",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://pitchbook.com/profiles/company/181660-69",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://builtin.com/company/sennder",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Stord": {
+   "which": "The logistics company, with its warehouses.",
+   "links": [
+    {
+     "url": "https://www.stord.com/careers/",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://job-boards.greenhouse.io/stord13/jobs/7744525002",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://www.stord.com/blog/stord-relocates-hq-to-midtown-atlantas-technology-square-across-from-georgia-tech-campus-adding-50-more-jobs-in-2019",
+     "what": "the company's own page"
+    }
+   ]
+  },
+  "Zencargo": {
+   "which": "The freight forwarder. Its legal name is a different one: Worldwide Freight Logistics Limited.",
+   "links": [
+    {
+     "url": "https://linkedin.com/company/zencargo",
+     "what": "LinkedIn page: declared size band and headquarters"
+    },
+    {
+     "url": "https://open.endole.co.uk/insight/brand/239051-zencargo",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://builtin.com/company/zencargo",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Skender": {
+   "which": "The builder, all offices.",
+   "links": [
+    {
+     "url": "https://linkedin.com/company/skender",
+     "what": "LinkedIn page: declared size band and headquarters"
+    },
+    {
+     "url": "https://apply.workable.com/skender/jobs/view/D042680EEC.md",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://ibj.com/?p=513143",
+     "what": "news"
+    }
+   ]
+  },
+  "Suffolk Construction": {
+   "which": "The national builder, with its subsidiaries. Not a company in a county called Suffolk.",
+   "links": [
+    {
+     "url": "https://www.bostonglobe.com/2026/10/29/business/suffolk-construction-tech-center-ai/",
+     "what": "news"
+    },
+    {
+     "url": "https://alumnicareer.miami.edu/companies/suffolk-construction/jobs/",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://www.globaldata.com/company-profile/suffolk-construction-company-inc/",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Mace": {
+   "which": "The construction group Mace (Mace Group, with Mace Construct). Not Mace Consult, which became independent in March 2026, and not the pepper spray.",
+   "links": [
+    {
+     "url": "https://linkedin.com/company/mace-group",
+     "what": "LinkedIn page: declared size band and headquarters"
+    },
+    {
+     "url": "https://careers.macegroup.com",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://www.macegroup.com/construction-services/",
+     "what": "the company's own page"
+    }
+   ]
+  },
+  "Okland Construction": {
+   "which": "The builder, all offices.",
+   "links": [
+    {
+     "url": "https://www.okland.com/about/sustainability",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://100.okland.com/",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://www.enr.com/articles/61194-intermountain-firm-of-the-year-fourth-generation-firm-grows-by-tradition",
+     "what": "news"
+    }
+   ]
+  },
+  "West Monroe": {
+   "which": "The consulting firm (earlier name: West Monroe Partners).",
+   "links": [
+    {
+     "url": "https://topworkplaces.com/company/west-monroe/chicago/",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://builtin.com/company/west-monroe/offices",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://www.chicago.gov/city/en/depts/mayor/press_room/press_releases/2015/february/west-monroe-partners-expands-hq-in-chicago--plans-to-add-more-th.html",
+     "what": "official register or filing"
+    }
+   ]
+  },
+  "Slalom": {
+   "which": "The consulting firm, all countries.",
+   "links": [
+    {
+     "url": "https://www.slalom.com/who-we-are",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://fortune.com/ranking/best-workplaces-for-diversity/2016/slalom",
+     "what": "news"
+    },
+    {
+     "url": "https://builtin.com/company/slalom",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "thoughtbot": {
+   "which": "The software design and development consultancy. It works remote.",
+   "links": [
+    {
+     "url": "https://thoughtbot.com/boston",
+     "what": "the company's own page"
+    },
+    {
+     "url": "https://builtin.com/company/thoughtbot",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://4dayweek.io/company/thoughtbot",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  },
+  "Baringa": {
+   "which": "The consulting firm, all countries.",
+   "links": [
+    {
+     "url": "https://open.endole.co.uk/insight/company/OC303471-baringa-partners-llp",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://builtin.com/company/baringa/teams",
+     "what": "directory: only a hint, open the real source"
+    },
+    {
+     "url": "https://managementconsulted.com/baringa/",
+     "what": "directory: only a hint, open the real source"
+    }
+   ]
+  }
+ }
+}

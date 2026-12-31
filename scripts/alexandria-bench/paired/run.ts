@@ -44,7 +44,7 @@ import type { LisaCategory, LisaSignal, Observation, WatchSubject } from "../../
 import type { MissionCriterion } from "../../../supabase/functions/_shared/missionCriteria.ts";
 import { registrableDomain } from "../../../supabase/functions/_shared/pageIntentResolver.ts";
 import { hidden, journal, spent, WS } from "../../alexandria-smoke/run.ts";
-import { APIFY, type Arm, type Aside, CAP, checkCompanies, checkTruth, type Claim, type Company, FIRST_PART, JOBS_EACH, maximumCost, opened, type Result, type Results, score, SEARCHES, type Sheet, TERMS } from "./paired.ts";
+import { APIFY, type Arm, type Aside, CAP, checkCompanies, checkTruth, type Claim, type Company, customerOf, FIRST_PART, JOBS_EACH, maximumCost, opened, type Result, type Results, score, SEARCHES, type Sheet, TERMS } from "./paired.ts";
 
 export interface Profile { ideal_customer: { country: string; employees: { min: number; max: number } }; category: LisaCategory; watch_titles: string[]; roles: { title: string; country: string }[]; topics: { term: string; geo: string }[] }
 /** One plain Firecrawl or Apify request. Written before it is sent. */
@@ -376,8 +376,8 @@ export async function main(args: string[], companies: Company[], profile: Profil
 
   const files = flag("truth")?.split(",") ?? [];
   if (files.length !== 3) { io.say("Add --truth=a.json,b.json,settled.json. The truth is written down before the test. Nothing was sent."); return 1; }
-  const [a, b, settled] = files.map((f) => io.read(f) as Sheet), truth = checkTruth(companies, a, b, settled, io.now().toISOString().slice(0, 10));
-  if (truth.problems.length) { for (const p of truth.problems) io.say(`truth: ${p}`); io.say("Nothing was sent."); return 1; }
+  const [a, b, settled] = files.map((f) => io.read(f) as Sheet), truth = checkTruth(companies, a, b, settled, customerOf(profile), io.now().toISOString().slice(0, 10));
+  if (truth.problems.length) { for (const p of truth.problems.slice(0, 20)) io.say(`truth: ${p}`); io.say("Nothing was sent."); return 1; }
   if (live === "rest") {
     let got: Results | null = null; try { got = io.read("out/results.json") as Results; } catch { /* not there */ }
     const seen = got ? score(settled.companies, got) : null, have = new Set(got?.results.map((x) => x.id));

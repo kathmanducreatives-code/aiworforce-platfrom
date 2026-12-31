@@ -3,13 +3,16 @@
 //
 //   paired.ts --companies=companies.json                      are the 30 companies a fair choice, and what can it cost?
 //   paired.ts --template=companies.json                       an empty truth sheet to fill in by hand (printed)
-//   paired.ts --truth=a.json,b.json,settled.json --companies=companies.json    are the truth sheets usable?
+//   paired.ts --truth=a.json,b.json,settled.json --companies=companies.json    are the truth sheets usable? (--part=first: the first ten only)
+//   paired.ts --truth=a.json,b.json …                        before settling: enough evidence? Shows counts only
+//   paired.ts … --profile=profile.json                       the approved customer, if it is not profile.proposed.json
 //   paired.ts --score=results.json --truth=a.json,b.json,settled.json --companies=companies.json
 //
 // The limits below were fixed on 2026-12-31, before any result exists. Change them before the test or not at all.
 // The runner that fills in the results: run.ts. How to fill in the files: docs/architecture/alexandria/QUALITY_BENCHMARK_PLAN.md
 
 import { USD_PER_CREDIT } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
+import { isoCountry } from "../../../supabase/functions/_shared/discoveryProviders/vocabulary.ts";
 import { type Board, type Need, planLookups } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
 
 export const INDUSTRIES = ["manufacturing", "healthcare", "software", "logistics", "construction", "professional_services"] as const;
@@ -66,33 +69,172 @@ export async function maximumCost(cs: readonly Company[]) {
 
 export const SIZES = ["1-10", "11-50", "51-200", "201-500", "501-1000", "over_1000"] as const;
 type Said<T> = { value: T; /** Where a person saw it. */ link: string } | { value: "unknown"; link: null };
-export interface Truth { id: string; /** Which company is meant, for the person filling this in. */ company?: string; website: Said<string>; country: Said<string>; size: Said<typeof SIZES[number]>; fits: boolean | "unknown"; /** Real events of the last 180 days. */ events: { what: string; date: string; link: string }[] }
+/** What can show how many people work there. A team page may leave people out, so it can only show "at least". */
+export const PEOPLE_KINDS = { company_says: "the company says so", official_record: "an official filing or register", news: "a news report that names the number", named_staff: "named staff, counted on the company's own team page" } as const;
+/** A real number of people, with the words that say it. Needed when the size band lies on both sides of the customer's minimum. */
+export interface People { count: number; kind: keyof typeof PEOPLE_KINDS; link: string; quote: string; /** The day it was published. For a page without a date, the day it was read. */ as_of: string }
+export interface Truth { id: string; /** Which company is meant, for the person filling this in. */ company?: string; website: Said<string>; country: Said<string>; size: Said<typeof SIZES[number]>; people?: People | null; fits: boolean | "unknown"; /** Not scored. May stay empty. */ events: { what: string; date: string; link: string }[]; /** The person opened the links and stands by every answer here. Nobody and nothing sets this for them. */ approved?: boolean; /** Settled sheet only: why it says something the two people did not both say. */ why?: string }
 export interface Sheet { filled_in_by: string; finished_on: string; saw_results: boolean; companies: Truth[] }
-export const template = (cs: readonly Company[]): Sheet => ({ filled_in_by: "", finished_on: "", saw_results: false, companies: cs.map((c) => ({ id: c.id, company: `${c.name} (${c.industry.replace(/_/g, " ")}, ${c.outside_us ? "outside the US" : "US"})`, website: { value: "unknown", link: null }, country: { value: "unknown", link: null }, size: { value: "unknown", link: null }, fits: "unknown", events: [] })) });
+export const label = (c: Company) => `${c.name} (${c.industry.replace(/_/g, " ")}, ${c.outside_us ? "outside the US" : "US"})`;
+export const template = (cs: readonly Company[]): Sheet => ({ filled_in_by: "", finished_on: "", saw_results: false, companies: cs.map((c) => ({ id: c.id, company: label(c), website: { value: "unknown", link: null }, country: { value: "unknown", link: null }, size: { value: "unknown", link: null }, people: null, fits: "unknown", events: [], approved: false })) });
 
 const host = (u: string): string | null => { try { return new URL(/^https?:/i.test(u) ? u : `https://${u}`).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; } };
 const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
-export const AGREEMENT = 0.8;
 
-export function checkTruth(cs: readonly Company[], a: Sheet, b: Sheet, settled: Sheet, testOn?: string): { problems: string[]; agreement: Record<"website" | "country" | "size" | "fits", number> } {
-  const problems: string[] = [];
-  for (const [name, s] of [["first", a], ["second", b], ["settled", settled]] as const) {
+/** The approved customer, with its country as a code. */
+export interface Customer { country: string; min: number; max: number }
+const code = (v: string) => isoCountry(v) ?? v.trim().toUpperCase();
+export function customerOf(p: { ideal_customer: { country: string; employees: { min: number; max: number } } }): Customer { return { country: code(p.ideal_customer.country), ...p.ideal_customer.employees }; }
+
+// The next two functions also run inside the review page (review.ts), so they use nothing from outside themselves.
+
+/** What the facts say about the fit. The same rule as the product (companySize.ts): a band on both sides of a limit settles nothing. */
+export function fitFrom(t: Pick<Truth, "country" | "size" | "people">, c: Customer): boolean | "unknown" {
+  const band = ({ "1-10": [1, 10], "11-50": [11, 50], "51-200": [51, 200], "201-500": [201, 500], "501-1000": [501, 1000], over_1000: [1001, Infinity] } as Record<string, number[]>)[t.size.value] ?? null;
+  const country = t.country.value === "unknown" ? null : t.country.value.trim().toUpperCase() === c.country;
+  let size = !band ? null : band[0] >= c.min && band[1] <= c.max ? true : band[1] < c.min || band[0] > c.max ? false : null;
+  const p = t.people;
+  if (size === null && p) {
+    if (p.count > c.max) size = false;
+    else if (p.kind === "named_staff") size = p.count >= c.min && band && band[1] <= c.max ? true : null;
+    else size = p.count >= c.min;
+  }
+  return country === false || size === false ? false : country && size ? true : "unknown";
+}
+
+/** What is wrong with one company's answers, in words for the person who gave them. */
+export function answerProblems(t: Truth, c: Customer, finished: string, fit: (t: Truth, c: Customer) => boolean | "unknown"): string[] {
+  const bad: string[] = [], secure = (u: unknown) => typeof u === "string" && /^https:\/\/[^\s/]+\.[^\s/]+/.test(u), day = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+  const bands = ["1-10", "11-50", "51-200", "201-500", "501-1000", "over_1000"], lo = [1, 11, 51, 201, 501, 1001], hi = [10, 50, 200, 500, 1000, Infinity], b = bands.indexOf(t.size.value);
+  for (const k of ["website", "country", "size"] as const) if (t[k].value !== "unknown" && !secure(t[k].link)) bad.push(`${k} has no link`);
+  if (t.size.value !== "unknown" && b < 0) bad.push(`unknown size "${t.size.value}"`);
+  const p = t.people;
+  if (p) {
+    if (!Number.isInteger(p.count) || p.count < 1) bad.push("the number of people is not a whole number");
+    if (!["company_says", "official_record", "news", "named_staff"].includes(p.kind)) bad.push("say what kind of source shows the number of people");
+    if (!secure(p.link)) bad.push("the number of people has no link");
+    // The product never takes these as a number of staff either: profiles on LinkedIn are not employees, and directories guess.
+    else if (/(^|\.)(linkedin|leadiq|zoominfo|datanyze|prospeo|apollo|rocketreach|signalhire|craft|owler|zippia|crunchbase|pitchbook|cbinsights|dealroom|tracxn|growjo|reveliolabs|unifygtm|builtin[a-z]*|wellfound|glassdoor|indeed|ziprecruiter|companyenrich|predictleads|wikipedia|wikiwand|everybodywiki)\.[a-z.]+$/i.test(new URL(p.link).hostname)) bad.push("that site guesses or counts profiles, so it does not show how many people work there");
+    if (typeof p.quote !== "string" || p.quote.trim().length < 10) bad.push("copy the words that show the number of people");
+    if (!day(p.as_of)) bad.push("the number of people has no date");
+    else if (day(finished) && (p.as_of > finished || Date.parse(finished) - Date.parse(p.as_of) > 365 * 864e5)) bad.push("the number of people must be from the last 12 months");
+    if (p.kind === "named_staff" && p.count < c.min) bad.push(`a team page may leave people out, so it cannot show fewer than ${c.min}`);
+    if (b >= 0 && (p.count > hi[b] || (p.kind !== "named_staff" && p.count < lo[b]))) bad.push(`${p.count} people is not in the size band ${t.size.value}: decide which is right`);
+  }
+  const facts = fit(t, c);
+  if (t.fits !== facts) bad.push(facts === "unknown" && b >= 0 && lo[b] < c.min && hi[b] >= c.min && !p ? `${t.size.value} does not show whether it has ${c.min} people: add the number of people with its source, or leave the fit unknown` : `by these answers the fit is ${facts === true ? "yes" : facts === false ? "no" : "unknown"}, not ${t.fits === true ? "yes" : t.fits === false ? "no" : "unknown"}`);
+  return bad;
+}
+
+export const AGREEMENT = 0.8;
+/** Both people must have found evidence for at least this share. Two people who both know nothing do not agree on anything. */
+export const COVERAGE = 0.8;
+/** Companies that are known not to fit. Without them, "wrongly called a fit" could never fail. */
+export const NOT_A_FIT = { first: 3, all: 8 } as const;
+const FIELDS = ["website", "country", "size", "fits"] as const;
+type Field = typeof FIELDS[number];
+export interface Shares { of: number; /** Both people answered, with evidence. */ both: number; one: number; neither: number; settled: number; /** Same answer, among those both answered. */ same: number }
+export interface Part { part: string; companies: number; fields: Record<Field, Shares>; fit: { yes: number; no: number; unknown: number }; /** The size band lies on both sides of the minimum. */ on_both_sides: { companies: number; shown: number } }
+
+const plain = (t: Truth, k: Field): string | null => {
+  if (k === "fits") return t.fits === "unknown" ? null : String(t.fits);
+  const v = t[k].value; if (v === "unknown" || !/^https:\/\//.test(t[k].link ?? "")) return null;
+  return k === "website" ? host(v) : k === "country" ? code(v) : v;
+};
+const straddles = (t: Truth, c: Customer) => fitFrom({ country: { value: c.country, link: "" }, size: t.size, people: null }, c) === "unknown" && t.size.value !== "unknown";
+const inCode = (t: Truth): Truth => ({ ...t, country: t.country.value === "unknown" ? t.country : { ...t.country, value: code(t.country.value) } as Truth["country"] });
+
+export function checkTruth(cs: readonly Company[], a: Sheet, b: Sheet, settled: Sheet, customer: Customer, testOn?: string): { problems: string[]; notes: string[]; parts: Part[] } {
+  const problems: string[] = [], notes: string[] = [], named = [["first", a], ["second", b], ["settled", settled]] as const, of = (s: Sheet, id: string) => s.companies.find((t) => t.id === id);
+  for (const [name, s] of named) {
     if (!s.filled_in_by.trim() || !isDay(s.finished_on)) problems.push(`${name}: name or date missing`);
     if (s.saw_results) problems.push(`${name}: filled in after seeing results, so it cannot be used`);
     if (testOn && isDay(s.finished_on) && s.finished_on > testOn) problems.push(`${name}: finished after the test`);
     const missing = cs.filter((c) => s.companies.filter((t) => t.id === c.id).length !== 1).map((c) => c.id); if (missing.length) problems.push(`${name}: not there once: ${missing.join(", ")}`);
-    for (const t of s.companies) {
-      for (const k of ["website", "country", "size"] as const) if (t[k].value !== "unknown" && !/^https:\/\//.test(t[k].link ?? "")) problems.push(`${name} ${t.id}: ${k} has no link`);
+    const mine = s.companies.filter((t) => cs.some((c) => c.id === t.id)), open = mine.filter((t) => t.approved !== true).map((t) => t.id);
+    if (open.length) problems.push(`${name}: not yet checked and approved by that person: ${open.length} of ${cs.length}${open.length <= 5 ? ` (${open.join(", ")})` : ""}`);
+    for (const t of mine) {
       if (t.website.value !== "unknown" && !host(t.website.value)) problems.push(`${name} ${t.id}: that website is not an address`);
-      if (t.size.value !== "unknown" && !(SIZES as readonly string[]).includes(t.size.value)) problems.push(`${name} ${t.id}: unknown size "${t.size.value}"`);
       if (t.events.some((e) => !isDay(e.date) || !/^https:\/\//.test(e.link))) problems.push(`${name} ${t.id}: an event without a day or a link`);
+      for (const p of answerProblems(inCode(t), customer, s.finished_on, fitFrom)) problems.push(`${name} ${t.id}: ${p}`);
     }
   }
-  if (a.filled_in_by.trim().toLowerCase() === b.filled_in_by.trim().toLowerCase()) problems.push("both sheets are by one person");
-  const share = (f: (t: Truth) => unknown) => { const pairs = cs.map((c) => [a, b].map((s) => s.companies.find((t) => t.id === c.id))).filter((p) => p[0] && p[1]); return pairs.length ? +(pairs.filter(([x, y]) => f(x!) === f(y!)).length / pairs.length).toFixed(2) : 0; };
-  const agreement = { website: share((t) => t.website.value === "unknown" ? "unknown" : host(t.website.value)), country: share((t) => t.country.value.trim().toLowerCase()), size: share((t) => t.size.value), fits: share((t) => t.fits) };
-  for (const [k, v] of Object.entries(agreement)) if (v < AGREEMENT) problems.push(`the two people agree on ${k} for only ${Math.round(v * 100)}%: the question is not clear enough to measure anything against`);
-  return { problems, agreement };
+  if (a.filled_in_by.trim() && a.filled_in_by.trim().toLowerCase() === b.filled_in_by.trim().toLowerCase()) problems.push("both sheets are by one person");
+  const bare = (s: Sheet) => JSON.stringify(cs.map((c) => { const t = of(s, c.id); return t && [t.website, t.country, t.size, t.people ?? null]; }));
+  if (cs.some((c) => { const t = of(a, c.id); return t && FIELDS.some((k) => plain(t, k)); }) && bare(a) === bare(b)) problems.push("both sheets have exactly the same answers, links and quotes: that is one sheet, not two people");
+  if (isDay(settled.finished_on) && [a, b].some((s) => isDay(s.finished_on) && s.finished_on > settled.finished_on)) problems.push("settled: finished before both people were done");
+
+  for (const c of cs) {
+    const x = of(a, c.id), y = of(b, c.id), z = of(settled, c.id); if (!x || !y || !z) continue;
+    for (const k of FIELDS) {
+      const [p, q, r] = [x, y, z].map((t) => plain(t, k));
+      const odd = r === null ? (p !== null && p === q ? "both people had the same answer, and it was dropped" : null) : p === null && q === null ? "nobody had found this on their own" : p !== null && p === q && r !== p ? "both people agreed on something else" : r !== p && r !== q ? "neither person had said this" : null;
+      if (odd && !z.why?.trim()) problems.push(`settled ${c.id}: ${k}: ${odd}. Write in "why" what changed`);
+    }
+    // The list promised a mix. A company that turns out otherwise is swapped before the test, never after.
+    const size = fitFrom({ country: { value: customer.country, link: "" }, size: z.size, people: z.people }, customer), small = size === false && !["501-1000", "over_1000"].includes(z.size.value) && !(z.people && z.people.count > customer.max);
+    if (c.under_20_people && z.size.value !== "unknown" && size === true) problems.push(`${c.id}: listed as under 20 people, but the evidence says otherwise. Replace it, or correct the list`);
+    else if (c.under_20_people && !small) notes.push(`${c.id}: listed as under 20 people, and that is not shown yet`);
+    if (plain(z, "country") !== null && (plain(z, "country") === "US") === c.outside_us) problems.push(`${c.id}: listed as ${c.outside_us ? "outside the US" : "US"}, but the settled country is ${plain(z, "country")}. Correct the list`);
+  }
+
+  const measure = (part: string, list: readonly Company[]): Part => {
+    const rows = list.map((c) => [of(a, c.id), of(b, c.id), of(settled, c.id)] as const), fields = {} as Record<Field, Shares>;
+    for (const k of FIELDS) {
+      const v = rows.map((r) => r.map((t) => t ? plain(t, k) : null)), both = v.filter(([x, y]) => x !== null && y !== null);
+      fields[k] = { of: list.length, both: both.length, one: v.filter(([x, y]) => (x === null) !== (y === null)).length, neither: v.filter(([x, y]) => x === null && y === null).length, settled: v.filter((x) => x[2] !== null).length, same: both.filter(([x, y]) => x === y).length };
+    }
+    const z = rows.map((r) => r[2]).filter((t): t is Truth => !!t), sided = z.filter((t) => straddles(t, customer));
+    return { part, companies: list.length, fields, fit: { yes: z.filter((t) => t.fits === true).length, no: z.filter((t) => t.fits === false).length, unknown: z.filter((t) => t.fits === "unknown").length }, on_both_sides: { companies: sided.length, shown: sided.filter((t) => fitFrom({ country: { value: customer.country, link: "" }, size: t.size, people: t.people }, customer) !== "unknown").length } };
+  };
+  // The first ten decide whether anything more is bought, so they must hold up on their own.
+  const parts = [measure("first ten", cs.slice(0, FIRST_PART)), ...(cs.length > FIRST_PART ? [measure("all", cs)] : [])];
+  for (const p of parts) {
+    for (const k of FIELDS) {
+      const f = p.fields[k];
+      if (f.both < COVERAGE * f.of - 1e-9) problems.push(`${p.part}: both people found evidence for ${k} on only ${f.both} of ${f.of}; ${Math.ceil(COVERAGE * f.of - 1e-9)} are needed`);
+      if (f.both && f.same / f.both < AGREEMENT - 1e-9) problems.push(`${p.part}: where both answered, they agree on ${k} for only ${f.same} of ${f.both}: the question is not clear enough to measure anything against`);
+    }
+    const need = p.part === "all" ? NOT_A_FIT.all : NOT_A_FIT.first;
+    if (p.fit.no < need) problems.push(`${p.part}: only ${p.fit.no} companies are shown not to fit; ${need} are needed, or a wrong "fit" could go unnoticed`);
+  }
+  const linkedin = settled.companies.filter((t) => cs.some((c) => c.id === t.id) && t.size.value !== "unknown" && /(^|\.)linkedin\.com$/.test(host(t.size.link ?? "") ?? "")).map((t) => t.id);
+  if (linkedin.length) notes.push(`the size of ${linkedin.length} companies rests on LinkedIn alone, which today's path reads too. An error there would go unnoticed. A second source is better: ${linkedin.join(", ")}`);
+  return { problems, notes, parts };
+}
+
+/** Coverage and agreement, apart. An "unknown" on both sides is never an agreement. */
+export function showParts(parts: readonly Part[]): string[] {
+  const pct = (n: number, of: number) => of ? `${Math.round(n / of * 100)}%` : "-";
+  return parts.flatMap((p) => [`${p.part}: ${p.companies} companies`, "  question   both found evidence   only one   nobody   settled   agree, where both answered",
+    ...FIELDS.map((k) => { const f = p.fields[k]; return `  ${k.padEnd(10)} ${`${f.both} of ${f.of} (${pct(f.both, f.of)})`.padEnd(21)} ${String(f.one).padEnd(10)} ${String(f.neither).padEnd(8)} ${String(f.settled).padEnd(9)} ${f.both ? `${f.same} of ${f.both} (${pct(f.same, f.both)})` : "nothing to compare"}`; }),
+    `  fits: ${p.fit.yes} yes, ${p.fit.no} no, ${p.fit.unknown} unknown (an unknown one cannot count against either path)`, `  size band on both sides of the minimum: ${p.on_both_sides.companies}, settled by a number of people: ${p.on_both_sides.shown}`]);
+}
+
+/** Two people's own sheets, before settling. Counts only: nobody learns here what the other person wrote. */
+export function checkTwo(cs: readonly Company[], a: Sheet, b: Sheet, customer: Customer): { problems: string[]; lines: string[] } {
+  const t = checkTruth(cs, a, b, template(cs), customer), lines = showParts(t.parts).filter((l) => !/^ {2}(fits:|size band)/.test(l)).map((l) => l.slice(0, 54) + l.slice(64)).map((l) => l.trimEnd());
+  return { problems: t.problems.filter((p) => !p.startsWith("settled") && !p.includes("shown not to fit")), lines };
+}
+
+/** A start for the settled sheet: what both people found on their own and agree on. Everything else stays open for them. Nothing is approved. */
+export function draftSettled(cs: readonly Company[], a: Sheet, b: Sheet, customer: Customer): { problems: string[]; sheet: Sheet; open: Record<string, { first: Partial<Truth>; second: Partial<Truth>; fields: string[] }> } {
+  const problems: string[] = [];
+  for (const [n, s] of [["first", a], ["second", b]] as const) {
+    if (!s.filled_in_by.trim() || !isDay(s.finished_on)) problems.push(`${n}: name or date missing`);
+    const todo = cs.filter((c) => s.companies.find((t) => t.id === c.id)?.approved !== true).length; if (todo) problems.push(`${n}: ${todo} companies are not approved yet. Neither person may see the other's answers before both are done`);
+  }
+  const sheet = template(cs), open: ReturnType<typeof draftSettled>["open"] = {};
+  if (problems.length) return { problems, sheet, open };
+  for (const t of sheet.companies) {
+    const x = inCode(a.companies.find((y) => y.id === t.id)!), y = inCode(b.companies.find((z) => z.id === t.id)!), fields: string[] = [];
+    for (const k of ["website", "country", "size"] as const) { const [p, q] = [plain(x, k), plain(y, k)]; if (p !== null && p === q) Object.assign(t, { [k]: x[k] }); else if (p !== null || q !== null) fields.push(k); }
+    const side = (p: People | null | undefined) => p ? p.count > customer.max ? 2 : p.count >= customer.min ? 1 : 0 : null;
+    if (side(x.people) !== null && side(x.people) === side(y.people)) t.people = x.people; else if (x.people || y.people) fields.push("people");
+    t.fits = fitFrom(t, customer);
+    if (fields.length) open[t.id] = { fields, first: { website: x.website, country: x.country, size: x.size, people: x.people }, second: { website: y.website, country: y.country, size: y.size, people: y.people } };
+  }
+  return { problems, sheet, open };
 }
 
 // ── the score ──
@@ -122,6 +264,7 @@ export function armScore(truth: readonly Truth[], rows: readonly Result[]) {
   const sites = rows.filter((r) => r.website && t(r.id).website.value !== "unknown"), slow = rows.map((r) => r.seconds).sort((a, b) => a - b), usd = rows.reduce((a, r) => a + r.usd, 0);
   return {
     website_right: sites.filter((r) => host(r.website!) === host(t(r.id).website.value)).length, website_wrong: sites.filter((r) => host(r.website!) !== host(t(r.id).website.value)).length,
+    not_checkable: { websites: rows.filter((r) => r.website && t(r.id).website.value === "unknown").length, called_a_fit: rows.filter((r) => r.fits === true && t(r.id).fits === "unknown").length },
     fits_wrongly: rows.filter((r) => r.fits === true && t(r.id).fits === false).length, fit_right: rows.filter((r) => r.fits !== "unknown" && r.fits === t(r.id).fits).length,
     claims: once.length, supported: ratio(once.filter((c) => c.supported).length, once.length), useful: ratio(good.length, once.length), useful_count: good.length, dated: ratio(once.filter((c) => c.dated).length, once.length),
     repeats_shown: claims.length - once.length, companies_with_something_useful: rows.filter((r) => r.claims.some((c) => !c.repeats && c.supported && c.useful)).length,
@@ -178,13 +321,24 @@ if (import.meta.main) {
   if (cost.apify_needs_approval) console.log(`The other ${companies.length - FIRST_PART} companies need a higher Apify limit, approved first.`);
   const sheets = flag("truth")?.split(",").map((f) => read(f) as Sheet), results = flag("score") ? read(flag("score")!) as Results : null;
   if (sheets) {
-    const t = checkTruth(companies, sheets[0], sheets[1], sheets[2], results?.tested_on);
-    console.log(t.problems.length ? `Truth sheets, problems:\n  ${t.problems.join("\n  ")}` : `The truth sheets are usable. Agreement: ${Object.entries(t.agreement).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(", ")}.`);
+    if (sheets.length !== 3 && sheets.length !== 2) { console.log("--truth needs two sheets, or two and the settled one."); Deno.exit(2); }
+    const profile = read(flag("profile") ?? new URL("profile.proposed.json", import.meta.url).pathname), customer = customerOf(profile), part = flag("part") === "first" ? companies.slice(0, FIRST_PART) : companies;
+    if (sheets.length === 2) {
+      const two = checkTwo(part, sheets[0], sheets[1], customer);
+      for (const l of two.lines) console.log(l);
+      console.log(two.problems.length ? `Not ready to settle:\n  ${two.problems.join("\n  ")}` : "Both sheets are ready. Now settle the differences."); Deno.exit(two.problems.length ? 1 : 0);
+    }
+    const t = checkTruth(part, sheets[0], sheets[1], sheets[2], customer, results?.tested_on);
+    console.log(`\nA fit is: headquarters in ${customer.country}, ${customer.min} to ${customer.max} people.`);
+    for (const l of showParts(t.parts)) console.log(l);
+    for (const n of t.notes) console.log(`note: ${n}`);
+    console.log(t.problems.length ? `The truth sheets are not ready:\n  ${t.problems.join("\n  ")}` : part.length < companies.length ? "The first ten hold up. The test needs all of them." : "The truth sheets are usable.");
     if (t.problems.length) Deno.exit(1);
     if (results) {
       const s = score(sheets[2].companies, results);
       for (const p of s.problems) console.log(`problem: ${p}`);
       for (const l of s.lines) console.log(`${l.passed ? "ok  " : "MISS"} ${l.measure.padEnd(34)} ${l.today.padStart(8)} ${l.with_alexandria.padStart(8)}   ${l.limit}`);
+      if (s.a && s.b) console.log(`Not checkable, because the truth is unknown: websites ${s.a.not_checkable.websites} today, ${s.b.not_checkable.websites} with Alexandria; called a fit ${s.a.not_checkable.called_a_fit} and ${s.b.not_checkable.called_a_fit}.`);
       if (s.paired) console.log(`Companies with something useful only with Alexandria: ${s.paired.companies_gained}; only today: ${s.paired.companies_lost}. Chance alone would do this with probability ${s.paired.chance}.`);
       if (s.events_alone) console.log(`Counting news events alone, which both paths look for: ${s.events_alone.companies_gained} gained, ${s.events_alone.companies_lost} lost.`);
       for (const x of s.asides) console.log(`${x.question.padEnd(18)} ${x.arm.padEnd(16)} ${x.useful} useful of ${x.claims}, ${x.supported} supported, $${x.usd.toFixed(3)}`);

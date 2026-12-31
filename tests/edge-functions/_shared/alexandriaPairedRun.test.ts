@@ -41,8 +41,8 @@ function world(over: Say = () => null) {
   };
   return { fetch, sent };
 }
-const truth = (): Truth[] => list.map((c) => ({ id: c.id, website: { value: `https://www.${dom(c.name)}`, link: "https://register.example/1" }, country: { value: "US", link: "https://register.example/1" }, size: { value: "51-200", link: "https://register.example/1" }, fits: true, events: [] }));
-const sheet = (by: string): Sheet => ({ filled_in_by: by, finished_on: "2026-12-30", saw_results: false, companies: truth() });
+const truth = (by = "S"): Truth[] => list.map((c) => ({ id: c.id, website: { value: `https://www.${dom(c.name)}`, link: `https://register.example/${by}` }, country: { value: c.outside_us ? "GB" : "US", link: `https://register.example/${by}` }, size: { value: c.under_20_people ? "1-10" : "51-200", link: `https://register.example/${by}` }, people: null, fits: !c.outside_us && !c.under_20_people, events: [], approved: true }));
+const sheet = (by: string): Sheet => ({ filled_in_by: by, finished_on: "2026-12-30", saw_results: false, companies: truth(by) });
 function desk(w = world(), files: Record<string, unknown> = {}) {
   let kept = JSON.stringify(nothing()), t = 0;
   const out: string[] = [], store: Record<string, unknown> = { "a.json": sheet("A"), "b.json": sheet("B"), "s.json": sheet("A and B"), ...files }, keys: string[] = [], asked: string[] = [];
@@ -56,11 +56,12 @@ Deno.test("nothing is sent or asked for until the list, the truth, the terms and
   assertEquals(await d.go(), 0); assert(d.last().includes("Dry run")); assert(d.last().includes("can pass an approved limit"), "the whole test needs a higher Apify limit");
   assertEquals(await d.go("--live=first", TERMS), 1); assert(d.last().includes("Add --truth="));
   assertEquals(await d.go("--live=first", TRUTH), 1); assert(d.last().includes("Terms not marked as accepted"));
+  const blind = desk(world(), Object.fromEntries(["a", "b", "s"].map((f) => [`${f}.json`, { ...sheet(f), companies: truth(f).map((t) => ({ ...t, website: { value: "unknown", link: null } })) }]))); assertEquals(await blind.go(...live), 1); assert(blind.last().includes("found evidence for website on only 0 of 10"));
   const late = desk(world(), { "a.json": { ...sheet("A"), saw_results: true } }); assertEquals(await late.go(...live), 1);
   assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1);
   const no = desk(); no.io.confirm = () => false; assertEquals(await no.go(...live), 1);
   assertEquals(await main(live, [{ ...list[0], name: "" }, ...list.slice(1)], profile, d.io), 1);
-  for (const x of [d, late, no]) assertEquals([x.w.sent.length, x.keys.length], [0, 0]);
+  for (const x of [d, blind, late, no]) assertEquals([x.w.sent.length, x.keys.length], [0, 0]);
   assertEquals([await d.go("--live=all"), await d.go("--spend"), await d.go("--rebuild", "--live=first")], [2, 2, 2]);
 });
 

@@ -15,7 +15,7 @@
 | **4** | Mappers, now connected to the adapter | **Built** | |
 | **5** | Free contract check, then first calls with a hard limit of 80 credits | **Done.** 59 credits of at most 80. 11 of 12 tools answered; the twelfth was asked for a filing that does not exist. `LIVE_TEST_RUNBOOK.md` | **Spending**, given |
 | **6** | Correct mappers and prices from real answers | **Built.** To confirm: one free reread of the stored answers on your Mac | None |
-| **7** | Paired benchmark on 30 real companies | **Ready offline**: 24 names and the limits approved, script built and tested on invented answers. Missing: six company names, the confirmed profile, the truth, and approval to spend. `QUALITY_BENCHMARK_PLAN.md` | **Spending** |
+| **7** | Paired benchmark on 30 real companies | **Ready offline**: 24 names and the limits approved, script built and tested on invented answers. List and customer profile are complete. Missing: the truth from two people, and approval to spend. `QUALITY_BENCHMARK_PLAN.md` | **Spending** |
 | **8** | Decide per tool: keep, change or drop | After 7 | **Decision** |
 | **9** | LISA shortlist checking, for tools that passed. First connection to a function | After 0a, 8 | Code |
 | **10** | ATLAS website gap and trigger check, plus reuse of LISA purchases | After 9. Agree the ATLAS files with Account B | Code |

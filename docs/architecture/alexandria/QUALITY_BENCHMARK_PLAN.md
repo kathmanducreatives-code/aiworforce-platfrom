@@ -38,9 +38,9 @@ The run uses the product's real modules for reading provider answers, evidence l
 
 | Part | Status |
 |---|---|
-| Company list | 24 names approved. **You add six companies under 20 people from your own market** |
-| Ideal customer, job titles, topics | Proposed in `profile.proposed.json`: US headquarters, 20 to 500 people, watching for expansion. **You confirm or change it before anyone fills in the truth** |
-| Truth sheets | Empty sheet and checker ready. **Two people fill them in** |
+| Company list | Complete: 24 approved names and your six companies under 20 people |
+| Ideal customer, job titles, topics | Approved on 31 December 2026: US headquarters, 20 to 500 people, watching for expansion (`profile.proposed.json`) |
+| Truth sheets | An offline review page with links to read, and a stricter checker. **Two people fill them in** |
 | Limits and verdict | Approved and fixed on 31 December 2026, in code, before any result |
 | Highest cost | Calculated from the reviewed prices, and corrected (below) |
 | Scoring | Ready and tested on invented results |
@@ -60,10 +60,37 @@ A person adds the job board address for up to ten, read from the company's own s
 
 ### The truth
 
-1. Two people each fill in a sheet: website, country, size band, fit, and real events of the last 180 days. Every answer has a link. "Unknown" is a valid answer.
-2. **Fit** is judged against the ideal customer in the profile, fixed before they start. It names one country, because the product reads two countries as two rules that both must hold.
-3. They work alone, before any result exists. Then they settle differences in a third sheet.
-4. The checker refuses the sheets if one person filled in both, if a link is missing, if they were finished after the test, or if the two agree on less than 80%. Then the question was unclear, and nothing can be measured against it.
+Two people each write down what is true, alone, before any result exists. Then they settle their differences together.
+
+**Questions per company:** website, headquarters country and size, each with a link. The fit follows from the answers. News is not scored, so nobody collects it.
+
+**The checker refuses the sheets if:**
+
+| Rule | Why |
+|---|---|
+| Either person has not approved every company themselves | Links found by an AI are only places to look |
+| Both sheets are by one person, or have exactly the same answers, links and quotes | That is one judgment, counted twice |
+| A sheet was finished after the test started | The truth comes first |
+| **Coverage:** both people found evidence for fewer than 80% of the companies, on any question | Two people who both know nothing agree on nothing |
+| **Agreement:** where both answered, fewer than 80% of the answers match | The question was unclear |
+| Fewer than 3 of the first ten, or 8 of all, are shown **not** to fit | Otherwise "wrongly called a fit" could never fail |
+| A settled answer that neither person had, or that drops what both had, without a reason | Settling is for differences |
+| The list says "under 20 people" or "outside the US", and the evidence says otherwise | The company is replaced before the test |
+
+Coverage and agreement are shown separately, for the first ten and for all 30, because the first ten decide whether anything more is bought.
+
+**Corrected on 31 December 2026.** Before, two "unknown" answers counted as agreement, so 30 empty companies would have passed. The scoring also skips unknown truth, so the limits for wrong websites and wrong fits would have passed too. The score now also says how many results the truth cannot judge.
+
+**11 to 50 people.** This band lies on both sides of the customer's minimum of 20. The product never settles it from the band: it answers "unknown". That stays as it is. The truth needs more, because it must know the right answer:
+
+- a number of people, the sentence that says it, a link, and a date within the last 12 months
+- from the company, an official record or a news report
+- or 20 and more named staff, counted on the company's own team page. Fewer names show nothing, because such pages leave people out
+- never from LinkedIn profiles or directories: profiles are not staff, and directories guess
+
+Without that, the fit stays "unknown" and is not scored. A test compares this rule with the product's own for every size band.
+
+**A known weak point:** if a size comes only from LinkedIn, an error there goes unnoticed, because today's path reads LinkedIn too. The checker names those companies.
 
 ### The two paths
 
