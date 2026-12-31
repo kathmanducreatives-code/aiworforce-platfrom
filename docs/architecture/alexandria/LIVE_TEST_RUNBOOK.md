@@ -6,7 +6,7 @@ Each part needs your approval and is run by you. After each part, send the outpu
 
 | | |
 |---|---|
-| Code | `2ff296a9d481bfd4f83fbd349e8320ce31f18971` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `88c94bfc91a62e9e3aef2e019fbddd11c59c507c` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -20,6 +20,7 @@ Each part needs your approval and is run by you. After each part, send the outpu
 | **C4** | Reread everything, with quality counts | Read only, offline | 0 |
 | **D** | Database rules on Brain TEST, everything still off | **Changes the database** | 0 |
 | **E1** | 30-company test: names, profile, truth | Free, offline | 0 |
+| **E1a** | Instead of E1: the automated reference, without truth sheets | Free, offline | 0 |
 | **E2** | The first ten companies. **Not approved yet** | **Spends** | At most 415 credits and $0.20 of Apify |
 | **E3** | The judges and the score | Free, offline | 0 |
 | **E4** | The other twenty. **Needs a higher Apify limit first** | **Spends** | At most 1,295 credits and $0.72 with E2 |
@@ -35,7 +36,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria 2ff296a9d481bfd4f83fbd349e8320ce31f18971 && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria 88c94bfc91a62e9e3aef2e019fbddd11c59c507c && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -47,7 +48,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 2ff296a9d481bfd4f83fbd349e8320ce31f18971
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 88c94bfc91a62e9e3aef2e019fbddd11c59c507c
 ```
 
 ## A. Preflight (read only)
@@ -222,7 +223,7 @@ It reads the answers already on your Mac with the corrected mappers and prints c
 **1.** Update the folder. This keeps `out/`:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 2ff296a9d481bfd4f83fbd349e8320ce31f18971
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 88c94bfc91a62e9e3aef2e019fbddd11c59c507c
 ```
 
 **2.** Reread:
@@ -352,6 +353,28 @@ deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.j
 ```
 
 **Expected:** "The truth sheets are usable." Send me the output. It holds counts and company ids, and at most a country or size where the list was wrong.
+
+### E1a. Instead of E1: the automated reference (free, offline)
+
+AI researches the answers in two separate passes and a script checks every quote. How and why: `../REFERENCE_DATA.md`. **It is not human-reviewed truth**, and every output says so. E1 stays as it is for when people review the answers.
+
+The research runs in the cloud session. On your Mac you only check the file it delivers, `reference/reference.json`:
+
+```bash
+deno run --no-prompt --allow-read=../../.. automated.ts --check=reference/reference.json --companies=out/companies.json --part=first
+```
+
+**Expected when it is good enough:** "The first ten hold up." Otherwise it lists what is missing. Without `--part=first` it checks all 30, which the paid test needs.
+
+If a line says that a person must decide, open `reference/manual-review.json`. It shows the quotes. Send me your choice with the reason; nobody else fills it in for you.
+
+For E2, use `--automated=reference/reference.json` in place of `--truth=…`. Everything else stays the same, including the typed amount. For the score in E3, use this in place of `paired.ts --truth=… --score=…`:
+
+```bash
+deno run --no-prompt --allow-read=../../.. automated.ts --check=reference/reference.json --companies=out/companies.json --score=out/results.json
+```
+
+A test that was started one way cannot be finished the other way. The two judges in E3 are still people: this mode replaces the truth sheets, not them.
 
 ### E2. The first ten companies (SPENDS, only after a separate approval)
 
