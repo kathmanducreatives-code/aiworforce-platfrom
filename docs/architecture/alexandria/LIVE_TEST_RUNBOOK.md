@@ -6,7 +6,7 @@ Each part needs your approval and is run by you. After each part, send the outpu
 
 | | |
 |---|---|
-| Code | `88c94bfc91a62e9e3aef2e019fbddd11c59c507c` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `5e611c223722179b04a64a2710580af412554171` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -36,7 +36,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria 88c94bfc91a62e9e3aef2e019fbddd11c59c507c && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria 5e611c223722179b04a64a2710580af412554171 && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -48,7 +48,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 88c94bfc91a62e9e3aef2e019fbddd11c59c507c
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 5e611c223722179b04a64a2710580af412554171
 ```
 
 ## A. Preflight (read only)
@@ -223,7 +223,7 @@ It reads the answers already on your Mac with the corrected mappers and prints c
 **1.** Update the folder. This keeps `out/`:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 88c94bfc91a62e9e3aef2e019fbddd11c59c507c
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 5e611c223722179b04a64a2710580af412554171
 ```
 
 **2.** Reread:
@@ -358,7 +358,15 @@ deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.j
 
 AI researches the answers in two separate passes and a script checks every quote. How and why: `../REFERENCE_DATA.md`. **It is not human-reviewed truth**, and every output says so. E1 stays as it is for when people review the answers.
 
-The research runs in the cloud session. On your Mac you only check the file it delivers, `reference/reference.json`:
+**1. Your list.** Three companies were replaced on 31 December 2026. This keeps a copy, changes the three names and prints your six small companies:
+
+```bash
+cp -n out/companies.json out/companies.before.json; deno eval 'const f="out/companies.json",d=JSON.parse(Deno.readTextFileSync(f)),n={c02:["Tormach","Danuser"],c07:["Zocdoc","Owlet"],c09:["Cerebral","Electromed"]};for(const c of d.companies){const x=n[c.id];if(x&&c.name===x[0])c.name=x[1]}Deno.writeTextFileSync(f,JSON.stringify(d,null,1));for(const c of d.companies)if(n[c.id]||c.under_20_people)console.log(c.id,c.name,"("+c.industry+")")'
+```
+
+**Expected:** nine lines, with Danuser, Owlet and Electromed at c02, c07 and c09. **Undo:** `cp out/companies.before.json out/companies.json`. For people's truth sheets (E1), make new ones after this change.
+
+**2. Check the reference.** The research runs in the cloud session. On your Mac you only check the file it delivers, `reference/reference.json`:
 
 ```bash
 deno run --no-prompt --allow-read=../../.. automated.ts --check=reference/reference.json --companies=out/companies.json --part=first
