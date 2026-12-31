@@ -1,12 +1,12 @@
 # Alexandria: first live test and Brain TEST database
 
-**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **Next: reread the stored answers (free), then C2.**
+**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **C2 passed** on 31 December at `025c39be`: 8 credits on the balance (8111 to 8103), on the test key and on our record. **Next: reread the stored answers (free), then C3.**
 
 Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
 
 | | |
 |---|---|
-| Code | `025c39bef6fbb674f3f4fbad4d6dec9dcfe70d36` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `7bc441733f84a1cd7a7c90f304251e415d0227f9` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -16,7 +16,7 @@ Each part needs your approval and is run by you. After each part, send the outpu
 | **B** | Free contract check, on your Mac | Read only | 0 credits |
 | **C1** | Two first calls, on your Mac | **Spends** | At most 1 credit |
 | **C2** | One Hirebase search for two jobs, to settle how it is billed | **Spends** | At most 8 credits |
-| **C3** | The other nine tools | **Spends** | 64 credits expected with C1 and C2, 80 at most ($0.16) |
+| **C3** | The other nine tools | **Spends** | At most 55 more credits ($0.11), so 64 in total. The script cannot pass 80 |
 | **D** | Database rules on Brain TEST, everything still off | **Changes the database** | 0 |
 
 B and C use no database, no hosted function and no customer data. D can wait until C is done.
@@ -30,7 +30,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria 025c39bef6fbb674f3f4fbad4d6dec9dcfe70d36 && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria 7bc441733f84a1cd7a7c90f304251e415d0227f9 && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -42,7 +42,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 025c39bef6fbb674f3f4fbad4d6dec9dcfe70d36
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 7bc441733f84a1cd7a7c90f304251e415d0227f9
 ```
 
 ## A. Preflight (read only)
@@ -83,7 +83,7 @@ See the plan first. This sends nothing and needs no key:
 deno run --allow-read=scripts/alexandria-smoke scripts/alexandria-smoke/run.ts
 ```
 
-**Expected:** 12 lines and `At most 64 credits ($0.128). Already used or held: 0. Hard limit: 80 ($0.160).` The questions are public companies in `inputs.example.json`. On 30 December 2026 the employers' own public pages showed 14 open jobs on Lever (`outreach`), 244 on Greenhouse and 58 on Ashby. The Workable board could not be confirmed.
+**Expected before any purchase:** 12 lines and `At most 64 more credits ($0.128). Already used or held: 0. Together at most 64. Hard limit: 80 ($0.160).` After C1 and C2: see C3. The questions are public companies in `inputs.example.json`. On 30 December 2026 the employers' own public pages showed 14 open jobs on Lever (`outreach`), 244 on Greenhouse and 58 on Ashby. The Workable board `workable` does not seem to exist, so the test now asks for `blueground`, the board in Firecrawl's own example.
 
 **Terms for C1, read on 30 December 2026.** An owner or administrator of the Firecrawl account must accept. The first use counts as acceptance.
 
@@ -126,7 +126,7 @@ For the website, the report did not say why none was chosen. The free step below
 deno run --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --reread
 ```
 
-**Expected:** `read` for both tools and `2 stored answers read. Nothing was sent, bought or changed.` For Lever: `kept 1, companies 0; left out: 9 outside_date_window, 4 not_a_watched_role`. For the website: the reason, and where the known address stands among the suggestions. The result is in `out/reread.json`; `report.json` is not touched.
+**Expected:** `read` for each stored tool, with the credits recorded, then `3 stored answers read. Nothing was sent, bought or changed.` (2 before C2.) For Lever: `kept 1, companies 0; left out: 9 outside_date_window, 4 not_a_watched_role`. For the website: the reason, and where the known address stands among the suggestions. For Hirebase: `kept 1, companies 1`, then `billing: 1 listed + 1 folded duplicates, times 4 = 8 credits; 2 asked for`, then the names of the company fields. The result is in `out/reread.json`; `report.json` is not touched.
 
 **C2, the billing question, at most 8 credits.** One Hirebase search for two "Plant Manager" jobs in the United States from the last 30 days, and nothing else. Read the balance just before and a few minutes after.
 
@@ -138,23 +138,59 @@ deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --a
 
 It must show one line with `"limit":2` and `"days_ago":30`, then `At most 8 credits ($0.016). Already used or held: 1.` Only then type `SPEND 8`.
 
-| The balance falls by | Meaning |
-|---|---|
-| 8, with two jobs returned | Billed per job. Our count is right |
-| 4, with two jobs returned | Billed per call. A `CHECK` line appears and we still count 8 |
-| 4, with one job returned | Does not settle the question |
-| 0, `nothing_found` | No job matched. Does not settle the question |
-| more than 8 | **Stop** |
+**Result:** one job with one duplicate folded into it, one company, 8 credits everywhere. The charge is per posting and duplicates count. `ALEXANDRIA_PROVIDER_MATRIX.md` has the readings that were ruled out and the one that one purchase cannot exclude. **Do not repeat C2.**
 
-`similar_title_only` means Hirebase had no such job and offered others: paid for, but correctly not used.
+**C3, the other nine tools, at most 55 more credits ($0.11).** The answers from C1 and C2 are reused, not bought again. That holds until 6 January for Lever and 7 January for Hirebase. After that they cost up to 9 again and the preview says so.
 
-**C3, the rest.** The answers from C1 and C2 are reused, not bought again. It asks for `SPEND 64`, which includes C1 and C2.
+| Tool | Question | Credits | What a good answer looks like |
+|---|---|---|---|
+| PredictLeads events | GitLab | 10 | Events with an article address and a date. Few or none may be kept: only expansion news counts here |
+| PredictLeads openings | GitLab | 10 | Openings, "first seen" where no posting date exists |
+| Greenhouse | GitLab | 5 | 100 of about 243 jobs. About 10 kept, 143 `on_further_pages`, 65 `outside_date_window`, 25 `not_a_watched_role` |
+| Ashby | Ashby | 5 | About 53 jobs, none kept: 46 `outside_date_window`, 7 `not_a_watched_role` |
+| Workable | Blueground | 5 | 10 jobs read, the rest `on_further_pages` |
+| SEC Form D search | Anduril Industries | 5 | Filings under that exact name, others as `other_company` |
+| SEC Form D | One known filing | 5 | `kept 0, companies 0` is right: this answer is kept as it came |
+| Trends, over time | "warehouse automation", US | 5 | Same |
+| Trends, related | Same | 5 | Same |
+
+The job board counts are from the employers' own public pages on 31 December and change daily. An answer with an unknown company can be free, so the total may be below 64. An empty list still costs its price.
+
+**Terms for C3, read on 31 December 2026.** An owner or administrator of the Firecrawl account must accept. The first use counts as acceptance.
+
+| Applies to | Terms | What matters for C3 |
+|---|---|---|
+| All nine | [Firecrawl third-party data terms 2.1.0](https://www.firecrawl.dev/terms/third-party-data/general/2.1.0) | As for C1 |
+| PredictLeads (2 tools) | [Schedule BK-1.0.0](https://www.firecrawl.dev/terms/third-party-data/predictleads/BK-1.0.0), which includes [PredictLeads' own terms](https://predictleads.com/terms_and_conditions) of 15 December 2026 | Storing, use by an AI assistant and showing to signed-in customers are allowed. Not allowed: resale as it is, an API or download of it, pages open to anyone |
+| Greenhouse, Ashby, Workable | No schedule on Firecrawl's page, so only its [general terms](https://www.firecrawl.dev/terms-of-service) were found | Published job ads. Internal test only until Firecrawl answers question 9 |
+| SEC (2 tools) | No schedule on Firecrawl's page. Public US register | The notice names company officers. They are removed before anything is saved |
+| Firecrawl Trends (2 tools) | **No terms found** | Internal test only. The code refuses it for customers until question 2 is answered |
+
+If you do not accept one of these, do not run C3: ask me for a smaller plan.
+
+**1. Free, offline.** Update the folder as in Setup, then run the reread above. Send me its output.
+
+**2. Preview, 0 credits, no key:**
+
+```bash
+deno run --allow-read=scripts/alexandria-smoke scripts/alexandria-smoke/run.ts
+```
+
+**Expected:** three lines starting with `kept` (CompanyEnrich, Lever, Hirebase), nine with a price, then `At most 55 more credits ($0.110). Already used or held: 9. Together at most 64. Hard limit: 80 ($0.160).` **Stop if any number differs.**
+
+**3. Free contract check:** repeat part B. It must end with `All 12 are safe to use`.
+
+**4. Balance** (command under C1). It should say 8103 if nothing else used the account.
+
+**5. C3, spends at most 55 credits.** Only after approval. It asks for `SPEND 55`, then the key.
 
 ```bash
 deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --live=all --terms-accepted=companyenrich,lever-co,predictleads,hirebase,greenhouse-io,ashbyhq-com,workable,sec-gov,firecrawl-trends
 ```
 
-**Expected:** 12 lines and a total of at most 64. The test ends by itself if a price is higher than reviewed, or if an answer is lost.
+**Expected:** 12 lines, three with `reused`, and `Used or held in total:` at most `64 of 80`. **6.** Wait a few minutes and read the balance again: at least 8048.
+
+**The test ends by itself** if a price is higher than reviewed, an answer is lost, or the approved total would be passed. **You stop and send me the output** if it asks for a number other than 55, shows `UNCLEAR` or `CHECK`, or the balance falls by more than our total says. Do not run it a second time.
 
 **If you see `UNCLEAR`,** the printed option repeats that one request under the same id. Wait one minute, and do it within 24 hours. Add it to the same command in place of `--live`. If it stays unclear, take the real cost from the usage page.
 
@@ -164,7 +200,7 @@ deno run --allow-net=api.firecrawl.dev --allow-read=scripts/alexandria-smoke --a
 cat scripts/alexandria-smoke/out/report.json
 ```
 
-**Pass:** our total equals Firecrawl's, except for a Hirebase difference shown by `CHECK`; no price above the reviewed one; no unclear charge left; every answer is read or its rows are counted under a reason. This proves the calls and the prices. It does not prove quality: that is the paired 30-company test, approved separately.
+**Pass:** our total equals Firecrawl's; no price above the reviewed one; no unclear charge left; every answer is read or its rows are counted under a reason. This proves the calls and the prices. It does not prove quality: that is the paired 30-company test, approved separately.
 
 **Undo:** spent credits cannot be returned. Delete the test key in Firecrawl. `out/` also holds the licensed answers and the spending record that enforces the 80 limit. Do not delete it or run from another folder during the test. When I confirm that the report is read and nothing is unclear, delete it:
 
