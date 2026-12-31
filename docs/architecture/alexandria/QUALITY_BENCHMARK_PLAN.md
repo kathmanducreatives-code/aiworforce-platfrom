@@ -132,7 +132,7 @@ Instead of the truth sheets, AI can research the answers and a script checks eve
 - The first ten were researched before the rule on shared names was added to the instructions. For Tofutti and HealthLynked it applied.
 - Some numbers rest on one source that both passes read, such as a yearly report.
 
-**Web addresses:** an answer that differs from the known website is now checked before the score, with proof from the sites themselves (`../REFERENCE_DATA.md`). `electromed.com` counts for `smartvest.com` and `doctolib.com` for `doctolib.fr`. `doctolib.de` refuses scripts, so it stays unproven until a person decides. The same rule holds for both paths and both kinds of truth. The limit for wrong websites is unchanged.
+**Web addresses:** an answer that differs from the known website is now checked before the score, with proof from the sites themselves (`../REFERENCE_DATA.md`). `electromed.com` counts for `smartvest.com`. Doctolib refuses scripts much of the time: `doctolib.com` led to `doctolib.fr` in one try and was blocked in the next. If a tool answers with another Doctolib address, run the check again. If it stays unproven, a person decides. The same rule holds for both paths and both kinds of truth. The limit for wrong websites is unchanged.
 
 The dataset is in `scripts/alexandria-bench/paired/reference/`. A reference can be used for a test only while its companies are the same as in the list.
 
