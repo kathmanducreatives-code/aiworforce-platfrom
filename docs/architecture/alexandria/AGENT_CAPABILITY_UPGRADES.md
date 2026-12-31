@@ -87,12 +87,42 @@ This builds on work already open: ORION's commercial assessment is not yet wired
 | | |
 |---|---|
 | **Input** | Brain topics, competitors, LISA signals, ORION priorities |
-| **Output** | Today's weekly report, plus `search_interest { term, place, period, direction, enough_data }` |
+| **Output** | Today's weekly report, plus a timing sentence on existing ideas and at most three questions people search for |
 | **Cost** | About 10 credits a week |
 | **Works with** | `lisaToLyra`, ORION's content priorities |
 | **Must not** | Call relative interest "volume", or call a limited sample a platform-wide trend |
 
 Search interest may only be used in our own testing until Firecrawl confirms its licence.
+
+### From a search trend to a recommendation
+
+**Built offline** in `_shared/contentIntel/searchIdeas.ts`. No function uses it.
+
+> **Company Brain gives the reason. A source or your own experience gives the facts. Search interest only gives the timing.**
+
+| Step | Rule | If it fails |
+|---|---|---|
+| 1. Ask | Up to three topics from Company Brain or this week's signals | No question, no cost |
+| 2. Validate | Right place and term, enough data, checked within 14 days, clearly rising | Listed under "not offered" with the reason |
+| 3. Place | One of the customer's markets. No market in the Brain: shown with a warning | Not offered |
+| 4. Reason | Must be about a buyer problem, a goal, an offer or a point of their own. One general word such as "automation" is not enough | Not offered, however popular |
+| 5. Rule out | Brain exclusions, competitors' names, searches for jobs, share prices or logins, ideas already covered or turned down | Not offered |
+| 6. Facts | A sourced event from the last five weeks that LISA confirmed or the company itself announced, or the customer's own point | It stays a **question**: LYRA first asks what the customer has seen |
+| 7. Offer | At most three. Each shows why it fits, why now, its evidence, what may be said and what may not | |
+| 8. Approve | A person starts the draft. The usual checks and approval follow | |
+
+If the weekly report already has an idea on the subject, the trend only adds a "why now" sentence to it. It never changes the ranking or the evidence.
+
+**An invented example.** The Brain lists "cost of warehouse robots" as a buyer problem.
+
+- **Title:** Answer what people search for: "warehouse robots cost"
+- **Why you:** Your buyers struggle with "cost of warehouse robots".
+- **Why now:** Web searches for "warehouse robots cost" in United States grew very fast, which often means it started from almost nothing, among people who also searched for "warehouse automation" (checked 2026-12-31).
+- **Facts:** none yet. **Ask first:** What have you seen yourself about warehouse robots cost?
+
+**Never said:** that something is trending on LinkedIn, how many people search, a percentage, or that searches prove the point. `misstatesSearch` finds these in a draft. It is not connected to LYRA's checks yet, because that changes a live path.
+
+**Before connecting it:** a licence for Trends, step 9, and wording for the report with the design session.
 
 ## Company Brain: setup from a website
 

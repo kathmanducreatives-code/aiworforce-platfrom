@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-**Status, 30 December 2026.** Account A owns the complete Alexandria integration. Steps 0b, 2, 3 and 4 are built and tested offline on `claude/agentory-audit-roadmap-64uq8n`. Nothing is deployed, no migration is applied, and no provider was called. Alexandria is off, its allowance is zero, and no edge function imports it.
+**Status, 31 December 2026.** Account A owns the complete Alexandria integration. Steps 0b and 2 to 6 are done on `claude/agentory-audit-roadmap-64uq8n`; step 7 is prepared. The smoke tests used 59 credits ($0.118), all explained (`POST_SMOKE_TEST_REVIEW.md`). Nothing is deployed and no migration is applied. Alexandria is off, its allowance is zero, and no edge function imports it.
 
 ## Sequence
 
@@ -13,13 +13,13 @@
 | **2** | Adapter: reviewed tools, agent permissions, selection, contracts, errors, switches | **Built, off** | |
 | **3** | Ledger: monthly limit, buy once, unclear charges, licences, deletion | **Built, held migration** | Migration |
 | **4** | Mappers, now connected to the adapter | **Built** | |
-| **5** | Free contract check, then first calls with a hard limit of 80 credits | Free check run once: 11 of 12 match, and Hirebase contradicts itself about its unit. Corrected and repeated: all 12 safe. C1 done for 1 credit; it exposed four faults in reading, now fixed. C2 done for 8 credits: Hirebase bills per posting, folded duplicates included. C3 (at most 55 more) waits for approval. `LIVE_TEST_RUNBOOK.md` | **Spending** |
-| **6** | Correct mappers and prices from real answers | After 5 | None |
-| **7** | Paired benchmark on 30 real companies | After 6 | **Spending** |
+| **5** | Free contract check, then first calls with a hard limit of 80 credits | **Done.** 59 credits of at most 80. 11 of 12 tools answered; the twelfth was asked for a filing that does not exist. `LIVE_TEST_RUNBOOK.md` | **Spending**, given |
+| **6** | Correct mappers and prices from real answers | **Built.** To confirm: one free reread of the stored answers on your Mac | None |
+| **7** | Paired benchmark on 30 real companies | **Prepared offline**: company list, truth sheets, limits, cost, scoring. Missing: six company names, the truth, and the script that runs both paths. `QUALITY_BENCHMARK_PLAN.md` | **Spending** |
 | **8** | Decide per tool: keep, change or drop | After 7 | **Decision** |
 | **9** | LISA shortlist checking, for tools that passed. First connection to a function | After 0a, 8 | Code |
 | **10** | ATLAS website gap and trigger check, plus reuse of LISA purchases | After 9. Agree the ATLAS files with Account B | Code |
-| **11** | ORION evidence gaps, LYRA search interest | After 9 | Code |
+| **11** | ORION evidence gaps, LYRA search interest | LYRA part **built offline, not connected**. Connect after 9 and a licence for Trends | Code |
 | **12** | Onboarding: name to website choice | After 8, with the design session | Code and design |
 | **13** | Two-week trial on Brain TEST in one workspace | After 9 to 12 | **Deploy and spending** |
 
@@ -36,9 +36,12 @@ Step 5 needs neither Brain TEST nor a deployment. If step 7 shows no clear gain,
 | The only place that sends a request. One attempt | `client.ts` |
 | Purchases, in memory for tests and hosted | `ledger.ts` |
 | Run a plan, translate answers, recover a charge | `service.ts`, `_shared/lisa/alexandriaMap.ts` |
+| One vacancy from several tools is one vacancy | `_shared/lisa/samePosting.ts` |
+| Read search trends, and turn them into content suggestions | `_shared/contentIntel/searchInterest.ts`, `searchIdeas.ts` |
 | Compare the live catalogue with the reviewed one | `contract.ts` |
 | Database rules | `supabase/migrations-held/20261230120000_alexandria_purchases.sql` |
-| First real calls, run by a person | `scripts/alexandria-smoke/run.ts` |
+| First real calls, run by a person | `scripts/alexandria-smoke/run.ts`, `quality.ts` |
+| 30-company test: list, limits, cost, scoring. Buys nothing | `scripts/alexandria-bench/paired/` |
 
 ## Shared files edited
 
@@ -60,8 +63,9 @@ For Account B to review. Behaviour for Apify, LeadOcean and ordinary Firecrawl p
 
 ## Known limits
 
-- The answers used in tests are invented from the providers' published examples. Real fields may differ (step 6).
-- Search interest answers are stored but not translated yet. LYRA does not read them (step 11).
+- The answers used in tests are invented in the shape the providers publish. The real ones are on your Mac; the reread checks them there.
+- Search interest is translated, but LYRA is not connected to it (step 11).
+- A Form D is matched to a company by exact name only. SEC gives no website.
 - Nothing deletes due answers in a workspace that has stopped buying. See `INTELLIGENCE_ARCHITECTURE.md`.
 - What a check costs a customer in Agentory credits is not decided (before step 9).
 

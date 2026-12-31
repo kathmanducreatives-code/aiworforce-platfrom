@@ -23,6 +23,7 @@ import { type AlexandriaRequest, type MemoryPurchase, memoryPurchases, type Purc
 import { type BoardSystem, type Need, type Plan, planLookups, type Step } from "../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
 import { canonical, foldedIn, type Outcome, readResponse, rowsOf } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
 import { type Context, type Deps, type Evidence, type LookupResult, recoverPurchase, runLookups, translate } from "../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
+import { inWords, overlaps, quality } from "./quality.ts";
 import { chooseWebsite } from "../../supabase/functions/_shared/lisa/alexandriaMap.ts";
 import type { FetchLike } from "../../supabase/functions/_shared/discoveryProviders/http.ts";
 
@@ -30,7 +31,7 @@ import type { FetchLike } from "../../supabase/functions/_shared/discoveryProvid
 export const CAP = 80;
 const WS = "00000000-0000-4000-8000-00000000a1ea", MISSION = "smoke-1";
 
-export type Inputs = { watch_titles: string[]; boards: Record<BoardSystem, { slug: string; name: string; domain: string }> } & Record<"website_name" | "website_domain" | "events_domain" | "openings_domain" | "hiring_title" | "hiring_country" | "filing_name" | "filing_domain" | "filing_accession" | "trend_term" | "trend_country", string>;
+export type Inputs = { watch_titles: string[]; boards: Record<BoardSystem, { slug: string; name: string; domain: string }> } & Record<"website_name" | "website_domain" | "events_domain" | "openings_domain" | "hiring_title" | "hiring_country" | "filing_name" | "filing_domain" | "filing_accession" | "filing_cik" | "trend_term" | "trend_country", string>;
 export interface Io {
   fetch: FetchLike; say(s: string): void; key(): string; confirm(question: string, answer: string): boolean;
   load(): MemoryPurchase[]; save(rows: MemoryPurchase[]): void; report(r: unknown): void; now(): Date;
@@ -46,7 +47,7 @@ export async function plans(i: Inputs, stage: Stage): Promise<Plan[]> {
   if (stage === "unit") return [await planLookups("lisa", [hiring])];
   return [
     await planLookups("lisa", [...first, { need: "company_events", domain: i.events_domain }, { need: "company_openings", domain: i.openings_domain }, hiring,
-      board("greenhouse"), board("ashby"), board("workable"), { need: "funding_filing", name: i.filing_name }, { need: "filing_detail", accession: i.filing_accession }]),
+      board("greenhouse"), board("ashby"), board("workable"), { need: "funding_filing", name: i.filing_name }, { need: "filing_detail", accession: i.filing_accession, cik: i.filing_cik }]),
     await planLookups("lyra", [{ need: "search_interest", terms: [i.trend_term], geo: i.trend_country }, { need: "related_searches", term: i.trend_term, geo: i.trend_country }]),
   ];
 }
@@ -150,16 +151,21 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
 
   if (args.includes("--reread")) {
     if (args.length > 1) { io.say("Use --reread alone."); return 2; }
-    const steps = (await plans(inputs, "all")).flatMap((p) => p.steps), lines: unknown[] = [];
+    const steps = (await plans(inputs, "all")).flatMap((p) => p.steps), lines: unknown[] = [], read: { step: Step; data: unknown; about: Context["about"]; at: Date }[] = [];
     for (const row of io.load()) {
       const o = row.result as Outcome | null, step = steps.find((s) => s.capability === row.capability && canonical(s.options) === canonical(row.request.options));
       if (row.state !== "settled" || o?.kind !== "found") { io.say(`${row.state.padEnd(10)} ${row.capability}: no stored answer to read`); continue; }
       if (!step) { io.say(`skipped    ${row.capability}: asked with other questions than the present inputs`); continue; }
       // Read as on the day it was bought, so the same answer always gives the same counts.
       const l = { capability: row.capability, bought: new Date(row.createdAt).toISOString(), recorded_credits: row.actual, ...summary(step, translate(step, o.data, contextFor(step, inputs), new Date(row.createdAt)), o.data, inputs) };
-      lines.push(l); io.say(`read       ${row.capability}: ${row.actual} credits recorded`); const x = explain(l); if (x) io.say(x);
+      const about = contextFor(step, inputs).about, bought = new Date(row.createdAt), q = quality(step, o.data, about, inputs.watch_titles, bought);
+      lines.push({ ...l, quality: q }); read.push({ step, data: o.data, about, at: bought });
+      io.say(`read       ${row.capability}: ${row.actual} credits recorded`); const x = explain(l); if (x) io.say(x);
+      if (q) io.say(`     quality: ${inWords(q)}`);
     }
-    io.report({ kind: "reread", at: io.now().toISOString(), lines });
+    const same = overlaps(read, (n) => read[n].at);
+    for (const s of same) io.say(`same company, two tools: ${s.tools}: ${inWords(s.counts)}`);
+    io.report({ kind: "reread", at: io.now().toISOString(), lines, same_company_two_tools: same });
     io.say(`${lines.length} stored answers read. Nothing was sent, bought or changed.`);
     return lines.length ? 0 : 1;
   }
@@ -202,9 +208,9 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
   }
   const lines = results.map(({ r, step }) => {
     const row = ledger.rows.find((x) => x.key === r.provenance?.requestId), stored = row?.result as { data?: unknown; records?: number; duplicates?: number; statedCredits?: number } | null | undefined;
-    return { capability: r.capability, status: r.status, credits: r.credits, returned: stored?.records ?? null, folded_duplicates: stored?.duplicates ?? null, stated_credits: stored?.statedCredits ?? null, reviewed_price: byId(r.capability)?.credits, held: r.heldCredits, reused: r.reused, ...summary(step, r.status === "found" && stored?.data !== undefined ? translate(step, stored.data, contextFor(step, inputs), io.now()) : null, stored?.data, inputs) };
+    return { capability: r.capability, status: r.status, credits: r.credits, returned: stored?.records ?? null, folded_duplicates: stored?.duplicates ?? null, stated_credits: stored?.statedCredits ?? null, reviewed_price: byId(r.capability)?.credits, error: r.detail ?? null, held: r.heldCredits, reused: r.reused, ...summary(step, r.status === "found" && stored?.data !== undefined ? translate(step, stored.data, contextFor(step, inputs), io.now()) : null, stored?.data, inputs) };
   });
-  for (const l of lines) { io.say(`${l.status.padEnd(16)} ${String(l.credits).padStart(3)} credits  ${l.held ? `${l.held} held  ` : ""}${l.reused ? "reused  " : ""}${l.capability}`); const x = explain(l); if (x) io.say(x); }
+  for (const l of lines) { io.say(`${l.status.padEnd(16)} ${String(l.credits).padStart(3)} credits  ${l.held ? `${l.held} held  ` : ""}${l.reused ? "reused  " : ""}${l.capability}${l.error ? ` (${l.error})` : ""}`); const x = explain(l); if (x) io.say(x); }
   for (const l of lines) if (l.stated_credits !== null) io.say(`CHECK: Firecrawl stated ${l.stated_credits} credits for ${l.returned} records of ${l.capability}. Counted at the higher price until the usage page shows which is right.`);
   const total = spent(ledger.rows), unclear = ledger.rows.filter((r) => r.state === "uncertain" || r.state === "reserved");
   io.report({ kind: "live", stage: live, at: io.now().toISOString(), used_or_held: total, cap: CAP, unclear: unclear.map((r) => ({ id: r.key, capability: r.capability, held: r.credits })), lines });

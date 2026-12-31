@@ -15,7 +15,7 @@ export const SENT: Readonly<Record<string, readonly string[]>> = {
   "lever-co/jobs/postings": ["company", "limit"],
   "workable/jobs/employer_jobs": ["account"],
   "sec-gov/filings/form_d_search": ["query", "include_amendments"],
-  "sec-gov/filings/form_d": ["accession_number"],
+  "sec-gov/filings/form_d": ["accession_number", "cik"],
   "firecrawl-trends/trends/interest_over_time": ["keywords", "time", "geo"],
   "firecrawl-trends/trends/related_queries": ["keyword", "time", "geo"],
 };

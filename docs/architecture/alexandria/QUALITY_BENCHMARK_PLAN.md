@@ -32,63 +32,101 @@ The run uses the product's real modules for reading provider answers, evidence l
 
 ## Live test: same companies, both ways
 
-**Proposed. Needs your approval at each stage.**
+**Prepared. Not started. It needs your approval and spends up to $2.90.**
 
-**Companies:** 30 real ones, five each from manufacturing, healthcare, software, logistics, construction and professional services. At least eight outside the US, six under 20 employees, and four sharing a name with another company. None chosen from provider results.
+### What is ready, and what is missing
 
-**Truth:** two people record each company's website, country, size band and any real event in the last 180 days, with a link, **before** seeing results. They settle disagreements together. "Could not be determined" is a valid answer.
+| Part | Status |
+|---|---|
+| Company list | 24 names proposed, in the agreed mix. **You add six companies under 20 people from your own market** and change any name you like |
+| Truth sheets | Empty sheet and checker ready. **Two people fill them in** |
+| Limits and verdict | Fixed on 31 December 2026, in code, before any result |
+| Highest cost | Calculated from the reviewed prices |
+| Scoring | Ready and tested on invented results |
+| The script that runs both paths and records the results | **Not built.** I build it after you approve the list and the limits. It reuses the smoke test's ledger, hidden key and hard limit |
 
-**Fairness:** same companies, same day, same limits. People judging usefulness do not see which path produced a result. All failures count.
+Check the list and its cost, offline and free:
 
-### Measures
+```bash
+deno run --allow-read scripts/alexandria-bench/paired/paired.ts
+```
 
-| Dimension | How it is measured | Needed to continue |
+### The companies
+
+30 real ones, five each from manufacturing, healthcare, software, logistics, construction and professional services. At least eight outside the US, six under 20 people, and four that share their name with something else (proposed: Linear, Mercury, Suffolk Construction, Mace). None comes from a provider's results, and the list gives no websites away.
+
+A person adds the job board address for up to ten, read from the company's own site, and marks up to ten US companies for the SEC check.
+
+### The truth
+
+1. Two people each fill in a sheet: website, country, size band, fit, and real events of the last 180 days. Every answer has a link. "Unknown" is a valid answer.
+2. **Fit** is judged against one ideal customer profile, written down before they start.
+3. They work alone, before any result exists. Then they settle differences in a third sheet.
+4. The checker refuses the sheets if one person filled in both, if a link is missing, if they were finished after the test, or if the two agree on less than 80%. Then the question was unclear, and nothing can be measured against it.
+
+### The two paths
+
+- **Today:** LISA's search and page reading, plus Apify's company record and job search. Unchanged rules.
+- **With Alexandria:** the same, plus the tools below.
+- Same companies, same day, same limits. Failures count.
+- Two judges read every claim, mixed, without knowing which path found it. They mark: does the source support it, and would I act on it?
+
+### Limits
+
+| Measure | Limit | If missed |
 |---|---|---|
-| Company identity | Accepted websites that are correct | No more than 1 wrong in 30 |
-| Qualification | Decisions matching the people's, using today's rules unchanged | No increase in wrong "qualified" |
-| Evidence reliability | Claims supported when a person opens the source | At least 90% |
-| Signal relevance | "Would you act on this?" | At least 10 percentage points better than today |
-| Freshness | Days between event and finding, and share with a true event date | At least half dated |
-| Coverage | Companies with any correct useful fact, by industry and country | Reported, with weak groups named |
-| Cost per useful result | All credits, including empty and held | No worse than twice today's |
-| Speed | Middle and slowest-5% time per company | Under 60 seconds at the slow end |
-| Duplicates | Repeated facts shown, and questions bought twice | Zero bought twice |
-| Failures | Each failure labelled correctly. Also tested by forced errors offline | Every one |
-| Working together | One LISA finding followed through ORION and ATLAS without a second purchase | 5 of 5 |
+| Wrong websites accepted | At most 1 | **Stop** |
+| Companies wrongly called a fit | No more than today | **Stop** |
+| Claims the source supports | At least 90% | **Stop** |
+| Claims both judges would act on | 10 points above today | Fix and repeat |
+| Claims with a real date | At least half | Fix and repeat |
+| The same thing shown twice | None | Fix and repeat |
+| Cost of one useful claim | At most twice today | Fix and repeat |
+| Slowest 5% of companies | Under 60 seconds | Fix and repeat |
+| Bought twice, or failures labelled wrongly | None | Fix and repeat |
 
-These limits are proposals for you to adjust before the test, not after it.
+**Go on** needs every limit met **and** a gain larger than chance: companies with something useful only with Alexandria, against those only today. Six to none is enough, five to none is not. Otherwise the answer is "too close to call". More coverage never makes up for wrong answers.
 
-**What 30 companies can show:** large differences only. Even zero wrong websites in 30 would allow a true error rate of up to about 10%. Results by industry (five companies each) are hints, not findings.
+**What 30 companies can show:** large differences only. Even zero wrong websites would allow a true error rate of up to about 10%. Results by industry are hints.
 
-### Budget
+**Tool by tool:** a tool is kept only if it brought useful claims that no other tool brought, at no more than twice today's cost each. Expect to keep three to five of twelve.
 
-Dollar figures use $0.002 per credit, the highest published rate. Prices are pinned, and each stage stops at its cap.
+### The most it can cost
 
-| Stage | What runs | Expected | Hard cap |
-|---|---|---|---|
-| **A. Free check** | Read live contracts and prices for the 12 pilot tools. Confirms plan access and field lists | 0 credits | 0 |
-| **B. First calls** | One call per pilot tool, two records from Hirebase | 64 credits | 80 credits, $0.16 |
-| **C. Paired test** | 30 companies, both paths | 1,235 credits and $0.28 Apify | 1,300 credits, $2.60, plus $0.30 Apify |
-| **D. Two-week trial** | One Brain TEST workspace | up to 500 credits | 500 credits, $1.00 |
-| **Total** | | | **1,880 credits, $3.76, plus $0.30 Apify: $4.06** |
+At $0.002 per credit, the highest published rate. Ten job boards and ten SEC checks are included.
 
-Stage C in detail: 30 website lookups (0), 30 event lookups (300), 30 opening lookups (300), 10 employer boards (50), 6 Hirebase searches of 10 (240), 10 Form D searches and 5 filings (75), 12 trend calls (60), 30 site checks (30), and today's path with 30 searches and 60 page reads (180). Apify: 30 company records and 6 job searches of 25.
+| What | At most |
+|---|---|
+| 30 website lookups | 0 credits |
+| 30 PredictLeads event lookups | 300 |
+| 30 PredictLeads job lookups | 300 |
+| 10 employer job boards | 50 |
+| 6 Hirebase searches of 10 jobs, duplicates included | 240 |
+| 10 SEC searches and 5 filings | 75 |
+| 6 topics in Search Trends, 2 calls each. For LYRA, judged separately | 60 |
+| Site checks for the websites, up to 3 per company | 90 |
+| Today's path: 30 searches and 60 pages | 180 |
+| **Total** | **1,295 credits, $2.59** |
+| Apify, 30 company records and 6 job searches | $0.28 |
+| **Together** | **$2.87. Hard limits: 1,300 credits ($2.60) and $0.30** |
 
-Not included: any plan upgrade, model use (rule-based page reading needs none; the TEST model budget is already used up) and the people's labelling time.
+**In two parts.** The first ten companies cost at most 330 credits ($0.66). If one of the three stop limits already fails, nothing more is bought.
 
-### Before stage A
+**Cheaper by 75 credits:** leave out the SEC tools and use SEC's free search. **By 60:** leave out Trends until its licence is clear.
 
-- Workspace-joining hole fixed, and the social-link cost guard in place.
-- Alexandria switched on for the Firecrawl account by its admin, with a separate key.
-- Before stage B: Firecrawl's answer on licences read, and provider terms accepted by a person.
+Already spent: 59 credits. After this test, at most $2.99 in total, with the two-week trial (500 credits, $1.00) still to be approved on its own.
+
+Not included: a plan upgrade, model use (none is needed) and people's time for the truth and the judging.
+
+### Before it starts
+
+- The free reread of the smoke test answers has been read, and nothing in it contradicts the mappers.
+- The list and the truth sheets pass the checker.
+- A person has accepted the terms of every provider that is used.
 
 ### Stop at once if
 
 - A charge does not match its pinned price.
 - A result appears in the wrong workspace.
-- Two unclear charges happen in one stage.
-- Stage B shows a tool's fields differ from its published contract. Fix the mapper before stage C.
-
-### After stage C
-
-Decide tool by tool. Keep a tool only if removing its results would have changed a correct decision. Expect to keep three to five of the twelve.
+- Two unclear charges happen.
+- A tool's fields differ from what the mapper reads.

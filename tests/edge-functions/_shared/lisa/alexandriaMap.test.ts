@@ -1,7 +1,7 @@
 // Provider answers become LISA records without gaining anything the provider did not say.
 // Shapes follow the published examples; every company here is invented.
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { chooseWebsite, companiesFromOpenings, filingDifference, mapFormD, mapNewsEvents, mapOpenings, observeOpenings } from "../../../../supabase/functions/_shared/lisa/alexandriaMap.ts";
+import { chooseWebsite, companiesFromOpenings, filingDifference, mapFormD, mapNewsEvents, mapOpenings, observeOpenings, settleWebsite } from "../../../../supabase/functions/_shared/lisa/alexandriaMap.ts";
 import { firecrawlSearchCredits } from "../../../../supabase/functions/_shared/lisa/costModel.ts";
 import { unitsToRecord } from "../../../../supabase/functions/_shared/lisa/pipeline.ts";
 import { POSTING_WINDOW_DAYS } from "../../../../supabase/functions/_shared/lisa/extract.ts";
@@ -28,7 +28,25 @@ Deno.test("website: one exact name only, and a bad address is not an address", (
 Deno.test("website: a page of the same site is not a second company, another address still is", () => {
   const n = "Tarn Valley", at = (...d: string[]) => chooseWebsite(n, d.map((domain) => ({ name: n, domain })));
   assertEquals(at("about.tarnvalley.example", "tarnvalley.example", "https://www.tarnvalley.example/x").website, "tarnvalley.example");
-  for (const two of [["tarnvalley.example", "tarnvalley.test"], ["tarnvalley.example", "nottarnvalley.example"], ["a.tarnvalley.example", "b.tarnvalley.example"]]) assertEquals(at(...two), { website: null, why: "several_companies" });
+  for (const two of [["tarnvalley.example", "tarnvalley.test"], ["tarnvalley.example", "nottarnvalley.example"], ["a.tarnvalley.example", "b.tarnvalley.example"]]) assertEquals([at(...two).website, at(...two).why], [null, "several_companies"]);
+});
+
+Deno.test("website, a tie: what we know orders the candidates and never picks one", () => {
+  const n = "Tarn Valley", rows = ["tarnvalley.test", "tv-group.example", "tarn-valley.example"].map((domain) => ({ name: n, domain }));
+  const c = chooseWebsite(n, rows, [{ domain: "careers.tv-group.example", from: "job_advert" }, { domain: "https://www.tv-group.example/", from: "linkedin_page" }, { domain: "nottarnvalley.test", from: "news_article" }]);
+  assertEquals(c, { website: null, why: "several_companies", candidates: [
+    { website: "tv-group.example", name_is_address: false, seen_in: ["job_advert", "linkedin_page"] }, { website: "tarnvalley.test", name_is_address: true, seen_in: [] }, { website: "tarn-valley.example", name_is_address: true, seen_in: [] }] });
+  // Knowing an address does not turn a near miss into this company.
+  assertEquals(chooseWebsite(n, [{ name: "Tarn Valley Foods", domain: "tv.example" }], [{ domain: "tv.example", from: "company_record" }]), { website: null, why: "no_exact_name" });
+});
+
+Deno.test("website, a tie: settled only when every candidate was looked at and one is left", () => {
+  const n = "Tarn Valley", tie = chooseWebsite(n, ["a.example", "b.example", "c.example"].map((domain) => ({ name: n, domain })));
+  const look = (...x: [string, boolean | null, string?][]) => settleWebsite(tie, x.map(([website, names_company, redirects_to]) => ({ website, names_company, redirects_to })));
+  assertEquals(look(["a.example", true], ["b.example", false], ["c.example", null, "https://www.a.example/"]), { website: "a.example", why: "confirmed_on_site" });
+  for (const open of [look(["a.example", true]), look(["a.example", true], ["b.example", true], ["c.example", false]), look(["a.example", true], ["b.example", false], ["c.example", null]), look(["a.example", false], ["b.example", false], ["c.example", false]),
+    look(["a.example", true, "https://other.example"], ["b.example", false], ["c.example", false]), look()]) assertEquals(open, tie);
+  assertEquals(settleWebsite({ website: null, why: "no_exact_name" }, [{ website: "a.example", names_company: true }]).website, null);
 });
 
 Deno.test("openings: live but old, closed, unwatched and 'no roles given' are four different reasons", () => {
@@ -171,4 +189,35 @@ Deno.test("cost cap: a request that broke after sending counts at its maximum, n
   for (const e of ["timeout", "transport_error", "provider_threw", "http_502", "http_408", "invalid_response"]) assertEquals(unitsToRecord(0, worst, e), worst, e);
   for (const e of ["http_429", "unauthorized", "payment_required", "not_configured", "http_404", null]) assertEquals(unitsToRecord(0, worst, e), 0, String(e));
   assertEquals(unitsToRecord(2, worst, "invalid_response"), 2);
+});
+
+// ── What C3 and the public originals showed on 31 December. Real field names, invented values. ──
+
+Deno.test("Form D: a fund named after the company did not raise money FOR the company", () => {
+  const row = (issuer_name: string, x: Record<string, unknown> = {}) => ({ accession_number: `000${x.cik ?? 1}111111-26-000001`.slice(-20), cik: "0001111111", issuer_name, issuers: [{ cik: "0001111111", name: issuer_name }], filing_date: "2026-11-01", filing_index_url: "https://www.sec.gov/x", is_amendment: false, ...x });
+  const go = (...results: unknown[]) => mapFormD({ results }, ABOUT);
+  // The six kinds of name SEC's own search returned for a well-known private company.
+  const funds = ["MW VC Tarn Valley Machining-I, LLC", "Tarn Valley Machining Jun 2026 a Series of ABC2021 LLC", "MW LSV Tarn Valley Machining-II, LLC", "Tarn Valley Machining Holdings SPV, LP"];
+  assertEquals(go(...funds.map((f) => row(f)), row("Hask Tooling, Inc.")), { rows: [], left_out: { fund_named_after_company: 4, other_company: 1 } });
+  assertEquals(go(row("Tarn Valley Machining, Inc.")).rows[0].attributes.issuer_cik, "0001111111");
+  // Joint issuers: the company may be the second name, and its own number is kept.
+  const joint = go(row("Hask Tooling, Inc.", { issuers: [{ cik: "0001111111", name: "Hask Tooling, Inc." }, { cik: 2222222, name: "Tarn Valley Machining LLC" }] }));
+  assertEquals([joint.rows.length, joint.rows[0].attributes.issuer_cik], [1, "0002222222"]);
+  // Two companies with one name: nothing says which is ours.
+  assertEquals(go(row("Tarn Valley Machining"), row("Tarn Valley Machining Inc", { cik: "0003333333", accession_number: "z" })), { rows: [], left_out: { several_companies_with_this_name: 2 } });
+  assertEquals(go(row("Tarn Valley Machining"), row("Tarn Valley Machining", { cik: 1111111, accession_number: "z", is_amendment: true })).rows.length, 2);
+});
+
+Deno.test("events: one article listed under two events is one report", () => {
+  const e = event({ article_sentence: OPENS }), twice = { ...e, data: [e.data[0], { ...e.data[0], id: "e2", attributes: { article_sentence: OPENS, category: "increases_headcount_by" } }] };
+  const m = mapNewsEvents(twice, ABOUT, "expansion");
+  assertEquals([m.rows.length, m.left_out], [1, { same_article_again: 1 }]);
+});
+
+Deno.test("PredictLeads opening: an advert not seen for a month is not shown to be open, and a recruiter's contact is not kept", () => {
+  const pl = (x: Record<string, unknown>) => ({ data: [{ id: "p", type: "job_opening", attributes: { title: "Account Executive", url: "https://tarnvalley.example/jobs/1", posted_at: "2026-12-10T00:00:00Z", status: null, last_seen_at: "2026-12-29T00:00:00Z", ...x }, relationships: { company: { data: { id: "c", type: "company" } } } }], included: [{ id: "c", type: "company", attributes: { domain: ABOUT.domain } }] });
+  const go = (x: Record<string, unknown>) => observeOpenings(mapOpenings("predictleads", pl(x), ABOUT).rows, { ...ctx, windowDays: 30 });
+  assertEquals([go({}).rows[0].attributes.last_seen_at, go({}).rows[0].attributes.reported_by], ["2026-12-29", "predictleads"]);
+  assertEquals([go({ last_seen_at: "2026-11-20T00:00:00Z" }).left_out, go({ last_seen_at: "2026-11-20T00:00:00Z", status: "closed" }).left_out, go({ last_seen_at: null }).rows.length], [{ not_seen_recently: 1 }, { closed: 1 }, 1]);
+  assertEquals(go({ description: "Sell machines. Write to jo@tarnvalley.example or +1 (937) 555-0142. Base 80000 to 95000." }).rows[0].excerpt, "Sell machines. Write to or . Base 80000 to 95000.");
 });

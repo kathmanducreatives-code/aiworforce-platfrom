@@ -5,7 +5,9 @@
 // back are LISA's and ATLAS's own records (lisa/alexandriaMap.ts). They are claims: verify(),
 // evidenceAuthority.ts, the Company Brain rules and human approval decide what they are worth.
 
-import { companiesFromOpenings, chooseWebsite, mapFormD, mapNewsEvents, mapOpenings, observeOpenings, type WebsiteChoice } from "../../lisa/alexandriaMap.ts";
+import { companiesFromOpenings, chooseWebsite, type KnownAddress, mapFormD, mapNewsEvents, mapOpenings, observeOpenings, type WebsiteChoice } from "../../lisa/alexandriaMap.ts";
+import { mapRelatedSearches, mapSearchInterest, type RelatedSearches, type SearchInterest } from "../../contentIntel/searchInterest.ts";
+import { foldRepeatedPostings } from "../../lisa/samePosting.ts";
 import { POSTING_WINDOW_DAYS } from "../../lisa/extract.ts";
 import type { LisaCategory, Observation } from "../../lisa/types.ts";
 import type { FetchLike } from "../http.ts";
@@ -26,32 +28,35 @@ export interface Context {
   windowDays?: number;
   /** A full Form D bought earlier, matched to the search result by its accession number. */
   notice?: unknown;
+  /** Addresses our own records already carry for the company whose website is asked for. They order a tie; they never settle it. */
+  knownAddresses?: KnownAddress[];
 }
-export interface Evidence { observations: Observation[]; companies: ProviderCompany[]; website: WebsiteChoice | null; /** Tools whose answers have no translation yet (search interest, single filings). */ raw: unknown; left_out: Record<string, number> }
+export interface Evidence { observations: Observation[]; companies: ProviderCompany[]; website: WebsiteChoice | null; /** For LYRA. Web search interest gives timing, never facts (contentIntel/searchIdeas.ts). */ search: { interest: SearchInterest[]; related: RelatedSearches | null } | null; /** A full Form D: passed back in as `notice` with the search result it belongs to. */ raw: unknown; left_out: Record<string, number> }
 export interface Provenance { capability: string; licence: ProductUse; purpose: Purpose; requestId: string; deleteBy: string }
 export interface LookupResult {
   need: Step["need"]["need"]; capability: string;
   status: Outcome["kind"] | Refusal | "not_configured" | "ledger_unavailable" | "not_recorded" | "stopped";
   credits: number; /** Held at the maximum because the charge is unclear. */ heldCredits: number; reused: boolean;
+  /** The provider's short error code, when there was one. */ detail?: string;
   evidence: Evidence | null; provenance: Provenance | null;
 }
 export interface Deps { config: AlexandriaConfig; ledger: PurchaseLedger; fetch: FetchLike; now?: () => Date; newId?: () => string }
 
 /** Contact details and named people are never needed here, so they are removed before anything is stored. */
-const PEOPLE = new Set(["related_persons", "signature", "signatures", "sales_compensation", "phone", "email", "emails", "phone_number", "recruiter", "recruiters", "hiring_manager", "contact_email", "contact_phone"]);
+export const PEOPLE: ReadonlySet<string> = new Set(["related_persons", "signature", "signatures", "sales_compensation", "phone", "email", "emails", "phone_number", "recruiter", "recruiters", "recruiter_data", "hiring_manager", "contact", "contact_email", "contact_phone", "author"]);
 export const withoutPeople = (v: unknown): unknown =>
   Array.isArray(v) ? v.map(withoutPeople) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => !PEOPLE.has(k)).map(([k, x]) => [k, withoutPeople(x)])) : v;
 
-const SOURCE = { "greenhouse-io/jobs/jobs": "greenhouse", "ashbyhq-com/jobs/jobs": "ashby", "lever-co/jobs/postings": "lever", "workable/jobs/employer_jobs": "workable", "predictleads/companies/job-openings": "predictleads", "hirebase/jobs/search": "hirebase" } as const;
+export const SOURCE = { "greenhouse-io/jobs/jobs": "greenhouse", "ashbyhq-com/jobs/jobs": "ashby", "lever-co/jobs/postings": "lever", "workable/jobs/employer_jobs": "workable", "predictleads/companies/job-openings": "predictleads", "hirebase/jobs/search": "hirebase" } as const;
 
 /** One stored answer in our own records. Pure, so a mapping fix can be re-applied without buying again. */
 export function translate(step: Step, data: unknown, ctx: Context, now: Date): Evidence {
-  const e: Evidence = { observations: [], companies: [], website: null, raw: null, left_out: {} };
+  const e: Evidence = { observations: [], companies: [], website: null, search: null, raw: null, left_out: {} };
   const missing = () => ({ ...e, left_out: { no_company: 1 } });
   // The question named one company. Its answer is never written down under another one.
   if ((step.need.need === "company_events" || step.need.need === "company_openings") && ctx.about && ctx.about.domain !== step.need.domain) return { ...e, left_out: { asked_about_another_company: 1 } };
   switch (step.need.need) {
-    case "company_website": return { ...e, website: chooseWebsite(step.need.name, data) };
+    case "company_website": return { ...e, website: chooseWebsite(step.need.name, data, ctx.knownAddresses) };
     case "company_events": {
       if (!ctx.about || !ctx.category) return missing();
       const m = mapNewsEvents(data, ctx.about, ctx.category, ctx.signal);
@@ -71,6 +76,8 @@ export function translate(step: Step, data: unknown, ctx: Context, now: Date): E
       const m = mapFormD(data, ctx.about, ctx.signal, ctx.notice);
       return { ...e, observations: m.rows, left_out: m.left_out };
     }
+    case "search_interest": { const m = mapSearchInterest(data, step.need); return { ...e, search: { interest: m.terms, related: null }, left_out: m.left_out }; }
+    case "related_searches": { const m = mapRelatedSearches(data, step.need); return { ...e, search: { interest: [], related: m.related }, left_out: m.left_out }; }
     default: return { ...e, raw: data };
   }
 }
@@ -107,11 +114,17 @@ export async function runLookups(plan: Plan, approval: Approval | null, scope: {
     if (o.kind === "needs_terms") noTerms.add(providerOf(step.capability));
     if (o.kind === "charge_unknown") { push(row(o.kind, { heldCredits: a.credits })); continue; }
     const deleteBy = new Date(now().getTime() + a.capability.reuseDays * 86_400_000).toISOString();
-    push(row(o.kind, { credits: o.credits, evidence: o.kind === "found" ? translate(step, o.data, ctx, now()) : null, provenance: o.kind === "found" || o.kind === "nothing_found" ? provenance(deleteBy) : null }));
+    push(row(o.kind, { credits: o.credits, ...("detail" in o ? { detail: o.detail } : {}), evidence: o.kind === "found" ? translate(step, o.data, ctx, now()) : null, provenance: o.kind === "found" || o.kind === "nothing_found" ? provenance(deleteBy) : null }));
     // The price is not the approved one: nothing more is bought on this approval.
     if (o.credits > a.credits) stopped = true;
   }
-  return out;
+  return withoutRepeats(out);
+}
+
+/** One vacancy told by two tools is one vacancy. The employer's own board is kept and says where else it was seen. */
+export function withoutRepeats(results: LookupResult[]): LookupResult[] {
+  const f = foldRepeatedPostings(results.map((r) => r.evidence?.observations ?? []));
+  return results.map((r, n) => r.evidence ? { ...r, evidence: { ...r.evidence, observations: f.groups[n], left_out: f.repeated[n] ? { ...r.evidence.left_out, repeats_another_posting: f.repeated[n] } : r.evidence.left_out } } : r);
 }
 
 export type Recovery = { status: "settled" | "released"; credits: number } | { status: "still_unclear" } | { status: "refused"; reason: RecoveryRefusal | "disabled" | "workspace_not_allowed" | "not_configured" | "not_reviewed" | "terms_not_accepted" };

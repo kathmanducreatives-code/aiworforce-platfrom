@@ -9,7 +9,8 @@ import { acceptable, compareContract, DISPUTED_UNIT, nextPage, pilots, SENT } fr
 import { memoryPurchases } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/ledger.ts";
 import { choose, type Need, type Plan, planLookups } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
 import { type Approval, type CallRequest, check, questionHash, readResponse } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
-import { type Deps, recoverPurchase, runLookups, withoutPeople, translate } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
+import { type Deps, type LookupResult, recoverPurchase, runLookups, withoutPeople, withoutRepeats, translate } from "../../../../supabase/functions/_shared/discoveryProviders/alexandria/service.ts";
+import type { Observation } from "../../../../supabase/functions/_shared/lisa/types.ts";
 import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
 import { planDiscovery } from "../../../../supabase/functions/_shared/discoveryProviders/routing.ts";
 import { PROVIDER_IDS } from "../../../../supabase/functions/_shared/discoveryProviders/types.ts";
@@ -122,7 +123,7 @@ Deno.test("selection: a need always gives the same reviewed tool, and only optio
     [{ need: "company_openings", domain: D, board: { system: "lever", slug: "acme", confirmed: false } }, "predictleads/companies/job-openings"],
     [{ need: "companies_hiring", titles: ["Buyer"], country: "United States", days: 30, limit: 2 }, "hirebase/jobs/search"],
     [{ need: "funding_filing", name: 'Acme "Labs"' }, "sec-gov/filings/form_d_search"],
-    [{ need: "filing_detail", accession: "0002076887-26-000001" }, "sec-gov/filings/form_d"],
+    [{ need: "filing_detail", accession: "0001234567-26-000001" }, "sec-gov/filings/form_d"],
     [{ need: "search_interest", terms: ["pallets"], geo: "US" }, "firecrawl-trends/trends/interest_over_time"],
     [{ need: "related_searches", term: "pallets", geo: "US" }, "firecrawl-trends/trends/related_queries"],
   ];
@@ -324,17 +325,18 @@ Deno.test("terms still open for one provider: its other calls are skipped, the r
 Deno.test("answers become our own records, and people are removed before anything is stored", async () => {
   const about = { name: "Acme Foods", domain: "acmefoods.example" };
   const jobs = { jobs: [{ _id: "j1", job_title: "Plant Manager", company_name: "Acme Foods", company_link: "https://acmefoods.example", application_link: "https://acmefoods.example/j1", date_posted: "2026-12-20", company_size: 90, recruiter: { name: "Pat" }, contact_email: "Pat@acmefoods.example", contact_phone: "555-0100", duplicates: [{ _id: "j2", contact_email: "Pat@acmefoods.example" }] }] };
-  const w = world((s) => ({ status: 200, body: s.body.alexandria.provider === "hirebase" ? answer(jobs, 4) : answer({ accession_number: "0002076887-26-000001", related_persons: [{ last_name: "Doe" }], issuer: { phone: "1", city: "Austin" } }, 5) }));
-  const p = await planLookups("lisa", [{ need: "companies_hiring", titles: ["Plant Manager"], limit: 2 }, { need: "filing_detail", accession: "0002076887-26-000001" }]);
+  const w = world((s) => ({ status: 200, body: s.body.alexandria.provider === "hirebase" ? answer(jobs, 4) : answer({ accession_number: "0001234567-26-000001", related_persons: [{ last_name: "Doe" }], issuer: { phone: "1", city: "Austin" } }, 5) }));
+  const p = await planLookups("lisa", [{ need: "companies_hiring", titles: ["Plant Manager"], limit: 2 }, { need: "filing_detail", accession: "0001234567-26-000001" }]);
   const r = await runLookups(p, approve(p), scope, { about, category: "hiring", windowDays: 60 }, w.deps);
   assertEquals(r[0].evidence!.companies.map((c) => [c.provider, c.name, c.domain, c.employeeRange]), [["alexandria", "Acme Foods", "acmefoods.example", undefined]], "a stated size is not taken over");
   assertEquals(r[0].evidence!.observations.map((o) => [o.category, o.company_domain]), [["hiring", "acmefoods.example"]]);
-  assertEquals(r[1].evidence!.raw, { accession_number: "0002076887-26-000001", issuer: { city: "Austin" } });
+  assertEquals(r[1].evidence!.raw, { accession_number: "0001234567-26-000001", issuer: { city: "Austin" } });
   assert(!/Doe|Pat|555-0100/.test(JSON.stringify(w.ledger.rows)));
   assertEquals(withoutPeople([{ email: "a", x: [{ phone: 1, y: 2 }] }]), [{ x: [{ y: 2 }] }]);
+  assertEquals(withoutPeople({ recruiter_data: { name: "a" }, author: "b", contact: "c", title: "d" }), { title: "d" });
   // Events need a confirmed company. Without one, nothing is guessed.
   const n = await go(world(() => ({ status: 200, body: answer(FOUND, 10) })), [NEWS]);
-  assertEquals(n[0].evidence, { observations: [], companies: [], website: null, raw: null, left_out: { no_company: 1 } });
+  assertEquals(n[0].evidence, { observations: [], companies: [], website: null, search: null, raw: null, left_out: { no_company: 1 } });
 });
 
 Deno.test("an answer about one company is never written down under another", async () => {
@@ -383,4 +385,32 @@ Deno.test("contract check: price, unit, missing tool and unknown options are all
   assertEquals(nextPage({ next: { provider: "firecrawl", capability: "find-tools", options: { page: 2 } } })?.options, { page: 2 });
   for (const next of [null, undefined, "x", { provider: "hirebase", capability: "jobs/search", options: { limit: 10 } }, { provider: "firecrawl", capability: "terms/accept", options: {} }]) assertEquals(nextPage({ next }), null);
   assertEquals(Object.keys(SENT).sort(), pilots().map((c) => c.id).sort());
+});
+
+Deno.test("a notice filed by an agent is asked for with the issuer's number, and a bad number asks for nothing", async () => {
+  const of = async (cik?: string) => (await planLookups("lisa", [{ need: "filing_detail", accession: "0001234567-26-000001", ...(cik === undefined ? {} : { cik }) }])).steps.map((s) => s.options);
+  assertEquals([await of("7654321"), await of(), await of("x1")], [[{ accession_number: "0001234567-26-000001", cik: "0007654321" }], [{ accession_number: "0001234567-26-000001" }], []]);
+});
+
+Deno.test("one vacancy bought from two tools in one plan comes back once", () => {
+  const o = (reported_by: string, url: string): Observation => ({ category: "hiring", company_name: "Acme", company_domain: "acme.example", title: "t", description: "d", attributes: { source: "job_posting", reported_by, job_title: "Plant Manager", location: "Dayton" }, event_date: "2026-12-01", source_url: url, source_domain: "x", source_type: "provider_structured", excerpt: "e", negation: null });
+  const row = (x: Observation): LookupResult => ({ need: "company_openings", capability: "c", status: "found", credits: 1, heldCredits: 0, reused: false, provenance: null, evidence: { observations: [x], companies: [], website: null, search: null, raw: null, left_out: { closed: 1 } } });
+  const r = withoutRepeats([row(o("predictleads", "https://acme.example/1")), row(o("lever", "https://jobs.lever.co/acme/2")), { ...row(o("x", "https://y.example")), evidence: null }]);
+  assertEquals(r.map((x) => [x.evidence?.observations.length, x.evidence?.left_out]), [[0, { closed: 1, repeats_another_posting: 1 }], [1, { closed: 1 }], [undefined, undefined]]);
+});
+
+Deno.test("search answers reach LYRA as facts about web searches, for the place and term that were asked", async () => {
+  const [a, b] = (await planLookups("lyra", [{ need: "search_interest", terms: ["pallets"], geo: "US" }, { need: "related_searches", term: "pallets", geo: "US" }])).steps, at = new Date("2026-12-31T00:00:00Z"), base = { geo: "US", observed_at_ms: at.getTime() };
+  assertEquals([translate(a, { ...base, keywords: ["pallets"], points: [] }, {}, at).search!.interest[0].no_direction, translate(a, { ...base, geo: "GB", keywords: ["pallets"], points: [] }, {}, at).left_out], ["too_few_searches", { another_place: 1 }]);
+  assertEquals(translate(b, { ...base, keyword: "pallets", rising: [], top: [{ query: "used pallets", value: 100 }] }, {}, at).search!.related!.queries.length, 1);
+});
+
+Deno.test("one plan, the employer's board and PredictLeads: both are paid for, the vacancy is told once", async () => {
+  const at = "https://jobs.lever.co/acme/4d5ac23c-5824-427d-96c6-4e8d50a4241a", when = "2026-12-20T00:00:00Z";
+  const w = world((s) => ({ status: 200, body: s.body.alexandria.provider === "lever-co" ? answer({ postings: [{ id: "4d5ac23c-5824-427d-96c6-4e8d50a4241a", title: "Plant Manager", hosted_url: at, created_at: when, location: "Dayton" }] }, 1)
+    : answer({ data: [{ id: "z", type: "job_opening", attributes: { title: "Manager, Plant", url: `${at}/apply`, first_seen_at: when } }], included: [] }, 10) }));
+  const p = await planLookups("lisa", [{ need: "company_openings", domain: "acme.example" }, { need: "company_openings", domain: "acme.example", board: { system: "lever", slug: "acme", confirmed: true } }]);
+  const r = await runLookups(p, approve(p), scope, { about: { name: "Acme", domain: "acme.example" }, watchTitles: ["Plant Manager"] }, w.deps);
+  assertEquals(r.map((x) => [x.credits, x.evidence!.observations.length, x.evidence!.left_out]), [[10, 0, { repeats_another_posting: 1 }], [1, 1, {}]]);
+  assertEquals(r[1].evidence!.observations[0].attributes.repeat_postings, 1);
 });

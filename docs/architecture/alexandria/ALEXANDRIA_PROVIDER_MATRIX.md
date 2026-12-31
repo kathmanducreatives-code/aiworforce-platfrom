@@ -82,12 +82,12 @@ Everything in the tables is **verified as published**. Whether the data is accur
 - **Limits:** two companies can share a name, and a near match looks convincing.
 - **Improves:** website known for 1 of 25 hosted signals. Without a website, ATLAS cannot check a company and LISA cannot look for a second source.
 - **Against today:** Firecrawl search can find a website for 2 credits plus a page read, with more text to interpret. Apify needs the LinkedIn page first.
-- **Check:** one exact name match only, then confirm the name on the site (1 credit page read). **Fallback:** today's search.
+- **Check:** one exact name match only, then confirm the name on the site (1 credit page read). Several addresses under one name are returned as candidates, best supported first, and never chosen automatically. **Fallback:** today's search.
 - **Licence:** use in a paid product and storage allowed. Delete within 30 days of the licence ending.
 
 ### PredictLeads: company events
 
-- **In / out:** `company_id_or_domain` (required), `categories`, `location`, `found_at_from`, `found_at_until`, `limit` up to 1,000 → `data[]` with `id`, `type`, `attributes`, `relationships`. Firecrawl's example leaves `attributes` empty, but [PredictLeads' own reference](https://docs.predictleads.com/v3) lists them: `article_sentence`, `category`, `planning`, `effective_date`, `found_at`, and a linked article with `url`, `title`, `body` and `published_at`. **To validate:** that Firecrawl passes them through unchanged.
+- **In / out:** `company_id_or_domain` (required), `categories`, `location`, `found_at_from`, `found_at_until`, `limit` up to 1,000 → `data[]` with `id`, `type`, `attributes`, `relationships`. Firecrawl's example leaves `attributes` empty, but [PredictLeads' own reference](https://docs.predictleads.com/v3) lists them: `article_sentence`, `category`, `planning`, `effective_date`, `found_at`, and a linked article with `url`, `title`, `body` and `published_at`. `author` and `contact` can name people and are removed.
 - **Coverage and source:** news and company pages. Country or industry coverage is not published.
 - **Limits:** `found_at` is when it was found, not when it happened. An unknown company is free; an empty list costs 10 credits.
 - **Improves:** no hosted signal had a second source, 15 of 25 had no date, and all were expansion.
@@ -97,7 +97,7 @@ Everything in the tables is **verified as published**. Whether the data is accur
 
 ### PredictLeads: job openings
 
-- **In / out:** `company_id_or_domain`, `active_only`, `first_seen_at_from`, `categories`, `limit` up to 1,000 → `title`, `url`, `posted_at`, `first_seen_at`, `last_seen_at`, `status`, `location`, from PredictLeads' reference. `posted_at` is often empty, so Agentory says "first seen" instead of "posted".
+- **In / out:** `company_id_or_domain`, `active_only`, `first_seen_at_from`, `categories`, `limit` up to 1,000 → `title`, `url`, `posted_at`, `first_seen_at`, `last_seen_at`, `status`, `location`, from PredictLeads' reference. `posted_at` is often empty, so Agentory says "first seen" instead of "posted". A job not seen for 30 days is not called open. `recruiter_data` can name a person and is removed.
 - **Source:** the company's own careers site. Coverage not published.
 - **Limits:** flat 10 credits even for one opening. An opening is not team growth.
 - **Against today:** Apify's LinkedIn job search is $0.001 per posting plus a start fee, so it stays cheaper for one or two openings. This gives the whole list, from the employer, without LinkedIn.
@@ -124,15 +124,15 @@ Everything in the tables is **verified as published**. Whether the data is accur
 
 - **In / out:** search by `query`, `state`, `industry_group`, `from`, `to` → issuer, CIK, filing number, date, exemptions, 100 per page. `form_d` by filing number → amount offered and sold, first sale date, address, named officers.
 - **Source:** the US regulator. US filings only.
-- **Limits:** many rounds are never filed or are filed late. Investment funds and property deals appear too. Officers are personal data: do not store them for this purpose.
-- **Against today:** authoritative and dated, where Apify's funding data is about four weeks old. SEC data is also free at the source.
+- **Limits:** many rounds are never filed or are filed late. Investment funds and property deals appear too, among them funds *named after* a private company to buy its shares: all six results of the smoke test. They are left out as `fund_named_after_company`. Send the issuer's SEC number with the filing number, or notices filed by an agent may not be found. Officers are personal data: do not store them for this purpose.
+- **Against today:** authoritative and dated, where Apify's funding data is about four weeks old. SEC data is also free at the source: its own search gave the same six results for nothing. **So this pair is the first candidate to drop** if the benchmark shows no gain from having it in one place.
 - **Check:** exact issuer name plus address. The amount *offered* is not the amount raised, and rounds are filed in parts, so a lower figure is shown as a question rather than a contradiction. **Fallback:** news search.
 
 ### Search trends
 
 - **In / out:** `keywords` (up to 5), `geo`, `time` → 0 to 100 values over time; or one term → top and rising searches.
 - **Source:** Google Trends style data, worldwide.
-- **Limits:** relative, not volume. Small topics return "insufficient volume", which does not mean no demand. Rising lists can include unrelated searches.
+- **Limits:** relative, not volume. Small topics return "insufficient volume", which does not mean no demand. Rising lists can include unrelated searches. The latest week is unfinished and looks low. One year cannot show a season.
 - **Improves:** LYRA has no measure of what buyers look for. No equivalent exists in our Apify setup.
 - **Check:** the topic comes from Company Brain. Always show the date and place. **Fallback:** LISA signals and customer-supplied material.
 - **Licence:** no terms found. Testing only until Firecrawl confirms.

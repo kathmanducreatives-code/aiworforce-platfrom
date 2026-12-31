@@ -16,7 +16,8 @@ export type Need =
   | { need: "company_openings"; domain: string; board?: Board }
   | { need: "companies_hiring"; titles: string[]; country?: string; days?: number; limit: number }
   | { need: "funding_filing"; name: string }
-  | { need: "filing_detail"; accession: string }
+  /** `cik`: the issuer's SEC number, from the search result. Needed when an agent filed the notice: its number then starts the accession. */
+  | { need: "filing_detail"; accession: string; cik?: string }
   | { need: "search_interest"; terms: string[]; geo?: string }
   | { need: "related_searches"; term: string; geo?: string };
 
@@ -58,7 +59,7 @@ export function choose(n: Need): { capability: string; options: Record<string, u
       return { capability: "hirebase/jobs/search", options: { job_titles, hide_recruiting_agencies: true, limit: n.limit, ...(country ? { geo_locations: [{ country }] } : {}), days_ago: days } };
     }
     case "funding_filing": { const name = text(n.name)?.replace(/"/g, ""); return name ? { capability: "sec-gov/filings/form_d_search", options: { query: `"${name}"`, include_amendments: true } } : null; }
-    case "filing_detail": return /^\d{10}-\d{2}-\d{6}$/.test(n.accession) ? { capability: "sec-gov/filings/form_d", options: { accession_number: n.accession } } : null;
+    case "filing_detail": return /^\d{10}-\d{2}-\d{6}$/.test(n.accession) && (n.cik === undefined || /^\d{1,10}$/.test(n.cik)) ? { capability: "sec-gov/filings/form_d", options: { accession_number: n.accession, ...(n.cik ? { cik: n.cik.padStart(10, "0") } : {}) } } : null;
     case "search_interest": { const keywords = texts(n.terms, 5); return keywords && (!n.geo || GEO.test(n.geo)) ? { capability: "firecrawl-trends/trends/interest_over_time", options: { keywords, time: "today 12-m", ...(n.geo ? { geo: n.geo } : {}) } } : null; }
     case "related_searches": { const keyword = text(n.term, 80); return keyword && !keyword.includes(",") && (!n.geo || GEO.test(n.geo)) ? { capability: "firecrawl-trends/trends/related_queries", options: { keyword, time: "today 12-m", ...(n.geo ? { geo: n.geo } : {}) } } : null; }
     default: return null;

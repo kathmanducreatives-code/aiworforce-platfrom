@@ -1,6 +1,7 @@
 // The script a person runs for the first real calls. Every answer here is invented.
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { CAP, contextFor, type Inputs, type Io, main, plans, shape, websiteCheck } from "../../../scripts/alexandria-smoke/run.ts";
+import { overlaps } from "../../../scripts/alexandria-smoke/quality.ts";
 import { pilots, SENT } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/contract.ts";
 import { byId, CATALOGUE, providerOf } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
 
@@ -170,4 +171,41 @@ Deno.test("live: a price that is too high on the last request of one part also s
 
 Deno.test("shape: names and types, never values", () => {
   assertEquals(shape({ a: "secret", d: "2026-01-02", n: null, l: [{ b: 1 }, { b: 2 }], "Jane Doe": 1 }), { a: "string", d: "date text", n: "null", l: { rows: 2, row: { b: "number" } }, "(key)": "number" });
+});
+
+Deno.test("reread after C3: quality in counts, the same vacancy from two tools once, and no value leaves", async () => {
+  const gl = "gitlab.com", id = "4d5ac23c-5824-427d-96c6-4e8d50a4241a", co = { id: "c", type: "company", attributes: { domain: gl } };
+  const pl = (n: number, url: string, x: Record<string, unknown> = {}) => ({ id: `${id.slice(0, -1)}${n}`, type: "job_opening", attributes: { title: `PRIVATE role ${n}`, url, first_seen_at: "2026-12-20T00:00:00Z", last_seen_at: "2026-12-29T00:00:00Z", posted_at: null, location: "PRIVATE town", recruiter_data: { name: "PRIVATE person", title: null, contact: null }, ...x }, relationships: { company: { data: { id: "c", type: "company" } } } });
+  const answers: Record<string, unknown> = {
+    "predictleads/companies/job-openings": { data: [pl(1, "https://job-boards.greenhouse.io/gitlab/jobs/1111111"), pl(2, "https://gitlab.com/jobs/private"), pl(3, "https://gitlab.com/jobs/old", { last_seen_at: "2026-09-01T00:00:00Z" })], included: [co] },
+    "greenhouse-io/jobs/jobs": { total: 243, items: [1111111, 2222222].map((n) => ({ id: n, internal_job_id: n, title: `PRIVATE job ${n}`, company_name: "GitLab", location: "PRIVATE town", absolute_url: `https://job-boards.greenhouse.io/gitlab/jobs/${n}`, first_published: "2026-11-01T00:00:00Z" })) },
+    "predictleads/companies/news-events": { data: [1, 2].map((n) => ({ id: `e${n}`, type: "news_event", attributes: { article_sentence: "GitLab will open a new office in Dublin, Ireland. PRIVATE", contact: "PRIVATE" }, relationships: { company1: { data: { id: "c", type: "company" } }, most_relevant_source: { data: { id: "a", type: "news_article" } } } })), included: [co, { id: "a", type: "news_article", attributes: { url: "https://private.example/a", title: "PRIVATE", author: "PRIVATE", published_at: "2026-12-01T00:00:00Z" } }] },
+    "sec-gov/filings/form_d_search": { results: [{ accession_number: "x", cik: "1", issuer_name: "PRIVATE VC Anduril Industries-I, LLC", filing_date: "2022-08-17", filing_index_url: "https://www.sec.gov/private" }] },
+  };
+  const a = io((c) => { const k = `${c.provider}/${c.capability}`; return k === "sec-gov/filings/form_d" ? { data: { alexandria: [{ creditsCost: 0, error: { code: "notice_not_found" } }] } } : answers[k] ? { data: { alexandria: [{ creditsCost: byId(k)!.credits, data: answers[k] }] } } : ok(c); });
+  await main(["--live=all", TERMS], inputs, a.x);
+  assert(a.w.said.some((s) => s.startsWith("provider_failed") && s.includes("(notice_not_found)")), "the reason for a failure is shown");
+  assert(!/PRIVATE person/.test(a.w.journal), "a recruiter's name is not even stored");
+  // An answer kept before the recruiter's block was on the list still holds the name. The reread counts it.
+  const old = JSON.parse(a.w.journal); for (const r of old) if (r.capability === "predictleads/companies/job-openings") r.result.data = answers[r.capability];
+  const re = io(ok, { journal: JSON.stringify(old) }); await main(["--reread"], inputs, re.x);
+  const rep = re.w.report as { lines: { capability: string; quality: Record<string, never> }[]; same_company_two_tools: unknown }, q = (c: string) => rep.lines.find((l) => l.capability === c)!.quality as Record<string, unknown>;
+  const jobs = q("predictleads/companies/job-openings");
+  assertEquals([jobs.readable, jobs.not_seen_for_30_days, jobs.date_is, jobs.address, jobs.people_fields_kept], [3, 1, { first_seen: 3 }, { employers_job_system: 1, employers_site: 2 }, 3]);
+  const news = q("predictleads/companies/news-events") as { events: number; articles: number; usable_as: { expansion: number } };
+  assertEquals([news.events, news.articles, news.usable_as.expansion], [2, 1, 1]);
+  assertEquals((q("sec-gov/filings/form_d_search") as { left_out: unknown }).left_out, { fund_named_after_company: 1 });
+  assertEquals(rep.same_company_two_tools, [{ tools: "predictleads + greenhouse-io", counts: { first: 3, second: 2, first_unread_on_further_pages: 0, second_unread_on_further_pages: 241, same_vacancy: 1, how_we_know: { same_job_number: 1 }, first_from_last_30_days: 3, second_from_last_30_days: 0 } }]);
+  // Ashby and Workable boards were asked too, about other companies: not compared. Two adverts inside one tool are not an overlap.
+  const about = { name: "GitLab", domain: gl }, steps = (await plans(inputs, "all")).flatMap((p) => p.steps), of = (c: string) => steps.find((s) => s.capability === c)!;
+  const board = { items: [1, 2].map((n) => ({ id: 5000 + n, internal_job_id: 7, title: "x", company_name: "GitLab", absolute_url: `https://job-boards.greenhouse.io/gitlab/jobs/500${n}` })) }, at = () => new Date("2026-12-30T00:00:00Z");
+  const two = overlaps([{ step: of("greenhouse-io/jobs/jobs"), data: board, about }, { step: of("predictleads/companies/job-openings"), data: { data: [pl(1, "https://gitlab.com/y")] }, about }, { step: of("ashbyhq-com/jobs/jobs"), data: { items: [{ id, title: "x", job_url: "https://job-boards.greenhouse.io/gitlab/jobs/5001" }] }, about: { name: "Ashby", domain: "ashbyhq.com" } }], at);
+  assertEquals(two.map((t) => [t.tools, t.counts.same_vacancy]), [["greenhouse-io + predictleads", 0]]);
+  assert(!/private/i.test(JSON.stringify(re.w.report) + re.w.said.join("\n")));
+  assert(re.w.said.some((s) => s.startsWith("same company, two tools: predictleads + greenhouse-io: ") && s.includes("same_vacancy 1")));
+});
+
+Deno.test("the full Form D is asked for with a number from SEC's register and the issuer's own number", async () => {
+  const step = (await plans(inputs, "all")).flatMap((p) => p.steps).find((s) => s.need.need === "filing_detail")!;
+  assertEquals(step.options, { accession_number: "0002015593-26-000004", cik: "0002015593" });
 });
