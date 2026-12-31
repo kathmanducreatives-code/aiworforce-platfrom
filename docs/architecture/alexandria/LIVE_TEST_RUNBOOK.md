@@ -1,12 +1,12 @@
 # Alexandria: first live test and Brain TEST database
 
-**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **C2 passed** on 31 December at `025c39be`: 8 credits on the balance (8111 to 8103), on the test key and on our record. **C3 passed** on 31 December at `7bc44173`: 50 credits, 8103 to 8053, 59 in total on every count, 11 of 12 tools answered, nothing unclear. What it changed: `POST_SMOKE_TEST_REVIEW.md`. **Next: one free reread, described at the end of part C. No purchase is open.**
+**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **C2 passed** on 31 December at `025c39be`: 8 credits on the balance (8111 to 8103), on the test key and on our record. **C3 passed** on 31 December at `7bc44173`: 50 credits, 8103 to 8053, 59 in total on every count, 11 of 12 tools answered, nothing unclear. What it changed: `POST_SMOKE_TEST_REVIEW.md`. **Next: one free reread (C4), then the preparation of part E, also free. No purchase is open.**
 
 Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
 
 | | |
 |---|---|
-| Code | `d2be3bdef486051b9ac92ed96b11e6dc43ccd391` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `c6ea236433c6b1b05a00f2f23c731129c5435f7a` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -19,8 +19,12 @@ Each part needs your approval and is run by you. After each part, send the outpu
 | **C3** | The other nine tools. **Done, 50 credits** | Spent | 59 in total. The script cannot pass 80 |
 | **C4** | Reread everything, with quality counts | Read only, offline | 0 |
 | **D** | Database rules on Brain TEST, everything still off | **Changes the database** | 0 |
+| **E1** | 30-company test: names, profile, truth | Free, offline | 0 |
+| **E2** | The first ten companies. **Not approved yet** | **Spends** | At most 415 credits and $0.20 of Apify |
+| **E3** | The judges and the score | Free, offline | 0 |
+| **E4** | The other twenty. **Needs a higher Apify limit first** | **Spends** | At most 1,295 credits and $0.72 with E2 |
 
-B and C use no database, no hosted function and no customer data. D can wait until C is done.
+B, C and E use no database, no hosted function and no customer data. D can wait until C is done.
 
 ## Setup
 
@@ -31,7 +35,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria d2be3bdef486051b9ac92ed96b11e6dc43ccd391 && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria c6ea236433c6b1b05a00f2f23c731129c5435f7a && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -43,7 +47,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach d2be3bdef486051b9ac92ed96b11e6dc43ccd391
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach c6ea236433c6b1b05a00f2f23c731129c5435f7a
 ```
 
 ## A. Preflight (read only)
@@ -218,7 +222,7 @@ It reads the answers already on your Mac with the corrected mappers and prints c
 **1.** Update the folder. This keeps `out/`:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach d2be3bdef486051b9ac92ed96b11e6dc43ccd391
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach c6ea236433c6b1b05a00f2f23c731129c5435f7a
 ```
 
 **2.** Reread:
@@ -269,6 +273,121 @@ AGENTORY_TEST_CONF="$HOME/.config/agentory/brain-test-db.conf" scripts/test-env/
 
 ```bash
 AGENTORY_TEST_CONF="$HOME/.config/agentory/brain-test-db.conf" scripts/test-env/agentory-test-env run -- bash -c 'psql -w "$TEST_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/migrations-held/rollback/20261230120000_alexandria_purchases.down.sql && echo ROLLED BACK'
+```
+
+## E. The 30-company test
+
+Why, the limits and the costs: `QUALITY_BENCHMARK_PLAN.md`. Every command in this part runs in one folder:
+
+```bash
+cd scripts/alexandria-bench/paired
+```
+
+Everything you fill in goes into `out/`. Git ignores that folder. `--no-prompt` makes Deno refuse anything the command does not list, such as your environment variables, without asking you.
+
+### E1. Prepare (free, offline)
+
+**1.** Make your copies of the list and the profile. `-n` never overwrites a file you already changed:
+
+```bash
+mkdir -p out && cp -n companies.proposed.json out/companies.json; cp -n profile.proposed.json out/profile.json; ls out
+```
+
+**2.** Fill them in with an editor.
+
+- `out/companies.json`: names for `c05`, `c10`, `c15`, `c20`, `c25` and `c30`, each a real company under 20 people that you did not find through any of these tools. For up to ten companies you may add their job board, read from their own site: `"board": { "system": "greenhouse", "slug": "their-name" }`. For up to ten US companies: `"check_filings": true`.
+- `out/profile.json`: your ideal customer, the job titles to watch, up to six role searches and six topics. One country only.
+
+**3.** Check the list and see the highest cost:
+
+```bash
+deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json
+```
+
+**Expected:** "The list is ready: 30 companies in the agreed mix."
+
+**4.** Make an empty truth sheet for each person, and one for the settled answers:
+
+```bash
+for n in a b settled; do [ -e "out/truth-$n.json" ] || deno run --no-prompt --allow-read=../../.. paired.ts --template=out/companies.json > "out/truth-$n.json"; done; ls out
+```
+
+Two people fill in `a` and `b` alone, with a link for every answer. Then both settle the differences in `settled`. In every sheet, fill in `filled_in_by` and `finished_on` (like `2027-01-05`).
+
+**5.** Check the sheets:
+
+```bash
+deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json --truth=out/truth-a.json,out/truth-b.json,out/truth-settled.json
+```
+
+**Expected:** "The truth sheets are usable", with the agreement for each question. Send me this output.
+
+### E2. The first ten companies (SPENDS, only after a separate approval)
+
+**Read only, no key.** It shows the plan and what is still missing:
+
+```bash
+deno run --no-prompt --allow-read=../../.. run.ts
+```
+
+**Spends.** Read the terms of each provider first, and leave out any you do not accept: the script then stops and names it. Remove `greenhouse-io` and `sec-gov` if you added no job board or SEC check. For another job board system, use the provider name the script asks for.
+
+```bash
+deno run --no-prompt --allow-net=api.firecrawl.dev,api.apify.com --allow-read=../../.. --allow-write=out run.ts --live=first --truth=out/truth-a.json,out/truth-b.json,out/truth-settled.json --terms-accepted=companyenrich,predictleads,greenhouse-io,sec-gov
+```
+
+It shows the highest cost, asks you to type that amount, and then asks for the Firecrawl test key and the Apify token. Both stay hidden and are never saved.
+
+**Expected:** one `done` line per company, the total used, and "Finished". Compare the total with the usage pages of Firecrawl and Apify, and send me the output.
+
+- **"STOPPED":** do not start it again. Send me the output. Nothing that was already answered is bought twice.
+- **"UNCLEAR" with `--recover=`:** run this within 24 hours, with the id and provider from that line. It is free if Firecrawl finished the request, and costs at most its own price if the request never arrived.
+
+```bash
+deno run --no-prompt --allow-net=api.firecrawl.dev --allow-read=../../.. --allow-write=out run.ts --recover=PASTE_ID --terms-accepted=PASTE_PROVIDER
+```
+
+**Undo:** purchases cannot be undone. To stop in the middle, press Ctrl+C once: the request that was on its way may still be charged, and stays counted at its highest price.
+
+### E3. The judges and the score (free, offline)
+
+```bash
+cp -n out/judge.json out/judge-a.json; cp -n out/judge.json out/judge-b.json; ls out
+```
+
+- Two people each fill in their own copy alone: `judged_by`, and `supported` and `would_act` as `true` or `false` for every line. `same_as` holds the id of an earlier line about the same company that says the same thing. Set `knew_the_path` to `true` if you could tell where the lines came from.
+- `out/failures.json`: for every entry, `right` is `true` if our label fits the answer.
+
+```bash
+deno run --no-prompt --allow-read=../../.. --allow-write=out run.ts --collect=out/judge-a.json,out/judge-b.json
+```
+
+```bash
+deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json --truth=out/truth-a.json,out/truth-b.json,out/truth-settled.json --score=out/results.json
+```
+
+Send me the output of the second command. It holds counts and no provider answers.
+
+If I correct how an answer is read, this works the results out again from the stored answers, free:
+
+```bash
+deno run --no-prompt --allow-read=../../.. --allow-write=out run.ts --rebuild
+```
+
+### E4. The other twenty
+
+The script refuses `--live=rest` today, because it can cost more Apify than the $0.30 you approved. If the first ten look good, I ask you for a new limit and send a new commit and exact commands.
+
+### Clean up after E
+
+Only when the test is finished and scored. `out/` holds licensed provider answers and the names of real companies. Look first, then delete:
+
+```bash
+ls -la out
+```
+
+```bash
+rm -r out
 ```
 
 ## Not in this runbook
