@@ -394,13 +394,33 @@ A test that was started one way cannot be finished the other way. The two judges
 
 ### E2. The first ten companies (SPENDS, only after a separate approval)
 
+**First: can Apify run anything? Free, read only.** On 26 December it refused every run with "Too many outstanding invoices", also after a payment. The token is typed hidden and is not stored:
+
+```bash
+bash -c 'read -rsp "Apify token (hidden): " K; echo; for u in me me/limits; do printf "header = \"Authorization: Bearer %s\"\n" "$K" | curl -sS -K - "https://api.apify.com/v2/users/$u"; echo; echo "@@"; done' | deno eval 'const [m,l]=(await new Response(Deno.stdin.readable).text()).split("@@").map(s=>{try{return JSON.parse(s)}catch{return {}}});const d=m.data,a=d?.effectivePlatformFeatures?.ACTORS,c=l.data,left=c?c.limits.maxMonthlyUsageUsd-c.current.monthlyUsageUsd:null;if(!d)console.log("NOT CHECKED:",m.error?.message??"no answer");else{console.log("Account:",d.username,"\nPlan:",d.plan?.id,"| paying:",d.isPaying);console.log("Runs allowed:",a?.isEnabled??"not stated",a?.isEnabled===false?"| "+a.disabledReason:"");console.log("Left this month: $"+(left===null?"?":left.toFixed(2)));console.log(a?.isEnabled===true&&left>=0.21?"APIFY LOOKS USABLE":"DO NOT START THE TEST")}'
+```
+
+**Expected:** `APIFY LOOKS USABLE`. The account name must be the one you paid for. With `DO NOT START THE TEST`, open the Invoices tab under Billing in Apify's console. This reads Apify's own answer about the account, which is a strong sign and no guarantee. If the first run is refused all the same, the test stops there: one request, no charge, no Firecrawl credits.
+
 **Read only, no key.** It shows the plan and what is still missing:
 
 ```bash
 deno run --no-prompt --allow-read=../../.. run.ts
 ```
 
-**Spends.** Read the terms of each provider first, and leave out any you do not accept: the script then stops and names it. Remove `greenhouse-io` and `sec-gov` if you added no job board or SEC check. For another job board system, use the provider name the script asks for.
+**Expected:** `At most 1170 credits ($2.34) and $0.72 of Apify` for everything, and that it will not start as a whole. That limit concerns the other twenty. The first ten cost at most 290 credits and $0.20.
+
+**Spends, with the automated reference.** Your list has no job boards or SEC checks, so only two providers need accepted terms ([CompanyEnrich](https://companyenrich.com/terms-and-conditions), [PredictLeads](https://predictleads.com/terms_and_conditions), read again on 31 December 2026):
+
+```bash
+deno run --no-prompt --allow-net=api.firecrawl.dev,api.apify.com --allow-read=../../.. --allow-write=out run.ts --live=first --automated=reference/reference.json --terms-accepted=companyenrich,predictleads
+```
+
+It asks you to type `SPEND 290 CREDITS AND $0.20`. Any other amount: stop and send me the output.
+
+**Who may see the answers:** you, and judges who work for you or on your behalf. Do not publish `out/judge.json` or put it on an open page.
+
+**Spends, with people's truth sheets instead.** Read the terms of each provider first, and leave out any you do not accept: the script then stops and names it. Remove `greenhouse-io` and `sec-gov` if you added no job board or SEC check. For another job board system, use the provider name the script asks for.
 
 ```bash
 deno run --no-prompt --allow-net=api.firecrawl.dev,api.apify.com --allow-read=../../.. --allow-write=out run.ts --live=first --truth=out/truth-a.json,out/truth-b.json,out/truth-settled.json --terms-accepted=companyenrich,predictleads,greenhouse-io,sec-gov

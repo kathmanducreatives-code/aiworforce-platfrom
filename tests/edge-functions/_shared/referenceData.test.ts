@@ -85,6 +85,13 @@ Deno.test("a third pass that only repeats the single source is neither proof nor
   const at = pass(3, [row(5, "news.example", 300)]); PAGES[at.answers[0].people.evidence[0].url] += "<p>Acme5 Products, 2026-06-30: we have 8 employees</p>"; assertEquals((await run(task(), [one, two, at])).reference.items[4].size.status, "open", "two readings of one page that cannot both be true are a conflict");
 });
 
+Deno.test("a fit pieced together from different passes is scored, does not add coverage, and is named", async () => {
+  const one = pass(1, rows("news.example", [100, 5, 5000, 300, 60])), two = pass(2, rows("press.example", [100, 5, 5000, 300, 60])); two.answers[4].country = no();
+  const { reference: r } = await run(task(), [one, two, pass(3, [{ ...row(5, "third.example", null), website: no() }])]), i = r.items[4];
+  assertEquals([i.country.status, i.size.status, i.fits, i.two_or_more.fits], ["two_of_three", "agreed", true, false]); assertEquals([r.parts[0].questions.fits.covered, r.parts[0].fit.yes + r.parts[0].fit.no], [4, 5]);
+  assert(show(r).some((l) => l.includes("0 unknown. c5: every part from two passes")), show(r).join("\n")); assert(!show((await run(task(), [one, pass(2, rows("press.example", [100, 5, 5000, 300, 60]))])).reference).join().includes("every part"));
+});
+
 Deno.test("a difference that changes nothing is not a question for a person", async () => {
   const r = await run(task(3), [pass(1, rows("news.example", [60, 600, 100])), pass(2, rows("press.example", [400, 9000, 100]))]);
   assertEquals([r.review.length, r.reference.items[0].size.status, r.reference.items[0].fits, r.reference.items[1].fits], [0, "not_material", true, false]);

@@ -222,7 +222,9 @@ export function gates(r: Reference): string[] {
 }
 export function show(r: Reference): string[] {
   const pct = (n: number, of: number) => of ? `${n} of ${of} (${Math.round(n / of * 100)}%)` : "nothing to compare";
-  return [r.label, ...r.parts.flatMap((p) => [`${p.part}: ${p.companies} companies`, "  question   evidence from two passes   passes 1 and 2 both   agree, where both answered", ...QUESTIONS.map((q) => { const s = p.questions[q]; return `  ${q.padEnd(10)} ${pct(s.covered, s.of).padEnd(26)} ${pct(s.both, s.of).padEnd(21)} ${pct(s.same, s.both)}`; }), `  fits: ${p.fit.yes} yes, ${p.fit.no} no, ${p.fit.unknown} unknown`]),
+  // The row "fits" asks for two passes that each answered it alone. The tally below also counts a fit pieced together from different passes.
+  const pieced = (n: number) => r.items.slice(0, n).filter((i) => i.fits !== "unknown" && !i.two_or_more.fits);
+  return [r.label, ...r.parts.flatMap((p) => [`${p.part}: ${p.companies} companies`, "  question   evidence from two passes   passes 1 and 2 both   agree, where both answered", ...QUESTIONS.map((q) => { const s = p.questions[q]; return `  ${q.padEnd(10)} ${pct(s.covered, s.of).padEnd(26)} ${pct(s.both, s.of).padEnd(21)} ${pct(s.same, s.both)}`; }), `  fits: ${p.fit.yes} yes, ${p.fit.no} no, ${p.fit.unknown} unknown${pieced(p.companies).length ? `. ${pieced(p.companies).map((i) => i.id).join(", ")}: every part from two passes, but not the same two, so not in the row above` : ""}`]),
     ...r.passes.map((p) => `pass ${p.pass}: ${p.quotes.confirmed} quotes confirmed on their page, ${p.quotes.not_on_page} not there, ${p.quotes.unreadable} pages not readable, ${p.quotes.refused} not accepted`), ...r.notes.map((n) => `note: ${n}`), ...(r.decided_by_people ? [`${r.decided_by_people} answers were decided by a person`] : []), r.ready ? "READY as an automated reference." : `NOT READY:\n  ${r.problems.join("\n  ")}`];
 }
 

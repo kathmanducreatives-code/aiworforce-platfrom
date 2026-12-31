@@ -109,6 +109,7 @@ Instead of the truth sheets, AI can research the answers and a script checks eve
 
 - **Shown to fit, only 7:** Marlin Steel, Danuser, Owlet, Electromed, 37signals, Linear, Skender. So one wrongly refused company weighs a lot, and "missed fits" is a weak measure here.
 - **Fit unknown, 4:** Mercury, Buttondown, Flock Freight, thoughtbot. They are not scored for fit. Their websites are.
+- **Why 25 above and 26 here (7 + 19):** the table counts companies where two passes could each work out the fit alone. 37signals is the 26th: passes 1 and 2 agree on its size, and passes 1 and 3 on its country. Every part has two sources, but no two passes hold both parts. It is scored, and it does not count towards the 80%.
 - **Why those 4:** Mercury's own number has no date, and only one pass found a dated one (about 1,100). Buttondown's founder mentions "eight people" without saying that this is everyone. Flock Freight's last number is 387 from 2023, before more cuts. thoughtbot's numbers are over three years old.
 - Zencargo's yearly accounts say 137 people, but as a scan that no script can check. Its size stays unknown. It does not fit anyway, because it is British.
 - No conflict was left for a person to decide.
