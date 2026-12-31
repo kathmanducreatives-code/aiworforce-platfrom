@@ -6,7 +6,7 @@ Each part needs your approval and is run by you. After each part, send the outpu
 
 | | |
 |---|---|
-| Code | `5e611c223722179b04a64a2710580af412554171` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -36,7 +36,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria 5e611c223722179b04a64a2710580af412554171 && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria 0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -48,7 +48,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 5e611c223722179b04a64a2710580af412554171
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b
 ```
 
 ## A. Preflight (read only)
@@ -223,7 +223,7 @@ It reads the answers already on your Mac with the corrected mappers and prints c
 **1.** Update the folder. This keeps `out/`:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 5e611c223722179b04a64a2710580af412554171
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b
 ```
 
 **2.** Reread:
@@ -358,13 +358,13 @@ deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.j
 
 AI researches the answers in two separate passes and a script checks every quote. How and why: `../REFERENCE_DATA.md`. **It is not human-reviewed truth**, and every output says so. E1 stays as it is for when people review the answers.
 
-**1. Your list.** Three companies were replaced on 31 December 2026. This keeps a copy, changes the three names and prints your six small companies:
+**1. Your list.** Eight companies were replaced on 31 December 2026, with your approval. This keeps a copy, changes only those names, and can be run twice without harm:
 
 ```bash
-cp -n out/companies.json out/companies.before.json; deno eval 'const f="out/companies.json",d=JSON.parse(Deno.readTextFileSync(f)),n={c02:["Tormach","Danuser"],c07:["Zocdoc","Owlet"],c09:["Cerebral","Electromed"]};for(const c of d.companies){const x=n[c.id];if(x&&c.name===x[0])c.name=x[1]}Deno.writeTextFileSync(f,JSON.stringify(d,null,1));for(const c of d.companies)if(n[c.id]||c.under_20_people)console.log(c.id,c.name,"("+c.industry+")")'
+cp -n out/companies.json out/companies.before-2.json; deno eval 'const f="out/companies.json",d=JSON.parse(Deno.readTextFileSync(f)),n={c02:["Tormach","Danuser"],c05:["AGAR Machining & Welding","Tofutti Brands"],c07:["Zocdoc","Owlet"],c09:["Cerebral","Electromed"],c10:["Better Health Physical Therapy","HealthLynked"],c20:["Zion Transport","Toppoint Holdings"],c25:["Albion Construction","Range Impact"],c30:["Northline Growth","Specificity"]};let k=0;for(const c of d.companies){const x=n[c.id];if(!x)continue;if(c.name===x[0])c.name=x[1];if(c.name===x[1])k++;console.log(c.id,c.name)}Deno.writeTextFileSync(f,JSON.stringify(d,null,1));console.log(k===8?"ALL 8 CORRECT":"SEND ME THIS OUTPUT")'
 ```
 
-**Expected:** nine lines, with Danuser, Owlet and Electromed at c02, c07 and c09. **Undo:** `cp out/companies.before.json out/companies.json`. For people's truth sheets (E1), make new ones after this change.
+**Expected:** eight lines (Danuser, Tofutti Brands, Owlet, Electromed, HealthLynked, Toppoint Holdings, Range Impact, Specificity), then `ALL 8 CORRECT`. **Undo:** `cp out/companies.before-2.json out/companies.json`. For people's truth sheets (E1), make new ones after this change.
 
 **2. Check the reference.** The research runs in the cloud session. On your Mac you only check the file it delivers, `reference/reference.json`:
 
@@ -379,8 +379,16 @@ If a line says that a person must decide, open `reference/manual-review.json`. I
 For E2, use `--automated=reference/reference.json` in place of `--truth=…`. Everything else stays the same, including the typed amount. For the score in E3, use this in place of `paired.ts --truth=… --score=…`:
 
 ```bash
-deno run --no-prompt --allow-read=../../.. automated.ts --check=reference/reference.json --companies=out/companies.json --score=out/results.json
+deno run --no-prompt --allow-read=../../.. automated.ts --check=reference/reference.json --companies=out/companies.json --score=out/results.json --websites=out/websites.json
 ```
+
+**Before the score: the web addresses (free, opens public pages, no key).** An answer that differs from the known website is looked at first. It counts as right only if the sites prove that they are one company (`../REFERENCE_DATA.md`):
+
+```bash
+deno run --no-prompt --allow-read=../../.. --allow-write=out --allow-net websites.ts --results=out/results.json --reference=reference/reference.json
+```
+
+**Expected:** one line per differing address, and `Written to out/websites.json`. "Not proven" counts as wrong. Without this step the score stops and names the addresses. With people's truth sheets, use `--truth=out/truth-settled.json` here and add the same `--websites=out/websites.json` to their score.
 
 A test that was started one way cannot be finished the other way. The two judges in E3 are still people: this mode replaces the truth sheets, not them.
 
