@@ -53,3 +53,5 @@ release-backups/
 
 # Alexandria smoke-test answers (licensed provider data: never committed)
 scripts/alexandria-smoke/out/
+# The 30-company test: the same, plus the truth sheets and judges' answers
+scripts/alexandria-bench/paired/out/

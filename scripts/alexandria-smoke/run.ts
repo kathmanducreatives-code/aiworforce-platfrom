@@ -29,7 +29,8 @@ import type { FetchLike } from "../../supabase/functions/_shared/discoveryProvid
 
 /** Not a parameter: raising it is a code change. */
 export const CAP = 80;
-const WS = "00000000-0000-4000-8000-00000000a1ea", MISSION = "smoke-1";
+export const WS = "00000000-0000-4000-8000-00000000a1ea";
+const MISSION = "smoke-1";
 
 export type Inputs = { watch_titles: string[]; boards: Record<BoardSystem, { slug: string; name: string; domain: string }> } & Record<"website_name" | "website_domain" | "events_domain" | "openings_domain" | "hiring_title" | "hiring_country" | "filing_name" | "filing_domain" | "filing_accession" | "filing_cik" | "trend_term" | "trend_country", string>;
 export interface Io {
@@ -106,13 +107,13 @@ export function shape(v: unknown, depth = 0): unknown {
 }
 
 /** The product's ledger, saved to disk before anything is sent and after every answer. */
-function journal(io: Io): PurchaseLedger & { rows: MemoryPurchase[]; month(ws: string): number } {
-  const l = memoryPurchases({ [WS]: CAP }, io.now);
+export function journal(io: Pick<Io, "load" | "save" | "now">, cap = CAP): PurchaseLedger & { rows: MemoryPurchase[]; month(ws: string): number } {
+  const l = memoryPurchases({ [WS]: cap }, io.now);
   l.rows.push(...io.load());
   const saved = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { const r = await f(...a); io.save(l.rows); return r; };
   return { ...l, reserve: saved(l.reserve), finish: saved(l.finish), claimRecovery: saved(l.claimRecovery) };
 }
-const spent = (rows: MemoryPurchase[]) => rows.reduce((n, r) => n + (r.state === "released" ? 0 : r.state === "settled" ? r.actual ?? r.credits : r.credits), 0);
+export const spent = (rows: MemoryPurchase[]) => rows.reduce((n, r) => n + (r.state === "released" ? 0 : r.state === "settled" ? r.actual ?? r.credits : r.credits), 0);
 const usd = (credits: number) => `$${(credits * USD_PER_CREDIT.free_topup).toFixed(3)}`;
 
 export async function main(args: string[], inputs: Inputs, io: Io): Promise<number> {
@@ -220,10 +221,10 @@ export async function main(args: string[], inputs: Inputs, io: Io): Promise<numb
 }
 
 /** Reads one line without showing it. */
-function hidden(question: string): string {
+export function hidden(question: string, looksRight = /^fc-[A-Za-z0-9_-]{8,200}$/, what = "a Firecrawl key (fc-…)"): string {
   if (!Deno.stdin.isTerminal()) throw new Error("Run this in a terminal: the key is typed, never piped or passed as an option.");
+  Deno.stdin.setRaw(true); // First: nothing typed early is shown.
   Deno.stderr.writeSync(new TextEncoder().encode(question));
-  Deno.stdin.setRaw(true);
   const bytes: number[] = [], b = new Uint8Array(1);
   try {
     while (Deno.stdin.readSync(b)) {
@@ -234,7 +235,7 @@ function hidden(question: string): string {
   } finally { Deno.stdin.setRaw(false); Deno.stderr.writeSync(new TextEncoder().encode("\n")); }
   // Pasting in some terminals wraps the text in "ESC[200~ … ESC[201~"; ESC is dropped above.
   const key = String.fromCharCode(...bytes).replace(/^\[200~/, "").replace(/\[201~$/, "");
-  if (!/^fc-[A-Za-z0-9_-]{8,200}$/.test(key)) throw new Error("That does not look like a Firecrawl key (fc-…). Nothing was sent.");
+  if (!looksRight.test(key)) throw new Error(`That does not look like ${what}. Nothing was sent.`);
   return key;
 }
 

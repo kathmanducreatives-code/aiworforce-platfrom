@@ -7,7 +7,7 @@
 //   paired.ts --score=results.json --truth=a.json,b.json,settled.json --companies=companies.json
 //
 // The limits below were fixed on 2026-12-31, before any result exists. Change them before the test or not at all.
-// How to fill in the files: docs/architecture/alexandria/QUALITY_BENCHMARK_PLAN.md
+// The runner that fills in the results: run.ts. How to fill in the files: docs/architecture/alexandria/QUALITY_BENCHMARK_PLAN.md
 
 import { USD_PER_CREDIT } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/catalogue.ts";
 import { type Board, type Need, planLookups } from "../../../supabase/functions/_shared/discoveryProviders/alexandria/plan.ts";
@@ -29,12 +29,18 @@ export function checkCompanies(cs: readonly Company[]): string[] {
 // ── the most it can cost ──
 
 /** What the product's own planner would ask, with the prices reviewed in catalogue.ts. A domain stands in for the one still to be found. */
-const SEARCHES = 6, JOBS_EACH = 10, NOTICES = 5, TERMS = 6;
-/** Plain Firecrawl and Apify, not Alexandria. Site checks: up to three candidates for every name. */
-export const OTHER = { site_checks: { credits: 90, usd: 0 }, today_searches_and_pages: { credits: 180, usd: 0 }, today_apify: { credits: 0, usd: 0.28 } } as const;
+export const SEARCHES = 6, JOBS_EACH = 10, NOTICES = 5, TERMS = 6;
+/** Plain Firecrawl for one company. Site checks: up to three candidates. Today: one search over news and web, two pages. */
+export const PLAIN = { site_checks: 3, today_searches_and_pages: 6 } as const;
+/** Apify, at the most one run may charge. Today's lookup buys up to five candidates per name, to notice a second company of that name. */
+export const APIFY = { lookup: 0.02005, role_search: 0.02 } as const;
+/** Approved on 2026-12-31. The whole list can pass the Apify limit (about $0.72): the first ten companies fit, the rest needs a new approval. */
 export const CAP = { credits: 1300, apify_usd: 0.3 } as const;
 /** The first ten companies are a test of the test. If a limit that protects against wrong answers fails here, nothing more is bought. */
 export const FIRST_PART = 10;
+
+/** The companies whose SEC filing is also opened: the first few that are checked at all. */
+export const opened = (cs: readonly Company[]): Set<string> => new Set(cs.filter((c) => c.check_filings).slice(0, NOTICES).map((c) => c.id));
 
 export async function maximumCost(cs: readonly Company[]) {
   const by: Record<string, number> = {}, domain = "example.com";
@@ -46,22 +52,23 @@ export async function maximumCost(cs: readonly Company[]) {
   };
   const of = (c: Company): Need[] => [{ need: "company_website", name: c.name || c.id }, { need: "company_events", domain }, { need: "company_openings", domain },
     ...(c.board ? [{ need: "company_openings", domain, board: { ...c.board, confirmed: true } } as Need] : []), ...(c.check_filings ? [{ need: "funding_filing", name: c.name || c.id } as Need] : [])];
-  let first = 0;
-  for (const [n, c] of cs.entries()) { const x = await add("lisa", of(c)); if (n < FIRST_PART) first += x; }
-  const notices = Math.min(NOTICES, cs.filter((c) => c.check_filings).length);
-  await add("lisa", [...Array.from({ length: notices }, (): Need => ({ need: "filing_detail", accession: "0000000000-00-000000" })), ...Array.from({ length: SEARCHES }, (): Need => ({ need: "companies_hiring", titles: ["any title"], limit: JOBS_EACH }))]);
-  await add("lyra", Array.from({ length: TERMS }, (): Need[] => [{ need: "search_interest", terms: ["any term"], geo: "US" }, { need: "related_searches", term: "any term", geo: "US" }]).flat());
-  const alexandria = Object.values(by).reduce((a, b) => a + b, 0), other = Object.values(OTHER).reduce((a, b) => a + b.credits, 0), credits = alexandria + other, apify_usd = Object.values(OTHER).reduce((a, b) => a + b.usd, 0);
-  return { by_tool: by, alexandria, other_firecrawl: other, credits, usd: +(credits * USD_PER_CREDIT.free_topup + apify_usd).toFixed(2), apify_usd, first_part: first + Math.ceil(other * Math.min(1, FIRST_PART / Math.max(1, cs.length))), fits_cap: credits <= CAP.credits && apify_usd <= CAP.apify_usd };
+  const detail = opened(cs), each: Record<string, { credits: number; apify_usd: number }> = {}, plain = PLAIN.site_checks + PLAIN.today_searches_and_pages;
+  for (const c of cs) each[c.id] = { credits: plain + await add("lisa", [...of(c), ...(detail.has(c.id) ? [{ need: "filing_detail", accession: "0000000000-00-000000" } as Need] : [])]), apify_usd: APIFY.lookup };
+  const role = await add("lisa", [{ need: "companies_hiring", titles: ["any title"], limit: JOBS_EACH }]), topic = await add("lyra", [{ need: "search_interest", terms: ["any term"], geo: "US" }, { need: "related_searches", term: "any term", geo: "US" }]);
+  // The two questions that are not about one of the companies: asked once here, priced for all of them.
+  for (const [k, n] of [["hirebase/jobs/search", SEARCHES], ["firecrawl-trends/trends/interest_over_time", TERMS], ["firecrawl-trends/trends/related_queries", TERMS]] as const) by[k] *= n;
+  const alexandria = Object.values(by).reduce((a, b) => a + b, 0), other = cs.length * plain, credits = alexandria + other, apify_usd = +(cs.length * APIFY.lookup + SEARCHES * APIFY.role_search).toFixed(4);
+  const first = cs.slice(0, FIRST_PART).reduce((n, c) => n + each[c.id].credits, 0), first_apify = +(Math.min(FIRST_PART, cs.length) * APIFY.lookup).toFixed(4);
+  return { by_tool: by, each, role, topic, alexandria, other_firecrawl: other, credits, usd: +(credits * USD_PER_CREDIT.free_topup + apify_usd).toFixed(2), apify_usd, first_part: first, first_part_apify_usd: first_apify, fits_cap: credits <= CAP.credits && first_apify <= CAP.apify_usd, apify_needs_approval: apify_usd > CAP.apify_usd };
 }
 
 // ── the truth, written down by two people before any result ──
 
 export const SIZES = ["1-10", "11-50", "51-200", "201-500", "501-1000", "over_1000"] as const;
 type Said<T> = { value: T; /** Where a person saw it. */ link: string } | { value: "unknown"; link: null };
-export interface Truth { id: string; website: Said<string>; country: Said<string>; size: Said<typeof SIZES[number]>; fits: boolean | "unknown"; /** Real events of the last 180 days. */ events: { what: string; date: string; link: string }[] }
+export interface Truth { id: string; /** Which company is meant, for the person filling this in. */ company?: string; website: Said<string>; country: Said<string>; size: Said<typeof SIZES[number]>; fits: boolean | "unknown"; /** Real events of the last 180 days. */ events: { what: string; date: string; link: string }[] }
 export interface Sheet { filled_in_by: string; finished_on: string; saw_results: boolean; companies: Truth[] }
-export const template = (cs: readonly Company[]): Sheet => ({ filled_in_by: "", finished_on: "", saw_results: false, companies: cs.map((c) => ({ id: c.id, website: { value: "unknown", link: null }, country: { value: "unknown", link: null }, size: { value: "unknown", link: null }, fits: "unknown", events: [] })) });
+export const template = (cs: readonly Company[]): Sheet => ({ filled_in_by: "", finished_on: "", saw_results: false, companies: cs.map((c) => ({ id: c.id, company: `${c.name} (${c.industry.replace(/_/g, " ")}, ${c.outside_us ? "outside the US" : "US"})`, website: { value: "unknown", link: null }, country: { value: "unknown", link: null }, size: { value: "unknown", link: null }, fits: "unknown", events: [] })) });
 
 const host = (u: string): string | null => { try { return new URL(/^https?:/i.test(u) ? u : `https://${u}`).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; } };
 const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
@@ -92,9 +99,13 @@ export function checkTruth(cs: readonly Company[], a: Sheet, b: Sheet, settled: 
 
 export type Arm = "today" | "with_alexandria";
 /** One statement shown to the two judges, mixed and without saying which path it came from. */
-export interface Claim { id: string; dated: boolean; /** Opening the source shows it. */ supported: boolean; /** Both would act on it. */ useful: boolean; /** Says what another claim about this company already said. */ repeats: string | null; /** The tools that brought it, any one of which was enough. */ tools: string[] }
+export interface Claim { id: string; /** A news event, an open job or an SEC filing. Today's path asks for news only, so the result is also shown for events alone. */ kind?: "event" | "opening" | "filing"; dated: boolean; /** Opening the source shows it. */ supported: boolean; /** Both would act on it. */ useful: boolean; /** Says what another claim about this company already said. */ repeats: string | null; /** The tools that brought it, any one of which was enough. */ tools: string[] }
 export interface Result { id: string; arm: Arm; website: string | null; fits: boolean | "unknown"; claims: Claim[]; credits: number; held: number; usd: number; seconds: number; bought_twice: number; failures: { seen: number; labelled_right: number } }
-export interface Results { tested_on: string; judges: string[]; judges_saw_the_path: boolean; results: Result[]; /** Credits per tool, for the decision tool by tool. */ credits_by_tool: Record<string, number> }
+export interface Results { tested_on: string; judges: string[]; judges_saw_the_path: boolean; results: Result[]; /** Credits per tool, for the decision tool by tool. */ credits_by_tool: Record<string, number>; /** Questions that are not about one of the 30 companies, judged on their own. */ asides?: Aside[] }
+/** Finding companies by role: Apify against Hirebase. Search topics for LYRA: only Alexandria has them. */
+export interface Aside { question: "companies_by_role" | "search_topics"; arm: Arm; tools: string[]; claims: number; supported: number; useful: number; usd: number }
+/** These bring no claims about the 30 companies, so "useful claims from nowhere else" says nothing about them. */
+export const ELSEWHERE: Readonly<Record<string, string>> = { "companyenrich/companies/autocomplete": "free; judged by the websites above", "hirebase/jobs/search": "judged by the role searches", "firecrawl-trends/trends/interest_over_time": "judged by the search topics", "firecrawl-trends/trends/related_queries": "judged by the search topics" };
 
 /** How likely a split at least this uneven is when both paths are equally good. Under 0.05 is a difference worth believing. */
 export function signTest(better: number, worse: number): number {
@@ -127,7 +138,7 @@ export function score(truth: readonly Truth[], r: Results) {
   if (r.results.some((x) => !truth.some((t) => t.id === x.id))) problems.push("a result has no truth");
   if (r.judges_saw_the_path) problems.push("the judges knew which path a claim came from");
   if (new Set(r.judges.map((j) => j.trim().toLowerCase()).filter(Boolean)).size < 2) problems.push("two judges are needed");
-  if (problems.length) return { problems, lines: [], paired: null, tools: [], verdict: "not_usable" as const, a: null, b: null };
+  if (problems.length) return { problems, lines: [], paired: null, events_alone: null, asides: [], tools: [], verdict: "not_usable" as const, a: null, b: null };
   const a = armScore(truth, r.results.filter((x) => x.arm === "today")), b = armScore(truth, r.results.filter((x) => x.arm === "with_alexandria"));
   const line = (measure: string, x: string | number, y: string | number, limit: string, passed: boolean, protects = false): Line => ({ measure, today: String(x), with_alexandria: String(y), limit, passed, protects });
   const lines = [
@@ -145,10 +156,12 @@ export function score(truth: readonly Truth[], r: Results) {
   const has = (x: Result) => x.claims.some((c) => !c.repeats && c.supported && c.useful), pair = truth.map((t) => [r.results.find((x) => x.id === t.id && x.arm === "today"), r.results.find((x) => x.id === t.id && x.arm === "with_alexandria")]).filter((p): p is [Result, Result] => !!p[0] && !!p[1]);
   const better = pair.filter(([x, y]) => !has(x) && has(y)).length, worse = pair.filter(([x, y]) => has(x) && !has(y)).length, chance = signTest(better, worse);
   // A tool earns its place by what is lost without it: useful claims that no other tool brought.
+  const events = (x: Result) => x.claims.some((c) => (c.kind ?? "event") === "event" && !c.repeats && c.supported && c.useful);
+  const alone = { companies_gained: pair.filter(([x, y]) => !events(x) && events(y)).length, companies_lost: pair.filter(([x, y]) => events(x) && !events(y)).length };
   const useful = r.results.filter((x) => x.arm === "with_alexandria").flatMap((x) => x.claims).filter((c) => !c.repeats && c.supported && c.useful);
-  const tools = Object.entries(r.credits_by_tool).map(([tool, credits]) => { const only = useful.filter((c) => c.tools.length === 1 && c.tools[0] === tool).length, usd = credits * USD_PER_CREDIT.free_topup; return { tool, credits, useful: useful.filter((c) => c.tools.includes(tool)).length, only_from_it: only, keep: only > 0 && (a.usd_per_useful === null || usd / only <= 2 * a.usd_per_useful) }; }).sort((x, y) => y.only_from_it - x.only_from_it || x.credits - y.credits);
+  const tools = Object.entries(r.credits_by_tool).filter(([tool]) => !ELSEWHERE[tool]).map(([tool, credits]) => { const only = useful.filter((c) => c.tools.length === 1 && c.tools[0] === tool).length, usd = credits * USD_PER_CREDIT.free_topup; return { tool, credits, useful: useful.filter((c) => c.tools.includes(tool)).length, only_from_it: only, keep: only > 0 && (a.usd_per_useful === null || usd / only <= 2 * a.usd_per_useful) }; }).sort((x, y) => y.only_from_it - x.only_from_it || x.credits - y.credits);
   const verdict = lines.some((l) => l.protects && !l.passed) ? "stop" as const : lines.every((l) => l.passed) ? (chance < 0.05 && better > worse ? "go_on" as const : "too_close_to_call" as const) : "fix_and_repeat" as const;
-  return { problems, lines, paired: { companies_gained: better, companies_lost: worse, chance }, tools, verdict, a, b };
+  return { problems, lines, paired: { companies_gained: better, companies_lost: worse, chance }, events_alone: alone, asides: r.asides ?? [], tools, verdict, a, b };
 }
 export const VERDICT = { stop: "STOP: it gets more things wrong than is allowed. Better coverage does not make up for that.", fix_and_repeat: "NOT YET: nothing dangerous, but at least one limit is missed.", too_close_to_call: "TOO CLOSE TO CALL: every limit is met, but 30 companies do not show a clear gain.",
   go_on: "GO ON: every limit is met and the gain is larger than chance. Next is a two-week trial, which needs its own approval.", not_usable: "NOT USABLE: the results cannot be compared. See the problems." } as const;
@@ -160,8 +173,9 @@ if (import.meta.main) {
   const bad = checkCompanies(companies), cost = await maximumCost(companies);
   console.log(bad.length ? `The list is not ready:\n  ${bad.join("\n  ")}` : "The list is ready: 30 companies in the agreed mix.");
   for (const [k, v] of Object.entries(cost.by_tool)) console.log(`${String(v).padStart(6)}  ${k}`);
-  for (const [k, v] of Object.entries(OTHER)) if (v.credits) console.log(`${String(v.credits).padStart(6)}  ${k} (plain Firecrawl)`);
-  console.log(`At most ${cost.credits} credits and $${cost.apify_usd.toFixed(2)} of Apify: $${cost.usd.toFixed(2)}. Limit ${CAP.credits} credits and $${CAP.apify_usd.toFixed(2)}${cost.fits_cap ? "." : ": TOO MUCH."} The first ${FIRST_PART} companies: at most ${cost.first_part} credits. Nothing was bought.`);
+  for (const [k, v] of Object.entries(PLAIN)) console.log(`${String(v * companies.length).padStart(6)}  ${k} (plain Firecrawl)`);
+  console.log(`At most ${cost.credits} credits and $${cost.apify_usd.toFixed(2)} of Apify: $${cost.usd.toFixed(2)}. Limit ${CAP.credits} credits and $${CAP.apify_usd.toFixed(2)}${cost.fits_cap ? "." : ": TOO MUCH."} The first ${FIRST_PART} companies: at most ${cost.first_part} credits and $${cost.first_part_apify_usd.toFixed(2)} of Apify. Nothing was bought.`);
+  if (cost.apify_needs_approval) console.log(`The other ${companies.length - FIRST_PART} companies need a higher Apify limit, approved first.`);
   const sheets = flag("truth")?.split(",").map((f) => read(f) as Sheet), results = flag("score") ? read(flag("score")!) as Results : null;
   if (sheets) {
     const t = checkTruth(companies, sheets[0], sheets[1], sheets[2], results?.tested_on);
@@ -172,6 +186,8 @@ if (import.meta.main) {
       for (const p of s.problems) console.log(`problem: ${p}`);
       for (const l of s.lines) console.log(`${l.passed ? "ok  " : "MISS"} ${l.measure.padEnd(34)} ${l.today.padStart(8)} ${l.with_alexandria.padStart(8)}   ${l.limit}`);
       if (s.paired) console.log(`Companies with something useful only with Alexandria: ${s.paired.companies_gained}; only today: ${s.paired.companies_lost}. Chance alone would do this with probability ${s.paired.chance}.`);
+      if (s.events_alone) console.log(`Counting news events alone, which both paths look for: ${s.events_alone.companies_gained} gained, ${s.events_alone.companies_lost} lost.`);
+      for (const x of s.asides) console.log(`${x.question.padEnd(18)} ${x.arm.padEnd(16)} ${x.useful} useful of ${x.claims}, ${x.supported} supported, $${x.usd.toFixed(3)}`);
       for (const x of s.tools) console.log(`${x.keep ? "keep" : "drop"} ${x.tool.padEnd(44)} ${String(x.credits).padStart(5)} credits, ${x.useful} useful, ${x.only_from_it} from nowhere else`);
       console.log(VERDICT[s.verdict]);
     }

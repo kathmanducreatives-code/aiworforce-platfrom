@@ -15,7 +15,9 @@ Deno.test("the proposed list has the agreed mix; only six names are still to be 
 
 Deno.test("the most it can cost, with ten boards and ten filing searches, stays inside the cap", async () => {
   const c = await maximumCost(full);
-  assertEquals([c.alexandria, c.other_firecrawl, c.credits, c.usd, c.fits_cap], [1025, 270, 1295, 2.87, true]);
+  assertEquals([c.alexandria, c.other_firecrawl, c.credits, c.usd, c.fits_cap], [1025, 270, 1295, 3.31, true]);
+  // Today's lookup buys up to five candidates per name. The first ten fit the approved $0.30, all thirty do not.
+  assertEquals([c.apify_usd, c.first_part_apify_usd, c.first_part, c.apify_needs_approval], [0.7215, 0.2005, 415, true]);
   assert(c.credits <= CAP.credits && c.first_part < c.credits / 2);
   assertEquals((await maximumCost(full.map((x) => ({ ...x, board: { system: "greenhouse", slug: "x1" } })))).fits_cap, false, "one board for every company is too much");
 });
@@ -49,6 +51,8 @@ Deno.test("verdict: go on only when every limit is met and the gain is larger th
   const r = score(truth, results());
   assertEquals([r.verdict, miss(r), r.paired], ["go_on", [], { companies_gained: 20, companies_lost: 0, chance: 0 }]);
   assertEquals(r.tools.map((t) => [t.tool.split("/")[0], t.only_from_it, t.keep]), [["predictleads", 30, true], ["sec-gov", 0, false]]);
+  // Role searches are judged on their own, so they are not dropped here for bringing nothing about the 30 companies.
+  assertEquals(score(truth, results(() => ({}), { credits_by_tool: { "hirebase/jobs/search": 240 } })).tools, []);
   // The same useful claim from two tools: neither is needed on its own.
   assertEquals(score(truth, results(() => ({ claims: [claim({ tools: ["predictleads/companies/news-events", "sec-gov/filings/form_d_search"] })] }))).tools.map((t) => t.keep), [false, false]);
   const close = score(truth, results((n) => n < 14 ? {} : { claims: n < 20 ? [] : [claim({ useful: false })] }));

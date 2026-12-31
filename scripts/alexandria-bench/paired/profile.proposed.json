@@ -1,0 +1,22 @@
+{
+ "note": "PROPOSED, for you to change before anyone fills in a truth sheet. The two people judge \"fits\" against exactly this customer.",
+ "ideal_customer": { "country": "United States", "employees": { "min": 20, "max": 500 } },
+ "category": "expansion",
+ "watch_titles": ["Operations Manager", "Plant Manager", "Sales Manager"],
+ "roles": [
+  { "title": "Plant Manager", "country": "United States" },
+  { "title": "Practice Manager", "country": "United States" },
+  { "title": "Sales Operations Manager", "country": "United States" },
+  { "title": "Warehouse Manager", "country": "United States" },
+  { "title": "Project Manager Construction", "country": "United States" },
+  { "title": "Business Development Manager", "country": "United States" }
+ ],
+ "topics": [
+  { "term": "production planning software", "geo": "US" },
+  { "term": "patient scheduling software", "geo": "US" },
+  { "term": "sales automation", "geo": "US" },
+  { "term": "warehouse automation", "geo": "US" },
+  { "term": "construction project management", "geo": "US" },
+  { "term": "lead generation", "geo": "US" }
+ ]
+}

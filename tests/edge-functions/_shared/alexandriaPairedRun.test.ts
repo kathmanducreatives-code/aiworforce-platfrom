@@ -1,0 +1,218 @@
+// The runner of the 30-company test: both paths, one record of every cent, and no way to start without the truth. Every answer here is invented.
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { CAP, type Company, maximumCost, type Results, score, type Sheet, type Truth } from "../../../scripts/alexandria-bench/paired/paired.ts";
+import { checkProfile, criteriaFor, type Io, type JudgeSheet, type Kept, main, nothing, plainSpent, type Profile, siteCheck } from "../../../scripts/alexandria-bench/paired/run.ts";
+import { spent } from "../../../scripts/alexandria-smoke/run.ts";
+
+const read = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(`../../../scripts/alexandria-bench/paired/${f}`, import.meta.url)));
+const profile = read("profile.proposed.json") as Profile, list = (read("companies.proposed.json") as { companies: Company[] }).companies.map((c, n): Company => ({ ...c, name: c.name || `Smallworks ${n}`, ...(n === 0 ? { board: { system: "greenhouse" as const, slug: "x1" }, check_filings: true } : {}) }));
+const TERMS = "--terms-accepted=companyenrich,predictleads,greenhouse-io,sec-gov,hirebase,firecrawl-trends", TRUTH = "--truth=a.json,b.json,s.json";
+const dom = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}.example`;
+const DAY = "2026-12-20T00:00:00Z";
+
+const row = (name: string, x: Record<string, unknown> = {}) => ({ id: dom(name), name, linkedinUrl: `https://www.linkedin.com/company/${dom(name).split(".")[0]}`, website: `https://${dom(name)}`, employeeCountRange: { start: 51, end: 200 }, industries: [{ id: "1", name: "Manufacturing" }], locations: [{ headquarter: true, city: "Austin", country: "US", parsed: { text: "Austin, Texas, United States", country: "United States", countryCode: "US" } }], ...x });
+type Say = (url: string, body: Record<string, unknown>) => { status?: number; json?: unknown; throws?: boolean } | null;
+/** Providers as they answer on a good day. `over` answers first. */
+function world(over: Say = () => null) {
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  const fetch: Io["fetch"] = (url, init) => {
+    const body = JSON.parse(init.body ?? "{}"); sent.push({ url, body });
+    const o = over(url, body); if (o?.throws) return Promise.reject(new Error("connection lost"));
+    const ok = (json: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(json), { status }));
+    if (o) return ok(o.json ?? {}, o.status ?? 200);
+    if (url.includes("harvestapi~linkedin-company")) return ok([row(body.searches[0])]);
+    if (url.includes("linkedin-jobs-scraper")) return ok([{ id: "77", title: "Plant Manager", companyName: "Rolemakers", link: "https://www.linkedin.com/jobs/view/77", postedAt: "2026-12-22", location: "Austin, TX" }]);
+    if (url.endsWith("/v2/search")) return ok({ success: true, creditsUsed: 4, data: { news: [], web: [] } });
+    const a = body.alexandria as { provider: string; capability: string; options: Record<string, string> } | undefined;
+    if (!a) return ok({ success: true, data: { markdown: `Welcome to ${body.url}`, metadata: { statusCode: 200, url: body.url, title: "Home" } } });
+    const x = (data: unknown, creditsCost: number) => ok({ success: true, data: { alexandria: [{ provider: a.provider, capability: a.capability, creditsCost, data }] } });
+    switch (`${a.provider}/${a.capability}`) {
+      case "companyenrich/companies/autocomplete": return x([{ name: a.options.query, domain: dom(a.options.query) }], 0);
+      case "predictleads/companies/news-events": { const c = list.find((l) => dom(l.name) === a.options.company_id_or_domain)!; return x({ data: [{ id: "e1", type: "news_event", attributes: { category: "expands_facilities", found_at: DAY, article_sentence: `${c.name} opens a new manufacturing plant in Dayton, Ohio.`, summary: `${c.name} opens a new manufacturing plant in Dayton, Ohio.` }, relationships: { company1: { data: { id: "k", type: "company" } }, most_relevant_source: { data: { id: "n1", type: "news_article" } } } }], included: [{ id: "k", type: "company", attributes: { domain: a.options.company_id_or_domain, company_name: c.name } }, { id: "n1", type: "news_article", attributes: { url: `https://daily.example/${dom(c.name)}`, title: `${c.name} opens new manufacturing plant in Dayton, Ohio`, body: `${c.name} opens a new manufacturing plant in Dayton, Ohio.`, published_at: DAY } }] }, 10); }
+      case "predictleads/companies/job-openings": return x({ data: [{ id: "j1", type: "job_opening", attributes: { title: "Plant Manager", url: "https://boards.greenhouse.io/x1/jobs/4001", first_seen_at: DAY, last_seen_at: "2026-12-30T00:00:00Z", posted_at: null, location: "Dayton, Ohio", recruiter_data: { name: "Pat Doe" } }, relationships: { company: { data: { id: "k", type: "company" } } } }], included: [{ id: "k", type: "company", attributes: { domain: a.options.company_id_or_domain } }] }, 10);
+      case "greenhouse-io/jobs/jobs": return x({ total: 1, items: [{ id: 4001, internal_job_id: 1, title: "Plant Manager", absolute_url: "https://boards.greenhouse.io/x1/jobs/4001", first_published: DAY, updated_at: DAY, location: "Dayton, Ohio", company_name: list[0].name }] }, 5);
+      case "sec-gov/filings/form_d_search": return x({ results: [{ accession_number: "0001234567-26-000001", cik: "1234567", issuer_name: list[0].name, issuers: [], filing_date: "2026-11-01", filing_index_url: "https://www.sec.gov/Archives/x-index.htm", is_amendment: false }] }, 5);
+      case "sec-gov/filings/form_d": return x({ accession_number: "0001234567-26-000001", issuer_name: list[0].name, industry_group: "Manufacturing", total_offering_amount: 5000000, total_amount_sold: 4000000, date_of_first_sale: "2026-10-20" }, 5);
+      case "hirebase/jobs/search": return x({ jobs: [{ _id: "h1", job_title: a.options.job_titles[0], company_name: "Hiremakers", company_link: "https://hiremakers.example", date_posted: "2026-12-21", application_link: "https://hiremakers.example/jobs/1", locations: [{ city: "Austin", country: "United States" }] }] }, 4);
+      case "firecrawl-trends/trends/interest_over_time": { const last = Date.parse("2026-12-27T00:00:00Z"); return x({ averages: [], category: 0, data_status: "ok", geo: a.options.geo, keywords: a.options.keywords, observed_at_ms: Date.parse("2026-12-31T08:00:00Z"), property: "web", resolution: "WEEK", source_url: "https://trends.example/q", time: "today 12-m", warnings: [],
+        points: Array.from({ length: 53 }, (_, n) => { const t = last - (52 - n) * 7 * 864e5; return { extends_beyond_range: false, has_data: [true], label: "x", partial: n === 52, time: new Date(t).toISOString().replace(".000", ""), timestamp: t / 1000, values: [n < 48 ? 40 : 80] }; }) }, 5); }
+      default: return x({}, 5);
+    }
+  };
+  return { fetch, sent };
+}
+const truth = (): Truth[] => list.map((c) => ({ id: c.id, website: { value: `https://www.${dom(c.name)}`, link: "https://register.example/1" }, country: { value: "US", link: "https://register.example/1" }, size: { value: "51-200", link: "https://register.example/1" }, fits: true, events: [] }));
+const sheet = (by: string): Sheet => ({ filled_in_by: by, finished_on: "2026-12-30", saw_results: false, companies: truth() });
+function desk(w = world(), files: Record<string, unknown> = {}) {
+  let kept = JSON.stringify(nothing()), t = 0;
+  const out: string[] = [], store: Record<string, unknown> = { "a.json": sheet("A"), "b.json": sheet("B"), "s.json": sheet("A and B"), ...files }, keys: string[] = [], asked: string[] = [];
+  const io: Io = { fetch: w.fetch, say: (s) => out.push(s), key: (k) => { keys.push(k); return k === "apify" ? "apify_api_x" : "fc-x"; }, confirm: (_, a) => { asked.push(a); return true; }, load: () => JSON.parse(kept), save: (k) => { kept = JSON.stringify(k); }, read: (f) => { if (!(f in store)) throw new Error(`no file ${f}`); return store[f]; }, write: (n, v) => { store[`out/${n}`] = JSON.parse(JSON.stringify(v)); }, now: () => new Date("2026-12-31T10:00:00Z"), clock: () => (t += 500) };
+  return { io, out, store, keys, asked, w, kept: () => JSON.parse(kept) as Kept, go: (...a: string[]) => main(a, list, profile, io), last: () => out.join("\n") };
+}
+const live = ["--live=first", TRUTH, TERMS];
+
+Deno.test("nothing is sent or asked for until the list, the truth, the terms and a typed amount are all there", async () => {
+  const d = desk();
+  assertEquals(await d.go(), 0); assert(d.last().includes("Dry run")); assert(d.last().includes("can pass an approved limit"), "the whole test needs a higher Apify limit");
+  assertEquals(await d.go("--live=first", TERMS), 1); assert(d.last().includes("Add --truth="));
+  assertEquals(await d.go("--live=first", TRUTH), 1); assert(d.last().includes("Terms not marked as accepted"));
+  const late = desk(world(), { "a.json": { ...sheet("A"), saw_results: true } }); assertEquals(await late.go(...live), 1);
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1);
+  const no = desk(); no.io.confirm = () => false; assertEquals(await no.go(...live), 1);
+  assertEquals(await main(live, [{ ...list[0], name: "" }, ...list.slice(1)], profile, d.io), 1);
+  for (const x of [d, late, no]) assertEquals([x.w.sent.length, x.keys.length], [0, 0]);
+  assertEquals([await d.go("--live=all"), await d.go("--spend"), await d.go("--rebuild", "--live=first")], [2, 2, 2]);
+});
+
+Deno.test("the first ten: both paths, today's answers bought once, inside both approved limits", async () => {
+  const d = desk(); assertEquals(await d.go(...live), 0, d.last());
+  const k = d.kept(), cost = await maximumCost(list), a = k.done.c01;
+  assertEquals(Object.keys(k.done), list.slice(0, 10).map((c) => c.id));
+  assertEquals(d.asked, [`SPEND ${cost.first_part} CREDITS AND $${cost.first_part_apify_usd.toFixed(2)}`]);
+  assertEquals(d.w.sent.filter((s) => s.url.includes("linkedin-company")).length, 10, "one lookup per company, used by both paths");
+  assertEquals(d.w.sent.filter((s) => s.url.endsWith("/v2/search")).length, 10);
+  assert(d.w.sent.every((s) => !s.url.includes("jobs-scraper") && (s.body.alexandria as { provider?: string } | undefined)?.provider !== "hirebase"), "role searches belong to the second part");
+  assertEquals([a.today.website, a.today.fits, a.today.claims.length], [dom(list[0].name), true, 0]);
+  assertEquals([a.with_alexandria.website, a.with_alexandria.why, a.with_alexandria.fits], [dom(list[0].name), "same_as_today", true]);
+  assertEquals(a.statements.map((s) => [s.kind, s.dated, s.tools]).sort(), [["event", true, ["predictleads/companies/news-events"]], ["filing", true, ["sec-gov/filings/form_d_search"]], ["opening", true, ["greenhouse-io/jobs/jobs", "predictleads/companies/job-openings"]]], "one vacancy from two tools is one line, and both are named");
+  // c01: 20 PredictLeads + 5 board + 10 SEC + 4 search. The others: 20 + 4. No site check was needed.
+  assertEquals([spent(k.ledger), plainSpent(k.plain)], [35 + 9 * 20, { credits: 40, usd: 0.0405 }]);
+  // The other nine are asked the same, and one of them is outside the customer profile only if its record says so.
+  const small = desk(world((u, b) => u.includes("linkedin-company") ? { json: [row((b.searches as string[])[0], { employeeCountRange: { start: 2, end: 10 } })] } : null)); await small.go(...live);
+  assertEquals([small.kept().done.c02.today.fits, small.kept().done.c02.with_alexandria.fits], [false, false]);
+  assert(!JSON.stringify(k).includes("Pat Doe"), "a recruiter's name is not stored");
+  assert(!JSON.stringify(k).includes("fc-x") && !JSON.stringify(k).includes("apify_api_x"), "keys are never stored");
+});
+
+Deno.test("run again, or stopped halfway: nothing is bought twice, and a rebuild gives the same results for free", async () => {
+  let n = 0; const w = world((u) => u.includes("linkedin-company") && ++n === 4 ? { status: 429, json: {} } : null), d = desk(w);
+  assertEquals(await d.go(...live), 1); assert(d.last().includes("STOPPED: Apify answered 429")); assertEquals(Object.keys(d.kept().done).length, 3);
+  const before = w.sent.length; assertEquals(await d.go(...live), 0); const all = JSON.stringify(d.kept().done);
+  const bodies = w.sent.map((s) => s.url + JSON.stringify(s.body)), again = bodies.filter((x, i) => bodies.indexOf(x) !== i);
+  assertEquals(again.length, 1, "only the refused lookup is asked again"); assert(w.sent.length > before);
+  const sent = w.sent.length, ledger = JSON.stringify(d.kept().ledger);
+  assertEquals([await d.go(...live), await d.go("--rebuild")], [0, 0]);
+  assertEquals([w.sent.length, JSON.stringify(d.kept().done), JSON.stringify(d.kept().ledger)], [sent, all, ledger]);
+});
+
+Deno.test("a rebuild never writes down a purchase that was not made", async () => {
+  const d = desk(); await d.go(...live); const k = d.kept(); k.ledger = k.ledger.filter((x) => !x.capability.includes("news-events")); d.io.save(k);
+  assertEquals(await d.go("--rebuild"), 0); assert(d.last().includes("c01: 1 answers are not stored"));
+  assertEquals(d.kept().ledger, k.ledger); assertEquals(d.kept().done.c01.missing, 1);
+});
+
+Deno.test("lost answers are held at the highest price, never sent again, and the second one ends the test", async () => {
+  let n = 0; const w = world((u) => u.endsWith("/v2/search") && ++n <= 2 ? { throws: true } : null), d = desk(w);
+  assertEquals(await d.go(...live), 1); assert(d.last().includes("2 charges are unclear"));
+  assertEquals(plainSpent(d.kept().plain).credits, 8); const sent = w.sent.length;
+  assertEquals(await d.go(...live), 1); assertEquals(w.sent.length, sent);
+  // A site Firecrawl cannot open is its own clear answer: free, and no reason to stop.
+  const blocked = desk(world((u, b) => u.endsWith("/v2/search") ? { status: 500, json: { success: false, error: "x" } } : null)); assertEquals(await blocked.go(...live), 0);
+  assertEquals(plainSpent(blocked.kept().plain).credits, 0);
+  let lose = true; const oneLost = world((_, b) => lose && (b.alexandria as { capability?: string } | undefined)?.capability === "companies/news-events" ? { throws: true } : null), e = desk(oneLost);
+  assertEquals(await e.go(...live), 1); assert(/UNCLEAR: predictleads\/companies\/news-events.*--recover=alx_/.test(e.last()));
+  // It is fetched under the same id first. Only then does the test go on, and that company has no hole.
+  const n1 = oneLost.sent.length; assertEquals(await e.go(...live), 1); assert(e.last().includes("First settle the unclear request")); assertEquals(oneLost.sent.length, n1);
+  lose = false; const id = e.kept().ledger.find((x) => x.state !== "settled")!.key;
+  assertEquals([await e.go(`--recover=${id}`), await e.go(`--recover=${id}`, "--terms-accepted=predictleads"), await e.go(...live)], [1, 0, 0]);
+  assertEquals([e.kept().done.c01.failures, e.kept().done.c01.statements.length], [[], 3]);
+});
+
+Deno.test("a wrong price, a rejected key or the approved limit stops everything", async () => {
+  const dear = desk(world((_, b) => (b.alexandria as { capability?: string } | undefined)?.capability === "companies/job-openings" ? { json: { success: true, data: { alexandria: [{ creditsCost: 50, data: { data: [], included: [] } }] } } } : null));
+  assertEquals(await dear.go(...live), 1); assert(dear.last().includes("price was higher than approved")); assertEquals(Object.keys(dear.kept().done).length, 0);
+  const key = desk(world((u) => u.endsWith("/v2/search") ? { status: 401, json: {} } : null)); assertEquals(await key.go(...live), 1); assertEquals(key.w.sent.length, 2);
+  const d = desk(), k = d.kept(); k.plain.push({ key: "old", about: "x", path: "today", state: "answered", max: { credits: 0, usd: 0.15 }, credits: 0, usd: 0.15, ms: 1, http: 200, body: "[]" }); d.io.save(k);
+  assertEquals(await d.go(...live), 1); assert(d.last().includes("it will not start")); assertEquals(d.w.sent.length, 0);
+  assert(CAP.credits === 1300 && CAP.apify_usd === 0.3, "the approved limits");
+});
+
+Deno.test("the website: a second company of the name, a disagreement and an unread site are questions, not answers", async () => {
+  const name = list[0].name, one = async (over: Say) => { const d = desk(world(over)); await d.go(...live); return d.kept().done.c01; }, enrich = (rows: unknown) => (b: Record<string, unknown>) => { const a = b.alexandria as { provider?: string; options?: { query?: string } } | undefined; return a?.provider === "companyenrich" && a.options?.query === name ? { json: { success: true, data: { alexandria: [{ creditsCost: 0, data: rows }] } } } : null; };
+  const lookup = (rows: unknown[]) => (u: string, b: Record<string, unknown>) => u.includes("linkedin-company") && (b.searches as string[])[0] === name ? { json: rows } : null;
+  const differ = await one((_, b) => enrich([{ name, domain: "another.example" }])(b) ?? (b.url === "https://another.example/" ? { json: { success: true, data: { markdown: `${name} makes things`, metadata: { statusCode: 200, url: "https://another.example/" } } } } : null));
+  assertEquals([differ.today.website, differ.with_alexandria.website, differ.with_alexandria.why, differ.with_alexandria.fits, differ.with_alexandria.claims], [dom(name), null, "two_different_addresses", "unknown", []]);
+  const unread = await one((u, b) => lookup([])(u, b) ?? enrich([{ name, domain: "maybe.example" }])(b));
+  assertEquals([unread.today.website, unread.with_alexandria.website, unread.with_alexandria.why], [null, null, "not_confirmed_on_site"]);
+  // Two pages of one name: today cannot tell them apart. A website confirmed on its own site can, with the records already bought.
+  const twin = row(name, { id: "2", linkedinUrl: "https://www.linkedin.com/company/twin", website: "https://twin.example" }), settled = await one((u, b) => lookup([row(name), twin])(u, b) ?? (b.url === `https://${dom(name)}/` ? { json: { success: true, data: { markdown: `About ${name}`, metadata: { statusCode: 200, url: `https://${dom(name)}/` } } } } : null));
+  assertEquals([settled.today.website, settled.today.why, settled.today.fits, settled.with_alexandria.website, settled.with_alexandria.fits], [null, "ambiguous", "unknown", dom(name), true]);
+  const got = (x: Record<string, unknown>) => siteCheck("Acme Tools", "acme.example", { key: "", about: "c", path: "site_check", state: "answered", max: { credits: 1, usd: 0 }, credits: 1, usd: 0, ms: 1, http: 200, body: JSON.stringify({ data: x }) });
+  assertEquals([got({ markdown: "nothing", metadata: { statusCode: 200, title: "Acme Tools Inc." } }).names_company, got({ markdown: "hello", metadata: { statusCode: 200 } }).names_company, got({ markdown: "", metadata: { statusCode: 404 } }).names_company, got({ markdown: "Acme Tools", metadata: { statusCode: 200, url: "https://parked.example/" } }).redirects_to, siteCheck("A", "a.example", null).names_company], [true, null, false, "parked.example", null]);
+});
+
+const answer = (s: JudgeSheet, by: string, f: (c: JudgeSheet["claims"][number]) => Partial<JudgeSheet["claims"][number]> = () => ({})): JudgeSheet => ({ ...s, judged_by: by, claims: s.claims.map((c) => ({ ...c, supported: true, would_act: true, ...f(c) })) });
+Deno.test("the judges see no path, tool or price; both must answer; one is enough to call a repeat", async () => {
+  const d = desk(); await d.go(...live); const s = d.store["out/judge.json"] as JudgeSheet;
+  assertEquals(Object.keys(s.claims[0]).sort(), ["about", "date", "id", "link", "quote", "same_as", "says", "supported", "would_act"]);
+  assert(!/predictleads|hirebase|firecrawl|alexandria|apify|credits/i.test(JSON.stringify(s)));
+  d.store["j.json"] = answer(s, "J"); d.store["half.json"] = { ...answer(s, "K"), claims: answer(s, "K").claims.slice(1) };
+  assertEquals([await d.go("--collect=j.json"), await d.go("--collect=j.json,half.json")], [1, 1]); assert(d.last().includes("not answered by both judges: 1 lines"));
+  const c01 = s.claims.filter((c) => c.id.startsWith("c01-"));
+  d.store["k.json"] = answer(s, "K", (c) => c.id === c01[0].id ? { same_as: c01[1].id } : c.id.startsWith("c02-") ? { would_act: false } : {});
+  assertEquals(await d.go("--collect=j.json,k.json"), 0, d.last());
+  const r = d.store["out/results.json"] as Results, of = (id: string) => r.results.find((x) => x.id === id && x.arm === "with_alexandria")!, today = r.results.find((x) => x.id === "c01" && x.arm === "today")!;
+  assertEquals([r.results.length, r.judges.length, of("c01").claims.filter((c) => c.repeats).length, of("c02").claims.every((c) => !c.useful)], [20, 2, 1, true]);
+  assertEquals([today.credits, today.usd, today.seconds, of("c01").credits, of("c01").usd], [4, 0.01205, 1, 39, 0.08205]);
+  assertEquals([r.credits_by_tool["predictleads/companies/news-events"], of("c01").bought_twice], [100, 0]);
+  const v = score(truth(), r); assertEquals(v.problems, []); assertEquals([v.lines[0].with_alexandria, v.events_alone!.companies_gained], ["0", 9]);
+});
+
+Deno.test("the rest starts only after the first ten are scored, and never past the approved Apify limit", async () => {
+  const d = desk(); await d.go(...live); const n = d.w.sent.length;
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1); assert(d.last().includes("can pass an approved limit")); assertEquals(d.w.sent.length, n);
+  // With a higher limit it would still ask for the score first: same command, cheaper lookups already on record.
+  const k = d.kept(); for (const x of k.plain) x.usd = -0.05; d.io.save(k);
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1); assert(d.last().includes("not scored yet"));
+  const s = d.store["out/judge.json"] as JudgeSheet; d.store["j.json"] = answer(s, "J", () => ({ supported: false })); d.store["k.json"] = answer(s, "K"); await d.go("--collect=j.json,k.json");
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1); assert(d.last().includes("The test ends here")); assertEquals(d.w.sent.length, n);
+  d.store["j.json"] = answer(s, "J"); await d.go("--collect=j.json,k.json");
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 0, d.last());
+  const done = d.kept().done; assertEquals(Object.keys(done).length, 42);
+  assertEquals([done["role-1"].today.claims.length, done["role-1"].with_alexandria.claims.length], [1, 1]);
+  // The judges answer only the new lines; what they said about the first ten still counts.
+  const later = d.store["out/judge.json"] as JudgeSheet, seen = new Set(s.claims.map((c) => c.id)), added = (by: string): JudgeSheet => { const x = answer(later, by); return { ...x, claims: x.claims.map((c) => seen.has(c.id) ? { ...c, supported: null, would_act: null } : c) }; };
+  d.store["j2.json"] = added("J"); d.store["k2.json"] = added("K"); assertEquals(await d.go("--collect=j2.json,j.json,k2.json,k.json"), 0, d.last());
+  assertEquals((d.store["out/results.json"] as Results).results.length, 60); assertEquals((d.store["out/results.json"] as Results).asides!.map((x) => [x.question, x.arm, x.claims]), [["companies_by_role", "today", 1], ["companies_by_role", "with_alexandria", 6], ["search_topics", "with_alexandria", 6]], "the invented LinkedIn job fits one of the six roles");
+  assert(/web search/i.test(later.claims.find((c) => c.id === "topic-1-web")!.says), later.claims.find((c) => c.id === "topic-1-web")!.says);
+});
+
+Deno.test("the customer profile must be one that the product's own compiler reads as written", () => {
+  assertEquals(checkProfile(profile), []);
+  assertEquals(criteriaFor(profile).filter((c) => c.kind === "hard").map((c) => [c.dimension, c.value]), [["geography", "United States"], ["company_size", { min: 20, max: 500 }]]);
+  assert(checkProfile({ ...profile, watch_titles: [] }).length > 0); assert(checkProfile({ ...profile, topics: [...profile.topics, profile.topics[0]] }).length > 0);
+});
+
+const calls = (b: Record<string, unknown>, c: string) => (b.alexandria as { capability?: string } | undefined)?.capability === c;
+Deno.test("a plain request is on file before it leaves, a lost one is not repeated, and a rebuild never sends one", async () => {
+  let before: string | null = null, n = 0;
+  const w = world((u, b) => {
+    if (u.includes("linkedin-company") && before === null) before = d.kept().plain[0]?.state ?? "nothing on file";
+    if (u.endsWith("/v2/search")) return ++n === 1 ? { throws: true } : null;
+    return calls(b, "companies/news-events") && n === 1 ? { status: 401 } : null;
+  }), d = desk(w);
+  assertEquals(await d.go(...live), 1); assertEquals(before, "sent"); assertEquals([n, Object.keys(d.kept().done).length], [1, 0], "stopped inside the first company");
+  n = 1; await d.go(...live); const c01 = w.sent.filter((s) => s.url.endsWith("/v2/search") && JSON.stringify(s.body).includes(list[0].name));
+  assertEquals(c01.length, 1, "the lost search is not asked again");
+  const e = desk(); await e.go(...live); const k = e.kept(), sent = e.w.sent.length; k.plain = k.plain.filter((x) => !(x.about === "c02" && x.key.includes("/v2/search"))); e.io.save(k);
+  assertEquals(await e.go("--rebuild"), 0); assertEquals([e.w.sent.length, e.kept().done.c02.missing], [sent, 1]);
+});
+
+Deno.test("a search that costs more than its highest price stops the test", async () => {
+  const d = desk(world((u) => u.endsWith("/v2/search") ? { json: { success: true, creditsUsed: 9, data: { news: [], web: [] } } } : null));
+  assertEquals(await d.go(...live), 1); assert(d.last().includes("a price was higher than approved: 9 instead of 4")); assertEquals(Object.keys(d.kept().done).length, 0);
+});
+
+Deno.test("site checks are paid by the path that needs them; three judges or nine companies are not the agreed test", async () => {
+  // Today knows no website for c01, so only the Alexandria path reads a site to confirm one.
+  const d = desk(world((u, b) => u.includes("linkedin-company") && (b.searches as string[])[0] === list[0].name ? { json: [] } : null)); assertEquals(await d.go(...live), 0, d.last());
+  const s = d.store["out/judge.json"] as JudgeSheet; for (const j of ["j", "k", "l"]) d.store[`${j}.json`] = answer(s, j);
+  assertEquals(await d.go("--collect=j.json,k.json,l.json"), 1); assert(d.last().includes("two judges are needed"));
+  assertEquals(await d.go("--collect=j.json,k.json"), 0, d.last());
+  const r = d.store["out/results.json"] as Results, of = (arm: string) => r.results.find((x) => x.id === "c01" && x.arm === arm)!;
+  assertEquals(d.kept().plain.filter((x) => x.path === "site_check").length, 1);
+  assertEquals([of("today").credits, of("with_alexandria").credits], [4, 5]);
+  const k = d.kept(); for (const x of k.plain) x.usd = -0.05; d.io.save(k);
+  d.store["out/results.json"] = { ...r, results: r.results.filter((x) => x.id !== "c10") }; const n = d.w.sent.length;
+  assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1); assert(d.last().includes("not scored yet")); assertEquals(d.w.sent.length, n);
+});

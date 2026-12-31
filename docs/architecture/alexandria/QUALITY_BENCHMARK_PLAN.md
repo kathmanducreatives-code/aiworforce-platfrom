@@ -32,18 +32,19 @@ The run uses the product's real modules for reading provider answers, evidence l
 
 ## Live test: same companies, both ways
 
-**Prepared. Not started. It needs your approval and spends up to $2.90.**
+**Ready to run. Not started.** You approved the 24 names and the limits on 31 December 2026. Spending is a separate approval: the first ten companies cost at most **415 credits ($0.83) and $0.20 of Apify**. The other twenty need a higher Apify limit than the one approved.
 
 ### What is ready, and what is missing
 
 | Part | Status |
 |---|---|
-| Company list | 24 names proposed, in the agreed mix. **You add six companies under 20 people from your own market** and change any name you like |
+| Company list | 24 names approved. **You add six companies under 20 people from your own market** |
+| Ideal customer, job titles, topics | Proposed in `profile.proposed.json`: US headquarters, 20 to 500 people, watching for expansion. **You confirm or change it before anyone fills in the truth** |
 | Truth sheets | Empty sheet and checker ready. **Two people fill them in** |
-| Limits and verdict | Fixed on 31 December 2026, in code, before any result |
-| Highest cost | Calculated from the reviewed prices |
+| Limits and verdict | Approved and fixed on 31 December 2026, in code, before any result |
+| Highest cost | Calculated from the reviewed prices, and corrected (below) |
 | Scoring | Ready and tested on invented results |
-| The script that runs both paths and records the results | **Not built.** I build it after you approve the list and the limits. It reuses the smoke test's ledger, hidden key and hard limit |
+| The script that runs both paths and records the results | **Built and tested on invented answers only.** It has never called a provider. It reuses the smoke test's ledger, hidden key and hard limit |
 
 Check the list and its cost, offline and free:
 
@@ -60,16 +61,19 @@ A person adds the job board address for up to ten, read from the company's own s
 ### The truth
 
 1. Two people each fill in a sheet: website, country, size band, fit, and real events of the last 180 days. Every answer has a link. "Unknown" is a valid answer.
-2. **Fit** is judged against one ideal customer profile, written down before they start.
+2. **Fit** is judged against the ideal customer in the profile, fixed before they start. It names one country, because the product reads two countries as two rules that both must hold.
 3. They work alone, before any result exists. Then they settle differences in a third sheet.
 4. The checker refuses the sheets if one person filled in both, if a link is missing, if they were finished after the test, or if the two agree on less than 80%. Then the question was unclear, and nothing can be measured against it.
 
 ### The two paths
 
-- **Today:** LISA's search and page reading, plus Apify's company record and job search. Unchanged rules.
-- **With Alexandria:** the same, plus the tools below.
+- **Today:** the product's own code. Apify finds the company record by name, LISA does one search and reads up to two pages, and the normal rules decide the fit.
+- **With Alexandria:** exactly the same answers, bought once, plus the tools below. A website found only by name counts after the company's own site gives that name. If the two paths name different websites, the result is "unknown".
 - Same companies, same day, same limits. Failures count.
-- Two judges read every claim, mixed, without knowing which path found it. They mark: does the source support it, and would I act on it?
+- Two judges read every claim, mixed, without knowing which path found it. They mark: does the source support it, and would I act on it? Both must say yes. For a repeat, one is enough. They see no path, tool or price, but a link can still give a hint.
+- At most six claims per company from today's path, and at most six more from Alexandria.
+
+**Where the comparison is not even.** Today's path has no job check for one company, so job openings can only help Alexandria. The result is therefore also shown for news events alone. Role searches and topics are not about the 30 companies: they run in the second part and are shown separately.
 
 ### Limits
 
@@ -107,14 +111,19 @@ At $0.002 per credit, the highest published rate. Ten job boards and ten SEC che
 | Site checks for the websites, up to 3 per company | 90 |
 | Today's path: 30 searches and 60 pages | 180 |
 | **Total** | **1,295 credits, $2.59** |
-| Apify, 30 company records and 6 job searches | $0.28 |
-| **Together** | **$2.87. Hard limits: 1,300 credits ($2.60) and $0.30** |
+| Apify, 30 company lookups and 6 job searches | $0.72 |
+| **Together** | **$3.31. Hard limits: 1,300 credits ($2.60) and $0.30 of Apify** |
 
-**In two parts.** The first ten companies cost at most 330 credits ($0.66). If one of the three stop limits already fails, nothing more is bought.
+**Two corrections to the first version of this page:**
+
+- **Apify was too low: $0.28, and is at most $0.72.** The product's lookup buys up to five companies per name to tell them apart, and I had counted one. The approved limit stays at $0.30. The first ten companies fit ($0.20). The script refuses the rest until you approve a higher limit.
+- **The first ten were too low: 330 credits, and are at most 415.** That is if all the job boards and SEC checks are among them. Without any, it is 290.
+
+**In two parts.** If one of the three stop limits already fails after the first ten, the script refuses the other twenty.
 
 **Cheaper by 75 credits:** leave out the SEC tools and use SEC's free search. **By 60:** leave out Trends until its licence is clear.
 
-Already spent: 59 credits. After this test, at most $2.99 in total, with the two-week trial (500 credits, $1.00) still to be approved on its own.
+Already spent: 59 credits ($0.12). After this test, at most $3.43 in total, with the two-week trial (500 credits, $1.00) still to be approved on its own.
 
 Not included: a plan upgrade, model use (none is needed) and people's time for the truth and the judging.
 
@@ -130,3 +139,9 @@ Not included: a plan upgrade, model use (none is needed) and people's time for t
 - A result appears in the wrong workspace.
 - Two unclear charges happen.
 - A tool's fields differ from what the mapper reads.
+
+The script stops by itself for prices, unclear charges, a rejected key and the limits. It uses no workspace. For fields, read `failures.json` and the counts after the first ten.
+
+### Running it
+
+`LIVE_TEST_RUNBOOK.md`, part E.
