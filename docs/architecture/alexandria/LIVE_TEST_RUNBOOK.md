@@ -1,12 +1,12 @@
 # Alexandria: first live test and Brain TEST database
 
-**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **C2 passed** on 31 December at `025c39be`: 8 credits on the balance (8111 to 8103), on the test key and on our record. **Next: reread the stored answers (free), then C3.**
+**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **C2 passed** on 31 December at `025c39be`: 8 credits on the balance (8111 to 8103), on the test key and on our record. **C3 passed** on 31 December at `7bc44173`: 50 credits, 8103 to 8053, 59 in total on every count, 11 of 12 tools answered, nothing unclear. What it changed: `POST_SMOKE_TEST_REVIEW.md`. **Next: one free reread, described at the end of part C. No purchase is open.**
 
 Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
 
 | | |
 |---|---|
-| Code | `7bc441733f84a1cd7a7c90f304251e415d0227f9` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `d2be3bdef486051b9ac92ed96b11e6dc43ccd391` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -16,7 +16,8 @@ Each part needs your approval and is run by you. After each part, send the outpu
 | **B** | Free contract check, on your Mac | Read only | 0 credits |
 | **C1** | Two first calls, on your Mac | **Spends** | At most 1 credit |
 | **C2** | One Hirebase search for two jobs, to settle how it is billed | **Spends** | At most 8 credits |
-| **C3** | The other nine tools | **Spends** | At most 55 more credits ($0.11), so 64 in total. The script cannot pass 80 |
+| **C3** | The other nine tools. **Done, 50 credits** | Spent | 59 in total. The script cannot pass 80 |
+| **C4** | Reread everything, with quality counts | Read only, offline | 0 |
 | **D** | Database rules on Brain TEST, everything still off | **Changes the database** | 0 |
 
 B and C use no database, no hosted function and no customer data. D can wait until C is done.
@@ -30,7 +31,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria 7bc441733f84a1cd7a7c90f304251e415d0227f9 && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria d2be3bdef486051b9ac92ed96b11e6dc43ccd391 && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -42,7 +43,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 7bc441733f84a1cd7a7c90f304251e415d0227f9
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach d2be3bdef486051b9ac92ed96b11e6dc43ccd391
 ```
 
 ## A. Preflight (read only)
@@ -140,7 +141,9 @@ It must show one line with `"limit":2` and `"days_ago":30`, then `At most 8 cred
 
 **Result:** one job with one duplicate folded into it, one company, 8 credits everywhere. The charge is per posting and duplicates count. `ALEXANDRIA_PROVIDER_MATRIX.md` has the readings that were ruled out and the one that one purchase cannot exclude. **Do not repeat C2.**
 
-**C3, the other nine tools, at most 55 more credits ($0.11).** The answers from C1 and C2 are reused, not bought again. That holds until 6 January for Lever and 7 January for Hirebase. After that they cost up to 9 again and the preview says so.
+**C3 is done. Do not repeat it.** The procedure is kept as a record. **Result:** 50 credits. SEC Form D failed free of charge, because the filing number we asked for does not exist. That was our example, not the provider.
+
+**C3 as approved, the other nine tools, at most 55 more credits ($0.11).** The answers from C1 and C2 are reused, not bought again. That holds until 6 January for Lever and 7 January for Hirebase. After that they cost up to 9 again and the preview says so.
 
 | Tool | Question | Credits | What a good answer looks like |
 |---|---|---|---|
@@ -207,6 +210,44 @@ cat scripts/alexandria-smoke/out/report.json
 ```bash
 rm -r scripts/alexandria-smoke/out
 ```
+
+### C4. Reread after C3 (0 credits, offline, no key)
+
+It reads the answers already on your Mac with the corrected mappers and prints counts of quality. It sends nothing and changes no stored answer. It writes only `out/reread.json`.
+
+**1.** Update the folder. This keeps `out/`:
+
+```bash
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach d2be3bdef486051b9ac92ed96b11e6dc43ccd391
+```
+
+**2.** Reread:
+
+```bash
+deno run --allow-read=scripts/alexandria-smoke --allow-write=scripts/alexandria-smoke/out scripts/alexandria-smoke/run.ts --reread
+```
+
+**Expected:** 11 times `read`, once `released   sec-gov/filings/form_d: no stored answer to read`, one line `same company, two tools: predictleads + greenhouse-io: …`, and last `11 stored answers read. Nothing was sent, bought or changed.` The recorded credits add up to 59.
+
+- SEC search: `6 fund_named_after_company`.
+- Greenhouse: about 143 `on_further_pages`, as in C3.
+- Trends: `points 53`, `weeks.unfinished 1`; and `rising 3, top 12`. `kept 0` is right there: search trends are no company signals.
+- PredictLeads jobs: `people_fields_kept` counts recruiter details stored by the older version. They stay on your Mac and go when `out/` is deleted.
+- If you see `skipped`, you have your own `inputs.json`. Tell me, and do not delete it.
+
+**3.** Paste both reports into the chat **as text**. Attachments have not reached me. They hold counts, field names and costs, and no provider data:
+
+```bash
+cat scripts/alexandria-smoke/out/reread.json
+```
+
+```bash
+cat scripts/alexandria-smoke/out/report.json
+```
+
+**Undo:** nothing to undo. To go back: `git checkout --detach 7bc441733f84a1cd7a7c90f304251e415d0227f9`.
+
+**Not open yet, needs your separate approval:** one Form D call with a filing that exists, at most 5 credits. The preview now shows `At most 5 more credits ($0.010). Already used or held: 59. Together at most 64.` It rises from 6 January, when stored answers begin to expire. Do not run `--live`.
 
 ## D. Database rules on Brain TEST (changes the database)
 
