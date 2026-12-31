@@ -6,7 +6,7 @@ Each part needs your approval and is run by you. After each part, send the outpu
 
 | | |
 |---|---|
-| Code | `c6ea236433c6b1b05a00f2f23c731129c5435f7a` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `2ff296a9d481bfd4f83fbd349e8320ce31f18971` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -35,7 +35,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria c6ea236433c6b1b05a00f2f23c731129c5435f7a && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria 2ff296a9d481bfd4f83fbd349e8320ce31f18971 && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -47,7 +47,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach c6ea236433c6b1b05a00f2f23c731129c5435f7a
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 2ff296a9d481bfd4f83fbd349e8320ce31f18971
 ```
 
 ## A. Preflight (read only)
@@ -222,7 +222,7 @@ It reads the answers already on your Mac with the corrected mappers and prints c
 **1.** Update the folder. This keeps `out/`:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach c6ea236433c6b1b05a00f2f23c731129c5435f7a
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 2ff296a9d481bfd4f83fbd349e8320ce31f18971
 ```
 
 **2.** Reread:
@@ -287,40 +287,71 @@ Everything you fill in goes into `out/`. Git ignores that folder. `--no-prompt` 
 
 ### E1. Prepare (free, offline)
 
-**1.** Make your copies of the list and the profile. `-n` never overwrites a file you already changed:
+The list, the customer profile and three empty sheets exist (31 December 2026). What is left is the truth.
+
+**1. A page for each person.** It holds the links and that person's own sheet, and works offline. The six companies you added have search links only.
 
 ```bash
-mkdir -p out && cp -n companies.proposed.json out/companies.json; cp -n profile.proposed.json out/profile.json; ls out
+for n in a b; do deno run --no-prompt --allow-read=../../.. review.ts --sheet=out/truth-$n.json --companies=out/companies.json > out/review-$n.html; done; ls -l out
 ```
 
-**2.** Fill them in with an editor.
-
-- `out/companies.json`: names for `c05`, `c10`, `c15`, `c20`, `c25` and `c30`, each a real company under 20 people that you did not find through any of these tools. For up to ten companies you may add their job board, read from their own site: `"board": { "system": "greenhouse", "slug": "their-name" }`. For up to ten US companies: `"check_filings": true`.
-- `out/profile.json`: your ideal customer, the job titles to watch, up to six role searches and six topics. One country only.
-
-**3.** Check the list and see the highest cost:
+Person A opens their page like this. Send `out/review-b.html` to person B, who opens it on their own computer:
 
 ```bash
-deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json
+open out/review-a.html
 ```
 
-**Expected:** "The list is ready: 30 companies in the agreed mix."
+**2. Each person works alone.** Per company: open the links, write down website, country and size with the page where you saw them, and tick the box. "Unknown" is a good answer. For a company of 11 to 50 people, look for a real number of staff. The page says what is still missing, and works out the fit.
 
-**4.** Make an empty truth sheet for each person, and one for the settled answers:
+- **Save often:** the button downloads the sheet. To go on another day, put the file into `out/` (step 3) and make the page again (step 1).
+- **Start with the first ten.** Step 4 can check those alone, before you do the other twenty.
+- **An AI may look for more sources.** It may not write an answer or tick a box. Do not talk about answers before both are done.
+
+**3. Put the saved sheets into `out/`.** It asks before it replaces the older one:
 
 ```bash
-for n in a b settled; do [ -e "out/truth-$n.json" ] || deno run --no-prompt --allow-read=../../.. paired.ts --template=out/companies.json > "out/truth-$n.json"; done; ls out
+mv -i ~/Downloads/truth-a.json out/truth-a.json
 ```
 
-Two people fill in `a` and `b` alone, with a link for every answer. Then both settle the differences in `settled`. In every sheet, fill in `filled_in_by` and `finished_on` (like `2027-01-05`).
+```bash
+mv -i ~/Downloads/truth-b.json out/truth-b.json
+```
 
-**5.** Check the sheets:
+If the browser added a number, like `truth-a (1).json`, use the newest file.
+
+**4. Is there enough evidence?** This shows counts only, never what the other person wrote. For the first ten:
+
+```bash
+deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json --truth=out/truth-a.json,out/truth-b.json --part=first
+```
+
+For all 30:
+
+```bash
+deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json --truth=out/truth-a.json,out/truth-b.json
+```
+
+**Expected:** "Both sheets are ready." If coverage is too low, both people go on searching alone. If agreement is too low, send me the output first: then a question was unclear. **Nobody changes an answer to match the other person.**
+
+**5. Settle the differences together**, when both have approved all 30:
+
+```bash
+deno run --no-prompt --allow-read=../../.. review.ts --settle=out/truth-a.json,out/truth-b.json --companies=out/companies.json > out/review-settled.html && open out/review-settled.html
+```
+
+Agreed answers are filled in, and everything else is open with both answers side by side. Read the sources again, decide, tick every company and save.
+
+```bash
+mv -i ~/Downloads/truth-settled.json out/truth-settled.json
+```
+
+**6. Check all three sheets:**
 
 ```bash
 deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json --truth=out/truth-a.json,out/truth-b.json,out/truth-settled.json
 ```
 
-**Expected:** "The truth sheets are usable", with the agreement for each question. Send me this output.
+**Expected:** "The truth sheets are usable." Send me the output. It holds counts and company ids, and at most a country or size where the list was wrong.
 
 ### E2. The first ten companies (SPENDS, only after a separate approval)
 
