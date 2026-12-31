@@ -107,6 +107,23 @@ Looking at a site costs 1 plain Firecrawl credit each and is not built into any 
 
 How LYRA uses it: `AGENT_CAPABILITY_UPGRADES.md`, section LYRA. **Still blocked for customers:** no licence terms for Trends have been found, and the code refuses customer use.
 
+## 8. What the reread showed
+
+The owner ran it on 31 December 2026 and sent these totals, not the full file.
+
+| Tool | Kept for LISA | What it says |
+|---|---|---|
+| Greenhouse | 10 | Exactly what GitLab's public board gives for the same roles, 30 days and first page. **The reader is right** |
+| PredictLeads jobs | 36 | GitLab's whole public board has only **26** jobs of these roles from the last 30 days. So at least 10 of the 36 are older there, or already gone. PredictLeads often gives only the day it first saw a job |
+| Both together | 37 the same | Counted on the full lists, before roles and dates are applied. That is why it can be more than 36 or 10 |
+| PredictLeads events | 1 | Readable. One company says nothing about how useful it is |
+| Hirebase, Lever | 1 and 1 | As expected |
+| Trends | 53 points, 12 searches | As expected |
+
+**For the 30-company test:** nothing in these totals contradicts the readers. PredictLeads jobs carry the risk of being called new when they are not. Our own rule already marks "first seen" days as not a real date, the limit of "at least half with a real date" counts them, and the judges open the links. Nothing in the method was changed.
+
+**Not sent:** the reasons for what was left out, the age of the events, and the count of recruiter fields.
+
 ## What remains uncertain
 
 1. **The attached reports did not arrive.** Everything marked "needs the reread" above.
