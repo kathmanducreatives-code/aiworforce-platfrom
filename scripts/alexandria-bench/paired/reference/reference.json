@@ -1,0 +1,1340 @@
+{
+ "kind": "automated_reference",
+ "label": "AUTOMATED REFERENCE. Researched by AI, quotes checked by a script. Not reviewed by people.",
+ "human_reviewed": false,
+ "benchmark": "alexandria-paired",
+ "customer": {
+  "country": "US",
+  "min": 20,
+  "max": 500
+ },
+ "thresholds": {
+  "coverage": 0.8,
+  "agreement": 0.8,
+  "first": 10,
+  "not_a_fit": {
+   "first": 3,
+   "all": 8
+  }
+ },
+ "made_on": "2026-12-31",
+ "passes": [
+  {
+   "pass": 1,
+   "finished_on": "2026-12-31",
+   "sha256": "b672a62feadca02ffe4e43f5e1bb8d1666c6e083a24fe2617ee11d25e221c993",
+   "quotes": {
+    "confirmed": 28,
+    "not_on_page": 0,
+    "unreadable": 0,
+    "refused": 0
+   }
+  },
+  {
+   "pass": 2,
+   "finished_on": "2026-12-31",
+   "sha256": "6672dfaa76946de03add5da548a9b792ec811afd693f29e03ddb1583cce36460",
+   "quotes": {
+    "confirmed": 23,
+    "not_on_page": 0,
+    "unreadable": 0,
+    "refused": 0
+   }
+  },
+  {
+   "pass": 3,
+   "finished_on": "2026-12-31",
+   "sha256": "2b915bb664c8b03d64a5dd03767d9f5c349fc87b2b3691ffcb2d51da56179dcf",
+   "quotes": {
+    "confirmed": 5,
+    "not_on_page": 0,
+    "unreadable": 0,
+    "refused": 1
+   }
+  }
+ ],
+ "decided_by_people": 0,
+ "items": [
+  {
+   "id": "c01",
+   "name": "Marlin Steel Wire Products",
+   "website": {
+    "value": "marlinwire.com",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "US",
+    "status": "agreed"
+   },
+   "size": {
+    "value": "pass",
+    "people": {
+     "at_least": 130,
+     "at_most": 130,
+     "about": false
+    },
+    "bands": [
+     "51-200"
+    ],
+    "status": "agreed"
+   },
+   "fits": true,
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "marlinwire.com",
+     "url": "https://www.marlinwire.com/about-us",
+     "excerpt": "Founded in 1968, Marlin Steel",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "78fdaaeb95f2ef1b86a675ade30abf1fca80d88019e93c3985566e911de0e2a6"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://www.marlinwire.com/blog/marlin-steel-named-2026-bbj-fast-50",
+     "excerpt": "That growth has been matched by continued investment in people and equipment at our Baltimore, MD, headquarters",
+     "source": "company",
+     "published": "2026-11-04",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "bc2698a1bf0601c0212f30f2e5be67c6defc400339ffcba61b2ca14f0a93abe3"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 130,
+      "at_most": 130,
+      "about": false
+     },
+     "url": "https://cablinginstall.com/design-install/press-release/55326999/cable-tray-manufacturer-wins-award-for-reshoring-manufacturing-operations",
+     "excerpt": "The company employs 130 workers in Indiana, Maryland, Massachusetts, and Michigan.",
+     "source": "news",
+     "published": "2025-10-30",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "96a4e4d6ba9f2030bc6cdfba46cee98fae8206508e18d1f798d0c6892bc3fde6"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 130,
+      "at_most": 130,
+      "about": false
+     },
+     "url": "https://www.marlinwire.com/blog/marlin-steel-wins-2025-national-metalworking-reshoring-award",
+     "excerpt": "on behalf of the 130 Marlin Steel and Madison Steel workers spanning four states: Michigan, Indiana, Maryland, and Massachusetts",
+     "source": "company",
+     "published": "2025-09-15",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "61bcafa96193b8ec35bd4376875eb70ac72b232d5bb1f8cb343b0469662022c4"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "marlinwire.com",
+     "url": "https://www.marlinwire.com/about-us",
+     "excerpt": "Originally hailing from Brooklyn, NY, Marlin Steel Wire moved to Baltimore, MD when it was acquired",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "78fdaaeb95f2ef1b86a675ade30abf1fca80d88019e93c3985566e911de0e2a6"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "US",
+     "url": "https://www.marlinwire.com/media-cnn",
+     "excerpt": "The business, one more time, is Marlin Steel. It's based in Baltimore, Maryland.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "141481fd493dbb0e5aeddcc79560c16662b22888db8f2f22f83cb21a87696d17"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 115,
+      "at_most": 115,
+      "about": true
+     },
+     "url": "https://www.marlinwire.com/media-fox-news",
+     "excerpt": "Drew Greenblatt is the CEO of Marlin Steel. Company employs about 115 people in Michigan, Indiana, and Baltimore.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "e09cc047ae65a69ed02db11ee0dded1aa3c06a3dea97b6c39e6a5e4b87f3a4a9"
+     }
+    },
+    {
+     "pass": 3,
+     "question": "people",
+     "value": {
+      "at_least": 130,
+      "at_most": 130,
+      "about": false
+     },
+     "url": "https://reshorenow.org/October-28-2025/",
+     "excerpt": "accepted the award on behalf of the 130 Marlin Steel and Madsen Steel workers spanning four states",
+     "source": "company",
+     "published": "2025-09-11",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "80b1311b6ccbe86c08ebe3e56f317db4b0cc3d92256f2c8f5212975b36da7d01"
+     }
+    },
+    {
+     "pass": 3,
+     "question": "people",
+     "value": {
+      "at_least": 130,
+      "at_most": 130,
+      "about": false
+     },
+     "url": "https://www.marlinwire.com/blog/investing-in-people-marlin-steel-growth",
+     "excerpt": "Marlin operates across three plants with over 130 employees, serving industries like aerospace, automotive, and food processing.",
+     "source": "company",
+     "published": "2025-10-10",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "a4356f013537f8023199df896ceca76ce0f04bb1fcaadd4e6513bda8172a75e2"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": true,
+    "fits": true
+   }
+  },
+  {
+   "id": "c02",
+   "name": "Tormach",
+   "website": {
+    "value": "tormach.com",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "US",
+    "status": "agreed"
+   },
+   "size": {
+    "value": "unknown",
+    "people": null,
+    "bands": [],
+    "status": "one_only"
+   },
+   "fits": "unknown",
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "tormach.com",
+     "url": "https://tormach.com/careers",
+     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://tormach.com/careers",
+     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote / work from home.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://signsofthetimes.com/tormach-moves-to-new-hq-facility-in-wisconsin/",
+     "excerpt": "has moved to a new corporate headquarters facility in Madison, WI",
+     "source": "news",
+     "published": "2021-12-23",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "af48207b00e5e9bf642fdc261002c33fb89fc70afc4451f54d3e311435a6bd22"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "tormach.com",
+     "url": "https://tormach.com/careers",
+     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote / work from home.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "US",
+     "url": "https://tormach.com/careers",
+     "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+     }
+    },
+    {
+     "pass": 3,
+     "question": "people",
+     "value": {
+      "at_least": 100,
+      "at_most": 100,
+      "about": true
+     },
+     "url": "https://mishtalk.com/economics/how-one-small-business-owner-is-coping-with-trumps-tariffs/",
+     "excerpt": "Tormach is relatively small, with about 100 employees, split between the U.S. and Mexico",
+     "source": "news",
+     "published": "2025-03-02",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "e6b1fb55b5419b8e8dbfeb8130da7febeb3d6db323e6e49d80c60665d0718f09"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": false,
+    "fits": false
+   }
+  },
+  {
+   "id": "c03",
+   "name": "Brompton Bicycle",
+   "website": {
+    "value": "brompton.com",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "GB",
+    "status": "agreed"
+   },
+   "size": {
+    "value": "fail",
+    "people": {
+     "at_least": 750,
+     "at_most": 750,
+     "about": true
+    },
+    "bands": [
+     "501-1000"
+    ],
+    "status": "agreed"
+   },
+   "fits": false,
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "brompton.com",
+     "url": "https://www.brompton.com/",
+     "excerpt": "© Brompton Bicycle Retail Limited. 2026",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "052ce5659fd4972bf6b37f9e6bf17c9688f88e705084a384e3b91faf11dfad6e"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "GB",
+     "url": "https://find-and-update.company-information.service.gov.uk/company/01261512",
+     "excerpt": "Registered office address Brompton Bicycle Ltd Unit 1, Greenford Park, Ockham Drive, Greenford, Middlesex, London, England, UB6 0FD",
+     "source": "government",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "7e193163732f2fad8235c8f018813f90eb405dbc2da56e76996a6e4bd0b1393e"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "GB",
+     "url": "https://gender-pay-gap.service.gov.uk/Employer/4Rgj4ABK",
+     "excerpt": "Registered address Brompton Bicycle Ltd Unit 1, Greenford Park, Ockham Drive, Greenford, Middlesex, London, England, UB6 0FD",
+     "source": "government",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "ff7fbadb2ae789f9d998ee78110284b8cc118b47b63760d8dd59c4751a181551"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 750,
+      "at_most": 750,
+      "about": true
+     },
+     "url": "https://road.cc/news/brompton-posts-largest-ever-loss-and-cuts-jobs-for-first-time-in-its-history-and-ceo-admits-more-layoffs-inevitable",
+     "excerpt": "Butler-Adams says the overall headcount has dropped again and currently stands at around 750.",
+     "source": "news",
+     "published": "2026-12-16",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "5c7569d8338e4b9ca1221f18d1bbfd69b16c3754709105991368e6f1429d2767"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "brompton.com",
+     "url": "https://www.brompton.com/about-us",
+     "excerpt": "Since 1975, Brompton has been transforming the way people move around cities globally.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "ecff98c94f2fb57d16cbb1591bf80f416537c8385bced325ea613478c81c6d7c"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "GB",
+     "url": "https://find-and-update.company-information.service.gov.uk/company/01261512",
+     "excerpt": "Registered office address Brompton Bicycle Ltd Unit 1, Greenford Park, Ockham Drive, Greenford, Middlesex, London, England",
+     "source": "government",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "7e193163732f2fad8235c8f018813f90eb405dbc2da56e76996a6e4bd0b1393e"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 776,
+      "at_most": 776,
+      "about": false
+     },
+     "url": "https://road.cc/news/brompton-posts-largest-ever-loss-and-cuts-jobs-for-first-time-in-its-history-and-ceo-admits-more-layoffs-inevitable",
+     "excerpt": "As of March 2026, employee numbers were down to 776, from 790 the year before",
+     "source": "news",
+     "published": "2026-12-16",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "5c7569d8338e4b9ca1221f18d1bbfd69b16c3754709105991368e6f1429d2767"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": true,
+    "fits": true
+   }
+  },
+  {
+   "id": "c04",
+   "name": "Trumpf",
+   "website": {
+    "value": "trumpf.com",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "DE",
+    "status": "agreed"
+   },
+   "size": {
+    "value": "fail",
+    "people": {
+     "at_least": 17583,
+     "at_most": 17583,
+     "about": false
+    },
+    "bands": [
+     "over_1000"
+    ],
+    "status": "agreed"
+   },
+   "fits": false,
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "trumpf.com",
+     "url": "https://www.lobbyregister.bundestag.de/suche/R000697",
+     "excerpt": "Ditzingen Deutschland Kontaktinformationen: Telefonnummer: +4971563030 E-Mail-Adressen: info@trumpf.com Webseiten: https://www.trumpf.com/de_DE/",
+     "source": "government",
+     "published": "2026-12-21",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "739e899c06ded4c47a9e35e5c4a14603d01d0d5d59cd5bf0519fcaf067237db5"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "DE",
+     "url": "https://www.lobbyregister.bundestag.de/suche/R000697",
+     "excerpt": "Kontaktdaten: Adresse: Johann-Maus-Straße 2 71254 Ditzingen Deutschland",
+     "source": "government",
+     "published": "2026-12-21",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "739e899c06ded4c47a9e35e5c4a14603d01d0d5d59cd5bf0519fcaf067237db5"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 17583,
+      "at_most": 17583,
+      "about": false
+     },
+     "url": "https://www.produktion.de/ruestung-aerospace/trumpf-gewinnsprung-macht-hoffnung-auf-trendwende/2753032",
+     "excerpt": "Die weltweite Belegschaft sank um 720 auf 17.583 Beschäftigte. In Deutschland ging die Mitarbeiterzahl um 7,1 % auf 8.675 zurück.",
+     "source": "news",
+     "published": "2026-10-15",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "71312183f29a30593614dc96cb4f2115e6f7e1baac8b505655a7aca2d99ebfef"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 17583,
+      "at_most": 17583,
+      "about": false
+     },
+     "url": "https://www.cash.ch/news/trumpf-macht-wieder-gewinn-auftrage-stimmen-optimistisch-976911",
+     "excerpt": "arbeiteten für Trumpf weltweit 17.583 Menschen und damit 720 weniger als im Vorjahr. In Deutschland sank die Zahl der Mitarbeiterinnen und Mitarbeiter um 7,1 Prozent auf 8.675.",
+     "source": "news",
+     "published": "2026-10-15",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "65f2cbd10dde16dabc1d95c385460367e53b1492bced7d988f11d6d7f8c4112b"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "trumpf.com",
+     "url": "https://fabricatingandmetalworking.com/trumpf-2025-26-financial-results/",
+     "excerpt": "trumpf.com About TRUMPF TRUMPF is a high-tech company offering manufacturing solutions",
+     "source": "company",
+     "published": "2026-11-10",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "2ac6ddcbd51512162a24fec5de6551e32b82bfa1b1e4b63c88c9161f6c41075c"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "DE",
+     "url": "https://fabricatingandmetalworking.com/trumpf-2025-26-financial-results/",
+     "excerpt": "In Germany, the number of employees fell by 7.1 percent to 8,675 (previous year: 9,337). Of these, 5,350 were employed at the headquarters in Ditzingen",
+     "source": "company",
+     "published": "2026-11-10",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "2ac6ddcbd51512162a24fec5de6551e32b82bfa1b1e4b63c88c9161f6c41075c"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 17583,
+      "at_most": 17583,
+      "about": false
+     },
+     "url": "https://fabricatingandmetalworking.com/trumpf-2025-26-financial-results/",
+     "excerpt": "As of June 30, 2026, TRUMPF had 17,583 employees worldwide (previous year: 18,303).",
+     "source": "company",
+     "published": "2026-11-10",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "2ac6ddcbd51512162a24fec5de6551e32b82bfa1b1e4b63c88c9161f6c41075c"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 17583,
+      "at_most": 17583,
+      "about": false
+     },
+     "url": "https://www.surface-technology.info/news/news-pool/article/trumpf-fiscal-year-2025-26-profit-and-order-intake-rise",
+     "excerpt": "As of June 30, 2026, Trumpf had 17,583 employees worldwide (previous year: 18,303).",
+     "source": "news",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "6791ce7b4b730a9713de2e0b24e35fa9c7849f67986941980d80f25dc7b37278"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": true,
+    "fits": true
+   }
+  },
+  {
+   "id": "c05",
+   "name": "",
+   "website": {
+    "value": null,
+    "status": "unknown"
+   },
+   "country": {
+    "value": null,
+    "status": "unknown"
+   },
+   "size": {
+    "value": "unknown",
+    "people": null,
+    "bands": [],
+    "status": "unknown"
+   },
+   "fits": "unknown",
+   "evidence": [],
+   "two_or_more": {
+    "website": false,
+    "country": false,
+    "size": false,
+    "fits": false
+   }
+  },
+  {
+   "id": "c06",
+   "name": "Phreesia",
+   "website": {
+    "value": "phreesia.com",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "US",
+    "status": "agreed"
+   },
+   "size": {
+    "value": "fail",
+    "people": {
+     "at_least": 1789,
+     "at_most": 1789,
+     "about": false
+    },
+    "bands": [
+     "over_1000"
+    ],
+    "status": "agreed"
+   },
+   "fits": false,
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "phreesia.com",
+     "url": "https://www.phreesia.com/",
+     "excerpt": "© 2026 Phreesia, Inc. Privacy policy",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "8b7b45c9b603c7ef61bfc593cab16a558497e05f106aa552193e726194102d67"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "phreesia.com",
+     "url": "https://pdf.dfcfw.com/pdf/H2_AN202605151822330419_1.pdf",
+     "excerpt": "website address is http://www.phreesia.com",
+     "source": "filing",
+     "published": "2026-01-31",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "19745aa97d8315f984ba988c88bf1b8a4bdb8c91b7f261f14c6144088af86908"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://pdf.dfcfw.com/pdf/H2_AN202605151822330419_1.pdf",
+     "excerpt": "Our mailing address is 1521 Concord Pike, Suite 301, PMB 221, Wilmington, DE 19803, and our telephone number is (888) 654-7473.",
+     "source": "filing",
+     "published": "2026-01-31",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "19745aa97d8315f984ba988c88bf1b8a4bdb8c91b7f261f14c6144088af86908"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://www.boardroomalpha.com/sec/phr-10-q-2026-05-28-0001412408-26-000172",
+     "excerpt": "1521 Concord Pike Suite 301 PMB 221 Wilmington, DE 1 19803 (Address of principal executive offices)",
+     "source": "filing",
+     "published": "2026-05-28",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "ab810534f3a751ddecee25790c3a05e1d4310dd099dc9c81e8f3b46fbc1632d8"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 1789,
+      "at_most": 1789,
+      "about": false
+     },
+     "url": "https://pdf.dfcfw.com/pdf/H2_AN202605151822330419_1.pdf",
+     "excerpt": "As of January 31, 2026, we had 1,789 full-time employees, including 502 in sales and marketing",
+     "source": "filing",
+     "published": "2026-01-31",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "19745aa97d8315f984ba988c88bf1b8a4bdb8c91b7f261f14c6144088af86908"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "phreesia.com",
+     "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000276/phr-20261031.htm",
+     "excerpt": "including our website at https://www.phreesia.com, our investor relations website",
+     "source": "filing",
+     "published": "2026-12-03",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "US",
+     "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000079/phr-20260131.htm",
+     "excerpt": "Our mailing address is 1521 Concord Pike, Suite 301, PMB 221, Wilmington, DE 19803",
+     "source": "filing",
+     "published": "2026-03-31",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "US",
+     "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000276/phr-20261031.htm",
+     "excerpt": "1521 Concord Pike Suite 301 PMB 221 Wilmington, DE",
+     "source": "filing",
+     "published": "2026-12-03",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 1789,
+      "at_most": 1789,
+      "about": false
+     },
+     "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000079/phr-20260131.htm",
+     "excerpt": "As of January 31, 2026, we had 1,789 full-time employees, including 502 in sales and marketing",
+     "source": "filing",
+     "published": "2026-01-31",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": true,
+    "fits": true
+   }
+  },
+  {
+   "id": "c07",
+   "name": "Zocdoc",
+   "website": {
+    "value": "zocdoc.com",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "US",
+    "status": "agreed"
+   },
+   "size": {
+    "value": "unknown",
+    "people": null,
+    "bands": [],
+    "status": "one_only"
+   },
+   "fits": "unknown",
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "zocdoc.com",
+     "url": "https://fortune.com/company/zocdoc",
+     "excerpt": "Website : https://www.zocdoc.com/",
+     "source": "news",
+     "published": "2024-09-12",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "54fef882e4ac5207f65f0a6f04e8d61db2bc73dc2a1af1909758ee7f2855e15f"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://fortune.com/company/zocdoc",
+     "excerpt": "Country/Territory : U.S. Headquarters : New York City",
+     "source": "news",
+     "published": "2024-09-12",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "54fef882e4ac5207f65f0a6f04e8d61db2bc73dc2a1af1909758ee7f2855e15f"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "zocdoc.com",
+     "url": "https://www.prnewswire.com/in/news-releases/zocdoc-launches-the-ai-informed-patient-report-revealing-how-patient-use-of-ai-is-reshaping-the-patient-provider-relationship-302722867.html",
+     "excerpt": "Read the full report here: zocdoc.com/business/ai-report/",
+     "source": "company",
+     "published": "2026-03-24",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "b8f2feb7f4d4fcbd3ee1519a359d6a8ff2c836794aa79cf88c64c80d61994aa6"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "US",
+     "url": "https://www.sec.gov/Archives/edgar/data/1417902/000141790215000002/0001417902-15-000002-index.htm",
+     "excerpt": "Business Address 568 BROADWAY, SUITE 901 New York NY 10012",
+     "source": "government",
+     "published": "2015-08-21",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "f0f35006104f63b31d45e9c37c7b42185b3e9e892cc84b877fe51da38ad1bc21"
+     }
+    },
+    {
+     "pass": 3,
+     "question": "people",
+     "value": {
+      "at_least": 1500,
+      "at_most": 1500,
+      "about": true
+     },
+     "url": "https://commonshealthcare.com/episodes/oliver-kharraz-zocdoc/",
+     "excerpt": "or he could get back to running his roughly 1,500-person, household-name company.",
+     "source": "news",
+     "published": "2026-10-15",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "30d3e2e8f8063f3106288954163f110a882a4aeffced854c7d5b05ce0b10226e"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": false,
+    "fits": false
+   }
+  },
+  {
+   "id": "c08",
+   "name": "Doctolib",
+   "website": {
+    "value": "doctolib.fr",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "FR",
+    "status": "two_of_three"
+   },
+   "size": {
+    "value": "fail",
+    "people": {
+     "at_least": 3000,
+     "at_most": 3000,
+     "about": false
+    },
+    "bands": [
+     "over_1000"
+    ],
+    "status": "agreed"
+   },
+   "fits": false,
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "doctolib.fr",
+     "url": "https://www.doctolib.fr/legal-info",
+     "excerpt": "Copyright © 2026 Doctolib, tous droits réservés.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "63d909ad44375834615130b7de561c27880d02587a9e2563a71a832f383a2363"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "FR",
+     "url": "https://landing.doctolib.fr/conditions-generales-B2C",
+     "excerpt": "dont le siège social est situé 54 quai Charles Pasqua, 92300 Levallois-Perret, France.",
+     "source": "company",
+     "published": "2026-11-30",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "268d5761b1523faf35c27aceb83e212b21dd16c51561739a6798f794e956f029"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 3000,
+      "at_most": 3000,
+      "about": false
+     },
+     "url": "https://www.maddyness.com/uk/2026/05/06/doctolib-acquires-its-british-competitor-and-enters-the-uk-market/",
+     "excerpt": "Doctolib — which employs 3,000 people — has gradually expanded its scope",
+     "source": "news",
+     "published": "2026-05-06",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "35d00b6213f74b9554d897f59ca4ec3af57244ff47b1931d9323c0267db240fc"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "people",
+     "value": {
+      "at_least": 3000,
+      "at_most": 3000,
+      "about": false
+     },
+     "url": "https://www.presse-citron.net/doctolib-rachete-son-equivalent-au-royaume-uni-lentreprise-francaise-devient-un-geant-europeen-de-la-sante/",
+     "excerpt": "Doctolib compte ainsi aujourd’hui 3000 collaborateurs dans plus de 30 villes en Europe.",
+     "source": "news",
+     "published": "2026-05-07",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "76cef0bb8418f199e02f162715801f6c2ca921faa0ded86dff039a6fbc90372d"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "doctolib.fr",
+     "url": "https://media.doctolib.com/image/upload/mkg/file/privacy_notice_recrutement_fr_1.pdf",
+     "excerpt": "désigne le site de dépôt de candidature de Doctolib accessible à cette adresse https://careers.doctolib.fr/",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "4e4632523a66f7545ef7bb41131e492e48f2d5f127ce8cc91c1df5bc8855f44f"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 3000,
+      "at_most": 3000,
+      "about": false
+     },
+     "url": "https://about.doctolib.com/news/doctolib-accelerates-in-healthcare-ai-with-a-new-planned-investment-from-nvidia/",
+     "excerpt": "With 3,000 employees across more than 30 cities, we work alongside health professionals every day",
+     "source": "company",
+     "published": "2026-10-13",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "e6f3379793725a6d92a96aa6719fc9cce60b2ae6d69a14a746f809f294cd662b"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "people",
+     "value": {
+      "at_least": 3000,
+      "at_most": 3000,
+      "about": false
+     },
+     "url": "https://about.doctolib.fr/news/doctolib-va-accelerer-dans-lia-en-sante-grace-a-un-investissement-de-nvidia/",
+     "excerpt": "Avec 3 000 collaborateurs dans plus de 30 villes, nous travaillons chaque jour",
+     "source": "company",
+     "published": "2026-10-13",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "80dd30f5502f0af0eed150bcecac561b397f840a026cd20dbd3231450dddbbc0"
+     }
+    },
+    {
+     "pass": 3,
+     "question": "country",
+     "value": "FR",
+     "url": "https://middle-france.com/eti/doctolib/",
+     "excerpt": "Siège Levallois-Perret Hauts-de-Seine, Île-de-France",
+     "source": "news",
+     "published": "2026-11-30",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "16802567a94cf7ada7c8b380c7591e67d6a26ed582b435617447ea41e0e4d023"
+     }
+    },
+    {
+     "pass": 3,
+     "question": "country",
+     "value": "FR",
+     "url": "https://find-and-update.company-information.service.gov.uk/company/17154506/officers",
+     "excerpt": "Correspondence address 54 Quai Charles Pasqua, Levallois-Perret, France, 92300",
+     "source": "government",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "refused",
+      "why": "that is the address of a person, not of the company",
+      "page_sha256": "e773cef7007eb9f6a6a567b41d0f652e337f3b04449ea814f725ead19846ca1f"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": true,
+    "fits": true
+   }
+  },
+  {
+   "id": "c09",
+   "name": "Cerebral",
+   "website": {
+    "value": "cerebral.com",
+    "status": "agreed"
+   },
+   "country": {
+    "value": "US",
+    "status": "agreed"
+   },
+   "size": {
+    "value": "unknown",
+    "people": null,
+    "bands": [],
+    "status": "unknown"
+   },
+   "fits": "unknown",
+   "evidence": [
+    {
+     "pass": 1,
+     "question": "website",
+     "value": "cerebral.com",
+     "url": "https://cerebral.com/contact",
+     "excerpt": "© 2026 Cerebral Inc. All rights reserved.",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "6d156fcc936e7f6247c2ab114d6a642a9fc7faad9498c28d7a68a265207205d3"
+     }
+    },
+    {
+     "pass": 1,
+     "question": "country",
+     "value": "US",
+     "url": "https://oag.ca.gov/system/files/FINAL%20BREACH%20NOTIFICATION%20LETTER%203.1.2023.pdf",
+     "excerpt": "2093 Philadelphia Pike #9898 Claymont, DE 19703",
+     "source": "filing",
+     "published": "2023-03-01",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "bbc8e8e4f138a4962b991ade97e7cae7bb4394bf92e63d117c4427ebbedd7b3a"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "website",
+     "value": "cerebral.com",
+     "url": "https://cerebral.com/terms-and-conditions",
+     "excerpt": "Mailing Address: Cerebral Inc. / Cerebral Medical Groups, 2093 Philadelphia Pike #9898, Claymont, DE 19703",
+     "source": "company",
+     "published": null,
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "0db8b5a8bb6c37571cd2e04eb61d5a2bd9bf5ee32e318d4ba66a7a100174c7ff"
+     }
+    },
+    {
+     "pass": 2,
+     "question": "country",
+     "value": "US",
+     "url": "https://www.sec.gov/Archives/edgar/data/2083019/000208301926000001/0002083019-26-000001-index.htm",
+     "excerpt": "Business Address 2093 PHILADELPHIA PIKE #9898 CLAYMONT DE 19703",
+     "source": "government",
+     "published": "2026-04-01",
+     "read_on": "2026-12-31",
+     "check": {
+      "result": "confirmed",
+      "why": "",
+      "page_sha256": "792e9d458f35998b9683c015a46a47e03549c2f2a7fdc3f5f44ad904ab6acb67"
+     }
+    }
+   ],
+   "two_or_more": {
+    "website": true,
+    "country": true,
+    "size": false,
+    "fits": false
+   }
+  },
+  {
+   "id": "c10",
+   "name": "",
+   "website": {
+    "value": null,
+    "status": "unknown"
+   },
+   "country": {
+    "value": null,
+    "status": "unknown"
+   },
+   "size": {
+    "value": "unknown",
+    "people": null,
+    "bands": [],
+    "status": "unknown"
+   },
+   "fits": "unknown",
+   "evidence": [],
+   "two_or_more": {
+    "website": false,
+    "country": false,
+    "size": false,
+    "fits": false
+   }
+  }
+ ],
+ "parts": [
+  {
+   "part": "first 10",
+   "companies": 10,
+   "fit": {
+    "yes": 1,
+    "no": 4,
+    "unknown": 5
+   },
+   "questions": {
+    "website": {
+     "of": 10,
+     "both": 8,
+     "one": 0,
+     "neither": 2,
+     "same": 8,
+     "covered": 8
+    },
+    "country": {
+     "of": 10,
+     "both": 7,
+     "one": 1,
+     "neither": 2,
+     "same": 7,
+     "covered": 8
+    },
+    "size": {
+     "of": 10,
+     "both": 5,
+     "one": 0,
+     "neither": 5,
+     "same": 5,
+     "covered": 5
+    },
+    "fits": {
+     "of": 10,
+     "both": 5,
+     "one": 0,
+     "neither": 5,
+     "same": 5,
+     "covered": 5
+    }
+   }
+  }
+ ],
+ "problems": [
+  "no name given, so nothing could be looked up: c05, c10",
+  "first 10: two passes found evidence for size on only 5 of 10; 8 are needed",
+  "first 10: two passes found evidence for fits on only 5 of 10; 8 are needed"
+ ],
+ "notes": [],
+ "ready": false
+}

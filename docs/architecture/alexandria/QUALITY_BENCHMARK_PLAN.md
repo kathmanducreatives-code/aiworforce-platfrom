@@ -41,6 +41,7 @@ The run uses the product's real modules for reading provider answers, evidence l
 | Company list | Complete: 24 approved names and your six companies under 20 people |
 | Ideal customer, job titles, topics | Approved on 31 December 2026: US headquarters, 20 to 500 people, watching for expansion (`profile.proposed.json`) |
 | Truth sheets | An offline review page with links to read, and a stricter checker. **Two people fill them in** |
+| Automated reference, instead of truth sheets | **A separate mode**, built and tested. Its state for the first ten is below, under "The automated mode" |
 | Limits and verdict | Approved and fixed on 31 December 2026, in code, before any result |
 | Highest cost | Calculated from the reviewed prices, and corrected (below) |
 | Scoring | Ready and tested on invented results |
@@ -91,6 +92,29 @@ Coverage and agreement are shown separately, for the first ten and for all 30, b
 Without that, the fit stays "unknown" and is not scored. A test compares this rule with the product's own for every size band.
 
 **A known weak point:** if a size comes only from LinkedIn, an error there goes unnoticed, because today's path reads LinkedIn too. The checker names those companies.
+
+### The automated mode
+
+Instead of the truth sheets, AI can research the answers and a script checks every quote (`../REFERENCE_DATA.md`). It is a separate mode with its own command (`automated.ts`), file and flag (`--automated`). The same limits apply. Every result says that it was **not** measured against human-reviewed truth. The rules for people's sheets are unchanged, and one test cannot switch between the two.
+
+**The first ten, 31 December 2026: not ready.** Two of the names are only on the owner's Mac, so eight could be researched. All 56 accepted quotes were found on their pages.
+
+| Question | Evidence from two passes | Needed | Passes 1 and 2 agree, where both answered |
+|---|---|---|---|
+| Website | 8 of 10 | 8 | 8 of 8 |
+| Country | 8 of 10 | 8 | 7 of 7 |
+| Size | **5 of 10** | 8 | 5 of 5 |
+| Fit | **5 of 10** | 8 | 5 of 5 |
+
+- Shown to fit: Marlin Steel. Shown not to fit: Brompton, Trumpf, Phreesia, Doctolib (at least 3 are needed).
+- Tormach (about 100) and Zocdoc (about 1,500): only the third pass found a number, each on one page. They stay unknown.
+- Cerebral: no current number in public.
+- No conflict was left for a person to decide.
+- The instruction for "people" was clarified once, in the same words for both passes, before the third pass. Before, both had written only a lower limit for Marlin.
+
+The dataset is in `scripts/alexandria-bench/paired/reference/`. The other twenty wait until the first ten are good enough.
+
+**What this mode does not replace:** the two judges who read the claims after the paid test.
 
 ### The two paths
 

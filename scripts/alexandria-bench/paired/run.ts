@@ -9,6 +9,7 @@
 //   run.ts --collect=a.json,b.json    FREE: turn the two judges' answers into results.json for paired.ts --score
 //   run.ts --recover=<id>         repeat ONE unclear Alexandria request under its own id
 //   --truth=a.json,b.json,settled.json    needed for --live: the truth is written down first
+//   --automated=reference.json            instead of --truth: the AUTOMATED mode, labelled as such everywhere (automated.ts)
 //   --terms-accepted=a,b          providers whose terms YOU have read and accepted
 //
 // Every purchase is written to out/test.json BEFORE it is sent. A stored answer is never bought again, and an unclear
@@ -44,7 +45,9 @@ import type { LisaCategory, LisaSignal, Observation, WatchSubject } from "../../
 import type { MissionCriterion } from "../../../supabase/functions/_shared/missionCriteria.ts";
 import { registrableDomain } from "../../../supabase/functions/_shared/pageIntentResolver.ts";
 import { hidden, journal, spent, WS } from "../../alexandria-smoke/run.ts";
-import { APIFY, type Arm, type Aside, CAP, checkCompanies, checkTruth, type Claim, type Company, customerOf, FIRST_PART, JOBS_EACH, maximumCost, opened, type Result, type Results, score, SEARCHES, type Sheet, TERMS } from "./paired.ts";
+import { checkAutomated, MODE } from "./automated.ts";
+import type { Reference } from "../../reference-data/reference.ts";
+import { APIFY, type Arm, type Aside, CAP, checkCompanies, checkTruth, type Claim, type Company, customerOf, FIRST_PART, JOBS_EACH, maximumCost, opened, type Result, type Results, score, SEARCHES, type Sheet, TERMS, type Truth } from "./paired.ts";
 
 export interface Profile { ideal_customer: { country: string; employees: { min: number; max: number } }; category: LisaCategory; watch_titles: string[]; roles: { title: string; country: string }[]; topics: { term: string; geo: string }[] }
 /** One plain Firecrawl or Apify request. Written before it is sent. */
@@ -54,7 +57,7 @@ export interface Statement { id: string; about: string; kind: NonNullable<Claim[
 interface Failure { id: string; about: string; path: Arm; asked: string; http: number | string | null; code: string | null; we_called_it: string }
 interface Side { website: string | null; why: string; fits: boolean | "unknown"; claims: string[] }
 export interface Done { id: string; today: Side; with_alexandria: Side; statements: Statement[]; failures: Failure[]; notes: Record<string, number>; missing: number }
-export interface Kept { ledger: MemoryPurchase[]; plain: PlainRow[]; /** The clock of a company is the moment it was first asked about, so a second run reads the same answers the same way. */ started: Record<string, string>; calls: Record<string, { ms: number; http: number | null; code: string | null }>; done: Record<string, Done> }
+export interface Kept { ledger: MemoryPurchase[]; plain: PlainRow[]; /** The clock of a company is the moment it was first asked about, so a second run reads the same answers the same way. */ started: Record<string, string>; calls: Record<string, { ms: number; http: number | null; code: string | null }>; done: Record<string, Done>; /** What the paid test was started against. It cannot change halfway. */ measured_against?: "automated_reference" | "human_truth" }
 export const nothing = (): Kept => ({ ledger: [], plain: [], started: {}, calls: {}, done: {} });
 export interface Io { fetch: FetchLike; say(s: string): void; key(which: "firecrawl" | "apify"): string; confirm(question: string, answer: string): boolean; load(): Kept; save(k: Kept): void; read(file: string): unknown; write(name: string, v: unknown): void; now(): Date; clock(): number }
 
@@ -303,7 +306,7 @@ export function collect(k: Kept, ledger: readonly MemoryPurchase[], sheets: read
     return ds.length ? { question, arm, tools: uniq(cs.flatMap((c) => c.tools)), claims: cs.length, supported: cs.filter((c) => c.supported).length, useful: cs.filter((c) => c.supported && c.useful).length, usd: round(arm === "today" ? today : both - today) } : null;
   };
   const by: Record<string, number> = {}; for (const x of ledger) if (x.state !== "released") by[x.capability] = (by[x.capability] ?? 0) + (x.actual ?? x.credits);
-  return { problems, results: { tested_on: Object.values(k.started).sort()[0].slice(0, 10), judges, judges_saw_the_path: sheets.some((s) => s.knew_the_path), results, credits_by_tool: by, asides: [aside("companies_by_role", "role-", "today"), aside("companies_by_role", "role-", "with_alexandria"), aside("search_topics", "topic-", "with_alexandria")].filter((x): x is Aside => !!x) } };
+  return { problems, results: { ...(k.measured_against === "automated_reference" ? { measured_against: k.measured_against } : {}), tested_on: Object.values(k.started).sort()[0].slice(0, 10), judges, judges_saw_the_path: sheets.some((s) => s.knew_the_path), results, credits_by_tool: by, asides: [aside("companies_by_role", "role-", "today"), aside("companies_by_role", "role-", "with_alexandria"), aside("search_topics", "topic-", "with_alexandria")].filter((x): x is Aside => !!x) } };
 }
 
 // ── the command ──
@@ -321,7 +324,7 @@ export function checkProfile(p: Profile): string[] {
   if (p.roles.length > SEARCHES || p.topics.length > TERMS) bad.push(`at most ${SEARCHES} role searches and ${TERMS} topics are approved`);
   return bad;
 }
-const FREE = /^--(rebuild|(live|collect|recover|truth|terms-accepted)=.+)$/;
+const FREE = /^--(rebuild|(live|collect|recover|truth|automated|terms-accepted)=.+)$/;
 
 export async function main(args: string[], companies: Company[], profile: Profile, io: Io): Promise<number> {
   const flag = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null, odd = args.find((a) => !FREE.test(a));
@@ -374,13 +377,17 @@ export async function main(args: string[], companies: Company[], profile: Profil
   if (bad.length || !fits) return 1;
   if (!todo.length) { io.say("This part is done. Nothing was sent."); return 0; }
 
-  const files = flag("truth")?.split(",") ?? [];
-  if (files.length !== 3) { io.say("Add --truth=a.json,b.json,settled.json. The truth is written down before the test. Nothing was sent."); return 1; }
-  const [a, b, settled] = files.map((f) => io.read(f) as Sheet), truth = checkTruth(companies, a, b, settled, customerOf(profile), io.now().toISOString().slice(0, 10));
+  const files = flag("truth")?.split(",") ?? [], automated = flag("automated"), today = io.now().toISOString().slice(0, 10), against = automated ? "automated_reference" as const : "human_truth" as const;
+  if (automated && files.length) { io.say("Use --truth or --automated, not both. Nothing was sent."); return 2; }
+  if (k.measured_against && k.measured_against !== against) { io.say(`This test was started against ${k.measured_against.replace("_", " ")}. It cannot change halfway. Nothing was sent.`); return 1; }
+  if (!automated && files.length !== 3) { io.say("Add --truth=a.json,b.json,settled.json. The truth is written down before the test. Nothing was sent."); return 1; }
+  let truth: { problems: string[]; rows: readonly Truth[] };
+  if (automated) { io.say(MODE); const x = checkAutomated(companies, io.read(automated) as Reference, customerOf(profile), today); truth = { problems: x.problems, rows: x.truth }; }
+  else { const [a, b, settled] = files.map((f) => io.read(f) as Sheet); truth = { problems: checkTruth(companies, a, b, settled, customerOf(profile), today).problems, rows: settled.companies }; }
   if (truth.problems.length) { for (const p of truth.problems.slice(0, 20)) io.say(`truth: ${p}`); io.say("Nothing was sent."); return 1; }
   if (live === "rest") {
     let got: Results | null = null; try { got = io.read("out/results.json") as Results; } catch { /* not there */ }
-    const seen = got ? score(settled.companies, got) : null, have = new Set(got?.results.map((x) => x.id));
+    const seen = got ? score(truth.rows, got) : null, have = new Set(got?.results.map((x) => x.id));
     if (!seen || seen.verdict === "not_usable" || !firstTen.every((id) => have.has(id))) { io.say("The first ten companies are not scored yet. Nothing was sent."); return 1; }
     if (seen.verdict === "stop") { io.say("The first ten companies already break a limit that protects against wrong answers. The test ends here. Nothing was sent."); return 1; }
   }
@@ -391,6 +398,7 @@ export async function main(args: string[], companies: Company[], profile: Profil
   const lost = r.ledger.rows.find((x) => (x.state === "uncertain" || x.state === "reserved") && x.attempts < RECOVERY_ATTEMPTS && io.now().getTime() - x.createdAt < RECOVERY_WINDOW_HOURS * 3_600_000);
   if (lost) { io.say(`First settle the unclear request for ${lost.capability}: --recover=${lost.key} --terms-accepted=${providerOf(lost.capability)}. Nothing was sent.`); return 1; }
   if (!io.confirm("This spends real money.", `SPEND ${most.credits} CREDITS AND $${most.usd.toFixed(2)}`)) { io.say("Nothing sent."); return 1; }
+  k.measured_against = against;
   r.keys = { firecrawl: io.key("firecrawl"), apify: io.key("apify") };
   twoUnclear(r);
   for (const j of todo) {

@@ -1,0 +1,176 @@
+{
+ "kind": "automated_research_pass",
+ "pass": 3,
+ "benchmark": "alexandria-paired",
+ "finished_on": "2026-12-31",
+ "answers": [
+  {
+   "id": "c01",
+   "website": {
+    "value": null,
+    "evidence": []
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": {
+     "at_least": 130,
+     "at_most": 130,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://reshorenow.org/October-28-2025/",
+      "excerpt": "accepted the award on behalf of the 130 Marlin Steel and Madsen Steel workers spanning four states",
+      "source": "company",
+      "published": "2025-09-11",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "80b1311b6ccbe86c08ebe3e56f317db4b0cc3d92256f2c8f5212975b36da7d01"
+      }
+     },
+     {
+      "url": "https://www.marlinwire.com/blog/investing-in-people-marlin-steel-growth",
+      "excerpt": "Marlin operates across three plants with over 130 employees, serving industries like aerospace, automotive, and food processing.",
+      "source": "company",
+      "published": "2025-10-10",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "a4356f013537f8023199df896ceca76ce0f04bb1fcaadd4e6513bda8172a75e2"
+      }
+     }
+    ],
+    "note": "Number is from September 2025; the company's own page of October 2025 says 'over 130'. Later event: on 2026-07-22 Marlin announced it had acquired Franklin Display Group (Belvidere, Illinois) with 100 employees who stay on, so the group today is probably around 230. No page gives a combined total. Its 401(k) filing (Form 5500-SF for 2025) counts 100 active participants at the end of 2025, which are plan participants and not a headcount."
+   }
+  },
+  {
+   "id": "c02",
+   "website": {
+    "value": null,
+    "evidence": []
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": {
+     "at_least": 100,
+     "at_most": 100,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://mishtalk.com/economics/how-one-small-business-owner-is-coping-with-trumps-tariffs/",
+      "excerpt": "Tormach is relatively small, with about 100 employees, split between the U.S. and Mexico",
+      "source": "news",
+      "published": "2025-03-02",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "e6b1fb55b5419b8e8dbfeb8130da7febeb3d6db323e6e49d80c60665d0718f09"
+      }
+     }
+    ],
+    "note": "The page is an economics blog (MishTalk) that quotes a Wall Street Journal article at length; the original article is behind a login (HTTP 401) and could not be read. Consistent with a government filing: the Form 5500 of the Tormach Employee Stock Ownership Plan for 2025 (filed 2026-09-11, https://efast2-filings-public.s3.amazonaws.com/prd/2026/09/11/20260911155012NAL0007584883001.pdf) counts 97 active participants at the end of 2025. That is a plan count, not a headcount, so it is not used as evidence. An undated ESOP adviser page says about 40 employees, apparently from before the Mexican factory joined."
+   }
+  },
+  {
+   "id": "c07",
+   "website": {
+    "value": null,
+    "evidence": []
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": {
+     "at_least": 1500,
+     "at_most": 1500,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://commonshealthcare.com/episodes/oliver-kharraz-zocdoc/",
+      "excerpt": "or he could get back to running his roughly 1,500-person, household-name company.",
+      "source": "news",
+      "published": "2026-10-15",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "30d3e2e8f8063f3106288954163f110a882a4aeffced854c7d5b05ce0b10226e"
+      }
+     }
+    ],
+    "note": "One source only: transcript of a health care podcast that interviewed the chief executive and other Zocdoc staff; the number is spoken by the host. Zocdoc's own site refuses automated reading (HTTP 403). The Form 5500 of the ZocDoc Retirement Savings Plan for 2025 (filed 2026-09-29) counts 749 active participants at the end of 2025; it covers only US staff in the plan, so it is not a total, but it does show the company is well above 500."
+   }
+  },
+  {
+   "id": "c08",
+   "website": {
+    "value": null,
+    "evidence": []
+   },
+   "country": {
+    "value": "FR",
+    "evidence": [
+     {
+      "url": "https://middle-france.com/eti/doctolib/",
+      "excerpt": "Siège Levallois-Perret Hauts-de-Seine, Île-de-France",
+      "source": "news",
+      "published": "2026-11-30",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "16802567a94cf7ada7c8b380c7591e67d6a26ed582b435617447ea41e0e4d023"
+      }
+     },
+     {
+      "url": "https://find-and-update.company-information.service.gov.uk/company/17154506/officers",
+      "excerpt": "Correspondence address 54 Quai Charles Pasqua, Levallois-Perret, France, 92300",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "refused",
+       "why": "that is the address of a person, not of the company",
+       "page_sha256": "e773cef7007eb9f6a6a567b41d0f652e337f3b04449ea814f725ead19846ca1f"
+      }
+     }
+    ],
+    "note": "The first source is the business magazine Middle France (page marked checked November 2026); it also says the group's top company is a French SAS registered in Nanterre with its head office in Levallois-Perret. The second is the UK company register: the correspondence address of a director of Doctolib UK Holdco Limited, the same street address as the head office; by itself it shows only that this address is in France. Doctolib's own documents agree but do not name the country next to the address in words the check accepts: registered office 54 quai Charles Pasqua, 92300 Levallois Perret, RCS Nanterre (https://media.doctolib.com/image/upload/mkg/file/privacy_notice_recrutement_fr_1.pdf, version 2022-09-09), and 'Doctolib SAS (France) est l'etablissement principal du Groupe Doctolib' (https://info.doctolib.fr/dpa/)."
+   },
+   "people": {
+    "value": null,
+    "evidence": []
+   }
+  },
+  {
+   "id": "c09",
+   "website": {
+    "value": null,
+    "evidence": []
+   },
+   "country": {
+    "value": null,
+    "evidence": []
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "No page found that states how many people work at Cerebral now. Tried: company site, careers, press, newsroom and blog; 2025-2026 news on Resilience Lab, the funding round and Inflow (several trade sites refuse automated reading); the Justice Department agreement; court papers; benefit plan filings. Partial numbers, not used: the company says it has 'a pool of over 600' therapists and prescribers (undated, clinicians only, some are contractors); the Form 5500 of the Cerebral Inc. Retirement Savings and Profit Sharing Plan for 2025 (filed 2026-10-15, https://efast2-filings-public.s3.amazonaws.com/prd/2026/10/15/20261015204507NAL0015442146001.pdf) counts 227 active participants at the end of 2025, after 204 at the end of 2024. These are plan participants, not a headcount. Whether the total is above or below 500 cannot be proven."
+   }
+  }
+ ]
+}

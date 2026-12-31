@@ -2,7 +2,7 @@
  "note": "Places to start reading, for the two people who write down the truth. Found with ordinary web search on 2026-12-31, not opened one by one, and with none of the tools under test. They say WHERE to look, never what the answer is. The runner does not read this file.",
  "companies": {
   "Marlin Steel Wire Products": {
-   "which": "The manufacturer in Baltimore, with the plants it owns.",
+   "which": "The maker of wire baskets and racks, with the plants it owns.",
    "links": [
     {
      "url": "https://business.maryland.gov/?p=6491",
@@ -164,6 +164,9 @@
      "url": "https://en.wikipedia.org/wiki/37signals",
      "what": "directory: only a hint, open the real source"
     }
+   ],
+   "also": [
+    "Basecamp"
    ]
   },
   "Personio": {
@@ -232,6 +235,9 @@
      "url": "https://builtin.com/company/flock-freight",
      "what": "directory: only a hint, open the real source"
     }
+   ],
+   "also": [
+    "AuptiX"
    ]
   },
   "sennder": {
@@ -283,6 +289,9 @@
      "url": "https://builtin.com/company/zencargo",
      "what": "directory: only a hint, open the real source"
     }
+   ],
+   "also": [
+    "Worldwide Freight Logistics Limited"
    ]
   },
   "Skender": {
@@ -368,6 +377,9 @@
      "url": "https://www.chicago.gov/city/en/depts/mayor/press_room/press_releases/2015/february/west-monroe-partners-expands-hq-in-chicago--plans-to-add-more-th.html",
      "what": "official register or filing"
     }
+   ],
+   "also": [
+    "West Monroe Partners"
    ]
   },
   "Slalom": {

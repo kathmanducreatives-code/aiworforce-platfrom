@@ -243,7 +243,7 @@ export type Arm = "today" | "with_alexandria";
 /** One statement shown to the two judges, mixed and without saying which path it came from. */
 export interface Claim { id: string; /** A news event, an open job or an SEC filing. Today's path asks for news only, so the result is also shown for events alone. */ kind?: "event" | "opening" | "filing"; dated: boolean; /** Opening the source shows it. */ supported: boolean; /** Both would act on it. */ useful: boolean; /** Says what another claim about this company already said. */ repeats: string | null; /** The tools that brought it, any one of which was enough. */ tools: string[] }
 export interface Result { id: string; arm: Arm; website: string | null; fits: boolean | "unknown"; claims: Claim[]; credits: number; held: number; usd: number; seconds: number; bought_twice: number; failures: { seen: number; labelled_right: number } }
-export interface Results { tested_on: string; judges: string[]; judges_saw_the_path: boolean; results: Result[]; /** Credits per tool, for the decision tool by tool. */ credits_by_tool: Record<string, number>; /** Questions that are not about one of the 30 companies, judged on their own. */ asides?: Aside[] }
+export interface Results { /** Set only when the test ran in the automated mode (automated.ts). */ measured_against?: "automated_reference"; tested_on: string; judges: string[]; judges_saw_the_path: boolean; results: Result[]; /** Credits per tool, for the decision tool by tool. */ credits_by_tool: Record<string, number>; /** Questions that are not about one of the 30 companies, judged on their own. */ asides?: Aside[] }
 /** Finding companies by role: Apify against Hirebase. Search topics for LYRA: only Alexandria has them. */
 export interface Aside { question: "companies_by_role" | "search_topics"; arm: Arm; tools: string[]; claims: number; supported: number; useful: number; usd: number }
 /** These bring no claims about the 30 companies, so "useful claims from nowhere else" says nothing about them. */
@@ -309,6 +309,19 @@ export function score(truth: readonly Truth[], r: Results) {
 export const VERDICT = { stop: "STOP: it gets more things wrong than is allowed. Better coverage does not make up for that.", fix_and_repeat: "NOT YET: nothing dangerous, but at least one limit is missed.", too_close_to_call: "TOO CLOSE TO CALL: every limit is met, but 30 companies do not show a clear gain.",
   go_on: "GO ON: every limit is met and the gain is larger than chance. Next is a two-week trial, which needs its own approval.", not_usable: "NOT USABLE: the results cannot be compared. See the problems." } as const;
 
+export function showScore(s: ReturnType<typeof score>): string[] {
+  const out: string[] = [];
+  for (const p of s.problems) out.push(`problem: ${p}`);
+  for (const l of s.lines) out.push(`${l.passed ? "ok  " : "MISS"} ${l.measure.padEnd(34)} ${l.today.padStart(8)} ${l.with_alexandria.padStart(8)}   ${l.limit}`);
+  if (s.a && s.b) out.push(`Not checkable, because the truth is unknown: websites ${s.a.not_checkable.websites} today, ${s.b.not_checkable.websites} with Alexandria; called a fit ${s.a.not_checkable.called_a_fit} and ${s.b.not_checkable.called_a_fit}.`);
+  if (s.paired) out.push(`Companies with something useful only with Alexandria: ${s.paired.companies_gained}; only today: ${s.paired.companies_lost}. Chance alone would do this with probability ${s.paired.chance}.`);
+  if (s.events_alone) out.push(`Counting news events alone, which both paths look for: ${s.events_alone.companies_gained} gained, ${s.events_alone.companies_lost} lost.`);
+  for (const x of s.asides) out.push(`${x.question.padEnd(18)} ${x.arm.padEnd(16)} ${x.useful} useful of ${x.claims}, ${x.supported} supported, $${x.usd.toFixed(3)}`);
+  for (const x of s.tools) out.push(`${x.keep ? "keep" : "drop"} ${x.tool.padEnd(44)} ${String(x.credits).padStart(5)} credits, ${x.useful} useful, ${x.only_from_it} from nowhere else`);
+  out.push(VERDICT[s.verdict]);
+  return out;
+}
+
 if (import.meta.main) {
   const flag = (n: string) => Deno.args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null, read = (f: string) => JSON.parse(Deno.readTextFileSync(f));
   const companies = (read(flag("companies") ?? flag("template") ?? new URL("companies.proposed.json", import.meta.url).pathname) as { companies: Company[] }).companies;
@@ -336,14 +349,7 @@ if (import.meta.main) {
     if (t.problems.length) Deno.exit(1);
     if (results) {
       const s = score(sheets[2].companies, results);
-      for (const p of s.problems) console.log(`problem: ${p}`);
-      for (const l of s.lines) console.log(`${l.passed ? "ok  " : "MISS"} ${l.measure.padEnd(34)} ${l.today.padStart(8)} ${l.with_alexandria.padStart(8)}   ${l.limit}`);
-      if (s.a && s.b) console.log(`Not checkable, because the truth is unknown: websites ${s.a.not_checkable.websites} today, ${s.b.not_checkable.websites} with Alexandria; called a fit ${s.a.not_checkable.called_a_fit} and ${s.b.not_checkable.called_a_fit}.`);
-      if (s.paired) console.log(`Companies with something useful only with Alexandria: ${s.paired.companies_gained}; only today: ${s.paired.companies_lost}. Chance alone would do this with probability ${s.paired.chance}.`);
-      if (s.events_alone) console.log(`Counting news events alone, which both paths look for: ${s.events_alone.companies_gained} gained, ${s.events_alone.companies_lost} lost.`);
-      for (const x of s.asides) console.log(`${x.question.padEnd(18)} ${x.arm.padEnd(16)} ${x.useful} useful of ${x.claims}, ${x.supported} supported, $${x.usd.toFixed(3)}`);
-      for (const x of s.tools) console.log(`${x.keep ? "keep" : "drop"} ${x.tool.padEnd(44)} ${String(x.credits).padStart(5)} credits, ${x.useful} useful, ${x.only_from_it} from nowhere else`);
-      console.log(VERDICT[s.verdict]);
+      for (const l of showScore(s)) console.log(l);
     }
   } else if (results) { console.log("--score needs --truth."); Deno.exit(2); }
   Deno.exit(bad.length || !cost.fits_cap ? 1 : 0);

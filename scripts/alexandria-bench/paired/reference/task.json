@@ -1,0 +1,78 @@
+{
+ "benchmark": "alexandria-paired",
+ "customer": {
+  "country": "US",
+  "min": 20,
+  "max": 500
+ },
+ "refused_hosts": [
+  "firecrawl.dev",
+  "apify.com",
+  "leadocean.io",
+  "companyenrich.com",
+  "predictleads.com",
+  "hirebase.org",
+  "theirstack.com"
+ ],
+ "thresholds": {
+  "coverage": 0.8,
+  "agreement": 0.8,
+  "first": 10,
+  "not_a_fit": {
+   "first": 3,
+   "all": 8
+  }
+ },
+ "entities": [
+  {
+   "id": "c01",
+   "name": "Marlin Steel Wire Products",
+   "which": "The maker of wire baskets and racks, with the plants it owns."
+  },
+  {
+   "id": "c02",
+   "name": "Tormach",
+   "which": "The maker of small CNC machines."
+  },
+  {
+   "id": "c03",
+   "name": "Brompton Bicycle",
+   "which": "The bicycle maker as a whole, in all countries."
+  },
+  {
+   "id": "c04",
+   "name": "Trumpf",
+   "which": "The whole TRUMPF Group, not one national branch."
+  },
+  {
+   "id": "c05",
+   "name": "",
+   "which": "A company in manufacturing."
+  },
+  {
+   "id": "c06",
+   "name": "Phreesia",
+   "which": "The listed company (PHR). It works fully remote: use the address in its latest filing."
+  },
+  {
+   "id": "c07",
+   "name": "Zocdoc",
+   "which": "The doctor-booking company, all offices."
+  },
+  {
+   "id": "c08",
+   "name": "Doctolib",
+   "which": "The whole company, all countries."
+  },
+  {
+   "id": "c09",
+   "name": "Cerebral",
+   "which": "The online mental health company. Sources name different headquarters: look for the company's own statement or a filing."
+  },
+  {
+   "id": "c10",
+   "name": "",
+   "which": "A company in healthcare."
+  }
+ ]
+}

@@ -1,0 +1,449 @@
+{
+ "kind": "automated_research_pass",
+ "pass": 2,
+ "benchmark": "alexandria-paired",
+ "finished_on": "2026-12-31",
+ "answers": [
+  {
+   "id": "c01",
+   "website": {
+    "value": "marlinwire.com",
+    "evidence": [
+     {
+      "url": "https://www.marlinwire.com/about-us",
+      "excerpt": "Originally hailing from Brooklyn, NY, Marlin Steel Wire moved to Baltimore, MD when it was acquired",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "78fdaaeb95f2ef1b86a675ade30abf1fca80d88019e93c3985566e911de0e2a6"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.marlinwire.com/media-cnn",
+      "excerpt": "The business, one more time, is Marlin Steel. It's based in Baltimore, Maryland.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "141481fd493dbb0e5aeddcc79560c16662b22888db8f2f22f83cb21a87696d17"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 115,
+     "at_most": 115,
+     "about": true
+    },
+    "evidence": [
+     {
+      "url": "https://www.marlinwire.com/media-fox-news",
+      "excerpt": "Drew Greenblatt is the CEO of Marlin Steel. Company employs about 115 people in Michigan, Indiana, and Baltimore.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "e09cc047ae65a69ed02db11ee0dded1aa3c06a3dea97b6c39e6a5e4b87f3a4a9"
+      }
+     }
+    ],
+    "note": "Undated interview page, apparently April 2025. Later event: the July 2026 Franklin Display Group acquisition added 100 employees (https://www.marlinwire.com/blog/welcome-franklin-display-group)."
+   }
+  },
+  {
+   "id": "c02",
+   "website": {
+    "value": "tormach.com",
+    "evidence": [
+     {
+      "url": "https://tormach.com/careers",
+      "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote / work from home.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://tormach.com/careers",
+      "excerpt": "While Tormach is based out of Madison, Wisconsin, many of our positions are remote",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "31c17261281e43ac08e869d959e57f5ab2cf56d9c11885e9a06121b0f39cbd89"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "Searched news, trade press (mmsonline) and tormach.com (careers, about-us, contact): no current headcount stated. Only an older Waunakee Tribune article (rate-limited, c.2017) and data vendors, not used."
+   }
+  },
+  {
+   "id": "c03",
+   "website": {
+    "value": "brompton.com",
+    "evidence": [
+     {
+      "url": "https://www.brompton.com/about-us",
+      "excerpt": "Since 1975, Brompton has been transforming the way people move around cities globally.",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "ecff98c94f2fb57d16cbb1591bf80f416537c8385bced325ea613478c81c6d7c"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": "GB",
+    "evidence": [
+     {
+      "url": "https://find-and-update.company-information.service.gov.uk/company/01261512",
+      "excerpt": "Registered office address Brompton Bicycle Ltd Unit 1, Greenford Park, Ockham Drive, Greenford, Middlesex, London, England",
+      "source": "government",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "7e193163732f2fad8235c8f018813f90eb405dbc2da56e76996a6e4bd0b1393e"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 776,
+     "at_most": 776,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://road.cc/news/brompton-posts-largest-ever-loss-and-cuts-jobs-for-first-time-in-its-history-and-ceo-admits-more-layoffs-inevitable",
+      "excerpt": "As of March 2026, employee numbers were down to 776, from 790 the year before",
+      "source": "news",
+      "published": "2026-12-16",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "5c7569d8338e4b9ca1221f18d1bbfd69b16c3754709105991368e6f1429d2767"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c04",
+   "website": {
+    "value": "trumpf.com",
+    "evidence": [
+     {
+      "url": "https://fabricatingandmetalworking.com/trumpf-2025-26-financial-results/",
+      "excerpt": "trumpf.com About TRUMPF TRUMPF is a high-tech company offering manufacturing solutions",
+      "source": "company",
+      "published": "2026-11-10",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "2ac6ddcbd51512162a24fec5de6551e32b82bfa1b1e4b63c88c9161f6c41075c"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": "DE",
+    "evidence": [
+     {
+      "url": "https://fabricatingandmetalworking.com/trumpf-2025-26-financial-results/",
+      "excerpt": "In Germany, the number of employees fell by 7.1 percent to 8,675 (previous year: 9,337). Of these, 5,350 were employed at the headquarters in Ditzingen",
+      "source": "company",
+      "published": "2026-11-10",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "2ac6ddcbd51512162a24fec5de6551e32b82bfa1b1e4b63c88c9161f6c41075c"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 17583,
+     "at_most": 17583,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://fabricatingandmetalworking.com/trumpf-2025-26-financial-results/",
+      "excerpt": "As of June 30, 2026, TRUMPF had 17,583 employees worldwide (previous year: 18,303).",
+      "source": "company",
+      "published": "2026-11-10",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "2ac6ddcbd51512162a24fec5de6551e32b82bfa1b1e4b63c88c9161f6c41075c"
+      }
+     },
+     {
+      "url": "https://www.surface-technology.info/news/news-pool/article/trumpf-fiscal-year-2025-26-profit-and-order-intake-rise",
+      "excerpt": "As of June 30, 2026, Trumpf had 17,583 employees worldwide (previous year: 18,303).",
+      "source": "news",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "6791ce7b4b730a9713de2e0b24e35fa9c7849f67986941980d80f25dc7b37278"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c06",
+   "website": {
+    "value": "phreesia.com",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000276/phr-20261031.htm",
+      "excerpt": "including our website at https://www.phreesia.com, our investor relations website",
+      "source": "filing",
+      "published": "2026-12-03",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000079/phr-20260131.htm",
+      "excerpt": "Our mailing address is 1521 Concord Pike, Suite 301, PMB 221, Wilmington, DE 19803",
+      "source": "filing",
+      "published": "2026-03-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+      }
+     },
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000276/phr-20261031.htm",
+      "excerpt": "1521 Concord Pike Suite 301 PMB 221 Wilmington, DE",
+      "source": "filing",
+      "published": "2026-12-03",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "390e973ee345d0970d1b56baef150b667287448c04405fce050b3eca7162a5be"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": {
+     "at_least": 1789,
+     "at_most": 1789,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1412408/000141240826000079/phr-20260131.htm",
+      "excerpt": "As of January 31, 2026, we had 1,789 full-time employees, including 502 in sales and marketing",
+      "source": "filing",
+      "published": "2026-01-31",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "8ce372822b8745bba9815355cb871fb9508ef958428a9f154ae1880c7c8b9434"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c07",
+   "website": {
+    "value": "zocdoc.com",
+    "evidence": [
+     {
+      "url": "https://www.prnewswire.com/in/news-releases/zocdoc-launches-the-ai-informed-patient-report-revealing-how-patient-use-of-ai-is-reshaping-the-patient-provider-relationship-302722867.html",
+      "excerpt": "Read the full report here: zocdoc.com/business/ai-report/",
+      "source": "company",
+      "published": "2026-03-24",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "b8f2feb7f4d4fcbd3ee1519a359d6a8ff2c836794aa79cf88c64c80d61994aa6"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/1417902/000141790215000002/0001417902-15-000002-index.htm",
+      "excerpt": "Business Address 568 BROADWAY, SUITE 901 New York NY 10012",
+      "source": "government",
+      "published": "2015-08-21",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "f0f35006104f63b31d45e9c37c7b42185b3e9e892cc84b877fe51da38ad1bc21"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "zocdoc.com refuses the script (403). Searched news and press releases for 2025-2026: no company or news headcount found; only data vendor estimates (not allowed)."
+   }
+  },
+  {
+   "id": "c08",
+   "website": {
+    "value": "doctolib.fr",
+    "evidence": [
+     {
+      "url": "https://media.doctolib.com/image/upload/mkg/file/privacy_notice_recrutement_fr_1.pdf",
+      "excerpt": "désigne le site de dépôt de candidature de Doctolib accessible à cette adresse https://careers.doctolib.fr/",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "4e4632523a66f7545ef7bb41131e492e48f2d5f127ce8cc91c1df5bc8855f44f"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": null,
+    "evidence": [],
+    "note": "Government registers (recherche-entreprises, BODACC), company legal PDFs and news give the head office as 54 quai Charles Pasqua, Levallois-Perret, but no readable accepted page found names France as the headquarters country."
+   },
+   "people": {
+    "value": {
+     "at_least": 3000,
+     "at_most": 3000,
+     "about": false
+    },
+    "evidence": [
+     {
+      "url": "https://about.doctolib.com/news/doctolib-accelerates-in-healthcare-ai-with-a-new-planned-investment-from-nvidia/",
+      "excerpt": "With 3,000 employees across more than 30 cities, we work alongside health professionals every day",
+      "source": "company",
+      "published": "2026-10-13",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "e6f3379793725a6d92a96aa6719fc9cce60b2ae6d69a14a746f809f294cd662b"
+      }
+     },
+     {
+      "url": "https://about.doctolib.fr/news/doctolib-va-accelerer-dans-lia-en-sante-grace-a-un-investissement-de-nvidia/",
+      "excerpt": "Avec 3 000 collaborateurs dans plus de 30 villes, nous travaillons chaque jour",
+      "source": "company",
+      "published": "2026-10-13",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "80dd30f5502f0af0eed150bcecac561b397f840a026cd20dbd3231450dddbbc0"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "c09",
+   "website": {
+    "value": "cerebral.com",
+    "evidence": [
+     {
+      "url": "https://cerebral.com/terms-and-conditions",
+      "excerpt": "Mailing Address: Cerebral Inc. / Cerebral Medical Groups, 2093 Philadelphia Pike #9898, Claymont, DE 19703",
+      "source": "company",
+      "published": null,
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "0db8b5a8bb6c37571cd2e04eb61d5a2bd9bf5ee32e318d4ba66a7a100174c7ff"
+      }
+     }
+    ]
+   },
+   "country": {
+    "value": "US",
+    "evidence": [
+     {
+      "url": "https://www.sec.gov/Archives/edgar/data/2083019/000208301926000001/0002083019-26-000001-index.htm",
+      "excerpt": "Business Address 2093 PHILADELPHIA PIKE #9898 CLAYMONT DE 19703",
+      "source": "government",
+      "published": "2026-04-01",
+      "read_on": "2026-12-31",
+      "check": {
+       "result": "confirmed",
+       "why": "",
+       "page_sha256": "792e9d458f35998b9683c015a46a47e03549c2f2a7fdc3f5f44ad904ab6acb67"
+      }
+     }
+    ]
+   },
+   "people": {
+    "value": null,
+    "evidence": [],
+    "note": "Searched press releases, trade news (bhbusiness, axios refused) and company pages: no current total. Layoff coverage from 2022-2023 gives only percentages or counts of cuts; data vendors not used."
+   }
+  }
+ ]
+}

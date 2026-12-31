@@ -2,6 +2,8 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { CAP, type Company, maximumCost, type Results, score, type Sheet, type Truth } from "../../../scripts/alexandria-bench/paired/paired.ts";
 import { checkProfile, criteriaFor, type Io, type JudgeSheet, type Kept, main, nothing, plainSpent, type Profile, siteCheck } from "../../../scripts/alexandria-bench/paired/run.ts";
+import { BENCHMARK, checkAutomated, MODE, taskFor } from "../../../scripts/alexandria-bench/paired/automated.ts";
+import { compare, type Pass, type Reference, type Row } from "../../../scripts/reference-data/reference.ts";
 import { spent } from "../../../scripts/alexandria-smoke/run.ts";
 
 const read = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(`../../../scripts/alexandria-bench/paired/${f}`, import.meta.url)));
@@ -216,4 +218,37 @@ Deno.test("site checks are paid by the path that needs them; three judges or nin
   const k = d.kept(); for (const x of k.plain) x.usd = -0.05; d.io.save(k);
   d.store["out/results.json"] = { ...r, results: r.results.filter((x) => x.id !== "c10") }; const n = d.w.sent.length;
   assertEquals(await d.go("--live=rest", TRUTH, TERMS), 1); assert(d.last().includes("not scored yet")); assertEquals(d.w.sent.length, n);
+});
+
+/** What two finished passes would hand over: every quote already found on its page. */
+async function reference(change: (r: Row, n: number) => Row = (r) => r): Promise<Reference> {
+  const pass = (n: 1 | 2): Pass => ({ kind: "automated_research_pass", pass: n, benchmark: BENCHMARK, finished_on: "2026-12-30", answers: list.map((c, i) => {
+    const ev = [{ url: `https://${n === 1 ? "news" : "register"}.example/${c.id}`, excerpt: "invented", source: "news" as const, published: "2026-11-30", read_on: "2026-12-30", check: { result: "confirmed" as const, why: "", page_sha256: "x" } }], people = c.under_20_people ? 6 : 120;
+    return change({ id: c.id, website: { value: dom(c.name), evidence: ev }, country: { value: c.outside_us ? "GB" : "US", evidence: ev }, people: { value: { at_least: people, at_most: people, about: false }, evidence: ev } }, i);
+  }) });
+  return (await compare(taskFor(list, { country: "US", min: 20, max: 500 }, {}), [pass(1), pass(2)], "2026-12-30")).reference;
+}
+const AUTO = ["--live=first", "--automated=ref.json", TERMS];
+
+Deno.test("the automated mode has the same gates, says what it is, and never mixes with people's truth sheets", async () => {
+  const good = await reference(); assertEquals(good.problems, []);
+  const d = desk(world(), { "ref.json": good }); assertEquals(await d.go(...AUTO), 0); assert(d.last().includes(MODE)); assertEquals(d.kept().measured_against, "automated_reference"); assertEquals(d.asked.length, 1, "the amount is still typed by a person");
+  for (const [begun, args] of [["automated_reference", live], ["human_truth", AUTO]] as const) { const x = desk(world(), { "ref.json": good }); x.io.save({ ...nothing(), measured_against: begun }); assertEquals(await x.go(...args), 1); assert(x.last().includes("cannot change halfway"), x.last()); assertEquals(x.w.sent.length, 0); }
+  const h = desk(world(), { "ref.json": good }); assertEquals(await h.go(...live), 0); assertEquals(h.kept().measured_against, "human_truth"); assert(!h.last().includes("AUTOMATED"));
+  const both = desk(world(), { "ref.json": good }); assertEquals(await both.go(...live, "--automated=ref.json"), 2); assertEquals(both.w.sent.length, 0);
+  const sheets = desk(world(), { "ref.json": sheet("A") }); assertEquals(await sheets.go(...AUTO), 1); assert(sheets.last().includes("not an automated reference")); assertEquals(sheets.w.sent.length, 0);
+  // And the other way round: a reference cannot pass for a person's sheet.
+  await desk(world(), { "a.json": good, "b.json": good, "s.json": good }).go(...live).then((x) => assertEquals(x, 1), () => {});
+  for (const [ref, why] of [
+    [await reference((r, n) => n < 3 ? { ...r, website: { value: null, evidence: [], note: "nothing" } } : r), "found evidence for website on only 7 of 10"],
+    [{ ...good, human_reviewed: true }, "not an automated reference"], [{ ...good, made_on: "2027-06-01" }, "made after the test"], [{ ...good, items: good.items.slice(0, 10) }, "not researched"],
+  ] as const) { const x = desk(world(), { "ref.json": ref }); assertEquals(await x.go(...AUTO), 1, why); assert(x.last().includes(why), x.last()); assertEquals([x.w.sent.length, x.keys.length], [0, 0]); }
+});
+
+Deno.test("results of the automated mode carry its name to the score", async () => {
+  const good = await reference(), d = desk(world(), { "ref.json": good }); await d.go(...AUTO);
+  const mark = (by: string) => { const j = structuredClone(d.store["out/judge.json"]) as JudgeSheet; j.judged_by = by; for (const c of j.claims) { c.supported = true; c.would_act = true; } return j; };
+  const f = d.store["out/failures.json"] as { failures: { right: boolean | null }[] }; for (const x of f.failures) x.right = true;
+  d.store["j1.json"] = mark("Pat"); d.store["j2.json"] = mark("Sam"); assertEquals(await d.go("--collect=j1.json,j2.json"), 0, d.last());
+  const r = d.store["out/results.json"] as Results; assertEquals(r.measured_against, "automated_reference"); const v = score(checkAutomated(list, good, { country: "US", min: 20, max: 500 }, r.tested_on).truth, r); assertEquals(v.problems, []);
 });
