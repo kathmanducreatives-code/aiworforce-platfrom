@@ -103,7 +103,7 @@ Deno.test("every Studio action goes through the Content service — the page wri
   for (const call of [
     "saveContentBrief(studioItem, fields)", "saveContentEdit(studioItem.id, { body })",
     "regenerateContentText(workspaceId, studioItem)", "draftContentText(workspaceId, studioItem)",
-    "generateContentImage(workspaceId, studioItem.id)", "approveContent(studioItem, acknowledged)",
+    "generateContentImage(workspaceId, studioItem.id, studioItem.current_version_id)", "approveContent(studioItem, acknowledged)",
     "archiveContent(studioItem.id)", "restoreContent(studioItem.id)",
   ]) assert(handlers.includes(call), call);
   assert(!/supabase\s*\.from\(/.test(handlers) && !/functions\.invoke\(/.test(handlers));
@@ -157,12 +157,12 @@ Deno.test("TEXT REGENERATION KEEPS THE IMAGE — nothing on the text path touche
 });
 
 Deno.test("IMAGE REGENERATION KEEPS THE TEXT — and never overwrites an earlier image", async () => {
-  const fn = code(await read("supabase/functions/generate-content-image/index.ts"));
+  const fn = code(await read("supabase/functions/_shared/contentImageGate.ts"));
   const itemUpdates = fn.split('.from("content_item")').slice(1).map((s) => s.slice(0, s.indexOf(";")));
   const writes = itemUpdates.filter((s) => s.includes(".update("));
   assertEquals(writes.length, 1, "exactly one write to content_item");
   assert(writes[0].includes("current_asset_id: assetId") && !/body|title/.test(writes[0]), "it moves the pointer, never the copy");
-  assert(fn.includes("${workspaceId}/${row.id}/${assetId}.png") && fn.includes("upsert: false"),
+  assert(fn.includes("${workspaceId}/${itemId}/${assetId}.png") && fn.includes("upsert: false"),
     "one storage object per asset, never overwritten");
 });
 

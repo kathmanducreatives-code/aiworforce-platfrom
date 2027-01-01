@@ -113,6 +113,23 @@ deno run --allow-read --allow-env scripts/content-bench/live.ts
 
 The last one prints the plan and prices. It does not use the network without `--live` and the approval. `--prompts` writes the prompts, and `--sheet` writes a shuffled grading sheet without run names.
 
+## When a reply is unreadable
+
+```bash
+deno run --allow-read --allow-env scripts/content-bench/run.ts --why replies.jsonl
+```
+
+"Unreadable" covers seven faults with different cures: the request failed, or the reply was empty, cut off, broken JSON, prose, in another shape, or a plan our own check rejected. The report names the cause for each reply, and says whether a customer would have lost the draft. The product keeps the words in the last three cases and marks the draft for review.
+
+Two measures are built and switched off until stage `shape` has compared them (40 drafts, $0.50 cap, needs its own approval):
+
+| Setting | Effect |
+|---|---|
+| `LYRA_STRUCTURED_OUTPUT=on` | The provider holds the reply to our exact shape |
+| `LYRA_RETRY_UNREADABLE=on` | An empty, cut-off or broken reply is asked for once more, after the spending limit is checked again |
+
+Neither changes a factual check. An enforced shape says nothing about whether a sentence is true.
+
 ## Limits
 
 - "Unsupported" means nothing on file supports it. The checks cannot prove that a sentence is true, and they miss vague claims written without a figure, name or quote.

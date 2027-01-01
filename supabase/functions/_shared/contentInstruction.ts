@@ -96,6 +96,11 @@ export interface InstructionInput {
   contentFormat?: ContentFormatKind | "auto" | null;
   /** "Use current market signals": recent signals Scribe may draw on. */
   marketSignals?: MarketContextSignal[] | null;
+  /**
+   * The pasted post this is a reply to (suppliedPost.ts). Its words are NOT put in this brief: the server quotes them
+   * from the draft, cleaned and marked as somebody else's.
+   */
+  suppliedPost?: { text: string; author?: string | null; role?: string | null; url?: string | null; posted_at?: string | null; replies?: string[]; sensitive_ok?: boolean } | null;
   /** "Use Company Brain". Absent ⇒ on. Off ⇒ only who is writing is used. */
   useCompanyBrain?: boolean | null;
 }
@@ -292,8 +297,11 @@ export function buildContentInstruction(i: InstructionInput): string {
       ...decisionBlock(i, true),
     ].join("\n");
   }
+  const reply = i.format === "linkedin_comment" && !!i.suppliedPost;
   return [
-    `Scribe, write ${what} about: ${idea}. Draft only.`,
+    reply
+      ? `Scribe, write a LinkedIn comment that answers THE POST YOU ARE ANSWERING (quoted below).${idea ? ` What I want to say: ${idea}.` : ""} Draft only.`
+      : `Scribe, write ${what} about: ${idea}. Draft only.`,
     "",
     author,
     ...(() => { const l = fieldLines(i.fields, null); return l.length ? ["", "YOUR CHOICES (the user's — honour them):", ...l] : []; })(),

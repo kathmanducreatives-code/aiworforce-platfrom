@@ -128,7 +128,8 @@ export default function ContentStudioEditor({
 
   const source = useMemo(() => describeContentSource(item, signal), [item, signal]);
   const readyAssets = assets.filter((a) => a.status === "ready");
-  const current = assets.find((a) => a.id === item.current_asset_id) ?? readyAssets[0] ?? null;
+  // Only the image on the draft is shown as its image: an approval covers that one, not the newest in history.
+  const current = assets.find((a) => a.id === item.current_asset_id) ?? null;
   const previewing = !!preview && preview.id !== item.current_version_id;
   const shownBody = previewing ? preview!.body : draftBody;
   const strategy = studioStrategyOf(item);

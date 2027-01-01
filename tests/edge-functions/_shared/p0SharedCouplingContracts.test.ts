@@ -53,7 +53,7 @@ Deno.test("model ledger + spend ceiling: one view, shared by Lead, Content and B
   assert(FN("_shared/modelSpendCeiling.ts").includes('.from("lead_model_calls")'));
   const users = importers(/\bauthorizeModelSpend\b/);
   for (const f of ["run-agent/index.ts", "pilot-chat/index.ts", "orchestrate/index.ts",
-    "generate-content-image/index.ts", "generate-company-brain-draft/index.ts", "setup-company-brain/index.ts"]) {
+    "_shared/contentImageGate.ts", "generate-company-brain-draft/index.ts", "setup-company-brain/index.ts"]) {
     assert(users.includes(f), `${f} still gated by the shared ceiling`);
   }
 });

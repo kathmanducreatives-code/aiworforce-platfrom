@@ -6,8 +6,11 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import type { ContentFinding } from '../../../supabase/functions/_shared/contentChecks';
+import type { PostAssessment } from '../../../supabase/functions/_shared/contentIntel/postOpportunity';
+import type { InstructionInput } from '../../../supabase/functions/_shared/contentInstruction';
 
-export type { ContentFinding };
+export type { ContentFinding, PostAssessment };
+export type PastedPost = NonNullable<InstructionInput['suppliedPost']>;
 
 export interface ContentReview {
   ok: boolean;
@@ -21,7 +24,7 @@ export interface ContentReview {
 
 const FAILED = 'The draft could not be checked. Please try again.';
 
-async function call(body: Record<string, unknown>): Promise<ContentReview> {
+async function invoke(body: Record<string, unknown>): Promise<{ ok: boolean; res: Record<string, unknown> | null }> {
   const { data, error } = await supabase.functions.invoke('content-review', { body });
   let res = data as Record<string, unknown> | null;
   if (error) {
@@ -29,9 +32,22 @@ async function call(body: Record<string, unknown>): Promise<ContentReview> {
     const ctx = (error as { context?: { json?: () => Promise<unknown> } }).context;
     try { res = (await ctx?.json?.()) as Record<string, unknown> | null; } catch { res = null; }
   }
+  return { ok: !error && res?.ok === true, res };
+}
+
+/** Is a pasted post worth answering? Advice only: nothing is stored or charged. */
+export async function assessPost(workspaceId: string, post: PastedPost): Promise<PostAssessment> {
+  const { ok, res } = await invoke({ action: 'assess_post', workspace_id: workspaceId, post });
+  if (ok && res?.assessment) return res.assessment as PostAssessment;
+  // A server that does not know this action yet answers with a code and no sentence.
+  throw new Error(typeof res?.detail === 'string' ? res.detail : 'This post could not be assessed just now. Please try again.');
+}
+
+async function call(body: Record<string, unknown>): Promise<ContentReview> {
+  const { ok, res } = await invoke(body);
   const findings = Array.isArray(res?.findings) ? res.findings as ContentFinding[] : [];
   const versionId = typeof res?.version_id === 'string' ? res.version_id : null;
-  if (!error && res?.ok === true) return { ok: true, versionId, findings };
+  if (ok) return { ok: true, versionId, findings };
   return {
     ok: false, versionId, findings,
     code: typeof res?.error === 'string' ? res.error : 'unavailable',

@@ -5,10 +5,14 @@
 // refused BEFORE the model call, with a sentence the person can act on.
 
 import { loadContentEvidence, renderContentEvidence, type ContentEvidence, type ContentReadDb } from "./contentEvidence.ts";
+import { authorizeAnswer } from "./contentMission.ts";
 import { canRunPaidOperation } from "./paidOperationRole.ts";
+import { renderSuppliedPost, suppliedPostOf } from "./suppliedPost.ts";
 
 export type ContentRunRefusal =
-  | "draft_missing" | "draft_archived" | "draft_changed" | "draft_unavailable" | "evidence_unavailable" | "brain_unavailable";
+  | "draft_missing" | "draft_archived" | "draft_changed" | "draft_unavailable" | "evidence_unavailable" | "brain_unavailable"
+  /** The post to answer is missing, unusable or sensitive. The sentence says which (contentMission.ts). */
+  | "post_not_usable";
 
 export const CONTENT_RUN_REFUSAL_TEXT: Record<ContentRunRefusal, string> = {
   draft_missing: "This draft no longer exists. Nothing was written or charged.",
@@ -17,6 +21,7 @@ export const CONTENT_RUN_REFUSAL_TEXT: Record<ContentRunRefusal, string> = {
   draft_unavailable: "The draft could not be read just now. Nothing was written or charged. Please try again.",
   evidence_unavailable: "The evidence behind this draft could not be read, so Lyra did not write from memory. Nothing was charged. Please try again.",
   brain_unavailable: "Your Company Brain could not be read, so Lyra did not write without it. Nothing was charged. Please try again.",
+  post_not_usable: "The post to answer could not be used. Nothing was written or charged.",
 };
 
 export interface ContentRunItem { id: string; current_version_id: string | null; source_type: string | null; source_signal_id: string | null }
@@ -28,7 +33,7 @@ export type ContentRunStart =
 // deno-lint-ignore no-explicit-any
 type Db = ContentReadDb;
 
-const refuse = (code: ContentRunRefusal): ContentRunStart => ({ ok: false, code, message: CONTENT_RUN_REFUSAL_TEXT[code] });
+const refuse = (code: ContentRunRefusal, message = CONTENT_RUN_REFUSAL_TEXT[code]): ContentRunStart => ({ ok: false, code, message });
 
 export async function prepareContentRun(
   db: Db, workspaceId: string,
@@ -36,11 +41,11 @@ export async function prepareContentRun(
 ): Promise<ContentRunStart> {
   const id = typeof loop.content_item_id === "string" && loop.content_item_id ? loop.content_item_id : null;
   if (!id) return { ok: true, item: null, evidence: null, evidenceBlock: "" };
-  type Row = ContentRunItem & { status: string };
+  type Row = ContentRunItem & { status: string; format?: string | null; metadata?: unknown };
   let row: Row | null;
   try {
     const { data, error } = await db.from("content_item")
-      .select("id, status, current_version_id, source_type, source_signal_id")
+      .select("id, status, current_version_id, source_type, source_signal_id, format, metadata")
       .eq("id", id).eq("workspace_id", workspaceId).maybeSingle();
     if (error) return refuse("draft_unavailable");
     row = (data ?? null) as Row | null;
@@ -49,13 +54,23 @@ export async function prepareContentRun(
   if (row.status === "archived") return refuse("draft_archived");
   // The page says which version it was looking at. A newer one means somebody has edited since.
   if (loop.base_version_id !== undefined && (loop.base_version_id ?? null) !== (row.current_version_id ?? null)) return refuse("draft_changed");
+  // A reply to a pasted post: the words come from the draft itself, not from the request, and only after Content's
+  // own mission allowed it.
+  const supplied = suppliedPostOf(row.metadata);
+  let post = "";
+  if (supplied !== null && row.format === "linkedin_comment") {
+    const m = authorizeAnswer({ workspaceId, itemId: id, post: supplied, now });
+    if (!m.ok) return refuse("post_not_usable", m.message);
+    if (m.mission.kind === "answer_post") post = renderSuppliedPost(m.mission.post);
+  }
   const ev = await loadContentEvidence(db, workspaceId, row.source_signal_id, now);
   if (!ev.ok) return refuse("evidence_unavailable");
   const block = ev.evidence ? renderContentEvidence(ev.evidence)
     : row.source_type === "signal"
       ? "THE SOURCE RECORD IS NO LONGER AVAILABLE. State no detail about the event beyond the headline in the brief."
       : "";
-  return { ok: true, item: row, evidence: ev.evidence, evidenceBlock: block };
+  const item: ContentRunItem = { id: row.id, current_version_id: row.current_version_id, source_type: row.source_type, source_signal_id: row.source_signal_id };
+  return { ok: true, item, evidence: ev.evidence, evidenceBlock: [post, block].filter(Boolean).join("\n\n") };
 }
 
 /** The agents whose model calls exist to write for a person: a role that may not edit may not start them. */

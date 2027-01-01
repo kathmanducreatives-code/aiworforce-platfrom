@@ -11,7 +11,7 @@ import { assert, assertEquals, assertFalse, assertStringIncludes } from "https:/
 import { generateText, plannedAttempts, TASK_MODELS } from "../../../supabase/functions/_shared/aiProvider.ts";
 import { GPT_STAGES, routeModel } from "../../../supabase/functions/_shared/gptModelRouter.ts";
 import { DEFAULT_ESCALATION_MODEL, DEFAULT_PRIMARY_MODEL, resolveLeadStrategistConfig } from "../../../supabase/functions/_shared/leadStrategy/config.ts";
-import { DEFAULT_IMAGE_MODEL } from "../../../supabase/functions/_shared/imageProvider.ts";
+import { resolveImageModel } from "../../../supabase/functions/_shared/imageModels.ts";
 import { MODEL_PRICES } from "../../../supabase/functions/_shared/modelCostModel.ts";
 import { resolveSpendEnforcement, resolveRunBudget } from "../../../supabase/functions/_shared/modelSpendCeiling.ts";
 import { understandRequest } from "../../../supabase/functions/_shared/chatBrain.ts";
@@ -116,12 +116,13 @@ Deno.test("M2 lead pipeline / Chat Brain / signal relevance: GPT-5.6 Luna primar
   assertFalse(Object.keys(byModel).includes("gpt-5.6-sol"), "Sol has no production route");
 });
 
-Deno.test("M3 strategist defaults to the Lovable gateway transport (openai/gpt-5.6-luna) unless LEAD_STRATEGIST_PROVIDER=openai; image default gpt-image-1", () => {
+Deno.test("M3 strategist defaults to the Lovable gateway transport (openai/gpt-5.6-luna) unless LEAD_STRATEGIST_PROVIDER=openai; no image model by default", () => {
   const cfg = resolveLeadStrategistConfig(() => undefined);
   assertEquals(cfg.provider, "lovable_ai");
   assertEquals([DEFAULT_PRIMARY_MODEL, DEFAULT_ESCALATION_MODEL], ["openai/gpt-5.6-luna", "openai/gpt-5.6-terra"]);
   assertEquals(resolveLeadStrategistConfig((k) => (k === "LEAD_STRATEGIST_PROVIDER" ? "openai" : undefined)).provider, "openai");
-  assertEquals(DEFAULT_IMAGE_MODEL, "gpt-image-1");
+  // Was gpt-image-1 when this audit was written; OpenAI has since retired it.
+  assertEquals(resolveImageModel(() => undefined, new Date("2027-01-01")), { ok: false, problem: "not_chosen", model: null });
 });
 
 Deno.test("M4 a real chat reply call goes to Anthropic with Haiku (fake transport captures it)", async () => {

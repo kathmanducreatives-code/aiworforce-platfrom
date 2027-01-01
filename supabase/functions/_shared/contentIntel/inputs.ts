@@ -38,7 +38,7 @@ export interface LeftOut { id: string; why: string }
 export interface Taken { items: Item[]; left_out: LeftOut[] }
 
 const day = (v: string | null | undefined): string | null => (v && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v.slice(0, 10))) ? v.slice(0, 10) : null);
-const hostOf = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, "") : null; } catch { return null; } };
+export const hostOf = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, "") : null; } catch { return null; } };
 export const isLinkedIn = (host: string | null) => !!host && /(^|\.)(linkedin\.com|lnkd\.in)$/.test(host);
 
 // ── LISA ─────────────────────────────────────────────────────────────────────

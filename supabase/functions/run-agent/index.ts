@@ -435,6 +435,7 @@ import {
   resolveRunBudget, authorizeModelSpend, resolveSpendEnforcement, resolveCeiling, spendRefusalMessage,
   describeSpend, MODEL_SPEND_REFUSED, type SpendDb,
 } from "../_shared/modelSpendCeiling.ts";
+import { contentWritingSettings, writeContent } from "../_shared/contentWriting.ts";
 import { projectStrategyMissionSemantics } from "../_shared/leadStrategyContract.ts";
 // Same absence, same reason: the GPT adapter is invoked in orchestrate, and only
 // its already-decided output is rebuilt here.
@@ -8781,9 +8782,29 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
   // and nothing was passed to it.
   const genericModelCalls = new ModelCallCollector(resolveRunBudget());
 
+  // A draft may ask for an exact reply shape and for one second try (contentWriting.ts; both off by default).
+  // Every attempt is metered and budgeted here, the second one too.
+  const ask = (opts: Parameters<typeof generateText>[0]) => generateText({ ...opts, onModelCall: genericModelCalls.sink });
+  const write = async (opts: Parameters<typeof generateText>[0]): Promise<Awaited<ReturnType<typeof generateText>>> => {
+    if (!contentLoop) return await ask(opts);
+    const asked = contentLoop as { subtype?: unknown; content_format?: unknown };
+    const w = await writeContent(ask, opts, {
+      ...contentWritingSettings((k) => Deno.env.get(k)),
+      // Only a stored draft has one known shape; the engagement loop asks for lists.
+      ...(contentRun?.item ? {} : { structured: false }),
+      surface: asked.subtype === "linkedin_comment" ? "linkedin_comment" : "linkedin_post", format: asked.content_format,
+      // Asked again: another request may have used the room meanwhile. The first call reaches the ledger afterwards.
+      mayRetry: async () => {
+        const s = await authorizeModelSpend({ db: supabase as unknown as SpendDb, workspace_id, mode: resolveSpendEnforcement(), ...resolveCeiling() });
+        return s.allowed && genericModelCalls.check().allowed;
+      },
+    });
+    if (w.first_problem) console.warn("[run-agent][content-reply]", { task_id: task.id, first_problem: w.first_problem, attempts: w.attempts });
+    return w.result;
+  };
   const ai: Awaited<ReturnType<typeof generateText>> = outreachSkipped
     ? { ok: true, content: outreachSkipped, provider: "none", model: "none", latencyMs: 0 }
-    : await generateText({
+    : await write({
     taskType: "agent_execution",
     systemPrompt,
     messages: [{ role: "user", content: userMessage }],
@@ -8793,7 +8814,6 @@ async function handleRunAgent(req: Request, inProcess: RunAgentRunOptions = {}):
     functionName: "run-agent",
     agentSlug: agent_slug ?? undefined,
     workspaceId: workspace_id,
-    onModelCall: genericModelCalls.sink,
     // LYRA drafts may opt into Terra (benchmark first; off by default).
     // A draft is a draft: its brief always contains the word "strategy", which sent every one of them down
     // the strategy route (audit B13).

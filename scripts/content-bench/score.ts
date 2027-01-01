@@ -106,6 +106,22 @@ export function scoreReply(c: BenchCase, reply: string, o: { truncated?: boolean
   };
 }
 
+/**
+ * "Unreadable" covers several different faults, and they have different cures. `product` says what a customer would have
+ * seen: the product keeps the words of a prose reply or a wrong plan, and refuses only what is empty, cut off or broken.
+ */
+export type Unreadable = "readable" | "request_failed" | "empty_reply" | "cut_off" | "malformed_reply" | "prose_instead_of_json" | "another_reply_shape" | "plan_rejected";
+export function whyUnreadable(c: BenchCase, r: { reply: string; truncated?: boolean; http?: number }): { cause: Unreadable; detail: string | null; product: "saved" | "saved_for_review" | "refused" } {
+  if (r.http !== undefined && r.http !== 200) return { cause: "request_failed", detail: r.http ? `HTTP ${r.http}` : "no answer in time", product: "refused" };
+  const p = parseContentReply(r.reply, { truncated: r.truncated });
+  if (p.kind === "unusable") return { cause: p.reason, detail: null, product: "refused" };
+  if (p.kind === "text") return { cause: "prose_instead_of_json", detail: null, product: "saved_for_review" };
+  const plan = validateScribePlan(p.value, { surface: c.surface, relationship: relationship(c), forcedFormat: c.format ?? null });
+  if (plan.artifact) return { cause: "readable", detail: null, product: "saved" };
+  const shape = Object.keys(p.value).slice(0, 8).join(", ");
+  return "strategy" in p.value || "artifact" in p.value ? { cause: "plan_rejected", detail: plan.violations.slice(0, 3).join("; "), product: "saved_for_review" } : { cause: "another_reply_shape", detail: `keys: ${shape}`, product: "saved_for_review" };
+}
+
 export type Grade = "as_is" | "light" | "heavy" | "unusable";
 /** 1 to 4 on each dimension people judge (rubric.ts), and why, when the grade was heavy or unusable. */
 export type Marks = Partial<Record<Dimension, number>>;

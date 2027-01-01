@@ -64,7 +64,7 @@ const ACCOUNTED: Readonly<Record<string, string>> = Object.freeze({
     "endpoint constant only; delegates to the shared transport",
   // Images bill per image rather than per token, so this seam reports through
   // `onImageCall` instead of `ModelCallCollector`. The obligation is the same
-  // and is met the same way: `generate-content-image` turns every telemetry —
+  // and is met the same way: `contentImageGate` turns every telemetry —
   // success AND failure — into a `record_kind: 'model_call'` row via
   // `recordModelCall`, and consults `authorizeModelSpend` before it spends.
   // That row lands in `lead_model_calls`, which is the view the ceiling itself
@@ -77,7 +77,7 @@ const ACCOUNTED: Readonly<Record<string, string>> = Object.freeze({
     "classifier only: admits or refuses requests made by the accounted seams; originates no model call",
   "_shared/imageProvider.ts":
     "OpenAI images; emits via ImageProviderDeps.onImageCall on success and failure, " +
-    "ledgered as a model_call and gated by authorizeModelSpend in generate-content-image",
+    "ledgered as a model_call and gated by authorizeModelSpend in contentImageGate",
 });
 
 /**

@@ -38,16 +38,16 @@ import {
   getContentApprovals, type ContentApprovalRow, type ContentResult,
 } from '@/lib/content/contentService';
 import { forYou } from '@/lib/content/contentStudioModel';
-import { checkContentItem, ContentReviewError, type ContentFinding } from '@/lib/content/contentReview';
+import { checkContentItem, ContentReviewError, type ContentFinding, type PastedPost } from '@/lib/content/contentReview';
 import { useWorkspaceRole } from '@/hooks/useWorkspaceRole';
 import { canBrain } from '@/lib/brainRole';
 import { toast } from 'sonner';
 import { useSignalReviews } from '@/hooks/useSignalReviews';
-import { useIntegrationReadiness } from '@/hooks/useIntegrationReadiness';
 import { sendAgentCommand } from '@/lib/agentCommand';
 import { postDraftOutputs, commentDraftOutputs, commentDraftRows } from '@/lib/contentBuckets';
 import type { FeedSignal } from '@/lib/signalFeedModel';
 import { signalContentSource, buildSignalContextMetadata } from '@/lib/signalIdeaActions';
+import ReplyComposer from '@/components/content/ReplyComposer';
 import ContentComposer, { type ComposerSubmission } from '@/components/content/ContentComposer';
 import ContentStudioEditor, { type StudioAsset } from '@/components/content/ContentStudioEditor';
 import ContentSourcesPanel, { type SourceNav, type CommentSource } from '@/components/content/ContentSourcesPanel';
@@ -60,10 +60,6 @@ import DepartmentHeader, { DEPT_ACTION, HeaderMetrics } from '@/components/layou
 import AskAgent from '@/components/agents/AskAgent';
 import { askStarter } from '@/lib/agentExperience/asks';
 import DepartmentEmptyState from '@/components/layout/department/DepartmentEmptyState';
-import { classifyProviderState } from '@/components/signals/ProviderBadge';
-
-const dispatch = (text: string) =>
-  void sendAgentCommand(text, { success: 'Sent to your workforce', action_source: 'content_action' });
 
 /**
  * A `content_item` in the shape the legacy saved_outputs readers use, so an
@@ -106,7 +102,6 @@ export default function Content() {
   // A viewer reads and copies. The server and the database enforce it; this only avoids dead buttons.
   const { role, loading: roleLoading } = useWorkspaceRole();
   const canEdit = canBrain(role, 'edit');
-  const { providers } = useIntegrationReadiness();
 
   // THE OPEN DRAFT LIVES IN THE URL — a reload reopens the same persisted item.
   const [params, setParams] = useSearchParams();
@@ -119,6 +114,7 @@ export default function Content() {
   const [pane, setPane] = useState<Pane>('studio');
   const [selectedSignal, setSelectedSignal] = useState<FeedSignal | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [replyOpen, setReplyOpen] = useState(false);
   const [versions, setVersions] = useState<ContentItemVersion[]>([]);
   const [previewVersion, setPreviewVersion] = useState<ContentItemVersion | null>(null);
   const [editorDirty, setEditorDirty] = useState(false);
@@ -169,14 +165,6 @@ export default function Content() {
     [signals, reviewsBySignal],
   );
 
-  const apifyState = classifyProviderState({
-    ready: providers.apify?.status === 'connected', reason: providers.apify?.reason, integrationStatus: providers.apify?.status,
-  });
-  const linkedinState = classifyProviderState({
-    ready: providers.linkedin?.status === 'connected', reason: providers.linkedin?.reason, integrationStatus: providers.linkedin?.status,
-  });
-  const commentDiscoveryReady = apifyState === 'ready' || linkedinState === 'ready';
-
   const stats = {
     trends: contentSignals.length,
     drafts: contentItems.filter((it) => it.status === 'draft').length,
@@ -219,6 +207,8 @@ export default function Content() {
     contentFormat?: ContentFormatKind | 'auto';
     useMarketSignals?: boolean;
     useCompanyBrain?: boolean;
+    /** The pasted post this answers. Kept on the draft; the server quotes it to Lyra from there. */
+    post?: PastedPost;
   }): Promise<{ ok: boolean; error?: string }> => {
     if (!workspaceId) return { ok: false, error: 'No workspace' };
     // ONLY A CANONICAL SIGNAL IS A SIGNAL SOURCE. A legacy-only feed row has no
@@ -244,10 +234,11 @@ export default function Content() {
       contentFormat: i.contentFormat ?? 'auto',
       marketSignals,
       useCompanyBrain: i.useCompanyBrain !== false,
+      ...(i.post ? { suppliedPost: i.post } : {}),
     };
     const instruction = buildContentInstruction(briefInput);
     const item = await createContentDraft({
-      title: i.signal ? i.signal.title : (i.idea.slice(0, 80) || 'New content'),
+      title: i.signal ? i.signal.title : i.post ? `Reply: ${i.post.text.replace(/\s+/g, ' ').slice(0, 72)}` : (i.idea.slice(0, 80) || 'New content'),
       format: i.surface,
       source: 'content_surface',
       source_type: briefInput.sourceType,
@@ -400,7 +391,7 @@ export default function Content() {
     },
     onImage: async () => {
       // Image only. A new asset and a moved pointer; the text is not touched.
-      const res = await generateContentImage(workspaceId, studioItem.id);
+      const res = await generateContentImage(workspaceId, studioItem.id, studioItem.current_version_id);
       if (!res.ok) throw new Error(res.error ?? 'Could not generate an image');
       await refreshStudio();
     },
@@ -501,8 +492,7 @@ export default function Content() {
             selectedSignalId={selectedSignal?.id ?? null}
             onSelectSignal={(s) => selectSignal(s as FeedSignal)}
             onNewIdea={() => setCreateOpen(true)}
-            onFindComments={() => dispatch('Lyra, find 5 LinkedIn posts from ICP accounts to engage with and draft comments, drafts only.')}
-            commentDiscoveryReady={commentDiscoveryReady}
+            onAnswerPost={canEdit ? () => setReplyOpen(true) : undefined}
             loading={loading}
           />
         </aside>
@@ -629,6 +619,15 @@ export default function Content() {
             useCompanyBrain: input.useCompanyBrain,
           });
           if (!res.ok) throw new Error(res.error ?? 'Lyra could not write this draft');
+        }}
+      />
+      <ReplyComposer
+        open={replyOpen}
+        workspaceId={workspaceId}
+        onClose={() => setReplyOpen(false)}
+        onSubmit={async ({ post, idea }) => {
+          const res = await startDraft({ surface: 'linkedin_comment', idea, signal: null, post });
+          if (!res.ok) throw new Error(res.error ?? 'Lyra could not write this reply');
         }}
       />
     </div>

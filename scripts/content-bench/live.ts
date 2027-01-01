@@ -15,8 +15,9 @@ import { priceModelCall, readModelUsage } from "../../supabase/functions/_shared
 import { type BenchCase, BUSINESSES, CASES } from "./cases.ts";
 import { type RoleName, ROLES } from "./roles.ts";
 import { promptFor } from "./score.ts";
+import { contentPlanSchema } from "../../supabase/functions/_shared/contentWriting.ts";
 
-export interface Writer { id: string; model: string; vendor: "anthropic" | "openai"; effort: "low" | null; role: RoleName; max_output: number; why: string }
+export interface Writer { id: string; model: string; vendor: "anthropic" | "openai"; effort: "low" | null; role: RoleName; max_output: number; /** The vendor holds the reply to our shape (LYRA_STRUCTURED_OUTPUT). */ schema?: true; why: string }
 const PRODUCT_LIMIT = 2048;
 /** The model run-agent uses for LYRA (aiProvider ANTHROPIC_MODEL; a test compares them). */
 export const TODAY = "claude-haiku-4-5-20251001";
@@ -25,13 +26,17 @@ export const WRITERS: readonly Writer[] = [
   { id: "today-fixed-role", model: TODAY, vendor: "anthropic", effort: null, role: "proposed", max_output: PRODUCT_LIMIT, why: "the same model without the contradicting role text" },
   { id: "haiku-5.5", model: "claude-haiku-5-5", vendor: "anthropic", effort: null, role: "proposed", max_output: PRODUCT_LIMIT * 2, why: "a tenth of the price, and a successor if today's model retires; it may think first, so more room" },
   { id: "terra-6.1", model: "gpt-6.1-terra", vendor: "openai", effort: "low", role: "proposed", max_output: PRODUCT_LIMIT * 2, why: "already supported by LYRA's routing setting" },
+  { id: "today-exact-shape", model: TODAY, vendor: "anthropic", effort: null, role: "proposed", max_output: PRODUCT_LIMIT, schema: true, why: "does an enforced reply shape end the unreadable replies, and does the writing suffer?" },
 ];
 const pick = (kinds: Record<string, string>) => CASES.filter((c) => kinds[c.business] === c.kind);
 export interface Stage { cases: readonly BenchCase[]; writers: readonly string[]; repeats: number; cap_usd: number; goal: string }
 export const STAGES: Readonly<Record<string, Stage>> = {
   smoke: { cases: pick(Object.fromEntries(BUSINESSES.map((b, i) => [b.id, (["idea", "signal", "revision", "limits", "audience", "platform"])[i % 6]]))), writers: ["today", "today-fixed-role"], repeats: 1, cap_usd: 0.3,
     goal: "Do replies parse, and do the real token counts match the estimate?" },
-  compare: { cases: CASES, writers: WRITERS.map((w) => w.id), repeats: 1, cap_usd: 2, goal: "Which writer, and does the role text matter?" },
+  // The smoke cases again, twice each, with and without the enforced shape.
+  shape: { cases: pick(Object.fromEntries(BUSINESSES.map((b, i) => [b.id, (["idea", "signal", "revision", "limits", "audience", "platform"])[i % 6]]))), writers: ["today-fixed-role", "today-exact-shape"], repeats: 2, cap_usd: 0.5,
+    goal: "Does an enforced shape make every reply readable, with the facts as good as before?" },
+  compare: { cases: CASES, writers: WRITERS.filter((w) => !w.schema).map((w) => w.id), repeats: 1, cap_usd: 2, goal: "Which writer, and does the role text matter?" },
   // The chosen writer only: name it with --writer.
   confirm: { cases: CASES, writers: [], repeats: 3, cap_usd: 1.5, goal: "Is it 85%? 180 drafts, two graders." },
 };
@@ -76,7 +81,7 @@ export async function runPlan(plan: ReturnType<typeof planFor>, budget: number, 
       const res = await d.fetch(w.vendor === "openai" ? "https://api.openai.com/v1/chat/completions" : "https://api.anthropic.com/v1/messages", {
         method: "POST", signal: AbortSignal.timeout(d.timeoutMs ?? 60_000),
         headers: { "Content-Type": "application/json", ...(w.vendor === "openai" ? { Authorization: `Bearer ${key}` } : { "x-api-key": key, "anthropic-version": "2023-06-01" }) },
-        body: JSON.stringify(w.vendor === "openai" ? { ...openAIChatBody(w.model, [{ role: "system", content: p.system }, ...msgs], {}, w.effort ?? undefined), max_completion_tokens: w.max_output } : { model: w.model, max_tokens: w.max_output, system: p.system, messages: msgs }),
+        body: JSON.stringify(w.vendor === "openai" ? { ...openAIChatBody(w.model, [{ role: "system", content: p.system }, ...msgs], {}, w.effort ?? undefined), max_completion_tokens: w.max_output } : { model: w.model, max_tokens: w.max_output, system: p.system, messages: msgs, ...(w.schema ? { output_config: { format: { type: "json_schema", schema: contentPlanSchema(c.surface, c.format ?? null) } } } : {}) }),
       });
       http = res.status;
       data = await res.json().catch(() => null);

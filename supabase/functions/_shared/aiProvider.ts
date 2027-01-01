@@ -38,6 +38,12 @@ export interface GenerateOpts {
   // when true, request JSON-shaped output (best-effort)
   jsonMode?: boolean;
   /**
+   * The exact reply shape, enforced by the vendor. Every object closed, every key required. If Anthropic refuses the
+   * schema itself (a 400, which is not billed), the same model is asked once without it: the shape is a help, and the
+   * caller still reads and checks the reply.
+   */
+  jsonSchema?: { name: string; schema: Record<string, unknown> };
+  /**
    * WHERE THIS CALL'S COST GOES.
    *
    * ── THE GAP THIS CLOSES ──────────────────────────────────────────────────
@@ -272,11 +278,13 @@ export function extractJson(raw: string): unknown {
 export const REASONING_HEADROOM: Readonly<Record<RouteEffort, number>> = Object.freeze({ none: 1, low: 2, medium: 4, high: 6 });
 
 export function openAIChatBody(
-  model: string, messages: ChatMessage[], opts: Pick<GenerateOpts, "temperature" | "maxTokens" | "jsonMode">,
+  model: string, messages: ChatMessage[], opts: Pick<GenerateOpts, "temperature" | "maxTokens" | "jsonMode" | "jsonSchema">,
   /** The effort to send. Null/undefined keeps the historical default (`low`). */
   effort?: RouteEffort | null,
 ): Record<string, unknown> {
-  const format = opts.jsonMode ? { response_format: { type: "json_object" } } : {};
+  const format = opts.jsonSchema
+    ? { response_format: { type: "json_schema", json_schema: { name: opts.jsonSchema.name, strict: true, schema: opts.jsonSchema.schema } } }
+    : opts.jsonMode ? { response_format: { type: "json_object" } } : {};
   // GPT-5/6 reject `temperature` and `max_tokens`; they take
   // `max_completion_tokens` and `reasoning_effort`. Reasoning tokens count
   // against the cap, so it is raised — by the effort's headroom, and NOT at all
@@ -406,8 +414,8 @@ async function callAnthropic(
 ): Promise<{ ok: boolean; content: string; usage?: unknown; truncated?: boolean; error?: string; errorCode?: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 30_000);
-  try {
-    const res = await fetch(ANTHROPIC_URL, {
+  const send = (withSchema: boolean) =>
+    fetch(ANTHROPIC_URL, {
       method: "POST",
       signal: ctrl.signal,
       headers: {
@@ -422,15 +430,26 @@ async function callAnthropic(
         messages: opts.messages
           .filter((m) => m.role === "user" || m.role === "assistant")
           .map((m) => ({ role: m.role, content: m.content })),
+        ...(withSchema && opts.jsonSchema ? { output_config: { format: { type: "json_schema", schema: opts.jsonSchema.schema } } } : {}),
       }),
     });
+  try {
+    let res = await send(true);
+    let text = await res.text();
+    if (res.status === 400 && opts.jsonSchema && /output_config|schema/i.test(text)) {
+      console.warn("[aiProvider] reply schema refused; asking without it", { model, schema: opts.jsonSchema.name });
+      res = await send(false);
+      text = await res.text();
+    }
     clearTimeout(timer);
-    const text = await res.text();
     if (!res.ok) {
       return { ok: false, content: "", error: `Anthropic ${res.status}: ${text.slice(0, 300)}`, errorCode: `anthropic_${res.status}` };
     }
     const data = JSON.parse(text);
     const content: string = (data?.content ?? []).map((c: any) => c?.text ?? "").join("\n").trim();
+    // Both are complete answers with a bill, and neither holds a draft.
+    if (data?.stop_reason === "refusal") return { ok: false, content: "", usage: data?.usage, error: "The model declined this request.", errorCode: "refused" };
+    if (data?.stop_reason === "schema_enforcement_failed" || !content) return { ok: false, content: "", usage: data?.usage, error: "The model returned no usable text.", errorCode: "empty_reply" };
     return { ok: true, content, usage: data?.usage, truncated: data?.stop_reason === "max_tokens" };
   } catch (e) {
     clearTimeout(timer);
@@ -595,7 +614,7 @@ export async function generateText(opts: GenerateOpts): Promise<GenerateResult> 
       buildModelTelemetry({
         role: `${opts.functionName ?? "aiProvider"}:${opts.taskType}`,
         model: att.model,
-        usage: readModelUsage(undefined),
+        usage: readModelUsage(r.usage ? { usage: r.usage } : undefined),
         latency_ms: Date.now() - started,
         reasoning_effort: att.provider === "openai" && usesGpt5RequestShape(att.model) ? (att.effort ?? "low") : null,
         fallback_reason: r.errorCode ?? "attempt_failed",

@@ -121,7 +121,8 @@ Deno.test("B3: run-agent ends a content run without a saved draft as FAILED, and
   const stop = s.indexOf("return await contentNotSaved(contentSaved.code");
   assert(stop > s.indexOf("await writeMemoryFromAgentResult({"), "after the writer has answered");
   assert(stop < s.indexOf('success: planStatus !== "failed"'), "before the success answer");
-  assert(s.indexOf("await prepareContentRun(") < s.indexOf(": await generateText({"), "the draft and its evidence are read before the model is paid");
+  assert(s.indexOf("await prepareContentRun(") < s.indexOf(": await write({"), "the draft and its evidence are read before the model is paid");
+  assert(s.includes(": await write({"), "and that is still how the reply is asked for");
 });
 
 // ── B2/B4 · revisions ───────────────────────────────────────────────────────

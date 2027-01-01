@@ -233,10 +233,9 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = Object.freeze(
 // billing basis, the same reason `claude-haiku-4-5-20251001` may be priced and
 // the gateway models may not.
 //
-// All three current models are listed, deliberately: `canonicalImageModelId`
-// matches the longest known prefix, and with only `gpt-image-1` here a
-// `gpt-image-1-mini` call would bill at 5x its rate and `gpt-image-1.5` at the
-// wrong image rates.
+// A model that is not listed has no price and is never read as a sibling:
+// `gpt-image-1-mini` at `gpt-image-1`'s rate would be five times too much.
+// Retired models stay listed, so their old ledger rows can still be explained.
 
 /** USD per 1,000,000 tokens, per class. */
 export interface ImageModelPrice {
@@ -272,15 +271,46 @@ export const IMAGE_MODEL_PRICES: Readonly<Record<string, ImageModelPrice>> = Obj
     image_output_per_1m: 32.00,
     billed_by: "openai", price_source: OPENAI_IMAGE_PRICE_SOURCE, effective: "2026-09-11",
   },
+  // The 2.x family is listed at one rate. Read 2027-01-01 from OpenAI's pricing page through a search index, and the same
+  // in the public LiteLLM price list; the page itself could not be opened from here. Check it before the first paid run.
+  "gpt-image-2": {
+    text_input_per_1m: 5.00, cached_text_input_per_1m: 1.25,
+    image_input_per_1m: 8.00, cached_image_input_per_1m: 2.00,
+    image_output_per_1m: 30.00,
+    billed_by: "openai", price_source: OPENAI_IMAGE_PRICE_SOURCE, effective: "2027-01-01",
+  },
+  "gpt-image-2.5-sunburst": {
+    text_input_per_1m: 5.00, cached_text_input_per_1m: 1.25,
+    image_input_per_1m: 8.00, cached_image_input_per_1m: 2.00,
+    image_output_per_1m: 30.00,
+    billed_by: "openai", price_source: OPENAI_IMAGE_PRICE_SOURCE, effective: "2027-01-01",
+  },
+  "gpt-image-2.5-flare": {
+    text_input_per_1m: 5.00, cached_text_input_per_1m: 1.25,
+    image_input_per_1m: 8.00, cached_image_input_per_1m: 2.00,
+    image_output_per_1m: 30.00,
+    billed_by: "openai", price_source: OPENAI_IMAGE_PRICE_SOURCE, effective: "2027-01-01",
+  },
+  "gpt-image-2.6-sunburst": {
+    text_input_per_1m: 5.00, cached_text_input_per_1m: 1.25,
+    image_input_per_1m: 8.00, cached_image_input_per_1m: 2.00,
+    image_output_per_1m: 30.00,
+    billed_by: "openai", price_source: OPENAI_IMAGE_PRICE_SOURCE, effective: "2027-01-01",
+  },
+  "gpt-image-2.6-flare": {
+    text_input_per_1m: 5.00, cached_text_input_per_1m: 1.25,
+    image_input_per_1m: 8.00, cached_image_input_per_1m: 2.00,
+    image_output_per_1m: 30.00,
+    billed_by: "openai", price_source: OPENAI_IMAGE_PRICE_SOURCE, effective: "2027-01-01",
+  },
 });
 
+/** A dated snapshot bills as its base model. Any other unlisted name stays itself, and has no price. */
 export function canonicalImageModelId(model: string): string {
   const bare = String(model ?? "").trim().replace(/^[a-z0-9_-]+[/:]/i, "");
   if (IMAGE_MODEL_PRICES[bare]) return bare;
-  const match = Object.keys(IMAGE_MODEL_PRICES)
-    .filter((id) => bare.startsWith(id))
-    .sort((a, b) => b.length - a.length)[0];
-  return match ?? bare;
+  const base = bare.replace(/-\d{4}-\d{2}-\d{2}$/, "");
+  return IMAGE_MODEL_PRICES[base] ? base : bare;
 }
 
 /** Token counts from an images response, split by class as the provider reports them. */

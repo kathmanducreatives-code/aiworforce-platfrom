@@ -113,7 +113,7 @@ export function judge(i: ContentInputs): Judged {
       score: reasons.reduce((a, r) => a + r.weight, 0) + LEAN[trend.movement] + (confirmed.length ? 1 : 0),
       start: lead.signal_id ?? signals[0]
         ? { source: "signal", signal_id: lead.signal_id ?? signals[0], related_signal_ids: signals.filter((x) => x !== (lead.signal_id ?? signals[0])), surface: "linkedin_post" }
-        : { source: "idea", idea: `${discussion ? "Reply to a post you shared with us" : "A post you shared with us"}: “${clip(lead.text, 400)}”`, surface: discussion ? "linkedin_comment" : "linkedin_post" },
+        : { source: "idea", idea: `${discussion ? "Reply to a post you shared with us" : lead.origin === "public_web" ? `${lead.host ?? "A website"} reports` : "A post you shared with us"}: “${clip(lead.text, 400)}”`, surface: discussion ? "linkedin_comment" : "linkedin_post" },
     });
   }
   opportunities.sort((a, z) => z.score - a.score || (z.sources[0].date ?? "").localeCompare(a.sources[0].date ?? "") || a.key.localeCompare(z.key));

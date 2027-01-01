@@ -9,7 +9,7 @@
 // owns every action and every write goes through `contentService`.
 
 import { useState } from "react";
-import { Plus, Info, Search, Archive } from "lucide-react";
+import { Plus, Info, Archive } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ACCENT, ROW_IDLE, ROW_SELECTED } from "@/components/content/studioStyles";
 import { GLASS_CARD } from "@/components/layout/workspaceStyles";
@@ -32,7 +32,7 @@ export interface CommentSource { id: string; title: string; status: string | nul
 
 export default function ContentSourcesPanel({
   nav, onNav, items, openId, onOpenItem, forYou, trends, ideas, comments,
-  selectedSignalId, onSelectSignal, onNewIdea, onFindComments, commentDiscoveryReady, loading,
+  selectedSignalId, onSelectSignal, onNewIdea, onAnswerPost, loading,
 }: {
   nav: SourceNav;
   onNav: (n: SourceNav) => void;
@@ -46,8 +46,8 @@ export default function ContentSourcesPanel({
   selectedSignalId: string | null;
   onSelectSignal: (s: SourceSignalLike) => void;
   onNewIdea: () => void;
-  onFindComments: () => void;
-  commentDiscoveryReady: boolean;
+  /** Paste a post to answer. Absent for somebody who may not create content. */
+  onAnswerPost?: () => void;
   loading: boolean;
 }) {
   const [showArchived, setShowArchived] = useState(false);
@@ -119,11 +119,15 @@ export default function ContentSourcesPanel({
 
         {!loading && nav === "comments" && (
           <div className="space-y-1">
-            {comments.length === 0 && (
-              <p className="px-3 py-3 text-[12.5px] text-[var(--ag-fg-3)]">
-                {commentDiscoveryReady ? "No comment opportunities yet." : "Connect LinkedIn discovery to find posts worth commenting on."}
-              </p>
+            {onAnswerPost && (
+              <button onClick={onAnswerPost}
+                className="mb-1 flex w-full items-center gap-2 rounded-xl border border-dashed border-[var(--ag-line-strong)] bg-[var(--ag-fill)] px-3 py-2.5 text-left text-[13px] font-medium text-foreground/90 transition-colors hover:border-white/20 hover:bg-white/[0.07]">
+                <Plus className="h-3.5 w-3.5" /> Answer a post you have seen
+              </button>
             )}
+            <p className="px-3 py-2 text-[12px] text-[var(--ag-fg-3)]">
+              Paste a post to see if it is worth answering. Agentory does not search LinkedIn for posts yet.
+            </p>
             {comments.map((c) => (
               <button key={c.id} onClick={() => c.canonical && onOpenItem(c.id)} disabled={!c.canonical}
                 title={c.canonical ? undefined : "Written before drafts were versioned — read-only"}
@@ -134,12 +138,6 @@ export default function ContentSourcesPanel({
                 {c.preview && <span className="mt-0.5 line-clamp-2 block text-[12px] text-[var(--ag-fg-3)]">{c.preview}</span>}
               </button>
             ))}
-            {commentDiscoveryReady && (
-              <button onClick={onFindComments}
-                className="mt-2 inline-flex items-center gap-1.5 px-3 text-[12.5px] text-[var(--ag-fg-3)] hover:text-foreground">
-                <Search className="h-3.5 w-3.5" /> Find posts to comment on
-              </button>
-            )}
           </div>
         )}
       </div>

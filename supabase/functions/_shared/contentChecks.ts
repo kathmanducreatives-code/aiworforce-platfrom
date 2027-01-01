@@ -23,8 +23,9 @@ import {
 import { looksLikeJson } from "./contentReply.ts";
 import type { ContentBrain, RecentContent } from "./contentBrainContext.ts";
 import type { ContentEvidence } from "./contentEvidence.ts";
+import { readSuppliedPost, sensitiveSubject, type SuppliedPost, suppliedPostOf } from "./suppliedPost.ts";
 
-export const CONTENT_CHECKS_VERSION = "content-checks-v1" as const;
+export const CONTENT_CHECKS_VERSION = "content-checks-v2" as const;
 
 export type FindingSeverity = "block" | "warn" | "note";
 export interface ContentFinding {
@@ -54,6 +55,8 @@ export interface ContentCheckInput {
   fromSignal?: boolean;
   /** What the person asked for in their own words: idea, angle, revision. */
   userWords?: readonly string[];
+  /** The post this is a reply to. Its figures are its author's, never ours. */
+  post?: SuppliedPost | null;
   recent?: readonly RecentContent[];
   /** The model's plan could not be used and only salvaged text was kept, not yet edited by a person. */
   salvaged?: boolean;
@@ -221,7 +224,13 @@ export function checkContent(i: ContentCheckInput): ContentFinding[] {
     else add("block", code, unsupported(what), excerpt);
   };
 
-  for (const f of figuresIn(text)) support(figureIn(f, heldFigures), figureIn(f, myFigures), "unsupported_figure", `The figure “${f.text}”`, sentenceAt(text, f.at));
+  // A figure the post itself states may be repeated as theirs. "We cut it by 40%" is still a claim about us.
+  const postFigures = figuresIn(i.post?.text ?? ""), ours = /\b(?:we|we've|our|ours|us|my)\b/i;
+  for (const f of figuresIn(text)) {
+    const said = sentenceAt(text, f.at);
+    if (figureIn(f, postFigures) && !figureIn(f, heldFigures) && !ours.test(said)) add("warn", "figure_from_post", `The figure “${f.text}” is from the post you are answering. Make sure it reads as theirs.`, said);
+    else support(figureIn(f, heldFigures), figureIn(f, myFigures), "unsupported_figure", `The figure “${f.text}”`, said);
+  }
   const ratios = (t: string) => new Set([...t.matchAll(RATIO)].map((m) => ratioKey(m[0])));
   const heldR = ratios(held), mineR = ratios(mine);
   for (const m of text.matchAll(RATIO)) support(heldR.has(ratioKey(m[0])), mineR.has(ratioKey(m[0])), "unsupported_figure", `The figure “${m[0]}”`, sentenceAt(text, m.index!));
@@ -257,6 +266,8 @@ export function checkContent(i: ContentCheckInput): ContentFinding[] {
   for (const m of text.matchAll(ABSOLUTE)) {
     if (!heldLow.includes(norm(m[0]))) add("warn", "absolute_claim", "This is an absolute claim. Be sure you can stand behind it.", sentenceAt(text, m.index!));
   }
+
+  if (i.surface === "linkedin_comment" && body) checkReply(body, i.post ?? null, add);
 
   // ── the evidence itself ───────────────────────────────────────────────────
   if (i.fromSignal && !ev) add("warn", "source_missing", "The source behind this draft is no longer available, so its facts could not be checked.");
@@ -311,6 +322,31 @@ export function checkContent(i: ContentCheckInput): ContentFinding[] {
   return found.sort((x, y) => rank[x.severity] - rank[y.severity]);
 }
 
+// ── a reply to somebody ─────────────────────────────────────────────────────
+
+const PRAISE = /\b(?:great|amazing|awesome|love|loved|insightful|brilliant|fantastic|excellent|nice|good|wonderful|powerful|spot[- ]on|well said|so true|totally agree|couldn't agree more|agree|agreed|this|exactly|100%|thanks|thank you|for sharing|sharing|post|read|stuff|point|points|insights?|really|very|absolutely|congrats|congratulations|keep it up)\b/gi;
+const PITCH = /https?:\/\/|\bwww\.|\b(?:book|schedule|grab|get|see|request) (?:a|your|our) (?:free )?(?:demo|call|trial|meeting)\b|\b(?:check (?:out|us)|sign up|try (?:us|our|it) (?:out|free|for free)|dm me|message me|reach out to (?:me|us)|happy to (?:show you|hop on|jump on)|link in (?:bio|comments|my)|visit our|our (?:tool|platform|product|software|solution) (?:can|will|helps?|does|solves?|automates?))\b/i;
+
+function checkReply(body: string, post: SuppliedPost | null, add: (s: FindingSeverity, code: string, message: string, excerpt?: string | null) => void): void {
+  const left = body.replace(PRAISE, " ").split(/[^\p{L}\p{N}']+/u).filter((w) => w.length > 2 && !STOP.has(w.toLowerCase()));
+  // A short congratulation to a person is fine; a compliment alone adds nothing and reads as automated.
+  if (left.length < 4) add("block", "adds_nothing", "This reply would fit any post. Say something specific, or do not comment.", clip(body));
+  const pitch = PITCH.exec(body);
+  const about = post ? sensitiveSubject(post.text) : null;
+  if (pitch) {
+    if (about) add("block", "pitch_on_sensitive_post", `This promotes us under a post about ${about}. Remove it.`, sentenceAt(body, pitch.index));
+    else add("warn", "sales_pitch", "This reads as a sales pitch under somebody else's post. Remove it, or confirm that you want it.", sentenceAt(body, pitch.index));
+  }
+  if (!post) return;
+  if (about) add("warn", "sensitive_post", `The post seems to be about ${about}. Read your reply as its author would before approving.`);
+  const mine = contentWords(body), theirs = contentWords([post.text, post.role ?? ""].join(" "));
+  if (left.length >= 4 && ![...mine].some((w) => theirs.has(w))) add("warn", "not_about_the_post", "This reply does not mention anything the post says.");
+  const repeated = post.replies.find((r) => similar(norm(body), norm(r)) >= 0.5);
+  if (repeated) add("warn", "repeats_a_reply", "Somebody already made this point under the post.", clip(repeated));
+}
+const contentWords = (t: string) => new Set(norm(t).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3 && !STOP.has(w) && !EMPTY.has(w)).map((w) => w.replace(/(?:ing|ed|es|s)$/, "")));
+const EMPTY = new Set(["this", "that", "with", "from", "have", "what", "when", "your", "they", "them", "their", "there", "then", "than", "about", "which", "would", "could", "should", "just", "like", "more", "most", "very", "really", "some", "here", "been", "were", "will", "great", "love", "post", "thanks", "sharing"]);
+
 function similar(a: string, b: string): number {
   const w = (t: string) => new Set(t.split(/[^\w]+/).filter((x) => x.length > 2 && !STOP.has(x)));
   const A = w(a), B = w(b);
@@ -351,7 +387,13 @@ export function userWordsOf(meta: Record<string, unknown> | null | undefined): s
     .filter((x): x is string => typeof x === "string" && !!x.trim());
 }
 
-export function checkInputFrom(item: CheckableItem, ctx: Omit<ContentCheckInput, "body" | "artifact" | "surface" | "relationship" | "userWords" | "salvaged" | "fromSignal">): ContentCheckInput {
+function postOf(item: CheckableItem, now: Date | undefined): SuppliedPost | null {
+  const raw = item.format === "linkedin_comment" ? suppliedPostOf(item.metadata) : null;
+  const r = raw ? readSuppliedPost(raw, now ?? new Date()) : null;
+  return r?.ok ? r.post : null;
+}
+
+export function checkInputFrom(item: CheckableItem, ctx: Omit<ContentCheckInput, "body" | "post" | "artifact" | "surface" | "relationship" | "userWords" | "salvaged" | "fromSignal">): ContentCheckInput {
   const meta = obj(item.metadata), raw = obj(meta.content_artifact);
   const flags = Array.isArray(meta.content_review_flags) ? meta.content_review_flags : [];
   return {
@@ -362,6 +404,7 @@ export function checkInputFrom(item: CheckableItem, ctx: Omit<ContentCheckInput,
     relationship: relationshipOf(item),
     fromSignal: item.source_type === "signal",
     userWords: userWordsOf(meta),
+    post: postOf(item, ctx.now),
     // Once a person has rewritten salvaged text it is theirs, and the text itself is what is checked.
     salvaged: flags.includes("plan_unusable") && item.last_generation_source !== "manual_edit",
   };

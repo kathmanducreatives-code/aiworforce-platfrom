@@ -394,10 +394,14 @@ export async function restoreContent(itemId: string): Promise<ContentResult> {
  * keeping the first.
  */
 export async function generateContentImage(
-  workspaceId: string, contentItemId: string,
+  workspaceId: string, contentItemId: string, baseVersionId?: string | null,
 ): Promise<ContentResult> {
   const { data, error } = await supabase.functions.invoke('generate-content-image', {
-    body: { workspace_id: workspaceId, content_item_id: contentItemId },
+    // One id per click: if the same request reaches the server twice, it makes and charges one image.
+    body: {
+      workspace_id: workspaceId, content_item_id: contentItemId, request_id: crypto.randomUUID(),
+      ...(baseVersionId !== undefined ? { base_version_id: baseVersionId } : {}),
+    },
   });
   if (error) {
     // THE SERVER'S REASON, NOT THE TRANSPORT'S. supabase-js reports every
@@ -407,10 +411,12 @@ export async function generateContentImage(
     // told nothing about why no image arrived.
     return { ok: false, error: (await functionErrorDetail(error)) ?? error.message ?? 'image_generation_failed' };
   }
-  const res = data as { ok?: boolean; asset_id?: string; error?: string; detail?: string } | null;
+  const res = data as { ok?: boolean; asset_id?: string; attached?: boolean; note?: string; error?: string; detail?: string } | null;
   if (!res || res.ok !== true) {
     return { ok: false, error: res?.detail ?? res?.error ?? 'image_generation_failed' };
   }
+  // Made, but the draft moved on meanwhile: the image is in its history, not on it.
+  if (res.attached === false) return { ok: false, error: res.note ?? 'The draft changed, so the image was not put on it.' };
   return { ok: true, assetId: res.asset_id ?? null };
 }
 

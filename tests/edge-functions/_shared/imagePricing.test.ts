@@ -39,6 +39,9 @@ Deno.test("a sibling model is never billed at another model's rate", () => {
   assertEquals(canonicalImageModelId("gpt-image-1.5"), "gpt-image-1.5");
   assertEquals(canonicalImageModelId("openai/gpt-image-1"), "gpt-image-1");
   assertEquals(canonicalImageModelId("gpt-image-1-2025-04-15"), "gpt-image-1");
+  assertEquals(canonicalImageModelId("gpt-image-2.6-sunburst"), "gpt-image-2.6-sunburst");
+  // A model nobody has listed has no price. It is not read as the one whose name it starts with.
+  assertEquals(canonicalImageModelId("gpt-image-2.7-flare"), "gpt-image-2.7-flare");
 });
 
 // ══════════ 2. the arithmetic, and the refusal to invent ═══════════════════
@@ -85,7 +88,12 @@ const PNG_B64 = btoa("\x89PNG fake");
 function run(body: Record<string, unknown>, env: Record<string, string> = {}, status = 200) {
   const calls: ImageCallTelemetry[] = [];
   const provider = createOpenAIImageProvider();
-  const done = provider.generate({ prompt: "p", workspaceId: "ws" }, {
+  const done = provider.generate({
+    prompt: "p", workspaceId: "ws",
+    // The arithmetic below uses this model's published rate; whether a model may still run is imageModels.test.ts.
+    choice: { model: "gpt-image-1", quality: "medium", reserve_usd: 0.25 },
+  }, {
+    sleep: () => Promise.resolve(),
     readEnv: (k) => ({ OPENAI_API_KEY: "sk-test", ...env })[k],
     fetchImpl: (async () => new Response(JSON.stringify(body), { status })) as typeof fetch,
     onImageCall: (t) => { calls.push(t); },

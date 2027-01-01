@@ -1,6 +1,6 @@
 # Content and LinkedIn intelligence for LYRA
 
-Status: **architecture and offline prototype.** The logic exists as code that nothing calls yet. No provider, model, database or screen is connected. This replaces the design part of `LINKEDIN_INTELLIGENCE.md`.
+Status: **architecture and offline prototype** (pasted posts are wired into the Content page; the rest is code that nothing calls yet). No provider, model, database or screen is connected. This replaces the design part of `LINKEDIN_INTELLIGENCE.md`.
 
 ## What a customer would get
 
@@ -68,6 +68,56 @@ Checked on 30 December 2026.
 **Why the official API does not solve discovery.** LinkedIn's rules say member data [may only be used to manage pages or profiles, not for sales or recruiting, and may not be combined with other data to build profiles or leads](https://learn.microsoft.com/en-us/linkedin/marketing/restricted-use-cases?view=li-lms-2026-03). Members' posts and comments [may be stored for 48 hours](https://learn.microsoft.com/en-us/linkedin/marketing/data-storage-requirements?view=li-lms-2026-10). So even with access, this data must stay out of topic discovery, ATLAS and the Company Brain.
 
 **One thing for the owner to check.** Account 2's canonical branch contains research-led onboarding, switched off, that reads a LinkedIn company page through an Apify scraper (`harvestapi/linkedin-company`). It raises the same question as option E.
+
+## Content opportunities and comment opportunities
+
+Two lists, never mixed, built by `contentIntel/opportunities.ts`.
+
+| | Something to write | Someone to answer |
+|---|---|---|
+| Starts from | News, research, or a pattern in several sources | One post the customer pasted |
+| Needs | A reason from the Company Brain and something to say | A problem, offer or goal it touches, and an opening for a reply |
+| Stops | Excluded market, already covered, turned down before | Excluded market, competitor's post, sensitive subject, advertisement, over a month old |
+| Shows | Reasons, signals used, sources, confidence, what is unsure | Reasons with points, reasons not to, what is unsure |
+
+Popularity counts for neither. There is no fixed list of sales words: what is looked up and what is relevant both come from the company's own problems, offers, goals and viewpoints.
+
+Automatic LinkedIn discovery stays off. `contentMission.ts` names what has to be true first: a source with confirmed rights and a passed validation, the switch, a person's confirmation and a budget. No such source is registered.
+
+## Using the shared research engine
+
+LYRA has no research of its own. It uses `_shared/research/` and adds nothing beside it.
+
+| Need | Shared engine | LYRA's part |
+|---|---|---|
+| Ask | `researchService.plan()` then `.run()` with `{ agent: "lyra", terms, geo }` | `researchQuestions()` chooses at most three questions from the Company Brain. Goals, company names and long numbers are never sent |
+| Approval | The hash of the exact question, sources and limit | Shows the plan; a person approves |
+| Providers | `gateway.ts` | Never calls one |
+| Cost | The gateway's meter and the purchase ledger | Records nothing of its own |
+| Stored evidence | `evidence.ts`: 7 days for a topic source, one workspace, disputes and licence applied on every read | Keeps no copy. An idea holds links |
+| Who a company is | `identity.ts` | Topic questions never name a company |
+| Result | `ResearchResult` | `fromResearch()` reads `topics`. Each page is one source and unconfirmed |
+
+`fromResearch()` is used instead of `lyraSources()` for ideas, because that one returns the pages as if the person had supplied them.
+
+**Needed from the research engine before this is connected**
+
+1. An evidence id beside each topic source, so a draft can point to `research_evidence:<id>` and the claim checks can read it. Until then an idea from research starts without stored evidence, and its figures are held back for confirmation.
+2. A route that lets the Content page ask for a plan and approve it.
+3. Dates for topic sources, where the provider gives only an approximate one.
+
+4. Approval to add this route: a test allows one way into shared research today, so `opportunities.ts` imports nothing from it and describes only the fields it reads.
+
+`shared-research-3` is the version this was written against. A test sends every question through the engine's own request check, so a change there fails here.
+
+## Exact visuals
+
+| Kind | How it is made | Why |
+|---|---|---|
+| Statistic, bar chart, quotation, infographic, carousel | Drawn by `contentTemplates.ts` as SVG, without a model or a cost | Words and numbers must be right to the letter |
+| Concept, scene, joke | Image model, told to render no words or numbers | Nothing in it has to be exact |
+
+A template refuses text that does not fit, a figure without a source and a quotation without a name. Colours come from `brand_visual` in the Company Brain when a team has saved one. The Company Brain has no field for it yet. Until then templates are black on white.
 
 ## Contracts between the agents
 

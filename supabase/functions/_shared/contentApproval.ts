@@ -16,7 +16,10 @@ import { loadContentEvidence, storedEvidence, type ContentReadDb } from "./conte
 import {
   blocking, CONTENT_CHECKS_VERSION, checkContent, checkInputFrom, needsAcknowledgement, type CheckableItem, type ContentFinding,
 } from "./contentChecks.ts";
+import { fromBrain } from "./contentIntel/inputs.ts";
+import { assessPost } from "./contentIntel/postOpportunity.ts";
 import { canRunPaidOperation } from "./paidOperationRole.ts";
+import { POST_PROBLEM_TEXT, readSuppliedPost } from "./suppliedPost.ts";
 
 // deno-lint-ignore no-explicit-any
 interface Db extends ContentReadDb {
@@ -75,6 +78,17 @@ export async function checkStoredContent(
     recent, now,
   }));
   return { ok: true, item, findings };
+}
+
+/** Is a pasted post worth answering? Advice only: no model, no provider, nothing stored, nothing charged. */
+export async function assessSuppliedPost(db: LoaderDb, workspaceId: string, raw: unknown, now = new Date()): Promise<ReviewResult> {
+  const r = readSuppliedPost(raw, now);
+  if (!r.ok) return { status: 400, body: { ok: false, error: r.problem, detail: POST_PROBLEM_TEXT[r.problem] } };
+  const brain = await loadCompanyBrainContext(db, workspaceId, { skipMembershipCheck: true, now });
+  if (!brain.ok || brain.context.warnings.includes("brain_unavailable")) {
+    return { status: 503, body: { ok: false, error: "unavailable", detail: "Your Company Brain could not be read just now, so this post was not assessed. Please try again." } };
+  }
+  return { status: 200, body: { ok: true, assessment: assessPost(r.post, fromBrain(brain.context), now) } };
 }
 
 const refuse = (status: number, code: keyof typeof REVIEW_TEXT | string, extra: Record<string, unknown> = {}): ReviewResult => ({

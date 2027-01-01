@@ -3,6 +3,7 @@
 // Input: { message, workspace_id, conversation_id? }
 // Auth:  verify_jwt = true (user identity needed for conversations.user_id)
 
+import { authorizeDiscovery, POST_SOURCES } from "../_shared/contentMission.ts";
 import { type Blocked, contactableLeads, GATE_UNAVAILABLE, nobodyLeftText, skippedText } from "../_shared/companyGate.ts";
 import { orionExecutiveEnabledFor } from "../_shared/orionExecutiveContext.ts";
 import { canonicalSignalById } from "../_shared/lisa/canonicalRead.ts";
@@ -1196,6 +1197,10 @@ async function showWorkflowConfirmation(
 }
 
 // ---------- Delegation helper ----------
+
+/** May this turn look for posts on LinkedIn? Decided by Content's own mission, never by a lead mission. */
+const mayDiscoverPosts = (workspaceId: string, count: number | null | undefined) =>
+  authorizeDiscovery({ workspaceId, env: (k) => Deno.env.get(k), sources: POST_SOURCES, confirmed: false, limitUsd: 0, maxPosts: count ?? 5 });
 
 interface DelegateArgs {
   admin: UntypedClient;
@@ -3524,6 +3529,11 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
       // category, because it had no way to say a message contained two asks.
       if (brainRoute.kind === "content_engagement_loop" && brainRoute.signals) {
         const sp = brainRoute.signals;
+        // Looking for posts is Content's own request, decided by Content's own mission (contentMission.ts). Until a
+        // source is approved for it the answer is given here: orchestrate's lead gate would refuse it anyway, after a
+        // plan, in words that explain nothing.
+        const search = mayDiscoverPosts(workspaceId, sp.count);
+        if (!search.ok) return await replyAndReturn(`${search.message} I can still write the post itself: ask me for just the post.`, { gated: "content_discovery", reason: search.code });
         return await delegateToOrchestrate({
           admin, SUPABASE_URL, SUPABASE_ANON_KEY, authHeader,
           conversationId, workspaceId, instruction: message,
@@ -3794,6 +3804,8 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
         // ENGAGEMENT. Profile posts when the user named profiles, topic search
         // otherwise — the same two actors, chosen by what was referenced rather
         // than by which key a classifier pinned.
+        const search = mayDiscoverPosts(workspaceId, sp.count);
+        if (!search.ok) return await replyAndReturn(search.message, { gated: "content_discovery", reason: search.code });
         const isProfilePosts = sp.target_urls.length > 0;
         if (!isProfilePosts && sp.keywords.length === 0 && sp.competitors.length === 0) {
           return await replyAndReturn(PROFILE_POSTS_NEED_URLS, {
@@ -4065,7 +4077,9 @@ async function handlePilotChat(req: Request, fail: FailureContext): Promise<Resp
           const after = await loadContentReference(contentDb, workspaceId, target.content_item_id);
           const ref = after.reference ?? target;
           return await replyAndReturn(
-            `Done — I generated an image for "${ref.title ?? "your draft"}". It's on the draft in Content, and the text is unchanged.`,
+            imgBody.attached === false
+              ? `I generated an image for "${ref.title ?? "your draft"}", but the draft changed meanwhile, so it is in the draft's image history and not on the draft.`
+              : `Done — I generated an image for "${ref.title ?? "your draft"}". It's on the draft in Content, and the text is unchanged.`,
             {
               // REFERENCES TO PERSISTED ROWS, never a reconstruction of the
               // result from a model message. Supabase is the source of truth.

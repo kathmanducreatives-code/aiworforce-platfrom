@@ -1,12 +1,13 @@
 // CHECK OR APPROVE A DRAFT — see _shared/contentApproval.ts for the rules.
 //
 // POST { action: "check" | "approve", workspace_id, content_item_id, version_id?, acknowledged?, note? }
+// POST { action: "assess_post", workspace_id, post }: is a pasted post worth answering? Nothing is stored.
 //
 // A person's session is required: an approval always has a name on it, so the service key is not accepted.
 // Any member may check. Only an owner, admin or editor may approve. No model or provider is called.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { reviewContent, REVIEW_TEXT } from "../_shared/contentApproval.ts";
+import { assessSuppliedPost, reviewContent, REVIEW_TEXT } from "../_shared/contentApproval.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +34,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ ok: false, error: "invalid_json" }, 400); }
   const workspaceId = String(b?.workspace_id ?? ""), itemId = String(b?.content_item_id ?? "");
   const action = b?.action;
-  if (!UUID.test(workspaceId) || !UUID.test(itemId) || (action !== "check" && action !== "approve")) {
+  if (!UUID.test(workspaceId) || (action !== "assess_post" && (!UUID.test(itemId) || (action !== "check" && action !== "approve")))) {
     return json({ ok: false, error: "missing_required_fields" }, 400);
   }
 
@@ -44,6 +45,7 @@ Deno.serve(async (req) => {
   if (!member) return json({ ok: false, error: "not_found", detail: REVIEW_TEXT.not_found }, 404);
 
   try {
+    if (action === "assess_post") { const a = await assessSuppliedPost(admin as never, workspaceId, b.post); return json(a.body, a.status); }
     const r = await reviewContent(admin as never, { id: userId, role: (member as { role?: unknown }).role }, {
       action, workspaceId, itemId,
       versionId: typeof b.version_id === "string" ? b.version_id : null,

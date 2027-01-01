@@ -9,7 +9,9 @@ Deno.test("paid role: owner/admin/editor may spend; viewer and unknown roles may
 
 Deno.test("paid role: every browser-reachable paid endpoint checks the role after membership", async () => {
   for (const f of ["firecrawl-scrape", "run-radar-scan", "run-lead-action", "generate-content-image"]) {
-    const src = await Deno.readTextFile(new URL(`../../../../supabase/functions/${f}/index.ts`, import.meta.url));
+    // Images check it in the module the function serves.
+    const file = f === "generate-content-image" ? "_shared/contentImageGate.ts" : `${f}/index.ts`;
+    const src = await Deno.readTextFile(new URL(`../../../../supabase/functions/${file}`, import.meta.url));
     assert(src.includes(`select("workspace_id, role")`), `${f} reads the member's role`);
     assert(/canRunPaidOperation\(/.test(src), `${f} enforces the paid-operation role`);
   }

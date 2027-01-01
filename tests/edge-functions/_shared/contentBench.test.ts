@@ -4,7 +4,7 @@ import { BUSINESSES, CASES, HELD_OUT } from "../../../scripts/content-bench/case
 import { approvalText, mayRun, mostItCanCost, planFor, runPlan, STAGES, TODAY, WRITERS } from "../../../scripts/content-bench/live.ts";
 import { ROLES } from "../../../scripts/content-bench/roles.ts";
 import { DIMENSIONS, type FailureCategory, PEOPLE_FAILURES, PROGRAM_FAILURES } from "../../../scripts/content-bench/rubric.ts";
-import { type Graded, lowerBound, promptFor, scoreReply, summarize, usable } from "../../../scripts/content-bench/score.ts";
+import { type Graded, lowerBound, promptFor, scoreReply, summarize, usable, whyUnreadable } from "../../../scripts/content-bench/score.ts";
 
 /** A reply shaped as Lyra must return it: the first line is the hook. */
 const text = (post: string) => {
@@ -209,4 +209,26 @@ Deno.test("each stage fits its cap at the likely cost, and every writer is price
   for (const w of WRITERS) assert(Number.isFinite(mostItCanCost(w, get("robots-idea"))), w.id);
   assertEquals(planFor("smoke").cases.length, 10);
   assertEquals(new Set(planFor("smoke").cases.map((c) => c.kind)).size, 6);
+});
+
+Deno.test("an unreadable reply is traced to its cause, and to what a customer would have seen", () => {
+  const c = CASES.find((x) => x.surface === "linkedin_post" && !x.format && !x.signal)!, strategy = { content_format: "text", format_reason: "r", objective: "o", audience: "a", source: "s", source_owner: null, relationship_to_company: "none", core_insight: "i", angle: "a", hook: "h", visual_direction: null, cta: null };
+  const good = JSON.stringify({ strategy, artifact: { format: "text", hook: "One point.", body: "One reason for it.", cta: null } });
+  const of = (reply: string, x = {}) => { const w = whyUnreadable(c, { reply, ...x }); return [w.cause, w.product]; };
+  assertEquals(of(good), ["readable", "saved"]);
+  assertEquals(of(good.slice(0, 120), { truncated: true }), ["cut_off", "refused"]);
+  assertEquals(of('{"strategy":{"content_format":"text"},"artifact":{"hook":"a" "body":"b"}}'), ["malformed_reply", "refused"]);
+  assertEquals(of(""), ["empty_reply", "refused"]);
+  assertEquals(of("", { http: 529 }), ["request_failed", "refused"]);
+  assertEquals(of("Here is a post about one owner per step."), ["prose_instead_of_json", "saved_for_review"]);
+  // The shape the shipped role text asks for, against the one the brief asks for.
+  assertEquals(of('{"content_type":"linkedin_post","title":"t","body":"One owner per step."}'), ["another_reply_shape", "saved_for_review"]);
+  assertEquals(of(JSON.stringify({ strategy, artifact: { format: "carousel", slides: [] } })), ["plan_rejected", "saved_for_review"]);
+});
+
+Deno.test("only the exact-shape writer sends a schema, and it is compared on the same cases", async () => {
+  const p = planFor("shape"), bodies: Record<string, unknown>[] = [];
+  assertEquals([p.writers.map((w) => w.id), p.drafts, p.likely_usd < p.cap_usd], [["today-fixed-role", "today-exact-shape"], 40, true]);
+  await runPlan({ ...p, cases: p.cases.slice(0, 1), repeats: 1 }, 0.5, { keys: { anthropic: "k", openai: undefined }, emit: () => {}, fetch: ((_u: string, i: RequestInit) => { bodies.push(JSON.parse(String(i.body))); return Promise.resolve(new Response(JSON.stringify({ content: [], usage: { input_tokens: 1, output_tokens: 1 } }))); }) as typeof fetch });
+  assertEquals(bodies.map((b) => "output_config" in b), [false, true]);
 });
