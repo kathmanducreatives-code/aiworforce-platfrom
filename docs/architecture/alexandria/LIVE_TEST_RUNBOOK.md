@@ -1,12 +1,12 @@
 # Alexandria: first live test and Brain TEST database
 
-**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **C2 passed** on 31 December at `025c39be`: 8 credits on the balance (8111 to 8103), on the test key and on our record. **C3 passed** on 31 December at `7bc44173`: 50 credits, 8103 to 8053, 59 in total on every count, 11 of 12 tools answered, nothing unclear. What it changed: `POST_SMOKE_TEST_REVIEW.md`. **Next: one free reread (C4), then the preparation of part E, also free. No purchase is open.**
+**Done on 30 December 2026, at `c5821e0e`:** part A passed. Part B found 11 of 12 the same and one difference in Hirebase's unit, now corrected (`ALEXANDRIA_PROVIDER_MATRIX.md`). Repeated at `c5dd759a`: 11 the same, Hirebase `unit_disputed`, all 12 safe to use, 0 credits. **C1 passed** at `acf37833`: 1 credit on our record, on the balance (8112 to 8111) and on the test key. Its results are explained under C1. **C2 passed** on 31 December at `025c39be`: 8 credits on the balance (8111 to 8103), on the test key and on our record. **C3 passed** on 31 December at `7bc44173`: 50 credits, 8103 to 8053, 59 in total on every count, 11 of 12 tools answered, nothing unclear. What it changed: `POST_SMOKE_TEST_REVIEW.md`. **The first ten companies (E2)** ran on 31 December at `0eaecd80`: 169 credits and $0.041 used or held. See `FIRST_TEN_REVIEW.md`. **Next: E3, free. No purchase is open.**
 
 Each part needs your approval and is run by you. After each part, send the output back and wait before the next one.
 
 | | |
 |---|---|
-| Code | `0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b` on `claude/agentory-audit-roadmap-64uq8n` |
+| Code | `641c664bd003dd353b4a14697b094ac9ae9eb4f1` on `claude/agentory-audit-roadmap-64uq8n` |
 | Hosted project (parts A and D only) | Brain TEST, `jekgwafobrzamoupehnn`. Never production (`ohsdatpvfdjdemstoiuj`) |
 | Migration | `20261230120000_alexandria_purchases.sql`, SHA-256 `092146422036b9d0567aa34962cb08b67e42d58adc91f34f9edd15b03d498984` |
 
@@ -21,7 +21,7 @@ Each part needs your approval and is run by you. After each part, send the outpu
 | **D** | Database rules on Brain TEST, everything still off | **Changes the database** | 0 |
 | **E1** | 30-company test: names, profile, truth | Free, offline | 0 |
 | **E1a** | Instead of E1: the automated reference, without truth sheets | Free, offline | 0 |
-| **E2** | The first ten companies. **Not approved yet** | **Spends** | At most 415 credits and $0.20 of Apify |
+| **E2** | The first ten companies. **Done, do not repeat** | **Spends** | At most 415 credits and $0.20 of Apify |
 | **E3** | The judges and the score | Free, offline | 0 |
 | **E4** | The other twenty. **Needs a higher Apify limit first** | **Spends** | At most 1,295 credits and $0.72 with E2 |
 
@@ -36,7 +36,7 @@ git fetch origin claude/agentory-audit-roadmap-64uq8n
 ```
 
 ```bash
-git worktree add --detach ../agentory-alexandria 0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b && cd ../agentory-alexandria
+git worktree add --detach ../agentory-alexandria 641c664bd003dd353b4a14697b094ac9ae9eb4f1 && cd ../agentory-alexandria
 ```
 
 ```bash
@@ -48,7 +48,7 @@ git rev-parse HEAD && deno --version && shasum -a 256 supabase/migrations-held/2
 If the folder already exists from the first run, use this instead of `git worktree add`. It keeps your reports:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 641c664bd003dd353b4a14697b094ac9ae9eb4f1
 ```
 
 ## A. Preflight (read only)
@@ -223,7 +223,7 @@ It reads the answers already on your Mac with the corrected mappers and prints c
 **1.** Update the folder. This keeps `out/`:
 
 ```bash
-cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 0eaecd80ad6fb117b2bb4f1cc2b5f7b3fade249b
+cd ../agentory-alexandria && git fetch origin claude/agentory-audit-roadmap-64uq8n && git checkout --detach 641c664bd003dd353b4a14697b094ac9ae9eb4f1
 ```
 
 **2.** Reread:
@@ -392,7 +392,7 @@ deno run --no-prompt --allow-read=../../.. --allow-write=out --allow-net website
 
 A test that was started one way cannot be finished the other way. The two judges in E3 are still people: this mode replaces the truth sheets, not them.
 
-### E2. The first ten companies (SPENDS, only after a separate approval)
+### E2. The first ten companies (DONE on 31 December 2026, do not repeat)
 
 **First: can Apify run anything? Free, read only.** On 26 December it refused every run with "Too many outstanding invoices", also after a payment. The token is typed hidden and is not stored:
 
@@ -441,22 +441,45 @@ deno run --no-prompt --allow-net=api.firecrawl.dev --allow-read=../../.. --allow
 
 ### E3. The judges and the score (free, offline)
 
+Run everything in `scripts/alexandria-bench/paired`. Nothing here needs a key or can buy anything. `evaluate.ts` and the last step open public pages from your computer; the others use no network.
+
+**1. What a script can check.** Replace `NEW_BALANCE` with the credits Firecrawl shows now and `APIFY_USED` with the dollars Apify shows for 31 December. Without them, leave the last three options out.
+
 ```bash
-cp -n out/judge.json out/judge-a.json; cp -n out/judge.json out/judge-b.json; ls out
+deno run --no-prompt --allow-read=../../.. --allow-write=out --allow-net evaluate.ts --reference=reference/reference.json --before=8053 --after=NEW_BALANCE --apify-used=APIFY_USED
 ```
 
-- Two people each fill in their own copy alone: `judged_by`, and `supported` and `would_act` as `true` or `false` for every line. `same_as` holds the id of an earlier line about the same company that says the same thing. Set `knew_the_path` to `true` if you could tell where the lines came from.
-- `out/failures.json`: for every entry, `right` is `true` if our label fits the answer.
+**Expected:** websites, fits, one line per claim, tools, spending, failed requests, and which results are still possible. Everything it prints can be sent to me. `out/evaluation-private.json` holds provider answers: **do not send or upload it.**
+
+**2. The judges' pages.** Two people, each with their own page. They must work for you or on your behalf, because the pages hold licensed data. An AI may not answer for them.
+
+```bash
+deno run --no-prompt --allow-read=../../.. judge.ts --sheet=out/judge.json --save-as=judge-a.json > out/judge-a.html && deno run --no-prompt --allow-read=../../.. judge.ts --sheet=out/judge.json --save-as=judge-b.json > out/judge-b.html && open out/judge-a.html
+```
+
+Each person fills in every line alone and presses Save. The second page is `out/judge-b.html`. Then bring both files back:
+
+```bash
+mv -n ~/Downloads/judge-a.json ~/Downloads/judge-b.json out/ && ls out
+```
+
+If step 1 listed failed requests, open `out/failures.json` and set `right` to `true` or `false` for each: does "we called it" fit the answer? With none, leave the file as it is.
+
+**3. Collect and score.**
 
 ```bash
 deno run --no-prompt --allow-read=../../.. --allow-write=out run.ts --collect=out/judge-a.json,out/judge-b.json
 ```
 
 ```bash
-deno run --no-prompt --allow-read=../../.. paired.ts --companies=out/companies.json --truth=out/truth-a.json,out/truth-b.json,out/truth-settled.json --score=out/results.json
+deno run --no-prompt --allow-read=../../.. --allow-write=out --allow-net websites.ts --results=out/results.json --reference=reference/reference.json
 ```
 
-Send me the output of the second command. It holds counts and no provider answers.
+```bash
+deno run --no-prompt --allow-read=../../.. automated.ts --check=reference/reference.json --companies=out/companies.json --score=out/results.json --websites=out/websites.json
+```
+
+Send me the output of the last command. It holds counts and no provider answers. (With people's truth sheets instead of the reference: `paired.ts --companies=out/companies.json --truth=out/truth-a.json,out/truth-b.json,out/truth-settled.json --score=out/results.json`.)
 
 If I correct how an answer is read, this works the results out again from the stored answers, free:
 
@@ -466,7 +489,7 @@ deno run --no-prompt --allow-read=../../.. --allow-write=out run.ts --rebuild
 
 ### E4. The other twenty
 
-The script refuses `--live=rest` today, because it can cost more Apify than the $0.30 you approved. If the first ten look good, I ask you for a new limit and send a new commit and exact commands.
+The script refuses `--live=rest` today, because it can cost more Apify than the $0.30 you approved. My advice for now is not to run it: see `FIRST_TEN_REVIEW.md`. It needs your approval, a new limit and a new commit.
 
 ### Clean up after E
 
