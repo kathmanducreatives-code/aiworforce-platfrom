@@ -7,7 +7,8 @@ import type { Agent } from "../discoveryProviders/alexandria/catalogue.ts";
 import type { EventView } from "./events.ts";
 import type { Identity } from "./identity.ts";
 
-export const RESEARCH_CONTRACT = "shared-research-2" as const;
+/** 3: the two upper steps of standing.ts need a proven identity, and no unproven address leaves the research as the company's own. */
+export const RESEARCH_CONTRACT = "shared-research-3" as const;
 
 export const FACTS = ["website", "site_proof", "country", "size", "industry", "developments", "event_details", "corroboration", "openings", "filing", "topic_sources", "search_interest"] as const;
 export type Fact = typeof FACTS[number];

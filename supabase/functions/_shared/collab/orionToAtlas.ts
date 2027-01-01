@@ -84,7 +84,7 @@ export function buildAtlasResearchHandoff(
       note: "A market signal is not permission to contact anyone. ATLAS qualifies the company only; any paid step needs your mission approval.",
     },
     prefilled_mission: {
-      query: `Research ${opp.company.name}${domain ? ` (${domain})` : ""} and check whether it fits our ICP${contract.industries.length ? ` (${contract.industries.join(", ")})` : ""}. Context: ${opp.confirmed_event}`,
+      query: `Research ${opp.company.name}${domain ? ` (${domain})` : ""} and check whether it fits our ICP${contract.industries.length ? ` (${contract.industries.join(", ")})` : ""}.${opp.which_company === "open" ? " It is not proven which company of this name is meant: settle that first." : ""} Context: ${opp.confirmed_event}`,
       requested_count: 1, company_domain: domain,
     },
   };

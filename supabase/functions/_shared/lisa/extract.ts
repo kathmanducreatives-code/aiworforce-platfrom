@@ -218,21 +218,23 @@ const GENERIC_PAGE = /^(products?|our products|solutions|features|pricing|platfo
  */
 function sourceType(domain: string, subject: WatchSubject, companyName: string): Observation["source_type"] {
   if (subject.domain && (domain === subject.domain || domain.endsWith(`.${subject.domain}`))) return "company_site";
-  if (!subject.domain) {
-    const label = domain.split(".").slice(-2, -1)[0] ?? "";
-    const compact = companyName.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const firstWord = companyName.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, "");
-    if (label.length >= 4 && (label === compact || label === firstWord || compact.startsWith(label))) return "company_site";
-    // Initials ("Johnson & Johnson" → jnj.com, "&"/"and" read as "n"): historical audit 2026-12-09
-    // stored jnj.com's own press release as one INDEPENDENT news source.
-    const words = companyName.toLowerCase().split(/\s+/).filter(Boolean);
-    const initials = words.map((w) => (w === "&" || w === "and" ? "n" : w.replace(/[^a-z0-9]/g, "")[0] ?? "")).join("");
-    if (words.length >= 2 && label.length >= 3 && label === initials) return "company_site";
-  }
+  if (!subject.domain && addressSpells(domain, companyName)) return "company_site";
   if (JOB_BOARDS.some((j) => domain === j || domain.endsWith(`.${j}`))) return "job_board";
   // A wire service carries the company's OWN release: official, never independent press.
   if (isWireService(domain)) return "press_release";
   return "news";
+}
+/** Does the address spell the company's name? Then a page there is that company's own word, never independent press. */
+export function addressSpells(domain: string, companyName: string): boolean {
+  const label = domain.split(".").slice(-2, -1)[0] ?? "";
+  const compact = companyName.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const firstWord = companyName.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, "");
+  if (label.length >= 4 && (label === compact || label === firstWord || compact.startsWith(label))) return true;
+  // Initials ("Johnson & Johnson" → jnj.com, "&"/"and" read as "n"): historical audit 2026-12-09
+  // stored jnj.com's own press release as one INDEPENDENT news source.
+  const words = companyName.toLowerCase().split(/\s+/).filter(Boolean);
+  const initials = words.map((w) => (w === "&" || w === "and" ? "n" : w.replace(/[^a-z0-9]/g, "")[0] ?? "")).join("");
+  return words.length >= 2 && label.length >= 3 && label === initials;
 }
 
 function mentionsSubject(text: string, subject: WatchSubject): boolean {

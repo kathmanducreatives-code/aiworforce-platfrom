@@ -56,11 +56,15 @@ export interface OrionOpportunity {
   recommended: RecommendedAction[];
   brain_fingerprint: string | null;
   brain_influence: string[];
+  /** Set when shared research looked. "open": it is not proven which company of this name is meant. */
+  which_company?: "proven" | "open";
 }
 
 /** The company's own site in the evidence, when present: the only domain ORION treats as verified. */
 export function verifiedDomain(s: AgentSignal): string | null {
   if (s.company.domain) return s.company.domain;
+  // Research looked and could not prove an address. An address that merely looks like the name proves no more than that.
+  if (s.research) return null;
   const label = s.company.name.toLowerCase().replace(/[^a-z0-9]/g, "");
   const first = s.company.name.toLowerCase().split(/\s+/)[0]?.replace(/[^a-z0-9]/g, "") ?? "";
   for (const e of s.evidence) {
@@ -96,7 +100,7 @@ export function assessForOrion(s: AgentSignal, brain: SharedBrainContext | null,
   ];
   const confirmed_event = `${s.what_happened}${s.event_date ? ` (${s.event_date})` : ""} — ${s.verification === "corroborated"
     ? `confirmed by ${s.independent_sources} independent sources` : s.verification === "self_reported"
-    ? "announced by the company itself" : s.verification === "single_source" ? "reported by one source only, not yet confirmed"
+    ? s.research?.which_company === "open" ? "announced under this company's name; it is not proven which company of this name it is" : "announced by the company itself" : s.verification === "single_source" ? "reported by one source only, not yet confirmed"
     : s.verification === "provider_structured" ? "a live job posting from a structured data provider (the vacancy only)"
     : "sources contradict each other"}.`;
   const industryReason = s.relevance.reasons.find((r) => r.startsWith("Matches your target industry"));
@@ -115,6 +119,7 @@ export function assessForOrion(s: AgentSignal, brain: SharedBrainContext | null,
     signal_id: s.id, discovered_by: "lisa" as const, company, category: s.category, confirmed_event,
     why_it_matters: s.why_it_matters, why_now: s.why_now, evidence, verification,
     brain_fingerprint: brain?.fingerprint ?? null, brain_influence: s.brain_influence,
+    ...(s.research ? { which_company: s.research.which_company } : {}),
   };
   const block = (blocked: OrionBlock, detail: string): OrionOpportunity =>
     ({ ...base, inferred_opportunity: null, trusted: false, attention: "none", blocked, blocked_detail: detail, recommended: [] });
@@ -140,6 +145,12 @@ export function assessForOrion(s: AgentSignal, brain: SharedBrainContext | null,
     if (view.dismissed_signal_refs.has(s.id)) return block("dismissed_by_you", "You dismissed this signal.");
     const nf = notAFit(brain, domain, s.company.name);
     if (nf) return block("not_a_fit_per_brain", `Your Company Brain records that ${s.company.name} is not a fit: ${nf}.`);
+    // Addresses that are only possibly theirs never name the company. They can hold it back until a person has looked.
+    for (const d of s.research?.other_addresses ?? []) {
+      const may = s.research!.which_company === "open" ? `${s.company.name} may be the company at ${d}` : `${s.company.name} also uses ${d}`, out = matchExclusion(brain.exclusions, { name: s.company.name, domain: d }), no = notAFit(brain, d, s.company.name);
+      if (out) return block("excluded_by_brain", `${may}, and your Company Brain excludes ${out}. Check which company it is first.`);
+      if (no) return block("not_a_fit_per_brain", `${may}, which your Company Brain records as not a fit: ${no}. Check which company it is first.`);
+    }
   }
 
   const hasBrain = !!brain && brain.status !== "missing";
@@ -158,11 +169,14 @@ export function assessForOrion(s: AgentSignal, brain: SharedBrainContext | null,
       recommended.push({ agent: "lyra", kind: "lyra_content", action: `Draft a post on what ${s.company.name}'s ${CATEGORY_WORD[s.category]} means for buyers — no direct comparison claims.`,
         requires_approval: true, approval_note: "Approving creates an unpublished draft for review." });
     }
+  } else if (s.research?.fit === "does_not_fit") {
+    recommended.push({ agent: "orion", kind: "orion_review", action: `Use it as market news only: ${s.company.name} does not fit your ideal customer.`, requires_approval: false, approval_note: "Advice only; nothing runs." });
   } else if (s.relevance.band !== "low") {
+    const open = s.research?.which_company === "open";
     inferred = `${s.company.name} may be worth researching because its ${CATEGORY_WORD[s.category]}${
       industry ? ` aligns with your target ${industry.toLowerCase()} market` : " may create a need you solve"}${geo ? ` in ${geo}` : ""}. This is an inference, not a confirmed buying intent.`;
-    recommended.push({ agent: "atlas", kind: "atlas_research", action: `Research ${s.company.name} as a potential customer.`,
-      requires_approval: true, approval_note: "Approving prepares an ATLAS research plan. Paid discovery still needs your mission approval in Leads; no contacts are enriched and nobody is contacted." });
+    recommended.push({ agent: "atlas", kind: "atlas_research", action: open ? `Find out which company called ${s.company.name} this is, then whether it fits.` : `Research ${s.company.name} as a potential customer.`,
+      requires_approval: true, approval_note: (open ? "It is not proven which company of this name is meant, so no website is given. " : "") + "Approving prepares an ATLAS research plan. Paid discovery still needs your mission approval in Leads; no contacts are enriched and nobody is contacted." });
     if (s.relevance.band === "high") {
       recommended.push({ agent: "lyra", kind: "lyra_content", action: `Draft a post on what this ${CATEGORY_WORD[s.category]} means for your audience.`,
         requires_approval: true, approval_note: "Approving creates an unpublished draft for review." });

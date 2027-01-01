@@ -278,7 +278,9 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
           const contract = brain ? atlasView(brain, now) : null;
           const pre = atlasPreflight(opp, contract);
           if (!pre.ok) { results.push({ kind, outcome: pre.reason, id: null, status: null, detail: pre.detail }); continue; }
-          const no = teamRejectionText(await loadTeamRejections(admin, r.workspace_id, brain?.decisions ?? []), { domain: opp.company.domain });
+          const team = await loadTeamRejections(admin, r.workspace_id, brain?.decisions ?? []);
+          // An address that is only possibly theirs can hold the company back here, never send it on.
+          const no = teamRejectionText(team, { domain: opp.company.domain }) ?? (s.research?.other_addresses ?? []).map((domain) => { const x = teamRejectionText(team, { domain }); return x && `it may be the company at ${domain}, ${x}`; }).find(Boolean) ?? null;
           if (no) { results.push({ kind, outcome: "rejected_account", id: null, status: null, detail: `Not sent to ATLAS: ${no}.` }); continue; }
           results.push({ kind, ...(await proposeHandoff(admin, sent(buildAtlasResearchHandoff(r.workspace_id, opp, contract!)))) });
         } else {
@@ -292,19 +294,35 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
     const h = await handoffRow(admin, r.workspace_id, r.handoff_id);
     if (!h) return json({ error: "not_found" }, 404);
 
+    // A handoff says what was known when it was proposed. Research may have looked since then, and then only an address that
+    // is proven today goes into the mission. An address that was merely likely is left out, and the mission says so. What is
+    // stored stays as it was approved.
+    const asKnownToday = async (): Promise<{ row: typeof h; /** Why research speaks against it now. */ against: string | null }> => {
+      const [x] = h.kind === "atlas_research" && h.signal_ids[0] ? await signalsFor(research, admin, r.workspace_id, brain, now, [h.signal_ids[0]]) : [];
+      if (!x?.note || !brain) return { row: h, against: null };
+      const opp = assessForOrion(x.signal, brain, now);
+      if (!opp.trusted || !opp.recommended.some((y) => y.kind === h.kind)) return { row: h, against: opp.blocked_detail ?? "Shared research no longer supports this action." };
+      if ((opp.company.domain ?? null) === (h.company?.domain ?? null)) return { row: h, against: null };
+      const fresh = buildAtlasResearchHandoff(r.workspace_id, opp, atlasView(brain, now));
+      return { row: { ...h, company: fresh.company, payload: { ...h.payload, company: fresh.payload.company, prefilled_mission: fresh.payload.prefilled_mission } }, against: null };
+    };
+
     if (r.action === "atlas_plan") {
       if (h.kind !== "atlas_research") return json({ error: "not_found" }, 404);
       if (!["approved", "queued", "running", "completed", "partially_completed"].includes(h.status)) {
         return json({ ok: false, error: "not_approved", status: h.status }, 409);
       }
-      return json({ ok: true, status: h.status, plan: (h.payload as { prefilled_mission?: unknown }).prefilled_mission ?? null,
-        request: h.payload, note: "Launching this mission in Leads is a separate, approved and budgeted step." });
+      const { row } = await asKnownToday();
+      return json({ ok: true, status: h.status, plan: (row.payload as { prefilled_mission?: unknown }).prefilled_mission ?? null,
+        request: row.payload, note: "Launching this mission in Leads is a separate, approved and budgeted step." });
     }
 
     if (r.action === "atlas_launch") {
       // The approved handoff becomes a mission ONLY through ORION's Leads flow,
       // whose own approval and credit reservation govern spend.
-      const out = launchPacketFor(h as unknown as LinkableHandoff);
+      const { row, against } = await asKnownToday();
+      if (against && h.status === "approved") return json({ ok: false, error: "research_changed_not_recommended", detail: against }, 409);
+      const out = launchPacketFor(row as unknown as LinkableHandoff);
       if (!out.ok) return json({ ok: false, error: out.reason, status: out.status ?? h.status }, 409);
       return json({ ok: true, launch: out.packet });
     }
@@ -316,7 +334,7 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
         .select("id, status, reason, created_at, account_id, accounts(domain, name), " +
           "atlas_verdict:raw->agentory_pipeline->company_verification->>verdict, atlas_verification_stale:raw->agentory_pipeline->company_verification->>stale, checks:raw->agentory_pipeline->qualification->checks")
         .eq("workspace_id", r.workspace_id).order("created_at", { ascending: false }).limit(200);
-      const result = resultFromSavedLead(h as unknown as LinkableHandoff, (leads ?? []) as SavedLeadRow[]);
+      const result = resultFromSavedLead((await asKnownToday()).row as unknown as LinkableHandoff, (leads ?? []) as SavedLeadRow[]);
       if (!result) return json({ ok: true, status: h.status, synced: false, reason: "no_saved_result_yet" });
       return await applyAtlasResult(admin, r.workspace_id, h, result, now);
     }
@@ -335,8 +353,10 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
       const [x] = await signalsFor(research, admin, r.workspace_id, brain, now, [h.signal_ids[0]]);
       const opp = x ? assessForOrion(x.signal, brain, now) : null;
       const still = !!opp && opp.trusted && opp.recommended.some((x) => x.kind === h.kind);
-      if (!still && h.brain_fingerprint !== (brain?.fingerprint ?? null)) {
-        return json({ ok: false, error: "brain_changed_not_recommended", detail: opp?.blocked_detail ?? "The current Company Brain no longer supports this action." }, 409);
+      // Research may have found since then that this is another company, or that it does not fit. Approving would ignore that.
+      const changed = h.brain_fingerprint !== (brain?.fingerprint ?? null);
+      if (!still && (changed || x?.note)) {
+        return json({ ok: false, error: changed ? "brain_changed_not_recommended" : "research_changed_not_recommended", detail: opp?.blocked_detail ?? "The current Company Brain no longer supports this action." }, 409);
       }
     }
     const sessionId = sessionIdFromBearer(authHeader);

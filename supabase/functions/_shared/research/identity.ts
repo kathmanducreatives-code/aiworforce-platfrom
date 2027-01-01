@@ -64,6 +64,8 @@ export interface Settled {
   /** Read, and nothing on the page carries the name. Kept for a person, but not a rival. */ set_aside?: { value: string; why: string }[];
   /** How many sources that do not copy each other name this value. */ voices?: number;
 }
+/** A person, the company's own page, a proven move or a register says so. "Supported" is our best guess and not this. */
+export const proven = (s: Settled | null | undefined): boolean => s?.status === "verified" && s.value !== null;
 /** Somebody else states another address and nothing has ruled it out. Good enough to look further, not for a qualified lead. */
 export const contested = (s: Settled): boolean => s.status === "supported" && s.open.length > 0;
 

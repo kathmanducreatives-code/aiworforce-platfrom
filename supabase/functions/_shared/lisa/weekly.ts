@@ -78,6 +78,12 @@ export interface AgentSignal {
   prospect_status?: "not_a_prospect" | "unqualified" | "qualified" | null;
   /** V2.2: the event's timing against the window the scan requested (absent without a window). */
   timing_status?: string | null;
+  /**
+   * Set when shared research looked at this company (research/agents.ts). `company.domain` is then a PROVEN address or null.
+   * `other_addresses`: also theirs, or possibly theirs. They may only hold a recommendation back, never name the company.
+   * `fit`: "unknown" as long as it is not proven which company is meant.
+   */
+  research?: { which_company: "proven" | "open"; other_addresses: string[]; fit: "fits" | "does_not_fit" | "unknown" };
 }
 
 const isLisa = (r: StoredSignalRow) => !!(r.normalized_value as { lisa?: unknown } | null)?.lisa;

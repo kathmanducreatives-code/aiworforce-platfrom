@@ -4,7 +4,8 @@
 //   recover.ts --reference=… --live --plan=<12 characters>                    PAID: sends exactly that list, each request once
 //              [--charge-checked]                                             only after an unclear charge, see below
 //              [--terms-accepted=companyenrich,predictleads]                  only if the list holds an Alexandria request
-//   recover.ts --reference=… --result                                         free: what the answers changed
+//   recover.ts --reference=… --result                                         free: what the answers changed, by today's rules
+//   reconcile.ts                                                              free: where the money went
 //
 // WHAT THIS IS. The DEVELOPMENT set: ten companies the rules were written for. It is not the benchmark of 2026-12-31, whose
 // files are only read, and not the sealed evaluation of twenty fresh companies, which this script never opens.
@@ -20,6 +21,9 @@
 //   · a request the provider refused unpaid (a mistyped key) may be sent at the next start, after a new typed yes
 //   · the product's own gateway checks switches, licences and prices. The workspace is our own test workspace
 //
+// The result under the second version of the rules is in out/recovery-result.json and is not written again. --result now uses
+// the third version and writes out/recovery-result-3.json. The answers are the same ones; nothing is bought for it.
+//
 // The files in out/ hold licensed answers and stay on this computer. What is printed holds ids, counts and fixed words only.
 
 import { canonical, sha256 } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
@@ -30,11 +34,11 @@ import { articleKey } from "../../supabase/functions/_shared/research/articles.t
 import { readResearchConfig } from "../../supabase/functions/_shared/research/config.ts";
 import { gateway } from "../../supabase/functions/_shared/research/gateway.ts";
 import { type Ask, CREDIT_USD, type Source, sourceById, type State } from "../../supabase/functions/_shared/research/sources.ts";
-import { STEPS } from "../../supabase/functions/_shared/research/standing.ts";
+import { LEAD_STEPS, STEPS } from "../../supabase/functions/_shared/research/standing.ts";
 import type { Kept } from "../alexandria-bench/paired/run.ts";
 import { hidden, journal } from "../alexandria-smoke/run.ts";
 import { type Follow, followPage } from "../reference-data/sameSite.ts";
-import { couldTell, folder, isKept, type Later, type Replay, replay, type Row, type Saved, savedFiles } from "./replay.ts";
+import { couldTell, folder, isKept, type Later, leadWithoutProof, type Replay, replay, type Row, type Saved, savedFiles } from "./replay.ts";
 
 /** Fixed here. The sum of what replay 2 left open, at the dearest published rate. */
 export const HARD_CAP_USD = 0.032, MOST_REQUESTS = 10;
@@ -142,7 +146,7 @@ export function reassess(before: Replay, after: Replay, j: Journal, p: Plan, use
     "THE REQUESTS", ...p.items.map((i) => { const r = j.rows.findLast((y) => y.question === i.question); return `  ${String(i.n).padStart(2)}  ${i.id}  ${i.source.padEnd(34)} ${r ? `${r.state === "sent" ? "NO CLEAR ANSWER" : r.outcome}${r.detail ? ` (${r.detail})` : ""}, $${r.held_usd.toFixed(4)}${r.state === "settled" && !used.has(i.question) ? ", not needed by the rules any more" : ""}` : "not sent"}`; }), "",
     `1 WHICH COMPANY IS IT${head.slice(21)}`, count("websites right", (r) => r.website.now === "right"), count("websites wrong", (r) => r.website.now === "WRONG"), count("  and called verified", (r) => r.website.now === "WRONG" && r.website.status === "verified"), count("no website named", (r) => r.website.now === "none"), count("websites not checked", (r) => r.website.now === "not_checked"), count("verified", (r) => r.website.status === "verified"), count("supported", (r) => r.website.status === "supported"), count("unclear which company", (r) => r.website.status === "ambiguous"), "",
     "2 DID IT HAPPEN", found("findings", () => true), found("with an exact day", (y) => y.dated), found("with a second independent source", (y) => y.sources >= 2), found("told by the company itself", (y) => y.support === "self_reported"), found("only reported, something basic is open", (y) => y.step === "reported"), "",
-    "3 IS IT A CUSTOMER", count("answered rightly", (r) => r.fit.now === "right"), count("wrongly called a customer", (r) => r.fit.now === "WRONGLY_A_FIT"), count("wrongly refused", (r) => r.fit.now === "wrongly_refused"), count("not decided", (r) => r.fit.now === "not_decided"), found("a lead at a company that is no customer", (y, r) => STEPS.indexOf(y.step) >= 3 && r.fit.truth === "does_not_fit"), "",
+    "3 IS IT A CUSTOMER", count("answered rightly, for the company found", (r) => r.fit.now === "right"), count("  and proven to be the company meant", (r) => r.fit.now === "right" && r.website.status === "verified"), count("wrongly called a customer", (r) => r.fit.now === "WRONGLY_A_FIT"), count("wrongly refused", (r) => r.fit.now === "wrongly_refused"), count("not decided", (r) => r.fit.now === "not_decided"), two("a lead without a proven company (must be 0)", (x) => x.rows.reduce((t, r) => t + leadWithoutProof(r), 0)), found("a lead at a company that is no customer", (y, r) => LEAD_STEPS.has(y.step) && r.fit.truth === "does_not_fit"), "",
     "4 WHAT IS THE EVIDENCE WORTH", ...STEPS.map((s) => found(s.replace(/_/g, " "), (y) => y.step === s)), two("old findings still shown, same article", (x) => `${old(x).filter(isKept).length} of ${old(x).length}`), "  Whether a finding is useful or true is not measured here. Two people decide that.", "",
     "5 WHAT DID IT COST", two("as the product would count it, all ten", (x) => `$${cost(x).toFixed(4)}`), line("really spent or held for these requests", "", `$${spent.toFixed(4)}`), line("the cap", "", `$${HARD_CAP_USD.toFixed(4)}`), line("companies where something changed", "", changed.length), line("for each of them", "", changed.length ? `$${(spent / changed.length).toFixed(4)}` : "-"), line("answers paid for and not used", "", unused.length), "",
     "WHAT CHANGED, company by company", ...(changed.length ? changed.flatMap((r) => { const was = show1(before.rows.find((y) => y.id === r.id)!), is = show1(r); return was.flatMap((w, i) => w === is[i] ? [] : [`  ${r.id}  ${w}  ->  ${is[i]}`]); }) : ["  nothing"]), "",
@@ -169,7 +173,7 @@ export async function main(args: string[], f: Saved, io: Io): Promise<number> {
   if (result) {
     if (!j?.rows.length) { io.say("Nothing was sent yet, so there is no result."); return 1; }
     const used = new Set<string>(), o = { today, proven: f.proven, follow }, before = await replay(f.kept, f.companies, f.reference, f.profile, o), after = await replay(f.kept, f.companies, f.reference, f.profile, { ...o, later: { answer: await answers(j, saved, used) } }); io.write("recovery-pages", pages);
-    io.write("recovery-result", { kind: KIND, not_the_benchmark: true, not_the_sealed_evaluation: true, human_reviewed: false, plan: hash, spent_usd: spentUsd(j), halt: j.halt, before, after }); for (const l of reassess(before, after, j, saved, used)) io.say(l); if (j.halt) io.say(`\nIT STOPPED EARLY: ${j.halt}.`); return 0;
+    io.write("recovery-result-3", { kind: KIND, not_the_benchmark: true, not_the_sealed_evaluation: true, human_reviewed: false, plan: hash, spent_usd: spentUsd(j), halt: j.halt, before, after }); for (const l of reassess(before, after, j, saved, used)) io.say(l); if (j.halt) io.say(`\nIT STOPPED EARLY: ${j.halt}.`); return 0;
   }
   // ── paid ──
   if (flag("plan") !== hash) { io.say(`The fingerprint does not match the list on this computer (${hash}). Nothing was sent.`); return 1; }

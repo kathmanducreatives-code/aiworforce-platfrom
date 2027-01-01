@@ -26,7 +26,7 @@ import type { Observation, SearchHit, WatchSubject } from "../lisa/types.ts";
 import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import type { CompanyRecord, CompanySubject, Fact, Outcome, ResearchRequest, TopicSource } from "./contract.ts";
 import type { EventView } from "./events.ts";
-import { type Asked, claim, claimsFromSite, contested, type Identity, type IdentityClaim, judgeSite, linkedinSlug, type SiteVerdict } from "./identity.ts";
+import { type Asked, claim, claimsFromSite, contested, type Identity, type IdentityClaim, judgeSite, linkedinSlug, proven, type SiteVerdict } from "./identity.ts";
 import { articleKey, fromArticle, nextArticle } from "./articles.ts";
 import { factsFromDocument } from "./siteFacts.ts";
 import { hostOf, notAHome, plainlySame } from "./sites.ts";
@@ -96,10 +96,13 @@ async function search(io: Io, a: Ask, s: State, signal: AbortSignal, sources: ("
 }
 const QUOTED = (s: string) => `"${s.replace(/["\n]/g, " ").trim()}"`;
 const plainWords = (s: string) => s.replace(/[^\p{L}\p{N}$%.,' -]+/gu, " ").split(/\s+/).filter(Boolean).slice(0, 9).join(" ");
+/** For READING an answer: what only names an address that is not proven to be theirs is not about them. */
+const readerOf = (s: State): WatchSubject => ({ ...subjectOf(s), domain: proven(s.identity?.site) ? s.identity!.site.value : null });
+/** For ASKING: an address that is well supported makes a better question. */
 const subjectOf = (s: State): WatchSubject => { const c = company(s)!; return { kind: "tracked_company", domain: settledSite(s), name: c.name, origin: "watchlist", categories: [s.request.category], cadence_minutes: 0, limits: { max_searches: 1 } }; };
 function observed(hits: readonly SearchHit[], s: State, query: string): Found {
   const observations: Observation[] = [], left_out: Record<string, number> = {};
-  for (const h of hits) { const x = extract(h, subjectOf(s), s.request.category); observations.push(...x.observations); for (const d of x.dropped) left_out[d.reason] = (left_out[d.reason] ?? 0) + 1; }
+  for (const h of hits) { const x = extract(h, readerOf(s), s.request.category); observations.push(...x.observations); for (const d of x.dropped) left_out[d.reason] = (left_out[d.reason] ?? 0) + 1; }
   // The search looked for the NAME. When it brings up a page on an address that carries that name, either titled with it or
   // telling the news itself, the search names this address too. One voice, however many of its pages it found. An address
   // that was part of the question is no answer to it.
@@ -159,19 +162,19 @@ const firecrawlNews: Source = {
 /** LISA's page reader, for an article that left a question open. The same request as hers, so an answer she has paid for is found again. */
 const firecrawlArticle: Source = {
   id: "firecrawl/read_article", provider: "firecrawl", owner: "the publishers", answers: ["event_details"], agents: ALL, evidence: "web_page", licence: "public_source", keep_days: 7, timeout_ms: 30_000, validated: true, own_ledger: false,
-  ask(s) { const a = company(s) ? nextArticle(s, subjectOf(s)) : null; return a ? { options: { url: a.url }, usd: usd(1) } : null; },
+  ask(s) { const a = company(s) ? nextArticle(s, readerOf(s)) : null; return a ? { options: { url: a.url }, usd: usd(1) } : null; },
   async send(a, s, io, signal) {
-    const next = nextArticle(s, subjectOf(s)), url = String(a.options.url), article = articleKey(url); if (next?.url !== url) return failed({ outcome: "refused", detail: "address_not_allowed" }, 0);
+    const next = nextArticle(s, readerOf(s)), url = String(a.options.url), article = articleKey(url); if (next?.url !== url) return failed({ outcome: "refused", detail: "address_not_allowed" }, 0);
     const w = watched(io.firecrawl!.fetch), p = await firecrawlPageSource(io.firecrawl!.key, w.fetch as typeof fetch).fetch(url, { signal }), no = firecrawlCharge(w.seen);
     if (no) return { ...failed(no, a.usd), found: { article } };
     if (p.status !== "ok") return { outcome: "nothing", usd: usd(p.credits), detail: p.status, found: { article } };
-    const more = fromArticle(next, { markdown: p.markdown, final_url: p.final_url }, s, subjectOf(s));
+    const more = fromArticle(next, { markdown: p.markdown, final_url: p.final_url }, s, readerOf(s));
     return { outcome: more.observations.length || more.claims.length ? "answered" : "nothing", usd: usd(p.credits), found: { ...more, article } };
   },
 };
 
 /** Is there an article left that is worth opening? */
-export const moreToRead = (s: State): boolean => !!company(s) && nextArticle(s, subjectOf(s)) !== null;
+export const moreToRead = (s: State): boolean => !!company(s) && nextArticle(s, readerOf(s)) !== null;
 /** The event worth a second source: recent, and told by nobody independent and not by the company itself. */
 export const uncorroborated = (s: State): EventView | null => s.events.find((e) => (e.state === "current" || e.state === "planned" || e.state === "undated") && e.support === "single_source" && e.category === s.request.category) ?? null;
 const firecrawlSecond: Source = {

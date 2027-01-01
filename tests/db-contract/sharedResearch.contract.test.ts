@@ -1,7 +1,7 @@
 // SHARED RESEARCH THROUGH THE REAL ENDPOINT. Real Postgres, PostgREST, credit ledger, Brain loader, LISA writer and handler.
 // Made up: the providers' answers. Every company is fictional and nothing leaves this machine.
 import { assert, assertEquals as same } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { as, opts, sql, team, type Person } from "./lib/brainMemory.ts";
+import { as, memoryWrite, opts, sql, team, type Person } from "./lib/brainMemory.ts";
 import { loadCompanyBrainContext, type LoaderDb } from "../../supabase/functions/_shared/companyBrainContextLoader.ts";
 import { rpcSignalStore } from "../../supabase/functions/_shared/lisa/persistence.ts";
 import { handleCollab, type AdminClient } from "../../supabase/functions/agent-collaboration/handler.ts";
@@ -43,16 +43,17 @@ Deno.test({ name: "SR2: plan (free) > approve exactly that > run > the next agen
   // Another limit, another agent, another Brain or no approval: not this question.
   for (const o of [{ approval: "b".repeat(64) }, { approval: p.body.plan.approval, max_usd: 0.04 }, { approval: p.body.plan.approval, agent: "lisa" }]) same((await call({ action: "research_run", ...about, ...o }, e.ed, env, e.fetch)).status, 409, JSON.stringify(o));
   same(e.world.sent.length, 0);
-  const r = await call({ action: "research_run", ...about, approval: p.body.plan.approval }, e.ed, env, e.fetch); same([r.status, r.body.stop, r.body.note.company.site, r.body.note.company.site_status, r.body.note.fit.value], [200, "nothing_worth_asking", "northstar-mfg.com", "supported", "fits"]);
-  // Not "answered": a second address is still stated. The fit is known, and the open question is named.
+  const r = await call({ action: "research_run", ...about, approval: p.body.plan.approval }, e.ed, env, e.fetch); same([r.status, r.body.stop, r.body.note.company.site, r.body.note.company.site_status, r.body.note.fit.value, r.body.note.fit.provisional], [200, "nothing_worth_asking", "northstar-mfg.com", "supported", "unknown", "fits"]);
+  // Not "answered": a second address is still stated. The company that was FOUND fits. Whether it is the one meant is open, so nobody is called a fit.
   same(r.body.missing, [{ fact: "site_proof", state: "found_but_not_settled", why: "another_address_is_stated_as_well" }]);
   // LISA's article came from the company's own site. That address is not dropped because a provider names another one.
   same([r.body.note.company.other_addresses_stated, r.body.note.next_step.includes("northstar.example")], [["northstar.example"], true]);
   assert(r.body.spent_usd > 0 && r.body.spent_usd <= 0.05); same([e.world.sent.map((x) => x.what), await credits(e.ws)], [["firecrawl/page", "apify/company_record", "firecrawl/page", "firecrawl/search"], 7], "a page that could not be opened costs nothing, and one last search for the address that is still open"); await keepAlive(e.ws);
-  const sent = e.world.sent.length, again = await call({ action: "research_plan", ...about }, e.ed, env); same([again.body.plan.at_most_usd, again.body.plan.first_requests, again.body.plan.known.fit.value], [0, [], "fits"]);
-  // ORION's proposal now carries the better address, what is not known, and the evidence. Nothing is sent and nothing is approved.
+  const sent = e.world.sent.length, again = await call({ action: "research_plan", ...about }, e.ed, env); same([again.body.plan.at_most_usd, again.body.plan.first_requests, again.body.plan.known.fit.value, again.body.plan.known.fit.provisional], [0, [], "unknown", "fits"]);
+  // ORION's proposal carries what is not known and the evidence. The best guess at the address is in the note, with its status, and
+  // never in the place where ATLAS reads the company's own address. Nothing is sent and nothing is approved.
   const q = await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal }, e.ed, env); same([q.body.results.map((x: { outcome: string }) => x.outcome), e.world.sent.length], [["created", "created"], sent]);
-  const [h] = await sql`select payload, status, evidence from public.agent_handoffs where workspace_id = ${e.ws} and kind = 'atlas_research'`; same([h.payload.company.domain, h.payload.research.needs_approval_by, h.status], ["northstar-mfg.com", "a_person", "awaiting_review"]); assert(h.evidence.some((x: { ref: string }) => x.ref.startsWith("research_evidence:")));
+  const [h] = await sql`select payload, status, evidence from public.agent_handoffs where workspace_id = ${e.ws} and kind = 'atlas_research'`; same([h.payload.company, h.payload.prefilled_mission.company_domain, h.payload.research.company.site, h.payload.research.company.site_status, h.payload.research.needs_approval_by, h.status], [{ name: "Northstar Manufacturing", domain: null, domain_verified: false }, null, "northstar-mfg.com", "supported", "a_person", "awaiting_review"]); assert(!h.payload.prefilled_mission.query.includes("northstar-mfg.com") && h.payload.prefilled_mission.query.includes("not proven which company")); assert(h.evidence.some((x: { ref: string }) => x.ref.startsWith("research_evidence:")));
   // The same signal proposed again, with or without research, is the same handoff.
   for (const v of [env, BASE]) same((await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal }, e.ed, v)).body.results.map((x: { outcome: string }) => x.outcome), ["duplicate", "duplicate"]);
   assert((await call({ action: "board", workspace_id: e.ws }, e.vw, env)).body.board.items.length > 0);
@@ -76,4 +77,44 @@ Deno.test({ name: "SR5: LYRA gets public sources about its own topics, never a c
   const e = await space(), env = on(e.ws), about = { workspace_id: e.ws, agent: "lyra", terms: ["plant automation"] }, p = (await call({ action: "research_plan", ...about }, e.ed, env)).body.plan; assert(!p.sources.some((s: string) => s.startsWith("apify")));
   const r = await call({ action: "research_run", ...about, approval: p.approval }, e.ed, env, e.fetch); same([r.body.topics.length, r.body.note, e.world.sent.length], [3, null, 1]);
   for (const bad of [{ terms: [] }, { terms: ["a", "b"] }, { agent: "brain" }, { agent: "atlas", signal_id: "x" }, { max_usd: 50 }, { max_usd: -1 }]) same((await call({ action: "research_plan", ...about, ...bad }, e.ed, env)).status, 400, JSON.stringify(bad));
+} });
+
+Deno.test({ name: "SR6: an address that is only possibly theirs can stop a proposal and an approval, and never passes for theirs", ...opts, fn: async () => {
+  const e = await space(), env = on(e.ws), about = { workspace_id: e.ws, agent: "atlas", signal_id: e.signal };
+  // The customer excluded the company at the address that only the company record will name. Nobody can know that yet.
+  await memoryWrite(e.ws, e.owner, "set", { kind: "preference", category: "exclusions", fact_key: "exclusion.company:northstar-mfg", value_type: "object", value: { type: "company", value: "northstar-mfg.com" } });
+  const first = await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal }, e.ed, env); same(first.body.results.map((x: { outcome: string }) => x.outcome), ["created", "created"]);
+  const [h] = await sql`select id, payload from public.agent_handoffs where workspace_id = ${e.ws} and kind = 'atlas_research'`; assert(!("research" in h.payload));
+  const a = (await call({ action: "research_plan", ...about }, e.ed, env)).body.plan.approval, r = await call({ action: "research_run", ...about, approval: a }, e.ed, env, e.fetch); await keepAlive(e.ws);
+  // Two addresses are stated, and the only company on file is the one that was ruled out. Nothing more is bought, and no address is picked.
+  same([r.body.stop, r.body.note.company.site, r.body.note.company.site_status, r.body.note.fit.value, r.body.note.next_step], ["identity_unclear", null, "ambiguous", "unknown", "Ask a person which of these companies is meant."]);
+  // The Brain did not change, and the proposal is older than the finding. Approving it would pass over what is known now.
+  const no = await call({ action: "decide", workspace_id: e.ws, handoff_id: h.id, decision: "approve" }, e.ed, env); same([no.status, no.body.error], [409, "research_changed_not_recommended"]); assert(no.body.detail.includes("may be the company at northstar-mfg.com"), no.body.detail);
+  const again = await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal }, e.ed, env); same([again.status, again.body.blocked], [409, "excluded_by_brain"]);
+  // Saying no stays possible.
+  same((await call({ action: "decide", workspace_id: e.ws, handoff_id: h.id, decision: "reject" }, e.ed, env)).body.ok, true);
+} });
+
+Deno.test({ name: "SR7: a proposal from before the research never carries its unproven address into the mission", ...opts, fn: async () => {
+  const e = await space(), env = on(e.ws), about = { workspace_id: e.ws, agent: "atlas", signal_id: e.signal }, at = (action: string, v: Record<string, string> = env) => call({ action, workspace_id: e.ws, handoff_id: id }, e.ed, v);
+  // Proposed without research: the address the news came from is taken as theirs, as always.
+  await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal }, e.ed, BASE); const [h] = await sql`select id, payload from public.agent_handoffs where workspace_id = ${e.ws} and kind = 'atlas_research'`, id = h.id as string, was = JSON.stringify(h.payload); same(h.payload.company.domain, "northstar.example");
+  // Research names a second address, so neither is proven. Then a person approves the older proposal.
+  const a = (await call({ action: "research_plan", ...about }, e.ed, env)).body.plan.approval, r = await call({ action: "research_run", ...about, approval: a }, e.ed, env, e.fetch); same(r.body.note.company.site_status, "supported"); await keepAlive(e.ws);
+  same((await call({ action: "decide", workspace_id: e.ws, handoff_id: id, decision: "approve" }, e.ed, env)).body.ok, true);
+  const plan = await at("atlas_plan"), launch = await at("atlas_launch"); same([launch.body.ok, launch.body.launch.company_domain, plan.body.plan.company_domain, plan.body.request.company], [true, null, null, { name: "Northstar Manufacturing", domain: null, domain_verified: false }]);
+  for (const text of [launch.body.launch.message, plan.body.plan.query]) assert(!text.includes("northstar.example") && !text.includes("northstar-mfg.com") && text.includes("not proven which company"), text);
+  // A lead of another company that was saved in the meantime is not its result.
+  const [other] = await sql`insert into public.accounts (workspace_id, name, domain) values (${e.ws}, 'Halden Valves', 'northstar.example') returning id`; await sql`insert into public.lead_candidates (workspace_id, account_id, status, created_at) values (${e.ws}, ${other.id}, 'rejected', now() + interval '1 day')`; const sync = await at("atlas_sync"); same([sync.body.synced, sync.body.reason], [false, "no_saved_result_yet"]);
+  // What was approved stays as it was stored. Without research everything is as before.
+  const [after] = await sql`select payload from public.agent_handoffs where id = ${id}`; same(JSON.stringify(after.payload), was); same((await at("atlas_launch", BASE)).body.launch.company_domain, "northstar.example");
+  // Ruled out after the approval, under an address that research named: the mission does not start.
+  await memoryWrite(e.ws, e.owner, "set", { kind: "preference", category: "exclusions", fact_key: "exclusion.company:northstar-mfg", value_type: "object", value: { type: "company", value: "northstar-mfg.com" } });
+  const no = await at("atlas_launch"); same([no.status, no.body.error], [409, "research_changed_not_recommended"]); assert(no.body.detail.includes("may be the company at northstar-mfg.com"));
+} });
+
+Deno.test({ name: "SR8: a teammate's no to the company at a possible address holds the proposal back", ...opts, fn: async () => {
+  const e = await space(), env = on(e.ws), about = { workspace_id: e.ws, agent: "atlas", signal_id: e.signal }, a = (await call({ action: "research_plan", ...about }, e.ed, env)).body.plan.approval; await call({ action: "research_run", ...about, approval: a }, e.ed, env, e.fetch); await keepAlive(e.ws);
+  await sql`insert into public.brain_decision_events (workspace_id, subject_kind, subject_ref, outcome, decided_by, decided_at, source_surface, idempotency_key) values (${e.ws}, 'recommendation', 'northstar-mfg.com', 'rejected', ${e.owner.id}, now(), 'orion_card', ${crypto.randomUUID()})`;
+  const r = (await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal, kinds: ["atlas_research"] }, e.ed, env)).body.results[0]; same([r.outcome, r.id], ["rejected_account", null]); assert(r.detail.includes("it may be the company at northstar-mfg.com"), r.detail);
 } });

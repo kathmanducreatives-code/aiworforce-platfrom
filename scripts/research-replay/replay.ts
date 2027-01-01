@@ -1,5 +1,5 @@
 // THE NEW SHARED-RESEARCH RULES ON ANSWERS THAT WERE ALREADY PAID FOR. Free: no key is read, no paid request can be sent.
-// It reads out/test.json of the first ten companies and works each company out again with research/ (shared-research-2).
+// It reads out/test.json of the first ten companies and works each company out again with research/ (shared-research-3).
 // When out/replay.json of the first version of the rules is there, it is read, left as it is, and printed beside the new result.
 //
 //   replay.ts --reference=reference/reference.json                 from the saved answers only
@@ -14,7 +14,12 @@
 // "gone". Now the same article is the same article, and for every finding that is really gone the step is named at which it was
 // lost. The rules did not change. The file of the first comparison, out/replay-2.json, is not written again.
 //
-// What is printed, and out/replay-2b.json, hold ids, counts and fixed words only. No name, address, link or text of a provider.
+// THE THIRD VERSION OF THE RULES, also 2027-01-01. A lead needs a company that is PROVEN to be the one meant, a size and country
+// that are proven to be its own, and an event told by itself or by two independent sources. Before, "well supported" was enough,
+// so one recommendation stood beside the remark that its company was not proven. Results of the second version stay in
+// out/replay-2.json, out/replay-2b.json and out/recovery-result.json. This version writes files of its own.
+//
+// What is printed, and out/replay-3.json, hold ids, counts and fixed words only. No name, address, link or text of a provider.
 
 import { sha256 } from "../../supabase/functions/_shared/discoveryProviders/alexandria/policy.ts";
 import { readAlexandriaConfig } from "../../supabase/functions/_shared/discoveryProviders/alexandria/config.ts";
@@ -29,13 +34,13 @@ import { type Fit, type Missing, type Objective, OBJECTIVES, RESEARCH_CONTRACT, 
 import { articleKey } from "../../supabase/functions/_shared/research/articles.ts";
 import { memoryEvidence } from "../../supabase/functions/_shared/research/evidence.ts";
 import { type Gateway, gateway, memoryMeter } from "../../supabase/functions/_shared/research/gateway.ts";
-import { claimsFromSite, judgeSite, linkedinSlug } from "../../supabase/functions/_shared/research/identity.ts";
+import { claimsFromSite, judgeSite, linkedinSlug, proven } from "../../supabase/functions/_shared/research/identity.ts";
 import { research } from "../../supabase/functions/_shared/research/run.ts";
 import { extract } from "../../supabase/functions/_shared/lisa/extract.ts";
 import { firecrawlSource } from "../../supabase/functions/_shared/lisa/providers.ts";
 import { factsFromHtml } from "../../supabase/functions/_shared/research/siteFacts.ts";
 import { type Answer, type Ask, askedAbout, CREDIT_USD, namedIn, type Source, SOURCES, type State } from "../../supabase/functions/_shared/research/sources.ts";
-import { STEPS, standing, type Step } from "../../supabase/functions/_shared/research/standing.ts";
+import { LEAD_STEPS, STEPS, standing, type Step } from "../../supabase/functions/_shared/research/standing.ts";
 import { checkAutomated } from "../alexandria-bench/paired/automated.ts";
 import { type Company, customerOf } from "../alexandria-bench/paired/paired.ts";
 import { type Done, type Kept, plainSpent, type Profile } from "../alexandria-bench/paired/run.ts";
@@ -45,7 +50,7 @@ import type { Results } from "../alexandria-bench/paired/paired.ts";
 import type { Reference } from "../reference-data/reference.ts";
 import { type Follow, followPage, hostOf, isRight, plainlySame, type SameSite, wasChecked } from "../reference-data/sameSite.ts";
 
-export const METHOD = "shared-research-2, replayed on saved answers" as const;
+export const METHOD = "shared-research-3, replayed on saved answers" as const;
 const WS = "00000000-0000-4000-8000-000000000001", IDS = SOURCES.map((s) => s.id);
 const read = (k: string) => ({ SHARED_RESEARCH_ENABLED: "true", SHARED_RESEARCH_WORKSPACES: WS, SHARED_RESEARCH_TESTING_WORKSPACES: WS, SHARED_RESEARCH_SOURCES: IDS.join(","), SHARED_RESEARCH_MAX_USD_PER_RUN: "5",
   ALEXANDRIA_ENABLED: "true", ALEXANDRIA_WORKSPACES: WS, ALEXANDRIA_TESTING_WORKSPACES: WS, ALEXANDRIA_MONTHLY_CREDITS: "5000", ALEXANDRIA_TERMS_ACCEPTED: "companyenrich,predictleads,sec-gov,firecrawl-trends", ALEXANDRIA_FIRECRAWL_API_KEY: "none" } as Record<string, string>)[k];
@@ -123,7 +128,7 @@ async function one(k: Kept, c: Company, done: Done, profile: Profile, limit: num
   // The benchmark's first path read this very answer. So the step at which the new rules let go of it can be named exactly.
   const lostAt = (link: string | null): string => {
     const h = hits.find((y) => y.url && link && articleKey(y.url) === articleKey(link)); if (!h) return "its_link_is_not_in_the_saved_news_answer";
-    const x = extract(h, { kind: "tracked_company", domain: i.site.value, name: c.name, origin: "watchlist", categories: [profile.category], cadence_minutes: 0, limits: { max_searches: 1 } }, profile.category); if (x.observations.length) return "it_was_read_and_then_left_out";
+    const x = extract(h, { kind: "tracked_company", domain: proven(i.site) ? i.site.value : null, name: c.name, origin: "watchlist", categories: [profile.category], cadence_minutes: 0, limits: { max_searches: 1 } }, profile.category); if (x.observations.length) return "it_was_read_and_then_left_out";
     const opened = known.some((y) => y.claim === "asked" && (y.value as { source: string }).source === "firecrawl/read_article" && articleKey(String(JSON.parse((y.value as { ask: string }).ask).url)) === articleKey(link!)); return `${x.dropped[0]?.reason ?? "nothing_was_read"}_${opened ? "also_in_the_article" : "in_the_search_result_and_the_article_was_not_opened"}`;
   };
   const gone = (tool: string, link: string | null): string => {
@@ -187,6 +192,9 @@ const CAUSE: Record<NoFinding, string> = { identity: "it was not clear which com
 const COULD_TELL: Record<string, string> = { "firecrawl/company_page": "whether that address is theirs", "firecrawl/find_website": "which address is theirs", "firecrawl/company_news": "whether anything happened", "firecrawl/read_article": "the day, or which company the article means", "firecrawl/second_source": "whether somebody else reports the same event", "apify/company_record": "size, country and website" };
 export const couldTell = (source: string) => COULD_TELL[source] ?? (source.includes("autocomplete") ? "another address for this name (free)" : source.includes("news-events") ? "developments no article had" : "one more fact");
 
+/** Must always be 0: a lead at a company that is not proven to be the one meant, or beside any remark that says so. */
+export const leadWithoutProof = (r: Row): number => r.findings.filter((y) => LEAD_STEPS.has(y.step) && (r.website.status !== "verified" || r.website.open > 0 || y.lacks.some((l) => l !== "not_a_trigger_the_customer_named"))).length;
+
 export function show(x: Replay, first: First | null = null): string[] {
   const n = (f: (r: Row) => boolean) => x.rows.filter(f).length, add = (f: (r: Row) => number) => x.rows.reduce((t, r) => t + f(r), 0), sum = (f: (r: Row) => number) => +add(f).toFixed(4), pad = (v: string | number, w: number) => String(v).padEnd(w), asked = x.rows.flatMap((r) => r.asked), lacking = x.rows.flatMap((r) => r.lacking.map((l) => ({ ...l, id: r.id })));
   const per = <T>(xs: readonly T[], id: (v: T) => string, usd: (v: T) => number) => [...new Set(xs.map(id))].sort().map((i) => { const m = xs.filter((v) => id(v) === i); return `${i} ${m.length} ($${m.reduce((t, v) => t + usd(v), 0).toFixed(4)})`; }).join(", ") || "none", spare = x.rows.flatMap((r) => r.not_bought_again), tally = (xs: readonly string[]) => [...new Set(xs)].sort().map((i) => `${i} ${xs.filter((v) => v === i).length}`).join(", ") || "none";
@@ -199,9 +207,10 @@ export function show(x: Replay, first: First | null = null): string[] {
     `BEFORE AND AFTER${" ".repeat(33)}${cols.map((c, i) => pad(c, [13, 20, 15, 8][i])).join("")}`.trimEnd(),
     ...(["right", "WRONG", "none", "not_checked"] as const).map(web), line("wrong and called verified", "-", "-", f1((r) => r.website.now === "WRONG" && r.website.status === "verified"), n((r) => r.website.now === "WRONG" && r.website.status === "verified")),
     line("wrong and called supported", "-", "-", f1((r) => r.website.now === "WRONG" && r.website.status === "supported"), n((r) => r.website.now === "WRONG" && r.website.status === "supported")),
-    fit("right", "fit right"), fit("WRONGLY_A_FIT", "wrongly a fit"), fit("wrongly_refused", "wrongly refused"), fit("not_decided", "fit not decided"),
+    fit("right", "fit right, for the company found"), line("  and proven to be the company meant", null, null, first ? first.rows.filter((r) => r.fit.now === "right" && r.website.status === "verified").length : null, n((r) => r.fit.now === "right" && r.website.status === "verified")), fit("WRONGLY_A_FIT", "wrongly a fit"), fit("wrongly_refused", "wrongly refused"), fit("not_decided", "fit not decided"),
     line("findings shown, all", then("today", "claims"), then("with_alexandria", "claims"), firstShown, all.length), line("  of these with an exact day", then("today", "dated"), then("with_alexandria", "dated"), null, all.filter((y) => y.dated).length),
-    step("reported", "  reported, something is open"), step("company_development", "  happened at the company"), step("relevant_development", "  matters, and is not a lead"), step("qualified_opportunity", "  the company fits"), step("buying_intent_evidence", "  and a named trigger is well supported"),
+    step("reported", "  reported, something is open"), step("company_development", "  happened at the company"), step("relevant_development", "  matters, and is not a lead"), step("qualified_opportunity", "  proven company, and it fits"), step("buying_intent_evidence", "  and a named trigger is well supported"),
+    line("A LEAD WITHOUT A PROVEN COMPANY (must be 0)", null, null, null, x.rows.reduce((t, r) => t + leadWithoutProof(r), 0)),
     line("dollars, all ten", usd(x.paid_then.today), usd(x.paid_then.with_alexandria), first ? usd(first.rows.reduce((t, r) => t + r.asked.reduce((a, b) => a + b.usd, 0), 0)) : null, usd(sum((r) => r.asked.reduce((t, a) => t + a.usd, 0)))), line("  more, at most, for what nobody asked then", null, null, first ? usd(first.rows.reduce((t, r) => t + r.lacking.reduce((a, b) => a + b.usd, 0), 0)) : null, usd(sum((r) => r.lacking.reduce((t, a) => t + a.usd, 0)))), "",
     ...(first ? ["WHY THE FIRST VERSION SHOWED NOTHING, one reason for each company", ...first.rows.map((r) => `  ${pad(r.id, 8)}${((c) => c ? CAUSE[c] : "it showed something")(whyNothing(r))}`), `  together: ${tally(first.rows.map((r) => whyNothing(r) ?? "shown"))}`, ""] : []),
     "WHAT BECAME OF THE OLD FINDINGS, one by one", ...(claims.length ? claims.map((c) => `  ${pad(c.id, 20)}${pad(c.path, 22)}${pad(c.now, 24)}${c.because}. Exact day then: ${c.dated_then ? "yes" : "no"}${c.dated_now === null ? "" : `, now: ${c.dated_now ? "yes" : "no"}`}`) : ["  there were none"]), `  together: ${tally(claims.map((c) => c.now))}`,
@@ -231,5 +240,5 @@ if (import.meta.main) {
   if (!flag("reference") || !(limit > 0 && limit <= 5)) { console.error("Use --reference=reference/reference.json, and if you like --open-pages and --limit=0.05"); Deno.exit(2); }
   const f = savedFiles(dir, flag("reference")!), x = await replay(f.kept, f.companies, f.reference, f.profile, { today: new Date().toISOString().slice(0, 10), proven: f.proven, follow: Deno.args.includes("--open-pages") ? followPage : null, limit });
   let first: First | null = null; try { const f = JSON.parse(Deno.readTextFileSync(new URL("out/replay.json", dir))) as First; if (String(f.method).startsWith("shared-research-1,")) first = f; } catch { /* the first version was not run here */ }
-  Deno.writeTextFileSync(new URL("out/replay-2b.json", dir), JSON.stringify(x, null, 1) + "\n", { mode: 0o600 }); for (const l of show(x, first)) console.log(l); console.log("Saved as out/replay-2b.json. An earlier out/replay-2.json stays as it is.");
+  Deno.writeTextFileSync(new URL("out/replay-3.json", dir), JSON.stringify(x, null, 1) + "\n", { mode: 0o600 }); for (const l of show(x, first)) console.log(l); console.log("Saved as out/replay-3.json. The files of earlier versions stay as they are.");
 }

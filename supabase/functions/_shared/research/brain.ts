@@ -19,7 +19,9 @@ export function brainLimits(b: SharedBrainContext | null): ResearchRequest["brai
 export interface FitDetail { fit: Fit; /** What speaks against it, or what is not known. */ because: string[] }
 /**
  * For deciding whether more research is worth its price. ATLAS's own qualification stays the one that decides about a lead.
- * "fits" needs every stated requirement to be KNOWN and met. Anything missing is "unknown", never a fit.
+ * "fits" needs every stated requirement to be KNOWN and met. Anything missing is "unknown", never a fit. So is a Brain that
+ * states no requirement at all.
+ * This is about the company that was FOUND. Whether it is the one that was meant is another question: standing.ts, `provenFit`.
  */
 export function fitDetail(b: SharedBrainContext | null, i: { identity: Identity; record: CompanyRecord | null }, now: Date): FitDetail {
   if (!b) return { fit: "unknown", because: ["no_company_brain"] };
@@ -44,5 +46,6 @@ export function fitDetail(b: SharedBrainContext | null, i: { identity: Identity;
   }
   // Industry labels differ from one source to the next, so a label that does not match is a question and not a "no".
   if (icp.industries.length && !(r?.industry && icp.industries.some((x) => exclusionMatches(r.industry, x)))) missing.push(r?.industry ? "industry_label_does_not_match" : "industry_not_known");
+  if (min === null && max === null && !icp.geography.length && !icp.industries.length) missing.push("the_company_brain_names_no_requirement");
   return missing.length ? { fit: "unknown", because: missing } : { fit: "fits", because: [] };
 }

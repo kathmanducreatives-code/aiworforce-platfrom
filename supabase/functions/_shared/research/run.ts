@@ -7,10 +7,11 @@ import { articleKey } from "./articles.ts";
 import { assertion, type Assertion, type ClaimType, type Draft, type EvidenceStore, isIdentity, subjectKeys, toIdentityClaim } from "./evidence.ts";
 import { events } from "./events.ts";
 import type { Gateway } from "./gateway.ts";
-import { type Identity, type IdentityClaim, settleIdentity, type SiteVerdict } from "./identity.ts";
+import { type Identity, type IdentityClaim, proven, settleIdentity, type SiteVerdict } from "./identity.ts";
 import { known, next, sure, TRIES, type Tried } from "./planner.ts";
 import { type Answer, type Ask, type Found, type Source, SOURCES, type State } from "./sources.ts";
 import { plainlySame } from "./sites.ts";
+import { addressSpells } from "../lisa/extract.ts";
 import { normalizeUrl } from "../lisa/sourceQuality.ts";
 import type { Observation } from "../lisa/types.ts";
 
@@ -37,12 +38,17 @@ function settle(s: State, left: Record<string, number>, judged: ReadonlySet<stri
   const subject = s.request.subject;
   if (subject.kind === "company") {
     const i = s.identity = settleIdentity(subject.name, s.claims, [], s.pages), newest = [...s.records].sort((a, b) => b.seen_on.localeCompare(a.seen_on)), sites = [i.site.value, ...i.alternates].filter((x): x is string => !!x);
+    const here = (x: CompanyRecord) => x.site !== null && sites.some((y) => plainlySame(x.site!, y) !== null || s.pages[x.site!]?.landed === y);
     // The record of THIS company: its LinkedIn page or its site. Of two records with one name, none is picked.
     // While it is open which website is theirs, a record found under the name alone could be somebody else's.
-    s.record = i.site.status === "ambiguous" && i.linkedin.status !== "verified" ? null : newest.find((x) => i.linkedin.value !== null && x.linkedin === i.linkedin.value) ?? agreeing(newest.filter((x) => x.site !== null && sites.some((y) => plainlySame(x.site!, y) !== null || s.pages[x.site!]?.landed === y)));
+    // A record that names another website than the one that was settled on is somebody else's, unless its page is proven.
+    s.record = i.site.status === "ambiguous" && i.linkedin.status !== "verified" ? null : newest.find((x) => i.linkedin.value !== null && x.linkedin === i.linkedin.value && (i.linkedin.status === "verified" || x.site === null || !sure(s) || here(x))) ?? agreeing(newest.filter(here));
   }
-  // A report on the company's own address is its own word, also when it was found before that address was known.
-  const home = s.identity && sure(s) ? [s.identity.site.value!, ...s.identity.alternates] : [], told = s.observations.map((o) => o.source_type === "news" && home.some((h) => plainlySame(o.source_domain, h) !== null) ? { ...o, source_type: "company_site" as const } : o);
+  // A report on the company's own PROVEN address is its own word, also when it was found before that address was known. On an
+  // address that is only probably theirs it is neither their word nor an independent voice for them: it counts for nothing more.
+  const home = s.identity && sure(s) ? [s.identity.site.value!, ...s.identity.alternates] : [], sayso = proven(s.identity?.site), name = subject.kind === "company" ? subject.name : "";
+  const told = s.observations.map((o): Observation => !home.some((h) => plainlySame(o.source_domain, h) !== null) ? o : sayso ? o.source_type === "news" ? { ...o, source_type: "company_site" } : o
+    : o.source_type === "news" || (o.source_type === "company_site" && !judged.has(o.source_url) && !addressSpells(o.source_domain, name)) ? { ...o, source_type: "syndicated" } : o);
   const e = events(told, s.identity?.site.value ?? (subject.kind === "company" ? companyNameKey(subject.name) : "topic"), s.now, judged);
   s.events = e.events; for (const k of Object.keys(e.left_out)) left[k] = e.left_out[k];
 }
@@ -68,7 +74,8 @@ export async function research(r: ResearchRequest, d: ResearchDeps): Promise<Res
   }
   settle(s, left, judged);
   if (excluded(s)) return done("excluded_by_brain");
-  const keys = () => subjectKeys(r.subject, { site: s.identity?.site.status === "verified" ? s.identity.site.value : null, linkedin: s.identity && ["verified", "supported"].includes(s.identity.linkedin.status) ? s.identity.linkedin.value : null });
+  // Only under what is proven. Under a guessed page, news about one company would be read later as news about its namesake.
+  const keys = () => subjectKeys(r.subject, { site: proven(s.identity?.site) ? s.identity!.site.value : null, linkedin: proven(s.identity?.linkedin) ? s.identity!.linkedin.value : null });
   const remember = async () => { for (const a of await d.store.read(r.workspace_id, keys(), d.now)) {
     // Kept while this workspace was one of our own for testing. Once it serves a customer, the terms no longer cover it.
     if (ids.has(a.id) || (a.licence === "unconfirmed" && purposeOf(d.config, r.workspace_id) === "customer")) continue;

@@ -12,6 +12,7 @@
 // (the service-key `atlas_report` hook stays the path for ATLAS's own reports).
 
 import { RECORD_ACTOR } from "../commercial/discoveryBridge.ts";
+import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import { atlasResultFromMission, type AtlasResearchResult } from "./atlasToOrion.ts";
 import type { HandoffStatus } from "./contract.ts";
 import type { HeldFact, HeldFactsV1, ResearchNeed } from "../signalHandoff.ts";
@@ -111,6 +112,7 @@ function confidenceOf(l: SavedLeadRow): "high" | "medium" | "low" {
   return Array.isArray(l.checks) && l.checks.some((c) => (c as { actor?: unknown } | null)?.actor === RECORD_ACTOR && (c as { result?: unknown }).result !== "unknown") ? "medium" : "low";
 }
 
+const plainDomain = (v: string | null | undefined) => String(v ?? "").toLowerCase().replace(/^www\./, "");
 /**
  * The ATLAS result a saved lead row supports, or null when ATLAS has not
  * finished (no row since approval, or a row still `new`). Only rows written
@@ -118,13 +120,16 @@ function confidenceOf(l: SavedLeadRow): "high" | "medium" | "low" {
  */
 export function resultFromSavedLead(h: LinkableHandoff, rows: readonly SavedLeadRow[]): AtlasResearchResult | null {
   const since = h.decided_at ? Date.parse(h.decided_at) : NaN;
-  const domain = String(h.company?.domain ?? "").toLowerCase().replace(/^www\./, "");
+  // Without a proven address only a lead with the same NAME can be this mission's. Any other lead saved in the meantime is not.
+  const domain = plainDomain(h.company?.domain), name = companyNameKey(h.company?.name ?? "");
   const mine = rows
     .filter((r) => Number.isFinite(since) && Date.parse(r.created_at) >= since)
-    .filter((r) => !domain || String(r.accounts?.domain ?? "").toLowerCase().replace(/^www\./, "") === domain)
+    .filter((r) => domain ? plainDomain(r.accounts?.domain) === domain : !!name && companyNameKey(r.accounts?.name ?? "") === name)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const lead = mine.find((r) => r.status === "qualified" || r.status === "rejected");
   if (!lead) return null;
+  // Two companies of this name were saved: which one the handoff meant is for a person to say.
+  if (!domain && new Set(mine.map((r) => plainDomain(r.accounts?.domain)).filter(Boolean)).size > 1) return null;
   return atlasResultFromMission({
     handoff_id: h.id, signal_id: h.signal_ids[0] ?? null,
     company: { name: String(h.company?.name ?? lead.accounts?.name ?? ""), domain: h.company?.domain ?? null },

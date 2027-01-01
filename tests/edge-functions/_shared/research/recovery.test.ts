@@ -73,8 +73,9 @@ const one = (people: [number, number], hq: [string, string], date: string | null
 
 Deno.test("a development at a company that is no customer is market news: one cheap look, never a lead", async () => {
   const w = one([5001, 10000], ["Bonn", "Germany"], "2026-12-01"), { r, asked } = await ask(w, {}, {});
-  same([r.stop, r.fit, steps(r), asked.filter((x) => x !== "alexandria/companyenrich/companies/autocomplete")], ["not_a_fit", "does_not_fit", [["relevant_development", ["does_not_fit"]]], ["apify/company_record", "firecrawl/search"]]);
-  const desk = marketSources(r, judge); same([desk.length, desk[0].role, desk[0].date], [1, "publisher", "2026-12-01"]);
+  same([r.stop, r.fit, steps(r), asked.filter((x) => x !== "alexandria/companyenrich/companies/autocomplete")], ["not_a_fit", "does_not_fit", [["relevant_development", ["the_company_is_not_proven_to_be_the_one_meant", "does_not_fit", "only_one_source"]]], ["apify/company_record", "firecrawl/search"]]);
+  // A company of this name is no customer. Whether it is this one is open, so the news is shown and not made into a public text.
+  same(marketSources(r, judge), []); const sure = structuredClone(r); sure.identity!.site.status = "verified"; const desk = marketSources(sure, judge); same([desk.length, desk[0].role, desk[0].date], [1, "publisher", "2026-12-01"]);
   // ATLAS looks for customers, so for ATLAS the run ends at the record. And an excluded company is not looked at by anybody.
   const atlas = await ask(w, { agent: "atlas", scope: "customers" }, {}); same([atlas.r.stop, atlas.r.events, atlas.asked], ["not_a_fit", [], ["apify/company_record"]]);
   const out = await ask(w, { brain: { fingerprint: "b", excluded_companies: ["Kestrel Works"], excluded_sites: [] } }); same([out.r.stop, out.asked], ["excluded_by_brain", []]);
@@ -83,9 +84,9 @@ Deno.test("a development at a company that is no customer is market news: one ch
 });
 
 Deno.test("no day: kept as reported, one article may give it, and the day is never guessed", async () => {
-  const { r, asked } = await ask(one([51, 200], ["Fulton", "United States"], null)); same([r.events[0].state, steps(r)], ["undated", [["reported", ["no_source_gives_a_day"]]]]); same(r.missing.find((m) => m.fact === "developments"), { fact: "developments", state: "found_but_not_settled", why: "no_source_gives_a_day" }); assert(asked.length <= 6);
+  const { r, asked } = await ask(one([51, 200], ["Fulton", "United States"], null)); same([r.events[0].state, steps(r)], ["undated", [["reported", ["no_source_gives_a_day", "the_company_is_not_proven_to_be_the_one_meant"]]]]); same(r.missing.find((m) => m.fact === "developments"), { fact: "developments", state: "found_but_not_settled", why: "no_source_gives_a_day" }); assert(asked.length <= 6);
   const told = { "https://fulton-sun.example/news/new-plant": { text: "Kestrel Works opens new plant in Fulton, Missouri\n\nDecember 1, 2026\n\nKestrel Works opened a new manufacturing plant in Fulton, Missouri." } };
-  const read = await ask(one([51, 200], ["Fulton", "United States"], null, { pages: { ...front, ...told } })); same([read.r.events.length, read.r.events[0].state, read.r.events[0].date, read.r.events[0].independent_sources], [1, "current", "2026-12-01", 1]); same(steps(read.r)[0][0], "qualified_opportunity");
+  const read = await ask(one([51, 200], ["Fulton", "United States"], null, { pages: { ...front, ...told } })); same([read.r.events.length, read.r.events[0].state, read.r.events[0].date, read.r.events[0].independent_sources], [1, "current", "2026-12-01", 1]); same(steps(read.r), [["relevant_development", ["the_company_is_not_proven_to_be_the_one_meant", "only_one_source"]]]);
   // The same for a company that is no customer, and only once.
   const far = await ask(one([5001, 10000], ["Bonn", "Germany"], null, { pages: { ...front, ...told } })); same([far.r.events[0].state, far.asked.filter((x) => x === "firecrawl/page").length, steps(far.r)[0][0]], ["current", 1, "relevant_development"]);
   // The next agent finds the day in the store and opens nothing again.
