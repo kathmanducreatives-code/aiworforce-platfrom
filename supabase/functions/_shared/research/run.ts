@@ -1,0 +1,127 @@
+// ONE BOUNDED PIECE OF RESEARCH: read what is stored, ask only for what is missing, check it, and stop.
+
+import { companyNameKey } from "../missionContract/namedCompanies.ts";
+import { licenceFor, purposeOf, type ResearchConfig, switchedOff } from "./config.ts";
+import { type CompanyRecord, type Fact, FACTS, type Fit, RESEARCH_CONTRACT, type ResearchRequest, type ResearchResult, requestProblem, type Stop, type TopicSource, type Used } from "./contract.ts";
+import { assertion, type Assertion, type ClaimType, type Draft, type EvidenceStore, isIdentity, subjectKeys, toIdentityClaim } from "./evidence.ts";
+import { events } from "./events.ts";
+import type { Gateway } from "./gateway.ts";
+import { type Identity, type IdentityClaim, settleIdentity, type SiteVerdict } from "./identity.ts";
+import { known, next, TRIES, type Tried } from "./planner.ts";
+import { type Answer, type Found, type Source, SOURCES, type State } from "./sources.ts";
+import { plainlySame } from "./sites.ts";
+import type { Observation } from "../lisa/types.ts";
+
+export interface ResearchDeps {
+  config: ResearchConfig; gateway: Gateway; store: EvidenceStore; now: Date; clock: () => number; sources?: readonly Source[];
+  /** What the asking agent holds already, for example the articles LISA found. Used like any other evidence, never bought or stored again. */ observations?: readonly Observation[]; claims?: readonly IdentityClaim[];
+  /** The agent's own rule, with the approved Company Brain. This engine never decides what a good customer is. */ fit?: (i: { identity: Identity; record: CompanyRecord | null }) => Fit;
+}
+
+const openings = (o: Observation) => o.source_type === "job_board" || o.source_type === "provider_structured";
+function excluded(s: State): boolean {
+  const b = s.request.brain, subject = s.request.subject; if (subject.kind !== "company") return false;
+  const names = [subject.name, ...subject.other_names ?? [], s.record?.name].filter((x): x is string => !!x).map(companyNameKey), sites = [s.identity?.site.value, subject.site].filter((x): x is string => !!x);
+  return b.excluded_companies.some((x) => names.includes(companyNameKey(x))) || b.excluded_sites.some((x) => sites.some((y) => plainlySame(y, x) !== null));
+}
+/** Work everything out again from the plain statements. Nothing is carried over as a conclusion. */
+function settle(s: State, left: Record<string, number>, judged: ReadonlySet<string>): void {
+  const subject = s.request.subject;
+  if (subject.kind === "company") {
+    const i = s.identity = settleIdentity(subject.name, s.claims), newest = [...s.records].sort((a, b) => b.seen_on.localeCompare(a.seen_on)), sites = [i.site.value, ...i.alternates].filter((x): x is string => !!x);
+    // The record of THIS company: its LinkedIn page or its site. Of two records with one name, none is picked.
+    // While it is open which website is theirs, a record found under the name alone could be somebody else's.
+    s.record = i.site.status === "ambiguous" && i.linkedin.status !== "verified" ? null : newest.find((x) => i.linkedin.value !== null && x.linkedin === i.linkedin.value) ?? newest.find((x) => x.site !== null && sites.some((y) => plainlySame(x.site!, y) !== null)) ?? null;
+  }
+  const e = events(s.observations, s.identity?.site.value ?? (subject.kind === "company" ? companyNameKey(subject.name) : "topic"), s.now, judged);
+  s.events = e.events; for (const k of Object.keys(e.left_out)) left[k] = e.left_out[k];
+}
+
+export async function research(r: ResearchRequest, d: ResearchDeps): Promise<ResearchResult> {
+  const problem = requestProblem(r); if (problem) throw new Error(`research request: ${problem}`);
+  const s: State = { request: r, now: d.now, claims: [...d.claims ?? []], identity: null, records: [], record: null, pages: {}, observations: [...d.observations ?? []], events: [], topics: [], interest: [] };
+  const used: Used[] = [], tried: Tried[] = [], left: Record<string, number> = {}, repeats: Record<string, number> = {}, ids = new Set<string>(), t0 = d.clock(), sources = d.sources ?? SOURCES, limit = Math.min(r.limits.usd, d.config.maxUsdPerRun);
+  const judged = new Set((d.observations ?? []).map((o) => o.source_url));
+  let spent = 0, held = 0, fit: Fit = "unknown", stop: Stop | null = null, why: Partial<Record<Fact, string>> = {};
+  const done = (at: Stop): ResearchResult => ({
+    contract: RESEARCH_CONTRACT, request_id: r.request_id, workspace_id: r.workspace_id, agent: r.agent, objective: r.objective, stop: at,
+    answered: FACTS.filter((f) => r.need.includes(f) && known(f, s)), missing: FACTS.filter((f) => r.need.includes(f) && !known(f, s)).map((fact) => ({ fact, why: why[fact] ?? at })),
+    identity: s.identity, record: s.record, fit, events: s.events, topics: s.topics, interest: s.interest, used, spent_usd: +spent.toFixed(5), held_usd: +held.toFixed(5), evidence: [...ids].sort(), left_out: { ...left, ...repeats },
+  });
+  const off = switchedOff(d.config, r.workspace_id); if (off) return done(off);
+
+  // ── what is already known ──
+  if (r.subject.kind === "company") {
+    const c = r.subject, own = { provider: "workspace", source_url: null, seen_on: d.now.toISOString().slice(0, 10) };
+    // `site` comes from a person or from earlier proof, never from a provider: see CompanySubject.
+    if (c.site) s.claims.push({ field: "official_site", value: c.site.toLowerCase(), status: "verified", basis: "person", why: "given_with_the_request", ...own });
+  }
+  settle(s, left, judged);
+  if (excluded(s)) return done("excluded_by_brain");
+  const keys = () => subjectKeys(r.subject, { site: s.identity?.site.status === "verified" ? s.identity.site.value : null, linkedin: s.identity && ["verified", "supported"].includes(s.identity.linkedin.status) ? s.identity.linkedin.value : null });
+  const remember = async () => { for (const a of await d.store.read(r.workspace_id, keys(), d.now)) {
+    // Kept while this workspace was one of our own for testing. Once it serves a customer, the terms no longer cover it.
+    if (ids.has(a.id) || (a.licence === "unconfirmed" && purposeOf(d.config, r.workspace_id) === "customer")) continue;
+    ids.add(a.id); recall(s, a, tried);
+  } };
+  await remember(); settle(s, left, judged);
+
+  // ── ask for what is missing ──
+  for (let step = 0; stop === null; step++) {
+    if (excluded(s)) { stop = "excluded_by_brain"; break; }
+    fit = s.identity && d.fit ? d.fit({ identity: s.identity, record: s.record }) : "unknown";
+    const n = next(s, fit, tried, sources, d.gateway, limit - spent - held);
+    if ("stop" in n) { stop = n.stop; why = n.why; break; }
+    if (step >= r.limits.steps) { stop = "steps"; break; }
+    const ms = r.limits.seconds * 1000 - (d.clock() - t0); if (ms <= 0) { stop = "time"; break; }
+    const a = await d.gateway.call(n.source, n.ask, s, limit - spent - held, ms);
+    tried.push({ source: n.source.id, facts: n.for, ask: JSON.stringify(n.ask.options) });
+    // Somebody else in this workspace asked the same thing a moment ago, or its charge is still unclear. Use what is
+    // stored by now; asking another source for the same facts would pay twice for one answer.
+    if (a.detail === "asked_before") for (let k = 0; k < TRIES; k++) tried.push({ source: "", facts: n.for, ask: "" });
+    if (a.outcome === "charge_unclear") held += a.usd; else spent += a.usd;
+    used.push({ source: n.source.id, facts: n.for, outcome: a.outcome, usd: a.outcome === "charge_unclear" ? 0 : a.usd, held_usd: a.outcome === "charge_unclear" ? a.usd : 0, reused: a.reused ?? false, ...(a.detail ? { detail: a.detail } : {}) });
+    for (const [k, v] of Object.entries(a.found.left_out ?? {})) repeats[k] = (repeats[k] ?? 0) + v;
+    fold(s, a.found); settle(s, left, judged);
+    for (const x of await keep(n.source, n.ask, a, s, keys(), d)) ids.add(x.id);
+    // A company that turned out to be known under its site or page brings its stored evidence with it.
+    await remember(); settle(s, left, judged);
+    if (a.outcome === "charge_unclear") stop = "charge_unclear";
+    else if (a.usd > n.ask.usd + 1e-9) stop = "price_higher_than_approved";
+    else if (a.stop) stop = "provider_stopped";
+  }
+  if (s.identity && d.fit) fit = d.fit({ identity: s.identity, record: s.record });
+  return done(stop);
+}
+
+function fold(s: State, f: Found): void {
+  s.claims.push(...f.claims ?? []); s.observations.push(...f.observations ?? []); s.topics.push(...(f.topics ?? []).filter((t) => !s.topics.some((x) => x.url === t.url))); s.interest.push(...f.interest ?? []);
+  s.records.push(...f.records ?? []);
+  if (f.page) { const { host, ...v } = f.page; s.pages[host] = v; }
+}
+function recall(s: State, a: Assertion, tried: Tried[]): void {
+  if (isIdentity(a)) { s.claims.push(toIdentityClaim(a)); return; }
+  switch (a.claim) {
+    case "company_record": s.records.push(a.value as CompanyRecord); return;
+    case "page_read": { const { host, ...v } = a.value as SiteVerdict & { host: string }; s.pages[host] = v; return; }
+    case "development": case "opening": case "filing": s.observations.push(a.value as Observation); return;
+    case "topic_source": if (!s.topics.some((t) => t.url === (a.value as TopicSource).url)) s.topics.push(a.value as TopicSource); return;
+    case "search_interest": s.interest.push(a.value); return;
+    case "asked": tried.push(a.value as Tried); return;
+  }
+}
+/** Store the plain statements, and that the question was asked. Conclusions ("fits", "relevant") are never stored. */
+async function keep(x: Source, ask: { options: Record<string, unknown> }, a: Answer, s: State, subjects: string[], d: ResearchDeps): Promise<Assertion[]> {
+  if (a.outcome !== "answered" && a.outcome !== "nothing") return [];
+  const base = { workspace_id: s.request.workspace_id, subjects, source: x.id, purchase: a.purchase ?? null, retrieved_at: d.now.toISOString(), licence: licenceFor(d.config, x), purpose: purposeOf(d.config, s.request.workspace_id), keep_days: x.keep_days };
+  const draft = (claim: ClaimType, value: unknown, o: Partial<Draft> = {}): Draft => ({ ...base, claim, value, status: "claimed", basis: "report", why: x.id, provider: x.owner, url: null, published_on: null, ...o });
+  const f = a.found, rows: Draft[] = [
+    ...(f.claims ?? []).map((c: IdentityClaim) => draft(c.field, c.value, { status: c.status, basis: c.basis, why: c.why, provider: c.provider, url: c.source_url })),
+    ...(f.records ?? []).map((x) => draft("company_record", x, { status: "supported", basis: "named_record", url: x.linkedin ? `https://www.linkedin.com/company/${x.linkedin}` : null })), ...(f.page ? [draft("page_read", f.page, { url: `https://${f.page.host}/` })] : []),
+    ...(f.observations ?? []).map((o) => draft(openings(o) ? "opening" : o.source_domain === "sec.gov" ? "filing" : "development", o, { url: o.source_url, published_on: o.event_date })),
+    ...(f.topics ?? []).map((t) => draft("topic_source", t, { url: t.url, published_on: t.published_on })), ...(f.interest ?? []).map((v) => draft("search_interest", v)),
+    draft("asked", { source: x.id, facts: x.answers.filter((y) => s.request.need.includes(y)), ask: JSON.stringify(ask.options) }, { status: "verified" }),
+  ];
+  const out = await Promise.all(rows.map(assertion)); await d.store.write(out);
+  return out;
+}

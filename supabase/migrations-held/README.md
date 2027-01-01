@@ -485,3 +485,15 @@ Alexandria roadmap step 3 (`docs/architecture/alexandria/`): purchase rules on t
 **Depends on** `20261027120000_provider_connections.sql`. The file has no `begin`/`commit`: apply it with `psql -1`. Without it, a purchase attempt fails before anything is sent. **HELD — NOT APPLIED, not approved for any hosted project.** Proven by `tests/db-contract/alexandriaPurchases.contract.test.ts`.
 
 Rollback: `rollback/20261230120000_alexandria_purchases.down.sql` (it has its own transaction). It refuses while any Alexandria purchase is recorded; switch the integration off instead.
+
+## `20270101120000_research_evidence.sql`
+
+The evidence store of the shared research engine (`functions/_shared/research/evidence.ts`): one table, `research_evidence`. One statement per row, with its source, licence, proof and expiry.
+
+- **`research_evidence_read / _write / _dispute / _purge`**, service role only. Members read their own workspace's current rows; the questions that were asked, rows with unconfirmed terms and the record of a dispute are not readable for them.
+- The database itself refuses a provider's statement marked "verified", an unconfirmed licence for a customer, and keeping anything longer than a year.
+- A disputed statement stays disputed when it is fetched again. No row of any other table is written.
+
+**Depends on** the baseline only. The file has no `begin`/`commit`: apply it with `psql -1`. Without it, shared research cannot read or store anything and stops before a request. **HELD — NOT APPLIED, not approved for any hosted project.** Proven by `tests/db-contract/researchEvidence.contract.test.ts`.
+
+Rollback: `rollback/20270101120000_research_evidence.down.sql`, also with `psql -1`. It deletes the stored evidence only. Switch `SHARED_RESEARCH_ENABLED` off first.

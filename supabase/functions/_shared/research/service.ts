@@ -1,0 +1,86 @@
+// SHARED RESEARCH FOR THE SERVER: what is known already (free), what a person would approve, and the approved run.
+//
+//   stored   reads the evidence store only. Nothing can be sent: no source is allowed and the limit is zero
+//   plan     says what would be asked and the most it can cost, with a hash of exactly that
+//   run      needs the hash of the same question. A changed Brain, limit or switch makes it a different question
+//
+// Everything is off until the switches in config.ts are set. Callers check the person's role before they come here.
+
+import { type CreditDb, resolveCreditEnforcement } from "../creditAuthorization.ts";
+import { readAlexandriaConfig } from "../discoveryProviders/alexandria/config.ts";
+import { type PurchaseLedger, supabasePurchases } from "../discoveryProviders/alexandria/ledger.ts";
+import type { SharedBrainContext } from "../companyBrainContextLoader.ts";
+import { triggerPriorities } from "../brainStrategy/businessModel.ts";
+import { strategyOf } from "../companyBrainAgentViews.ts";
+import type { AgentSignal, StoredSignalRow } from "../lisa/weekly.ts";
+import type { StoredSource } from "../lisa/reads.ts";
+import type { Observation } from "../lisa/types.ts";
+import { addressesIn, type Ask_, atlasRequest, eventOf, lisaRequest, lyraRequest, observationsOf, researchNote, type ResearchNote, seatOf, withFindings } from "./agents.ts";
+import { fitDetail } from "./brain.ts";
+import { type EnvReader, purposeOf, readResearchConfig, switchedOff } from "./config.ts";
+import { approvalHash, type ResearchRequest, type ResearchResult } from "./contract.ts";
+import { type EvidenceStore, hostedEvidence } from "./evidence.ts";
+import { creditMeter, type Gateway, gateway, type Meter } from "./gateway.ts";
+import { research } from "./run.ts";
+import { type Io, SOURCES } from "./sources.ts";
+import type { Judge } from "./standing.ts";
+
+export type ResearchAsk = { agent: "lisa" | "atlas" | "orion"; signal: AgentSignal; row: StoredSignalRow; sources: readonly StoredSource[] } | { agent: "lyra"; terms: string[]; geo: string | null };
+// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+export interface ServiceDeps { env: EnvReader; db: Db; brain: SharedBrainContext | null; now: Date; clock?: () => number; fetch?: (url: string, init: RequestInit) => Promise<Response>; store?: EvidenceStore; meter?: Meter; purchases?: PurchaseLedger; log?: (line: Record<string, unknown>) => void }
+export interface Plan { question: { agent: string; objective: string; about: string; facts: string[] }; known: ResearchNote | null; missing: { fact: string; why: string }[]; first_requests: { source: string; at_most_usd: number }[]; sources: string[]; at_most_usd: number; results_for: "our_testing" | "customer"; approval: string }
+
+export const DEFAULT_USD = 0.05, SECONDS = 60, STEPS = 8;
+
+/** What matters to this customer: the signal's own event, by LISA's relevance rule, and the triggers the Brain names. */
+export function judgeFor(s: AgentSignal | null, r: ResearchResult, b: SharedBrainContext | null): Judge {
+  const own = s ? eventOf(s, r) : null, named = b ? triggerPriorities(strategyOf(b).understanding) : [], trigger: Judge["trigger"] = (e) => named.find((t) => t.type === e.category)?.because[0] ?? null;
+  return { trigger, relevant: (e) => own && e.id === own.id && s && s.relevance.band !== "excluded" && s.relevance.reasons.length ? s.relevance.reasons[0] : trigger(e) };
+}
+
+export function researchService(d: ServiceDeps) {
+  const config = readResearchConfig(d.env), store = d.store ?? hostedEvidence(d.db), send = d.fetch ?? ((u: string, i: RequestInit) => fetch(u, i));
+  const fit = (i: Parameters<typeof fitDetail>[1]) => fitDetail(d.brain, i, d.now).fit, held = (a: ResearchAsk): Observation[] => a.agent === "lyra" ? [] : observationsOf(a.row, a.sources);
+  const build = (workspace_id: string, a: ResearchAsk, usd: number, allowed?: string[]): ResearchRequest => {
+    const c: Ask_ = { workspace_id, brain: d.brain, now: d.now, limits: { usd, seconds: SECONDS, steps: STEPS }, allowed: allowed ?? SOURCES.filter((s) => config.sources.has(s.id.toLowerCase()) && s.validated && s.agents.includes(a.agent)).map((s) => s.id) };
+    if (a.agent === "lyra") return lyraRequest(a.terms, c, a.geo);
+    const place = seatOf(a.signal.company.name, observationsOf(a.row, a.sources));
+    if (a.agent === "atlas") return atlasRequest({ id: a.signal.id, name: a.signal.company.name, place }, c);
+    const lisa = lisaRequest(a.signal, observationsOf(a.row, a.sources), c);
+    return a.agent === "lisa" ? lisa : { ...lisa, agent: "orion", objective: "corroborate_event", request_id: `orion:corroborate_event:${a.signal.id}`, need: ["website", "site_proof", "corroboration"] };
+  };
+  const io = (approvedBy: string): Io => {
+    const fire = d.env("SHARED_RESEARCH_FIRECRAWL_API_KEY")?.trim(), apify = d.env("SHARED_RESEARCH_APIFY_API_TOKEN")?.trim(), alexandria = readAlexandriaConfig(d.env);
+    return { ...(fire ? { firecrawl: { key: fire, fetch: send } } : {}), ...(apify ? { apify: { token: apify, fetch: send } } : {}), ...(alexandria.enabled ? { alexandria: { config: alexandria, ledger: d.purchases ?? supabasePurchases(d.db), fetch: send, approvedBy } } : {}) } as Io;
+  };
+  const real = (by: string) => gateway({ config, io: io(by), meter: d.meter ?? creditMeter(d.db as CreditDb, resolveCreditEnforcement(d.env)), log: (l) => (d.log ?? ((x) => console.log(JSON.stringify(x))))(l) });
+  const go = (r: ResearchRequest, g: Gateway, a: ResearchAsk) => research(r, { config, gateway: g, store, now: d.now, clock: d.clock ?? (() => Date.now()), fit, observations: held(a), claims: addressesIn(held(a)) });
+  const note = (a: ResearchAsk, r: ResearchResult): ResearchNote | null => a.agent === "lyra" ? null : researchNote(r, judgeFor(a.signal, r, d.brain), d.brain, d.now);
+  const cap = (usd: number | null) => Math.min(usd ?? DEFAULT_USD, config.maxUsdPerRun);
+
+  return {
+    off: (workspace: string) => switchedOff(config, workspace),
+    /** Null: nothing is stored about this company, so the signal stays exactly as it was. */
+    async stored(workspace: string, a: ResearchAsk & { signal: AgentSignal }): Promise<{ signal: AgentSignal; note: ResearchNote } | null> {
+      if (switchedOff(config, workspace)) return null;
+      const r = await go(build(workspace, a, 0, []), real("nobody"), a); // no source is allowed, so nothing can be sent
+      return r.evidence.length ? { signal: withFindings(a.signal, r), note: note(a, r)! } : null;
+    },
+    async plan(workspace: string, a: ResearchAsk, usd: number | null): Promise<Plan> {
+      const r = build(workspace, a, cap(usd)), g = real("nobody"), asked: Plan["first_requests"] = [];
+      // The real checks, and then nothing is sent. What is asked later depends on the answers, so only the limit is a promise.
+      const dry: Gateway = { refuses: g.refuses, call: (x, ask) => { asked.push({ source: x.id, at_most_usd: ask.usd }); return Promise.resolve({ outcome: "refused", usd: 0, found: {}, detail: "plan_only" }); } };
+      const out = await go(r, dry, a);
+      return { question: { agent: r.agent, objective: r.objective, about: r.subject.kind === "company" ? r.subject.name : r.subject.terms.join(", "), facts: r.need }, known: out.evidence.length ? note(a, out) : null, missing: out.missing, first_requests: asked, sources: r.allowed, at_most_usd: asked.length ? r.limits.usd : 0, results_for: purposeOf(config, workspace), approval: await approvalHash(r) };
+    },
+    async run(workspace: string, a: ResearchAsk, usd: number | null, approval: string, approvedBy: string): Promise<{ ok: false; error: "approval_does_not_match" } | { ok: true; result: ResearchResult; note: ResearchNote | null }> {
+      const r = build(workspace, a, cap(usd));
+      if (approval !== await approvalHash(r)) return { ok: false, error: "approval_does_not_match" };
+      const result = await go(r, real(approvedBy), a);
+      return { ok: true, result, note: note(a, result) };
+    },
+    dispute: (workspace: string, id: string, actor: string, reason: string) => store.dispute(workspace, id, actor, reason, d.now),
+  };
+}

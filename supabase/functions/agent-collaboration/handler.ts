@@ -2,8 +2,8 @@
 //
 // Answers 409 unless AGENT_COLLAB_ENABLED=true AND LISA_V2_ENABLED=true (it
 // reads LISA V2 signals, which stay off until the signal-table security
-// remediation). Nothing here calls a paid provider, enriches a contact,
-// publishes content or contacts anyone.
+// remediation). Nothing here enriches a contact, publishes content or contacts
+// anyone. Only research_run can call a paid provider, and only when it is switched on.
 //
 //   board        member (read)        ORION's coordination view: signals, proposed work, results
 //   propose      editor/admin/owner   ORION proposes ATLAS research / LYRA content for one signal
@@ -14,6 +14,11 @@
 //   atlas_launch editor/admin/owner   approved research → the message sent through ORION's Leads flow (its own approval + credits)
 //   atlas_sync   editor/admin/owner   reads ATLAS's SAVED lead row for the company and records the result (no caller-supplied verdict)
 //
+// Shared research (_shared/research/), with its own switches, all off by default. Off: 409, and every action above works as before.
+//   research_plan    editor/admin/owner   what is known, what is missing, the most it can cost. Sends nothing
+//   research_run     editor/admin/owner   the approved question only (its hash), within its limit. The one action here that can spend
+//   research_dispute editor/admin/owner   a stored statement is wrong: it is not used again
+//
 // Approving re-assesses the signal against the CURRENT Company Brain: if the
 // Brain changed and would no longer recommend the work, approval is refused.
 
@@ -21,8 +26,8 @@ import { canBrain, normalizeWorkspaceRole, type BrainPermission } from "../_shar
 import { sessionIdFromBearer } from "../_shared/brainWriter.ts";
 import { atlasView, lyraView } from "../_shared/companyBrainAgentViews.ts";
 import type { SharedBrainContext } from "../_shared/companyBrainContextLoader.ts";
-import { loadBrain, storedLisaRows } from "../_shared/lisa/reads.ts";
-import { toAgentSignal, type AgentSignal } from "../_shared/lisa/weekly.ts";
+import { loadBrain, storedLisaRows, type StoredSource } from "../_shared/lisa/reads.ts";
+import { toAgentSignal, type AgentSignal, type StoredSignalRow } from "../_shared/lisa/weekly.ts";
 import { assessForOrion } from "../_shared/collab/lisaToOrion.ts";
 import { atlasPreflight, buildAtlasResearchHandoff } from "../_shared/collab/orionToAtlas.ts";
 import { loadTeamRejections, teamRejectionText } from "../_shared/teamRejections.ts";
@@ -32,6 +37,9 @@ import { atlasFitProposal, submitProposals } from "../_shared/collab/brainFeedba
 import { buildCollaborationBoard, type HandoffRow } from "../_shared/collab/board.ts";
 import { advanceHandoff, decideHandoff, lyraDraft, proposeHandoff, type Rpc } from "../_shared/collab/store.ts";
 import type { HandoffStatus } from "../_shared/collab/contract.ts";
+import { type ResearchAsk, researchService } from "../_shared/research/service.ts";
+import { withResearch, type ResearchNote } from "../_shared/research/agents.ts";
+import { idempotencyKeyFor, type Handoff } from "../_shared/collab/contract.ts";
 import { launchPacketFor, resultFromSavedLead, type LinkableHandoff, type SavedLeadRow } from "../_shared/collab/atlasMissionLink.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,13 +53,20 @@ export interface CollabDeps {
   admin: AdminClient;
   userIdFor(token: string): Promise<string | null>;
   now?: () => Date;
+  /** For tests. */ fetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
+
+/** What research is about: one stored signal, or LYRA's own topics. */
+export type ResearchTarget = { agent: "lisa" | "atlas" | "orion"; signal_id: string } | { agent: "lyra"; terms: string[]; geo: string | null };
 
 export type CollabRequest =
   | { action: "board"; workspace_id: string }
   | { action: "propose"; workspace_id: string; signal_id: string; kinds: Array<"atlas_research" | "lyra_content"> }
   | { action: "decide"; workspace_id: string; handoff_id: string; decision: "approve" | "reject" | "cancel"; note?: string }
   | { action: "atlas_plan" | "lyra_draft" | "atlas_launch" | "atlas_sync"; workspace_id: string; handoff_id: string }
+  | { action: "research_plan"; workspace_id: string; about: ResearchTarget; max_usd: number | null }
+  | { action: "research_run"; workspace_id: string; about: ResearchTarget; max_usd: number | null; approval: string }
+  | { action: "research_dispute"; workspace_id: string; evidence_id: string; reason: string }
   | { action: "atlas_report"; workspace_id: string; handoff_id: string; stage: "queued" | "running" | "result"; result?: Partial<AtlasResearchResult> };
 
 export function parseCollabRequest(b: unknown): { ok: true; req: CollabRequest } | { ok: false; error: string } {
@@ -84,8 +99,28 @@ export function parseCollabRequest(b: unknown): { ok: true; req: CollabRequest }
       return { ok: true, req: { action: "atlas_report", workspace_id: ws, handoff_id: hid, stage: st,
         ...(o.result && typeof o.result === "object" ? { result: o.result as Partial<AtlasResearchResult> } : {}) } };
     }
+    case "research_plan": case "research_run": {
+      const about = researchTarget(o);
+      if (!about) return { ok: false, error: "agent with a signal_id, or lyra with 1-5 terms" };
+      const usd = o.max_usd === undefined || o.max_usd === null ? null : o.max_usd;
+      if (usd !== null && !(typeof usd === "number" && usd >= 0 && usd <= 5)) return { ok: false, error: "max_usd must be between 0 and 5" };
+      if (o.action === "research_plan") return { ok: true, req: { action: "research_plan", workspace_id: ws, about, max_usd: usd } };
+      if (typeof o.approval !== "string" || !/^[0-9a-f]{64}$/.test(o.approval)) return { ok: false, error: "approval must be the hash of the plan" };
+      return { ok: true, req: { action: "research_run", workspace_id: ws, about, max_usd: usd, approval: o.approval } };
+    }
+    case "research_dispute":
+      if (typeof o.evidence_id !== "string" || !/^[0-9a-f]{40}$/.test(o.evidence_id) || typeof o.reason !== "string" || o.reason.trim().length < 5) return { ok: false, error: "evidence_id and a reason are required" };
+      return { ok: true, req: { action: "research_dispute", workspace_id: ws, evidence_id: o.evidence_id, reason: o.reason.slice(0, 500) } };
   }
   return { ok: false, error: "unknown action" };
+}
+
+function researchTarget(o: Record<string, unknown>): ResearchTarget | null {
+  if (o.agent === "lyra") {
+    const terms = Array.isArray(o.terms) ? o.terms.filter((t): t is string => typeof t === "string" && t.trim().length >= 2 && t.length <= 80).map((t) => t.trim()) : [];
+    return terms.length && terms.length <= 5 ? { agent: "lyra", terms, geo: typeof o.geo === "string" && /^[A-Z]{2}$/.test(o.geo) ? o.geo : null } : null;
+  }
+  return (o.agent === "lisa" || o.agent === "atlas" || o.agent === "orion") && typeof o.signal_id === "string" && UUID.test(o.signal_id) ? { agent: o.agent, signal_id: o.signal_id } : null;
 }
 
 /** The allowed steps from `from` to a final ATLAS state, or null. Mirrors agent_handoff_advance. */
@@ -112,9 +147,20 @@ async function handoffRow(admin: AdminClient, ws: string, id: string): Promise<(
   return (data ?? null) as (HandoffRow & { payload: Record<string, unknown> }) | null;
 }
 
-async function signalsFor(admin: AdminClient, ws: string, brain: SharedBrainContext | null, now: Date, ids?: string[]): Promise<AgentSignal[]> {
-  const { rows, evidence } = await storedLisaRows(admin, ws, now, ids);
-  return rows.map((r) => toAgentSignal(r, brain, now, evidence.get(r.id) ?? [])).filter((x): x is AgentSignal => !!x);
+type Seen = { signal: AgentSignal; row: StoredSignalRow; sources: StoredSource[]; /** Stored research about this company, when there is any, and the signal without it. */ note?: ResearchNote; plain?: AgentSignal };
+async function seenSignals(admin: AdminClient, ws: string, brain: SharedBrainContext | null, now: Date, ids?: string[]): Promise<Seen[]> {
+  const { rows, evidence, sources } = await storedLisaRows(admin, ws, now, ids);
+  return rows.map((row) => ({ signal: toAgentSignal(row, brain, now, evidence.get(row.id) ?? []), row, sources: sources.get(row.id) ?? [] })).filter((x): x is Seen => !!x.signal);
+}
+/** The newest signals with what research already found. Reads only; a failed read leaves the signal as it was. */
+const RESEARCHED = 20;
+async function signalsFor(research: ReturnType<typeof researchService>, admin: AdminClient, ws: string, brain: SharedBrainContext | null, now: Date, ids?: string[]): Promise<Seen[]> {
+  const all = await seenSignals(admin, ws, brain, now, ids);
+  if (research.off(ws)) return all;
+  return await Promise.all(all.map(async (x, n) => {
+    if (n >= RESEARCHED) return x;
+    try { const k = await research.stored(ws, { agent: "lisa", ...x }); return k ? { ...x, ...k, plain: x.signal } : x; } catch { console.error("[agent-collaboration] stored research could not be read"); return x; }
+  }));
 }
 
 
@@ -186,19 +232,45 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
 
   try {
     const brain = await loadBrain(admin, r.workspace_id, now);
+    const research = researchService({ env: deps.env, db: admin, brain, now, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
+
+    if (r.action === "research_plan" || r.action === "research_run" || r.action === "research_dispute") {
+      const off = research.off(r.workspace_id);
+      if (off) return json({ error: "shared_research_disabled", reason: off }, 409);
+      if (r.action === "research_dispute") return json({ ok: await research.dispute(r.workspace_id, r.evidence_id, userId, r.reason) });
+      let ask: ResearchAsk;
+      if (r.about.agent === "lyra") ask = r.about;
+      else {
+        const [x] = await seenSignals(admin, r.workspace_id, brain, now, [r.about.signal_id]);
+        if (!x) return json({ error: "signal_not_found" }, 404);
+        ask = { agent: r.about.agent, signal: x.signal, row: x.row, sources: x.sources };
+      }
+      if (r.action === "research_plan") return json({ ok: true, plan: await research.plan(r.workspace_id, ask, r.max_usd) });
+      const out = await research.run(r.workspace_id, ask, r.max_usd, r.approval, userId);
+      if (!out.ok) return json({ ok: false, error: out.error, detail: "Something changed since the plan was shown. Look at a new plan first." }, 409);
+      const x = out.result;
+      return json({ ok: true, stop: x.stop, note: out.note, topics: x.topics, missing: x.missing, spent_usd: x.spent_usd, held_usd: x.held_usd, requests: x.used.length });
+    }
 
     if (r.action === "board") {
-      const signals = await signalsFor(admin, r.workspace_id, brain, now);
+      const signals = await signalsFor(research, admin, r.workspace_id, brain, now);
       const { data: hs } = await admin.from("agent_handoffs").select(HANDOFF_COLS).eq("workspace_id", r.workspace_id)
         .order("created_at", { ascending: false }).limit(200);
-      return json({ ok: true, board: buildCollaborationBoard(signals.map((s) => assessForOrion(s, brain, now)), (hs ?? []) as HandoffRow[], brain) });
+      return json({ ok: true, board: buildCollaborationBoard(signals.map((x) => assessForOrion(x.signal, brain, now)), (hs ?? []) as HandoffRow[], brain) });
     }
 
     if (r.action === "propose") {
-      const [s] = await signalsFor(admin, r.workspace_id, brain, now, [r.signal_id]);
-      if (!s) return json({ error: "signal_not_found" }, 404);
+      const [x] = await signalsFor(research, admin, r.workspace_id, brain, now, [r.signal_id]);
+      if (!x) return json({ error: "signal_not_found" }, 404);
+      const s = x.signal;
       const opp = assessForOrion(s, brain, now);
       if (!opp.trusted) return json({ ok: false, error: "not_recommended", blocked: opp.blocked, detail: opp.blocked_detail }, 409);
+      // With research, the company's address can become a better one. The handoff keeps the key it has without research, so
+      // one signal still makes one handoff of each kind.
+      const sent = <P extends object>(h: Handoff<P>): Handoff<P> => {
+        if (!x.note || !x.plain) return h;
+        return withResearch({ ...h, idempotency_key: idempotencyKeyFor(h.kind, assessForOrion(x.plain, brain, now).company, h.signal_ids) }, x.note);
+      };
       const results: Array<{ kind: string; outcome: string; id: string | null; status: string | null; detail?: string }> = [];
       for (const kind of r.kinds) {
         if (!opp.recommended.some((x) => x.kind === kind)) { results.push({ kind, outcome: "not_recommended", id: null, status: null }); continue; }
@@ -208,10 +280,10 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
           if (!pre.ok) { results.push({ kind, outcome: pre.reason, id: null, status: null, detail: pre.detail }); continue; }
           const no = teamRejectionText(await loadTeamRejections(admin, r.workspace_id, brain?.decisions ?? []), { domain: opp.company.domain });
           if (no) { results.push({ kind, outcome: "rejected_account", id: null, status: null, detail: `Not sent to ATLAS: ${no}.` }); continue; }
-          results.push({ kind, ...(await proposeHandoff(admin, buildAtlasResearchHandoff(r.workspace_id, opp, contract!))) });
+          results.push({ kind, ...(await proposeHandoff(admin, sent(buildAtlasResearchHandoff(r.workspace_id, opp, contract!)))) });
         } else {
-          results.push({ kind, ...(await proposeHandoff(admin, buildLyraHandoff(r.workspace_id, s, opp, brain ? lyraView(brain) : null,
-            brain ? [...brain.exclusions.industries, ...brain.exclusions.companies, ...brain.exclusions.geographies] : []))) });
+          results.push({ kind, ...(await proposeHandoff(admin, sent(buildLyraHandoff(r.workspace_id, s, opp, brain ? lyraView(brain) : null,
+            brain ? [...brain.exclusions.industries, ...brain.exclusions.companies, ...brain.exclusions.geographies] : [])))) });
         }
       }
       return json({ ok: results.some((x) => x.outcome === "created" || x.outcome === "duplicate"), opportunity: opp, results });
@@ -260,8 +332,8 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
 
     if (r.action !== "decide") return json({ error: "invalid_request" }, 400);
     if (r.decision === "approve" && h.signal_ids[0]) {
-      const [s] = await signalsFor(admin, r.workspace_id, brain, now, [h.signal_ids[0]]);
-      const opp = s ? assessForOrion(s, brain, now) : null;
+      const [x] = await signalsFor(research, admin, r.workspace_id, brain, now, [h.signal_ids[0]]);
+      const opp = x ? assessForOrion(x.signal, brain, now) : null;
       const still = !!opp && opp.trusted && opp.recommended.some((x) => x.kind === h.kind);
       if (!still && h.brain_fingerprint !== (brain?.fingerprint ?? null)) {
         return json({ ok: false, error: "brain_changed_not_recommended", detail: opp?.blocked_detail ?? "The current Company Brain no longer supports this action." }, 409);
