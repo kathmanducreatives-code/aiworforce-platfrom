@@ -14,6 +14,7 @@ import type { Observation } from "../../../../supabase/functions/_shared/lisa/ty
 import { readFlags } from "../../../../supabase/functions/_shared/discoveryProviders/flags.ts";
 import { planDiscovery } from "../../../../supabase/functions/_shared/discoveryProviders/routing.ts";
 import { PROVIDER_IDS } from "../../../../supabase/functions/_shared/discoveryProviders/types.ts";
+import { researchService } from "../../../../supabase/functions/_shared/research/service.ts";
 
 const WS = "00000000-0000-4000-8000-0000000000aa", OTHER = "00000000-0000-4000-8000-0000000000bb", M = "m1", T0 = new Date("2026-12-30T10:00:00Z");
 const everyone = new Set(pilots().map((c) => providerOf(c.id)));
@@ -52,19 +53,23 @@ Deno.test("off by default: no setting, an empty one or a malformed one allows no
   assertEquals([w.sent.length, w.ledger.rows.length], [0, 0]);
 });
 
-Deno.test("off by default: no edge function reaches the module, and one file only can send", async () => {
-  const root = new URL("../../../../supabase/functions/", import.meta.url), callers: string[] = [], senders: string[] = [];
+Deno.test("off by default: only the switched-off shared research reaches the module, one function reaches that, and one file only can send", async () => {
+  const root = new URL("../../../../supabase/functions/", import.meta.url), callers: string[] = [], research: string[] = [], senders: string[] = [];
   const walk = async (dir: URL, at = ""): Promise<void> => {
     for await (const e of Deno.readDir(dir)) {
       if (e.isDirectory) { await walk(new URL(`${e.name}/`, dir), `${at}${e.name}/`); continue; }
       if (!e.name.endsWith(".ts")) continue;
       const text = await Deno.readTextFile(new URL(e.name, dir));
       if (!at.includes("discoveryProviders/alexandria/") && /from "[^"]*(alexandria\/|alexandriaMap)/.test(text)) callers.push(at + e.name);
+      if (!at.startsWith("_shared/research/") && /from "[^"]*_shared\/research\/|from "\.\.?\/(\.\.\/)*research\//.test(text)) research.push(at + e.name);
       if (/alexandria:\s*\{/.test(text) && /\/v2\/scrape/.test(text)) senders.push(at + e.name);
     }
   };
   await walk(root);
-  assertEquals(callers, [], "wiring it in needs its own approval and tests");
+  assertEquals(callers.filter((f) => !f.startsWith("_shared/research/")), [], "wiring it in anywhere else needs its own approval and tests");
+  assertEquals(research, ["agent-collaboration/handler.ts"], "another way into shared research needs its own approval and tests");
+  // With nothing set, that one way in is closed for every workspace.
+  assertEquals(researchService({ env: () => undefined, db: null, brain: null, now: T0 }).off(WS), "disabled");
   assertEquals(senders, ["_shared/discoveryProviders/alexandria/client.ts"]);
 });
 
