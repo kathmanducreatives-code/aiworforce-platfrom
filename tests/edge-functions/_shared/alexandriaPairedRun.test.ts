@@ -4,6 +4,9 @@ import { CAP, type Company, maximumCost, type Results, score, type Sheet, type T
 import { checkProfile, criteriaFor, type Io, type JudgeSheet, type Kept, main, nothing, plainSpent, type Profile, siteCheck } from "../../../scripts/alexandria-bench/paired/run.ts";
 import { BENCHMARK, checkAutomated, MODE, taskFor } from "../../../scripts/alexandria-bench/paired/automated.ts";
 import { compare, type Pass, type Reference, type Row } from "../../../scripts/reference-data/reference.ts";
+import { dayOnPage, evaluate, onPage, paid, showEvaluation } from "../../../scripts/alexandria-bench/paired/evaluate.ts";
+import { judgePage, unfinished } from "../../../scripts/alexandria-bench/paired/judge.ts";
+import type { Follow } from "../../../scripts/reference-data/sameSite.ts";
 import { spent } from "../../../scripts/alexandria-smoke/run.ts";
 
 const read = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(`../../../scripts/alexandria-bench/paired/${f}`, import.meta.url)));
@@ -255,4 +258,67 @@ Deno.test("results of the automated mode carry its name to the score", async () 
   const f = d.store["out/failures.json"] as { failures: { right: boolean | null }[] }; for (const x of f.failures) x.right = true;
   d.store["j1.json"] = mark("Pat"); d.store["j2.json"] = mark("Sam"); assertEquals(await d.go("--collect=j1.json,j2.json"), 0, d.last());
   const r = d.store["out/results.json"] as Results; assertEquals(r.measured_against, "automated_reference"); const v = score(checkAutomated(list, good, { country: "US", min: 20, max: 500 }, r.tested_on).truth, r); assertEquals(v.problems, []);
+});
+
+// ── reading the saved answers, before anybody judges ──
+
+/** Public pages, as the evaluation opens them. */
+const web = (pages: Record<string, { to?: string; text?: string }>): Follow => (u) => { const h = new URL(u).hostname.replace(/^www\./, ""), p = pages[u] ?? pages[h]; return Promise.resolve(!p ? { status: 403, hosts: [h], text: "" } : { status: 200, hosts: p.to ? [h, p.to] : [h], text: p.text ?? "" }); };
+const noKeys = (d: ReturnType<typeof desk>) => d.w.sent.length;
+
+Deno.test("a website only today has: one company with two addresses is our defect, another company is a right refusal", async () => {
+  const name = list[0].name, ref = await reference(), other = (o: string, lands = o) => desk(world((_, b) => { const a = b.alexandria as { provider?: string; options?: { query?: string } } | undefined; return a?.provider === "companyenrich" && a.options?.query === name ? { json: { success: true, data: { alexandria: [{ creditsCost: 0, data: [{ name, domain: o }] }] } } } : b.url === `https://${o}/` ? { json: { success: true, data: { markdown: `${name} makes things`, metadata: { statusCode: 200, url: `https://${lands}/` } } } } : null; }), { "ref.json": ref });
+  const see = async (d: ReturnType<typeof desk>, pages: Record<string, { to?: string }>) => { assertEquals(await d.go(...AUTO), 0, d.last()); const n = noKeys(d), e = await evaluate(d.kept(), list, ref, profile, web(pages), "2027-01-01"); assertEquals(noKeys(d), n, "nothing is bought"); return e; };
+  const moved = await see(other("newname.example"), { "newname.example": { to: dom(name) }, [dom(name)]: {} });
+  assertEquals(moved.lost.map((l) => [l.id, l.we_said, l.cause, l.other_named_the_company, l.redirect_was_recorded]), [["c01", "two_different_addresses", "one_company_two_addresses", true, false]]); assertEquals([moved.websites[0].today, moved.websites[0].with_alexandria], ["right", "none"]);
+  const stranger = await see(other("stranger.example"), { "stranger.example": {}, [dom(name)]: {} }); assertEquals(stranger.lost.map((l) => l.cause), ["other_address_not_proven"]);
+  // When the paid page read already said where it led, the address is not taken, and today's stays: nothing is lost.
+  const told = await see(other("newname.example", dom(name)), { "newname.example": { to: dom(name) }, [dom(name)]: {} }); assertEquals([told.lost, told.websites[0].with_alexandria], [[], "right"]);
+  // The known address is the other one. Then today's path is the one in doubt, unless its address leads there too.
+  const swapped = structuredClone(ref); swapped.items[0].website.value = "newname.example"; const e = async (pages: Record<string, { to?: string }>) => { const d = other("newname.example"); d.store["ref.json"] = swapped; await d.go(...AUTO); return (await evaluate(d.kept(), list, swapped, profile, web(pages), "2027-01-01")).lost[0].cause; };
+  assertEquals([await e({ "newname.example": {}, [dom(name)]: {} }), await e({ "newname.example": {}, [dom(name)]: { to: "newname.example" } })], ["todays_address_not_proven", "one_company_two_addresses"]);
+});
+
+Deno.test("the shared report holds nothing a provider said, and the record of every cent adds up", async () => {
+  const ref = await reference(), d = desk(world(), { "ref.json": ref }); await d.go(...AUTO); const k = d.kept(), s = k.done.c01.statements.find((x) => x.kind === "event")!;
+  const article = `<title>${s.says}</title><p>20 December 2026</p><p>${list[0].name}</p><p>${s.quote}</p>`, e = await evaluate(k, list, ref, profile, web({ [s.link!]: { text: article } }), "2027-01-01", [], { before: 8053, after: 8053 - 255, apify_used: 0.04 });
+  k.done.c02.failures = ["nothing for danuser.example", "rate_limited"].map((code, n) => ({ id: `c02-alexandria-${n}`, about: "c02", path: "with_alexandria", asked: "predictleads/companies/news-events", http: 500, code, we_called_it: "provider_failed" })); const f = await evaluate(k, list, ref, profile, web({}), "2027-01-01"); assertEquals(f.failures.map((x) => [x.asked, x.code]), [["predictleads/companies/news-events", "other_text"], ["predictleads/companies/news-events", "rate_limited"]]); assert(!showEvaluation(f).join().includes("danuser.example"));
+  const { proven: _, ...safe } = e, text = JSON.stringify(safe) + showEvaluation(e).join("\n");
+  for (const x of k.done.c01.statements) for (const secret of [x.says, x.link!, x.quote]) assert(!secret || !text.includes(secret), secret); assert(!/daily\.example|boards\.greenhouse|Dayton|opens new/i.test(text));
+  const c = e.claims.find((x) => x.id === s.id)!; assertEquals([c.shown, c.day, c.paths, c.company_fits, c.names_company], ["shown", "on_page", "only_alexandria", true, true]); assertEquals(e.claims.filter((x) => x.about === "c02").map((x) => x.shown), ["not_readable", "not_readable"], "a page that refuses is not a page that contradicts");
+  assertEquals([e.spending.credits, e.spending.held, e.spending.firecrawl_agrees, e.spending.apify_agrees], [spent(k.ledger) + plainSpent(k.plain).credits, 0, true, true]); assertEquals(e.spending.credits, 255);
+  k.ledger.find((x) => x.capability.startsWith("predictleads"))!.state = "uncertain"; k.plain.find((x) => x.key.includes("/v2/search"))!.state = "released";
+  const one = (after: number) => evaluate(k, list, ref, profile, web({}), "2027-01-01", [], { before: 8053, after }).then((x) => [x.spending.credits, x.spending.held, x.spending.firecrawl_agrees]);
+  assertEquals([await one(8053 - 251), await one(8053 - 241), await one(8053 - 240), await one(8053 - 252)], [[241, 10, true], [241, 10, true], [241, 10, false], [241, 10, false]]); assertEquals(paid(k).find((p) => p.what === "firecrawl search")!.not_charged, 1);
+});
+
+/** The size of the real first ten: 3, 1 and 1 findings today, and 2 and 1 more with Alexandria. All invented. */
+async function firstTen(todayCredits = 29) {
+  const ref = await reference(), d = desk(world(), { "ref.json": ref }); await d.go(...AUTO); const k = d.kept(), say = (id: string, n: number, tool: string) => ({ id: `${id}-${n}`, about: id, kind: "event" as const, says: `Finding ${n} number${n} about thing${n}`, date: "2026-12-20", dated: true, link: `https://daily.example/${id}/${n}`, quote: "", tools: [tool] });
+  for (const x of Object.values(k.done)) { const [a, b] = ({ c02: [3, 2], c04: [1, 1], c07: [1, 0] } as Record<string, number[]>)[x.id] ?? [0, 0]; x.statements = [...Array.from({ length: a }, (_, n) => say(x.id, n, "today")), ...Array.from({ length: b }, (_, n) => say(x.id, a + n, "predictleads/companies/news-events"))]; x.today.claims = x.statements.slice(0, a).map((s) => s.id); x.with_alexandria.claims = x.statements.map((s) => s.id); }
+  const rows = k.plain.filter((x) => x.key.includes("/v2/search")); for (const r of rows) r.credits = todayCredits / rows.length; const bought = k.ledger.filter((x) => x.capability.startsWith("predictleads")); for (const r of bought) r.actual = (169 - todayCredits) / bought.length;
+  return { k, ref };
+}
+Deno.test("what the judges can still change is worked out with the real score, and no answer is kept", async () => {
+  const { k, ref } = await firstTen(), before = JSON.stringify(k), e = await evaluate(k, list, ref, profile, web({}), "2027-01-01"); assertEquals(JSON.stringify(k), before);
+  assertEquals([e.reach!.combinations, e.reach!.most_companies_gained, e.reach!.most_companies_lost], [3 ** 8, 2, 0]); assert(!e.reach!.possible.includes("go_on")); assert(e.reach!.possible.includes("stop")); assert(showEvaluation(e).some((l) => l.includes("out of reach")));
+  assertEquals(e.tools.find((t) => t.tool === "predictleads/companies/news-events"), { tool: "predictleads/companies/news-events", credits: 70, asked: 10, empty: 0, extra_claims: 3, only_from_it: 3, shown_on_page: 0, about_a_fitting_company: 3 - (list[3].outside_us ? 1 : 0), companies: ["c02", "c04"] });
+  // Six companies that only Alexandria has something for would be enough. The same code then says so.
+  for (const id of ["c01", "c03", "c05", "c06", "c08", "c09"]) { const x = k.done[id], s = { ...k.done.c02.statements[4], id: `${id}-9`, about: id }; x.statements = [s]; x.with_alexandria.claims = [s.id]; } for (const id of ["c02", "c04"]) { const x = k.done[id]; x.statements = x.statements.slice(0, 1); x.with_alexandria.claims = x.today.claims = [x.statements[0].id]; } for (const r of k.ledger) if (r.actual) r.actual = 0.5;
+  const six = (await evaluate(k, list, ref, profile, web({}), "2027-01-01")).reach!; assertEquals([six.most_companies_gained, six.possible.includes("go_on")], [6, true]);
+});
+
+Deno.test("a quote, a headline and a day are looked for word for word; near is not the same", () => {
+  const p = (text: string, status = 200) => ({ status, hosts: [], text: `${text} <p>${"More words about the town and its people. ".repeat(3)}</p>` }), s = { kind: "event" as const, says: "Acme Tools opens second plant in Dayton", quote: "Acme Tools will open a second plant. It hires forty people in Dayton." };
+  assertEquals(onPage(s, "Acme Tools, Inc.", p("<h1>News</h1>Acme Tools will open a second plant.<img> It hires forty people in Dayton.")), { shown: "shown", names_company: true });
+  assertEquals(onPage(s, "Acme Tools", p("<h1>Acme Tools opens second plant in Dayton</h1>")).shown, "shown"); assertEquals(onPage(s, "Acme Tools", p("Acme Tools will open a second plant.")).shown, "partly"); assertEquals(onPage(s, "Acme Tools", p("Another firm opens a second plant in Dayton")).shown, "not_shown");
+  assertEquals([onPage(s, "Acme Tools", p("", 403)).shown, onPage(s, "Acme Tools", { status: 200, hosts: [], text: "Just a moment" }).shown], ["not_readable", "not_readable"]);
+  const job = { kind: "opening" as const, says: "Acme Tools is hiring: Plant Manager", quote: "Acme Tools was advertising a Plant Manager role, first seen on 2026-12-20." }; assertEquals([onPage(job, "Acme Tools", p("Plant Manager. Acme Tools is hiring now")).shown, onPage(job, "Acme Tools", p("Acme Tools: this vacancy is closed")).shown], ["shown", "not_shown"]);
+  for (const t of ["December 20, 2026", "Dec 20, 2026", "20 December 2026", "12/20/2026", "20.12.2026", '<meta content="2026-12-20T09:00">']) assert(dayOnPage("2026-12-20", `<p>x ${t} y</p>`), t); for (const t of ["December 2, 2026", "December 20, 2025", "120 December 2026"]) assert(!dayOnPage("2026-12-20", `<p>x ${t} y</p>`), t);
+});
+
+Deno.test("the judging page fills in nothing and gives nothing away; what it saves is what the collection reads", async () => {
+  const d = desk(); await d.go(...live); const s = d.store["out/judge.json"] as JudgeSheet, html = judgePage({ ...s, claims: [{ ...s.claims[0], says: "</script><script>alert(1)</script>" }, ...s.claims.slice(1)] }, { country: "United States", min: 20, max: 500 }, "judge-a.json");
+  assertEquals(html.split("</script>").length, 2, "a claim cannot end the script"); assert(!/predictleads|hirebase|firecrawl|alexandria|apify|credits|not_shown/i.test(html)); assert(html.includes("default-src 'none'"));
+  assertEquals(unfinished(s), ["your name", `${s.claims.length} of ${s.claims.length} lines`]); assertEquals([unfinished(answer(s, "J")), unfinished(answer(s, "J", (c) => c.id === s.claims[0].id ? { would_act: null } : {}))], [[], [`1 of ${s.claims.length} lines`]]);
 });
