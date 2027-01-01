@@ -7,6 +7,7 @@ import { compare, type Pass, type Reference, type Row } from "../../../scripts/r
 import { dayOnPage, evaluate, onPage, paid, showEvaluation } from "../../../scripts/alexandria-bench/paired/evaluate.ts";
 import { judgePage, unfinished } from "../../../scripts/alexandria-bench/paired/judge.ts";
 import type { Follow } from "../../../scripts/reference-data/sameSite.ts";
+import { replay, show } from "../../../scripts/research-replay/replay.ts";
 import { spent } from "../../../scripts/alexandria-smoke/run.ts";
 
 const read = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(`../../../scripts/alexandria-bench/paired/${f}`, import.meta.url)));
@@ -321,4 +322,35 @@ Deno.test("the judging page fills in nothing and gives nothing away; what it sav
   const d = desk(); await d.go(...live); const s = d.store["out/judge.json"] as JudgeSheet, html = judgePage({ ...s, claims: [{ ...s.claims[0], says: "</script><script>alert(1)</script>" }, ...s.claims.slice(1)] }, { country: "United States", min: 20, max: 500 }, "judge-a.json");
   assertEquals(html.split("</script>").length, 2, "a claim cannot end the script"); assert(!/predictleads|hirebase|firecrawl|alexandria|apify|credits|not_shown/i.test(html)); assert(html.includes("default-src 'none'"));
   assertEquals(unfinished(s), ["your name", `${s.claims.length} of ${s.claims.length} lines`]); assertEquals([unfinished(answer(s, "J")), unfinished(answer(s, "J", (c) => c.id === s.claims[0].id ? { would_act: null } : {}))], [[], [`1 of ${s.claims.length} lines`]]);
+});
+
+// ── the new shared-research rules on the same saved answers ──
+
+const noNames = (text: string) => { for (const c of list.slice(0, 10)) for (const w of [c.name, dom(c.name)]) assert(!text.includes(w), w); };
+Deno.test("replay: the new rules read the saved answers, buy nothing, and leave the old result alone", async () => {
+  const small = new Set(list.filter((c) => c.outside_us || c.under_20_people).map((c) => c.name)), asked = (b: Record<string, unknown>) => (b.searches as string[] | undefined)?.[0] ?? "";
+  const ref = await reference(), d = desk(world((_, b) => small.has(asked(b)) ? { json: [row(asked(b), { employeeCountRange: { start: 2, end: 10 } })] } : null), { "ref.json": ref }); await d.go(...AUTO); const k = d.kept(), was = JSON.stringify(k), sent = d.w.sent.length;
+  const x = await replay(k, list, ref, profile, { today: "2027-01-01" }); assertEquals([x.problems, x.rows.length, d.w.sent.length, JSON.stringify(k)], [[], 10, sent, was]);
+  const c = x.rows[0]; assertEquals([c.website.now, c.website.with_alexandria, c.fit.now], ["right", "right", "right"]); const no = x.rows.find((r) => r.fit.truth === "does_not_fit")!; assertEquals([no.fit.now, no.fit.because], ["right", ["size_outside_the_ideal_customer"]]);
+  // Openings were bought for every company then. Nobody asked about hiring here, so they are not asked now.
+  assert(x.rows.every((r) => r.asked.every((a) => !a.source.includes("job-openings")))); assert(c.not_bought_again.some((t) => t.tool === "predictleads/companies/job-openings"));
+  // A company that is known not to fit gets no news lookup at all.
+  assertEquals([no.stop, no.asked.some((a) => a.source.includes("news"))], ["not_a_fit", false]);
+  assert(x.rows.every((r) => r.second_agent.asked === 0 && r.second_agent.usd === 0), "ATLAS reads what LISA found");
+  const text = show(x).join("\n"); noNames(text + JSON.stringify(x)); for (const w of ["Nothing was bought", "stays as it was", "development set", "not reviewed by people"]) assert(text.includes(w), w);
+});
+Deno.test("replay: a question nobody asked then is named and never answered with a guess", async () => {
+  const ref = await reference(), d = desk(world((_, b) => (b.searches as string[] | undefined)?.[0] === list[0].name ? { json: [] } : null), { "ref.json": ref }); await d.go(...AUTO);
+  const k = d.kept(); k.ledger = k.ledger.filter((r) => r.missionId !== "paired-c01"); const [r] = (await replay(k, list, ref, profile, { today: "2027-01-01" })).rows;
+  assertEquals([r.website.now, r.fit.now], ["none", "not_decided"]); assert(r.lacking.some((l) => l.source === "firecrawl/find_website" || l.source.startsWith("alexandria/companyenrich")), JSON.stringify(r.lacking)); assert(r.asked.every((a) => a.source === "apify/company_record" || a.source === "firecrawl/company_news"));
+});
+Deno.test("replay: another address of unproven standing no longer removes a website, and a wrong one is not called verified", async () => {
+  const name = list[0].name, ref = await reference(), ask = (b: Record<string, unknown>) => b.alexandria as { provider?: string; options?: { query?: string; company_id_or_domain?: string } } | undefined;
+  // The old runner blanked the website when the second tool named a different one.
+  const d = desk(world((_, b) => ask(b)?.provider === "companyenrich" && ask(b)?.options?.query === name ? { json: { success: true, data: { alexandria: [{ provider: "companyenrich", capability: "companies/autocomplete", creditsCost: 0, data: [{ name, domain: "other-works.example" }] }] } } } : b.url === "https://other-works.example/" ? { json: { success: true, data: { markdown: `${name} makes things`, metadata: { statusCode: 200, url: b.url, title: name } } } } : null), { "ref.json": ref });
+  await d.go(...AUTO); const [r] = (await replay(d.kept(), list, ref, profile, { today: "2027-01-01" })).rows; assertEquals([r.website.today, r.website.with_alexandria, r.website.now], ["right", "none", "right"]);
+  // And when the company record itself is a namesake's: its address may still be shown, but never as verified.
+  const wrong = desk(world((_, b) => (b.searches as string[] | undefined)?.[0] === name ? { json: [row(name, { website: "https://namesake.example" })] } : ask(b)?.provider === "predictleads" && ask(b)?.options?.company_id_or_domain === "namesake.example" ? { json: { success: true, data: { alexandria: [{ provider: "predictleads", capability: "x", creditsCost: 0, data: { data: [] } }] } } } : null), { "ref.json": ref }); assertEquals(await wrong.go(...AUTO), 0, wrong.last());
+  const follow: Follow = (u) => Promise.resolve(u.includes("namesake") ? { status: 200, hosts: ["namesake.example"], text: `<title>${name}</title><p>${name} sells pet food. ${"More about our food. ".repeat(20)}</p>` } : { status: 404, hosts: [], text: "" });
+  const [w] = (await replay(wrong.kept(), list, ref, profile, { today: "2027-01-01", follow })).rows; assert(w.website.status !== "verified", w.website.status); assertEquals([w.website.now, w.pages_read_free > 0], ["WRONG", true]); assertEquals(w.events.buying_intent_evidence, 0);
 });
