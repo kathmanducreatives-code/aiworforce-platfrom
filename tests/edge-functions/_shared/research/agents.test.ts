@@ -3,7 +3,7 @@
 import { assert, assertEquals as same } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import type { SharedBrainContext } from "../../../../supabase/functions/_shared/companyBrainContextLoader.ts";
 import type { AgentSignal } from "../../../../supabase/functions/_shared/lisa/weekly.ts";
-import { addressesIn, atlasRequest, eventOf, lisaRequest, lyraRequest, mayHandOff, observationsOf, orionRequest, researchNote, seatOf, withFindings, withResearch } from "../../../../supabase/functions/_shared/research/agents.ts";
+import { addressesIn, marketSources, atlasRequest, eventOf, lisaRequest, lyraRequest, mayHandOff, observationsOf, orionRequest, researchNote, seatOf, withFindings, withResearch } from "../../../../supabase/functions/_shared/research/agents.ts";
 import { brainLimits, fitDetail } from "../../../../supabase/functions/_shared/research/brain.ts";
 import { type CompanyRecord, requestProblem, type ResearchResult } from "../../../../supabase/functions/_shared/research/contract.ts";
 import type { EventView } from "../../../../supabase/functions/_shared/research/events.ts";
@@ -19,7 +19,7 @@ const rec = (o: Partial<CompanyRecord> = {}): CompanyRecord => ({ name: "Norvik 
 const id = (basis: "own_site" | "named_record" | null = "own_site") => settleIdentity("Norvik Pumps", basis ? [claim({ field: "official_site", value: "norvikpumps.com", basis, why: "t", provider: "x", seen_on: "2027-01-01" })!] : []);
 const fit = (b: SharedBrainContext | null, r: CompanyRecord | null) => fitDetail(b, { identity: id(), record: r }, NOW);
 const event = (o: Partial<EventView> = {}): EventView => ({ id: "e1", category: "expansion", title: "Norvik Pumps to open a plant", date: "2026-12-20", state: "current", support: "corroborated", independent_sources: 2, conflicts: [], attributes: {}, sources: [{ url: "https://dayton-news.example/a", domain: "dayton-news.example" }], ...o } as EventView);
-const result = (o: Partial<ResearchResult> = {}): ResearchResult => ({ contract: "shared-research-1", request_id: "r", workspace_id: WS, agent: "lisa", objective: "company_developments", stop: "answered", answered: [], missing: [], identity: id(), record: rec(), fit: "fits", events: [event()], topics: [], interest: [], used: [], spent_usd: 0, held_usd: 0, evidence: ["ev-1", "ev-2"], left_out: {}, ...o });
+const result = (o: Partial<ResearchResult> = {}): ResearchResult => ({ contract: "shared-research-2", request_id: "r", workspace_id: WS, agent: "lisa", objective: "company_developments", stop: "answered", answered: [], missing: [], identity: id(), record: rec(), fit: "fits", events: [event()], topics: [], interest: [], used: [], spent_usd: 0, held_usd: 0, evidence: ["ev-1", "ev-2"], left_out: {}, ...o });
 const judge: Judge = { relevant: (e) => e.category === "expansion" ? "you_watch_expansions" : null, trigger: (e) => e.category === "expansion" ? "a_new_plant_is_a_trigger_you_named" : null };
 const step = (o: Partial<ResearchResult>, j = judge) => { const s = standing(result(o), j).shown[0]; return [s.step, s.lacks]; };
 const signal = (o: Partial<AgentSignal> = {}): AgentSignal => ({ id: "s1", category: "expansion", company: { name: "Norvik Pumps", domain: "someone-else.example" }, what_happened: "Norvik Pumps opens a plant", source_url: "https://dayton-news.example/a", evidence: [{ url: "https://dayton-news.example/a", domain: "dayton-news.example" }], verification: "single_source", independent_sources: 1, contradictions: [], confidence: "low", currency: "current", ...o } as unknown as AgentSignal);
@@ -52,7 +52,7 @@ Deno.test("a real event is not a good customer, and a good customer is not one t
   same(step({ events: [event({ category: "funding" })] }), ["company_development", ["nothing_in_the_company_brain_asks_for_this"]]);
   same(step({ fit: "unknown" }), ["relevant_development", ["not_known_to_fit"]]);
   same(step({ fit: "does_not_fit" }), ["relevant_development", ["does_not_fit"]]);
-  same(step({ identity: id(null) }), ["relevant_development", ["it_is_not_clear_which_company_this_is"]]);
+  same(step({ identity: id(null) }), ["reported", ["it_is_not_clear_which_company_this_is"]]);
   same(step({ identity: id("named_record") }), ["qualified_opportunity", ["the_company_is_not_proven_to_be_the_one_meant"]]);
   same(step({ events: [event({ support: "single_source", independent_sources: 1 })] }), ["qualified_opportunity", ["only_one_source"]]);
   same(step({ events: [event({ support: "provider_structured" } as Partial<EventView>)] }), ["qualified_opportunity", ["only_one_source"]]);
@@ -60,7 +60,13 @@ Deno.test("a real event is not a good customer, and a good customer is not one t
   for (const o of [{ state: "planned" }, { attributes: { stage: "announced" } }] as Partial<EventView>[]) assert(standing(result({ events: [event(o)] }), judge).shown[0].because.includes("announced_not_known_to_be_done"));
   same(step({ events: [event({ state: "planned" })] }, { ...judge, trigger: (e) => e.state === "planned" ? null : "done" }), ["qualified_opportunity", ["not_a_trigger_the_customer_named"]]);
   same(step({}, { ...judge, trigger: () => null }), ["qualified_opportunity", ["not_a_trigger_the_customer_named"]]);
-  for (const state of ["cancelled", "disputed", "outdated", "undated"] as const) same(standing(result({ events: [event({ state })] }), judge), { shown: [], left_out: [{ id: "e1", why: state }] });
+  for (const state of ["cancelled", "outdated"] as const) same(standing(result({ events: [event({ state })] }), judge), { shown: [], left_out: [{ id: "e1", why: state }] });
+  // A source says it, and something basic is open. It is shown with the reason, on the lowest step, however good the company is.
+  same(step({ events: [event({ state: "undated", date: null })] }), ["reported", ["no_source_gives_a_day"]]); same(step({ events: [event({ state: "undated", date_precision: "approximate" })] }), ["reported", ["only_a_rough_date_that_may_be_too_old"]]);
+  same(step({ events: [event({ state: "disputed" })] }), ["reported", ["the_sources_contradict_each_other"]]);
+  // Another address for this name was stated by somebody, and nothing ruled it out: news, not a lead.
+  const two = settleIdentity("Norvik Pumps", [["norvikpumps.com", "named_record", "a"], ["norvik-shop.com", "provider", "b"]].map(([value, basis, provider]) => claim({ field: "official_site", value, basis: basis as "provider", why: "t", provider, seen_on: "2027-01-01" })!));
+  same([two.site.status, step({ identity: two })], ["supported", ["relevant_development", ["another_company_may_be_meant"]]]);
 });
 
 Deno.test("the seat of a company is taken only from a sentence about the company, never from the place of the event", () => {
@@ -97,11 +103,12 @@ Deno.test("LISA's stored sources are used as they were judged, and the company's
 });
 
 Deno.test("a handoff carries the evidence, says what is missing, and always waits for a person", () => {
-  const b = brain({ min: 50, max: 500 }), n = researchNote(result({ missing: [{ fact: "corroboration", why: "asked_and_not_found" }] }), judge, b, NOW);
-  same([n.needs_approval_by, n.company.site, n.company.site_status, n.fit, n.evidence, n.findings[0].step], ["a_person", "norvikpumps.com", "verified", { value: "fits", because: [] }, ["ev-1", "ev-2"], "buying_intent_evidence"]); assert(n.next_step.includes("corroboration"));
+  const b = brain({ min: 50, max: 500 }), n = researchNote(result({ missing: [{ fact: "corroboration", state: "looked_and_found_nothing", why: "asked_and_not_found" }, { fact: "size", state: "not_looked", why: "over_the_limit" }] }), judge, b, NOW);
+  same([n.needs_approval_by, n.company.site, n.company.site_status, n.fit, n.evidence, n.findings[0].step], ["a_person", "norvikpumps.com", "verified", { value: "fits", because: [] }, ["ev-1", "ev-2"], "buying_intent_evidence"]); same(n.next_step, "Looked for, and nothing found: corroboration. Not looked for: size.");
   const two = settleIdentity("Norvik Pumps", ["a-norvik.com", "b-norvik.com"].map((value) => claim({ field: "official_site", value, basis: "named_record", why: "t", provider: "x", seen_on: "2027-01-01" })!)), m = researchNote(result({ identity: two, record: null, fit: "unknown" }), judge, b, NOW);
   same([m.company.site, m.company.other_addresses_stated, m.fit.value], [null, ["a-norvik.com", "b-norvik.com"], "unknown"]); assert(m.next_step.startsWith("Ask a person"));
-  assert(researchNote(result({ record: rec({ size: { min: 5001, max: null } }) }), judge, b, NOW).next_step.startsWith("Do nothing"));
+  same([m.findings[0].step, m.findings[0].label.startsWith("Reported, not confirmed")], ["reported", true]);
+  const big = { record: rec({ size: { min: 5001, max: null } }), fit: "does_not_fit" as const }; assert(researchNote(result({ ...big, events: [] }), judge, b, NOW).next_step.startsWith("Do nothing")); assert(researchNote(result(big), judge, b, NOW).next_step.startsWith("Not a customer: do not approach"));
   const h = withResearch({ evidence: [{ ref: "signal_events:s1" }], requires_approval: false, payload: { a: 1 } } as unknown as Parameters<typeof withResearch>[0], n); same([h.requires_approval, h.evidence.length, (h.payload as unknown as { a: number }).a], [true, 3, 1]);
 });
 

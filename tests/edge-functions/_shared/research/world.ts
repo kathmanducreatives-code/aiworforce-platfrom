@@ -39,7 +39,8 @@ export function setup(w: World, o: { sources?: string[]; env?: Record<string, st
       const both = (body.sources as { type: string }[]).map((s) => s.type), row = (h: Hit) => ({ url: h.url, title: h.title, description: h.text, snippet: h.text, ...(h.date ? { date: h.date } : {}) });
       return json({ success: true, creditsUsed: both.length * 2 * Math.ceil(body.limit / 10), data: { ...(both.includes("news") ? { news: (w.news?.(body.query) ?? []).map(row) } : {}), ...(both.includes("web") ? { web: (w.web?.(body.query) ?? []).map(row) } : {}) } });
     }
-    const host = new URL(body.url).hostname.replace(/^www\./, ""), p = w.pages?.[host]; if (!p) return json({ success: false, error: "could not be opened" }, 500);
+    // An article by its whole address, a company's front page by its host.
+    const host = new URL(body.url).hostname.replace(/^www\./, ""), p = w.pages?.[body.url] ?? w.pages?.[host]; if (!p) return json({ success: false, error: "could not be opened" }, 500);
     return json({ success: true, data: { markdown: p.text ?? "", links: p.links ?? [], metadata: { title: p.title ?? "", statusCode: p.status ?? 200, url: `https://${p.lands ?? host}/`, sourceURL: body.url, ...(p.site ? { ogSiteName: p.site } : {}) } } });
   };
   const sources = o.sources ?? ALL_SOURCES, env: Record<string, string> = { SHARED_RESEARCH_ENABLED: "true", SHARED_RESEARCH_WORKSPACES: `${WS},${OTHER}`, SHARED_RESEARCH_TESTING_WORKSPACES: `${WS},${OTHER}`, SHARED_RESEARCH_SOURCES: sources.join(","), SHARED_RESEARCH_MAX_USD_PER_RUN: String(o.limit ?? 1),
@@ -52,7 +53,7 @@ export function setup(w: World, o: { sources?: string[]; env?: Record<string, st
 let n = 0;
 export const request = (objective: Objective, subject: ResearchRequest["subject"], o: Partial<ResearchRequest> = {}): ResearchRequest => ({
   contract: RESEARCH_CONTRACT, workspace_id: WS, request_id: `test-${++n}`, agent: "lisa", objective, subject, need: [...OBJECTIVES[objective]], category: "expansion", brain: { fingerprint: "b1", excluded_companies: [], excluded_sites: [] }, evidence: [],
-  window_days: 180, limits: { usd: 1, seconds: 120, steps: 12 }, allowed: ALL_SOURCES, only_if_fit: true, ...o,
+  window_days: 180, limits: { usd: 1, seconds: 120, steps: 12 }, allowed: ALL_SOURCES, only_if_fit: true, scope: "customers", ...o,
 });
 /** People between 10 and 500, in the US. Anything not known is "unknown". */
 export const fitRule: NonNullable<ResearchDeps["fit"]> = ({ record: r }) => !r || !r.size || !r.country ? (r?.country && r.country !== "US") || (r?.size && r.size.min > 500) ? "does_not_fit" : "unknown" : r.country === "US" && r.size.min >= 10 && (r.size.max ?? Infinity) <= 500 ? "fits" : "does_not_fit";

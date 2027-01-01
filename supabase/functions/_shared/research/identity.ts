@@ -15,6 +15,12 @@
 //   2. Two different answers of the same standing: neither is chosen, both are shown.
 //   3. Only a person, the company's own page or a proven move can take a verified value away.
 //   4. Two companies are one only with proof. An address, a parent, a domain or a similar name is not proof.
+//   5. A tie between two records of one name is settled by INDEPENDENT VOICES, never by which page was read first. A
+//      record and the page it names are one voice. The winner is "supported", and the other stays visible as open.
+//      An address that only an announcement gives, on a page that could not be opened, does not make a tie with a record
+//      whose own page fits it. It stays open, so this is news at most and never a lead.
+//   6. One record against two independent voices for another address: nobody wins. It is an open question.
+//   7. What was read and does not even carry the name is set aside, with the reason. It does not win and does not block.
 
 import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import { hostOf, notAHome, plainlySame, type SameSite } from "./sites.ts";
@@ -55,12 +61,16 @@ export interface Settled {
   status: "verified" | "supported" | "claimed" | "ambiguous" | "unknown";
   why: string;
   /** Different values that were also stated and not disproven. Never hidden. */ open: string[];
+  /** Read, and nothing on the page carries the name. Kept for a person, but not a rival. */ set_aside?: { value: string; why: string }[];
+  /** How many sources that do not copy each other name this value. */ voices?: number;
 }
+/** Somebody else states another address and nothing has ruled it out. Good enough to look further, not for a qualified lead. */
+export const contested = (s: Settled): boolean => s.status === "supported" && s.open.length > 0;
 
 interface Group { value: string; claims: IdentityClaim[]; rank: number; last: string; refused: number; refusedOn: string }
 
-/** One value for a field that has exactly one. `same` tells which values are one thing, beyond equal spelling. */
-export function settle(field: IdentityField, claims: readonly IdentityClaim[], same: (a: string, b: string) => boolean = () => false): Settled {
+/** Every value that was stated, strongest first. `live`: not refused. `same` tells which values are one thing, beyond equal spelling. */
+function grouped(field: IdentityField, claims: readonly IdentityClaim[], same: (a: string, b: string) => boolean): { groups: Group[]; live: Group[] } {
   const groups: Group[] = [];
   // The strongest first: its spelling names the group ("acme.com", not the "jobs.acme.com" of a weaker source).
   for (const c of claims.filter((x) => x.field === field).sort((a, b) => STANDING[b.basis] - STANDING[a.basis] || b.seen_on.localeCompare(a.seen_on) || a.value.length - b.value.length)) {
@@ -72,7 +82,11 @@ export function settle(field: IdentityField, claims: readonly IdentityClaim[], s
     else if (r > g.rank || (r === g.rank && c.seen_on > g.last)) { g.rank = r; g.last = c.seen_on; }
   }
   // A refusal counts against a value of lower standing, or of the same standing when it is the newer look.
-  const live = groups.filter((g) => g.rank > 0 && !(g.refused > g.rank || (g.refused === g.rank && g.refusedOn >= g.last)));
+  return { groups, live: groups.filter((g) => g.rank > 0 && !(g.refused > g.rank || (g.refused === g.rank && g.refusedOn >= g.last))) };
+}
+/** One value for a field that has exactly one. */
+export function settle(field: IdentityField, claims: readonly IdentityClaim[], same: (a: string, b: string) => boolean = () => false): Settled {
+  const { groups, live } = grouped(field, claims, same);
   if (!live.length) return { value: null, status: "unknown", why: groups.length ? "every_answer_was_disproven" : "nothing_stated", open: [] };
   const top = Math.max(...live.map((g) => g.rank)), best = live.filter((g) => g.rank === top);
   // A person who decides again changed their mind; the later decision holds.
@@ -82,15 +96,54 @@ export function settle(field: IdentityField, claims: readonly IdentityClaim[], s
   return { value: g.value, status: EARNED[lead.basis], why: lead.why, open: live.filter((x) => x !== g).map((x) => x.value).sort() };
 }
 
+/** What has been read so far, by host. */
+export type Pages = Readonly<Record<string, SiteVerdict>>;
+/** Sources that do not copy each other. A page that fits the record it came from repeats that record: no second voice. */
+const voicesOf = (g: Group) => new Set(g.claims.filter((c) => c.status !== "rejected" && (c.basis === "named_record" || c.basis === "provider")).map((c) => c.provider)).size;
+/** LISA read it off the company's own announcement. No register lists it, so it is no sign of a second company of this name. */
+export const OWN_ANNOUNCEMENT = "its_own_announcement";
+const onlyAnnounced = (g: Group) => g.claims.every((c) => c.status === "rejected" || c.basis === "provider" || c.why === OWN_ANNOUNCEMENT);
+/**
+ * The website. Proof decides where there is proof (`settle`). Below that, records and voices are weighed as the rules at the
+ * top say, and the result is "supported" at best.
+ */
+function settleSite(claims: readonly IdentityClaim[], same: (a: string, b: string) => boolean, pages: Pages): Settled {
+  const plain = settle("official_site", claims, same), { live } = grouped("official_site", claims, same), top = Math.max(0, ...live.map((g) => g.rank)), record = STANDING.named_record;
+  const silent = (g: Group) => pages[g.value]?.why === "name_not_found", voices = new Map(live.map((g) => [g, voicesOf(g)])), v = (g: Group) => voices.get(g)!;
+  const aside = live.filter((g) => g.rank < STANDING.own_site && silent(g) && v(g) < 2), rest = live.filter((g) => !aside.includes(g)), set_aside = aside.map((g) => ({ value: g.value, why: "the_page_does_not_carry_the_name" })).sort((a, b) => a.value.localeCompare(b.value)), more = set_aside.length ? { set_aside } : {};
+  // The address that the others lead to names the group, when it was stated as well.
+  const home = (g: Group) => { const l = pages[g.value]?.landed; return l && g.claims.some((c) => c.value === l && c.status !== "rejected") ? l : g.value; };
+  const others = (g: Group) => rest.filter((x) => x !== g).map((x) => x.value).sort(), lead = (g: Group) => g.claims.find((c) => c.status !== "rejected" && STANDING[c.basis] === g.rank)!;
+  const say = (g: Group, status: Settled["status"], why: string): Settled => ({ value: home(g), status, why, open: others(g), voices: v(g), ...more }), tie = (why: string, gs: Group[]): Settled => ({ value: null, status: "ambiguous", why, open: gs.map((g) => g.value).sort(), ...more });
+  if (top >= STANDING.own_site) return { ...plain, open: plain.open.filter((o) => !aside.some((g) => g.value === o)), ...(plain.value ? { voices: Math.max(0, ...live.filter((g) => g.value === plain.value).map(v)) } : {}), ...more };
+  // Only addresses that do not carry the name are left. The best of them is a hint to look at, no more.
+  if (!rest.length) return aside.length === 1 ? { value: aside[0].value, status: "claimed", why: "the_page_does_not_carry_the_name", open: [], voices: v(aside[0]) } : aside.length ? { value: null, status: "ambiguous", why: "different_answers_of_the_same_standing", open: aside.map((g) => g.value).sort() } : plain;
+  const named = rest.filter((g) => g.rank >= record), loud = Math.max(...rest.map(v)), loudest = rest.filter((g) => v(g) === loud && loud >= 2);
+  if (named.length > 1 && !(loudest.length === 1 && named.includes(loudest[0]))) {
+    const firm = named.filter((g) => !onlyAnnounced(g) || (pages[g.value] && pages[g.value].why !== "not_readable"));
+    if (!loudest.length && firm.length === 1 && firm[0].rank > record) return say(firm[0], "supported", lead(firm[0]).why);
+  }
+  if (named.length > 1) return loudest.length === 1 && named.includes(loudest[0]) ? say(loudest[0], "supported", "more_independent_sources_name_it") : tie("different_answers_of_the_same_standing", named);
+  if (named.length === 1) {
+    const g = named[0]; if (loudest.length && !loudest.includes(g)) return tie("independent_sources_disagree", [g, ...loudest]);
+    return say(g, "supported", v(g) >= 2 ? "more_independent_sources_name_it" : lead(g).why);
+  }
+  // No record at all. Two sources that do not copy each other, and a page that carries the name, are support. One is a claim.
+  if (loudest.length === 1) { const g = loudest[0], p = pages[g.value]?.verdict; return say(g, p === "agrees" || p === "unproven" ? "supported" : "claimed", "more_independent_sources_name_it"); }
+  return rest.length === 1 ? say(rest[0], EARNED[lead(rest[0]).basis], lead(rest[0]).why) : tie("different_answers_of_the_same_standing", rest);
+}
+
 export interface Identity {
   name: string; site: Settled; linkedin: Settled; country: Settled; legal_name: Settled;
   alternates: string[]; former_sites: string[]; other_names: string[];
   /** Related, never merged. */ parents: string[]; subsidiaries: string[];
 }
 
-export function settleIdentity(name: string, claims: readonly IdentityClaim[], proofs: readonly SameSite[] = []): Identity {
-  const one = (a: string, b: string) => plainlySame(a, b) !== null || proofs.some((p) => p.same && p.proof !== null && ((p.answer === hostOf(a) && p.right === hostOf(b)) || (p.answer === hostOf(b) && p.right === hostOf(a))));
-  const site = settle("official_site", claims, one), all = (...fields: IdentityField[]) => [...new Set(claims.filter((c) => fields.includes(c.field) && c.status !== "rejected").map((c) => c.value))].sort();
+export function settleIdentity(name: string, claims: readonly IdentityClaim[], proofs: readonly SameSite[] = [], pages: Pages = {}): Identity {
+  // Opening one address ends on the other: one site, whatever else the page proves.
+  const leads = (a: string, b: string) => { const l = pages[hostOf(a) ?? ""]?.landed; return !!l && !notAHome(l) && plainlySame(l, b) !== null; };
+  const one = (a: string, b: string) => plainlySame(a, b) !== null || leads(a, b) || leads(b, a) || proofs.some((p) => p.same && p.proof !== null && ((p.answer === hostOf(a) && p.right === hostOf(b)) || (p.answer === hostOf(b) && p.right === hostOf(a))));
+  const site = settleSite(claims, one, pages), all = (...fields: IdentityField[]) => [...new Set(claims.filter((c) => fields.includes(c.field) && c.status !== "rejected").map((c) => c.value))].sort();
   const proven = claims.filter((c) => c.field === "official_site" && c.status !== "rejected" && site.value && c.value !== site.value && one(c.value, site.value)).map((c) => c.value);
   return {
     name, site, linkedin: settle("linkedin", claims), country: settle("country", claims), legal_name: settle("legal_name", claims),

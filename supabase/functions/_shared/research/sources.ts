@@ -20,29 +20,32 @@ import { LOOKUP_RESULTS_PER_NAME, lookupNamedCompanies, lookupWorstCaseUsd } fro
 import { detectCountryFromRegionText } from "../locationMatch.ts";
 import { planQueries } from "../lisa/collectors.ts";
 import { extract } from "../lisa/extract.ts";
-import { firecrawlSource } from "../lisa/providers.ts";
+import { ownSiteDomain } from "../lisa/identity.ts";
+import { firecrawlPageSource, firecrawlSource } from "../lisa/providers.ts";
 import type { Observation, SearchHit, WatchSubject } from "../lisa/types.ts";
 import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import type { CompanyRecord, CompanySubject, Fact, Outcome, ResearchRequest, TopicSource } from "./contract.ts";
 import type { EventView } from "./events.ts";
-import { type Asked, claim, claimsFromSite, type Identity, type IdentityClaim, judgeSite, linkedinSlug, type SiteVerdict } from "./identity.ts";
+import { type Asked, claim, claimsFromSite, contested, type Identity, type IdentityClaim, judgeSite, linkedinSlug, type SiteVerdict } from "./identity.ts";
+import { articleKey, fromArticle, nextArticle } from "./articles.ts";
 import { factsFromDocument } from "./siteFacts.ts";
-import { hostOf, notAHome } from "./sites.ts";
+import { hostOf, notAHome, plainlySame } from "./sites.ts";
 
 /** Everything known so far in one run. */
 export interface State {
   request: ResearchRequest; now: Date;
   claims: IdentityClaim[]; identity: Identity | null; /** Every record bought for this name, and the one that belongs to the company. */ records: CompanyRecord[]; record: CompanyRecord | null;
   /** Pages already read, by host. */ pages: Record<string, SiteVerdict>;
+  /** Search results of this run, for the one that deserves a second look. Never stored. */ hits: SearchHit[]; /** Articles opened in this run. */ articles: string[];
   observations: Observation[]; events: EventView[]; topics: TopicSource[]; interest: unknown[];
 }
-export interface Found { claims?: IdentityClaim[]; records?: CompanyRecord[]; page?: SiteVerdict & { host: string }; observations?: Observation[]; topics?: TopicSource[]; interest?: unknown[]; left_out?: Record<string, number> }
+export interface Found { claims?: IdentityClaim[]; records?: CompanyRecord[]; page?: SiteVerdict & { host: string }; hits?: SearchHit[]; article?: string; observations?: Observation[]; topics?: TopicSource[]; interest?: unknown[]; left_out?: Record<string, number> }
 export interface Answer { outcome: Outcome; usd: number; found: Found; detail?: string; /** This provider, or the whole run, cannot go on. */ stop?: boolean; purchase?: string | null; reused?: boolean }
 export interface Io {
   firecrawl?: { key: string; fetch: FetchLike }; apify?: { token: string; fetch: FetchLike };
   alexandria?: { config: AlexandriaConfig; ledger: PurchaseLedger; fetch: FetchLike; approvedBy: string };
 }
-export interface Ask { options: Record<string, unknown>; usd: number }
+export interface Ask { options: Record<string, unknown>; usd: number; /** Only when nothing cheaper is left that could settle who the company is. */ last?: boolean }
 export interface Source {
   id: string; /** Who is paid, and whose limits apply. */ provider: "firecrawl" | "apify" | "alexandria"; /** Whose data and terms these are. */ owner: string;
   answers: readonly Fact[]; agents: readonly Agent[]; evidence: EvidenceClass | "web_page";
@@ -59,7 +62,8 @@ const usd = (credits: number) => +(credits * CREDIT_USD).toFixed(5), ALL: Agent[
 const company = (s: State): CompanySubject | null => s.request.subject.kind === "company" ? s.request.subject : null;
 /** A site we may ask about: known, and not merely one provider's word. */
 const settledSite = (s: State): string | null => s.identity && (s.identity.site.status === "verified" || s.identity.site.status === "supported") ? s.identity.site.value : null;
-export const askedAbout = (s: State): Asked => { const c = company(s)!; return { name: c.name, other_names: c.other_names ?? [], stated: { place: c.place, country: c.country ? isoCountry(c.country) : null, linkedin: c.linkedin }, record: { country: s.record?.country ?? null, linkedin: s.record?.linkedin ?? s.identity?.linkedin.value ?? null } }; };
+/** `host`: each address is compared with the record that names it, also while it is open which of them is the right one. */
+export const askedAbout = (s: State, host?: string | null): Asked => { const c = company(s)!, own = host ? s.records.filter((r) => r.site && plainlySame(r.site, host)) : [], rec = own.length === 1 ? own[0] : s.record; return { name: c.name, other_names: c.other_names ?? [], stated: { place: c.place, country: c.country ? isoCountry(c.country) : null, linkedin: c.linkedin }, record: { country: rec?.country ?? null, linkedin: rec?.linkedin ?? s.identity?.linkedin.value ?? null } }; };
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 // ── what one HTTP exchange cost ──────────────────────────────────────────────────────────────
@@ -93,11 +97,19 @@ async function search(io: Io, a: Ask, s: State, signal: AbortSignal, sources: ("
 const QUOTED = (s: string) => `"${s.replace(/["\n]/g, " ").trim()}"`;
 const plainWords = (s: string) => s.replace(/[^\p{L}\p{N}$%.,' -]+/gu, " ").split(/\s+/).filter(Boolean).slice(0, 9).join(" ");
 const subjectOf = (s: State): WatchSubject => { const c = company(s)!; return { kind: "tracked_company", domain: settledSite(s), name: c.name, origin: "watchlist", categories: [s.request.category], cadence_minutes: 0, limits: { max_searches: 1 } }; };
-function observed(hits: readonly SearchHit[], s: State): Found {
+function observed(hits: readonly SearchHit[], s: State, query: string): Found {
   const observations: Observation[] = [], left_out: Record<string, number> = {};
   for (const h of hits) { const x = extract(h, subjectOf(s), s.request.category); observations.push(...x.observations); for (const d of x.dropped) left_out[d.reason] = (left_out[d.reason] ?? 0) + 1; }
-  return { observations, left_out };
+  // The search looked for the NAME. When it brings up a page on an address that carries that name, either titled with it or
+  // telling the news itself, the search names this address too. One voice, however many of its pages it found. An address
+  // that was part of the question is no answer to it.
+  const c = company(s)!, titled = hits.filter((h) => ` ${companyNameKey(h.title ?? "")} `.includes(` ${companyNameKey(c.name)} `)).map((h) => ownSiteDomain(c.name, hostOf(h.url))), told = observations.filter((o) => o.source_type === "company_site").map((o) => o.source_domain);
+  const claims = [...new Set([...titled, ...told])].map((d) => d && !namedIn(query, d) ? claim({ field: "official_site", value: d, basis: "provider", why: "its_own_page_in_the_search_results", provider: "firecrawl", source_url: `https://${d}/`, seen_on: day(s.now) }) : null).filter((x): x is IdentityClaim => !!x);
+  return { observations, left_out, hits: [...hits], claims };
 }
+
+/** Was this address in the question already? Then finding it says nothing new. */
+export const namedIn = (query: string, host: string): boolean => query.toLowerCase().split(/[\s"()]+/).some((w) => { const q = w.includes(".") ? hostOf(w.replace(/^site:/, "")) : null; return q !== null && (plainlySame(q, host) ?? plainlySame(host, q)) !== null; });
 
 /** The next address whose page was not read yet: the chosen one first, then the open ones. Never more than three. */
 export function nextPage(s: State): string | null {
@@ -119,14 +131,17 @@ const firecrawlPage: Source = {
     if (no) return { ...failed(no, a.usd), ...(no.outcome === "failed" && !no.stop ? { found: { page: { host, verdict: "unknown", why: "not_readable", landed: null } } } : {}) };
     let doc: Parameters<typeof factsFromDocument>[1] = null; try { doc = JSON.parse(w.seen.body)?.data ?? null; } catch { return failed({ outcome: "charge_unclear", detail: "unreadable_answer" }, a.usd); }
     if (!doc) return { ...failed({ outcome: "failed", detail: "no_document" }, 0), found: { page: { host, verdict: "unknown", why: "not_readable", landed: null } } };
-    const facts = factsFromDocument(url.href, doc), verdict = judgeSite(facts, askedAbout(s));
-    return { outcome: "answered", usd: usd(documentCredits(doc.metadata, 1).credits), found: { page: { ...verdict, host }, claims: claimsFromSite(facts, askedAbout(s), day(s.now), "firecrawl") } };
+    const facts = factsFromDocument(url.href, doc), about = askedAbout(s, host), verdict = judgeSite(facts, about);
+    return { outcome: "answered", usd: usd(documentCredits(doc.metadata, 1).credits), found: { page: { ...verdict, host }, claims: claimsFromSite(facts, about, day(s.now), "firecrawl") } };
   },
 };
 
 const firecrawlSite: Source = {
-  id: "firecrawl/find_website", provider: "firecrawl", owner: "the web", answers: ["website"], agents: ALL, evidence: "identity_hint", licence: "public_source", keep_days: 30, timeout_ms: 30_000, validated: true, own_ledger: false,
-  ask(s) { const c = company(s); return c ? { options: { query: [QUOTED(c.name), c.place, "official website"].filter(Boolean).join(" "), limit: 5 }, usd: usd(2) } : null; },
+  id: "firecrawl/find_website", provider: "firecrawl", owner: "the web", answers: ["website", "site_proof"], agents: ALL, evidence: "identity_hint", licence: "public_source", keep_days: 30, timeout_ms: 30_000, validated: true, own_ledger: false,
+  ask(s) {
+    const c = company(s), site = s.identity?.site; if (!c || site?.status === "verified" || (site?.status === "supported" && !contested(site))) return null;
+    return { options: { query: [QUOTED(c.name), c.place, "official website"].filter(Boolean).join(" "), limit: 5 }, usd: usd(2), ...(site?.status === "ambiguous" || site?.status === "supported" ? { last: true } : {}) };
+  },
   async send(a, s, io, signal) {
     const { hits, answer } = await search(io, a, s, signal, ["web"]), c = company(s)!, words = companyNameKey(c.name).split(" ").filter((x) => x.length >= 4), name = ` ${companyNameKey(c.name)} `;
     // The address must carry a word of the name and the title the name itself. A directory or an article passes neither.
@@ -138,15 +153,31 @@ const firecrawlSite: Source = {
 const firecrawlNews: Source = {
   id: "firecrawl/company_news", provider: "firecrawl", owner: "the publishers", answers: ["developments"], agents: ALL, evidence: "web_page", licence: "public_source", keep_days: 7, timeout_ms: 30_000, validated: true, own_ledger: false,
   ask(s) { if (!company(s)) return null; const q = planQueries(subjectOf(s), { industries: [], geographies: [], year: s.now.getUTCFullYear(), jobTitles: s.request.watch_titles, window_days: s.request.window_days })[0]; return q ? { options: { query: q.query, limit: 5, window_days: q.window_days }, usd: usd(4) } : null; },
-  async send(a, s, io, signal) { const { hits, answer } = await search(io, a, s, signal, ["news", "web"]), found = observed(hits, s); return { ...answer, outcome: answer.outcome === "answered" && !found.observations!.length ? "nothing" : answer.outcome, found }; },
+  async send(a, s, io, signal) { const { hits, answer } = await search(io, a, s, signal, ["news", "web"]), found = observed(hits, s, String(a.options.query)); return { ...answer, outcome: answer.outcome === "answered" && !found.observations!.length ? "nothing" : answer.outcome, found }; },
 };
 
+/** LISA's page reader, for an article that left a question open. The same request as hers, so an answer she has paid for is found again. */
+const firecrawlArticle: Source = {
+  id: "firecrawl/read_article", provider: "firecrawl", owner: "the publishers", answers: ["event_details"], agents: ALL, evidence: "web_page", licence: "public_source", keep_days: 7, timeout_ms: 30_000, validated: true, own_ledger: false,
+  ask(s) { const a = company(s) ? nextArticle(s, subjectOf(s)) : null; return a ? { options: { url: a.url }, usd: usd(1) } : null; },
+  async send(a, s, io, signal) {
+    const next = nextArticle(s, subjectOf(s)), url = String(a.options.url), article = articleKey(url); if (next?.url !== url) return failed({ outcome: "refused", detail: "address_not_allowed" }, 0);
+    const w = watched(io.firecrawl!.fetch), p = await firecrawlPageSource(io.firecrawl!.key, w.fetch as typeof fetch).fetch(url, { signal }), no = firecrawlCharge(w.seen);
+    if (no) return { ...failed(no, a.usd), found: { article } };
+    if (p.status !== "ok") return { outcome: "nothing", usd: usd(p.credits), detail: p.status, found: { article } };
+    const more = fromArticle(next, { markdown: p.markdown, final_url: p.final_url }, s, subjectOf(s));
+    return { outcome: more.observations.length || more.claims.length ? "answered" : "nothing", usd: usd(p.credits), found: { ...more, article } };
+  },
+};
+
+/** Is there an article left that is worth opening? */
+export const moreToRead = (s: State): boolean => !!company(s) && nextArticle(s, subjectOf(s)) !== null;
 /** The event worth a second source: recent, and told by nobody independent and not by the company itself. */
 export const uncorroborated = (s: State): EventView | null => s.events.find((e) => (e.state === "current" || e.state === "planned" || e.state === "undated") && e.support === "single_source" && e.category === s.request.category) ?? null;
 const firecrawlSecond: Source = {
   id: "firecrawl/second_source", provider: "firecrawl", owner: "the publishers", answers: ["corroboration"], agents: ALL, evidence: "web_page", licence: "public_source", keep_days: 7, timeout_ms: 30_000, validated: true, own_ledger: false,
   ask(s) { const e = company(s) ? uncorroborated(s) : null; return e ? { options: { query: `${QUOTED(company(s)!.name)} ${plainWords(e.title)}`.slice(0, 300), limit: 5, window_days: s.request.window_days }, usd: usd(4) } : null; },
-  async send(a, s, io, signal) { const { hits, answer } = await search(io, a, s, signal, ["news", "web"]), found = observed(hits, s); return { ...answer, outcome: answer.outcome === "answered" && !found.observations!.length ? "nothing" : answer.outcome, found }; },
+  async send(a, s, io, signal) { const { hits, answer } = await search(io, a, s, signal, ["news", "web"]), found = observed(hits, s, String(a.options.query)); return { ...answer, outcome: answer.outcome === "answered" && !found.observations!.length ? "nothing" : answer.outcome, found }; },
 };
 
 const firecrawlTopic: Source = {
@@ -228,8 +259,9 @@ const topic = (s: State) => s.request.subject.kind === "topic" ? s.request.subje
 
 /** In no particular order: planner.ts chooses. `validated` follows the smoke tests and the first ten companies (2026-12-31). */
 export const SOURCES: readonly Source[] = [
-  firecrawlPage, firecrawlSite, firecrawlNews, firecrawlSecond, firecrawlTopic, apifyRecord,
-  viaAlexandria("companyenrich/companies/autocomplete", ["website"], (s) => company(s) ? { need: "company_website", name: company(s)!.name } : null, true),
+  firecrawlPage, firecrawlSite, firecrawlNews, firecrawlArticle, firecrawlSecond, firecrawlTopic, apifyRecord,
+  // Free. So it is also asked when one record alone names the address: it may know another company of that name.
+  viaAlexandria("companyenrich/companies/autocomplete", ["website", "site_proof"], (s) => company(s) && s.identity?.site.status !== "verified" ? { need: "company_website", name: company(s)!.name } : null, true),
   viaAlexandria("predictleads/companies/news-events", ["developments"], (s) => at(s, (domain) => ({ need: "company_events", domain, since: since(s) })), true),
   viaAlexandria("predictleads/companies/job-openings", ["openings"], (s) => at(s, (domain) => ({ need: "company_openings", domain })), true),
   viaAlexandria("sec-gov/filings/form_d_search", ["filing"], (s) => company(s) && s.request.category === "funding" ? { need: "funding_filing", name: company(s)!.name } : null, true),

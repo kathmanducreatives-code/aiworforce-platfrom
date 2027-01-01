@@ -15,10 +15,11 @@ import { strategyOf } from "../companyBrainAgentViews.ts";
 import type { AgentSignal, StoredSignalRow } from "../lisa/weekly.ts";
 import type { StoredSource } from "../lisa/reads.ts";
 import type { Observation } from "../lisa/types.ts";
-import { addressesIn, type Ask_, atlasRequest, eventOf, lisaRequest, lyraRequest, observationsOf, researchNote, type ResearchNote, seatOf, withFindings } from "./agents.ts";
+import { addressesIn, type Ask_, atlasRequest, eventOf, lisaRequest, lyraRequest, marketSources, observationsOf, researchNote, type ResearchNote, seatOf, withFindings } from "./agents.ts";
 import { fitDetail } from "./brain.ts";
 import { type EnvReader, purposeOf, readResearchConfig, switchedOff } from "./config.ts";
-import { approvalHash, type ResearchRequest, type ResearchResult } from "./contract.ts";
+import type { Supplied } from "../contentIntel/inputs.ts";
+import { approvalHash, type Missing, type ResearchRequest, type ResearchResult } from "./contract.ts";
 import { type EvidenceStore, hostedEvidence } from "./evidence.ts";
 import { creditMeter, type Gateway, gateway, type Meter } from "./gateway.ts";
 import { research } from "./run.ts";
@@ -30,9 +31,10 @@ export type ResearchAsk = { agent: "lisa" | "atlas" | "orion"; signal: AgentSign
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 export interface ServiceDeps { env: EnvReader; db: Db; brain: SharedBrainContext | null; now: Date; clock?: () => number; fetch?: (url: string, init: RequestInit) => Promise<Response>; store?: EvidenceStore; meter?: Meter; purchases?: PurchaseLedger; log?: (line: Record<string, unknown>) => void }
-export interface Plan { question: { agent: string; objective: string; about: string; facts: string[] }; known: ResearchNote | null; missing: { fact: string; why: string }[]; first_requests: { source: string; at_most_usd: number }[]; sources: string[]; at_most_usd: number; results_for: "our_testing" | "customer"; approval: string }
+export interface Plan { question: { agent: string; objective: string; about: string; facts: string[] }; known: ResearchNote | null; missing: Missing[]; first_requests: { source: string; at_most_usd: number }[]; sources: string[]; at_most_usd: number; results_for: "our_testing" | "customer"; approval: string }
 
-export const DEFAULT_USD = 0.05, SECONDS = 60, STEPS = 8;
+/** Dollars limit the cost. Steps only end a run that goes on for too long: most of them are page reads at a fifth of a cent. */
+export const DEFAULT_USD = 0.05, SECONDS = 60, STEPS = 12;
 
 /** What matters to this customer: the signal's own event, by LISA's relevance rule, and the triggers the Brain names. */
 export function judgeFor(s: AgentSignal | null, r: ResearchResult, b: SharedBrainContext | null): Judge {
@@ -75,11 +77,11 @@ export function researchService(d: ServiceDeps) {
       const out = await go(r, dry, a);
       return { question: { agent: r.agent, objective: r.objective, about: r.subject.kind === "company" ? r.subject.name : r.subject.terms.join(", "), facts: r.need }, known: out.evidence.length ? note(a, out) : null, missing: out.missing, first_requests: asked, sources: r.allowed, at_most_usd: asked.length ? r.limits.usd : 0, results_for: purposeOf(config, workspace), approval: await approvalHash(r) };
     },
-    async run(workspace: string, a: ResearchAsk, usd: number | null, approval: string, approvedBy: string): Promise<{ ok: false; error: "approval_does_not_match" } | { ok: true; result: ResearchResult; note: ResearchNote | null }> {
+    async run(workspace: string, a: ResearchAsk, usd: number | null, approval: string, approvedBy: string): Promise<{ ok: false; error: "approval_does_not_match" } | { ok: true; result: ResearchResult; note: ResearchNote | null; /** News at a company that is no customer, as material for LYRA's desk. */ market_sources: Supplied[] }> {
       const r = build(workspace, a, cap(usd));
       if (approval !== await approvalHash(r)) return { ok: false, error: "approval_does_not_match" };
       const result = await go(r, real(approvedBy), a);
-      return { ok: true, result, note: note(a, result) };
+      return { ok: true, result, note: note(a, result), market_sources: a.agent === "lyra" ? [] : marketSources(result, judgeFor(a.signal, result, d.brain)) };
     },
     dispute: (workspace: string, id: string, actor: string, reason: string) => store.dispute(workspace, id, actor, reason, d.now),
   };

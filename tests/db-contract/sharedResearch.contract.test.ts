@@ -43,10 +43,12 @@ Deno.test({ name: "SR2: plan (free) > approve exactly that > run > the next agen
   // Another limit, another agent, another Brain or no approval: not this question.
   for (const o of [{ approval: "b".repeat(64) }, { approval: p.body.plan.approval, max_usd: 0.04 }, { approval: p.body.plan.approval, agent: "lisa" }]) same((await call({ action: "research_run", ...about, ...o }, e.ed, env, e.fetch)).status, 409, JSON.stringify(o));
   same(e.world.sent.length, 0);
-  const r = await call({ action: "research_run", ...about, approval: p.body.plan.approval }, e.ed, env, e.fetch); same([r.status, r.body.stop, r.body.note.company.site, r.body.note.company.site_status, r.body.note.fit.value], [200, "answered", "northstar-mfg.com", "supported", "fits"]);
+  const r = await call({ action: "research_run", ...about, approval: p.body.plan.approval }, e.ed, env, e.fetch); same([r.status, r.body.stop, r.body.note.company.site, r.body.note.company.site_status, r.body.note.fit.value], [200, "nothing_worth_asking", "northstar-mfg.com", "supported", "fits"]);
+  // Not "answered": a second address is still stated. The fit is known, and the open question is named.
+  same(r.body.missing, [{ fact: "site_proof", state: "found_but_not_settled", why: "another_address_is_stated_as_well" }]);
   // LISA's article came from the company's own site. That address is not dropped because a provider names another one.
   same([r.body.note.company.other_addresses_stated, r.body.note.next_step.includes("northstar.example")], [["northstar.example"], true]);
-  assert(r.body.spent_usd > 0 && r.body.spent_usd <= 0.05); same([e.world.sent.map((x) => x.what), await credits(e.ws)], [["firecrawl/page", "apify/company_record", "firecrawl/page"], 8], "a page that could not be opened costs nothing"); await keepAlive(e.ws);
+  assert(r.body.spent_usd > 0 && r.body.spent_usd <= 0.05); same([e.world.sent.map((x) => x.what), await credits(e.ws)], [["firecrawl/page", "apify/company_record", "firecrawl/page", "firecrawl/search"], 7], "a page that could not be opened costs nothing, and one last search for the address that is still open"); await keepAlive(e.ws);
   const sent = e.world.sent.length, again = await call({ action: "research_plan", ...about }, e.ed, env); same([again.body.plan.at_most_usd, again.body.plan.first_requests, again.body.plan.known.fit.value], [0, [], "fits"]);
   // ORION's proposal now carries the better address, what is not known, and the evidence. Nothing is sent and nothing is approved.
   const q = await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal }, e.ed, env); same([q.body.results.map((x: { outcome: string }) => x.outcome), e.world.sent.length], [["created", "created"], sent]);

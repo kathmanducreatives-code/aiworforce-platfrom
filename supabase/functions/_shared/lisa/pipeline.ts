@@ -302,7 +302,7 @@ const EVENT_WORDS: Record<LisaCategory, RegExp> = {
   leadership_change: /\b(president|ceo|coo|cfo|chief|leader(?:ship)?|vice president|general manager)\b/i,
   technology: /\b(erp|crm|mes|wms|software|system|platform|automat\w*|robot\w*|go(?:es)?[- ]live|digital|cloud|acumatica|netsuite|epicor|infor|sap|oracle|dynamics)\b/i,
 };
-function looksLikeEvent(hit: SearchHit, category: LisaCategory, reason: DropReason | undefined): boolean {
+export function looksLikeEvent(hit: SearchHit, category: LisaCategory, reason: DropReason | undefined): boolean {
   if (!hit?.url) return false;
   if (reason !== "not_an_event" && reason !== "below_significance") return false;
   const title = String(hit?.title ?? "");
@@ -321,7 +321,7 @@ function nearCandidates(near: Array<{ hit: SearchHit; category: LisaCategory }>,
     return [{ key: nearKey(hit.url), obs: [o], in_scope: true, unresolved: true, maybe_old: false, near: true }];
   });
 }
-function recoverEvent(hit: SearchHit, category: LisaCategory, subject: WatchSubject, f: EventFactsV1, lead: string): Observation | null {
+export function recoverEvent(hit: SearchHit, category: LisaCategory, subject: WatchSubject, f: EventFactsV1, lead: string): Observation | null {
   const name = firstFact(f, "company_name");
   if (!name || !lead) return null;
   const o = extract({ ...hit, description: lead, published_at: hit.published_at ?? (firstFact(f, "publication_date")?.value as string | undefined) ?? null }, subject, category).observations[0];

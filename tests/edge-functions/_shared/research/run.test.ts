@@ -43,9 +43,13 @@ Deno.test("a provider's different address is an open question, and today's addre
 
 Deno.test("a record that names another website is kept, and both addresses are looked at", async () => {
   const own = claim({ field: "official_site", value: "norvik.example", basis: "named_record", why: "its_own_announcement", provider: "lisa", seen_on: "2026-12-20" })!;
-  // Both pages open. The record's page links back to the record, so it stands higher. The other one stays visible.
+  // Both pages open and both carry the name. The record's page links back to the record, which only says that those two belong
+  // together, not that they are the Norvik that was meant. Nobody wins.
   const t = setup(world({ pages: { "norvikpumps.com": page, "norvik.example": { title: "Norvik Pumps", text: "Norvik Pumps. Coming soon." } } }), { sources: PLAIN }), r = await t.run(request("qualify_company", NORVIK), { fit: fitRule, claims: [own] });
-  same([r.identity!.site.value, r.identity!.site.open, r.fit, names(t.sent).filter((x) => x.startsWith("apify")).length], ["norvikpumps.com", ["norvik.example"], "fits", 1]);
+  same([r.identity!.site.value, r.identity!.site.open, r.fit, names(t.sent).filter((x) => x.startsWith("apify")).length], [null, ["norvik.example", "norvikpumps.com"], "unknown", 1]);
+  // The other page says nothing about Norvik: it is set aside with the reason, and the record counts.
+  const other = setup(world({ pages: { "norvikpumps.com": page, "norvik.example": { title: "Parked", text: "This address is for sale." } } }), { sources: PLAIN }), o = await other.run(request("qualify_company", NORVIK), { fit: fitRule, claims: [own] });
+  same([o.identity!.site.value, o.identity!.site.open, o.identity!.site.set_aside, o.fit], ["norvikpumps.com", [], [{ value: "norvik.example", why: "the_page_does_not_carry_the_name" }], "fits"]);
   // Neither page opens: nobody knows which is right, and the record's size is not used for a company it may not belong to.
   const u = setup(world({ pages: {} }), { sources: PLAIN }), q = await u.run(request("qualify_company", NORVIK), { fit: fitRule, claims: [own] });
   same([q.stop, q.identity!.site.status, q.identity!.site.open.sort(), q.record, q.fit], ["identity_unclear", "ambiguous", ["norvik.example", "norvikpumps.com"], null, "unknown"]);
@@ -59,7 +63,7 @@ Deno.test("two companies with one name: nothing is picked, and the stated place 
   const pages = { "norvikpumps.com": page, "norvik-tampa.com": { ...page, text: "Norvik Pumps, Tampa, FL 33601", links: [] } }, t = setup(world({ records: twins, pages }), { sources: PLAIN });
   const r = await t.run(request("company_developments", NORVIK), { fit: fitRule });
   same([r.stop, r.identity!.site.value, r.identity!.site.status, r.record, r.fit], ["identity_unclear", null, "ambiguous", null, "unknown"]);
-  assert(!names(t.sent).includes("firecrawl/search"), "no news is bought for a name that could be somebody else");
+  same([t.sent.filter((x) => x.what === "firecrawl/search").map((x) => x.body.query), r.missing.find((m) => m.fact === "developments")], [['"Norvik Pumps" official website'], { fact: "developments", state: "not_looked", why: "several_companies_have_this_name" }], "for customers, no news is bought for a name that could be somebody else");
   const s = setup(world({ records: twins, pages }), { sources: PLAIN }), q = await s.run(request("qualify_company", { ...NORVIK, place: "Tampa, Florida" }), { fit: fitRule });
   same([q.identity!.site.value, q.record?.linkedin, q.fit, names(s.sent).filter((x) => x.startsWith("apify")).length], ["norvik-tampa.com", "norvik-fl", "does_not_fit", 1]);
 });
@@ -84,7 +88,7 @@ Deno.test("openings are bought only when somebody needs openings", async () => {
 Deno.test("news that one paper tells gets one second look, and no more", async () => {
   const t = setup(world({ news: () => [story("dayton-news.example")] }), { sources: PLAIN }), r = await t.run(request("company_developments", NORVIK), { fit: fitRule });
   same([r.events.length, r.events[0].support, names(t.sent).filter((x) => x === "firecrawl/search").length], [1, "single_source", 2]);
-  same(r.missing, [{ fact: "corroboration", why: "asked_and_not_found" }]);
+  same(r.missing, [{ fact: "corroboration", state: "found_but_not_settled", why: "nobody_else_was_found_to_report_it" }]);
   let n = 0; const two = setup(world({ news: () => n++ ? [{ ...story("pump-weekly.example", "2026-12-28"), text: "The pump maker Norvik Pumps will open a new manufacturing plant in Columbus, Ohio next year, the mayor said on Monday." }] : [story("dayton-news.example")] }), { sources: PLAIN });
   const q = await two.run(request("company_developments", NORVIK), { fit: fitRule }); same([q.stop, q.events.length, q.events[0].support, q.events[0].independent_sources], ["answered", 1, "corroborated", 2]);
 });
@@ -100,7 +104,10 @@ Deno.test("what one agent found, the next one uses: nothing is asked or paid twi
 
 Deno.test("two agents at the same moment: one request, one charge", async () => {
   const t = setup(world(), { sources: PLAIN }), [a, b] = await Promise.all([t.run(request("qualify_company", NORVIK), { fit: fitRule }), t.run(request("qualify_company", NORVIK, { agent: "atlas" }), { fit: fitRule })]);
-  same([names(t.sent).sort(), a.fit, b.fit], [["apify/company_record", "firecrawl/page"], "fits", "fits"]);
+  same(names(t.sent).sort(), ["apify/company_record", "firecrawl/page"]);
+  // Who comes second reads what is stored by then. When the answer is still on its way, it says so, buys nothing and guesses nothing.
+  assert([a, b].some((r) => r.fit === "fits")); for (const r of [a, b]) if (r.fit !== "fits") same([r.fit, r.missing.find((m) => m.fact === "size")], ["unknown", { fact: "size", state: "could_not_look", why: "asked_before" }]);
+  const later = await t.run(request("qualify_company", NORVIK, { agent: "orion" }), { fit: fitRule }); same([later.fit, later.spent_usd, t.sent.length], ["fits", 0, 2]);
   same(+(a.spent_usd + b.spent_usd).toFixed(5), +t.meter.rows.reduce((n, x) => n + x.held, 0).toFixed(5)); same(t.meter.rows.length, 2);
 });
 
@@ -148,7 +155,7 @@ Deno.test("licence and agent rules hold at the door, whatever the request says",
 });
 
 Deno.test("a badly formed request is refused before anything happens, and the log names no company", async () => {
-  const good = request("qualify_company", NORVIK), bad = [{ ...good, workspace_id: "x" }, { ...good, need: ["openings"] }, { ...good, need: [] }, { ...good, limits: { usd: 50, seconds: 60, steps: 3 } }, { ...good, limits: { usd: NaN, seconds: 60, steps: 3 } }, { ...good, limits: { usd: 1, seconds: 60, steps: 99 } }, { ...good, agent: "brain" }, { ...good, objective: "constructor" }, { ...good, subject: { kind: "topic", terms: ["x y"] } }];
+  const good = request("qualify_company", NORVIK), bad = [{ ...good, workspace_id: "x" }, { ...good, need: ["openings"] }, { ...good, need: [] }, { ...good, limits: { usd: 50, seconds: 60, steps: 3 } }, { ...good, limits: { usd: NaN, seconds: 60, steps: 3 } }, { ...good, limits: { usd: 1, seconds: 60, steps: 99 } }, { ...good, agent: "brain" }, { ...good, objective: "constructor" }, { ...good, subject: { kind: "topic", terms: ["x y"] } }, { ...good, scope: "everything" }, { ...good, scope: undefined }];
   same(requestProblem(good), null); const t = setup(world(), { sources: PLAIN });
   for (const b of bad) { assert(requestProblem(b as typeof good), JSON.stringify(b).slice(0, 80)); await assertRejects(() => t.run(b as typeof good)); }
   same(t.sent.length, 0); await t.run(good); assert(t.log.length > 0 && !/norvik/i.test(JSON.stringify(t.log)) && !JSON.stringify(t.log).includes("test-key")); same(t.log[0].workspace, WS); assert(NOW);

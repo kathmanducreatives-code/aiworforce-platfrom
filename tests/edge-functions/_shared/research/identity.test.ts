@@ -18,7 +18,7 @@ Deno.test("an unproven new address never removes a better one, and is never hidd
 Deno.test("two different answers of the same standing: none is chosen and both are shown", () => {
   for (const b of ["provider", "named_record", "own_site"] as Basis[]) same(settle("official_site", [site("a-norvik.com", b), site("b-norvik.com", b)]), { value: null, status: "ambiguous", why: "different_answers_of_the_same_standing", open: ["a-norvik.com", "b-norvik.com"] });
   same(settle("official_site", [site("www.norvik.com", "provider"), site("shop.norvik.com", "named_record")]).value, "shop.norvik.com"); // not two answers: one may be only a part of the other
-  same(settleIdentity("Norvik", [site("norvik.com", "named_record"), site("jobs.norvik.com", "provider")]).site, { value: "norvik.com", status: "supported", why: "test", open: [] });
+  same(settleIdentity("Norvik", [site("norvik.com", "named_record"), site("jobs.norvik.com", "provider")]).site, { value: "norvik.com", status: "supported", why: "test", open: [], voices: 1 });
 });
 
 Deno.test("only a person, the site itself or a proven move takes a value away", () => {

@@ -10,7 +10,7 @@ import type { JudgeSheet, Profile } from "./run.ts";
 const data = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, "");
 /** What is still missing in one person's sheet. Also runs on the page. */
 export function unfinished(s: JudgeSheet): string[] {
-  const open = s.claims.filter((c) => typeof c.supported !== "boolean" || typeof c.would_act !== "boolean").length;
+  const open = s.claims.filter((c) => typeof c.supported !== "boolean" || typeof c.would_act !== "boolean" || ("worth_knowing" in c && typeof c.worth_knowing !== "boolean")).length;
   return [...(s.judged_by.trim() ? [] : ["your name"]), ...(open ? [`${open} of ${s.claims.length} lines`] : [])];
 }
 export function judgePage(sheet: JudgeSheet, customer: { country: string; min: number; max: number }, file: string): string {
@@ -37,7 +37,7 @@ at("who").value=SHEET.judged_by;at("who").oninput=e=>{SHEET.judged_by=e.target.v
 SHEET.claims.forEach((c,n)=>{const others=SHEET.claims.map((o,m)=>[o,m]).filter(([o])=>o.about===c.about&&o!==c),same=el("select",{},el("option",{value:"",textContent:"no other line"}),...others.map(([o,m])=>el("option",{value:o.id,textContent:"line "+(m+1)})));same.value=c.same_as??"";same.onchange=()=>{c.same_as=same.value||null;touch()};
  const web=/^https?:\\/\\//i.test(c.link??"");
  at("list").append(el("section",{},el("h2",{textContent:(n+1)+". "+c.about}),el("p",{textContent:c.says}),el("p",{className:"quiet",textContent:c.date?"Date given: "+c.date:"No date given"}),...(c.quote?[el("blockquote",{textContent:c.quote})]:[]),
-  web?el("a",{href:c.link,target:"_blank",rel:"noopener noreferrer",textContent:c.link}):el("p",{textContent:"No link"}),yesNo(c,"supported","Supported: does the page show exactly this?"),yesNo(c,"would_act","Would you contact this company because of it?"),
+  web?el("a",{href:c.link,target:"_blank",rel:"noopener noreferrer",textContent:c.link}):el("p",{textContent:"No link"}),yesNo(c,"supported","Supported: does the page show exactly this?"),yesNo(c,"would_act","Would you contact this company because of it?"),...("worth_knowing" in c?[yesNo(c,"worth_knowing","Is it worth knowing, even if you would not contact them?")]:[]),
   ...(others.length?[el("fieldset",{},el("label",{},"Same as ",same))]:[])))});
 at("save").onclick=()=>{const a=el("a",{href:URL.createObjectURL(new Blob([JSON.stringify(SHEET,null,1)],{type:"application/json"})),download:FILE});a.click();dirty=false;at("saved").textContent="Saved to your downloads"};
 addEventListener("beforeunload",e=>{if(dirty)e.preventDefault()});draw();

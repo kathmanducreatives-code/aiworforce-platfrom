@@ -19,12 +19,14 @@ import { normalizeUrl } from "../lisa/sourceQuality.ts";
 import { brainLimits, fitDetail } from "./brain.ts";
 import { type CompanySubject, type Fact, OBJECTIVES, type Objective, RESEARCH_CONTRACT, type ResearchRequest, type ResearchResult } from "./contract.ts";
 import type { EventView } from "./events.ts";
-import { claim, type IdentityClaim } from "./identity.ts";
-import { type Judge, standing, type Standing } from "./standing.ts";
+import { claim, type IdentityClaim, OWN_ANNOUNCEMENT } from "./identity.ts";
+import { type Judge, LABEL, MARKET_STEPS, standing, type Standing } from "./standing.ts";
 
 export interface Ask_ { workspace_id: string; brain: SharedBrainContext | null; now: Date; limits: ResearchRequest["limits"]; allowed: string[] }
 const base = (c: Ask_, agent: ResearchRequest["agent"], objective: Objective, subject: ResearchRequest["subject"], id: string, need: readonly Fact[] = OBJECTIVES[objective], category: LisaCategory = "expansion"): ResearchRequest => ({
   contract: RESEARCH_CONTRACT, workspace_id: c.workspace_id, request_id: `${agent}:${objective}:${id}`.slice(0, 80), agent, objective, subject, need: [...need], category, brain: brainLimits(c.brain), evidence: [], window_days: 180, limits: c.limits, allowed: [...c.allowed].sort(), only_if_fit: true,
+  // ATLAS looks for customers. For LISA and ORION a market move counts even where nobody can be sold to.
+  scope: agent === "atlas" ? "customers" : "market",
 });
 const TOWN = "([A-Z][\\p{L}.'-]+(?: [A-Z][\\p{L}.'-]+){0,2}(?:, [A-Z][\\p{L}.]+(?: [A-Z][\\p{L}.]+)?)?)", safe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
@@ -56,7 +58,7 @@ export function observationsOf(r: StoredSignalRow, sources: readonly StoredSourc
 }
 
 /** The address the company published the news on itself. It names the company and is its own, but the page was not checked: it stands beside what a provider says and is not replaced by it unseen. */
-export const addressesIn = (rows: readonly Observation[]): IdentityClaim[] => rows.filter((o) => o.source_type === "company_site").map((o) => claim({ field: "official_site", value: o.source_domain, basis: "named_record", why: "its_own_announcement", provider: "lisa", source_url: o.source_url, seen_on: o.event_date ?? "" })).filter((c): c is IdentityClaim => !!c);
+export const addressesIn = (rows: readonly Observation[]): IdentityClaim[] => rows.filter((o) => o.source_type === "company_site").map((o) => claim({ field: "official_site", value: o.source_domain, basis: "named_record", why: OWN_ANNOUNCEMENT, provider: "lisa", source_url: o.source_url, seen_on: o.event_date ?? "" })).filter((c): c is IdentityClaim => !!c);
 
 /** The event this signal is about, among everything that was found. */
 export const eventOf = (s: AgentSignal, r: ResearchResult): EventView | null => { const urls = [s.source_url, ...s.evidence.map((e) => e.url)].map(normalizeUrl); return r.events.find((e) => e.category === s.category && e.sources.some((x) => urls.includes(normalizeUrl(x.url)))) ?? null; };
@@ -72,23 +74,34 @@ export function withFindings(s: AgentSignal, r: ResearchResult): AgentSignal {
 
 export interface ResearchNote {
   contract: typeof RESEARCH_CONTRACT; asked_by: string; objective: string;
-  company: { name: string; site: string | null; site_status: string; why: string; other_addresses_stated: string[] };
+  company: { name: string; site: string | null; site_status: string; why: string; other_addresses_stated: string[]; /** Read, and not theirs as far as the page shows. */ set_aside: string[] };
   fit: { value: string; because: string[] };
-  findings: { title: string; date: string | null; step: Standing["step"]; support: string; lacks: string[]; urls: string[] }[];
+  findings: { title: string; date: string | null; step: Standing["step"]; /** In words, for a person. */ label: string; support: string; lacks: string[]; urls: string[] }[];
   /** Ids in the evidence store. The receiving agent reads them there; nothing is asked again. */ evidence: string[];
-  missing: { fact: string; why: string }[]; next_step: string; needs_approval_by: "a_person";
+  missing: { fact: string; state: string; why: string }[]; next_step: string; needs_approval_by: "a_person";
+}
+/** "We did not look" asks for another decision than "we looked and there is nothing". */
+function notKnown(r: ResearchResult): string {
+  const list = (state: string) => r.missing.filter((m) => m.state === state).map((m) => m.fact.replace(/_/g, " ")).join(", "), say = [["found_but_not_settled", "Found, but not certain"], ["looked_and_found_nothing", "Looked for, and nothing found"], ["could_not_look", "Could not be checked"], ["not_looked", "Not looked for"]] as const;
+  return say.map(([state, words]) => { const l = list(state); return l ? `${words}: ${l}.` : ""; }).filter(Boolean).join(" ");
 }
 export function researchNote(r: ResearchResult, j: Judge, b: SharedBrainContext | null, now: Date): ResearchNote {
   const i = r.identity, s = standing(r, j), fit = i ? fitDetail(b, { identity: i, record: r.record }, now) : { fit: "unknown" as const, because: ["no_company"] };
-  const next = i?.site.status === "ambiguous" ? "Ask a person which of these companies is meant." : fit.fit === "does_not_fit" ? "Do nothing more: the company does not fit." : i?.site.open.length ? `Another address was stated as well: ${i.site.open.join(", ")}. Check which one is right.` : r.missing.length ? `Not known: ${r.missing.map((m) => m.fact.replace(/_/g, " ")).join(", ")}. Decide whether that is worth another look.` : "Review the findings and decide.";
-  return { contract: RESEARCH_CONTRACT, asked_by: r.agent, objective: r.objective, company: { name: i?.name ?? "", site: i?.site.value ?? null, site_status: i?.site.status ?? "unknown", why: i?.site.why ?? "", other_addresses_stated: i?.site.open ?? [] }, fit: { value: fit.fit, because: fit.because },
-    findings: s.shown.slice(0, 5).map((x) => ({ title: x.event.title, date: x.event.date, step: x.step, support: x.event.support, lacks: x.lacks, urls: x.event.sources.map((y) => y.url).slice(0, 5) })), evidence: r.evidence.slice(0, 50), missing: r.missing, next_step: next, needs_approval_by: "a_person" };
+  const next = i?.site.status === "ambiguous" ? "Ask a person which of these companies is meant." : fit.fit === "does_not_fit" ? s.shown.some((x) => MARKET_STEPS.has(x.step)) ? "Not a customer: do not approach it. What happened there can still be used as market news." : "Do nothing more: the company does not fit." : i?.site.open.length ? `Another address was stated as well: ${i.site.open.join(", ")}. Check which one is right.` : r.missing.length ? notKnown(r) : "Review the findings and decide.";
+  return { contract: RESEARCH_CONTRACT, asked_by: r.agent, objective: r.objective, company: { name: i?.name ?? "", site: i?.site.value ?? null, site_status: i?.site.status ?? "unknown", why: i?.site.why ?? "", other_addresses_stated: i?.site.open ?? [], set_aside: (i?.site.set_aside ?? []).map((x) => x.value) }, fit: { value: fit.fit, because: fit.because },
+    findings: s.shown.slice(0, 5).map((x) => ({ title: x.event.title, date: x.event.date, step: x.step, label: LABEL[x.step], support: x.event.support, lacks: x.lacks, urls: x.event.sources.map((y) => y.url).slice(0, 5) })), evidence: r.evidence.slice(0, 50), missing: r.missing, next_step: next, needs_approval_by: "a_person" };
 }
 /** Add the note to a handoff the product already builds. The approval it needs is never removed. */
 export const withResearch = <P extends object>(h: Handoff<P>, note: ResearchNote): Handoff<P & { research: ResearchNote }> => ({ ...h, evidence: [...h.evidence, ...note.evidence.slice(0, 10).map((id) => ({ ref: `research_evidence:${id}` }))], requires_approval: true, payload: { ...h.payload, research: note } });
 
 /** Public sources for LYRA's existing content desk, which decides what may be said from them. An excerpt is a lead to the page, not a quote. */
 export const lyraSources = (r: ResearchResult): Supplied[] => r.topics.map((t, n) => ({ id: `research-${n + 1}`, url: t.url, text: `${t.title}. ${t.excerpt}`, date: t.published_on, author: t.domain, role: "publisher" }));
+
+/**
+ * Market news for LYRA's desk, as material about the market. Never about a possible customer, and only what is dated, clear
+ * about the company and told by a publisher or the company itself. The desk still decides, and a person approves.
+ */
+export const marketSources = (r: ResearchResult, j: Judge): Supplied[] => r.fit !== "does_not_fit" ? [] : standing(r, j).shown.filter((x) => MARKET_STEPS.has(x.step) && x.event.date_precision !== "approximate").flatMap((x) => x.event.sources.filter((y) => y.kind === "news" || y.kind === "company_site" || y.kind === "press_release").slice(0, 1).map((y): Supplied => ({ id: `market-${x.event.id.slice(0, 40)}`, url: y.url, text: `${x.event.title}. ${y.quote}`, date: x.event.date, author: y.domain, role: "publisher" })));
 
 /** One company's case may pass through each agent once, and back to ORION at the end. Anything else would go round in circles. */
 export function mayHandOff(chain: readonly AgentName[], to: AgentName): boolean {

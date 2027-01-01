@@ -7,7 +7,7 @@ import { compare, type Pass, type Reference, type Row } from "../../../scripts/r
 import { dayOnPage, evaluate, onPage, paid, showEvaluation } from "../../../scripts/alexandria-bench/paired/evaluate.ts";
 import { judgePage, unfinished } from "../../../scripts/alexandria-bench/paired/judge.ts";
 import type { Follow } from "../../../scripts/reference-data/sameSite.ts";
-import { replay, show } from "../../../scripts/research-replay/replay.ts";
+import { type First, replay, show, whyNothing } from "../../../scripts/research-replay/replay.ts";
 import { spent } from "../../../scripts/alexandria-smoke/run.ts";
 
 const read = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(`../../../scripts/alexandria-bench/paired/${f}`, import.meta.url)));
@@ -334,8 +334,8 @@ Deno.test("replay: the new rules read the saved answers, buy nothing, and leave 
   const c = x.rows[0]; assertEquals([c.website.now, c.website.with_alexandria, c.fit.now], ["right", "right", "right"]); const no = x.rows.find((r) => r.fit.truth === "does_not_fit")!; assertEquals([no.fit.now, no.fit.because], ["right", ["size_outside_the_ideal_customer"]]);
   // Openings were bought for every company then. Nobody asked about hiring here, so they are not asked now.
   assert(x.rows.every((r) => r.asked.every((a) => !a.source.includes("job-openings")))); assert(c.not_bought_again.some((t) => t.tool === "predictleads/companies/job-openings"));
-  // A company that is known not to fit gets no news lookup at all.
-  assertEquals([no.stop, no.asked.some((a) => a.source.includes("news"))], ["not_a_fit", false]);
+  // A company that is known not to fit gets one cheap look at the public news, and never the dear source.
+  assertEquals([no.stop, no.asked.filter((a) => a.source.includes("news")).map((a) => a.source)], ["not_a_fit", ["firecrawl/company_news"]]);
   assert(x.rows.every((r) => r.second_agent.asked === 0 && r.second_agent.usd === 0), "ATLAS reads what LISA found");
   const text = show(x).join("\n"); noNames(text + JSON.stringify(x)); for (const w of ["Nothing was bought", "stays as it was", "development set", "not reviewed by people"]) assert(text.includes(w), w);
 });
@@ -352,5 +352,45 @@ Deno.test("replay: another address of unproven standing no longer removes a webs
   // And when the company record itself is a namesake's: its address may still be shown, but never as verified.
   const wrong = desk(world((_, b) => (b.searches as string[] | undefined)?.[0] === name ? { json: [row(name, { website: "https://namesake.example" })] } : ask(b)?.provider === "predictleads" && ask(b)?.options?.company_id_or_domain === "namesake.example" ? { json: { success: true, data: { alexandria: [{ provider: "predictleads", capability: "x", creditsCost: 0, data: { data: [] } }] } } } : null), { "ref.json": ref }); assertEquals(await wrong.go(...AUTO), 0, wrong.last());
   const follow: Follow = (u) => Promise.resolve(u.includes("namesake") ? { status: 200, hosts: ["namesake.example"], text: `<title>${name}</title><p>${name} sells pet food. ${"More about our food. ".repeat(20)}</p>` } : { status: 404, hosts: [], text: "" });
-  const [w] = (await replay(wrong.kept(), list, ref, profile, { today: "2027-01-01", follow })).rows; assert(w.website.status !== "verified", w.website.status); assertEquals([w.website.now, w.pages_read_free > 0], ["WRONG", true]); assertEquals(w.events.buying_intent_evidence, 0);
+  const [w] = (await replay(wrong.kept(), list, ref, profile, { today: "2027-01-01", follow })).rows; assert(w.website.status !== "verified", w.website.status); assertEquals([w.website.now, w.pages_read_free > 0], ["WRONG", true]); assert(w.findings.every((f) => f.step !== "buying_intent_evidence")); assertEquals([w.who.right_one_was_stated, w.website.status], [true, w.website.status]);
+});
+
+/** One company of the ten with everything that can go wrong on the way to a finding. `hits`: what the news search brought. */
+const story = (name: string, url: string, o: Record<string, unknown> = {}) => ({ url, title: `${name} opens new manufacturing plant in Dayton, Ohio`, description: `${name} opens a new manufacturing plant in Dayton, Ohio.`, snippet: `${name} opens a new manufacturing plant in Dayton, Ohio.`, date: "Dec 20, 2026", ...o });
+const newsFor = (name: string, hits: unknown[]): Say => (url, b) => url.endsWith("/v2/search") && String(b.query).includes(name) ? { json: { success: true, creditsUsed: 2, data: { news: hits, web: [] } } } : null;
+const first = (...says: Say[]): Say => (u, b) => { for (const s of says) { const x = s(u, b); if (x) return x; } return null; };
+/** Alexandria has nothing about this company. */
+const silent = (name: string): Say => (_, b) => { const a = b.alexandria as { provider: string; capability: string; options: Record<string, unknown> } | undefined; return a && [a.options.query, a.options.company_id_or_domain].some((x) => x === name || x === dom(name)) ? { json: { success: true, data: { alexandria: [{ provider: a.provider, capability: a.capability, creditsCost: 0, data: a.provider === "predictleads" ? { data: [] } : [] }] } } } : null; };
+async function replayed(say: Say, o: Parameters<typeof replay>[4] = { today: "2027-01-01" }) { const ref = await reference(), d = desk(world(say), { "ref.json": ref }); assertEquals(await d.go(...AUTO), 0, d.last()); const sent = d.w.sent.length, x = await replay(d.kept(), list, ref, profile, o); assertEquals(d.w.sent.length, sent); return x; }
+
+Deno.test("replay: two records of one name are told apart by the company's own announcement, and its news comes back as news", async () => {
+  const name = list[0].name, twins: Say = (_, b) => (b.searches as string[] | undefined)?.[0] === name ? { json: [row(name), row(name, { id: "other", linkedinUrl: "https://www.linkedin.com/company/other-one", website: "https://other-one.example", employeeCountRange: { start: 2, end: 10 } })] } : null;
+  const x = await replayed(first(twins, newsFor(name, [story(name, `https://${dom(name)}/news/plant`)]))), [r] = x.rows;
+  assertEquals([r.website.now, r.website.status, r.website.why, r.website.open], ["right", "supported", "more_independent_sources_name_it", 1]); assertEquals([r.who.records, r.who.right_one_was_stated], [2, true]);
+  assertEquals(r.findings.map((f) => [f.step, f.lacks]), [["relevant_development", ["another_company_may_be_meant"]]]); assert(r.findings.every((f) => f.step !== "qualified_opportunity" && f.step !== "buying_intent_evidence"));
+  // Another independent source that names one of them does the same, if it is free.
+  const [free] = (await replayed(first(twins, newsFor(name, [story(name, "https://daily.example/plant")])))).rows; assertEquals([free.website.now, free.website.status, free.website.open, free.asked.every((a) => !a.source.includes("autocomplete") || a.usd === 0)], ["right", "supported", 1, true]);
+  // Without any such source nobody is picked. The news stays, as "not certain which company".
+  const [none] = (await replayed(first(silent(name), twins, newsFor(name, [story(name, "https://daily.example/plant")])))).rows; assertEquals([none.website.now, none.website.status, none.fit.now], ["none", "ambiguous", "not_decided"]); assertEquals(none.findings.map((f) => f.lacks), [["it_is_not_clear_which_company_this_is"]]); noNames(show(x).join("\n") + JSON.stringify(x));
+});
+Deno.test("replay: a development at a company that is no customer is kept as market news, and one without a day as reported", async () => {
+  const at = list.findIndex((c, n) => n < 10 && (c.outside_us || c.under_20_people)), name = list[at].name, small: Say = (_, b) => (b.searches as string[] | undefined)?.[0] === name ? { json: [row(name, { employeeCountRange: { start: 2, end: 10 } })] } : null;
+  const r = (await replayed(first(small, newsFor(name, [story(name, "https://daily.example/plant")])))).rows[at]; assertEquals([r.fit.now, r.stop, r.findings.map((f) => [f.step, f.dated, f.lacks])], ["right", "not_a_fit", [["relevant_development", true, ["does_not_fit"]]]]);
+  const plain = list[0].name, undated = (await replayed(first(silent(plain), newsFor(plain, [story(plain, `https://${dom(plain)}/news/plant`, { date: undefined })])))).rows[0]; assertEquals(undated.findings.map((f) => [f.step, f.dated, f.lacks]), [["reported", false, ["no_source_gives_a_day"]]]); assertEquals(undated.missing.find((m) => m.fact === "developments"), { fact: "developments", state: "found_but_not_settled", why: "no_source_gives_a_day" });
+});
+Deno.test("replay: an article that was read then is read again from the file, and the site it links to is one more voice", async () => {
+  const name = list[0].name, url = "https://daily.example/plant", twins: Say = (_, b) => (b.searches as string[] | undefined)?.[0] === name ? { json: [row(name), row(name, { id: "other", linkedinUrl: "https://www.linkedin.com/company/other-one", website: "https://other-one.example" })] } : null;
+  const page: Say = (u, b) => u.endsWith("/v2/scrape") && b.url === url ? { json: { success: true, data: { markdown: `${name} opens new manufacturing plant in Dayton, Ohio\n\nDecember 20, 2026\n\n[${name}](https://${dom(name)}) opens a new manufacturing plant in Dayton, Ohio.`, metadata: { statusCode: 200, url, title: "News" } } } } : null;
+  const [r] = (await replayed(first(silent(name), twins, page, newsFor(name, [story(name, url)])))).rows; assertEquals([r.asked.filter((a) => a.source === "firecrawl/read_article").length, r.website.now, r.website.status, r.findings.map((f) => f.step)], [1, "right", "supported", ["relevant_development"]], JSON.stringify([r.website, r.lacking, r.findings]));
+});
+Deno.test("replay: a search that was asked with a website in it is no independent word for that website", async () => {
+  const name = list[0].name, r = (await replayed(first(silent(name), newsFor(name, [story(name, `https://${dom(name)}/news/plant`)])))).rows[0]; assertEquals([r.website.now, r.website.status, r.who.voices], ["right", "supported", 1]);
+});
+Deno.test("replay: why the first version showed nothing is read from its own record, one reason for each company", async () => {
+  const r = (o: Partial<First["rows"][number]>): First["rows"][number] => ({ id: "c01", stop: "answered", website: { now: "right", status: "supported", why: "t" }, fit: { now: "right" }, asked: [], lacking: [], events: { company_development: 0 }, not_shown: {}, ...o }), news = (outcome: string) => [{ source: "firecrawl/company_news", outcome, usd: 0.004 }];
+  assertEquals([whyNothing(r({ stop: "identity_unclear" })), whyNothing(r({ stop: "not_a_fit" })), whyNothing(r({ stop: "nothing_worth_asking", lacking: [{ source: "firecrawl/company_news", usd: 0.008 }] })), whyNothing(r({ asked: news("answered"), not_shown: { undated: 2 } })), whyNothing(r({ asked: news("nothing") })), whyNothing(r({ asked: news("nothing"), lacking: [{ source: "alexandria/predictleads/companies/news-events", usd: 0.02 }] })), whyNothing(r({ asked: news("answered"), events: { company_development: 1 } }))], ["identity", "stop_rule", "answer_not_saved", "event_filter", "nothing_in_the_answer", "answer_not_saved", null]);
+  const x = await replayed(() => null), then: First = { method: "shared-research-1, replayed on saved answers", rows: x.rows.map((y, n) => r({ id: y.id, stop: n % 2 ? "not_a_fit" : "identity_unclear" })) }, text = show(x, then).join("\n");
+  for (const w of ["BEFORE AND AFTER", "WHY THE FIRST VERSION SHOWED NOTHING", "together: identity 5, stop_rule 5", "WHAT BECAME OF THE OLD FINDINGS", "QUESTIONS WITHOUT A SAVED ANSWER", "first version"]) assert(text.includes(w), w); noNames(text); assert(show(x).join("\n").includes("No file of the first version was found"));
+  // Every old finding is accounted for exactly once, and what nobody has is priced and not guessed.
+  for (const y of x.rows) { assertEquals(new Set(y.old_claims.map((c) => c.id)).size, y.old_claims.length); for (const c of y.old_claims) assert(c.because && !/[A-Z ]/.test(c.because), c.because); assertEquals(y.old.with_alexandria.claims <= y.old_claims.length, true); for (const l of y.lacking) assert(l.usd >= 0); for (const m of y.missing) assert(m.state !== undefined && m.why); }
 });

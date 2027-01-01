@@ -249,7 +249,7 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
       const out = await research.run(r.workspace_id, ask, r.max_usd, r.approval, userId);
       if (!out.ok) return json({ ok: false, error: out.error, detail: "Something changed since the plan was shown. Look at a new plan first." }, 409);
       const x = out.result;
-      return json({ ok: true, stop: x.stop, note: out.note, topics: x.topics, missing: x.missing, spent_usd: x.spent_usd, held_usd: x.held_usd, requests: x.used.length });
+      return json({ ok: true, stop: x.stop, note: out.note, market_sources: out.market_sources, topics: x.topics, missing: x.missing, spent_usd: x.spent_usd, held_usd: x.held_usd, requests: x.used.length });
     }
 
     if (r.action === "board") {
