@@ -7,7 +7,9 @@ import { compare, type Pass, type Reference, type Row } from "../../../scripts/r
 import { dayOnPage, evaluate, onPage, paid, showEvaluation } from "../../../scripts/alexandria-bench/paired/evaluate.ts";
 import { judgePage, unfinished } from "../../../scripts/alexandria-bench/paired/judge.ts";
 import type { Follow } from "../../../scripts/reference-data/sameSite.ts";
-import { type First, replay, show, whyNothing } from "../../../scripts/research-replay/replay.ts";
+import { type First, isKept, type Replay, replay, show, whyNothing } from "../../../scripts/research-replay/replay.ts";
+import { sourceById } from "../../../supabase/functions/_shared/research/sources.ts";
+import { answers, HARD_CAP_USD, type Io as RecoverIo, type Journal, main as recover, type Plan, planHash, planProblem, send } from "../../../scripts/research-replay/recover.ts";
 import { spent } from "../../../scripts/alexandria-smoke/run.ts";
 
 const read = (f: string) => JSON.parse(Deno.readTextFileSync(new URL(`../../../scripts/alexandria-bench/paired/${f}`, import.meta.url)));
@@ -393,4 +395,112 @@ Deno.test("replay: why the first version showed nothing is read from its own rec
   for (const w of ["BEFORE AND AFTER", "WHY THE FIRST VERSION SHOWED NOTHING", "together: identity 5, stop_rule 5", "WHAT BECAME OF THE OLD FINDINGS", "QUESTIONS WITHOUT A SAVED ANSWER", "first version"]) assert(text.includes(w), w); noNames(text); assert(show(x).join("\n").includes("No file of the first version was found"));
   // Every old finding is accounted for exactly once, and what nobody has is priced and not guessed.
   for (const y of x.rows) { assertEquals(new Set(y.old_claims.map((c) => c.id)).size, y.old_claims.length); for (const c of y.old_claims) assert(c.because && !/[A-Z ]/.test(c.because), c.because); assertEquals(y.old.with_alexandria.claims <= y.old_claims.length, true); for (const l of y.lacking) assert(l.usd >= 0); for (const m of y.missing) assert(m.state !== undefined && m.why); }
+});
+
+Deno.test("replay: a link with www and tracking parts is still the same article, and what is gone names the step where it was lost", async () => {
+  const name = list[0].name, say = newsFor(name, [story(name, "https://www.daily.example/plant/?utm_source=feed")]), [r] = (await replayed(say)).rows, c = r.old_claims.find((x) => x.path === "today")!;
+  // The benchmark kept the cleaned link. Compared letter by letter this finding read as "gone", although it is shown.
+  assertEquals([isKept(c), c.dated_then, c.dated_now, r.findings.some((f) => f.known_before)], [true, true, true, true]); assert(show(await replayed(say)).some((l) => l.includes("the same article is still shown: ")));
+  const ref = await reference(), d = desk(world(say), { "ref.json": ref }); await d.go(...AUTO); const at = async (link: string) => { const k = d.kept(), x = k.done.c01.statements.find((y) => y.id === c.id)!; x.link = link; x.date = "2026-06-01"; return (await replay(k, list, ref, profile, { today: "2027-01-01" })).rows[0].old_claims.find((y) => y.id === c.id)!; };
+  const other = await at("https://elsewhere.example/a"); assertEquals([other.now, other.because, isKept(other)], ["gone", "its_link_is_not_in_the_saved_news_answer", false]);
+  // Another article about such an event at that time is no proof that it is the same one, so it does not count as kept.
+  const k = d.kept(); k.done.c01.statements.find((y) => y.id === c.id)!.link = "https://elsewhere.example/a"; const maybe = (await replay(k, list, ref, profile, { today: "2027-01-01" })).rows[0].old_claims.find((y) => y.id === c.id)!; assertEquals([maybe.now, isKept(maybe)], ["maybe", false]);
+});
+
+// ── the targeted recovery: the open questions of replay 2, once, for real ──
+
+/** The first company has two records, no address from Alexandria, and an article nobody opened. */
+async function recovery(say: Say, o: { fetch?: RecoverIo["fetch"]; kept?: (k: Kept) => void; before?: (x: Replay) => void; agree?: boolean } = {}) {
+  const name = list[0].name, twins: Say = (_, b) => (b.searches as string[] | undefined)?.[0] === name ? { json: [row(name), row(name, { id: "other", linkedinUrl: "https://www.linkedin.com/company/other-one", website: "https://other-one.example" })] } : null, ref = await reference(), d = desk(world(first(silent(name), twins, say)), { "ref.json": ref }); assertEquals(await d.go(...AUTO), 0, d.last());
+  // Only this company has open questions; the others stay out of the way.
+  const k = d.kept(); o.kept?.(k); const before = await replay(k, list, ref, profile, { today: "2027-01-01" }); for (const r of before.rows) if (r.id !== "c01") r.lacking = []; o.before?.(before);
+  const files: Record<string, string> = { "replay-2": JSON.stringify(before) }, sent: { url: string; body: string }[] = [], said: string[] = [], asked: string[] = [], was = JSON.stringify(k);
+  const io: RecoverIo = { read: (n) => files[n] ? JSON.parse(files[n]) : null, write: (n, v) => { files[n] = JSON.stringify(v); }, follow: () => Promise.reject(new Error("closed")), say: (t) => said.push(t), key: (w) => { asked.push(w); return w === "apify" ? "apify_api_test" : "fc-test"; }, confirm: (_, a) => { asked.push(a); return o.agree !== false; }, now: () => new Date("2027-01-02T00:00:00Z"),
+    fetch: (url, init) => { sent.push({ url, body: String(init.body) }); assert(files.recovery.includes('"state":"sent"'), "written down before it leaves"); return o.fetch ? o.fetch(url, init) : answerTo(name)(url, init); } };
+  const f = { kept: k, companies: list, reference: ref, profile, proven: [] }, go = async (...a: string[]) => { said.length = 0; asked.length = 0; const code = await recover(["--reference=r.json", ...a], f, io); return { code, text: said.join("\n"), asked: [...asked] }; };
+  return { go, files, sent, name, before, plan: () => JSON.parse(files["recovery-plan"]) as Plan, journal: () => JSON.parse(files.recovery) as Journal, print: async () => /Fingerprint of this list: (\w+)/.exec((await go()).text)![1], untouched: () => assertEquals(JSON.stringify(k), was) };
+}
+/** The company's own page names its LinkedIn page; the other address does not open; the article and the web search know the site. */
+const answerTo = (name: string): RecoverIo["fetch"] => (_, init) => {
+  const b = JSON.parse(String(init.body)), ok = (v: unknown) => Promise.resolve(Response.json({ success: true, ...v as object }));
+  if (b.query) return ok({ creditsUsed: 2, data: { news: [], web: [{ url: `https://${dom(name)}/`, title: name, description: `${name} makes things` }] } });
+  if (String(b.url).includes("other-one")) return Promise.resolve(Response.json({ success: false, error: "could not be opened" }, { status: 500 }));
+  return ok({ data: { markdown: `${name} opens a new manufacturing plant in Dayton, Ohio.\n\nDecember 20, 2026\n\n[${name}](https://${dom(name)})`, links: [`https://www.linkedin.com/company/${dom(name).split(".")[0]}`], metadata: { statusCode: 200, url: b.url, title: name } } });
+};
+const NEWS = (name: string) => newsFor(name, [story(name, "https://www.daily.example/plant/?utm_source=feed")]), noName = (t: string) => { for (const w of [list[0].name, dom(list[0].name), "daily.example", "other-one"]) assert(!t.includes(w), w); };
+
+Deno.test("recovery: the list holds the open questions of replay 2 and nothing else, and making it sends nothing", async () => {
+  const r = await recovery(NEWS(list[0].name)), x = await r.go(), open = r.before.rows[0].lacking; assertEquals([x.code, r.sent.length, x.asked], [0, 0, []]); assert(open.length >= 2, JSON.stringify(open));
+  assertEquals(r.plan().items.map((i) => [i.id, i.source, i.most_usd]).sort(), open.map((l) => ["c01", l.source, l.usd]).sort()); assertEquals([r.plan().not_the_benchmark, r.plan().not_the_sealed_evaluation, r.plan().cap_usd], [true, true, HARD_CAP_USD]); noName(x.text); r.untouched();
+  // The rules think of more than replay 2 printed: named, not on the list.
+  const less = await recovery(NEWS(list[0].name), { before: (b) => { b.rows[0].lacking = b.rows[0].lacking.slice(0, 1); } }); const y = await less.go(); assertEquals(less.plan().items.length, 1); assert(y.text.includes("not_one_of_the_open_questions_of_replay_2"));
+  const none = await recovery(NEWS(list[0].name)); delete none.files["replay-2"]; assertEquals((await none.go()).code, 1); assertEquals(none.files["recovery-plan"], undefined);
+});
+Deno.test("recovery: what was sent then without a clear answer, or answered then, is not bought again", async () => {
+  const plainRow = (key: string, state: "unclear" | "answered"): Kept["plain"][number] => ({ key, about: "c01", path: "site_check", state, max: { credits: 1, usd: 0 }, credits: 1, usd: 0, ms: 1, http: state === "answered" ? 200 : null, body: "" }), page = (u: string) => `https://api.firecrawl.dev/v2/scrape\n${JSON.stringify({ url: u, formats: ["markdown"], onlyMainContent: true })}`;
+  const r = await recovery(NEWS(list[0].name), { kept: (k) => { k.plain.push(plainRow(page(`https://www.${dom(list[0].name)}`), "unclear")); } }), x = await r.go(); assert(x.text.includes("sent_then_without_a_clear_answer"), x.text); assert(r.plan().items.every((i) => i.source !== "firecrawl/company_page"));
+  const q = (await recovery(NEWS(list[0].name))); await q.go(); const find = q.plan().items.find((i) => i.source === "firecrawl/find_website")!; assert(find);
+  const again = await recovery(NEWS(list[0].name), { kept: (k) => { k.plain.push(plainRow(`https://api.firecrawl.dev/v2/search\n${JSON.stringify({ query: find.options.query, limit: 3 })}`, "answered")); } }); assert((await again.go()).text.includes("answered_then"));
+});
+Deno.test("recovery: it sends the approved list once, under the cap, and a second start sends nothing", async () => {
+  const r = await recovery(NEWS(list[0].name)), id = await r.print();
+  for (const a of [["--live"], ["--live", "--plan=000000000000"], ["--live", "--result"], ["--live", `--plan=${id}`, "--limit=5"]]) { const x = await r.go(...a); assert(x.code !== 0 && x.text.includes(a.includes("--result") ? "not both" : "Nothing was sent"), x.text); } assertEquals(r.sent.length, 0);
+  const x = await r.go("--live", `--plan=${id}`), items = r.plan().items; assertEquals(x.code, 0, x.text); assertEquals([r.sent.length, new Set(r.sent.map((s) => s.url + s.body)).size], [items.length, items.length]); noName(x.text);
+  assertEquals(x.asked, [`SPEND UP TO $${items.reduce((n, i) => n + i.most_usd, 0).toFixed(3)}`, "firecrawl"]); const spent = r.journal().rows.reduce((n, y) => n + y.held_usd, 0); assert(spent > 0 && spent <= HARD_CAP_USD); assert(r.journal().rows.every((y) => y.state === "settled")); assert(!r.files.recovery.includes("fc-test"));
+  const again = await r.go("--live", `--plan=${id}`); assertEquals([again.code, r.sent.length, again.asked], [0, items.length, []]); assertEquals((await r.go()).code, 1, "no new list after money was spent"); r.untouched();
+  const no = await recovery(NEWS(list[0].name), { agree: false }); assertEquals((await no.go("--live", `--plan=${await no.print()}`)).code, 1); assertEquals([no.sent.length, no.files.recovery], [0, undefined]);
+});
+Deno.test("recovery: an unclear charge, a higher price or a refusal ends it", async () => {
+  const cases: [string, RecoverIo["fetch"], number][] = [["charge_unclear", () => Promise.reject(new Error("timeout")), 1], ["the_provider_refused", () => Promise.resolve(Response.json({ success: false }, { status: 402 })), 1], ["a_price_was_higher_than_approved", (_, i) => Promise.resolve(Response.json(JSON.parse(String(i.body)).query ? { success: true, creditsUsed: 9, data: { news: [], web: [] } } : { success: false }, { status: JSON.parse(String(i.body)).query ? 200 : 500 })), -1]];
+  for (const [why, fetch, n] of cases) {
+    const r = await recovery(NEWS(list[0].name), { fetch }), id = await r.print(), x = await r.go("--live", `--plan=${id}`); assertEquals(x.code, 1); assert(x.text.includes(`STOPPED: ${why}`), x.text); const was = r.sent.length; if (n > 0) assertEquals(was, n);
+    const row = r.journal().rows.at(-1)!; if (why === "charge_unclear") assertEquals([row.state, row.held_usd], ["sent", row.most_usd]); if (why === "the_provider_refused") assertEquals(row.held_usd, 0);
+    if (why === "the_provider_refused") continue;
+    const again = await r.go("--live", `--plan=${id}`); assertEquals([again.code, r.sent.length], [1, was]); assert(again.text.includes("Nothing was sent"));
+    // A higher price than approved is a new decision, whatever was looked up.
+    if (why !== "charge_unclear") { assertEquals([(await r.go("--live", `--plan=${id}`, "--charge-checked")).code, r.sent.length], [1, was]); }
+  }
+});
+Deno.test("recovery: after a look at the usage page the others go on, and the unclear one counts in full and is never sent again", async () => {
+  let n = 0; const r = await recovery(NEWS(list[0].name), { fetch: (u, i) => ++n === 1 ? Promise.reject(new Error("timeout")) : answerTo(list[0].name)(u, i) }), id = await r.print(), items = r.plan().items; await r.go("--live", `--plan=${id}`); assertEquals(r.sent.length, 1);
+  const x = await r.go("--live", `--plan=${id}`, "--charge-checked"); assertEquals([x.code, r.sent.length], [0, items.length], x.text); assertEquals(x.asked[0], `SPEND UP TO $${items.slice(1).reduce((a, i) => a + i.most_usd, 0).toFixed(3)}`);
+  assertEquals(new Set(r.sent.map((s) => s.url + s.body)).size, items.length); assertEquals([r.journal().rows[0].state, r.journal().rows[0].held_usd, r.journal().halt], ["sent", items[0].most_usd, null]); assert((await r.go("--result")).text.includes("NO CLEAR ANSWER"));
+});
+Deno.test("recovery: a mistyped key buys nothing, so the same request may go at the next start", async () => {
+  let n = 0; const r = await recovery(NEWS(list[0].name), { fetch: (u, i) => ++n === 1 ? Promise.resolve(Response.json({ success: false }, { status: 401 })) : answerTo(list[0].name)(u, i) }), id = await r.print(), items = r.plan().items; await r.go("--live", `--plan=${id}`); assertEquals([r.sent.length, r.journal().rows[0].state, r.journal().rows[0].held_usd], [1, "refused_unpaid", 0]);
+  const x = await r.go("--live", `--plan=${id}`); assertEquals([x.code, r.sent.length, x.asked.length], [0, items.length + 1, 2], x.text); assertEquals(r.journal().rows.filter((y) => y.state === "settled").length, items.length);
+});
+Deno.test("recovery: a list that was changed after it was approved sends nothing, and an unknown request never leaves", async () => {
+  const r = await recovery(NEWS(list[0].name)), id = await r.print(), change = (f: (p: Plan) => void) => { const p = r.plan(); f(p); r.files["recovery-plan"] = JSON.stringify(p); }, was = r.files["recovery-plan"];
+  for (const f of [(p: Plan) => { p.items[0].options = { url: "https://elsewhere.example/" }; }, (p: Plan) => { p.items[0].most_usd = 0.02; }, (p: Plan) => { p.cap_usd = 5; }, (p: Plan) => { for (let n = 0; n < 9; n++) p.items.push({ ...p.items[0], question: `x${n}` }); }]) { change(f); const x = await r.go("--live", `--plan=${id}`); assertEquals([x.code, r.sent.length, x.asked], [1, 0, []], x.text); r.files["recovery-plan"] = was; }
+  // Approved by its own fingerprint, but the request it would make is another one than the one that was written down.
+  change((p) => { p.items[0].http = "0".repeat(64); }); const now = /list on this computer \((\w+)\)/.exec((await r.go("--live", "--plan=x")).text)![1], x = await r.go("--live", `--plan=${now}`); assertEquals([x.code, r.sent.length], [1, 0]); assert(x.text.includes("STOPPED"));
+});
+Deno.test("recovery: each limit holds on its own, also for a list with a matching fingerprint", async () => {
+  const r = await recovery(NEWS(list[0].name)), id = await r.print(), good = r.plan(), was = r.files["recovery-plan"];
+  for (const [why, f] of [["the most for one list", (p: Plan) => { for (let n = 0; n < 9; n++) p.items.push({ ...p.items[0], question: `x${n}`, most_usd: 0 }); }], ["more than the cap", (p: Plan) => { p.items[0].most_usd = 0.03; }], ["another cap", (p: Plan) => { p.cap_usd = 5; }]] as [string, (p: Plan) => void][]) {
+    const p = structuredClone(good); f(p); assert(planProblem(p), why); r.files["recovery-plan"] = JSON.stringify(p); const x = await r.go("--live", `--plan=${await planHash(p)}`); assertEquals([x.code, r.sent.length, x.asked], [1, 0, []], why); assert(x.text.includes("no usable plan"), x.text);
+  }
+  r.files["recovery-plan"] = was; const book = (rows: Journal["rows"], plan = id): Journal => ({ kind: good.kind, plan, rows, ledger: [], halt: null }), row = (question: string, held_usd: number): Journal["rows"][number] => ({ question, id: "c01", source: "firecrawl/company_page", state: "settled", most_usd: held_usd, held_usd, outcome: "nothing", detail: null, http: 200, body: "{}", sent_at: "2027-01-01T00:00:00Z" });
+  // Money that was spent before counts: what is left of the cap is not enough for the next one.
+  r.files.recovery = JSON.stringify(book([row("earlier", 0.031)])); const full = await r.go("--live", `--plan=${id}`); assertEquals([full.code, r.sent.length], [1, 0]); assert(full.text.includes("the_cap_would_be_passed"));
+  // It was interrupted after the first one: only the second one leaves.
+  r.files.recovery = JSON.stringify(book([row(good.items[0].question, 0.002)])); const rest = await r.go("--live", `--plan=${id}`); assertEquals([rest.code, r.sent.length], [0, good.items.length - 1], rest.text);
+  r.files.recovery = JSON.stringify(book([row("x", 0)], "another")); for (const a of [["--live", `--plan=${id}`], ["--result"]]) assert((await r.go(...a)).text.includes("belongs to another list"));
+  const j = book([row(good.items[0].question, 0.002)]); await send({ ...good, items: [good.items[0]] }, j, "", { firecrawl: "k", apify: "" }, { write: () => {}, now: () => new Date(), fetch: () => { throw new Error("sent twice"); } } as unknown as RecoverIo); assertEquals([j.rows.length, j.halt], [1, null]);
+});
+Deno.test("recovery: one search of a company still answers when the question is worded differently later, a page never does", async () => {
+  const r = await recovery(NEWS(list[0].name)), id = await r.print(); await r.go("--live", `--plan=${id}`); const used = new Set<string>(), a = await answers(r.journal(), r.plan(), used), find = sourceById("firecrawl/find_website")!, page = sourceById("firecrawl/company_page")!;
+  assert(a("c01", find, { options: { query: "in other words" }, usd: 0.004 })); assertEquals(used.size, 1); assertEquals([a("c01", page, { options: { url: "https://elsewhere.example/" }, usd: 0.002 }), a("c02", find, { options: { query: "in other words" }, usd: 0.004 })], [null, null]);
+});
+Deno.test("recovery: an Alexandria question needs its terms, also in our own test workspace", async () => {
+  const name = list[0].name, r = await recovery(() => null, { kept: (k) => { k.ledger = k.ledger.filter((y) => y.missionId !== "paired-c01"); }, fetch: (_, i) => { const b = JSON.parse(String(i.body)); return b.alexandria ? Promise.resolve(Response.json({ success: true, data: { creditsCost: 0, alexandria: [{ creditsCost: 0, data: [{ name, domain: dom(name) }] }] } })) : answerTo(name)("", i); } });
+  const id = await r.print(); assert(r.plan().items.some((i) => i.source.startsWith("alexandria/companyenrich"))); const no = await r.go("--live", `--plan=${id}`); assertEquals([no.code, r.sent.length, no.asked], [1, 0, []]); assert(no.text.includes("Terms not marked as accepted: companyenrich"));
+  const yes = await r.go("--live", `--plan=${id}`, "--terms-accepted=companyenrich"); assertEquals(yes.code, 0, yes.text); assertEquals(r.sent.length, r.plan().items.length);
+});
+Deno.test("recovery: the result compares before and after with the same rules, is labelled, and leaves the benchmark alone", async () => {
+  const r = await recovery(NEWS(list[0].name)); assertEquals((await r.go("--result")).code, 1); const id = await r.print(); await r.go("--live", `--plan=${id}`); const n = r.sent.length, x = await r.go("--result"); assertEquals([x.code, r.sent.length, x.asked], [0, n, []], x.text); noName(x.text); r.untouched();
+  for (const w of ["development set", "Not the benchmark of 2026-12-31", "Not the sealed evaluation", "not reviewed by people", "1 WHICH COMPANY IS IT", "2 DID IT HAPPEN", "3 IS IT A CUSTOMER", "4 WHAT IS THE EVIDENCE WORTH", "5 WHAT DID IT COST", "STILL OPEN"]) assert(x.text.includes(w), w);
+  const saved = JSON.parse(r.files["recovery-result"]) as { before: Replay; after: Replay; not_the_benchmark: boolean }, [b, a] = [saved.before.rows[0], saved.after.rows[0]]; assertEquals([b.website.now, b.website.status, b.findings.map((f) => f.step)], ["none", "ambiguous", ["reported"]]); assertEquals([a.website.now, a.findings[0].dated, a.old_claims.filter(isKept).length > 0], ["right", true, true]); assert(a.website.status === "verified" || a.website.status === "supported"); assert(x.text.includes("c01  website none, ambiguous  ->  website right"), x.text);
+  assertEquals(JSON.parse(r.files["replay-2"]).rows.length, 10); assert(a.findings.every((f) => a.website.open === 0 || f.step !== "qualified_opportunity"));
 });
