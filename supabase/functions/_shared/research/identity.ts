@@ -104,6 +104,8 @@ export type Pages = Readonly<Record<string, SiteVerdict>>;
 const voicesOf = (g: Group) => new Set(g.claims.filter((c) => c.status !== "rejected" && (c.basis === "named_record" || c.basis === "provider")).map((c) => c.provider)).size;
 /** LISA read it off the company's own announcement. No register lists it, so it is no sign of a second company of this name. */
 export const OWN_ANNOUNCEMENT = "its_own_announcement";
+/** Nothing was learned about the owner of the address: nobody answered, or the page is a name for sale. */
+const UNREAD: ReadonlySet<string> = new Set(["not_readable", "placeholder_page"]);
 const onlyAnnounced = (g: Group) => g.claims.every((c) => c.status === "rejected" || c.basis === "provider" || c.why === OWN_ANNOUNCEMENT);
 /**
  * The website. Proof decides where there is proof (`settle`). Below that, records and voices are weighed as the rules at the
@@ -122,7 +124,7 @@ function settleSite(claims: readonly IdentityClaim[], same: (a: string, b: strin
   if (!rest.length) return aside.length === 1 ? { value: aside[0].value, status: "claimed", why: "the_page_does_not_carry_the_name", open: [], voices: v(aside[0]) } : aside.length ? { value: null, status: "ambiguous", why: "different_answers_of_the_same_standing", open: aside.map((g) => g.value).sort() } : plain;
   const named = rest.filter((g) => g.rank >= record), loud = Math.max(...rest.map(v)), loudest = rest.filter((g) => v(g) === loud && loud >= 2);
   if (named.length > 1 && !(loudest.length === 1 && named.includes(loudest[0]))) {
-    const firm = named.filter((g) => !onlyAnnounced(g) || (pages[g.value] && pages[g.value].why !== "not_readable"));
+    const firm = named.filter((g) => !onlyAnnounced(g) || (pages[g.value] && !UNREAD.has(pages[g.value].why)));
     if (!loudest.length && firm.length === 1 && firm[0].rank > record) return say(firm[0], "supported", lead(firm[0]).why);
   }
   if (named.length > 1) return loudest.length === 1 && named.includes(loudest[0]) ? say(loudest[0], "supported", "more_independent_sources_name_it") : tie("different_answers_of_the_same_standing", named);
@@ -163,7 +165,7 @@ export interface SiteFacts { url: string; landed: string | null; status: number;
  * which is where the address usually came from. Only the first can prove that it is the company that was meant.
  */
 export interface Asked { name: string; other_names?: readonly string[]; stated?: { place?: string | null; country?: string | null; linkedin?: string | null }; record?: { country?: string | null; linkedin?: string | null } }
-export type SiteWhy = "name_and_linkedin_on_site" | "name_and_place_on_site" | "site_and_record_link_to_each_other" | "name_and_country_on_site" | "name_only" | "another_country" | "page_gone" | "name_not_found" | "not_readable";
+export type SiteWhy = "name_and_linkedin_on_site" | "name_and_place_on_site" | "site_and_record_link_to_each_other" | "name_and_country_on_site" | "name_only" | "another_country" | "page_gone" | "name_not_found" | "not_readable" | "placeholder_page";
 export interface SiteVerdict { /** `agrees`: nothing speaks against it, and the page fits the record. Not proof. */ verdict: "this_company" | "agrees" | "unproven" | "another_company" | "unknown"; why: SiteWhy; landed: string | null }
 
 const padded = (s: string) => ` ${companyNameKey(s)} `;
@@ -171,10 +173,14 @@ const padded = (s: string) => ` ${companyNameKey(s)} `;
 const related = (a: string, b: string) => { const x = padded(a), y = padded(b); return x.trim().length > 2 && y.trim().length > 2 && (x.includes(y) || y.includes(x)); };
 const slugOf = (v: string | null | undefined) => linkedinSlug(v) ?? (v?.trim().toLowerCase() || null);
 
+const PLACEHOLDER = /\b(?:domain (?:name )?(?:is|may be) (?:for sale|parked|available)|buy this domain|parked domain|(?:web)?site (?:is )?(?:coming soon|under construction)|default web ?site page|index of \/)/i;
+
 export function judgeSite(f: SiteFacts, asked: Asked): SiteVerdict {
   const landed = hostOf(f.landed ?? f.url), say = (verdict: SiteVerdict["verdict"], why: SiteWhy): SiteVerdict => ({ verdict, why, landed });
   if (f.status === 404 || f.status === 410) return say("another_company", "page_gone");
   if (f.status < 200 || f.status >= 400 || (!f.names.length && !f.text.trim())) return say("unknown", "not_readable");
+  // A name that is for sale often shows the old owner's name. Short pages only: a real site may mention such words.
+  if (f.text.length < 1500 && PLACEHOLDER.test(f.text)) return say("unknown", "placeholder_page");
   const wanted = [asked.name, ...asked.other_names ?? []], exact = f.names.some((n) => wanted.some((w) => companyNameKey(n) === companyNameKey(w)));
   const near = exact || f.names.some((n) => wanted.some((w) => related(n, w))) || wanted.some((w) => padded(f.text).includes(padded(w)));
   // A page that links to many LinkedIn pages is a directory or an investor, not one company's site.

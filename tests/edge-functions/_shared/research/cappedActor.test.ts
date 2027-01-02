@@ -4,7 +4,7 @@ import { type CappedRun, priceLimit, runCapped } from "../../../../supabase/func
 import { memoryMeter } from "../../../../supabase/functions/_shared/research/gateway.ts";
 
 const run = (o: Partial<CappedRun> = {}): CappedRun => ({ workspace: "w1", label: "radar", actor: "someone~some-actor", token: "secret-token", input: { searchTerms: ["pumps"] }, maxItems: 25, maxUsd: 0.1, seconds: 60, now: new Date("2027-01-01T10:00:00Z"), ...o });
-const world = (answer: () => Response | Promise<Response>, credits = 1) => { const sent: { url: string; init: RequestInit }[] = [], meter = memoryMeter(credits); return { sent, meter, go: (r: CappedRun) => runCapped(r, { meter, fetch: (url, init) => { sent.push({ url, init }); return Promise.resolve(answer()); } }) }; };
+const world = (answer: () => Response | Promise<Response>, month = 1) => { const sent: { url: string; init: RequestInit }[] = [], clock = { now: run().now }, meter = memoryMeter(month, () => clock.now); return { sent, meter, go: (r: CappedRun) => { clock.now = r.now; return runCapped(r, { meter, fetch: (url, init) => { sent.push({ url, init }); return Promise.resolve(answer()); } }); } }; };
 const ok = () => new Response(JSON.stringify([{ a: 1 }, null, [1], "x", { b: 2 }]));
 
 Deno.test("the limit goes to Apify, the token goes in the header, and only objects come back", async () => {
@@ -13,11 +13,11 @@ Deno.test("the limit goes to Apify, the token goes in the header, and only objec
 });
 Deno.test("no limit, no token, no credit or a strange actor: not sent", async () => {
   for (const [o, why] of [[{ maxUsd: 0 }, "no_price_limit"], [{ maxUsd: NaN }, "no_price_limit"], [{ maxUsd: 50 }, "no_price_limit"], [{ maxItems: 5000 }, "no_price_limit"], [{ seconds: 9999 }, "no_price_limit"], [{ token: "" }, "not_configured"], [{ actor: "../../users/me" }, "not_configured"], [{ actor: "a~b?token=x" }, "not_configured"]] as const) { const t = world(ok), r = await t.go(run(o)); same([r.ok === false && r.why, t.sent.length, t.meter.rows.length], [why, 0, 0], JSON.stringify(o)); }
-  const poor = world(ok, 0.05), r = await poor.go(run()); same([r.ok === false && r.why, poor.sent.length], ["no_credit", 0]);
+  const poor = world(ok, 0.05), r = await poor.go(run()); same([r.ok === false && r.why, poor.sent.length], ["over_the_month", 0]);
 });
-Deno.test("one attempt: unclear is charged at the limit, refused is free, and the same run is not started twice in a day", async () => {
-  for (const bad of [() => { throw new Error("gone"); }, () => new Response("x", { status: 500 }), () => new Response("not json")]) { const t = world(bad), r = await t.go(run()), again = await t.go(run()); same([r, again.ok === false && again.why, t.sent.length, t.meter.rows[0].held], [{ ok: false, why: "charge_unclear", usd: 0.1 }, "asked_before", 1, 0.1]); }
+Deno.test("one attempt: unclear is held at the limit, refused is free, and the same run is not started twice in a day", async () => {
+  for (const bad of [() => { throw new Error("gone"); }, () => new Response("x", { status: 500 }), () => new Response("not json")]) { const t = world(bad), r = await t.go(run()), again = await t.go(run()); same([r, again.ok === false && again.why, t.sent.length, t.meter.rows[0].held], [{ ok: false, why: "charge_unclear", usd: 0.1 }, "charge_unclear", 1, 0.1]); }
   for (const status of [401, 402, 403, 404]) { const t = world(() => new Response("{}", { status })); same([await t.go(run()), t.meter.rows[0].held], [{ ok: false, why: "refused", usd: 0 }, 0]); }
-  const both = world(ok), many = await Promise.all([both.go(run()), both.go(run()), both.go(run())]); same([many.filter((x) => x.ok).length, both.sent.length], [1, 1]); await both.go(run({ now: new Date("2027-01-02T10:00:00Z") })); same(both.sent.length, 2);
+  const both = world(ok), many = await Promise.all([both.go(run()), both.go(run()), both.go(run())]); same([many.filter((x) => x.ok).length, both.sent.length], [1, 1]); await both.go(run({ now: new Date("2027-01-02T10:00:01Z") })); same(both.sent.length, 2);
 });
 Deno.test("a limit that cannot be read is zero", () => { same(["0.25", "5", " 1 ", "", undefined, "1e3", "-1", "9", "unlimited", "0.12345"].map(priceLimit), [0.25, 5, 1, 0, 0, 0, 0, 0, 0, 0]); });

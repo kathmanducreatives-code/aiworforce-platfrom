@@ -497,3 +497,18 @@ The evidence store of the shared research engine (`functions/_shared/research/ev
 **Depends on** the baseline only. The file has no `begin`/`commit`: apply it with `psql -1`. Without it, shared research cannot read or store anything and stops before a request. **HELD — NOT APPLIED, not approved for any hosted project.** Proven by `tests/db-contract/researchEvidence.contract.test.ts`.
 
 Rollback: `rollback/20270101120000_research_evidence.down.sql`, also with `psql -1`. It deletes the stored evidence only. Switch `SHARED_RESEARCH_ENABLED` off first.
+
+## `20270102120000_research_spending.sql`
+
+Dollars and one purchase per question for shared research (`functions/_shared/research/purchases.ts`). Two tables: `research_spend_limits` (the workspace's monthly ceiling in dollars) and `research_purchases` (what each request held and cost).
+
+- **`research_purchase_reserve / _settle`**: under one lock per workspace, holds the highest price and one customer credit before a request leaves. The credit's key is `search:<question>:n<size>:<attempt>`, so a news search that LISA bought is the same question here, and the reverse.
+- **No row in `research_spend_limits` means zero.** Nothing in the product writes it: an operator sets it for one workspace. `SHARED_RESEARCH_MAX_USD_PER_MONTH` applies as well, and the lower one counts.
+- **`research_alexandria_reserve`**: Alexandria's own rules, unchanged, with its credits counted in the same month in dollars.
+- **Crashes:** a reservation older than 15 minutes is an unclear charge, not a free one. It stays held and blocks its question until an owner or admin enters what it cost (`research_purchase_resolve`; the database checks the role).
+- `research_evidence` also accepts the claim `customer_type`.
+- A unique index on numbered search attempts. It cannot be built where one attempt number was stored twice: check first.
+
+**Depends on** `20261230120000_alexandria_purchases` and `20270101120000_research_evidence`. Apply it with `psql -1`. Without it, shared research refuses every paid request. **HELD — NOT APPLIED, not approved for any hosted project.** Proven by `tests/db-contract/researchSpending.contract.test.ts` and `sharedResearch.contract.test.ts`.
+
+Rollback: `rollback/20270102120000_research_spending.down.sql`, also with `psql -1`. It refuses while a purchase is open or unclear. Switch `SHARED_RESEARCH_ENABLED` off first.

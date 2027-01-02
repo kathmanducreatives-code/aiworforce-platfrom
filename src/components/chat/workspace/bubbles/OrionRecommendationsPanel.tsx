@@ -39,6 +39,7 @@ function Card({ c, feedback }: { c: OrionCardView; feedback?: (c: OrionCardView)
         {c.domain && <span className="text-[11.5px] text-[var(--ag-fg-2)]">{c.domain}</span>}
         {c.synthetic && <span className={`${PILL} ${TONE.warn}`} data-testid="orion-rec-synthetic">synthetic test data</span>}
         {!c.recommendable && <span className={`${PILL} ${TONE.muted}`}>not recommended</span>}
+        {c.approvedByTeam && <span className={`${PILL} ${TONE.warn}`} title={c.approvedByTeam} data-testid="orion-rec-approved">approved by your team, not verified</span>}
         {c.identity && <span className={`${PILL} ${c.identity.status === 'record_verified' ? TONE.good : TONE.muted}`}>{c.identity.status === 'record_verified' ? 'identity verified' : c.identity.status === 'domain_unverified' ? 'domain unverified' : 'name only'}</span>}
       </div>
       {c.notRecommendedBecause && <p className="mt-1 text-[12.5px] text-amber-200/90">Not recommended: {c.notRecommendedBecause}</p>}

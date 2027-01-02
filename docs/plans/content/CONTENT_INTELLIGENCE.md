@@ -1,6 +1,6 @@
 # Content and LinkedIn intelligence for LYRA
 
-Status: **architecture and offline prototype** (pasted posts are wired into the Content page; the rest is code that nothing calls yet). No provider, model, database or screen is connected. This replaces the design part of `LINKEDIN_INTELLIGENCE.md`.
+Status: **architecture and offline prototype** (pasted posts and looking up your own topics are wired into the Content page, the second one switched off; the rest is code that nothing calls yet). This replaces the design part of `LINKEDIN_INTELLIGENCE.md`.
 
 ## What a customer would get
 
@@ -100,13 +100,15 @@ LYRA has no research of its own. It uses `_shared/research/` and adds nothing be
 
 `fromResearch()` is used instead of `lyraSources()` for ideas, because that one returns the pages as if the person had supplied them.
 
-**Needed from the research engine before this is connected**
+**What was missing, and is there since 2 January 2027**
 
-1. An evidence id beside each topic source, so a draft can point to `research_evidence:<id>` and the claim checks can read it. Until then an idea from research starts without stored evidence, and its figures are held back for confirmation.
-2. A route that lets the Content page ask for a plan and approve it.
-3. Dates for topic sources, where the provider gives only an approximate one.
+1. Each topic source carries `evidence_id`, its row in the evidence store. `fromResearch()` uses it as the source's id, `research_evidence:<id>`. The same page with the same words keeps its id.
+2. The Content page has the route: Ideas, "Look up one of your topics". It shows suggestions from the Company Brain, then the plan with its highest price, and runs only what was approved. It stays hidden while shared research is off, which is the default.
+3. A day that the source states is `published_on`. What a search result suggests ("3 weeks ago") is `published_about`: shown to a person, never used as a date.
 
-4. Approval to add this route: a test allows one way into shared research today, so `opportunities.ts` imports nothing from it and describes only the fields it reads.
+`opportunities.ts` still imports nothing from shared research. The endpoint calls it for suggestions, and the one way into shared research is unchanged.
+
+**Still open:** the weekly list of ideas is not on a screen, and a draft does not yet store which `research_evidence` rows it used. An idea started from a source carries the link in its text, and the draft checks ask the person to confirm its figures.
 
 `shared-research-3` is the version this was written against. A test sends every question through the engine's own request check, so a change there fails here.
 

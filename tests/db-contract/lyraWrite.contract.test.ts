@@ -175,7 +175,8 @@ Deno.test("fields and words that start paid work elsewhere do nothing here", opt
 
 Deno.test("who may write: not a viewer, a stranger, a service key, or a workspace nobody listed", opts, async () => {
   const x = world(), v = await seed("viewer"), w = await seed(), other = await seed();
-  assertEquals((await one(v, x)).status, 403);
+  // The gate itself says no. A 403 from further inside would mean that the run had already started.
+  const viewer = await one(v, x); assertEquals([viewer.status, viewer.error], [403, "forbidden"]);
   assertEquals((await one(w, x, { user: await token(other.user) })).status, 404);
   assertEquals((await one(w, x, { user: key })).status, 401);
   assertEquals((await one(w, { ...x, env: { LYRA_WRITE_WORKSPACES: other.ws } })).error, "not_enabled");

@@ -8,7 +8,7 @@
 // Selecting a source opens it in the Studio. Nothing here writes; the page
 // owns every action and every write goes through `contentService`.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Plus, Info, Archive } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ACCENT, ROW_IDLE, ROW_SELECTED } from "@/components/content/studioStyles";
@@ -32,7 +32,7 @@ export interface CommentSource { id: string; title: string; status: string | nul
 
 export default function ContentSourcesPanel({
   nav, onNav, items, openId, onOpenItem, forYou, trends, ideas, comments,
-  selectedSignalId, onSelectSignal, onNewIdea, onAnswerPost, loading,
+  selectedSignalId, onSelectSignal, onNewIdea, onAnswerPost, topicResearch, loading,
 }: {
   nav: SourceNav;
   onNav: (n: SourceNav) => void;
@@ -48,6 +48,8 @@ export default function ContentSourcesPanel({
   onNewIdea: () => void;
   /** Paste a post to answer. Absent for somebody who may not create content. */
   onAnswerPost?: () => void;
+  /** Looking up public sources on your own topics. Absent for somebody who may not create content. */
+  topicResearch?: ReactNode;
   loading: boolean;
 }) {
   const [showArchived, setShowArchived] = useState(false);
@@ -106,6 +108,7 @@ export default function ContentSourcesPanel({
                 <Plus className="h-3.5 w-3.5" /> Start from your own idea
               </button>
             )}
+            {nav === "ideas" && topicResearch}
             {(nav === "foryou" ? forYou : nav === "trends" ? trends : ideas).map((s) => (
               <SourceCardView key={s.id} signal={s} selected={s.id === selectedSignalId} onSelect={() => onSelectSignal(s)} />
             ))}

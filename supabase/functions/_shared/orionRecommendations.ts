@@ -26,7 +26,7 @@
 import type { EvidenceItem } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
 import { placeOf, ruledOutByAtlas } from "./companyBrainAgentViews.ts";
-import { compareRows, excludeRows, maybeText, settleText, withDimensions, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
+import { compareRows, excludeRows, maybeText, settleText, withApprovals, withDimensions, approvedText, recommendable as recommendableRows, type LeadRow, type LeadTable } from "./orionRankedList.ts";
 import { personaFor } from "./commercial/companyAssessment.ts";
 import type { OrionAssessmentView } from "./orionAssessmentReadModel.ts";
 import { dimensionsText, levelText, opportunityDimensions, type OpportunityDimensions } from "./opportunityDimensions.ts";
@@ -85,6 +85,8 @@ export interface RecommendationCard {
   /** Offered as a recommendation (ranked-list rules, minus Company Brain exclusions). */
   recommendable: boolean;
   not_recommended_because: string | null;
+  /** Offered on a person's "Good fit", with the day they said it. Not a verification: what is open stays on the card. */
+  user_approved: { at: string } | null;
   why_it_matters: { eligibility: string; goals: GoalLink[]; refs: number[] };
   why_now: WhyNow;
   next_action: NextAction;
@@ -135,6 +137,8 @@ export interface RecommendationInput {
   excluded?: (c: ExclusionSubject) => { label: string; basis?: "stated" | "reported" } | null;
   /** The team's own rejection of this company, in words (teamRejections.ts). No agent verdict lifts it. */
   rejected?: (r: LeadRow) => string | null;
+  /** A person's standing "Good fit" on it. It can offer a company that is still open, and lifts nothing that keeps one out. */
+  approved?: (r: LeadRow) => { at: string } | null;
   /** D2 read model per lead record id (orionAssessmentReadModel.ts). */
   assessments?: ReadonlyMap<string, OrionAssessmentView>;
   /** W3 shadow: the Brain strategy (SharedBrainContext.strategy). Absent → no shadow is recorded. */
@@ -317,7 +321,8 @@ export function rankTable(i: RecommendationInput): LeadTable {
   const hitOf = (r: LeadRow) => hits.get(r.name + r.lead_ids.join()) ?? null;
   const marked = { ...i.table, rows: i.table.rows.map((r) => hitOf(r)?.basis === "reported" ? { ...r, possible_exclusion: hitOf(r)!.label } : r) };
   const t = excludeRows(marked, (r) => { const h = hitOf(r); return h && h.basis !== "reported" ? h.label : null; });
-  return withDimensions(t, (r) => dimensionsFor(r, i));
+  const d = withDimensions(t, (r) => dimensionsFor(r, i));
+  return i.approved ? withApprovals(d, i.approved) : d;
 }
 
 /** One card per company in the ranked-list table, in its order. */
@@ -345,8 +350,8 @@ export function buildRecommendations(i: RecommendationInput): RecommendationCard
     const goal_shadow = i.strategy && i.shadow !== false ? orionGoalShadow(i.strategy, links, subj) : null;
     const strategic_fit = i.strategy ? strategicFitFor(i.strategy, subj, i.now) : null;
     return {
-      position: r.position, name: r.name, domain: r.domain, recommendable, not_recommended_because: because,
-      why_it_matters: { eligibility: eligibilityLine(r, a), goals: links, refs: r.refs },
+      position: r.position, name: r.name, domain: r.domain, recommendable, not_recommended_because: because, user_approved: r.user_approved ?? null,
+      why_it_matters: { eligibility: r.user_approved ? `${approvedText(r.user_approved)}; ${eligibilityLine(r, a)}` : eligibilityLine(r, a), goals: links, refs: r.refs },
       why_now: why,
       next_action: nextAction(r, recommendable, why, a, d),
       assessment: a, dimensions: d, synthetic,
@@ -560,6 +565,9 @@ export function recommendationFact(cards: readonly RecommendationCard[], opts: {
     ...(shown.some((c) => c.strategic_fit?.shown) ? [
       "- Companies the stored evidence does not separate are ordered by your Company Brain goals and approved preferences: ranking only, never eligibility.",
     ] : []),
+    ...(shown.some((c) => c.user_approved) ? [
+      "- A company \"approved by a person\" was approved by the user's own team, not by evidence. Say so, never call it verified, and keep what its card says is open or not known.",
+    ] : []),
     "- Why now: give the trigger's date and its basis. An older trigger is not current; with no trigger, say there is none — never invent urgency.",
     "- Next step: name the department and say when it needs the user's approval or spends credit. Nothing is contacted or sent: the furthest step is a draft for review.",
     "- Company fit, evidence, buying intent, buyer and contact are separate answers. A job title or a phone number is never a reason a COMPANY fits. Say \"not known\" where the card does; it is not a negative.",
@@ -593,6 +601,7 @@ export function checkRecommendationAnswer(reply: string, cards: readonly Recomme
   if (/\b(?:is|are|as)\s+(?:a\s+)?(?:qualified|strong (?:commercial |product )?fit)\b/i.test(positive) || /\bqualified (?:lead|prospect|opportunit)/i.test(positive)) {
     v.push("a company is called qualified or a strong fit: eligibility is not a sales qualification and product fit is only what the assessment says");
   }
+  for (const c of named) if (c.user_approved && !/\bapproved\b|\bgood fit\b|\byour team\b/i.test(text)) { v.push(`${c.name} is recommended without saying that it is ${approvedText(c.user_approved)}`); break; }
   for (const line of text.split(/\n/)) if (SENDS.test(line) && !DRAFT.test(line)) { v.push(`a step contacts someone ("${line.trim().slice(0, 80)}"): only a draft for review is allowed`); break; }
   return { checked: true, violations: v };
 }
@@ -607,6 +616,8 @@ export const ORION_CARD_VIEW_VERSION = "orion-card-view-1";
 export interface RecommendationCardView {
   position: number; name: string; domain: string | null; synthetic: boolean;
   recommendable: boolean; not_recommended_because: string | null;
+  /** Added 2027-01-02 (optional for older clients): offered on a person's "Good fit", not on a verification. */
+  user_approved?: { at: string; text: string } | null;
   identity: { status: string; text: string } | null;
   eligibility: { status: string | null; text: string };
   product_fit: { status: string; text: string } | null;
@@ -633,6 +644,7 @@ export function recommendationView(cards: readonly RecommendationCard[], opts: {
     return {
       position: c.position, name: c.name, domain: c.domain, synthetic: c.synthetic,
       recommendable: c.recommendable, not_recommended_because: c.not_recommended_because,
+      user_approved: c.user_approved ? { at: c.user_approved.at, text: approvedText(c.user_approved) } : null,
       identity: a ? { status: a.identity.status, text: a.identity.text } : null,
       eligibility: a && a.eligibility.checks_from !== "none" ? { status: a.eligibility.status, text: a.eligibility.text } : { status: null, text: c.why_it_matters.eligibility },
       product_fit: a ? { status: a.product_fit.status, text: a.product_fit.text } : null,

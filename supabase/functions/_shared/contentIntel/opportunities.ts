@@ -49,16 +49,18 @@ export function researchQuestions(b: BrainForContent, geo: string | null = null,
 // ── what shared research found ───────────────────────────────────────────────
 
 /** The part of shared research's answer read here. Nothing is imported from there: this file is not a way in. */
-export interface ResearchPages { topics: readonly { title: string; url: string; excerpt: string; published_on: string | null }[]; objective: string; missing: readonly { fact: string; state: string }[] }
+export interface ResearchPages { topics: readonly { title: string; url: string; excerpt: string; published_on: string | null; published_about?: string | null; evidence_id?: string }[]; objective: string; missing: readonly { fact: string; state: string }[] }
 
 /**
- * Publishers' pages from shared research. Each is ONE source, whatever it claims, and a page without a date stays undated.
+ * Publishers' pages from shared research. Each is ONE source, whatever it claims, and a page without a date stays undated:
+ * "3 weeks ago" from a search result (`published_about`) is said beside the ideas and never used as a date.
+ * The id is the stored statement's (`research_evidence:<id>`), so a draft can point to what was read.
  * Licence, expiry and disputes were applied by the evidence store before this result existed.
  */
 export function fromResearch(r: ResearchPages, b: BrainForContent): Taken {
   const out: Taken = { items: [], left_out: [] };
   for (const t of r.topics) {
-    const text = cleanText(`${t.title}. ${t.excerpt}`), host = hostOf(t.url), id = `research:${t.url}`;
+    const text = cleanText(`${t.title}. ${t.excerpt}`), host = hostOf(t.url), id = t.evidence_id ? `research_evidence:${t.evidence_id}` : `research:${t.url}`;
     const no = !host || !/^https:\/\//.test(t.url) ? "no source that can be opened" : /(^|\.)linkedin\.com$/.test(host) ? "LinkedIn is not read" : text.length < 40 ? "too little text to go on" : null;
     if (no) { out.left_out.push({ id, why: no }); continue; }
     const rival = b.competitors.find((c) => phraseMatches(host!.split(".")[0].replace(/-/g, " "), c) || host!.split(".")[0] === c.toLowerCase().replace(/[^a-z0-9]/g, ""));
@@ -100,5 +102,8 @@ export function contentOpportunities(i: ContentInputs, posts: readonly { id: str
   const unsure = ["LinkedIn itself is not read, so nothing here says what is popular there."];
   if (!i.brain.fingerprint) unsure.push("There is no Company Brain yet, so nothing can be called relevant to you.");
   for (const r of research) for (const m of r.missing) unsure.push(`Research on “${r.objective === "content_evidence" ? "your topics" : r.objective}” is incomplete: ${m.fact.replace(/_/g, " ")} (${m.state.replace(/_/g, " ")}).`);
+  const about = research.flatMap((r) => r.topics.filter((t) => !t.published_on && t.published_about));
+  // Without a date a page cannot be this week's news, so a person is told why it may be missing from the list.
+  for (const t of about.slice(0, 3)) unsure.push(`“${t.title.slice(0, 80)}” shows no date of its own. The search result says ${t.published_about}.`);
   return { write, answer: judged.filter((a) => a.verdict !== "skip"), posts_not_worth_answering: judged.filter((a) => a.verdict === "skip"), not_offered: j.not_offered, left_out: j.left_out, unsure: [...new Set(unsure)] };
 }

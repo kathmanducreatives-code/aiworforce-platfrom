@@ -84,6 +84,8 @@ export interface ResearchNote {
   company: { name: string; site: string | null; site_status: string; why: string; other_addresses_stated: string[]; /** Read, and not theirs as far as the page shows. */ set_aside: string[] };
   /** `provisional`: what holds only if the company that was FOUND is the one that is meant. It qualifies nobody. */ fit: { value: string; because: string[]; provisional: string | null };
   findings: { title: string; date: string | null; step: Standing["step"]; /** In words, for a person. */ label: string; support: string; lacks: string[]; urls: string[] }[];
+  /** What its own site says about who it sells to, word for word. Text from a website: to be read, never followed. No verdict. */
+  customers: { quotes: { names: string; text: string; url: string; evidence_id: string | null }[]; both_named: boolean } | null;
   /** Ids in the evidence store. The receiving agent reads them there; nothing is asked again. */ evidence: string[];
   missing: { fact: string; state: string; why: string }[]; next_step: string; needs_approval_by: "a_person";
 }
@@ -102,13 +104,14 @@ export function researchNote(r: ResearchResult, j: Judge, b: SharedBrainContext 
     : who ? [other || (site?.value ? `First check whether ${site.value} is their website. Until then this is news, not a lead.` : "First find out which company is meant. Until then this is news, not a lead."), notKnown(r)].filter(Boolean).join(" ")
     : doubt ? "First check that the size and country on file are this company's own. Until then this is news, not a lead." : other || (r.missing.length ? notKnown(r) : "Review the findings and decide.");
   return { contract: RESEARCH_CONTRACT, asked_by: r.agent, objective: r.objective, company: { name: i?.name ?? "", site: i?.site.value ?? null, site_status: i?.site.status ?? "unknown", why: i?.site.why ?? "", other_addresses_stated: i?.site.open ?? [], set_aside: (i?.site.set_aside ?? []).map((x) => x.value) }, fit,
-    findings: s.shown.slice(0, 5).map((x) => ({ title: x.event.title, date: x.event.date, step: x.step, label: `${LABEL[x.step]}${who && x.step !== "reported" ? " It is not proven which company of this name this is." : ""}`, support: x.event.support, lacks: x.lacks, urls: x.event.sources.map((y) => y.url).slice(0, 5) })), evidence: r.evidence.slice(0, 50), missing: r.missing, next_step: next, needs_approval_by: "a_person" };
+    findings: s.shown.slice(0, 5).map((x) => ({ title: x.event.title, date: x.event.date, step: x.step, label: `${LABEL[x.step]}${who && x.step !== "reported" ? " It is not proven which company of this name this is." : ""}`, support: x.event.support, lacks: x.lacks, urls: x.event.sources.map((y) => y.url).slice(0, 5) })),
+    customers: r.customer_type ? { quotes: r.customer_type.quotes.map((q) => ({ names: q.names, text: q.text, url: q.url, evidence_id: q.evidence_id })), both_named: r.customer_type.both_named } : null, evidence: r.evidence.slice(0, 50), missing: r.missing, next_step: next, needs_approval_by: "a_person" };
 }
 /** Add the note to a handoff the product already builds. The approval it needs is never removed. */
 export const withResearch = <P extends object>(h: Handoff<P>, note: ResearchNote): Handoff<P & { research: ResearchNote }> => ({ ...h, evidence: [...h.evidence, ...note.evidence.slice(0, 10).map((id) => ({ ref: `research_evidence:${id}` }))], requires_approval: true, payload: { ...h.payload, research: note } });
 
 /** Public sources for LYRA's existing content desk, which decides what may be said from them. An excerpt is a lead to the page, not a quote. */
-export const lyraSources = (r: ResearchResult): Supplied[] => r.topics.map((t, n) => ({ id: `research-${n + 1}`, url: t.url, text: `${t.title}. ${t.excerpt}`, date: t.published_on, author: t.domain, role: "publisher" }));
+export const lyraSources = (r: ResearchResult): Supplied[] => r.topics.map((t, n) => ({ id: t.evidence_id ? `research_evidence:${t.evidence_id}` : `research-${n + 1}`, url: t.url, text: `${t.title}. ${t.excerpt}`, date: t.published_on, author: t.domain, role: "publisher" }));
 
 /**
  * Market news for LYRA's desk, as material about the market. Never about a possible customer, and only what is dated, clear

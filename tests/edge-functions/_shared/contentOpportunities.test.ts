@@ -14,7 +14,7 @@ const brain = (x: Partial<BrainForContent> = {}): BrainForContent => ({
 const bakery = brain({ company: "Crumbwell", audiences: ["cafe owners"], industries: ["hospitality"], problems: ["unsold pastry waste"], offers: ["bake-at-home dough"], our_points: ["Order by weekday, not by week"], goals: [], competitors: [] });
 const inputs = (b = brain(), x: Partial<ContentInputs> = {}): ContentInputs => ({ now: NOW, items: [], left_out: [], brain: b, segments: [], priorities: [], recent: [], dismissed: [], collecting_since: "2026-09-01", ...x });
 const T = (title: string, excerpt: string, domain = "foodplant.example", published_on: string | null = "2026-12-29") => ({ title, excerpt, url: `https://${domain}/${title.length}`, domain, published_on });
-const result = (topics: ReturnType<typeof T>[], missing: ResearchResult["missing"] = []): ResearchResult => ({ contract: "shared-research-3", request_id: "lyra:content_evidence:x", workspace_id: "w", agent: "lyra", objective: "content_evidence", stop: "answered", answered: [], missing, identity: null, record: null, fit: "unknown", events: [], topics, interest: [], used: [], spent_usd: 0, held_usd: 0, evidence: [], left_out: {} });
+const result = (topics: ReturnType<typeof T>[], missing: ResearchResult["missing"] = []): ResearchResult => ({ contract: "shared-research-3", request_id: "lyra:content_evidence:x", workspace_id: "w", agent: "lyra", objective: "content_evidence", stop: "answered", answered: [], missing, identity: null, record: null, customer_type: null, fit: "unknown", events: [], topics, interest: [], used: [], spent_usd: 0, held_usd: 0, evidence: [], left_out: {} });
 const HANDOVER = T("Night shift handover errors cause most food plant stops", "A survey of plants says handover errors at night are the main reason lines stop.");
 
 Deno.test("what is looked up comes from the Company Brain, and differs from company to company", () => {
@@ -79,4 +79,11 @@ Deno.test("a page LISA already has is not counted twice, and gaps in the researc
 Deno.test("a quiet week offers nothing", () => {
   const r = contentOpportunities(inputs(), []);
   assertEquals([r.write, r.answer], [[], []]);
+});
+
+Deno.test("research with a stored id keeps it, and an approximate date is said beside the ideas, never used as one", () => {
+  const id = "a".repeat(64), t = { ...HANDOVER, published_on: null, published_about: "about three weeks ago", evidence_id: id }, r = fromResearch(result([t]), brain());
+  assertEquals([r.items[0].id, r.items[0].date], [`research_evidence:${id}`, null]);
+  assertEquals(fromResearch(result([HANDOVER]), brain()).items[0].id, `research:${HANDOVER.url}`, "an older result still works");
+  const o = contentOpportunities(inputs(), [], [result([t])]); assertStringIncludes(o.unsure.join(" "), "shows no date of its own. The search result says about three weeks ago"); assertFalse(JSON.stringify(o.write).includes("2026-12"));
 });

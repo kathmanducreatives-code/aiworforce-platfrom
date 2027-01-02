@@ -4,11 +4,12 @@ import { companyNameKey } from "../missionContract/namedCompanies.ts";
 import { licenceFor, purposeOf, type ResearchConfig, switchedOff } from "./config.ts";
 import { type CompanyRecord, type Fact, FACTS, type Fit, type Missing, RESEARCH_CONTRACT, type ResearchRequest, type ResearchResult, requestProblem, type Stop, type TopicSource, type Used } from "./contract.ts";
 import { articleKey } from "./articles.ts";
+import type { CustomerPage } from "./customers.ts";
 import { assertion, type Assertion, type ClaimType, type Draft, type EvidenceStore, isIdentity, subjectKeys, toIdentityClaim } from "./evidence.ts";
 import { events } from "./events.ts";
-import type { Gateway } from "./gateway.ts";
+import { ALREADY_ASKED, type Gateway } from "./gateway.ts";
 import { type Identity, type IdentityClaim, proven, settleIdentity, type SiteVerdict } from "./identity.ts";
-import { known, next, sure, TRIES, type Tried } from "./planner.ts";
+import { customersOf, known, next, sure, TRIES, type Tried } from "./planner.ts";
 import { type Answer, type Ask, type Found, type Source, SOURCES, type State } from "./sources.ts";
 import { plainlySame } from "./sites.ts";
 import { addressSpells } from "../lisa/extract.ts";
@@ -55,14 +56,14 @@ function settle(s: State, left: Record<string, number>, judged: ReadonlySet<stri
 
 export async function research(r: ResearchRequest, d: ResearchDeps): Promise<ResearchResult> {
   const problem = requestProblem(r); if (problem) throw new Error(`research request: ${problem}`);
-  const s: State = { request: r, now: d.now, claims: [...d.claims ?? []], identity: null, records: [], record: null, pages: {}, hits: [], articles: [], observations: [...d.observations ?? []], events: [], topics: [], interest: [] };
+  const s: State = { request: r, now: d.now, claims: [...d.claims ?? []], identity: null, records: [], record: null, pages: {}, customers: [], hits: [], articles: [], observations: [...d.observations ?? []], events: [], topics: [], interest: [] };
   const used: Used[] = [], tried: Tried[] = [], left: Record<string, number> = {}, repeats: Record<string, number> = {}, ids = new Set<string>(), t0 = d.clock(), sources = d.sources ?? SOURCES, limit = Math.min(r.limits.usd, d.config.maxUsdPerRun);
   const judged = new Set((d.observations ?? []).map((o) => o.source_url));
   let spent = 0, held = 0, fit: Fit = "unknown", stop: Stop | null = null, why: Partial<Record<Fact, string>> = {};
   const done = (at: Stop): ResearchResult => ({
     contract: RESEARCH_CONTRACT, request_id: r.request_id, workspace_id: r.workspace_id, agent: r.agent, objective: r.objective, stop: at,
     answered: FACTS.filter((f) => r.need.includes(f) && known(f, s) && (f !== "event_details" || s.events.length > 0)), missing: FACTS.filter((f) => r.need.includes(f) && !known(f, s)).map((fact) => notKnown(fact, s, used, tried, why[fact] ?? at)),
-    identity: s.identity, record: s.record, fit, events: s.events, topics: s.topics, interest: s.interest, used, spent_usd: +spent.toFixed(5), held_usd: +held.toFixed(5), evidence: [...ids].sort(), left_out: { ...left, ...repeats },
+    identity: s.identity, record: s.record, customer_type: customersOf(s), fit, events: s.events, topics: s.topics, interest: s.interest, used, spent_usd: +spent.toFixed(5), held_usd: +held.toFixed(5), evidence: [...ids].sort(), left_out: { ...left, ...repeats },
   });
   const off = switchedOff(d.config, r.workspace_id); if (off) return done(off);
 
@@ -79,7 +80,9 @@ export async function research(r: ResearchRequest, d: ResearchDeps): Promise<Res
   const remember = async () => { for (const a of await d.store.read(r.workspace_id, keys(), d.now)) {
     // Kept while this workspace was one of our own for testing. Once it serves a customer, the terms no longer cover it.
     if (ids.has(a.id) || (a.licence === "unconfirmed" && purposeOf(d.config, r.workspace_id) === "customer")) continue;
-    ids.add(a.id); recall(s, a, tried);
+    ids.add(a.id);
+    // A person wants it looked up once more: that it was asked before is then no reason to leave it.
+    if (!(r.again && a.claim === "asked")) recall(s, a, tried);
   } };
   await remember(); settle(s, left, judged);
 
@@ -93,14 +96,14 @@ export async function research(r: ResearchRequest, d: ResearchDeps): Promise<Res
     const ms = r.limits.seconds * 1000 - (d.clock() - t0); if (ms <= 0) { stop = "time"; break; }
     const a = await d.gateway.call(n.source, n.ask, s, limit - spent - held, ms);
     tried.push({ source: n.source.id, facts: n.for, ask: JSON.stringify(n.ask.options), ...(n.ask.usd === 0 ? { free: true } : {}) });
-    // Somebody else in this workspace asked the same thing a moment ago, or its charge is still unclear. Use what is
+    // Somebody else in this workspace asked the same thing, is asking it now, or its charge is still unclear. Use what is
     // stored by now; asking another source for the same facts would pay twice for one answer.
-    if (a.detail === "asked_before") for (let k = 0; k < TRIES; k++) tried.push({ source: "", facts: n.for, ask: "" });
+    if (a.outcome === "refused" && ALREADY_ASKED.has(a.detail ?? "")) for (let k = 0; k < TRIES; k++) tried.push({ source: "", facts: n.for, ask: "" });
     if (a.outcome === "charge_unclear") held += a.usd; else spent += a.usd;
     used.push({ source: n.source.id, facts: n.for, outcome: a.outcome, usd: a.outcome === "charge_unclear" ? 0 : a.usd, held_usd: a.outcome === "charge_unclear" ? a.usd : 0, reused: a.reused ?? false, ...(a.detail ? { detail: a.detail } : {}) });
     for (const [k, v] of Object.entries(a.found.left_out ?? {})) repeats[k] = (repeats[k] ?? 0) + v;
     fold(s, a.found); settle(s, left, judged);
-    for (const x of await keep(n.source, n.ask, a, s, keys(), d)) ids.add(x.id);
+    for (const x of await keep(n.source, n.ask, a, s, keys(), d)) { ids.add(x.id); name(s, x); }
     // A company that turned out to be known under its site or page brings its stored evidence with it.
     await remember(); settle(s, left, judged);
     if (a.outcome === "charge_unclear") stop = "charge_unclear";
@@ -121,12 +124,13 @@ function notKnown(fact: Fact, s: State, used: readonly Used[], tried: readonly T
   const mine = used.filter((u) => u.facts.includes(fact)), events = s.events.filter((e) => fact === "developments" ? e.category === s.request.category : true), state = (x: string) => events.some((e) => e.state === x), records = s.records.length > 0 && !s.record;
   const found: string | null = fact === "developments" && events.length ? !sure(s) ? "not_certain_which_company" : state("undated") ? "no_source_gives_a_day" : state("disputed") ? "the_sources_contradict_each_other" : state("cancelled") ? "it_was_called_off" : state("outdated") ? "too_old" : "not_certain"
     : fact === "corroboration" && events.length ? "nobody_else_was_found_to_report_it" : fact === "event_details" ? "an_article_was_not_opened"
+    : fact === "customer_type" && s.customers.some((c) => c.quotes.length) ? "not_certain_which_company"
     : fact === "website" && s.claims.some((c) => c.field === "official_site" && c.status !== "rejected") ? s.identity?.site.why ?? "not_certain" : fact === "site_proof" && Object.keys(s.pages).length ? s.identity?.site.open.length ? "another_address_is_stated_as_well" : s.pages[s.identity?.site.value ?? ""]?.why ?? "the_page_does_not_prove_it"
     : (fact === "country" || fact === "size" || fact === "industry") && records ? "not_certain_which_company" : fact === "topic_sources" && s.topics.length ? "fewer_than_three_publishers" : null;
   // A page is read, or the address is not proven: what somebody else says about it is no look at it.
   const gave = (u: Used) => u.outcome === "answered" || u.outcome === "nothing", failed = mine.filter((u) => !gave(u)).at(-1), looked = fact === "site_proof" && failed && !Object.keys(s.pages).length ? false : mine.some(gave) || tried.some((t) => t.source !== "" && t.facts.includes(fact) && !used.some((u) => u.source === t.source)); // "" stands for an answer that is still on its way
   if (found && (fact !== "corroboration" || looked)) return { fact, state: "found_but_not_settled", why: found };
-  if (looked) return { fact, state: "looked_and_found_nothing", why };
+  if (looked) return { fact, state: "looked_and_found_nothing", why: fact === "customer_type" && s.customers.length ? "its_pages_do_not_say" : why };
   return failed ? { fact, state: "could_not_look", why: failed.detail ?? failed.outcome } : { fact, state: "not_looked", why };
 }
 
@@ -138,6 +142,12 @@ function fold(s: State, f: Found): void {
   s.claims.push(...f.claims ?? []); s.observations.push(...f.observations ?? []); s.topics.push(...(f.topics ?? []).filter((t) => !s.topics.some((x) => x.url === t.url))); s.interest.push(...f.interest ?? []);
   s.records.push(...f.records ?? []);
   if (f.page) { const { host, ...v } = f.page; s.pages[host] = v; }
+  if (f.customers && !s.customers.some((c) => c.url === f.customers!.url)) s.customers.push(f.customers);
+}
+/** The id under which a statement is stored goes with it, so whoever uses it can point to it later. */
+function name(s: State, a: Assertion): void {
+  if (a.claim === "topic_source") { const t = s.topics.find((x) => x.url === (a.value as TopicSource).url); if (t) t.evidence_id ??= a.id; }
+  if (a.claim === "customer_type") { const c = s.customers.find((x) => x.url === (a.value as CustomerPage).url); if (c) c.evidence_id ??= a.id; }
 }
 function recall(s: State, a: Assertion, tried: Tried[]): void {
   if (isIdentity(a)) { s.claims.push(toIdentityClaim(a)); return; }
@@ -145,7 +155,8 @@ function recall(s: State, a: Assertion, tried: Tried[]): void {
     case "company_record": s.records.push(a.value as CompanyRecord); return;
     case "page_read": { const { host, ...v } = a.value as SiteVerdict & { host: string }; s.pages[host] = v; return; }
     case "development": case "opening": case "filing": s.observations.push(a.value as Observation); return;
-    case "topic_source": if (!s.topics.some((t) => t.url === (a.value as TopicSource).url)) s.topics.push(a.value as TopicSource); return;
+    case "customer_type": if (!s.customers.some((c) => c.url === (a.value as CustomerPage).url)) s.customers.push({ ...a.value as CustomerPage, evidence_id: a.id }); return;
+    case "topic_source": if (!s.topics.some((t) => t.url === (a.value as TopicSource).url)) s.topics.push({ ...a.value as TopicSource, evidence_id: a.id }); return;
     case "search_interest": s.interest.push(a.value); return;
     case "asked": {
       const t = a.value as Tried; tried.push(t);
@@ -160,12 +171,13 @@ async function keep(x: Source, ask: Ask, a: Answer, s: State, subjects: string[]
   const unopened = a.outcome === "failed" && a.found.page; if (a.outcome !== "answered" && a.outcome !== "nothing" && !unopened) return [];
   const base = { workspace_id: s.request.workspace_id, subjects, source: x.id, purchase: a.purchase ?? null, retrieved_at: d.now.toISOString(), licence: licenceFor(d.config, x), purpose: purposeOf(d.config, s.request.workspace_id), keep_days: x.keep_days };
   const draft = (claim: ClaimType, value: unknown, o: Partial<Draft> = {}): Draft => ({ ...base, claim, value, status: "claimed", basis: "report", why: x.id, provider: x.owner, url: null, published_on: null, ...o });
-  // A page that could not be opened is remembered too. The gateway would refuse the same question anyway, and a plan that
-  // announces it again would ask a person to approve a cost that cannot arise.
-  if (unopened) { const out = [await assertion(draft("page_read", unopened, { url: `https://${unopened.host}/` }))]; await d.store.write(out); return out; }
+  // A page that could not be opened cost nothing, so it may be tried again: tomorrow. Until then it is remembered, and nobody
+  // runs into the same closed door twice in one day.
+  if (unopened) { const out = [await assertion(draft("page_read", unopened, { url: `https://${unopened.host}/`, keep_days: 1 }))]; await d.store.write(out); return out; }
   const f = a.found, rows: Draft[] = [
     ...(f.claims ?? []).map((c: IdentityClaim) => draft(c.field, c.value, { status: c.status, basis: c.basis, why: c.why, provider: c.provider, url: c.source_url })),
     ...(f.records ?? []).map((x) => draft("company_record", x, { status: "supported", basis: "named_record", url: x.linkedin ? `https://www.linkedin.com/company/${x.linkedin}` : null })), ...(f.page ? [draft("page_read", f.page, { url: `https://${f.page.host}/` })] : []),
+    ...(f.customers ? [draft("customer_type", f.customers, { url: f.customers.url, basis: "report", why: f.customers.quotes.length ? "its_own_words" : "read_and_nothing_said" })] : []),
     ...(f.observations ?? []).map((o) => draft(openings(o) ? "opening" : o.source_domain === "sec.gov" ? "filing" : "development", o, { url: o.source_url, published_on: o.event_date })),
     ...(f.topics ?? []).map((t) => draft("topic_source", t, { url: t.url, published_on: t.published_on })), ...(f.interest ?? []).map((v) => draft("search_interest", v)),
     draft("asked", { source: x.id, facts: x.answers.filter((y) => s.request.need.includes(y)), ask: JSON.stringify(ask.options), ...(ask.usd === 0 ? { free: true } : {}) }, { status: "verified" }),

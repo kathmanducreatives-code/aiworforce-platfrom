@@ -22,7 +22,7 @@ export interface World {
 }
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status });
 
-export function setup(w: World, o: { sources?: string[]; env?: Record<string, string>; limit?: number; credits?: number } = {}) {
+export function setup(w: World, o: { sources?: string[]; env?: Record<string, string>; limit?: number; month?: number } = {}) {
   const sent: { what: string; body: Record<string, unknown> }[] = [], log: Record<string, string | number | boolean>[] = [];
   const fetch = async (url: string, init: { body?: string }) => {
     await Promise.resolve();
@@ -43,9 +43,9 @@ export function setup(w: World, o: { sources?: string[]; env?: Record<string, st
     const host = new URL(body.url).hostname.replace(/^www\./, ""), p = w.pages?.[body.url] ?? w.pages?.[host]; if (!p) return json({ success: false, error: "could not be opened" }, 500);
     return json({ success: true, data: { markdown: p.text ?? "", links: p.links ?? [], metadata: { title: p.title ?? "", statusCode: p.status ?? 200, url: `https://${p.lands ?? host}/`, sourceURL: body.url, ...(p.site ? { ogSiteName: p.site } : {}) } } });
   };
-  const sources = o.sources ?? ALL_SOURCES, env: Record<string, string> = { SHARED_RESEARCH_ENABLED: "true", SHARED_RESEARCH_WORKSPACES: `${WS},${OTHER}`, SHARED_RESEARCH_TESTING_WORKSPACES: `${WS},${OTHER}`, SHARED_RESEARCH_SOURCES: sources.join(","), SHARED_RESEARCH_MAX_USD_PER_RUN: String(o.limit ?? 1),
+  const sources = o.sources ?? ALL_SOURCES, env: Record<string, string> = { SHARED_RESEARCH_ENABLED: "true", SHARED_RESEARCH_WORKSPACES: `${WS},${OTHER}`, SHARED_RESEARCH_TESTING_WORKSPACES: `${WS},${OTHER}`, SHARED_RESEARCH_SOURCES: sources.join(","), SHARED_RESEARCH_MAX_USD_PER_RUN: String(o.limit ?? 1), SHARED_RESEARCH_MAX_USD_PER_MONTH: String(o.month ?? 5),
     ALEXANDRIA_ENABLED: "true", ALEXANDRIA_WORKSPACES: `${WS},${OTHER}`, ALEXANDRIA_TESTING_WORKSPACES: `${WS},${OTHER}`, ALEXANDRIA_MONTHLY_CREDITS: "500", ALEXANDRIA_TERMS_ACCEPTED: "companyenrich,predictleads,sec-gov,firecrawl-trends", ALEXANDRIA_FIRECRAWL_API_KEY: "test", ...o.env };
-  const read = (k: string) => env[k], config = readResearchConfig(read), store = memoryEvidence(), meter = memoryMeter(o.credits ?? 5), ledger = memoryPurchases({ [WS]: 500, [OTHER]: 500 }, () => NOW);
+  const read = (k: string) => env[k], config = readResearchConfig(read), store = memoryEvidence(), meter = memoryMeter(o.month ?? 5), ledger = memoryPurchases({ [WS]: 500, [OTHER]: 500 }, () => NOW);
   const g = gateway({ config, meter, log: (l) => log.push(l), io: { firecrawl: { key: "test", fetch }, apify: { token: "test", fetch }, alexandria: { config: readAlexandriaConfig(read), ledger, fetch, approvedBy: "a person" } } });
   const deps: ResearchDeps = { config, gateway: g, store, now: NOW, clock: () => 0 };
   return { fetch: fetch as unknown as (url: string, init: RequestInit) => Promise<Response>, sent, log, store, meter, ledger, gateway: g, deps, run: (r: ResearchRequest, more: Partial<ResearchDeps> = {}) => research(r, { ...deps, ...more }) };

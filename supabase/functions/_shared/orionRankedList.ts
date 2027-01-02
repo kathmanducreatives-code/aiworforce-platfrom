@@ -37,6 +37,11 @@
 // now the verification tier, then `opportunityDimensions` (decision, company fit, buying intent,
 // evidence confidence). Equal keys are a tie. The stored score is not read here at all, and a company
 // proven to fail a required rule sits with the rejected ones, so no reply may recommend it.
+//
+// A PERSON'S "GOOD FIT" (2027-01-02) · A company that nothing settled may be offered when a person on the team said
+// "Good fit" and that decision stands (`withApprovals`). It is always called approved by a person and not verified, and
+// what is open stays on its row. It opens no gate: an exclusion, even a possible one, an ATLAS rejection, a closed lead or
+// a proven failure still keep the company out, and a later "Not a fit" or a later ATLAS "rejected" ends it.
 import type { EvidenceItem } from "./evidence/model.ts";
 import { VERIFICATION_LABEL } from "./evidence/model.ts";
 import { workspaceFact, type GroundedFact } from "./groundedFacts.ts";
@@ -70,6 +75,8 @@ export interface LeadRow {
   possible_exclusion?: string | null;
   /** Rejected or closed by the team, or proven to fail a required rule on its stored checks: also tier 2. */
   ineligible_because?: string | null;
+  /** A person's standing "Good fit" on a company that is still open (withApprovals). Their judgement, never a verification. */
+  user_approved?: { at: string } | null;
   /** [E#] of the LISA event(s) behind this lead (hand-off `signal_id`), within `refs`. */
   trigger_refs: number[];
   verification_label: string;
@@ -94,7 +101,7 @@ function verificationOf(items: readonly EvidenceItem[]) {
 
 /** Below zero: `a` ranks above `b`. Zero: the stored evidence does not separate them. */
 export function compareRows(a: LeadRow, b: LeadRow): number {
-  return a.tier - b.tier || (a.dimensions && b.dimensions ? compareKeys(a.dimensions.order_key.slice(1), b.dimensions.order_key.slice(1)) : Number(!a.dimensions) - Number(!b.dimensions));
+  return a.tier - b.tier || Number(!a.user_approved) - Number(!b.user_approved) || (a.dimensions && b.dimensions ? compareKeys(a.dimensions.order_key.slice(1), b.dimensions.order_key.slice(1)) : Number(!a.dimensions) - Number(!b.dimensions));
 }
 function ordered(rows: LeadRow[]): LeadRow[] {
   const out = rows.map((r) => ({ ...r })).sort((a, b) => compareRows(a, b) || a.name.localeCompare(b.name));
@@ -124,6 +131,19 @@ export function withDimensions(t: LeadTable, of: (r: LeadRow) => OpportunityDime
       ...(out && !r.excluded_by && !(r.verdict === "rejected" && !r.verification_stale) ? { ineligible_because: dimensions.decision.why } : {}) };
   })) };
 }
+
+/** Marks the open companies that a person approved. Last, when every gate has had its say: only tier 1 can be marked. */
+export function withApprovals(t: LeadTable, approved: (r: LeadRow) => { at: string } | null): LeadTable {
+  const rows = t.rows.map((r) => {
+    if (r.tier !== 1 || r.possible_exclusion) return r;
+    const a = approved(r);
+    // ATLAS said no after that, and its check has gone stale since: the person has not seen it yet.
+    if (!a || (r.verdict === "rejected" && (!r.verified_at || Date.parse(r.verified_at) >= Date.parse(a.at)))) return r;
+    return { ...r, user_approved: a };
+  });
+  return rows.some((r) => r.user_approved) ? { ...t, rows: ordered(rows) } : t;
+}
+export const approvedText = (a: { at: string }) => `approved by a person on your team on ${a.at.slice(0, 10)} ("Good fit"), not verified by ATLAS`;
 
 export function buildLeadTable(all: readonly EvidenceItem[], sample: readonly EvidenceItem[]): LeadTable {
   const leads = all.filter((e) => e.source_type === "lead");
@@ -178,22 +198,27 @@ const VERDICT_TEXT = (r: LeadRow) => {
   if (r.ineligible_because) return `NOT ELIGIBLE (${r.ineligible_because}) — never recommend`;
   const on = r.verified_at ? ` on ${r.verified_at.slice(0, 10)}` : "";
   if (r.possible_exclusion && r.tier !== 2) return `NOT CONFIRMED: ${maybeText(r.possible_exclusion)} — ${settleText(r.possible_exclusion)}; say so, and call it neither excluded nor eligible`;
+  if (r.user_approved) return `${approvedText(r.user_approved)}${r.verdict === "not_verified" ? "" : `: ${checkText(r, on)}`}`;
+  return checkText(r, on);
+};
+const checkText = (r: LeadRow, on: string) => {
   if (r.verdict === "not_verified") return "not verified by ATLAS";
   if (r.verification_stale) return `ATLAS verification STALE (${r.verdict}${on}; older than its freshness window) — not current`;
   if (r.verdict === "qualified") return `ATLAS verified eligible${on}`;
   if (r.verdict === "pending") return `ATLAS verification pending${on} (not every criterion confirmed)`;
   return `REJECTED by ATLAS verification${on} — never recommend`;
 };
+const APPROVAL_SAID = /\bapproved\b|\bgood fit\b|\byour team\b|\byou (?:said|marked|chose)\b/i;
 /**
  * Rows a RECOMMENDATION ("the three best") may hold. When ATLAS has verified any company eligible,
- * only those: an older record nobody verified does not take a slot from a verified one, and the
+ * only those and the ones a person approved ("Good fit", each called so): an older record nobody verified does not take a slot from a verified one, and the
  * slots are not filled with unverified companies to reach the count. When none is verified (a
  * workspace before verification), any company not rejected — each called "not verified". Never a
  * rejected one, and never one the Company Brain excludes.
  */
 export function recommendable(t: LeadTable): LeadRow[] {
   const verified = t.rows.filter((r) => r.tier === 0);
-  return verified.length ? verified : t.rows.filter((r) => r.tier !== 2);
+  return verified.length ? t.rows.filter((r) => r.tier === 0 || !!r.user_approved) : t.rows.filter((r) => r.tier !== 2);
 }
 /** A tie that the requested count cuts through: the last row inside it and the ones left out. */
 function tieAtCut(t: LeadTable, count: number | null | undefined): { inside: LeadRow; outside: LeadRow[] } | null {
@@ -218,23 +243,24 @@ export function rankedListFact(t: LeadTable, opts: { all: boolean; total?: numbe
     `${r.lead_ids.length > 1 ? `; ${r.lead_ids.length} lead records of ONE company — list it once` : ""}`);
   const missing = opts.total != null && opts.total > t.rows.length + t.duplicates + t.unnamed
     ? ` The workspace holds ${opts.total} lead records; ${opts.total - t.rows.length - t.duplicates - t.unnamed} were not retrieved here — say so instead of ranking them.` : "";
-  const verifiedRows = t.rows.filter((r) => r.tier === 0).length;
+  const verifiedRows = t.rows.filter((r) => r.tier === 0).length, approvedRows = t.rows.filter((r) => r.user_approved);
   const rejected = t.rows.filter((r) => r.tier === 2 && !r.excluded_by && !r.ineligible_because).length;
   const ineligible = t.rows.filter((r) => r.ineligible_because && !r.excluded_by).length;
   const excluded = t.rows.filter((r) => r.excluded_by).length;
   const cut = tieAtCut(t, opts.count);
   const count = opts.count && opts.count > 0 ? opts.count : null;
   return workspaceFact([
-    `HELD LEADS — RANKED LIST CONTRACT (${t.rows.length} companies; ${verifiedRows} verified eligible by ATLAS, ${rejected} rejected by ATLAS verification${ineligible ? `, ${ineligible} not eligible on stored checks` : ""}${excluded ? `, ${excluded} excluded by the Company Brain` : ""}). ` +
-      `Ordered by ATLAS's stored verification first (verified eligible, then not verified or pending, then rejected), then by the decision, company fit, buying intent and evidence confidence on each row. The person on file and their phone never change the order. Ties are named on their rows: the stored evidence does not separate those companies.${missing}`,
+    `HELD LEADS — RANKED LIST CONTRACT (${t.rows.length} companies; ${verifiedRows} verified eligible by ATLAS${approvedRows.length ? `, ${approvedRows.length} approved by a person but not verified` : ""}, ${rejected} rejected by ATLAS verification${ineligible ? `, ${ineligible} not eligible on stored checks` : ""}${excluded ? `, ${excluded} excluded by the Company Brain` : ""}). ` +
+      `Ordered by ATLAS's stored verification first (verified eligible, then not verified or pending, then rejected), then ${approvedRows.length ? "companies a person on the team approved, then " : ""}by the decision, company fit, buying intent and evidence confidence on each row. The person on file and their phone never change the order. Ties are named on their rows: the stored evidence does not separate those companies.${missing}`,
     ...lines,
     "RULES for any ranked or numbered list of these leads:",
     "- List each company AT MOST ONCE, under the name shown, with the position shown (1, 2, 3 … with no gaps). Companies shown as tied may be listed in either order; write the tie in words (\"tied with …\"), never as \"3=\".",
     opts.all ? `- The user asked about ALL of them: list all ${t.rows.length}.` : "- You may list fewer, but keep the order and the positions shown.",
     ...(count ? [`- The user asked for ${count}: list AT MOST ${count}. It is a maximum, not a target — fewer (even none) is the right answer when fewer qualify; never fill the list with weaker companies to reach ${count}.`] : []),
-    ...(count && verifiedRows > 0 ? [`- ${verifiedRows} ${verifiedRows === 1 ? "company is" : "companies are"} verified eligible by ATLAS: recommend ONLY ${verifiedRows === 1 ? "it" : "those"} (at most ${count}). Companies not verified or pending are NOT recommendations — name them after the list as needing verification before anyone approaches them.`] : []),
+    ...(count && verifiedRows > 0 ? [`- ${verifiedRows} ${verifiedRows === 1 ? "company is" : "companies are"} verified eligible by ATLAS: recommend ONLY ${verifiedRows === 1 ? "it" : "those"}${approvedRows.length ? ` and, after ${verifiedRows === 1 ? "it" : "them"}, what a person approved (${approvedRows.map((r) => r.name).join(", ")})` : ""} (at most ${count}). ${approvedRows.length ? "Other companies" : "Companies"} not verified or pending are NOT recommendations — name them after the list as needing verification before anyone approaches them.`] : []),
     ...(count && verifiedRows === 0 ? [`- No company is verified eligible by ATLAS. Any company you list must be called "not verified" (or "pending"), with what is missing — or say none can be recommended yet.`] : []),
     ...(cut ? [`- Position ${cut.inside.position} (${cut.inside.name}) is tied with ${cut.outside.map((o) => o.name).join(", ")}, which ${cut.outside.length === 1 ? "falls" : "fall"} outside the ${count} asked for: say so in words — the stored record does not separate them.`] : []),
+    ...(approvedRows.length ? [`- ${approvedRows.map((r) => r.name).join(", ")}: a person on the team said "Good fit". Say that it is approved by them and NOT verified, and name what is still open on its row. Their approval is not evidence: never use it as a reason the company fits.`] : []),
     "- Never place a company above one in a higher verification tier, and within a tier keep the order shown. If the evidence argues for a different order, keep the list as shown and explain the override AFTER the list, citing the [E#] that supports it.",
     `- Never recommend a company REJECTED by ATLAS verification${excluded ? " or EXCLUDED by the Company Brain" : ""}${ineligible ? " or marked NOT ELIGIBLE" : ""}. A STALE verification is not current: say it needs re-verifying.`,
     "- Company fit, evidence, buying intent, buyer and contact are separate answers: never merge them into a score, and never use a job title or a phone number as a reason a COMPANY fits. \"Not known\" is not a negative: say what is not known.",
@@ -318,8 +344,10 @@ export function checkRankedList(reply: string, t: LeadTable, opts: { all: boolea
   // ("List all our leads" lists a rejected company too — at the bottom, labelled; only a recommendation may not hold one.)
   if (!opts.all) for (const r of companyLines) if (r.row!.tier === 2) v.push(`${r.row!.name} ${r.row!.excluded_by ? `is excluded by the Company Brain (${r.row!.excluded_by})` : r.row!.ineligible_because ? `is not eligible (${r.row!.ineligible_because})` : "was rejected by ATLAS verification"} and must not be recommended`);
   if (opts.count && opts.count > 0 && seen.size > opts.count) v.push(`${seen.size} companies are listed; at most ${opts.count} were asked for`);
+  // Whose word it is has to be said wherever such a company is offered.
+  if (!opts.all) for (const r of companyLines) if (r.row!.user_approved && !APPROVAL_SAID.test(t.rows.reduce((x, o) => x.replaceAll(o.name, " "), r.text))) v.push(`${r.row!.name} is offered without saying that it is ${approvedText(r.row!.user_approved)}`);
   if (opts.count && opts.count > 0 && t.rows.some((r) => r.tier === 0)) {
-    for (const r of companyLines) if (r.row!.tier === 1) v.push(`${r.row!.name} is recommended, but ${VERDICT_TEXT(r.row!)}; with verified companies held, recommend only those and name the others after the list`);
+    for (const r of companyLines) if (r.row!.tier === 1 && !r.row!.user_approved) v.push(`${r.row!.name} is recommended, but ${VERDICT_TEXT(r.row!)}; with verified companies held, recommend only those and name the others after the list`);
   }
   // Coverage.
   if (opts.all) {
@@ -369,14 +397,15 @@ export function renderLeadTable(t: LeadTable, opts: { all: boolean; total?: numb
   const rejected = t.rows.filter((r) => r.tier === 2 && !r.excluded_by && !r.ineligible_because);
   const ineligible = t.rows.filter((r) => r.ineligible_because && !r.excluded_by);
   const excluded = t.rows.filter((r) => r.excluded_by);
-  const unverified = count ? t.rows.filter((r) => r.tier === 1 && !shown.includes(r)) : [];
+  const unverified = count ? t.rows.filter((r) => r.tier === 1 && !r.user_approved && !shown.includes(r)) : [], approvedToo = count ? t.rows.filter((r) => r.user_approved && !shown.includes(r)) : [];
   const notes = [
-    "Ordered by ATLAS's stored verification (verified eligible first, then not verified or pending, then rejected), then by the decision, company fit, buying intent and evidence on each row. The person on file and their phone never change the order; tied companies are listed by name or by your goals.",
+    `Ordered by ATLAS's stored verification (verified eligible first, then not verified or pending, then rejected), then ${t.rows.some((r) => r.user_approved) ? "companies a person on your team approved, then " : ""}by the decision, company fit, buying intent and evidence on each row. The person on file and their phone never change the order; tied companies are listed by name or by your goals.`,
     "Product fit is not assessed: no commercial assessment exists yet.",
     ...(count && !shown.length ? [`None of the held companies can be recommended: ${excluded.length || ineligible.length ? "each one is excluded, not eligible or was rejected by ATLAS verification" : rejected.length ? "every one was rejected by ATLAS verification" : "none is held"}.`] : []),
     ...(count && shown.length < count && shown.length ? [`Only ${shown.length} ${shown.length === 1 ? "company can" : "companies can"} be recommended of the ${count} asked for.`] : []),
     ...(cut ? [`${cut.inside.name} is tied with ${cut.outside.map((o) => o.name).join(", ")}, which ${cut.outside.length === 1 ? "is" : "are"} not shown: the stored record does not separate them.`] : []),
     ...(unverified.length ? [`Not recommended until ATLAS verifies them: ${unverified.map((r) => `${r.name}${r.possible_exclusion ? ` (may match your exclusion "${r.possible_exclusion}")` : r.verdict === "pending" ? " (pending)" : r.verification_stale ? " (verification stale)" : ""}`).join(", ")}.`] : []),
+    ...(approvedToo.length ? [`Also approved by your team, not verified by ATLAS: ${approvedToo.map((r) => r.name).join(", ")}.`] : []),
     ...(!opts.all && rejected.length ? [`Not recommended (rejected by ATLAS verification): ${rejected.map((r) => r.name).join(", ")}.`] : []),
     ...(!opts.all && ineligible.length ? [`Not recommended (not eligible): ${ineligible.map((r) => `${r.name} (${r.ineligible_because})`).join(", ")}.`] : []),
     ...(!opts.all && excluded.length ? [`Not recommended (excluded by your Company Brain): ${excluded.map((r) => `${r.name} (${r.excluded_by})`).join(", ")}.`] : []),

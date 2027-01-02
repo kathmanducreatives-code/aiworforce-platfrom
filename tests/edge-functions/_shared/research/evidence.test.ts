@@ -72,11 +72,11 @@ Deno.test("two companies with one name do not share evidence; the stated place k
   assert(subjectKeys(c({}), { site: "norvik.com" }).some((k) => subjectKeys(c({ place: "Dayton" }), { site: "norvik.com" }).includes(k)), "and one proven company is found again");
 });
 
-const state = (): State => ({ request: request("qualify_company", { kind: "company", name: "Norvik Pumps" }), now: NOW, claims: [], identity: null, records: [], record: null, pages: {}, hits: [], articles: [], observations: [], events: [], topics: [], interest: [] });
+const state = (): State => ({ request: request("qualify_company", { kind: "company", name: "Norvik Pumps" }), now: NOW, claims: [], identity: null, records: [], record: null, pages: {}, customers: [], hits: [], articles: [], observations: [], events: [], topics: [], interest: [] });
 const source = (id: string) => SOURCES.find((s) => s.id === id)!;
 
 Deno.test("nothing is sent without a reservation, also when many ask at once", async () => {
-  const t = setup({}, { limit: 1, credits: 0.0101 }), s = source("firecrawl/find_website"), asks = Array.from({ length: 20 }, (_, i) => ({ options: { query: `"Norvik ${i}" official website`, limit: 5 }, usd: 0.004 }));
+  const t = setup({}, { limit: 1, month: 0.0101 }), s = source("firecrawl/find_website"), asks = Array.from({ length: 20 }, (_, i) => ({ options: { query: `"Norvik ${i}" official website`, limit: 5 }, usd: 0.004 }));
   const r = await Promise.all(asks.map((a) => t.gateway.call(s, a, state(), 1, 5000))); same([t.sent.length, r.filter((x) => x.outcome === "answered" || x.outcome === "nothing").length, r.filter((x) => x.outcome === "refused").length], [2, 2, 18]); assert(t.meter.rows.reduce((n, x) => n + x.held, 0) <= 0.0101);
 });
 

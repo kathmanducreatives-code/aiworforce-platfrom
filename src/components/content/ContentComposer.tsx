@@ -58,7 +58,7 @@ export interface ComposerSubmission {
 const POST_FORMATS = formatsForSurface('linkedin_post');
 
 export default function ContentComposer({
-  open, onClose, onSubmit, signals, initialSignalId = null,
+  open, onClose, onSubmit, signals, initialSignalId = null, initialIdea = '',
 }: {
   open: boolean;
   onClose: () => void;
@@ -67,6 +67,8 @@ export default function ContentComposer({
   signals: ComposerSignal[];
   /** Open already pointed at a signal, e.g. from a source card. */
   initialSignalId?: string | null;
+  /** Words to start from, e.g. a source that research found. The person changes them first. */
+  initialIdea?: string;
 }) {
   const [idea, setIdea] = useState('');
   const [signalId, setSignalId] = useState<string | null>(null);
@@ -81,10 +83,10 @@ export default function ContentComposer({
   // Reset per opening, so a previous failure or choice is not still on screen.
   useEffect(() => {
     if (open) {
-      setIdea(''); setSignalId(initialSignalId); setPickingSignal(false); setError(null); setBusy(false);
+      setIdea(initialIdea); setSignalId(initialSignalId); setPickingSignal(false); setError(null); setBusy(false);
       setUseMarketSignals(true); setUseCompanyBrain(true); setAdvancedOpen(false); setFormat('auto');
     }
-  }, [open, initialSignalId]);
+  }, [open, initialSignalId, initialIdea]);
 
   const chosenSignal = useMemo(
     () => signals.find((s) => s.id === signalId) ?? null,

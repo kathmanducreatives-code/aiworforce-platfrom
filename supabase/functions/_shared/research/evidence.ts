@@ -15,7 +15,7 @@ import type { CompanySubject, TopicSubject } from "./contract.ts";
 import { type Basis, IDENTITY_FIELDS, type IdentityClaim, type IdentityField, linkedinSlug } from "./identity.ts";
 import { hostOf } from "./sites.ts";
 
-export type ClaimType = IdentityField | "company_record" | "page_read" | "development" | "opening" | "filing" | "topic_source" | "search_interest" | "asked";
+export type ClaimType = IdentityField | "company_record" | "page_read" | "customer_type" | "development" | "opening" | "filing" | "topic_source" | "search_interest" | "asked";
 export interface Assertion {
   /** The same statement from the same source always has the same id, so a repeat is an update and not a second row. */ id: string;
   workspace_id: string; /** Every key this company is known by. */ subjects: string[];
@@ -31,7 +31,7 @@ export interface Assertion {
 /** Days a statement of each kind may be reused. The licence of the source can only shorten this. */
 export const KEEP_DAYS: Record<ClaimType, number> = {
   official_site: 180, alternate_site: 180, former_site: 365, linkedin: 180, legal_name: 365, trading_name: 365, former_name: 365, parent: 180, subsidiary: 180, country: 180, registry_id: 365,
-  company_record: 30, page_read: 30, development: 30, opening: 7, filing: 90, topic_source: 7, search_interest: 7, asked: 7,
+  company_record: 30, page_read: 30, customer_type: 30, development: 30, opening: 7, filing: 90, topic_source: 7, search_interest: 7, asked: 7,
 };
 
 /**
@@ -45,9 +45,17 @@ export function subjectKeys(s: CompanySubject | TopicSubject, known: { site?: st
 }
 
 export type Draft = Omit<Assertion, "id" | "expires_at" | "conflicts"> & { keep_days: number; conflicts?: string[] };
+/**
+ * What makes it the same statement. A page with the same words is the same source on another day, also when the search result
+ * then says "4 weeks ago" instead of "3": whoever pointed to its id must still find it.
+ */
+function words(d: Draft): unknown {
+  const v = d.value as { title?: string; excerpt?: string; quotes?: unknown };
+  return d.claim === "development" || d.claim === "opening" ? [d.url, v.title] : d.claim === "topic_source" ? [d.url, v.title, v.excerpt] : d.claim === "customer_type" ? [d.url, v.quotes] : d.value;
+}
 export async function assertion(d: Draft): Promise<Assertion> {
   const { keep_days, ...x } = d, days = Math.min(KEEP_DAYS[d.claim], keep_days);
-  return { ...x, conflicts: d.conflicts ?? [], id: (await sha256(canonical([d.workspace_id, d.subjects[0], d.claim, d.source, d.status === "rejected", d.claim === "development" || d.claim === "opening" ? [d.url, (d.value as { title?: string }).title] : d.value]))).slice(0, 40),
+  return { ...x, conflicts: d.conflicts ?? [], id: (await sha256(canonical([d.workspace_id, d.subjects[0], d.claim, d.source, d.status === "rejected", words(d)]))).slice(0, 40),
     expires_at: new Date(Date.parse(d.retrieved_at) + days * 86_400_000).toISOString() };
 }
 

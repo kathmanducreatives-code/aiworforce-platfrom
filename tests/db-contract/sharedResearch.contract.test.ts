@@ -13,8 +13,8 @@ const BRAIN = { schema_version: 2, company: { name: "Everest Industrial Automati
 const tokens = new Map<string, string>(), tokenFor = (p: Person) => { const t = `h.${btoa(JSON.stringify({ session_id: p.session })).replace(/=+$/, "")}.s`; tokens.set(t, p.id); return t; };
 const BASE: Record<string, string> = { AGENT_COLLAB_ENABLED: "true", LISA_V2_ENABLED: "true" }, SOURCES = "apify/company_record,firecrawl/company_page,firecrawl/second_source,firecrawl/find_website,firecrawl/topic_sources";
 // The evidence store's expiry uses the database's clock, so stored rows are written with today's date.
-const on = (ws: string, more: Record<string, string> = {}) => ({ ...BASE, SHARED_RESEARCH_ENABLED: "true", SHARED_RESEARCH_WORKSPACES: ws, SHARED_RESEARCH_TESTING_WORKSPACES: ws, SHARED_RESEARCH_SOURCES: SOURCES, SHARED_RESEARCH_MAX_USD_PER_RUN: "0.05", SHARED_RESEARCH_FIRECRAWL_API_KEY: "test", SHARED_RESEARCH_APIFY_API_TOKEN: "test", ...more });
-const WORLD: World = { records: [{ name: "Northstar Manufacturing", slug: "northstar-mfg", site: "northstar-mfg.com", hq: ["Cleveland", "United States"], people: [201, 500], industry: "Industrial Machinery Manufacturing" }], pages: { "northstar-mfg.com": { site: "Northstar Manufacturing", title: "Northstar Manufacturing", text: "Northstar Manufacturing, Cleveland, OH 44101", links: ["https://www.linkedin.com/company/northstar-mfg"] } }, web: () => [1, 2, 3].map((n) => ({ url: `https://pub${n}.example/a`, title: `Plant automation ${n}`, text: "How plants plan automation." })) };
+const on = (ws: string, more: Record<string, string> = {}) => ({ ...BASE, SHARED_RESEARCH_ENABLED: "true", SHARED_RESEARCH_WORKSPACES: ws, SHARED_RESEARCH_TESTING_WORKSPACES: ws, SHARED_RESEARCH_SOURCES: SOURCES, SHARED_RESEARCH_MAX_USD_PER_RUN: "0.05", SHARED_RESEARCH_MAX_USD_PER_MONTH: "1", SHARED_RESEARCH_FIRECRAWL_API_KEY: "test", SHARED_RESEARCH_APIFY_API_TOKEN: "test", ...more });
+const WORLD: World = { records: [{ name: "Northstar Manufacturing", slug: "northstar-mfg", site: "northstar-mfg.com", hq: ["Cleveland", "United States"], people: [201, 500], industry: "Industrial Machinery Manufacturing" }], pages: { "northstar-mfg.com": { site: "Northstar Manufacturing", title: "Northstar Manufacturing", text: "We build machine cells for manufacturers.\nNorthstar Manufacturing, Cleveland, OH 44101", links: ["https://www.linkedin.com/company/northstar-mfg"] } }, web: () => [1, 2, 3].map((n) => ({ url: `https://pub${n}.example/a`, title: `Plant automation ${n}`, text: "How plants plan automation." })) };
 async function call(body: Record<string, unknown>, token: string, env: Record<string, string>, fetch?: (u: string, i: RequestInit) => Promise<Response>) {
   const res = await handleCollab(new Request("http://local/agent-collaboration", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), { env: (k) => env[k], admin: (await as("service_role")) as unknown as AdminClient, userIdFor: (t) => Promise.resolve(tokens.get(t) ?? null), now: () => NOW, ...(fetch ? { fetch } : { fetch: () => { throw new Error("nothing may be sent here"); } }) });
   return { status: res.status, body: await res.json() };
@@ -23,7 +23,8 @@ async function space(credits = 10) {
   const t = await team(BRAIN), svc = await as("service_role"), b = await loadCompanyBrainContext(svc as unknown as LoaderDb, t.ws, { skipMembershipCheck: true, now: NOW }); if (!b.ok) throw new Error(b.error);
   await replay(loadFixture("northstar_expansion"), { brain: b.context, store: rpcSignalStore(svc as never), workspace_id: t.ws }); const [s] = await sql`select id from public.signal_events where workspace_id = ${t.ws} limit 1`;
   await sql`insert into public.workspace_credit_balances (workspace_id, balance_credits) values (${t.ws}, ${credits}) on conflict (workspace_id) do update set balance_credits = excluded.balance_credits`;
-  const world = setup(WORLD); return { ...t, signal: s.id as string, ed: tokenFor(t.editor), vw: tokenFor(t.viewer), world, fetch: world.fetch };
+  await sql`insert into public.research_spend_limits (workspace_id, monthly_usd) values (${t.ws}, 1)`;
+  const world = setup(WORLD); return { ...t, signal: s.id as string, ow: tokenFor(t.owner), ed: tokenFor(t.editor), vw: tokenFor(t.viewer), world, fetch: world.fetch };
 }
 const credits = async (ws: string) => Number((await sql`select balance_credits b from public.workspace_credit_balances where workspace_id = ${ws}`)[0].b);
 // The evidence expires by the real clock while the run uses the fixture's date: keep it readable for this test only.
@@ -48,7 +49,7 @@ Deno.test({ name: "SR2: plan (free) > approve exactly that > run > the next agen
   same(r.body.missing, [{ fact: "site_proof", state: "found_but_not_settled", why: "another_address_is_stated_as_well" }]);
   // LISA's article came from the company's own site. That address is not dropped because a provider names another one.
   same([r.body.note.company.other_addresses_stated, r.body.note.next_step.includes("northstar.example")], [["northstar.example"], true]);
-  assert(r.body.spent_usd > 0 && r.body.spent_usd <= 0.05); same([e.world.sent.map((x) => x.what), await credits(e.ws)], [["firecrawl/page", "apify/company_record", "firecrawl/page", "firecrawl/search"], 7], "a page that could not be opened costs nothing, and one last search for the address that is still open"); await keepAlive(e.ws);
+  assert(r.body.spent_usd > 0 && r.body.spent_usd <= 0.05); same([e.world.sent.map((x) => x.what), await credits(e.ws)], [["firecrawl/page", "firecrawl/page", "apify/company_record", "firecrawl/page", "firecrawl/search"], 7], "a page that could not be opened costs nothing, with or without www., and one last search for the address that is still open"); await keepAlive(e.ws);
   const sent = e.world.sent.length, again = await call({ action: "research_plan", ...about }, e.ed, env); same([again.body.plan.at_most_usd, again.body.plan.first_requests, again.body.plan.known.fit.value, again.body.plan.known.fit.provisional], [0, [], "unknown", "fits"]);
   // ORION's proposal carries what is not known and the evidence. The best guess at the address is in the note, with its status, and
   // never in the place where ATLAS reads the company's own address. Nothing is sent and nothing is approved.
@@ -117,4 +118,43 @@ Deno.test({ name: "SR8: a teammate's no to the company at a possible address hol
   const e = await space(), env = on(e.ws), about = { workspace_id: e.ws, agent: "atlas", signal_id: e.signal }, a = (await call({ action: "research_plan", ...about }, e.ed, env)).body.plan.approval; await call({ action: "research_run", ...about, approval: a }, e.ed, env, e.fetch); await keepAlive(e.ws);
   await sql`insert into public.brain_decision_events (workspace_id, subject_kind, subject_ref, outcome, decided_by, decided_at, source_surface, idempotency_key) values (${e.ws}, 'recommendation', 'northstar-mfg.com', 'rejected', ${e.owner.id}, now(), 'orion_card', ${crypto.randomUUID()})`;
   const r = (await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal, kinds: ["atlas_research"] }, e.ed, env)).body.results[0]; same([r.outcome, r.id], ["rejected_account", null]); assert(r.detail.includes("it may be the company at northstar-mfg.com"), r.detail);
+} });
+
+Deno.test({ name: "SR9: a signal that no longer stands starts no mission, even when the handoff was approved before", ...opts, fn: async () => {
+  const e = await space(), launch = (env: Record<string, string>) => call({ action: "atlas_launch", workspace_id: e.ws, handoff_id: id }, e.ed, env);
+  await call({ action: "propose", workspace_id: e.ws, signal_id: e.signal, kinds: ["atlas_research"] }, e.ed, BASE); const [h] = await sql`select id from public.agent_handoffs where workspace_id = ${e.ws} and kind = 'atlas_research'`, id = h.id as string;
+  same((await call({ action: "decide", workspace_id: e.ws, handoff_id: id, decision: "approve" }, e.ed, BASE)).body.ok, true); same((await launch(BASE)).body.ok, true);
+  for (const [change, back, reason] of [[sql`update public.signal_events set lifecycle_status = 'retracted' where id = ${e.signal}`, sql`update public.signal_events set lifecycle_status = 'active' where id = ${e.signal}`, "signal_retracted"], [sql`update public.signal_events set expires_at = now() - interval '1 minute' where id = ${e.signal}`, sql`update public.signal_events set expires_at = null where id = ${e.signal}`, "signal_expired"]] as const) {
+    await change; for (const env of [BASE, on(e.ws)]) { const r = await launch(env); same([r.status, r.body.error, r.body.reason, r.body.status, "launch" in r.body], [409, "signal_no_longer_current", reason, "approved", false]); }
+    await back; same((await launch(BASE)).body.ok, true);
+  }
+  // Not able to check is not "fine".
+  const real = (await as("service_role")) as unknown as AdminClient, broken = new Proxy(real, { get: (t, k) => k === "rpc" ? (n: string, a: never) => n === "agent_handoff_signal_problem" ? Promise.resolve({ data: null, error: { message: "timeout" } }) : (t as unknown as { rpc: (n: string, a: never) => unknown }).rpc(n, a) : Reflect.get(t, k).bind?.(t) ?? Reflect.get(t, k) });
+  const res = await handleCollab(new Request("http://local/agent-collaboration", { method: "POST", headers: { Authorization: `Bearer ${e.ed}` }, body: JSON.stringify({ action: "atlas_launch", workspace_id: e.ws, handoff_id: id }) }), { env: (k) => BASE[k], admin: broken, userIdFor: (t) => Promise.resolve(tokens.get(t) ?? null), now: () => NOW }); same([res.status, (await res.json()).error], [409, "signal_check_failed"]);
+} });
+
+Deno.test({ name: "SR10: an unclear charge is counted, blocks its question, and only an owner or admin settles it, also while research is off", ...opts, fn: async () => {
+  const e = await space(), env = on(e.ws), q = { workspace_id: e.ws, agent: "atlas", signal_id: e.signal }, view = { action: "research_spending", workspace_id: e.ws }, broken = () => Promise.resolve(new Response("?", { status: 502 }));
+  const a = (await call({ action: "research_plan", ...q }, e.ed, env)).body.plan.approval, r = await call({ action: "research_run", ...q, approval: a }, e.ed, env, broken); same(r.body.stop, "charge_unclear");
+  for (const t of [e.ed, e.vw]) same((await call(view, t, env)).status, 403);
+  const s = (await call(view, e.ow, BASE)).body.spending; same([s.limit_usd, s.unclear.length, s.counted_usd === s.unclear[0].held_usd, s.unclear[0].agent], [0, 1, true, "atlas"], "without the monthly switch the limit is zero, and what is open stays visible");
+  same((await call(view, e.ow, env)).body.spending.limit_usd, 1);
+  const settle = { action: "research_resolve", workspace_id: e.ws, purchase_id: s.unclear[0].id, usd: 0, note: "Not on the provider's bill" };
+  for (const bad of [{ usd: -1 }, { usd: "0" }, { note: "" }, { purchase_id: "x" }]) same((await call({ ...settle, ...bad }, e.ow, env)).status, 400, JSON.stringify(bad));
+  same((await call(settle, e.ed, env)).status, 403); const other = await space(); same((await call({ ...settle, workspace_id: other.ws }, other.ow, env)).body.ok, false, "another workspace's charge");
+  same((await call(settle, e.ow, BASE)).body, { ok: true }); same((await call(settle, e.ow, BASE)).body.ok, false, "once");
+  const after = (await call(view, e.ow, env)).body.spending; same([after.counted_usd, after.unclear], [0, []]);
+  // Nothing was charged, so the question is open again: as a new request.
+  const b = (await call({ action: "research_plan", ...q }, e.ed, env)).body.plan.approval, n = e.world.sent.length; await call({ action: "research_run", ...q, approval: b }, e.ed, env, e.fetch); assert(e.world.sent.length > n);
+} });
+
+Deno.test({ name: "SR11: LYRA: suggested questions > plan > approval > sources with a stored id; asked again only when a person says so", ...opts, fn: async () => {
+  const e = await space(), env = on(e.ws);
+  const ideas = (await call({ action: "research_questions", workspace_id: e.ws }, e.vw, BASE)).body; same([ideas.ok, ideas.off, Array.isArray(ideas.questions)], [true, "disabled", true]); same(JSON.stringify(ideas).includes("Everest"), false, "never the customer's own name");
+  const about = { workspace_id: e.ws, agent: "lyra", terms: ["plant automation"] }, plan = async (more = {}) => (await call({ action: "research_plan", ...about, ...more }, e.ed, env)).body.plan, p = await plan();
+  const r = await call({ action: "research_run", ...about, approval: p.approval }, e.ed, env, e.fetch); same(r.body.topics.length, 3); const ids = r.body.topics.map((t: { evidence_id: string }) => t.evidence_id);
+  const rows = await sql`select id from public.research_evidence where workspace_id = ${e.ws} and id = any(${ids})`; same([new Set(ids).size, rows.length], [3, 3], "each points to what was stored");
+  await keepAlive(e.ws); const second = await plan(); same([second.at_most_usd, second.first_requests], [0, []], "known: nothing to buy");
+  // "Again" is another question to approve.
+  const again = await plan({ again: true }); assert(again.approval !== second.approval); same((await call({ action: "research_run", ...about, approval: second.approval, again: true }, e.ed, env, e.fetch)).status, 409); same((await call({ action: "research_plan", ...about, again: "yes" }, e.ed, env)).status, 400);
 } });

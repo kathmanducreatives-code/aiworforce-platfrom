@@ -10,6 +10,8 @@ export interface CCompany {
   verdict?: "qualified" | "pending" | "rejected"; stale?: boolean; excluded?: string;
   /** The exclusion only a provider's label points to: verify first, never excluded (owner rule, 2026-12-27). */
   labelled?: string;
+  /** The day a person on the team said "Good fit", when that decision stands. */
+  approved?: string;
   /** The provider's employee count: read by learned preferences only. */
   employees?: string;
   signals?: Array<{ type: string; title: string; days: number | null; level: "corroborated" | "single_source" | "contradicted"; handoff?: boolean }>;

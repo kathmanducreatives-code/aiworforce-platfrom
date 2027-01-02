@@ -10,6 +10,8 @@ export interface OrionCardView {
   synthetic: boolean;
   recommendable: boolean;
   notRecommendedBecause: string | null;
+  /** Offered because a person said "Good fit". Shown as their decision, never as a check. */
+  approvedByTeam: string | null;
   identity: { status: string; text: string } | null;
   eligibility: { status: string | null; text: string };
   productFit: { status: string; text: string } | null;
@@ -47,6 +49,7 @@ export function readOrionRecommendations(metadata: unknown): OrionCardView[] {
       synthetic: c.synthetic !== false,
       recommendable: c.recommendable === true,
       notRecommendedBecause: str(c.not_recommended_because),
+      approvedByTeam: c.recommendable === true ? str(rec(c.user_approved)?.text) : null,
       identity: pair(c.identity),
       eligibility: { status: str(el?.status), text: elText },
       productFit: pair(c.product_fit),

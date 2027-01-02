@@ -17,6 +17,10 @@
 // Shared research (_shared/research/), with its own switches, all off by default. Off: 409, and every action above works as before.
 //   research_plan    editor/admin/owner   what is known, what is missing, the most it can cost. Sends nothing
 //   research_run     editor/admin/owner   the approved question only (its hash), within its limit. The one action here that can spend
+//                                          `again: true` also buys questions once more that were asked and left something open
+//   research_questions member (read)     what LYRA could look up, from the Company Brain. Free; each goes through plan and run
+//   research_spending owner/admin         this month's dollars, the limit, and every charge that nobody could confirm
+//   research_resolve  owner/admin         what such a charge really cost. Works while research is off. Spends nothing
 //   research_dispute editor/admin/owner   a stored statement is wrong: it is not used again
 //
 // Approving re-assesses the signal against the CURRENT Company Brain: if the
@@ -37,6 +41,8 @@ import { atlasFitProposal, submitProposals } from "../_shared/collab/brainFeedba
 import { buildCollaborationBoard, type HandoffRow } from "../_shared/collab/board.ts";
 import { advanceHandoff, decideHandoff, lyraDraft, proposeHandoff, type Rpc } from "../_shared/collab/store.ts";
 import type { HandoffStatus } from "../_shared/collab/contract.ts";
+import { fromBrain as contentBrain } from "../_shared/contentIntel/inputs.ts";
+import { researchQuestions } from "../_shared/contentIntel/opportunities.ts";
 import { type ResearchAsk, researchService } from "../_shared/research/service.ts";
 import { withResearch, type ResearchNote } from "../_shared/research/agents.ts";
 import { idempotencyKeyFor, type Handoff } from "../_shared/collab/contract.ts";
@@ -64,8 +70,11 @@ export type CollabRequest =
   | { action: "propose"; workspace_id: string; signal_id: string; kinds: Array<"atlas_research" | "lyra_content"> }
   | { action: "decide"; workspace_id: string; handoff_id: string; decision: "approve" | "reject" | "cancel"; note?: string }
   | { action: "atlas_plan" | "lyra_draft" | "atlas_launch" | "atlas_sync"; workspace_id: string; handoff_id: string }
-  | { action: "research_plan"; workspace_id: string; about: ResearchTarget; max_usd: number | null }
-  | { action: "research_run"; workspace_id: string; about: ResearchTarget; max_usd: number | null; approval: string }
+  | { action: "research_plan"; workspace_id: string; about: ResearchTarget; max_usd: number | null; again: boolean }
+  | { action: "research_run"; workspace_id: string; about: ResearchTarget; max_usd: number | null; again: boolean; approval: string }
+  | { action: "research_questions"; workspace_id: string }
+  | { action: "research_spending"; workspace_id: string }
+  | { action: "research_resolve"; workspace_id: string; purchase_id: string; usd: number; note: string }
   | { action: "research_dispute"; workspace_id: string; evidence_id: string; reason: string }
   | { action: "atlas_report"; workspace_id: string; handoff_id: string; stage: "queued" | "running" | "result"; result?: Partial<AtlasResearchResult> };
 
@@ -104,10 +113,17 @@ export function parseCollabRequest(b: unknown): { ok: true; req: CollabRequest }
       if (!about) return { ok: false, error: "agent with a signal_id, or lyra with 1-5 terms" };
       const usd = o.max_usd === undefined || o.max_usd === null ? null : o.max_usd;
       if (usd !== null && !(typeof usd === "number" && usd >= 0 && usd <= 5)) return { ok: false, error: "max_usd must be between 0 and 5" };
-      if (o.action === "research_plan") return { ok: true, req: { action: "research_plan", workspace_id: ws, about, max_usd: usd } };
+      if (o.again !== undefined && typeof o.again !== "boolean") return { ok: false, error: "again must be true or false" };
+      const again = o.again === true;
+      if (o.action === "research_plan") return { ok: true, req: { action: "research_plan", workspace_id: ws, about, max_usd: usd, again } };
       if (typeof o.approval !== "string" || !/^[0-9a-f]{64}$/.test(o.approval)) return { ok: false, error: "approval must be the hash of the plan" };
-      return { ok: true, req: { action: "research_run", workspace_id: ws, about, max_usd: usd, approval: o.approval } };
+      return { ok: true, req: { action: "research_run", workspace_id: ws, about, max_usd: usd, again, approval: o.approval } };
     }
+    case "research_questions": return { ok: true, req: { action: "research_questions", workspace_id: ws } };
+    case "research_spending": return { ok: true, req: { action: "research_spending", workspace_id: ws } };
+    case "research_resolve":
+      if (typeof o.purchase_id !== "string" || !UUID.test(o.purchase_id) || typeof o.usd !== "number" || !(o.usd >= 0 && o.usd <= 1000) || typeof o.note !== "string" || o.note.trim().length < 5) return { ok: false, error: "purchase_id, what it cost and a note are required" };
+      return { ok: true, req: { action: "research_resolve", workspace_id: ws, purchase_id: o.purchase_id, usd: o.usd, note: o.note.slice(0, 500) } };
     case "research_dispute":
       if (typeof o.evidence_id !== "string" || !/^[0-9a-f]{40}$/.test(o.evidence_id) || typeof o.reason !== "string" || o.reason.trim().length < 5) return { ok: false, error: "evidence_id and a reason are required" };
       return { ok: true, req: { action: "research_dispute", workspace_id: ws, evidence_id: o.evidence_id, reason: o.reason.slice(0, 500) } };
@@ -134,7 +150,9 @@ export function pathTo(from: HandoffStatus, to: HandoffStatus): HandoffStatus[] 
 }
 
 export function permissionFor(a: CollabRequest["action"]): BrainPermission {
-  return a === "board" || a === "atlas_plan" ? "read" : "edit";
+  // What was spent, and what an unclear charge cost, is for an owner or admin. The database checks the role again.
+  if (a === "research_spending" || a === "research_resolve") return "activate";
+  return a === "board" || a === "atlas_plan" || a === "research_questions" ? "read" : "edit";
 }
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -234,6 +252,14 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
     const brain = await loadBrain(admin, r.workspace_id, now);
     const research = researchService({ env: deps.env, db: admin, brain, now, ...(deps.fetch ? { fetch: deps.fetch } : {}) });
 
+    // Searches LYRA could make for the customer's own topics. From the Company Brain, free, and nothing is sent.
+    if (r.action === "research_questions") {
+      return json({ ok: true, off: research.off(r.workspace_id), questions: researchQuestions(contentBrain(brain)).map((q) => ({ terms: q.ask.terms, geo: q.ask.geo, from: q.from, because: q.because, serves: q.serves })) });
+    }
+    // Also while research is switched off: a charge from before has to be settled all the same.
+    if (r.action === "research_spending") return json({ ok: true, spending: await research.spending(r.workspace_id) });
+    if (r.action === "research_resolve") return json({ ok: await research.resolve(r.workspace_id, r.purchase_id, r.usd, userId, r.note) });
+
     if (r.action === "research_plan" || r.action === "research_run" || r.action === "research_dispute") {
       const off = research.off(r.workspace_id);
       if (off) return json({ error: "shared_research_disabled", reason: off }, 409);
@@ -245,11 +271,11 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
         if (!x) return json({ error: "signal_not_found" }, 404);
         ask = { agent: r.about.agent, signal: x.signal, row: x.row, sources: x.sources };
       }
-      if (r.action === "research_plan") return json({ ok: true, plan: await research.plan(r.workspace_id, ask, r.max_usd) });
-      const out = await research.run(r.workspace_id, ask, r.max_usd, r.approval, userId);
+      if (r.action === "research_plan") return json({ ok: true, plan: await research.plan(r.workspace_id, ask, r.max_usd, r.again) });
+      const out = await research.run(r.workspace_id, ask, r.max_usd, r.approval, userId, r.again);
       if (!out.ok) return json({ ok: false, error: out.error, detail: "Something changed since the plan was shown. Look at a new plan first." }, 409);
       const x = out.result;
-      return json({ ok: true, stop: x.stop, note: out.note, market_sources: out.market_sources, topics: x.topics, missing: x.missing, spent_usd: x.spent_usd, held_usd: x.held_usd, requests: x.used.length });
+      return json({ ok: true, stop: x.stop, note: out.note, market_sources: out.market_sources, topics: x.topics, customer_type: x.customer_type, missing: x.missing, spent_usd: x.spent_usd, held_usd: x.held_usd, requests: x.used.length });
     }
 
     if (r.action === "board") {
@@ -320,6 +346,13 @@ export async function handleCollab(req: Request, deps: CollabDeps): Promise<Resp
     if (r.action === "atlas_launch") {
       // The approved handoff becomes a mission ONLY through ORION's Leads flow,
       // whose own approval and credit reservation govern spend.
+      // First whether the signal still stands: the ledger's own rule, which is also applied when a handoff is proposed and
+      // decided. A signal that was withdrawn or ran out since then starts nothing, whatever research knows about the company.
+      if (h.kind === "atlas_research" && h.status === "approved") {
+        const { data: problem, error } = await admin.rpc("agent_handoff_signal_problem", { p_workspace_id: r.workspace_id, p_kind: h.kind, p_signal_ids: h.signal_ids });
+        if (error) return json({ ok: false, error: "signal_check_failed", status: h.status, detail: "It could not be checked whether the signal still stands, so nothing was started. Try again." }, 409);
+        if (problem) return json({ ok: false, error: "signal_no_longer_current", status: h.status, reason: String(problem), detail: "The signal behind this handoff no longer stands, so nothing was started. Propose it again from a current signal." }, 409);
+      }
       const { row, against } = await asKnownToday();
       if (against && h.status === "approved") return json({ ok: false, error: "research_changed_not_recommended", detail: against }, 409);
       const out = launchPacketFor(row as unknown as LinkableHandoff);

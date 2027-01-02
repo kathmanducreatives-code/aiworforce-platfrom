@@ -4,20 +4,25 @@
 import type { LisaCategory } from "../lisa/types.ts";
 import { canonical, sha256 } from "../discoveryProviders/alexandria/policy.ts";
 import type { Agent } from "../discoveryProviders/alexandria/catalogue.ts";
+import type { CustomerType } from "./customers.ts";
 import type { EventView } from "./events.ts";
 import type { Identity } from "./identity.ts";
 
-/** 3: the two upper steps of standing.ts need a proven identity, and no unproven address leaves the research as the company's own. */
+/**
+ * 3: the two upper steps of standing.ts need a proven identity, and no unproven address leaves the research as the company's own.
+ * Added on 2027-01-02, without a new number because nothing that was there has changed its meaning: the fact `customer_type`,
+ * `again`, `customer_type` in the result, and `evidence_id` and `published_about` on a topic source.
+ */
 export const RESEARCH_CONTRACT = "shared-research-3" as const;
 
-export const FACTS = ["website", "site_proof", "country", "size", "industry", "developments", "event_details", "corroboration", "openings", "filing", "topic_sources", "search_interest"] as const;
+export const FACTS = ["website", "site_proof", "country", "size", "industry", "customer_type", "developments", "event_details", "corroboration", "openings", "filing", "topic_sources", "search_interest"] as const;
 export type Fact = typeof FACTS[number];
 /** Facts about who the company is and whether it fits. They come first, because they decide whether the rest is worth buying. */
-export const FIT_FACTS: ReadonlySet<Fact> = new Set(["website", "site_proof", "country", "size", "industry"]);
+export const FIT_FACTS: ReadonlySet<Fact> = new Set(["website", "site_proof", "country", "size", "industry", "customer_type"]);
 
 export const OBJECTIVES = {
   identify_company: ["website", "site_proof"],
-  qualify_company: ["website", "site_proof", "country", "size", "industry"],
+  qualify_company: ["website", "site_proof", "country", "size", "industry", "customer_type"],
   company_developments: ["website", "site_proof", "country", "size", "industry", "developments", "event_details", "corroboration"],
   corroborate_event: ["website", "site_proof", "event_details", "corroboration"],
   company_hiring: ["website", "site_proof", "country", "size", "industry", "openings"],
@@ -48,6 +53,11 @@ export interface ResearchRequest {
    * customers   only what helps to qualify a possible customer
    */
   scope: "market" | "customers";
+  /**
+   * A person wants it looked up once more: questions that were asked before and left something open may be bought again. Part
+   * of what is approved. What is known stays known, and a charge that nobody has settled still blocks its question.
+   */
+  again?: boolean;
 }
 
 export type Stop = "answered" | "disabled" | "workspace_not_allowed" | "excluded_by_brain" | "not_a_fit" | "identity_unclear" | "budget" | "time" | "steps" | "nothing_worth_asking" | "charge_unclear" | "price_higher_than_approved" | "provider_stopped";
@@ -64,13 +74,13 @@ export type Outcome = "answered" | "nothing" | "refused" | "failed" | "charge_un
  */
 export type Coverage = "answered" | "found_but_not_settled" | "looked_and_found_nothing" | "could_not_look" | "not_looked";
 export interface Missing { fact: Fact; state: Exclude<Coverage, "answered">; why: string }
-export interface TopicSource { title: string; url: string; domain: string; excerpt: string; published_on: string | null }
+export interface TopicSource { title: string; url: string; domain: string; excerpt: string; /** Only a day the source states itself. */ published_on: string | null; /** What the search result suggests ("3 weeks ago"). For a person, never as a date. */ published_about?: string | null; /** Its row in the evidence store: the same page with the same words keeps this id. */ evidence_id?: string }
 export interface CompanyRecord { name: string; linkedin: string | null; site: string | null; country: string | null; size: { min: number; max: number | null } | null; industry: string | null; source: string; seen_on: string }
 
 export interface ResearchResult {
   contract: typeof RESEARCH_CONTRACT; request_id: string; workspace_id: string; agent: Agent; objective: Objective;
   stop: Stop; answered: Fact[]; missing: Missing[];
-  identity: Identity | null; record: CompanyRecord | null; fit: Fit; events: EventView[]; topics: TopicSource[]; interest: unknown[];
+  identity: Identity | null; record: CompanyRecord | null; /** Quotations from its own site. No verdict: ATLAS decides. Null: no settled site was read. */ customer_type: CustomerType | null; fit: Fit; events: EventView[]; topics: TopicSource[]; interest: unknown[];
   used: Used[]; spent_usd: number; held_usd: number; /** The stored statements this answer rests on. */ evidence: string[]; left_out: Record<string, number>;
 }
 
@@ -101,4 +111,4 @@ export function requestProblem(r: ResearchRequest): string | null {
 
 /** What a person approves: this exact question, these sources and these limits. Any change needs a new approval. */
 export const approvalHash = (r: ResearchRequest): Promise<string> =>
-  sha256(canonical({ contract: r.contract, workspace: r.workspace_id, agent: r.agent, objective: r.objective, subject: r.subject, need: [...r.need].sort(), category: r.category, window: r.window_days, limits: r.limits, allowed: [...r.allowed].sort(), only_if_fit: r.only_if_fit, scope: r.scope, brain: r.brain.fingerprint }));
+  sha256(canonical({ contract: r.contract, workspace: r.workspace_id, agent: r.agent, objective: r.objective, subject: r.subject, need: [...r.need].sort(), category: r.category, window: r.window_days, limits: r.limits, allowed: [...r.allowed].sort(), only_if_fit: r.only_if_fit, scope: r.scope, brain: r.brain.fingerprint, ...(r.again ? { again: true } : {}) }));

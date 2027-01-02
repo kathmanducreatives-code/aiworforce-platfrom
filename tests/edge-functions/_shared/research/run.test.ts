@@ -7,7 +7,7 @@ import { ALL_SOURCES, fitRule, names, NOW, OTHER, request, setup, type World, WS
 
 const NORVIK = { kind: "company" as const, name: "Norvik Pumps" };
 const record = { name: "Norvik Pumps Inc", slug: "norvik", site: "norvikpumps.com", hq: ["Dayton", "United States"] as [string, string], people: [51, 200] as [number, number], industry: "Machinery Manufacturing" };
-const page = { title: "Norvik Pumps", site: "Norvik Pumps", text: "Industrial pumps. Norvik Pumps Inc, 1 Mill St, Dayton, OH 45402", links: ["https://www.linkedin.com/company/norvik"] };
+const page = { title: "Norvik Pumps", site: "Norvik Pumps", text: "Industrial pumps.\nWe build pumps for manufacturers and food companies.\nNorvik Pumps Inc, 1 Mill St, Dayton, OH 45402", links: ["https://www.linkedin.com/company/norvik"] };
 const story = (host: string, date = "2026-12-20") => ({ url: `https://${host}/norvik-plant`, title: "Norvik Pumps to open new manufacturing plant in Columbus, Ohio", text: "Norvik Pumps announced it will open a new manufacturing plant in Columbus, Ohio, adding 80 jobs.", date });
 const world = (o: World = {}): World => ({ records: [record], pages: { "norvikpumps.com": page }, news: (q) => q.includes("plant") || q.includes("facility") || q.includes("expan") ? [story("dayton-news.example")] : [], ...o });
 const PLAIN = ALL_SOURCES.filter((s) => !s.startsWith("alexandria/"));
@@ -106,15 +106,15 @@ Deno.test("two agents at the same moment: one request, one charge", async () => 
   const t = setup(world(), { sources: PLAIN }), [a, b] = await Promise.all([t.run(request("qualify_company", NORVIK), { fit: fitRule }), t.run(request("qualify_company", NORVIK, { agent: "atlas" }), { fit: fitRule })]);
   same(names(t.sent).sort(), ["apify/company_record", "firecrawl/page"]);
   // Who comes second reads what is stored by then. When the answer is still on its way, it says so, buys nothing and guesses nothing.
-  assert([a, b].some((r) => r.fit === "fits")); for (const r of [a, b]) if (r.fit !== "fits") same([r.fit, r.missing.find((m) => m.fact === "size")], ["unknown", { fact: "size", state: "could_not_look", why: "asked_before" }]);
+  assert([a, b].some((r) => r.fit === "fits")); for (const r of [a, b]) if (r.fit !== "fits") same([r.fit, r.missing.find((m) => m.fact === "size")], ["unknown", { fact: "size", state: "could_not_look", why: "in_flight" }]);
   const later = await t.run(request("qualify_company", NORVIK, { agent: "orion" }), { fit: fitRule }); same([later.fit, later.spent_usd, t.sent.length], ["fits", 0, 2]);
   same(+(a.spent_usd + b.spent_usd).toFixed(5), +t.meter.rows.reduce((n, x) => n + x.held, 0).toFixed(5)); same(t.meter.rows.length, 2);
 });
 
-Deno.test("money: never above the request, the switch or the workspace's credits", async () => {
+Deno.test("money: never above the request, the switch or the workspace's month", async () => {
   for (const o of [{ limit: 0.02 }, { limit: 0.005 }, { limit: 0 }]) { const t = setup(world(), { ...o, sources: PLAIN }), r = await t.run(request("company_developments", NORVIK), { fit: fitRule }); assert(r.spent_usd + r.held_usd <= o.limit + 1e-9, `${o.limit}`); assert(t.meter.rows.reduce((n, x) => n + x.held, 0) <= o.limit + 1e-9); assert(r.missing.length > 0); }
   const small = setup(world(), { sources: PLAIN }), s = await small.run(request("qualify_company", NORVIK, { limits: { usd: 0.001, seconds: 60, steps: 5 } })); same([small.sent.length, s.stop], [0, "budget"]);
-  const poor = setup(world(), { sources: PLAIN, credits: 0.001 }), p = await poor.run(request("qualify_company", NORVIK)); same([poor.sent.length, p.stop, p.used[0].detail], [0, "provider_stopped", "no_credit"]);
+  const poor = setup(world(), { sources: PLAIN, month: 0.001 }), p = await poor.run(request("qualify_company", NORVIK)); same([poor.sent.length, p.stop, p.used[0].detail], [0, "provider_stopped", "over_the_month"]);
   const few = setup(world(), { sources: PLAIN }), f = await few.run(request("qualify_company", NORVIK, { limits: { usd: 1, seconds: 60, steps: 1 } })); same([few.sent.length, f.stop], [1, "steps"]);
   let clock = 0; const slow = setup(world(), { sources: PLAIN }), w = await slow.run(request("qualify_company", NORVIK, { limits: { usd: 1, seconds: 10, steps: 9 } }), { clock: () => (clock += 6000) }); same([slow.sent.length, w.stop], [1, "time"]);
 });
@@ -124,7 +124,7 @@ Deno.test("a charge nobody can explain is held at its highest price, ends the ru
   for (const [what, instead] of cases) for (const only of ["apify/company_record", "firecrawl/find_website"]) {
     const t = setup(world({ instead }), { sources: [only] }), r = await t.run(request("identify_company", NORVIK, { allowed: [only] }));
     same([r.stop, t.sent.length, r.spent_usd], ["charge_unclear", 1, 0], `${what} ${only}`); assert(r.held_usd > 0 && t.meter.rows[0].held === r.held_usd, `${what}: never free`);
-    const again = await t.run(request("identify_company", NORVIK, { allowed: [only] })); same([t.sent.length, again.used[0].detail], [1, "asked_before"], what);
+    const again = await t.run(request("identify_company", NORVIK, { allowed: [only] })); same([t.sent.length, again.used[0].detail], [1, "charge_unclear"], what);
   }
 });
 

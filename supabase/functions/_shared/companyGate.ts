@@ -18,7 +18,7 @@ import { buildLeadTable, type LeadRow, maybeText, settleText } from "./orionRank
 import { type ExclusionSubject, rankTable, type RecommendationInput, TEAM_CLOSED, whyOut } from "./orionRecommendations.ts";
 import { loadTeamRejections, type TeamRejections, teamRejectionText } from "./teamRejections.ts";
 
-type GateInputs = Required<Pick<RecommendationInput, "buyerPersonas" | "assessments" | "leadFacts">> & Pick<RecommendationInput, "excluded" | "rejected">;
+type GateInputs = Required<Pick<RecommendationInput, "buyerPersonas" | "assessments" | "leadFacts">> & Pick<RecommendationInput, "excluded" | "rejected" | "approved">;
 
 /** What the gate weighs for each company: the Brain's exclusions, the team's rejections, and D2 per lead ($0, no model). */
 export function gateInputs(i: { items: readonly EvidenceItem[]; brain: SharedBrainContext | null; team: TeamRejections; now: Date }): GateInputs {
@@ -36,10 +36,12 @@ export function gateInputs(i: { items: readonly EvidenceItem[]; brain: SharedBra
     try { assessments.set(e.provenance.record_id, orionAssessmentFor({ lead: e, d2: e.d2, signal, profile, buyerPersonas, now: i.now })); }
     catch { /* a malformed stored row is shown without an assessment, never guessed */ }
   }
+  const refsOf = (r: LeadRow) => ({ lead_ids: r.lead_ids, account_ids: r.lead_ids.map((id) => accountOf.get(id)), domain: r.domain });
   return {
     buyerPersonas, assessments, leadFacts,
     excluded: i.brain ? (c: ExclusionSubject) => brainExclusionFor(i.brain!, c) : undefined,
-    rejected: (r: LeadRow) => teamRejectionText(i.team, { lead_ids: r.lead_ids, account_ids: r.lead_ids.map((id) => accountOf.get(id)), domain: r.domain }),
+    rejected: (r: LeadRow) => teamRejectionText(i.team, refsOf(r)),
+    approved: (r: LeadRow) => i.team.approved?.(refsOf(r)) ?? null,
   };
 }
 

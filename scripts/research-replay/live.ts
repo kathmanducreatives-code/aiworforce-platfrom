@@ -34,6 +34,7 @@ import { readResearchConfig } from "../../supabase/functions/_shared/research/co
 import { OBJECTIVES, RESEARCH_CONTRACT, type ResearchResult } from "../../supabase/functions/_shared/research/contract.ts";
 import { type Assertion, memoryEvidence } from "../../supabase/functions/_shared/research/evidence.ts";
 import { gateway, type Meter } from "../../supabase/functions/_shared/research/gateway.ts";
+import { questionPrefix } from "../../supabase/functions/_shared/research/purchases.ts";
 import { research } from "../../supabase/functions/_shared/research/run.ts";
 import { CREDIT_USD } from "../../supabase/functions/_shared/research/sources.ts";
 import { normalizeUrl } from "../../supabase/functions/_shared/lisa/sourceQuality.ts";
@@ -77,8 +78,8 @@ export const spentUsd = (k: Kept) => +(k.spend.reduce((n, r) => n + r.held, 0) +
 /** Written to disk before the request leaves. A question that is on file is never sent again, answered or not. */
 function fileMeter(k: Kept, save: () => void): Meter {
   return {
-    reserve(i) { if (k.spend.some((r) => r.key === i.key)) return Promise.resolve({ ok: false, reason: "asked_before" }); if (spentUsd(k) + i.usd > LIMIT.total_usd + 1e-9) return Promise.resolve({ ok: false, reason: "no_credit" }); k.spend.push({ key: i.key, source: i.source, held: i.usd, state: "sent" }); save(); return Promise.resolve({ ok: true, id: i.key }); },
-    settle(id, charged, usd) { const r = k.spend.find((x) => x.key === id)!; r.held = charged ? usd : 0; r.state = "settled"; save(); return Promise.resolve(true); },
+    async reserve(i) { const key = `${await questionPrefix(i.question)}n${i.question.size}`; if (k.spend.some((r) => r.key === key)) return { ok: false, reason: "asked_before" }; if (spentUsd(k) + i.usd > LIMIT.total_usd + 1e-9) return { ok: false, reason: "over_the_month" }; k.spend.push({ key, source: i.source, held: i.usd, state: "sent" }); save(); return { ok: true, id: key }; },
+    settle(id, what, usd) { const r = k.spend.find((x) => x.key === id)!; r.held = what === "not_charged" ? 0 : usd; r.state = "settled"; save(); return Promise.resolve(true); },
   };
 }
 const brainOf = (s: LiveSet) => ({ workspace_id: WS, status: "ready", fingerprint: "live-check", canonical: { target_customer: { industries: [], company_size: { min: s.customer.min, max: s.customer.max }, geography: [s.customer.country] } }, recent_changes: [], decisions: [], facts: [], competitors: [], exclusion_refs: [], exclusions: { industries: [], companies: [], geographies: [], keywords: [] } }) as unknown as SharedBrainContext;

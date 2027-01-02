@@ -51,6 +51,7 @@ import ReplyComposer from '@/components/content/ReplyComposer';
 import ContentComposer, { type ComposerSubmission } from '@/components/content/ContentComposer';
 import ContentStudioEditor, { type StudioAsset } from '@/components/content/ContentStudioEditor';
 import ContentSourcesPanel, { type SourceNav, type CommentSource } from '@/components/content/ContentSourcesPanel';
+import TopicResearch from '@/components/content/TopicResearch';
 import ScribePanel from '@/components/content/ScribePanel';
 import { useDepartmentAgentStatus } from '@/hooks/useDepartmentAgentStatus';
 import SourcePreview from '@/components/content/SourcePreview';
@@ -114,6 +115,7 @@ export default function Content() {
   const [pane, setPane] = useState<Pane>('studio');
   const [selectedSignal, setSelectedSignal] = useState<FeedSignal | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [startIdea, setStartIdea] = useState('');
   const [replyOpen, setReplyOpen] = useState(false);
   const [versions, setVersions] = useState<ContentItemVersion[]>([]);
   const [previewVersion, setPreviewVersion] = useState<ContentItemVersion | null>(null);
@@ -492,6 +494,7 @@ export default function Content() {
             selectedSignalId={selectedSignal?.id ?? null}
             onSelectSignal={(s) => selectSignal(s as FeedSignal)}
             onNewIdea={() => setCreateOpen(true)}
+            topicResearch={canEdit && workspaceId ? <TopicResearch workspaceId={workspaceId} onUse={(idea) => { setStartIdea(idea); setCreateOpen(true); }} /> : undefined}
             onAnswerPost={canEdit ? () => setReplyOpen(true) : undefined}
             loading={loading}
           />
@@ -603,7 +606,8 @@ export default function Content() {
           asked — so a failed model call leaves the user a draft to retry. */}
       <ContentComposer
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => { setCreateOpen(false); setStartIdea(''); }}
+        initialIdea={startIdea}
         signals={contentSignals.map((sg) => ({
           id: sg.id, title: sg.title,
           signal_type: sg.signal_type, account_name: sg.account_name,

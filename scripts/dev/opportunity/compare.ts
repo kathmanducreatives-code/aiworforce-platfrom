@@ -56,7 +56,8 @@ export function run(s: CScenario): Result {
     orionAssessmentFor({ lead: e, d2: e.d2!, signal: signals.find((x) => x.provenance.record_id === e.atlas!.signal_id) ?? null, profile: PROFILE, buyerPersonas: PERSONAS, now: NOW })]));
   const input: RecommendationInput = { table: buildLeadTable(all, all), sample: all, all, goals: [{ text: GOALS.northwind.text, source: "profile goals.gtm" }], strategy, now: NOW, assessments, buyerPersonas: PERSONAS,
     leadFacts: new Map(s.companies.map((c, k) => [`L${k}`, { industry: c.label ?? null, location: null, employee_count: c.employees ?? null }])),
-    excluded: (x) => { const c = s.companies.find((o) => o.name === x.name); return c?.excluded ? { label: c.excluded, basis: "stated" } : c?.labelled ? { label: c.labelled, basis: "reported" } : null; } };
+    excluded: (x) => { const c = s.companies.find((o) => o.name === x.name); return c?.excluded ? { label: c.excluded, basis: "stated" } : c?.labelled ? { label: c.labelled, basis: "reported" } : null; },
+    approved: (r) => { const at = s.companies.find((o) => o.name === r.name)?.approved; return at ? { at } : null; } };
   // Learning order ON, so an approved preference has every chance to misbehave.
   const ranked = rankTable(input);
   const { table, cards } = applyGoalOrder(ranked, buildRecommendations({ ...input, table: ranked }), { enabled: true });

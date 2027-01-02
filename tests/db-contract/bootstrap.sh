@@ -194,9 +194,10 @@ for f in "${held_alexandria[@]}"; do
   apply "$held/$f"
 done
 
-# Shared research (2027-01-01): the evidence store. Depends on the baseline only. HELD: contract lane only.
+# Shared research: the evidence store (2027-01-01), then purchases and dollars (2027-01-02, needs Alexandria). HELD: contract lane only.
 held_research=(
   20270101120000_research_evidence.sql
+  20270102120000_research_spending.sql
 )
 for f in "${held_research[@]}"; do
   if [ "$f" = "$omit" ]; then echo "omitted $f (mutation proof)"; continue; fi

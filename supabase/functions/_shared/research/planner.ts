@@ -2,8 +2,10 @@
 // source that was not asked before or ends, so a run can never be longer than its list of sources.
 
 import { type Fact, FACTS, FIT_FACTS, type Fit, type Stop } from "./contract.ts";
+import { customerType, type CustomerType } from "./customers.ts";
 import type { Gateway } from "./gateway.ts";
 import { contested } from "./identity.ts";
+import { plainlySame } from "./sites.ts";
 import { type Ask, moreToRead, type Source, type State, uncorroborated } from "./sources.ts";
 
 /** At most this many PAID sources for one fact. A third opinion has never been worth its price in our tests. */
@@ -12,9 +14,12 @@ export const TRIES = 2;
 export const CHEAP_USD = 0.01;
 
 /** Questions that go on with the next address or the next article. All others are asked once per source. */
-const GOES_ON: ReadonlySet<Fact> = new Set(["site_proof", "event_details"]);
+const GOES_ON: ReadonlySet<Fact> = new Set(["site_proof", "customer_type", "event_details"]);
 /** Is it settled which company this is, well enough to say that something happened THERE? */
 export const sure = (s: State): boolean => s.request.subject.kind !== "company" || s.identity?.site.status === "verified" || s.identity?.site.status === "supported";
+
+/** What the company's own site says about whom it sells to, as far as it is settled which site that is. */
+export const customersOf = (s: State): CustomerType | null => customerType(s.customers, s.identity?.site, (a, b) => plainlySame(a, b) !== null || !!s.identity?.alternates.some((x) => plainlySame(a, x) !== null));
 
 /** Is this fact answered well enough to stop looking? */
 export function known(f: Fact, s: State): boolean {
@@ -27,6 +32,8 @@ export function known(f: Fact, s: State): boolean {
     case "country": return !!r?.country || i?.country.status === "verified";
     case "size": return !!r?.size;
     case "industry": return !!r?.industry;
+    // Words of their own, on a site that is settled as theirs. What the words mean is not decided here.
+    case "customer_type": return !!customersOf(s)?.quotes.length;
     // One solid, recent event is enough. Old or cancelled ones are not an answer.
     case "developments": return sure(s) && s.events.some((e) => e.category === s.request.category && (e.state === "current" || e.state === "planned"));
     // Nothing found leaves nothing to clear up.

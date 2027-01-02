@@ -37,7 +37,7 @@ Deno.test("somebody else just asked the same: no second source is paid for it", 
   same([r.used.length, t.sent.length, r.spent_usd], [1, 0, 0]);
 });
 Deno.test("the gateway: an unchecked source is never asked, and an unclear charge counts at its highest price", async () => {
-  const t = setup({}), x = SOURCES.find((s) => s.id === "firecrawl/find_website")!, s = { request: request("identify_company", company), now: NOW, claims: [], identity: null, records: [], record: null, pages: {}, hits: [], articles: [], observations: [], events: [], topics: [], interest: [] } as State, ask = { options: { query: "q", limit: 5 }, usd: 0.004 };
+  const t = setup({}), x = SOURCES.find((s) => s.id === "firecrawl/find_website")!, s = { request: request("identify_company", company), now: NOW, claims: [], identity: null, records: [], record: null, pages: {}, customers: [], hits: [], articles: [], observations: [], events: [], topics: [], interest: [] } as State, ask = { options: { query: "q", limit: 5 }, usd: 0.004 };
   same(t.gateway.refuses({ ...x, validated: false }, ask, s, 1), "not_validated"); same(t.gateway.refuses(x, ask, s, 1), null);
   const low: Source = { ...x, send: () => Promise.resolve({ outcome: "charge_unclear", usd: 0, found: {} }) }, a = await t.gateway.call(low, ask, s, 1, 1000); same([a.usd, t.meter.rows[0].held], [0.004, 0.004]);
 });
