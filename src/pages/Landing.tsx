@@ -1,7 +1,7 @@
 import Header from "@/components/Header";
 import Footer from "@/components/landing/Footer";
 import { DigitalBlueprintBg } from "@/components/shared/DigitalBlueprintBg";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
@@ -9,7 +9,6 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import HeroHook from "@/components/landing/HeroHook";
 import { TransformationSection } from "@/components/landing/TransformationSection";
 import ProductScreening from "@/components/landing/ProductScreening";
-import ProductLookalike from "@/components/landing/ProductLookalike";
 import TimeMath from "@/components/landing/TimeMath";
 import SocialProof from "@/components/landing/SocialProof";
 import PricingCard from "@/components/landing/PricingCard";
@@ -19,8 +18,6 @@ import MeetTheTeamSection from "@/components/landing/MeetTheTeamSection";
 import GlobalTrustBar from "@/components/landing/GlobalTrustBar";
 import EcosystemSection from "@/components/landing/EcosystemSection";
 import DayTimelineSection from "@/components/landing/DayTimelineSection";
-import AgentBuilderSection from "@/components/landing/AgentBuilderSection";
-import MeetYourAITeamSection from "@/components/landing/MeetYourAITeamSection";
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ limitCallbacks: true });
@@ -28,6 +25,7 @@ ScrollTrigger.config({ limitCallbacks: true });
 const Landing = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { hash } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -36,6 +34,34 @@ const Landing = () => {
     }
     return () => { };
   }, [user, navigate]);
+
+  // Pinned sections measure where they start once. On a phone the page gets
+  // shorter right after that, which drew them over the sections below. Measure
+  // again whenever the height of the page changes.
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    let height = el.offsetHeight;
+    let timer: ReturnType<typeof setTimeout>;
+    const observer = new ResizeObserver(() => {
+      if (el.offsetHeight === height) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        ScrollTrigger.refresh();
+        height = el.offsetHeight;
+      }, 150);
+    });
+    observer.observe(el);
+    return () => { clearTimeout(timer); observer.disconnect(); };
+  }, []);
+
+  // A link from another page, such as /#pricing. The browser looks for the
+  // target before this page exists, so find it again once it does.
+  useEffect(() => {
+    if (!hash) return;
+    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView(), 600);
+    return () => clearTimeout(t);
+  }, [hash]);
 
   return (
     <div className="min-h-screen relative bg-deep-space font-display text-white">
@@ -62,22 +88,17 @@ const Landing = () => {
         */}
         <EcosystemSection />
         {/*
-          8-10. The three demos, GROUPED and reordered: Leads → Signals →
-          Recruiting. Recruiting led the page before, which made it the identity
-          rather than one example of the breadth. The first one carries
-          #the-work, the nav's "What it does" target.
+          8-9. One job followed through, then the four employees. Every section
+          on this page shows only what early access offers; /features lists it.
         */}
         <ProductScreening />
         <ExpertJourney />
-        <ProductLookalike />
         {/* 11. A Monday with your AI team */}
         <DayTimelineSection />
         {/* 12. What this replaces */}
         <TimeMath />
         {/* 13. How businesses use Agentory */}
         <SocialProof />
-        {/* 14. Build your own AI employee (#build-your-own) */}
-        <AgentBuilderSection />
         {/* 15. Pricing */}
         <PricingCard />
         {/* 16. FAQ (#faq) */}

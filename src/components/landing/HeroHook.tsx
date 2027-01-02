@@ -152,19 +152,19 @@ const HeroHook = () => {
         </h1>
 
         <p className="hero-copy opacity-0 translate-y-4 text-white/68 leading-[1.55] max-w-[640px] mx-auto hero-copy--size">
-          A team that researches, finds leads, and creates content — with your company context built in.
-          You set the direction. They get to work.
+          A team that reads your market's news, checks companies against your rules, and drafts your
+          content, all from one description of your company. You make the decisions.
         </p>
 
         <div className="hero-cta opacity-0 translate-y-3 mt-10">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
-            <button ref={primaryRef} onClick={() => navigate('/auth')} className="hero-btn hero-primary group">
-              Put Agentory to work
+            <button ref={primaryRef} onClick={() => navigate('/get-demo')} className="hero-btn hero-primary group">
+              Ask for a demo
               <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-[5px]" />
             </button>
             <a href="#your-next-hires" className="hero-btn hero-secondary">See how it works</a>
           </div>
-          <p className="text-[13.5px] text-white/35 mt-[18px]">Set up in minutes · Start free · Cancel anytime</p>
+          <p className="text-[13.5px] text-white/35 mt-[18px]">In early access · We set it up with you</p>
         </div>
       </div>
 

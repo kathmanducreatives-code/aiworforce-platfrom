@@ -42,9 +42,9 @@ export interface Employee {
   tag: string;
   /** One line: what this employee actually does. */
   specialty: string;
-  /** Present-tense live status, e.g. "Monitoring market". */
+  /** Present-tense live status, e.g. "Reading the news". */
   status: string;
-  /** A sharper one-liner for headline slots: "Lisa found 4 changes worth knowing." */
+  /** A sharper one-liner for headline slots: "Lisa found a change worth knowing." */
   headlineClaim: string;
   /** Capability chips shown in the agent sequence. */
   capabilities: readonly string[];
@@ -82,10 +82,10 @@ export const EMPLOYEES: Employee[] = [
     discipline: 'signals',
     function: 'Signal Intelligence',
     tag: 'SIGNALS',
-    specialty: 'Watches the companies and markets that matter to you, and surfaces what actually changed.',
-    status: 'Monitoring market',
-    headlineClaim: 'Lisa found 4 changes worth knowing.',
-    capabilities: ['PRICING', 'HIRING', 'FUNDING', 'PRODUCT', 'REVIEWS', 'WEBSITE CHANGES', 'MARKET MOVEMENT', 'BUYING SIGNALS'],
+    specialty: 'Reads business news for plant openings, expansions and leadership changes, and shows the source and date.',
+    status: 'Reading the news',
+    headlineClaim: 'Lisa found a change worth knowing.',
+    capabilities: ['PLANT OPENINGS', 'EXPANSIONS', 'LEADERSHIP CHANGES', 'SOURCES', 'DATES'],
     handsOffTo: 'atlas',
     accent: PUBLIC_AGENTS.lisa.accentHex,
     portrait: portraitFor('lisa'),
@@ -97,10 +97,10 @@ export const EMPLOYEES: Employee[] = [
     discipline: 'leads',
     function: 'Lead Intelligence',
     tag: 'LEADS',
-    specialty: 'Searches the market, matches companies to your ICP, enriches them and ranks who is worth your time.',
-    status: 'Finding opportunities',
-    headlineClaim: 'Atlas found 12 accounts worth your time.',
-    capabilities: ['DISCOVERY', 'ICP MATCHING', 'ENRICHMENT', 'LEAD SCORING', 'ACCOUNT RESEARCH', 'INTENT', 'CONTACT DISCOVERY', 'PRIORITIZATION'],
+    specialty: 'Checks a company against your rules, and shows what it could and could not prove.',
+    status: 'Checking companies',
+    headlineClaim: 'Atlas checked a company against your rules.',
+    capabilities: ['COMPANY SIZE', 'WHO THEY SELL TO', 'YOUR EXCLUSIONS', 'THEIR WEBSITE', 'REASONS'],
     handsOffTo: 'lyra',
     accent: PUBLIC_AGENTS.atlas.accentHex,
     portrait: portraitFor('atlas'),
@@ -112,10 +112,10 @@ export const EMPLOYEES: Employee[] = [
     discipline: 'content',
     function: 'Content Intelligence',
     tag: 'CONTENT',
-    specialty: 'Turns company knowledge, market intelligence and customer insight into content worth publishing.',
+    specialty: 'Drafts posts and replies from your company context and the sources you choose.',
     status: 'Drafting',
-    headlineClaim: 'Lyra turned one signal into 4 pieces of content.',
-    capabilities: ['RESEARCH', 'IDEATION', 'LINKEDIN', 'BLOGS', 'CAROUSELS', 'REPURPOSING'],
+    headlineClaim: 'Lyra drafted a post for you to finish.',
+    capabilities: ['POST DRAFTS', 'REPLIES', 'YOUR VOICE', 'SOURCES', 'FACT FLAGS'],
     handsOffTo: 'orion',
     accent: PUBLIC_AGENTS.lyra.accentHex,
     portrait: portraitFor('lyra'),
@@ -127,10 +127,10 @@ export const EMPLOYEES: Employee[] = [
     discipline: 'executive',
     function: 'Executive Intelligence',
     tag: 'EXECUTIVE',
-    specialty: 'Combines what the team found into one short briefing: what happened, why it matters, what to do next.',
-    status: 'Synthesizing',
-    headlineClaim: 'Orion decided what deserves your attention.',
-    capabilities: ['SYNTHESIS', 'PRIORITISATION', 'DAILY BRIEF', 'RECOMMENDATIONS', 'IMPACT ANALYSIS', 'APPROVAL QUEUE'],
+    specialty: 'Puts what the team found in order, and shows the evidence behind each suggestion.',
+    status: 'Setting priorities',
+    headlineClaim: 'Orion suggested where to look first.',
+    capabilities: ['PRIORITIES', 'NEXT STEPS', 'EVIDENCE', 'OPEN QUESTIONS'],
     handsOffTo: 'you',
     accent: PUBLIC_AGENTS.orion.accentHex,
     portrait: portraitFor('orion'),
