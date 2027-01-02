@@ -30,7 +30,11 @@ async function visibleFiles(): Promise<Map<string, string>> {
       }
     }
   }
-  for (const p of ["index.html", "public/llms.txt", "public/sitemap.xml"]) files.set(p, await read(p));
+  files.set("index.html", await read("index.html"));
+  // Everything in public/ is served as it is, so a loose page there counts too.
+  for await (const e of Deno.readDir(new URL("public/", root))) {
+    if (e.isFile && /\.(html|txt|xml)$/.test(e.name)) files.set(`public/${e.name}`, await read(`public/${e.name}`));
+  }
   return files;
 }
 
