@@ -37,7 +37,7 @@ const bodyFor = (w: Seed, over: Record<string, unknown> = {}, loop: Record<strin
 interface World { calls: string[]; prompts: string[]; answer: () => Response | Promise<Response>; env?: Record<string, string | null>; asUser?: string | null }
 const model = (text = reply(), usage = { input_tokens: 3100, output_tokens: 420 }) => () =>
   new Response(JSON.stringify({ content: [{ type: "text", text }], stop_reason: "end_turn", usage }), { headers: { "content-type": "application/json" } });
-const world = (answer = model()): World => ({ calls: [], prompts: [], answer });
+const world = (answer: World["answer"] = model()): World => ({ calls: [], prompts: [], answer });
 
 const key = await mintJwt("service_role");
 Deno.env.set("SUPABASE_URL", REST_URL);
@@ -49,12 +49,12 @@ markRunAgentImported();
 const { handleRunAgent } = await import("../../supabase/functions/run-agent/index.ts");
 
 /** Several requests at once share one world, so they race exactly as two browser tabs would. */
-async function send(w: World, reqs: { user: string; body: unknown }[]) {
+async function send(w: World, reqs: { user: string; body: unknown }[]): Promise<(Record<string, unknown> & { status: number })[]> {
   const env: Record<string, string | null> = {
     SUPABASE_SERVICE_ROLE_KEY: key, SUPABASE_ANON_KEY: key, ANTHROPIC_API_KEY: "offline", OPENAI_API_KEY: "offline", APIFY_API_TOKEN: "offline", FIRECRAWL_API_KEY: "offline",
     MODEL_SPEND_ENFORCEMENT: "enforce", MODEL_SPEND_CEILING_USD: "0.25", MODEL_SPEND_PERIOD_DAYS: "30", LYRA_WRITE_MAX_RUNS_PER_DAY: null, ...w.env,
   };
-  for (const [k, v] of Object.entries(env)) v === null ? Deno.env.delete(k) : Deno.env.set(k, v);
+  for (const [k, v] of Object.entries(env)) { if (v === null) Deno.env.delete(k); else Deno.env.set(k, v); }
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = new URL(input instanceof Request ? input.url : String(input));
     if (u.origin === new URL(REST_URL).origin) {

@@ -148,16 +148,19 @@ Deno.test({ name: "AX11: the whole path on the real ledger: buy, reuse, lose an 
   const [s] = await sql`select sum(credits_actual)::int n from public.provider_usage_ledger where workspace_id = ${ws}`; assertEquals(s.n, 20);
 } });
 
-// Last: it changes the schema of this throwaway database.
+// Everything it changes is undone: other files use the same database.
 Deno.test({ name: "AX12: rollback refuses while a purchase is recorded, then restores the old ledger", ...opts, fn: async () => {
   const text = await Deno.readTextFile(new URL("../../supabase/migrations-held/rollback/20261230120000_alexandria_purchases.down.sql", import.meta.url));
-  const body = text.replace(/^begin;$/m, "").replace(/^commit;$/m, ""), run = () => sql.begin((tx) => tx.unsafe(body));
+  const body = text.replace(/^begin;$/m, "").replace(/^commit;$/m, ""), run = () => sql.begin((tx) => tx.unsafe(body)); class Undo extends Error {}
   await assertRejects(run, Error, "Alexandria purchases are recorded");
   const [before] = await sql`select count(*)::int n from public.provider_usage_ledger where provider <> 'alexandria'`; assert(before.n > 0);
-  await sql`delete from public.provider_usage_ledger where provider = 'alexandria'`;
-  await run();
-  const [after] = await sql`select count(*)::int n from public.provider_usage_ledger`; assertEquals(after.n, before.n);
-  const cols = await sql`select column_name c from information_schema.columns where table_schema = 'public' and table_name = 'provider_usage_ledger'`;
-  assertEquals(cols.map((c) => c.c).sort(), ["created_at", "credits_actual", "credits_reserved", "id", "idempotency_key", "mission_id", "provider", "result", "state", "updated_at", "workspace_id"]);
-  const [f] = await sql`select count(*)::int n from pg_proc where proname like 'provider_purchase%'`; assertEquals(f.n, 0);
+  await sql.begin(async (tx) => {
+    await tx`delete from public.provider_usage_ledger where provider = 'alexandria'`;
+    await tx.unsafe(body);
+    const [after] = await tx`select count(*)::int n from public.provider_usage_ledger`; assertEquals(after.n, before.n);
+    const cols = await tx`select column_name c from information_schema.columns where table_schema = 'public' and table_name = 'provider_usage_ledger'`;
+    assertEquals(cols.map((c) => c.c).sort(), ["created_at", "credits_actual", "credits_reserved", "id", "idempotency_key", "mission_id", "provider", "result", "state", "updated_at", "workspace_id"]);
+    const [f] = await tx`select count(*)::int n from pg_proc where proname like 'provider_purchase%'`; assertEquals(f.n, 0);
+    throw new Undo();
+  }).catch((e) => { if (!(e instanceof Undo)) throw e; });
 } });

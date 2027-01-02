@@ -98,7 +98,7 @@ Deno.test({ name: "B6: the role and the version are read again: viewers, strange
 
 Deno.test({ name: "B6: changing the text, title, structure or image of approved content ends the approval and records it", ...opts, fn: async () => {
   const t = await team(); const svc = await as("service_role");
-  const changes: [string, (d: { id: string; db: Awaited<ReturnType<typeof as>> }) => Promise<unknown>][] = [
+  const changes: [string, (d: { id: string; db: Awaited<ReturnType<typeof as>> }) => PromiseLike<unknown>][] = [
     ["text_changed", (d) => d.db.from("content_item").update({ body: "Other words." }).eq("id", d.id)],
     ["text_changed", (d) => d.db.from("content_item").update({ title: "Other title" }).eq("id", d.id)],
     ["text_changed", (d) => svc.from("content_item").update({ body: "Lyra's rewrite.", status: "draft" }).eq("id", d.id)],

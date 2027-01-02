@@ -41,7 +41,7 @@ const STATUS: Record<LyraWriteRefusal, number> = {
 };
 
 // deno-lint-ignore no-explicit-any
-type Db = { from(table: string): any };
+type Db = { from(table: string): any }; // eslint-disable-line @typescript-eslint/no-explicit-any -- untyped Supabase client surface (as the deno-lint-ignore says)
 export interface LyraWriteDeps {
   env: (k: string) => string | undefined;
   admin: () => Db;

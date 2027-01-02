@@ -110,8 +110,10 @@ export async function send(p: Plan, j: Journal, terms: string, keys: { firecrawl
     const before = spentUsd(j); if (before + i.most_usd > HARD_CAP_USD + 1e-9) { j.halt = "the_cap_would_be_passed"; save(); return; }
     const x = sourceById(i.source)!, s = stateOf(i), row: Sent = { question: i.question, id: i.id, source: i.source, state: "sent", most_usd: i.most_usd, held_usd: i.most_usd, outcome: null, detail: null, http: null, body: "", sent_at: io.now().toISOString() }; let calls = 0;
     const exact: FetchLike = async (url, init) => {
-      // Not the approved request, or a second one: it does not leave.
-      if (calls > 0 || await print(url, init.body) !== i.http) throw new Error("not the approved request"); calls++;
+      // A second one, such as the same address with "www.": nobody approved it here. It does not leave, and is free.
+      if (calls > 0) return new Response('{"success":false,"error":"not approved"}', { status: 500 });
+      // Not the approved request: it does not leave.
+      if (await print(url, init.body) !== i.http) throw new Error("not the approved request"); calls++;
       const a = await io.fetch(url, init); row.body = await a.text(); row.http = a.status; save(); return new Response(row.body, { status: a.status });
     };
     const g = gateway({ config: sw.config, meter: { reserve: () => Promise.resolve({ ok: true, id: i.question }), settle: () => Promise.resolve(true) }, io: { firecrawl: { key: keys.firecrawl, fetch: exact }, apify: { token: keys.apify, fetch: exact }, alexandria: { config: sw.alexandria, ledger: journal({ load: () => j.ledger, save: (rows) => { j.ledger = rows; save(); }, now: io.now }, Math.floor(HARD_CAP_USD / CREDIT_USD)), fetch: exact, approvedBy: "the operator" } } });

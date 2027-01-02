@@ -73,8 +73,7 @@ export async function runPlan(plan: ReturnType<typeof planFor>, budget: number, 
   for (let rep = 1; rep <= plan.repeats; rep++) for (const c of plan.cases) for (const w of plan.writers) {
     const most = mostItCanCost(w, c), key = d.keys[w.vendor]!, p = promptOf(w, c), t0 = Date.now();
     if (spent + most > budget) return { sent, spent_usd: spent, stopped: `the next draft could pass $${budget.toFixed(2)}` };
-    // deno-lint-ignore no-explicit-any
-    let http = 0, data: any = null;
+    let http = 0, data: { choices?: { message?: { content?: unknown }; finish_reason?: string }[]; content?: unknown; stop_reason?: string } | null = null;
     sent++;
     try {
       const msgs = [{ role: "user" as const, content: p.user }];
