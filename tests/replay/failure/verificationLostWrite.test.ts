@@ -24,6 +24,7 @@
 // ZERO network, ZERO provider spend, ZERO production writes.
 
 import { assert, assertEquals, assertFalse } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { startClockAt } from "../lib/clock.ts";
 import { loadFixture } from "../lib/fixture.ts";
 import { replayVerificationAt } from "../lib/verification.ts";
 import { ledgerBoundCall } from "../../../supabase/functions/_shared/claimVerifier.ts";
@@ -34,6 +35,7 @@ import {
 
 const fx = loadFixture("canary8.hiring-affordability");
 const S1 = "before_hiring_verification:slice1";
+startClockAt(fx.checkpoints[S1].at);
 const LLAMA = "https://www.linkedin.com/company/llamaindex";
 
 /** Slice A runs verification; what it would have checkpointed is `ledger`, what the checkpoint held is `ledgerBefore`. */

@@ -8,6 +8,7 @@
 // ZERO network, ZERO provider spend.
 
 import { assert, assertEquals, assertFalse } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { startClockAt } from "../lib/clock.ts";
 import { loadFixture } from "../lib/fixture.ts";
 import { canonicalView, replayVerificationAt } from "../lib/verification.ts";
 import { HIRING_ROUTE_ACTOR } from "../../../supabase/functions/_shared/hiringClaimVerifier.ts";
@@ -20,6 +21,7 @@ import {
 
 const fx = loadFixture("canary8.hiring-affordability");
 const S1 = "before_hiring_verification:slice1";
+startClockAt(fx.checkpoints[S1].at);
 const LLAMA = "https://www.linkedin.com/company/llamaindex";
 const expired = () => verificationStopGate(createExecutionDeadline({ budgetMs: 1 }));
 const revoked = (reason: string) => {

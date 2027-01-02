@@ -8,6 +8,7 @@
 // corrected rule: affordability is the ledger's own answer for the compiled call.
 
 import { assert, assertAlmostEquals, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { startClockAt } from "../lib/clock.ts";
 import { loadFixture } from "../lib/fixture.ts";
 import { ledgerAt, spentByCompany } from "../lib/state.ts";
 import { canonicalView, replayVerificationAt } from "../lib/verification.ts";
@@ -22,6 +23,7 @@ const SOLANA = "https://www.linkedin.com/company/solanalabs";
 const DELTA = "https://www.linkedin.com/company/deltalake";
 const ACTIONEER = "https://www.linkedin.com/company/actioneer-hq";
 const S1 = "before_hiring_verification:slice1";
+startClockAt(fx.checkpoints["before_hiring_verification:slice6"].at);
 const S2 = "before_hiring_verification:slice2";
 const anchors = fx.anchors as {
   spent_usd_at_checkpoint: Record<string, number>; compiled_job_search_estimate_usd: number;
