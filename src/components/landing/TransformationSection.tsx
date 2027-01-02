@@ -45,23 +45,23 @@ const SEATS: Seat[] = WORKFORCE.map((employee) => {
   const byId: Record<string, Omit<Seat, 'employee'>> = {
     lisa: {
       need: 'Someone watching the market properly',
-      owns: 'Pricing · hiring · competitor moves',
-      status: 'Monitoring',
+      owns: 'Expansions · new sites · new leaders',
+      status: 'Reading',
     },
     atlas: {
-      need: 'Someone keeping the pipeline full',
-      owns: 'ICP search · qualification · priority',
-      status: 'Prospecting',
+      need: 'Someone checking which companies fit',
+      owns: 'Size · customers · your exclusions',
+      status: 'Checking',
     },
     lyra: {
-      need: 'Someone publishing consistently',
-      owns: 'Ideas · drafts · repurposing',
+      need: 'Someone starting the next post',
+      owns: 'Post drafts · replies · sources',
       status: 'Drafting',
     },
     orion: {
       need: 'Someone deciding what matters today',
-      owns: 'Briefing · priorities · recommendations',
-      status: 'Synthesizing',
+      owns: 'Priorities · evidence · next steps',
+      status: 'Sorting',
     },
   };
   return { employee, ...byId[employee.id] };
@@ -108,8 +108,8 @@ export const TransformationSection = () => {
             Your next four hires<br />might not be human.
           </h2>
           <p className="text-white/50 text-[15.5px] leading-[1.6] max-w-[560px] mx-auto">
-            Content, leads, signals and executive intelligence are real jobs inside a growing company.
-            Agentory gives them an owner — before you add another tool, freelancer or headcount.
+            Reading the market, checking companies, drafting content and setting priorities are real jobs.
+            Agentory gives each one an owner. You keep the decisions.
           </p>
         </div>
 

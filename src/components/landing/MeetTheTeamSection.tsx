@@ -30,10 +30,10 @@ interface Agent {
 // scribe) still power execution, but `@/config/agentRegistry` states they must
 // never be rendered publicly — this simulation used to show all five by name.
 const AGENTS: Agent[] = [
-  { id: "lisa", name: "Lisa", title: "Signal Intelligence", department: "intelligence", icon: Target, job: "Watches hiring, funding, growth and competitor moves, and tells you what changed.", tools: ["firecrawl","perplexity"], talksTo: ["Atlas","Founder"] },
-  { id: "atlas", name: "Atlas", title: "Lead Intelligence", department: "talent", icon: Search, job: "Searches the market, matches companies to your ICP, and ranks who is worth your time.", tools: ["apify","firecrawl"], talksTo: ["Lyra","Orion"] },
-  { id: "lyra", name: "Lyra", title: "Content Intelligence", department: "content", icon: PenLine, job: "Turns company knowledge and market intelligence into content worth publishing.", tools: ["claude"], talksTo: ["Founder"] },
-  { id: "orion", name: "Orion", title: "Executive Intelligence", department: "growth", icon: MessageSquare, job: "Combines what the team found into one short briefing, and says what deserves your attention.", tools: ["claude"], talksTo: ["Founder"] },
+  { id: "lisa", name: "Lisa", title: "Signal Intelligence", department: "intelligence", icon: Target, job: "Reads business news for plant openings, expansions and leadership changes.", tools: ["firecrawl"], talksTo: ["Founder"] },
+  { id: "atlas", name: "Atlas", title: "Lead Intelligence", department: "talent", icon: Search, job: "Checks a company against your rules.", tools: ["apify","firecrawl"], talksTo: ["Orion","Founder"] },
+  { id: "lyra", name: "Lyra", title: "Content Intelligence", department: "content", icon: PenLine, job: "Drafts posts and replies for you to finish.", tools: ["claude"], talksTo: ["Founder"] },
+  { id: "orion", name: "Orion", title: "Executive Intelligence", department: "growth", icon: MessageSquare, job: "Suggests where to look first, with the evidence.", tools: ["claude"], talksTo: ["Founder"] },
 ];
 
 interface FeedMessage {
@@ -41,28 +41,28 @@ interface FeedMessage {
   passedTo?: string; passedToDept?: DeptKey; isFounder?: boolean;
 }
 
+/** An invented example. Every step is something the product does, and the person starts or approves each one. */
 const MESSAGES: FeedMessage[] = [
-  { agentId: "lisa", agentName: "Lisa", department: "intelligence", tools: ["firecrawl","perplexity"], time: "07:00 AM",
-    text: "Overnight scan done. A competitor changed their pricing, and two companies in your market raised. Flagging the pricing change for you.",
+  { agentId: "founder", agentName: "You", department: "founder", tools: [], time: "STEP 1", isFounder: true,
+    text: "Lisa, look for plant openings and expansions in my market." },
+  { agentId: "lisa", agentName: "Lisa", department: "intelligence", tools: ["firecrawl"], time: "STEP 2",
+    text: "Acme Foods is opening a second plant. One news article, dated last week. The link is attached.",
     passedTo: "You", passedToDept: "founder" },
-  { agentId: "founder", agentName: "You", department: "founder", tools: [], time: "07:12 AM", isFounder: true,
-    text: "Reviewed. Asked Lyra to draft a response post on our pricing." },
-  { agentId: "lyra", agentName: "Lyra", department: "content", tools: ["claude"], time: "07:18 AM",
-    text: "Post drafted in your brand voice. Ready for your review.",
-    passedTo: "You", passedToDept: "founder" },
-  { agentId: "atlas", agentName: "Atlas", department: "talent", tools: ["apify","firecrawl"], time: "09:04 AM",
-    text: "Researched 40 companies against your ICP. 12 qualified, ranked by fit, each with the evidence attached.",
-    passedTo: "Lyra", passedToDept: "content" },
-  { agentId: "lyra", agentName: "Lyra", department: "content", tools: ["claude"], time: "09:14 AM",
-    text: "Outreach drafted for the top 3, each referencing the signal that made them relevant. Nothing sends until you approve it.",
-    passedTo: "You", passedToDept: "founder" },
-  { agentId: "founder", agentName: "You", department: "founder", tools: [], time: "09:22 AM", isFounder: true,
-    text: "Drafts look right. Approved. I'll send them from my inbox." },
-  { agentId: "atlas", agentName: "Atlas", department: "talent", tools: ["gemini","claude"], time: "11:30 AM",
-    text: "Screened this week's applicants against the role. Six worth your time, ranked, with the reasoning for each.",
+  { agentId: "founder", agentName: "You", department: "founder", tools: [], time: "STEP 3", isFounder: true,
+    text: "Atlas, check Acme Foods. I approve the price." },
+  { agentId: "atlas", agentName: "Atlas", department: "talent", tools: ["apify","firecrawl"], time: "STEP 4",
+    text: "The size fits, and it sells to other businesses. I could not prove that it has its own sales team.",
     passedTo: "Orion", passedToDept: "growth" },
-  { agentId: "orion", agentName: "Orion", department: "growth", tools: ["claude"], time: "18:00 PM",
-    text: "End of day: 1 outreach approved, 12 companies qualified, 6 candidates shortlisted, 1 competitor alert handled. Your time today: 47 minutes." },
+  { agentId: "orion", agentName: "Orion", department: "growth", tools: ["claude"], time: "STEP 5",
+    text: "Look at Acme Foods first. The evidence is here, and so is the one thing we do not know.",
+    passedTo: "You", passedToDept: "founder" },
+  { agentId: "founder", agentName: "You", department: "founder", tools: [], time: "STEP 6", isFounder: true,
+    text: "Agreed. Lyra, draft a post about opening a second site." },
+  { agentId: "lyra", agentName: "Lyra", department: "content", tools: ["claude"], time: "STEP 7",
+    text: "The draft is ready. One figure has no source, so I marked it.",
+    passedTo: "You", passedToDept: "founder" },
+  { agentId: "founder", agentName: "You", department: "founder", tools: [], time: "STEP 8", isFounder: true,
+    text: "I removed the figure, rewrote the opening, and posted it myself." },
 ];
 
 const DEPARTMENTS_LIST = [
@@ -155,12 +155,12 @@ const MeetTheTeamSection = () => {
         <div className="max-w-[1100px] mx-auto">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
             viewport={SECTION_VIEWPORT} transition={{ duration: 0.6 }} className="text-center">
-            <p className="font-mono text-xs uppercase tracking-[0.15em] text-primary mb-4">A DAY INSIDE AGENTORY</p>
+            <p className="font-mono text-xs uppercase tracking-[0.15em] text-primary mb-4">HOW THE WORK MOVES</p>
             <h2 className="font-display font-black text-[clamp(1.8rem,4vw,3.2rem)] leading-[1.1] tracking-[-0.04em] text-foreground mb-6">
               They work together.<br />You just decide.
             </h2>
             <p className="text-foreground/40 text-base md:text-lg max-w-[600px] mx-auto leading-relaxed">
-              Every AI employee has a job, the tools for it, and colleagues they hand work to. When one finds something another should act on, it passes it over — without you setting it up.
+              Each AI employee has one job. You start it, you approve what costs money, and you decide what happens next.
             </p>
           </motion.div>
         </div>
@@ -183,7 +183,7 @@ const MeetTheTeamSection = () => {
                 <span className="font-mono text-[11px] text-foreground/30">Agentory · your AI team</span>
                 <div className="flex items-center gap-1.5">
                   <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                  <span className="font-mono text-[10px] text-primary/60">All systems active</span>
+                  <span className="font-mono text-[10px] text-primary/60">Example</span>
                 </div>
               </div>
 
@@ -376,10 +376,10 @@ const MeetTheTeamSection = () => {
                   className="border-t border-white/[0.06] px-6 py-4">
                   <div className="flex items-center justify-center gap-8 text-center">
                     {[
-                      { value: "47min", label: "Your time today" },
-                      { value: "12", label: "Companies qualified" },
-                      { value: "3", label: "Drafts to review" },
+                      { value: "1", label: "Company checked" },
+                      { value: "1", label: "Draft to finish" },
                       { value: "4", label: "Decisions you made" },
+                      { value: "0", label: "Sent or posted for you" },
                     ].map(s => (
                       <div key={s.label}>
                         <div className="font-mono font-bold text-lg text-emerald-400">{s.value}</div>
@@ -399,11 +399,11 @@ const MeetTheTeamSection = () => {
       <div className="max-w-[1100px] mx-auto px-4 pt-8 pb-20">
         <div className="text-center max-w-[560px] mx-auto">
           <p className="font-display text-xl md:text-2xl text-white/80 leading-snug mb-2">
-            This is not software.<br />This is your team.<br />They started work<br />the moment you signed up.
+            Less looking up.<br />More deciding.
           </p>
-          <p className="text-white/30 text-sm mb-8">Stop managing tools. Start handing over the work.</p>
-          <button onClick={() => navigate('/auth')} className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]">
-            Put Agentory to work <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          <p className="text-white/30 text-sm mb-8">We set it up with you, and check the results together.</p>
+          <button onClick={() => navigate('/get-demo')} className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]">
+            Ask for a demo <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </button>
         </div>
       </div>

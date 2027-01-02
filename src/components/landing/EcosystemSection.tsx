@@ -12,17 +12,14 @@ interface OrbitalTool {
   description: string;
 }
 
-// Seven real providers instead of seventeen. With ten decorative nodes gone
-// there is room to render the survivors much larger, so each mark is legible
+// Only providers the product calls today. With the decorative nodes gone there
+// is room to render the survivors much larger, so each mark is legible
 // rather than a 48px speck on the outer ring.
 const ORBITAL_TOOLS: OrbitalTool[] = [
   { id: "claude", ring: 1, size: 104, departments: ["talent","growth","content","intelligence"], description: "Writing, analysis and reasoning" },
   { id: "gpt4", ring: 1, size: 96, departments: ["intelligence","content"], description: "Specialized model tasks" },
-  { id: "gemini", ring: 1, size: 96, departments: ["talent","content"], description: "Analysis and screening" },
-  { id: "perplexity", ring: 2, size: 88, departments: ["growth","intelligence"], description: "Live web research" },
-  { id: "firecrawl", ring: 2, size: 88, departments: ["growth","talent","intelligence"], description: "Web intelligence" },
-  { id: "apify", ring: 2, size: 88, departments: ["growth","talent"], description: "Structured data extraction" },
-  { id: "resend", ring: 2, size: 82, departments: ["growth"], description: "Email delivery" },
+  { id: "firecrawl", ring: 2, size: 88, departments: ["growth","talent","intelligence"], description: "Reading web pages" },
+  { id: "apify", ring: 2, size: 88, departments: ["growth","talent"], description: "Company profiles" },
 ];
 
 const TABS = ["all", "talent", "growth", "content", "intelligence"] as const;
@@ -38,10 +35,10 @@ const RING_CONFIG = {
 };
 
 const DEPT_CONNECTIONS: Record<string, [string, string][]> = {
-  talent: [["claude","gemini"],["apify","firecrawl"],["gemini","apify"],["firecrawl","gpt4"]],
-  growth: [["firecrawl","claude"],["apify","resend"],["claude","resend"],["perplexity","apify"]],
-  intelligence: [["firecrawl","perplexity"],["perplexity","gpt4"],["gpt4","claude"]],
-  content: [["claude","gpt4"],["gemini","claude"],["gemini","resend"]],
+  talent: [["apify","firecrawl"],["firecrawl","gpt4"],["apify","claude"]],
+  growth: [["firecrawl","claude"],["claude","apify"]],
+  intelligence: [["firecrawl","gpt4"],["gpt4","claude"]],
+  content: [["claude","gpt4"]],
 };
 
 /**
@@ -182,10 +179,10 @@ const EcosystemSection = () => {
         >
           <span className="font-mono text-xs uppercase tracking-[0.15em] text-emerald-400 mb-4 block">UNDER THE HOOD</span>
           <h2 className="font-display font-black text-3xl md:text-5xl text-white leading-[1.1] mb-6">
-            The best AI for every job.<br />One place to run it all.
+            Several AI services.<br />One place to use them.
           </h2>
           <p className="text-white/40 text-lg max-w-[600px] mx-auto leading-relaxed">
-            Your AI employees use the right model, research source and tool for each job. You give Agentory the work. Agentory handles what's underneath. No switching. No re-explaining. No data lost between tabs.
+            Your AI employees use different services to read pages, check companies and write drafts. You describe your company once, and work in one place.
           </p>
         </motion.div>
 
@@ -463,9 +460,9 @@ const EcosystemSection = () => {
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-16 mb-16">
           {[
-            { num: "Many", label: "Models and sources behind your employees", sub: "Chosen per job, not by you" },
+            { num: "4", label: "Services behind your employees", sub: "You need no account with them" },
             { num: "1", label: "Company context", sub: "Shared by every AI employee" },
-            { num: "0", label: "Tools for you to manage", sub: "Everything runs from Agentory" },
+            { num: "0", label: "Tools for you to manage", sub: "We set it up with you" },
           ].map(s => (
             <motion.div key={s.label}
               initial={{ opacity: 0, y: 20 }}
@@ -486,7 +483,7 @@ const EcosystemSection = () => {
           viewport={SECTION_VIEWPORT}
           transition={{ duration: 0.5 }}
           className="text-center font-display font-bold text-xl md:text-2xl text-white/80 max-w-[560px] mx-auto leading-relaxed">
-          You bring the work.<br />Agentory brings the team, the tools<br />and the result.
+          You bring the questions.<br />Agentory shows what it found,<br />and where.
         </motion.p>
       </div>
     </section>

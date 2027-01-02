@@ -6,10 +6,10 @@ gsap.registerPlugin(ScrollTrigger);
 
 const rows = [
   { task: 'Your company context', manual: 'Re-explained to every tool, every session', sp: 'Told once. Shared by every employee.' },
-  { task: 'Moving work along', manual: 'You copy the output of one tool into the next', sp: 'Employees hand work to each other' },
+  { task: 'Moving work along', manual: 'You copy the output of one tool into the next', sp: 'Each step builds on the last. You approve it' },
   { task: 'Where the work lives', manual: 'Research here, content there, leads somewhere else', sp: 'One place' },
   { task: 'Your role', manual: 'The connection between everything', sp: 'Review the results and decide' },
-  { task: 'What it costs you', manual: 'Several subscriptions, and hours of coordination', sp: 'One subscription, minutes of review', highlight: true },
+  { task: 'What it costs you', manual: 'Several subscriptions, and your time between them', sp: 'One place to look, and a price before paid searches', highlight: true },
 ];
 
 const TimeMath = () => {
@@ -41,9 +41,9 @@ const TimeMath = () => {
     <section ref={sectionRef} className="relative px-4 py-28 md:py-36" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-14">
-          <p className="font-mono text-xs uppercase tracking-[0.15em] mb-4 text-emerald-400 font-semibold">◆ THE MATH</p>
+          <p className="font-mono text-xs uppercase tracking-[0.15em] mb-4 text-emerald-400 font-semibold">◆ THE DIFFERENCE</p>
           <h2 className="font-display font-black text-[clamp(1.5rem,3.5vw,3rem)] leading-[1.1] tracking-[-0.03em] text-white">
-            What this replaces.
+            What changes for you.
           </h2>
         </div>
 
@@ -68,7 +68,7 @@ const TimeMath = () => {
           ))}
         </div>
         <p className="text-center text-white/70 text-sm mt-6">
-          Not your team — the stack of separate tools you're paying for, and the hours you spend moving work between them.
+          It does not replace your team. It takes over the looking up and the copying between tools.
         </p>
       </div>
     </section>

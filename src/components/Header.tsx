@@ -24,12 +24,11 @@ const Header = () => {
   const navItems = [
     // #day-timeline is the section literally headed "How Agentory works" —
     // one job followed through the team. #hero-to-expert-sequence is where the
-    // four employees are introduced. #the-work opens the run of job demos
-    // (leads, then recruiting), which is the closest thing to a use-case index.
-    { label: 'How it works', href: '#day-timeline' },
-    { label: 'AI employees', href: '#hero-to-expert-sequence' },
-    { label: 'Use cases', href: '#the-work' },
-    { label: 'Pricing', href: '#pricing' },
+    // four employees are introduced. #the-work follows one example job.
+    { label: 'How it works', href: '/#day-timeline' },
+    { label: 'AI employees', href: '/#hero-to-expert-sequence' },
+    { label: 'An example', href: '/#the-work' },
+    { label: 'Pricing', href: '/#pricing' },
   ];
 
   return (
@@ -61,8 +60,8 @@ const Header = () => {
           ) : (
             <>
               <button onClick={() => navigate('/auth')} className="text-[13.5px] text-neutral-400 hover:text-white font-medium transition-colors">Sign in</button>
-              <button onClick={() => navigate('/auth')} className="liquid-fill-btn h-[36px] px-5 bg-emerald-500/[0.04] border border-emerald-500/25 text-emerald-300 text-sm font-medium rounded-full transition-all duration-300 hover:bg-emerald-500/[0.08] hover:border-emerald-500/40 hover:shadow-[0_0_20px_rgba(16,185,129,0.15)] flex items-center justify-center">
-                Put Agentory to work →
+              <button onClick={() => navigate('/get-demo')} className="liquid-fill-btn h-[36px] px-5 bg-emerald-500/[0.04] border border-emerald-500/25 text-emerald-300 text-sm font-medium rounded-full transition-all duration-300 hover:bg-emerald-500/[0.08] hover:border-emerald-500/40 hover:shadow-[0_0_20px_rgba(16,185,129,0.15)] flex items-center justify-center">
+                Ask for a demo
               </button>
             </>
           )}
@@ -98,7 +97,7 @@ const Header = () => {
           ))}
           <div className="mt-4 flex gap-3 items-center">
             <button onClick={() => navigate('/auth')} className="text-sm text-neutral-400 hover:text-white font-medium">Sign in</button>
-            <button onClick={() => navigate('/auth')} className="bg-emerald-500/[0.08] border border-emerald-500/20 text-emerald-300 text-sm font-medium px-4 py-2 rounded-full">Put Agentory to work →</button>
+            <button onClick={() => navigate('/get-demo')} className="bg-emerald-500/[0.08] border border-emerald-500/20 text-emerald-300 text-sm font-medium px-4 py-2 rounded-full">Ask for a demo</button>
           </div>
         </div>
       )}

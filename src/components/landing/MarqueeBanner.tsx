@@ -1,5 +1,5 @@
-const row1 = 'RESEARCH · LEADS · SIGNALS · CONTENT · OUTREACH · RECRUITING · MONITORING ◆ ONE PLACE ◆ ';
-const row2 = 'AI EMPLOYEES FOR YOUR BUSINESS ◆ ONE COMPANY BRAIN ◆ SET UP IN MINUTES ◆ CANCEL ANYTIME ◆ ';
+const row1 = 'SIGNALS · COMPANY CHECKS · PRIORITIES · CONTENT DRAFTS ◆ ONE PLACE ◆ ';
+const row2 = 'AI EMPLOYEES FOR YOUR BUSINESS ◆ ONE COMPANY BRAIN ◆ YOU APPROVE PAID SEARCHES ◆ YOU POST ◆ ';
 
 const MarqueeBanner = () => (
     <section className="py-8 overflow-hidden border-y border-white/[0.04]">
