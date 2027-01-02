@@ -8,7 +8,7 @@ const COLUMNS = [
     { label: 'Under the hood', href: '/#ecosystem' },
   ] },
   { title: 'Learn more', links: [
-    { label: 'What it does today', href: '/features' },
+    { label: 'What works today', href: '/features' },
     { label: 'Pricing', href: '/pricing' },
   ] },
   { title: 'Contact', links: [
@@ -22,10 +22,10 @@ const Footer = () => (
     <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-10 mb-12">
       {COLUMNS.map((c) => (
         <div key={c.title}>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-4">{c.title}</h4>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-white/60 mb-4">{c.title}</h2>
           <div className="space-y-3">
             {c.links.map((l) => (
-              <a key={l.label} href={l.href} className="block text-sm text-white/50 hover:text-white/80 transition-colors">{l.label}</a>
+              <a key={l.label} href={l.href} className="block text-sm text-white/65 hover:text-white transition-colors">{l.label}</a>
             ))}
           </div>
         </div>
@@ -34,9 +34,9 @@ const Footer = () => (
     <div className="max-w-6xl mx-auto border-t border-white/[0.04] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div className="flex items-center gap-2">
         <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(5,150,105,0.5)]" />
-        <span className="text-xs text-white/40">© {new Date().getFullYear()} Agentory</span>
+        <span className="text-xs text-white/60">© {new Date().getFullYear()} Agentory</span>
       </div>
-      <p className="text-xs text-white/40">In early access</p>
+      <p className="text-xs text-white/60">In early access</p>
     </div>
   </footer>
 );

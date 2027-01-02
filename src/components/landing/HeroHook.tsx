@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ArrowRight } from 'lucide-react';
 
@@ -30,9 +30,8 @@ const GHOSTS = [
 ];
 
 const HeroHook = () => {
-  const navigate = useNavigate();
   const sectionRef = useRef<HTMLElement>(null);
-  const primaryRef = useRef<HTMLButtonElement>(null);
+  const primaryRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -124,7 +123,7 @@ const HeroHook = () => {
         <p className="hero-eyebrow opacity-0 translate-y-2 inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.03] backdrop-blur-md px-4 py-1.5 mb-9">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-emerald-300/90">
-            AI employees for business
+            AI employees for companies that sell to businesses
           </span>
         </p>
 
@@ -158,18 +157,18 @@ const HeroHook = () => {
 
         <div className="hero-cta opacity-0 translate-y-3 mt-10">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
-            <button ref={primaryRef} onClick={() => navigate('/get-demo')} className="hero-btn hero-primary group">
+            <Link ref={primaryRef} to="/get-demo" className="hero-btn hero-primary group">
               Ask for a demo
               <ArrowRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-[5px]" />
-            </button>
+            </Link>
             <a href="#your-next-hires" className="hero-btn hero-secondary">See how it works</a>
           </div>
-          <p className="text-[13.5px] text-white/35 mt-[18px]">In early access · We set it up with you</p>
+          <p className="text-[13.5px] text-white/65 mt-[18px]">Free in early access · The AI employees are in beta · We set it up with you</p>
         </div>
       </div>
 
       {/* Hands over to "Your next four hires might not be human." */}
-      <a href="#your-next-hires" className="hero-cue opacity-0 absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3">
+      <a href="#your-next-hires" className="hero-cue opacity-0 absolute bottom-8 inset-x-0 mx-auto w-fit flex flex-col items-center gap-3">
         <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-emerald-300/45 hover:text-emerald-300/80 transition-colors duration-300">
           Meet your next hires ↓
         </span>

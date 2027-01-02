@@ -52,17 +52,17 @@ const TimeMath = () => {
           <div className="font-display font-black text-[clamp(3rem,8vw,5rem)] text-emerald-400 tabular-nums tracking-tight leading-none">
             One place
           </div>
-          <div className="text-lg text-white/40 mt-2">instead of a stack of tools that don't talk to each other</div>
+          <div className="text-lg text-white/60 mt-2">instead of a stack of tools that don't talk to each other</div>
         </div>
 
         <div ref={tableRef} className="glass-strong rounded-2xl overflow-hidden">
-          <div className="grid grid-cols-3 gap-0 text-xs font-semibold text-white/30 uppercase tracking-wider px-6 py-4 border-b border-white/[0.06]">
+          <div className="grid grid-cols-3 gap-0 text-xs font-semibold text-white/60 uppercase tracking-wider px-6 py-4 border-b border-white/[0.06]">
             <span>Task</span><span>Doing it the current way</span><span className="text-emerald-400">With Agentory</span>
           </div>
           {rows.map((row, i) => (
             <div key={i} className={`time-row grid grid-cols-3 gap-0 px-6 py-4 border-b border-white/[0.03] last:border-0 ${row.highlight ? 'bg-emerald-500/[0.06]' : ''}`}>
               <span className={`text-sm ${row.highlight ? 'font-bold text-white' : 'text-white/60'}`}>{row.task}</span>
-              <span className="text-sm text-white/40">{row.manual}</span>
+              <span className="text-sm text-white/60">{row.manual}</span>
               <span className={`sp-cell text-sm font-semibold ${row.highlight ? 'text-emerald-400 text-base' : 'text-emerald-400/80'}`}>{row.sp}</span>
             </div>
           ))}

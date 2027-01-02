@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Check, ArrowRight } from 'lucide-react';
@@ -14,7 +14,7 @@ const HIDDEN_ON_LANDING = ['free_trial', 'growth', 'scale'];
 
 gsap.registerPlugin(ScrollTrigger);
 
-/** What is on offer now. The paid plans below it are planned, and nobody can buy them yet. */
+/** What is on offer now. The prices beside it are proposals, and nobody can buy them. */
 const EARLY_ACCESS = [
   'Free while we test it with you',
   'One person per company',
@@ -23,8 +23,9 @@ const EARLY_ACCESS = [
   'Draft content that you finish and post yourself',
 ];
 
-const PricingCard = () => {
-  const navigate = useNavigate();
+/** `heading` is h1 on the page that is only about pricing. */
+const PricingCard = ({ heading: Heading = 'h2' }: { heading?: 'h1' | 'h2' }) => {
+  const PlanHeading = Heading === 'h1' ? 'h2' : 'h3';
   const sectionRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -51,12 +52,12 @@ const PricingCard = () => {
     >
       <div className="text-center mb-14 max-w-[820px] mx-auto">
         <p className="font-mono text-xs uppercase tracking-[0.15em] mb-4 text-emerald-400 font-semibold">◆ PRICING</p>
-        <h2 className="font-display font-black text-[clamp(1.5rem,3.5vw,3rem)] leading-[1.1] tracking-[-0.03em] text-white">
-          Free in early access.<br />Planned prices after that.
-        </h2>
-        <p className="mt-5 text-[15px] text-white/55 leading-relaxed">
-          You cannot buy a plan yet. The paid plans below show what we plan to charge, and they can still change.
-          Credits are used when your AI employees do paid work, such as checking a company.
+        <Heading className="font-display font-black text-[clamp(1.5rem,3.5vw,3rem)] leading-[1.1] tracking-[-0.03em] text-white">
+          Free in early access.<br />Proposed prices after that.
+        </Heading>
+        <p className="mt-5 text-[15px] text-white/65 leading-relaxed">
+          Nothing is on sale. The monthly prices below are a proposal, not an offer, and they can change before we sell
+          anything. Early access does not become a paid plan by itself. Credits are used when your AI employees do paid work, such as checking a company.
         </p>
       </div>
 
@@ -66,7 +67,7 @@ const PricingCard = () => {
             className="rounded-2xl p-6 flex flex-col h-full"
             style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(0,255,148,0.35)', boxShadow: '0 0 40px rgba(0,255,148,0.08)' }}
           >
-            <h3 className="font-display font-bold text-white text-[17px]">Early access</h3>
+            <PlanHeading className="font-display font-bold text-white text-[17px]">Early access</PlanHeading>
             <p className="font-mono font-black text-white text-4xl mt-3">Free</p>
             <ul className="space-y-2 mt-5 mb-6">
               {EARLY_ACCESS.map((f) => (
@@ -76,12 +77,12 @@ const PricingCard = () => {
                 </li>
               ))}
             </ul>
-            <button
-              onClick={() => navigate('/get-demo')}
-              className="mt-auto w-full inline-flex items-center justify-center gap-1.5 font-semibold py-2.5 rounded-lg transition-all text-[13.5px] bg-emerald-600 hover:bg-emerald-500 text-white"
+            <Link
+              to="/get-demo"
+              className="mt-auto w-full inline-flex items-center justify-center gap-1.5 font-semibold py-2.5 rounded-lg transition-all text-[13.5px] bg-emerald-700 hover:bg-emerald-800 text-white"
             >
               Ask for a demo <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </Link>
           </div>
           {PRICING_PLANS.filter((plan) => !HIDDEN_ON_LANDING.includes(plan.id)).map((plan) => (
             <div
@@ -90,18 +91,18 @@ const PricingCard = () => {
               style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
             >
               <div className="flex items-center justify-between gap-3">
-                <h3 className="font-display font-bold text-white text-[17px]">{plan.name}</h3>
-                <span className="text-[11px] text-white/50 border border-white/10 rounded-full px-2.5 py-0.5">Planned</span>
+                <PlanHeading className="font-display font-bold text-white text-[17px]">{plan.name}</PlanHeading>
+                <span className="text-[11px] text-white/70 border border-white/25 rounded-full px-2.5 py-0.5">Proposed</span>
               </div>
               <p className="tabular-nums mt-3">
                 <span className="font-mono font-black text-white/70 text-4xl">€{plan.priceMonthly}</span>
-                <span className="text-xs text-white/40">/month</span>
+                <span className="text-xs text-white/60">/month</span>
               </p>
-              <p className="text-[13.5px] text-white/55 mt-5 leading-snug">{plan.description}</p>
+              <p className="text-[13.5px] text-white/65 mt-5 leading-snug">{plan.description}</p>
               <p className="mt-3 text-[13.5px] text-white/65 tabular-nums">
                 {plan.credits.toLocaleString()} credits a month · {plan.seats} {plan.seats > 1 ? 'people' : 'person'}
               </p>
-              <p className="mt-auto pt-6 text-[13px] text-white/45">Not on sale yet</p>
+              <p className="mt-auto pt-6 text-[13px] text-white/60">Proposed price. Not on sale.</p>
             </div>
           ))}
         </div>

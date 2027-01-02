@@ -172,7 +172,7 @@ const ProductScreening = () => {
                             Start with a signal.<br />End with a checked<br />company.
                         </h2>
                         <p className="scr-subtext text-white/60 text-base md:text-lg leading-[1.7] mb-8 max-w-[480px]">
-                            Lisa finds a change in the news. Atlas checks the company against your rules. You see the reasons, and what could not be proved, before you spend time on it.
+                            Lisa finds a change in the news. Atlas checks the company against your rules. You see the reasons, and what could not be proved, before you spend time on it. The company and the answers here are invented.
                         </p>
 
                         {/* Steps */}
@@ -195,7 +195,7 @@ const ProductScreening = () => {
                                         return (
                                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold shrink-0 z-10 transition-all duration-500 ${on
                                                 ? 'bg-emerald-600 text-white shadow-[0_0_16px_rgba(5,150,105,0.5)] scale-110'
-                                                : 'bg-white/[0.06] text-white/30 scale-100'
+                                                : 'bg-white/[0.06] text-white/60 scale-100'
                                                 }`}>{step.num}</div>
                                         );
                                     })()}
@@ -206,7 +206,7 @@ const ProductScreening = () => {
                                             )}
                                             {step.title}
                                         </p>
-                                        <p className="text-xs text-white/30 mt-0.5">{step.desc}</p>
+                                        <p className="text-xs text-white/60 mt-0.5">{step.desc}</p>
                                     </div>
                                 </div>
                             ))}
@@ -214,7 +214,7 @@ const ProductScreening = () => {
                     </div>
 
                     <div ref={mockupRef} className="flex-[55] opacity-0 relative group">
-                        <div className={`absolute -top-3 right-4 z-20 bg-emerald-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-[0_8px_24px_rgba(5,150,105,0.3)] border border-emerald-400/30 flex items-center gap-2 transition-all duration-500 ${showToast ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-4 scale-90'}`}>
+                        <div className={`absolute -top-3 right-4 z-20 bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-[0_8px_24px_rgba(5,150,105,0.3)] border border-emerald-400/30 flex items-center gap-2 transition-all duration-500 ${showToast ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-4 scale-90'}`}>
                             <LinkIcon className="w-3.5 h-3.5" /> Approved. Nothing was sent.
                         </div>
 
@@ -225,7 +225,7 @@ const ProductScreening = () => {
                                     <div className="w-3 h-3 rounded-full bg-yellow-400/60" />
                                     <div className="w-3 h-3 rounded-full bg-green-400/60" />
                                 </div>
-                                <div className="flex-1 text-center"><span className="text-xs text-white/30 bg-white/5 rounded-md px-3 py-1 select-none">Agentory · Company check</span></div>
+                                <div className="flex-1 text-center"><span className="text-xs text-white/60 bg-white/5 rounded-md px-3 py-1 select-none">Agentory · Company check</span></div>
                             </div>
 
                             <div className="p-6">
@@ -233,14 +233,14 @@ const ProductScreening = () => {
                                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                                         Company check
                                     </h3>
-                                    <div className="flex gap-4 text-[10px] text-white/30">
-                                        <span><strong className="text-white/60">Example</strong></span>
+                                    <div className="flex gap-4 text-[10px] text-white/60">
+                                        <span><strong className="text-white/70">Example · invented data</strong></span>
                                     </div>
                                 </div>
 
                                 <div className="space-y-4">
                                     <div>
-                                        <label className="text-[10px] text-white/40 font-medium mb-1.5 block uppercase tracking-wider">Company</label>
+                                        <label className="text-[10px] text-white/60 font-medium mb-1.5 block uppercase tracking-wider">Company</label>
                                         <input
                                             value={title}
                                             onChange={(e) => setTitle(e.target.value)}
@@ -249,7 +249,7 @@ const ProductScreening = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[10px] text-white/40 font-medium mb-1.5 block uppercase tracking-wider">Signal</label>
+                                        <label className="text-[10px] text-white/60 font-medium mb-1.5 block uppercase tracking-wider">Signal</label>
                                         <input
                                             value={company}
                                             onChange={(e) => setCompany(e.target.value)}
@@ -258,7 +258,7 @@ const ProductScreening = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[10px] text-white/40 font-medium mb-1.5 block uppercase tracking-wider">What we found</label>
+                                        <label className="text-[10px] text-white/60 font-medium mb-1.5 block uppercase tracking-wider">What we found</label>
                                         <textarea
                                             value={desc}
                                             onChange={(e) => setDesc(e.target.value)}
@@ -268,7 +268,7 @@ const ProductScreening = () => {
                                     </div>
 
                                     <div className="border-t border-white/[0.06] pt-4">
-                                        <p className="text-[10px] text-white/40 font-medium mb-3 uppercase tracking-wider">Your rules</p>
+                                        <p className="text-[10px] text-white/60 font-medium mb-3 uppercase tracking-wider">Your rules</p>
                                         <div className="flex flex-wrap gap-2">
                                             {tags.map((r) => (
                                                 <div key={r} onClick={() => removeTag(r)} className="req-tag group cursor-pointer bg-emerald-500/10 hover:bg-red-500/10 hover:border-red-500/30 border border-emerald-500/20 rounded-md px-2.5 py-1.5 text-[10px] text-emerald-400 font-medium transition-colors flex items-center gap-1.5">

@@ -115,7 +115,7 @@ function LisaPanel() {
   return (
     <AgentPanel
       title="Signals"
-      status={<AgentStatus employee={LISA} label="Example" />}
+      status={<AgentStatus employee={LISA} label="Example · invented data" />}
       metrics={
         <>
           <MetricCard value="40" label="Stories read" accent={LISA.accent} />
@@ -135,7 +135,7 @@ function AtlasPanel() {
   return (
     <AgentPanel
       title="Company check"
-      status={<AgentStatus employee={ATLAS} label="Example" />}
+      status={<AgentStatus employee={ATLAS} label="Example · invented data" />}
       metrics={
         <>
           <MetricCard value="1" label="Rejected" accent={ATLAS.accent} />
@@ -155,7 +155,7 @@ function LyraPanel() {
   return (
     <AgentPanel
       title="Content drafts"
-      status={<AgentStatus employee={LYRA} label="Example" />}
+      status={<AgentStatus employee={LYRA} label="Example · invented data" />}
       metrics={
         <>
           <MetricCard value="3" label="Sources used" accent={LYRA.accent} />
@@ -175,7 +175,7 @@ function OrionPanel() {
   return (
     <AgentPanel
       title="Priorities"
-      status={<AgentStatus employee={ORION} label="Example" />}
+      status={<AgentStatus employee={ORION} label="Example · invented data" />}
       metrics={
         <>
           <MetricCard value="3" label="Companies" accent={ORION.accent} />
@@ -193,9 +193,9 @@ function OrionPanel() {
 
 function WorkforceDiagram() {
   return (
-    <AgentPanel title="Your AI workforce" status={<span className="text-[12px] text-white/45">Reporting to you</span>}>
+    <AgentPanel title="Your AI workforce" status={<span className="text-[12px] text-white/60">Reporting to you</span>}>
       <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1">
-        <span className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/45">You</span>
+        <span className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/60">You</span>
         <div className="w-px h-6 bg-gradient-to-b from-white/10 to-white/30" />
 
         <div className="flex flex-col items-center gap-2">
@@ -224,7 +224,7 @@ function WorkforceDiagram() {
         </div>
 
         {/* Shared context, stated rather than diagrammed. */}
-        <p className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/40 mt-6">
+        <p className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/60 mt-6">
           One company context · four specialists
         </p>
       </div>

@@ -2,13 +2,13 @@
 
 > AI employees that read business news, check companies against your rules, suggest who to look at first, and draft content. In early access.
 
-Agentory is for companies that sell to other businesses. Four AI employees work from one description of your company: Lisa finds signals such as plant openings, expansions and leadership changes; Atlas checks companies; Orion suggests priorities; Lyra drafts posts and replies. People approve paid company checks, and people post the content. Early access covers companies in the United States.
+Agentory is for companies that sell to other businesses. Four AI employees work from one description of your company: Lisa finds signals such as plant openings, expansions and leadership changes; Atlas checks companies; Orion suggests priorities; Lyra drafts posts and replies. People approve paid company checks, and people post the content. Early access is free and covers companies in the United States. Company Brain, the shared description of your company, works today; the four AI employees are in beta.
 
 ## Pages
 
 - [Home](/): What Agentory is and how the work moves.
-- [Features](/features): What each AI employee does today, and what Agentory does not do yet.
-- [Pricing](/pricing): Early access and planned prices.
+- [Features](/features): What works today, what is in beta, and what is planned, for each AI employee.
+- [Pricing](/pricing): Early access is free. Proposed prices for later; nothing is on sale.
 - [Ask for a demo](/get-demo): Write to the team.
 
 ## Optional

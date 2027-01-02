@@ -20,7 +20,7 @@
 
 import { useRef } from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { EMPLOYEE_BY_ID, type Employee } from './employees';
 import { AgentPortrait } from './agentSystem';
@@ -61,9 +61,9 @@ const MILESTONES: Milestone[] = [
     employee: null,
     who: 'You',
     role: 'The question',
-    did: 'Ask which companies are growing.',
+    did: 'Ask what changed in your market.',
     detail: 'You describe your company and your rules once. Then you start a scan when you want one.',
-    replaces: 'Deciding every time where to start looking',
+    replaces: 'deciding every time where to start looking',
     passesTo: 'Lisa',
   },
   {
@@ -72,7 +72,7 @@ const MILESTONES: Milestone[] = [
     role: 'Signals',
     did: 'Reads the news and keeps what matters.',
     detail: 'Plant openings, expansions and leadership changes, each with its source and its date.',
-    replaces: 'Searching the news by hand',
+    replaces: 'searching the news by hand',
     passesTo: 'You',
   },
   {
@@ -81,7 +81,7 @@ const MILESTONES: Milestone[] = [
     role: 'Company checks',
     did: 'Checks a company against your rules.',
     detail: 'Qualified, rejected, or not enough proof, with the reasons. You see the price before it starts.',
-    replaces: 'Opening the profile, the website and the notes in separate tabs',
+    replaces: 'opening the profile, the website and the notes in separate tabs',
     passesTo: 'Orion',
   },
   {
@@ -90,7 +90,7 @@ const MILESTONES: Milestone[] = [
     role: 'Priorities',
     did: 'Suggests where to look first.',
     detail: 'The companies in order, with the evidence for each, and what is still unknown.',
-    replaces: 'Reading everything to find the one that matters',
+    replaces: 'reading everything to find the one that matters',
     passesTo: 'You',
   },
   {
@@ -99,7 +99,7 @@ const MILESTONES: Milestone[] = [
     role: 'Content',
     did: 'Writes the first draft.',
     detail: 'A post or a reply, from your company context and the sources you choose. Figures without a source are marked.',
-    replaces: 'The blank page',
+    replaces: 'the blank page',
     passesTo: 'You',
   },
   {
@@ -108,12 +108,11 @@ const MILESTONES: Milestone[] = [
     role: 'The decision',
     did: 'Decide, finish, and post.',
     detail: 'You choose whom to contact and what to publish. Agentory sends and posts nothing for you.',
-    replaces: 'Software that acts on its own',
+    replaces: 'software that acts on its own',
   },
 ];
 
 const DayTimelineSection = () => {
-  const navigate = useNavigate();
   const trackRef = useRef<HTMLDivElement>(null);
 
   // The travelling light. Starts filling once the track is well into view and
@@ -135,7 +134,7 @@ const DayTimelineSection = () => {
           <h2 className="font-display font-black text-3xl md:text-5xl text-white leading-[1.1] mb-6">
             You do the deciding.<br />They do the looking up.
           </h2>
-          <p className="text-white/45 text-lg max-w-[580px] mx-auto leading-relaxed">
+          <p className="text-white/60 text-lg max-w-[580px] mx-auto leading-relaxed">
             One job, followed from your question to your decision.
           </p>
         </div>
@@ -190,30 +189,30 @@ const DayTimelineSection = () => {
                       {m.employee ? (
                         <AgentPortrait employee={m.employee} size={30} />
                       ) : (
-                        <span className="w-[30px] h-[30px] rounded-full border border-white/15 bg-white/[0.05] flex items-center justify-center text-[11px] font-mono text-white/50">
+                        <span className="w-[30px] h-[30px] rounded-full border border-white/15 bg-white/[0.05] flex items-center justify-center text-[11px] font-mono text-white/60">
                           You
                         </span>
                       )}
                       <span className="text-[15px] font-display font-black" style={{ color: accent }}>
                         {m.who}
                       </span>
-                      <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-white/35 px-2 py-0.5 rounded bg-white/[0.05]">
+                      <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-white/60 px-2 py-0.5 rounded bg-white/[0.05]">
                         {m.role}
                       </span>
                     </div>
 
                     <p className="text-[15px] text-white/90 leading-snug">{m.did}</p>
-                    <p className="text-[13px] text-white/45 leading-relaxed mt-2">{m.detail}</p>
+                    <p className="text-[13px] text-white/60 leading-relaxed mt-2">{m.detail}</p>
 
                     <div className="mt-4 pt-3 border-t border-white/[0.06] space-y-2">
-                      <p className="text-[12.5px] text-white/35 leading-snug">
-                        <span className="text-white/25">Instead of</span> {m.replaces}
+                      <p className="text-[12.5px] text-white/60 leading-snug">
+                        Instead of {m.replaces}
                       </p>
                       {m.passesTo && (
                         <div className="flex items-center gap-1.5">
-                          <ArrowRight className="w-3 h-3 text-white/20" />
-                          <span className="text-[12px] text-white/30">
-                            Hands to <span className="text-white/55">{m.passesTo}</span>
+                          <ArrowRight className="w-3 h-3 text-white/60" />
+                          <span className="text-[12px] text-white/60">
+                            Hands to <span className="text-white/60">{m.passesTo}</span>
                           </span>
                         </div>
                       )}
@@ -234,15 +233,15 @@ const DayTimelineSection = () => {
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="text-center mt-20"
         >
-          <p className="text-white/45 text-base mb-7">
+          <p className="text-white/60 text-base mb-7">
             We set it up with you, and check the first results together.
           </p>
-          <button
-            onClick={() => navigate('/get-demo')}
-            className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]"
+          <Link
+            to="/get-demo"
+            className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]"
           >
             Ask for a demo <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </button>
+          </Link>
         </motion.div>
       </div>
     </section>

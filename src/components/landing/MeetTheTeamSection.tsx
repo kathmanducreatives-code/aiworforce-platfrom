@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, MessageSquare, Eye, Radio, PenLine, Send,
@@ -33,7 +33,7 @@ const AGENTS: Agent[] = [
   { id: "lisa", name: "Lisa", title: "Signal Intelligence", department: "intelligence", icon: Target, job: "Reads business news for plant openings, expansions and leadership changes.", tools: ["firecrawl"], talksTo: ["Founder"] },
   { id: "atlas", name: "Atlas", title: "Lead Intelligence", department: "talent", icon: Search, job: "Checks a company against your rules.", tools: ["apify","firecrawl"], talksTo: ["Orion","Founder"] },
   { id: "lyra", name: "Lyra", title: "Content Intelligence", department: "content", icon: PenLine, job: "Drafts posts and replies for you to finish.", tools: ["claude"], talksTo: ["Founder"] },
-  { id: "orion", name: "Orion", title: "Executive Intelligence", department: "growth", icon: MessageSquare, job: "Suggests where to look first, with the evidence.", tools: ["claude"], talksTo: ["Founder"] },
+  { id: "orion", name: "Orion", title: "Executive Intelligence", department: "growth", icon: MessageSquare, job: "Suggests where to look first, with the evidence.", tools: ["gpt4"], talksTo: ["Founder"] },
 ];
 
 interface FeedMessage {
@@ -53,7 +53,7 @@ const MESSAGES: FeedMessage[] = [
   { agentId: "atlas", agentName: "Atlas", department: "talent", tools: ["apify","firecrawl"], time: "STEP 4",
     text: "The size fits, and it sells to other businesses. I could not prove that it has its own sales team.",
     passedTo: "Orion", passedToDept: "growth" },
-  { agentId: "orion", agentName: "Orion", department: "growth", tools: ["claude"], time: "STEP 5",
+  { agentId: "orion", agentName: "Orion", department: "growth", tools: ["gpt4"], time: "STEP 5",
     text: "Look at Acme Foods first. The evidence is here, and so is the one thing we do not know.",
     passedTo: "You", passedToDept: "founder" },
   { agentId: "founder", agentName: "You", department: "founder", tools: [], time: "STEP 6", isFounder: true,
@@ -74,7 +74,6 @@ const DEPARTMENTS_LIST = [
 
 
 const MeetTheTeamSection = () => {
-  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -159,8 +158,11 @@ const MeetTheTeamSection = () => {
             <h2 className="font-display font-black text-[clamp(1.8rem,4vw,3.2rem)] leading-[1.1] tracking-[-0.04em] text-foreground mb-6">
               They work together.<br />You just decide.
             </h2>
-            <p className="text-foreground/40 text-base md:text-lg max-w-[600px] mx-auto leading-relaxed">
+            <p className="text-white/65 text-base md:text-lg max-w-[600px] mx-auto leading-relaxed">
               Each AI employee has one job. You start it, you approve what costs money, and you decide what happens next.
+            </p>
+            <p className="mt-4 text-sm text-white/65">
+              Below is an example. The companies are invented, and we wrote the answers in advance.
             </p>
           </motion.div>
         </div>
@@ -180,32 +182,32 @@ const MeetTheTeamSection = () => {
                   <div className="w-3 h-3 rounded-full bg-yellow-500/70" />
                   <div className="w-3 h-3 rounded-full bg-green-500/70" />
                 </div>
-                <span className="font-mono text-[11px] text-foreground/30">Agentory · your AI team</span>
+                <span className="font-mono text-[11px] text-white/60">Agentory · your AI team</span>
                 <div className="flex items-center gap-1.5">
                   <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                  <span className="font-mono text-[10px] text-primary/60">Example</span>
+                  <span className="font-mono text-[10px] text-primary/80">Example · invented data</span>
                 </div>
               </div>
 
               <div className="flex">
                 {/* Sidebar — desktop only */}
                 <div className="w-[200px] border-r border-white/[0.06] p-4 hidden lg:block shrink-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-white/20 mb-3">THE WORK</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-white/60 mb-3">THE WORK</p>
                   {DEPARTMENTS_LIST.map(d => (
                     <div key={d.key} className="flex items-center justify-between py-1.5">
                       <div className="flex items-center gap-2">
                         <div className="w-2 h-2 rounded-full" style={{ backgroundColor: DEPT[d.key].color }} />
-                        <span className="text-xs text-white/50">{d.label}</span>
+                        <span className="text-xs text-white/60">{d.label}</span>
                       </div>
-                      <span className="text-[10px] text-white/20">{d.count}</span>
+                      <span className="text-[10px] text-white/60">{d.count}</span>
                     </div>
                   ))}
                   <div className="flex items-center justify-between py-1.5 opacity-40">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 rounded-full bg-white/20" />
-                      <span className="text-xs text-white/30">More work</span>
+                      <span className="text-xs text-white/60">More work</span>
                     </div>
-                    <span className="text-[9px] text-white/15">Soon</span>
+                    <span className="text-[9px] text-white/60">Soon</span>
                   </div>
                   {/* HANDOFF RAIL.
                       This column used to end here with four 9px name chips and
@@ -214,7 +216,7 @@ const MeetTheTeamSection = () => {
                       goes to next. The active employee lifts and lights in
                       their accent colour; the connector below them fills when
                       they hand off. */}
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-white/20 mt-6 mb-3">THE TEAM</p>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-white/60 mt-6 mb-3">THE TEAM</p>
                   <div className="relative">
                     {AGENTS.map((a, ai) => {
                       const employee = EMPLOYEE_BY_ID[a.id as EmployeeId];
@@ -248,7 +250,7 @@ const MeetTheTeamSection = () => {
                               >
                                 {a.name}
                               </span>
-                              <span className="block text-[9px] text-white/25 leading-tight truncate">{a.title}</span>
+                              <span className="block text-[9px] text-white/60 leading-tight truncate">{a.title}</span>
                             </span>
                           </div>
                           {!last && (
@@ -300,7 +302,7 @@ const MeetTheTeamSection = () => {
                                 <span className="text-xs font-bold" style={{ color: isFounder ? "#e2e8f0" : dept.color }}>{msg.agentName}</span>
                                 <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ background: dept.bg, color: dept.color }}>{dept.label}</span>
                               </div>
-                              <span className="font-mono text-[10px] text-white/20">{msg.time}</span>
+                              <span className="font-mono text-[10px] text-white/60">{msg.time}</span>
                             </div>
                             {msg.tools.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 mb-2.5">
@@ -315,19 +317,19 @@ const MeetTheTeamSection = () => {
                                         style={{ backgroundColor: brand?.bg || "#333" }}>
                                         {Logo && <Logo width={10} height={10} />}
                                       </span>
-                                      <span className="text-[10px] text-white/45">{brand?.label ?? t}</span>
+                                      <span className="text-[10px] text-white/60">{brand?.label ?? t}</span>
                                     </span>
                                   );
                                 })}
                               </div>
                             )}
-                            <p className="text-xs text-white/50 leading-relaxed">{msg.text}</p>
+                            <p className="text-xs text-white/60 leading-relaxed">{msg.text}</p>
                             {msg.passedTo && msg.passedToDept && (
                               <motion.div initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
                                 transition={{ delay: 0.3, duration: 0.3 }}
                                 className="flex items-center gap-1.5 mt-2 pt-2 border-t border-white/[0.04]">
-                                <ArrowRight className="w-3 h-3 text-white/20" />
-                                <span className="text-[10px] text-white/20">Passed to:</span>
+                                <ArrowRight className="w-3 h-3 text-white/60" />
+                                <span className="text-[10px] text-white/60">Passed to:</span>
                                 <span className="text-[10px] font-semibold" style={{ color: DEPT[msg.passedToDept].color }}>
                                   {msg.passedToDept === "founder"
                                     ? msg.passedTo
@@ -345,7 +347,7 @@ const MeetTheTeamSection = () => {
                   {!isMobile && !allRevealed && (
                     <div className="absolute bottom-2 left-0 right-0 flex justify-center z-20">
                       <motion.div animate={{ y: [0, 6, 0] }} transition={{ duration: 1.5, repeat: Infinity }}
-                        className="flex items-center gap-1 text-[10px] text-emerald-400/60 font-mono">
+                        className="flex items-center gap-1 text-[10px] text-emerald-400/80 font-mono">
                         <ChevronDown className="w-3 h-3" /> Scroll to continue
                       </motion.div>
                     </div>
@@ -363,7 +365,7 @@ const MeetTheTeamSection = () => {
                           boxShadow: "0 0 8px rgba(16,185,129,0.5)",
                         }} />
                     </div>
-                    <span className="text-[10px] text-white/35 font-mono mt-2 tabular-nums">
+                    <span className="text-[10px] text-white/60 font-mono mt-2 tabular-nums">
                       {Math.max(0, Math.min(currentStep + 1, MESSAGES.length))}/{MESSAGES.length}
                     </span>
                   </div>
@@ -383,7 +385,7 @@ const MeetTheTeamSection = () => {
                     ].map(s => (
                       <div key={s.label}>
                         <div className="font-mono font-bold text-lg text-emerald-400">{s.value}</div>
-                        <div className="text-[9px] text-white/30 uppercase tracking-wider">{s.label}</div>
+                        <div className="text-[9px] text-white/60 uppercase tracking-wider">{s.label}</div>
                       </div>
                     ))}
                   </div>
@@ -401,10 +403,10 @@ const MeetTheTeamSection = () => {
           <p className="font-display text-xl md:text-2xl text-white/80 leading-snug mb-2">
             Less looking up.<br />More deciding.
           </p>
-          <p className="text-white/30 text-sm mb-8">We set it up with you, and check the results together.</p>
-          <button onClick={() => navigate('/get-demo')} className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]">
+          <p className="text-white/60 text-sm mb-8">We set it up with you, and check the results together.</p>
+          <Link to="/get-demo" className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]">
             Ask for a demo <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </button>
+          </Link>
         </div>
       </div>
     </section>

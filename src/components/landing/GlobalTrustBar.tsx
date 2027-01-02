@@ -12,7 +12,7 @@ const GlobalTrustBar = () => (
   <section className="relative z-10 w-full border-y border-white/[0.04] bg-white/[0.02]">
     <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-center gap-3">
       {FACTS.map((f) => (
-        <div key={f.label} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/[0.06] bg-white/[0.03] text-xs text-white/50 font-medium">
+        <div key={f.label} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/[0.06] bg-white/[0.03] text-xs text-white/70 font-medium">
           <f.icon className="w-3 h-3" />
           {f.label}
         </div>

@@ -4,5 +4,4 @@
   <url><loc>https://agentory.space/features</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://agentory.space/pricing</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://agentory.space/get-demo</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://agentory.space/auth</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>

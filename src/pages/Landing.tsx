@@ -4,13 +4,14 @@ import { DigitalBlueprintBg } from "@/components/shared/DigitalBlueprintBg";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useRef } from "react";
+import { usePublicPage } from "@/hooks/usePublicPage";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import HeroHook from "@/components/landing/HeroHook";
 import { TransformationSection } from "@/components/landing/TransformationSection";
 import ProductScreening from "@/components/landing/ProductScreening";
 import TimeMath from "@/components/landing/TimeMath";
-import SocialProof from "@/components/landing/SocialProof";
+import WhatWorksToday from "@/components/landing/WhatWorksToday";
 import PricingCard from "@/components/landing/PricingCard";
 import MarqueeBanner from "@/components/landing/MarqueeBanner";
 import { ExpertJourney } from "@/components/landing/ExpertJourney";
@@ -27,6 +28,11 @@ const Landing = () => {
   const { user } = useAuth();
   const { hash } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  usePublicPage(
+    'Agentory — AI employees for companies that sell to businesses',
+    'AI employees that read business news, check companies against your rules, suggest who to look at first, and draft your content. Free in early access.',
+    '/',
+  );
 
   useEffect(() => {
     if (user) {
@@ -70,7 +76,7 @@ const Landing = () => {
       {/* 1. Sticky Nav */}
       <Header />
 
-      <main ref={mainRef} className="relative z-10 w-full">
+      <main id="main" ref={mainRef} className="relative z-10 w-full">
         {/* 2. Hero */}
         <HeroHook />
         {/* 3. Global Trust Bar */}
@@ -97,8 +103,8 @@ const Landing = () => {
         <DayTimelineSection />
         {/* 12. What this replaces */}
         <TimeMath />
-        {/* 13. How businesses use Agentory */}
-        <SocialProof />
+        {/* 13. What works, what is in beta, what is planned */}
+        <WhatWorksToday />
         {/* 15. Pricing */}
         <PricingCard />
         {/* 16. FAQ (#faq) */}
