@@ -10,6 +10,7 @@ Agentory is for companies that sell to other businesses. Four AI employees work 
 - [Features](/features): What works today, what is in beta, and what is planned, for each AI employee.
 - [Pricing](/pricing): Early access is free. Proposed prices for later; nothing is on sale.
 - [Ask for a demo](/get-demo): Write to the team.
+- [Portfolio demo](https://agentory-demo.vercel.app): A separate site with invented companies and prepared answers. Nothing in it is live, and it also shows planned parts that early access does not include.
 
 ## Optional
 

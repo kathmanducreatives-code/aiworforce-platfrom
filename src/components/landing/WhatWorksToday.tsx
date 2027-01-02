@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AREAS, STATUS, STATUSES } from './capabilities';
+import PortfolioDemo from './PortfolioDemo';
 import { StatusChip } from './StatusChip';
 
 /** The same list as /features, sorted by how far each part is. */
@@ -31,6 +32,7 @@ const WhatWorksToday = () => (
       <p className="text-center mt-10">
         <Link to="/features" className="text-sm font-semibold text-emerald-400 hover:underline">See it for each AI employee</Link>
       </p>
+      <PortfolioDemo className="max-w-2xl mx-auto mt-12" />
     </div>
   </section>
 );

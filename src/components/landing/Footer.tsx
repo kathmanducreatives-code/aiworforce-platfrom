@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL } from '@/lib/contact';
+import { CONTACT_EMAIL, PORTFOLIO_DEMO_URL } from '@/lib/contact';
 
 // Only links that lead somewhere. Add the privacy notice and the terms here when they are published.
 const COLUMNS = [
@@ -10,6 +10,7 @@ const COLUMNS = [
   { title: 'Learn more', links: [
     { label: 'What works today', href: '/features' },
     { label: 'Pricing', href: '/pricing' },
+    { label: 'Portfolio demo (invented data)', href: PORTFOLIO_DEMO_URL },
   ] },
   { title: 'Contact', links: [
     { label: 'Ask for a demo', href: '/get-demo' },

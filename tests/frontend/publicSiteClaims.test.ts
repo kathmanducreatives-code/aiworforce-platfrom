@@ -72,6 +72,7 @@ Deno.test("public pages have no dead links, and ask for a demo instead of openin
 Deno.test("the demo request goes to a person, and the page does not claim to have sent it", async () => {
   const page = await read("src/pages/GetDemo.tsx");
   assert(page.includes("It reaches us when you press send there."));
+  assert(page.includes("cannot confirm that your email") && page.includes("We cannot see from here whether it arrived."));
   assert(!/\bfetch\(|supabase/.test(page), "the page sends nothing itself");
 
   const { demoRequest, mailto, webMail } = await import("../../src/lib/demoRequest.ts");
@@ -100,4 +101,15 @@ Deno.test("examples say they are invented, and prices say they are proposals", a
   }
   const pricing = await read("src/components/landing/PricingCard.tsx");
   assert(pricing.includes("a proposal, not an offer") && pricing.includes("Proposed price. Not on sale."));
+});
+
+Deno.test("the portfolio demo is never linked without saying what it is", async () => {
+  const box = (await read("src/components/landing/PortfolioDemo.tsx")).replace(/\s+/g, " ");
+  for (const said of ["invented companies and prepared answers", "Nothing in it is live", "planned parts that early access does not include"]) {
+    assert(box.includes(said), said);
+    assert((await read("public/llms.txt")).includes(said), `llms.txt: ${said}`);
+  }
+  assert((await read("src/components/landing/Footer.tsx")).includes("'Portfolio demo (invented data)', href: PORTFOLIO_DEMO_URL"));
+  const linking = [...await visibleFiles()].filter(([, text]) => /PORTFOLIO_DEMO_URL|agentory-demo\./.test(text)).map(([path]) => path);
+  assertEquals(linking.sort(), ["public/llms.txt", "src/components/landing/Footer.tsx", "src/components/landing/PortfolioDemo.tsx"]);
 });

@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import Header from '@/components/Header';
 import Footer from '@/components/landing/Footer';
+import PortfolioDemo from '@/components/landing/PortfolioDemo';
 import { CONTACT_EMAIL } from '@/lib/contact';
 import { demoRequest, mailto, webMail } from '@/lib/demoRequest';
 import { usePublicPage } from '@/hooks/usePublicPage';
@@ -69,35 +70,40 @@ const GetDemo = () => {
             </ol>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.12] bg-white/[0.02] p-6 md:p-8 h-fit">
-            <form onSubmit={submit} className="space-y-5">
-              <div className="space-y-2"><Label htmlFor="name">Your name</Label><Input id="name" name="name" autoComplete="name" maxLength={100} required /></div>
-              <div className="space-y-2"><Label htmlFor="company">Company</Label><Input id="company" name="company" autoComplete="organization" maxLength={100} required /></div>
-              <div className="space-y-2"><Label htmlFor="website">Website (optional)</Label><Input id="website" name="website" autoComplete="url" inputMode="url" maxLength={200} /></div>
-              <div className="space-y-2"><Label htmlFor="market">Who do you sell to?</Label><Textarea id="market" name="market" rows={4} maxLength={800} required placeholder="For example: manufacturers with 50 to 500 people in the United States" /></div>
-              <Button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white">Write the email</Button>
-              <p className="text-sm text-white/65">
-                This opens an email to us, for you to send. This page stores nothing. You can also write to{' '}
-                <a href={`mailto:${CONTACT_EMAIL}`} className="text-emerald-400 underline">{CONTACT_EMAIL}</a>.
-              </p>
-            </form>
+          <div>
+            <div className="rounded-2xl border border-white/[0.12] bg-white/[0.02] p-6 md:p-8">
+              <form onSubmit={submit} className="space-y-5">
+                <div className="space-y-2"><Label htmlFor="name">Your name</Label><Input id="name" name="name" autoComplete="name" maxLength={100} required /></div>
+                <div className="space-y-2"><Label htmlFor="company">Company</Label><Input id="company" name="company" autoComplete="organization" maxLength={100} required /></div>
+                <div className="space-y-2"><Label htmlFor="website">Website (optional)</Label><Input id="website" name="website" autoComplete="url" inputMode="url" maxLength={200} /></div>
+                <div className="space-y-2"><Label htmlFor="market">Who do you sell to?</Label><Textarea id="market" name="market" rows={4} maxLength={800} required placeholder="For example: manufacturers with 50 to 500 people in the United States" /></div>
+                <Button type="submit" className="w-full bg-emerald-700 hover:bg-emerald-800 text-white">Write the email</Button>
+                <p className="text-sm text-white/65">
+                  This opens an email to us, for you to send. This page stores nothing, and it cannot confirm that your email
+                  arrived. You can also write to{' '}
+                  <a href={`mailto:${CONTACT_EMAIL}`} className="text-emerald-400 underline">{CONTACT_EMAIL}</a>.
+                </p>
+              </form>
 
-            <div role="status">
-              {request && (
-                <div className="mt-6 border-t border-white/[0.12] pt-6">
-                  <h2 className="font-semibold">One step left: send it</h2>
-                  <p className="text-sm text-white/65 mt-1">
-                    Your mail app should show this message. It reaches us when you press send there. If nothing opened, use one of these.
-                  </p>
-                  <div className="flex flex-wrap gap-2 mt-4">
-                    <a className={link} href={webMail.gmail(request)} target="_blank" rel="noopener noreferrer">Open in Gmail</a>
-                    <a className={link} href={webMail.outlook(request)} target="_blank" rel="noopener noreferrer">Open in Outlook</a>
-                    <button type="button" className={link} onClick={copy}>{copied ? 'Copied' : 'Copy the message'}</button>
+              <div role="status">
+                {request && (
+                  <div className="mt-6 border-t border-white/[0.12] pt-6">
+                    <h2 className="font-semibold">One step left: send it</h2>
+                    <p className="text-sm text-white/65 mt-1">
+                      Your mail app should show this message. It reaches us when you press send there. If nothing opened, use one of
+                      these. We cannot see from here whether it arrived. If your mail app returns an error, it did not reach us.
+                    </p>
+                    <div className="flex flex-wrap gap-2 mt-4">
+                      <a className={link} href={webMail.gmail(request)} target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+                      <a className={link} href={webMail.outlook(request)} target="_blank" rel="noopener noreferrer">Open in Outlook</a>
+                      <button type="button" className={link} onClick={copy}>{copied ? 'Copied' : 'Copy the message'}</button>
+                    </div>
+                    <pre className="mt-4 whitespace-pre-wrap break-words rounded-lg bg-black/40 p-4 font-sans text-sm text-white/75">{`To: ${CONTACT_EMAIL}\n${request.body}`}</pre>
                   </div>
-                  <pre className="mt-4 whitespace-pre-wrap break-words rounded-lg bg-black/40 p-4 font-sans text-sm text-white/75">{`To: ${CONTACT_EMAIL}\n${request.body}`}</pre>
-                </div>
-              )}
+                )}
+              </div>
             </div>
+            <PortfolioDemo className="mt-6" />
           </div>
         </div>
 
