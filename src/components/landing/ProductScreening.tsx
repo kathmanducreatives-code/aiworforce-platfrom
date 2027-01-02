@@ -9,16 +9,17 @@ import { EmployeeAvatar } from './EmployeePortrait';
 
 gsap.registerPlugin(ScrollTrigger);
 
+// An invented example. Each step is something the product does today.
 const steps: { num: number; who?: EmployeeId; title: string; desc: string }[] = [
-    { num: 1, who: 'lyra', title: 'finds the signal', desc: 'Acme Corp raised a Series A — flagged as worth a look' },
-    { num: 2, who: 'atlas', title: 'checks it is real', desc: 'Confirmed against the company, and dated this month' },
-    { num: 3, who: 'lyra', title: 'drafts the outreach', desc: 'Written in your voice, referencing the exact trigger' },
-    { num: 4, title: 'You approve and send', desc: 'No automated sends — every email is yours to ship' },
+    { num: 1, who: 'lisa', title: 'finds the signal', desc: 'Acme Foods is opening a second plant' },
+    { num: 2, who: 'atlas', title: 'checks the company', desc: 'Its size, who it sells to, and your exclusions' },
+    { num: 3, who: 'orion', title: 'says where to look first', desc: 'With the evidence, and what is still unknown' },
+    { num: 4, title: 'You decide', desc: 'Nothing is sent. The next step is yours' },
 ];
 
-const fullTitle = 'Acme Corp — Series A Lead';
-const fullCompany = 'James Park, Co-Founder';
-const fullDesc = "Hi James — saw the Series A news this morning. With 4 open engineering roles, I imagine screening is about to become a full-time job...";
+const fullTitle = 'Acme Foods';
+const fullCompany = 'Second plant announced';
+const fullDesc = 'Opening a second plant, from a news article dated last week. The company profile and the website confirm its size and who it sells to. Nothing we read shows whether it has its own sales team.';
 
 const ProductScreening = () => {
     const sectionRef = useRef<HTMLDivElement>(null);
@@ -27,10 +28,10 @@ const ProductScreening = () => {
     const lineRef = useRef<HTMLDivElement>(null);
 
     const [activeStep, setActiveStep] = useState(0);
-    const [title, setTitle] = useState('Acme Corp — Series A Lead');
-    const [company, setCompany] = useState('James Park, Co-Founder');
-    const [desc, setDesc] = useState("Hi James — saw the Series A news this morning. With 4 open engineering roles, I imagine screening is about to become a full-time job...");
-    const [tags, setTags] = useState(['Series A: €8M', 'Open roles: 4', 'Industry: SaaS', 'Pain: screening']);
+    const [title, setTitle] = useState(fullTitle);
+    const [company, setCompany] = useState(fullCompany);
+    const [desc, setDesc] = useState(fullDesc);
+    const [tags, setTags] = useState(['Size: fits', 'Sells to businesses: yes', 'Excluded industry: no', 'Own sales team: not proven']);
 
     const [isGenerating, setIsGenerating] = useState(false);
     const [showToast, setShowToast] = useState(false);
@@ -165,13 +166,13 @@ const ProductScreening = () => {
                     <div ref={textRef} className="flex-[45] scr-text opacity-0">
                         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-primary/40 bg-transparent mb-6 opacity-0 scr-badge">
                             <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                            <span className="font-mono text-[11px] uppercase tracking-[2px] text-primary font-semibold mt-px">ONE JOB YOU CAN HAND OVER · LEADS &amp; OUTREACH</span>
+                            <span className="font-mono text-[11px] uppercase tracking-[2px] text-primary font-semibold mt-px">ONE JOB, START TO FINISH · EXAMPLE</span>
                         </div>
                         <h2 className="scr-headline font-display font-black text-[clamp(1.8rem,4vw,3.2rem)] leading-[1.0] tracking-[-0.04em] text-white mb-5">
-                            Give them a lead job.<br />Get companies worth<br />contacting back.
+                            Start with a signal.<br />End with a checked<br />company.
                         </h2>
                         <p className="scr-subtext text-white/60 text-base md:text-lg leading-[1.7] mb-8 max-w-[480px]">
-                            Describe the companies you want. Your AI employees find them, confirm the signal you asked for is real and recent, then draft outreach in your voice referencing the exact reason each company is worth contacting. Nothing sends until you approve it.
+                            Lisa finds a change in the news. Atlas checks the company against your rules. You see the reasons, and what could not be proved, before you spend time on it. The company and the answers here are invented.
                         </p>
 
                         {/* Steps */}
@@ -194,7 +195,7 @@ const ProductScreening = () => {
                                         return (
                                             <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold shrink-0 z-10 transition-all duration-500 ${on
                                                 ? 'bg-emerald-600 text-white shadow-[0_0_16px_rgba(5,150,105,0.5)] scale-110'
-                                                : 'bg-white/[0.06] text-white/30 scale-100'
+                                                : 'bg-white/[0.06] text-white/60 scale-100'
                                                 }`}>{step.num}</div>
                                         );
                                     })()}
@@ -205,7 +206,7 @@ const ProductScreening = () => {
                                             )}
                                             {step.title}
                                         </p>
-                                        <p className="text-xs text-white/30 mt-0.5">{step.desc}</p>
+                                        <p className="text-xs text-white/60 mt-0.5">{step.desc}</p>
                                     </div>
                                 </div>
                             ))}
@@ -213,8 +214,8 @@ const ProductScreening = () => {
                     </div>
 
                     <div ref={mockupRef} className="flex-[55] opacity-0 relative group">
-                        <div className={`absolute -top-3 right-4 z-20 bg-emerald-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-[0_8px_24px_rgba(5,150,105,0.3)] border border-emerald-400/30 flex items-center gap-2 transition-all duration-500 ${showToast ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-4 scale-90'}`}>
-                            <LinkIcon className="w-3.5 h-3.5" /> Approved — ready to send!
+                        <div className={`absolute -top-3 right-4 z-20 bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-[0_8px_24px_rgba(5,150,105,0.3)] border border-emerald-400/30 flex items-center gap-2 transition-all duration-500 ${showToast ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 -translate-y-4 scale-90'}`}>
+                            <LinkIcon className="w-3.5 h-3.5" /> Approved. Nothing was sent.
                         </div>
 
                         <GyroTilt intensity={8} contentClassName="rounded-xl overflow-hidden glow-green border border-border bg-background">
@@ -224,50 +225,50 @@ const ProductScreening = () => {
                                     <div className="w-3 h-3 rounded-full bg-yellow-400/60" />
                                     <div className="w-3 h-3 rounded-full bg-green-400/60" />
                                 </div>
-                                <div className="flex-1 text-center"><span className="text-xs text-white/30 bg-white/5 rounded-md px-3 py-1 select-none">Agentory · Leads &amp; Outreach</span></div>
+                                <div className="flex-1 text-center"><span className="text-xs text-white/60 bg-white/5 rounded-md px-3 py-1 select-none">Agentory · Company check</span></div>
                             </div>
 
                             <div className="p-6">
                                 <div className="flex items-center justify-between mb-5">
                                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                                        Outreach Pipeline
+                                        Company check
                                     </h3>
-                                    <div className="flex gap-4 text-[10px] text-white/30">
-                                        <span>Status <strong className="text-white/60">Active</strong></span>
+                                    <div className="flex gap-4 text-[10px] text-white/60">
+                                        <span><strong className="text-white/70">Example · invented data</strong></span>
                                     </div>
                                 </div>
 
                                 <div className="space-y-4">
                                     <div>
-                                        <label className="text-[10px] text-white/40 font-medium mb-1.5 block uppercase tracking-wider">Lead *</label>
+                                        <label className="text-[10px] text-white/60 font-medium mb-1.5 block uppercase tracking-wider">Company</label>
                                         <input
                                             value={title}
                                             onChange={(e) => setTitle(e.target.value)}
                                             className="w-full border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white bg-white/[0.02] focus:bg-white/[0.05] focus:border-emerald-500/50 outline-none transition-all placeholder:text-white/20"
-                                            placeholder="e.g. Acme Corp"
+                                            placeholder="Company name"
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[10px] text-white/40 font-medium mb-1.5 block uppercase tracking-wider">Decision Maker *</label>
+                                        <label className="text-[10px] text-white/60 font-medium mb-1.5 block uppercase tracking-wider">Signal</label>
                                         <input
                                             value={company}
                                             onChange={(e) => setCompany(e.target.value)}
                                             className="w-full border border-white/[0.1] rounded-lg px-3 py-2 text-sm text-white bg-white/[0.02] focus:bg-white/[0.05] focus:border-emerald-500/50 outline-none transition-all placeholder:text-white/20"
-                                            placeholder="Contact Name"
+                                            placeholder="What changed"
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[10px] text-white/40 font-medium mb-1.5 block uppercase tracking-wider">Personalized Email</label>
+                                        <label className="text-[10px] text-white/60 font-medium mb-1.5 block uppercase tracking-wider">What we found</label>
                                         <textarea
                                             value={desc}
                                             onChange={(e) => setDesc(e.target.value)}
                                             className="w-full border border-white/[0.1] rounded-lg px-3 py-2 text-xs text-white/80 min-h-[70px] bg-white/[0.02] focus:bg-white/[0.05] focus:border-emerald-500/50 outline-none transition-all resize-none placeholder:text-white/20"
-                                            placeholder="AI-generated outreach..."
+                                            placeholder="The evidence"
                                         />
                                     </div>
 
                                     <div className="border-t border-white/[0.06] pt-4">
-                                        <p className="text-[10px] text-white/40 font-medium mb-3 uppercase tracking-wider">Lead Signals Detected</p>
+                                        <p className="text-[10px] text-white/60 font-medium mb-3 uppercase tracking-wider">Your rules</p>
                                         <div className="flex flex-wrap gap-2">
                                             {tags.map((r) => (
                                                 <div key={r} onClick={() => removeTag(r)} className="req-tag group cursor-pointer bg-emerald-500/10 hover:bg-red-500/10 hover:border-red-500/30 border border-emerald-500/20 rounded-md px-2.5 py-1.5 text-[10px] text-emerald-400 font-medium transition-colors flex items-center gap-1.5">
@@ -285,9 +286,9 @@ const ProductScreening = () => {
                                             ${btnGlow ? 'shadow-[0_0_30px_rgba(5,150,105,0.6)]' : ''}
                                         `}
                                     >
-                                        {isGenerating ? <><Loader2 className="w-4 h-4 animate-spin" /> Sending...</> :
-                                            showToast ? '✓ Approved — ready to send from your inbox' :
-                                                'Send Outreach'}
+                                        {isGenerating ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> :
+                                            showToast ? '✓ Approved. The next step is yours' :
+                                                'Approve company'}
                                     </button>
                                 </div>
                             </div>

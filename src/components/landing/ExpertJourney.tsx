@@ -114,13 +114,13 @@ const STYLES = `
 function LisaPanel() {
   return (
     <AgentPanel
-      title="Signal filter"
-      status={<AgentStatus employee={LISA} label="48 sources" />}
+      title="Signals"
+      status={<AgentStatus employee={LISA} label="Example · invented data" />}
       metrics={
         <>
-          <MetricCard value="48" label="Sources" accent={LISA.accent} />
-          <MetricCard value="18" label="Changes" accent={LISA.accent} />
-          <MetricCard value="4" label="Important" accent={LISA.accent} primary />
+          <MetricCard value="40" label="Stories read" accent={LISA.accent} />
+          <MetricCard value="3" label="Signals" accent={LISA.accent} />
+          <MetricCard value="1" label="To look at first" accent={LISA.accent} primary />
         </>
       }
     >
@@ -134,13 +134,13 @@ function LisaPanel() {
 function AtlasPanel() {
   return (
     <AgentPanel
-      title="Market scan"
-      status={<AgentStatus employee={ATLAS} label="Scanning" />}
+      title="Company check"
+      status={<AgentStatus employee={ATLAS} label="Example · invented data" />}
       metrics={
         <>
-          <MetricCard value="1,842" label="Scanned" accent={ATLAS.accent} />
-          <MetricCard value="327" label="Matched" accent={ATLAS.accent} />
-          <MetricCard value="12" label="Priority" accent={ATLAS.accent} primary />
+          <MetricCard value="1" label="Rejected" accent={ATLAS.accent} />
+          <MetricCard value="1" label="Not enough proof" accent={ATLAS.accent} />
+          <MetricCard value="1" label="Qualified" accent={ATLAS.accent} primary />
         </>
       }
     >
@@ -154,13 +154,13 @@ function AtlasPanel() {
 function LyraPanel() {
   return (
     <AgentPanel
-      title="Content engine"
-      status={<AgentStatus employee={LYRA} label="Drafting" />}
+      title="Content drafts"
+      status={<AgentStatus employee={LYRA} label="Example · invented data" />}
       metrics={
         <>
-          <MetricCard value="12" label="Ideas" accent={LYRA.accent} />
-          <MetricCard value="1h" label="Saved" accent={LYRA.accent} />
-          <MetricCard value="4" label="Drafts" accent={LYRA.accent} primary />
+          <MetricCard value="3" label="Sources used" accent={LYRA.accent} />
+          <MetricCard value="1" label="Figure to check" accent={LYRA.accent} />
+          <MetricCard value="2" label="Drafts" accent={LYRA.accent} primary />
         </>
       }
     >
@@ -174,13 +174,13 @@ function LyraPanel() {
 function OrionPanel() {
   return (
     <AgentPanel
-      title="Executive brief · 07:00"
-      status={<AgentStatus employee={ORION} label="Ready" />}
+      title="Priorities"
+      status={<AgentStatus employee={ORION} label="Example · invented data" />}
       metrics={
         <>
-          <MetricCard value="48" label="Inputs" accent={ORION.accent} />
-          <MetricCard value="3min" label="Read" accent={ORION.accent} />
-          <MetricCard value="3" label="Priorities" accent={ORION.accent} primary />
+          <MetricCard value="3" label="Companies" accent={ORION.accent} />
+          <MetricCard value="1" label="Open question" accent={ORION.accent} />
+          <MetricCard value="1" label="To look at first" accent={ORION.accent} primary />
         </>
       }
     >
@@ -193,9 +193,9 @@ function OrionPanel() {
 
 function WorkforceDiagram() {
   return (
-    <AgentPanel title="Your AI workforce" status={<span className="text-[12px] text-white/45">Reporting to you</span>}>
+    <AgentPanel title="Your AI workforce" status={<span className="text-[12px] text-white/60">Reporting to you</span>}>
       <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1">
-        <span className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/45">You</span>
+        <span className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/60">You</span>
         <div className="w-px h-6 bg-gradient-to-b from-white/10 to-white/30" />
 
         <div className="flex flex-col items-center gap-2">
@@ -224,7 +224,7 @@ function WorkforceDiagram() {
         </div>
 
         {/* Shared context, stated rather than diagrammed. */}
-        <p className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/40 mt-6">
+        <p className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/60 mt-6">
           One company context · four specialists
         </p>
       </div>
@@ -276,8 +276,8 @@ export const ExpertJourney = () => {
       key: 'lisa',
       employee: LISA,
       label: `${LISA.name} · Signal Intelligence`,
-      title: <>Know what changed<br />before anyone tells you.</>,
-      copy: 'Lisa watches the companies and markets that matter to you, and finds the meaningful changes before anyone has time to research them by hand.',
+      title: <>See what changed,<br />and who reported it.</>,
+      copy: 'Lisa reads business news for plant openings, expansions and leadership changes. Every signal has a source and a date, so you can check it yourself.',
       capabilities: LISA.capabilities.slice(0, 6),
       panel: <LisaPanel />,
     },
@@ -285,8 +285,8 @@ export const ExpertJourney = () => {
       key: 'atlas',
       employee: ATLAS,
       label: `${ATLAS.name} · Lead Intelligence`,
-      title: <>Find the companies worth<br />talking to first.</>,
-      copy: 'Atlas searches the market continuously, matches companies against your ICP, enriches them, and surfaces the accounts most likely to matter.',
+      title: <>Find out if a company fits,<br />and why.</>,
+      copy: 'Atlas reads a company’s profile and website and checks it against your rules. The answer is qualified, rejected, or not enough proof, always with the reasons.',
       capabilities: ATLAS.capabilities.slice(0, 6),
       panel: <AtlasPanel />,
     },
@@ -294,8 +294,8 @@ export const ExpertJourney = () => {
       key: 'lyra',
       employee: LYRA,
       label: `${LYRA.name} · Content Intelligence`,
-      title: <>Turn what your company knows<br />into content worth publishing.</>,
-      copy: 'Lyra takes company knowledge, market intelligence and customer insight, and turns it into content your audience actually cares about.',
+      title: <>Start from a draft,<br />not from a blank page.</>,
+      copy: 'Lyra drafts posts and replies from your company context and the sources you choose. You finish the text and post it yourself.',
       capabilities: LYRA.capabilities.slice(0, 6),
       panel: <LyraPanel />,
     },
@@ -303,8 +303,8 @@ export const ExpertJourney = () => {
       key: 'orion',
       employee: ORION,
       label: `${ORION.name} · Executive Intelligence`,
-      title: <>Your company,<br />summarised before breakfast.</>,
-      copy: 'While the others work in the background, Orion combines what they found into one short briefing: what happened, why it matters, and what to do next.',
+      title: <>Know where<br />to look first.</>,
+      copy: 'Orion puts the companies in order and shows the evidence behind each suggestion. It also says what is still unknown.',
       capabilities: ORION.capabilities.slice(0, 6),
       panel: <OrionPanel />,
     },
@@ -313,7 +313,7 @@ export const ExpertJourney = () => {
       employee: null,
       label: 'Your AI workforce',
       title: <>Four specialists.<br />One coordinated team.</>,
-      copy: 'Not four AI tools sitting side by side. Each one knows what the others found, and all of it reaches you through Orion.',
+      copy: 'They share one description of your company. Their results come to you, and you decide what happens next.',
       panel: <WorkforceDiagram />,
     },
   ];

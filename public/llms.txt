@@ -1,16 +1,17 @@
 # Agentory
 
-> AI workforce for recruiting agencies — automates passive talent discovery, candidate intelligence, and outreach so recruiters make faster, smarter placements.
+> AI employees that read business news, check companies against your rules, suggest who to look at first, and draft content. In early access.
 
-Agentory pairs specialized AI agents across sourcing, screening, growth, and intelligence with a single CRM, letting recruiting agencies run their pipeline with a small human team.
+Agentory is for companies that sell to other businesses. Four AI employees work from one description of your company: Lisa finds signals such as plant openings, expansions and leadership changes; Atlas checks companies; Orion suggests priorities; Lyra drafts posts and replies. People approve paid company checks, and people post the content. Early access is free and covers companies in the United States. Company Brain, the shared description of your company, works today; the four AI employees are in beta.
 
 ## Pages
 
-- [Home](/): Overview of the Agentory AI workforce and product ecosystem.
-- [Features](/features): Precision sourcing, deep profile intelligence, CRM, email nurturing, and analytics.
-- [Pricing](/pricing): Starter, Growth, and Enterprise plans with a 14-day free trial.
-- [Get a demo](/get-demo): Book a walkthrough with the team.
+- [Home](/): What Agentory is and how the work moves.
+- [Features](/features): What works today, what is in beta, and what is planned, for each AI employee.
+- [Pricing](/pricing): Early access is free. Proposed prices for later; nothing is on sale.
+- [Ask for a demo](/get-demo): Write to the team.
+- [Portfolio demo](https://agentory-demo.vercel.app): A separate site with invented companies and prepared answers. Nothing in it is live, and it also shows planned parts that early access does not include.
 
 ## Optional
 
-- [Sign in](/auth): Account sign-in and sign-up.
+- [Sign in](/auth): For existing accounts.

@@ -98,7 +98,7 @@ export function AgentIdentity({ employee, size = 'md' }: { employee: Employee; s
       >
         {employee.name}
       </p>
-      <p className={cn('text-white/55 leading-tight mt-1.5', big ? 'text-[13px]' : 'text-[12px]')}>
+      <p className={cn('text-white/60 leading-tight mt-1.5', big ? 'text-[13px]' : 'text-[12px]')}>
         {employee.function}
       </p>
     </div>
@@ -186,7 +186,7 @@ export function IntelligenceEvent({
       style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015))' }}
     >
       <div className="flex items-center justify-between gap-3 mb-1.5">
-        <span className="text-[11.5px] font-mono uppercase tracking-[0.1em] text-white/50 truncate">{source}</span>
+        <span className="text-[11.5px] font-mono uppercase tracking-[0.1em] text-white/60 truncate">{source}</span>
         <span
           className="text-[11px] font-mono uppercase tracking-[0.08em] px-2 py-[3px] rounded shrink-0"
           style={{ color: toneColor, background: `${toneColor}1f` }}
@@ -195,7 +195,7 @@ export function IntelligenceEvent({
         </span>
       </div>
       <p className="text-[14px] text-white/90 leading-snug">{headline}</p>
-      {detail && <p className="text-[12.5px] text-white/45 leading-snug mt-1">{detail}</p>}
+      {detail && <p className="text-[12.5px] text-white/60 leading-snug mt-1">{detail}</p>}
     </div>
   );
 }
@@ -285,7 +285,7 @@ export function FeedRow({
   return (
     <div className="feed-row">
       <div className="flex items-baseline justify-between gap-4">
-        <span className="text-[11.5px] font-mono uppercase tracking-[0.08em] text-white/40 truncate">{lead}</span>
+        <span className="text-[11.5px] font-mono uppercase tracking-[0.08em] text-white/60 truncate">{lead}</span>
         {tag && (
           <span className="text-[11px] font-mono uppercase tracking-[0.06em] shrink-0" style={{ color: tone === 'default' && accent ? accent : toneColor }}>
             {tag}
@@ -293,7 +293,7 @@ export function FeedRow({
         )}
       </div>
       <p className="text-[14.5px] text-white/90 leading-snug mt-1.5">{primary}</p>
-      {meta && <p className="text-[12.5px] text-white/40 leading-snug mt-1">{meta}</p>}
+      {meta && <p className="text-[12.5px] text-white/60 leading-snug mt-1">{meta}</p>}
     </div>
   );
 }

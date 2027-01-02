@@ -45,23 +45,23 @@ const SEATS: Seat[] = WORKFORCE.map((employee) => {
   const byId: Record<string, Omit<Seat, 'employee'>> = {
     lisa: {
       need: 'Someone watching the market properly',
-      owns: 'Pricing · hiring · competitor moves',
-      status: 'Monitoring',
+      owns: 'Expansions · new sites · new leaders',
+      status: 'Reading',
     },
     atlas: {
-      need: 'Someone keeping the pipeline full',
-      owns: 'ICP search · qualification · priority',
-      status: 'Prospecting',
+      need: 'Someone checking which companies fit',
+      owns: 'Size · customers · your exclusions',
+      status: 'Checking',
     },
     lyra: {
-      need: 'Someone publishing consistently',
-      owns: 'Ideas · drafts · repurposing',
+      need: 'Someone starting the next post',
+      owns: 'Post drafts · replies · sources',
       status: 'Drafting',
     },
     orion: {
       need: 'Someone deciding what matters today',
-      owns: 'Briefing · priorities · recommendations',
-      status: 'Synthesizing',
+      owns: 'Priorities · evidence · next steps',
+      status: 'Sorting',
     },
   };
   return { employee, ...byId[employee.id] };
@@ -107,9 +107,9 @@ export const TransformationSection = () => {
           <h2 className="font-display font-black text-[clamp(1.9rem,3.6vw,3.1rem)] leading-[1.06] tracking-[-0.04em] text-white mb-5">
             Your next four hires<br />might not be human.
           </h2>
-          <p className="text-white/50 text-[15.5px] leading-[1.6] max-w-[560px] mx-auto">
-            Content, leads, signals and executive intelligence are real jobs inside a growing company.
-            Agentory gives them an owner — before you add another tool, freelancer or headcount.
+          <p className="text-white/60 text-[15.5px] leading-[1.6] max-w-[560px] mx-auto">
+            Reading the market, checking companies, drafting content and setting priorities are real jobs.
+            Agentory gives each one an owner. You keep the decisions.
           </p>
         </div>
 
@@ -142,14 +142,14 @@ export const TransformationSection = () => {
 
                 <p className="text-[15.5px] text-white/85 leading-snug">{seat.need}</p>
 
-                <p className="text-[13.5px] text-white/40 leading-snug">{seat.owns}</p>
+                <p className="text-[13.5px] text-white/60 leading-snug">{seat.owns}</p>
 
                 {/* The seat: empty, then taken. */}
                 <div className="min-h-[42px] flex items-center">
                   {open ? (
                     <span className="inline-flex items-center gap-2.5 rounded-lg border border-dashed border-white/15 px-3 py-2">
                       <span className="w-[26px] h-[26px] rounded-full border border-dashed border-white/20" aria-hidden="true" />
-                      <span className="text-[13px] text-white/35">Open · still on your plate</span>
+                      <span className="text-[13px] text-white/60">Open · still on your plate</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-3 animate-[seatFill_500ms_ease-out]">
@@ -158,11 +158,11 @@ export const TransformationSection = () => {
                         <span className="block text-[15.5px] font-display font-black leading-none" style={{ color: accent }}>
                           {seat.employee.name}
                         </span>
-                        <span className="block text-[12.5px] text-white/45 mt-1">{seat.employee.function}</span>
+                        <span className="block text-[12.5px] text-white/60 mt-1">{seat.employee.function}</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5 ml-1">
                         <span className="agent-status-dot" style={{ ['--a' as string]: accent }} aria-hidden="true" />
-                        <span className="text-[12px] text-white/45">{seat.status}</span>
+                        <span className="text-[12px] text-white/60">{seat.status}</span>
                       </span>
                     </span>
                   )}
@@ -185,11 +185,11 @@ export const TransformationSection = () => {
                   >
                     {n}
                   </span>
-                  <span className="text-[12.5px] text-white/40">{label}</span>
+                  <span className="text-[12.5px] text-white/60">{label}</span>
                 </span>
               ))}
             </div>
-            <p className="text-[13px] text-white/35">
+            <p className="text-[13px] text-white/60">
               {filled < SEATS.length ? 'Give the work an owner.' : 'Build the team before the headcount.'}
             </p>
           </div>

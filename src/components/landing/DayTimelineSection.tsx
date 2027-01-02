@@ -11,7 +11,7 @@
  *
  * It now follows a single job through the team and back:
  *
- *     YOU -> LISA -> ATLAS -> LYRA -> ORION -> YOU
+ *     YOU -> LISA -> ATLAS -> ORION -> LYRA -> YOU
  *
  * Each card names what that employee added and who they hand to, so the
  * handoff — not the job description — is the thing on screen. The line itself
@@ -20,7 +20,7 @@
 
 import { useRef } from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { EMPLOYEE_BY_ID, type Employee } from './employees';
 import { AgentPortrait } from './agentSystem';
@@ -60,60 +60,59 @@ const MILESTONES: Milestone[] = [
   {
     employee: null,
     who: 'You',
-    role: 'The ask',
-    did: 'Find companies worth talking to this week.',
-    detail: 'One sentence, typed once. No tool to choose, no list to build, no brief to write.',
-    replaces: 'A Monday morning spent deciding where to even start',
+    role: 'The question',
+    did: 'Ask what changed in your market.',
+    detail: 'You describe your company and your rules once. Then you start a scan when you want one.',
+    replaces: 'deciding every time where to start looking',
     passesTo: 'Lisa',
   },
   {
     employee: LISA,
     who: LISA.name,
     role: 'Signals',
-    did: 'Watches the market so you never have to check.',
-    detail: 'Overnight: a competitor cut pricing 20%, and three companies already on your list opened revenue roles.',
-    replaces: '48 sources and 327 companies you would have to check by hand',
-    passesTo: 'Atlas',
+    did: 'Reads the news and keeps what matters.',
+    detail: 'Plant openings, expansions and leadership changes, each with its source and its date.',
+    replaces: 'searching the news by hand',
+    passesTo: 'You',
   },
   {
     employee: ATLAS,
     who: ATLAS.name,
-    role: 'Leads',
-    did: 'Turns a market into a short list.',
-    detail: '1,842 companies measured against your ICP. Twelve fit — each with the buyer named and the reason it is worth today.',
-    replaces: 'Two days of research, tab by tab, before the first call',
-    passesTo: 'Lyra',
-  },
-  {
-    employee: LYRA,
-    who: LYRA.name,
-    role: 'Content',
-    did: 'Writes it the way you would.',
-    detail: 'Outreach drafted for the top three, each one quoting the signal that made them relevant. Nothing generic goes out.',
-    replaces: 'The blank page, and the templates that read like templates',
+    role: 'Company checks',
+    did: 'Checks a company against your rules.',
+    detail: 'Qualified, rejected, or not enough proof, with the reasons. You see the price before it starts.',
+    replaces: 'opening the profile, the website and the notes in separate tabs',
     passesTo: 'Orion',
   },
   {
     employee: ORION,
     who: ORION.name,
-    role: 'Review',
-    did: 'Brings you only what needs a person.',
-    detail: 'One brief, three decisions. The other 1,839 companies never reach your desk, and nothing was missed to keep it that way.',
-    replaces: 'An inbox of updates you have to read to find the two that matter',
+    role: 'Priorities',
+    did: 'Suggests where to look first.',
+    detail: 'The companies in order, with the evidence for each, and what is still unknown.',
+    replaces: 'reading everything to find the one that matters',
+    passesTo: 'You',
+  },
+  {
+    employee: LYRA,
+    who: LYRA.name,
+    role: 'Content',
+    did: 'Writes the first draft.',
+    detail: 'A post or a reply, from your company context and the sources you choose. Figures without a source are marked.',
+    replaces: 'the blank page',
     passesTo: 'You',
   },
   {
     employee: null,
     who: 'You',
     role: 'The decision',
-    did: 'Six minutes, with your coffee.',
-    detail: 'Approve, adjust the angle, or skip. Nothing sends, posts or commits without you saying so.',
-    replaces: 'Being the bottleneck on work you never wanted to do yourself',
+    did: 'Decide, finish, and post.',
+    detail: 'You choose whom to contact and what to publish. Agentory sends and posts nothing for you.',
+    replaces: 'software that acts on its own',
   },
 ];
 
 const DayTimelineSection = () => {
-  const navigate = useNavigate();
   const trackRef = useRef<HTMLDivElement>(null);
 
   // The travelling light. Starts filling once the track is well into view and
@@ -133,12 +132,10 @@ const DayTimelineSection = () => {
             How Agentory works
           </span>
           <h2 className="font-display font-black text-3xl md:text-5xl text-white leading-[1.1] mb-6">
-            You do the deciding.<br />They do the week.
+            You do the deciding.<br />They do the looking up.
           </h2>
-          <p className="text-white/45 text-lg max-w-[580px] mx-auto leading-relaxed">
-            One instruction goes in. Four employees pass the work between them — watching,
-            qualifying, drafting — and what comes back is a short list of decisions, not a pile
-            of tabs.
+          <p className="text-white/60 text-lg max-w-[580px] mx-auto leading-relaxed">
+            One job, followed from your question to your decision.
           </p>
         </div>
 
@@ -192,30 +189,30 @@ const DayTimelineSection = () => {
                       {m.employee ? (
                         <AgentPortrait employee={m.employee} size={30} />
                       ) : (
-                        <span className="w-[30px] h-[30px] rounded-full border border-white/15 bg-white/[0.05] flex items-center justify-center text-[11px] font-mono text-white/50">
+                        <span className="w-[30px] h-[30px] rounded-full border border-white/15 bg-white/[0.05] flex items-center justify-center text-[11px] font-mono text-white/60">
                           You
                         </span>
                       )}
                       <span className="text-[15px] font-display font-black" style={{ color: accent }}>
                         {m.who}
                       </span>
-                      <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-white/35 px-2 py-0.5 rounded bg-white/[0.05]">
+                      <span className="text-[11px] font-mono uppercase tracking-[0.08em] text-white/60 px-2 py-0.5 rounded bg-white/[0.05]">
                         {m.role}
                       </span>
                     </div>
 
                     <p className="text-[15px] text-white/90 leading-snug">{m.did}</p>
-                    <p className="text-[13px] text-white/45 leading-relaxed mt-2">{m.detail}</p>
+                    <p className="text-[13px] text-white/60 leading-relaxed mt-2">{m.detail}</p>
 
                     <div className="mt-4 pt-3 border-t border-white/[0.06] space-y-2">
-                      <p className="text-[12.5px] text-white/35 leading-snug">
-                        <span className="text-white/25">Instead of</span> {m.replaces}
+                      <p className="text-[12.5px] text-white/60 leading-snug">
+                        Instead of {m.replaces}
                       </p>
                       {m.passesTo && (
                         <div className="flex items-center gap-1.5">
-                          <ArrowRight className="w-3 h-3 text-white/20" />
-                          <span className="text-[12px] text-white/30">
-                            Hands to <span className="text-white/55">{m.passesTo}</span>
+                          <ArrowRight className="w-3 h-3 text-white/60" />
+                          <span className="text-[12px] text-white/60">
+                            Hands to <span className="text-white/60">{m.passesTo}</span>
                           </span>
                         </div>
                       )}
@@ -236,15 +233,15 @@ const DayTimelineSection = () => {
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="text-center mt-20"
         >
-          <p className="text-white/45 text-base mb-7">
-            One sentence in. A week of research, qualification and drafting out.
+          <p className="text-white/60 text-base mb-7">
+            We set it up with you, and check the first results together.
           </p>
-          <button
-            onClick={() => navigate('/auth')}
-            className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]"
+          <Link
+            to="/get-demo"
+            className="conic-border group h-[44px] inline-flex items-center gap-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[15px] px-8 rounded-full transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_8px_40px_rgba(5,150,105,0.4)]"
           >
-            Give Agentory a job <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </button>
+            Ask for a demo <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          </Link>
         </motion.div>
       </div>
     </section>

@@ -29,7 +29,9 @@ import { buildMissionTriageInput, MISSION_TRIAGE_PROMPT } from "../../../supabas
 import { buildQualificationContext } from "../../../supabase/functions/_shared/missionQualificationContext.ts";
 import { projectEvaluationRows } from "../../../supabase/functions/_shared/leadWorkbenchProjection.ts";
 
-const NOW = new Date("2026-09-24T12:00:00.000Z");
+// The record is read today, as it is in production: its authority is graded against
+// the real clock, so a fixed date here went stale after 90 days and failed from 2026-12-23.
+const NOW = new Date();
 const DETAILS = "apify_linkedin_company_details";
 const SEARCH = "apify_linkedin_company_search";
 const JOBS = "apify_linkedin_job_search";

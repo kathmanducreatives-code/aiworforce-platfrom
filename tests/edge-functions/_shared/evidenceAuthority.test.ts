@@ -32,7 +32,9 @@ const rowNamed = (name: string, count?: number): Record<string, unknown> => {
 const TARA = rowNamed("Tara AI");          // 27 employees, HQ San Jose (US), Software Development
 const UPLANE = rowNamed("Uplane", 19);     // Berlin office (not HQ) + San Francisco HQ
 
-const NOW = new Date("2026-09-24T12:00:00.000Z");
+// The record is read today, as it is in production: its authority is graded against
+// the real clock, so a fixed date here went stale after 90 days and failed from 2026-12-23.
+const NOW = new Date();
 const ctx = (actor: string, observed_at = NOW.toISOString()): ObservationContext => ({
   capability: actor === "apify_linkedin_company_details" ? "company_enrichment" : "general_company_discovery",
   actor_key: actor, provider: "apify", route_id: null, plan_version: null,

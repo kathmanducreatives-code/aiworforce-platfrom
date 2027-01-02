@@ -275,7 +275,7 @@ export function EmployeeChip({
       <span className="font-semibold" style={{ color: employee.accent }}>
         {employee.name}
       </span>
-      <span className="text-white/40">{label ?? employee.function}</span>
+      <span className="text-white/60">{label ?? employee.function}</span>
     </span>
   );
 }

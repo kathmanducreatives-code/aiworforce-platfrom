@@ -12,21 +12,18 @@ interface OrbitalTool {
   description: string;
 }
 
-// Seven real providers instead of seventeen. With ten decorative nodes gone
-// there is room to render the survivors much larger, so each mark is legible
+// Only providers the product calls today. With the decorative nodes gone there
+// is room to render the survivors much larger, so each mark is legible
 // rather than a 48px speck on the outer ring.
 const ORBITAL_TOOLS: OrbitalTool[] = [
   { id: "claude", ring: 1, size: 104, departments: ["talent","growth","content","intelligence"], description: "Writing, analysis and reasoning" },
   { id: "gpt4", ring: 1, size: 96, departments: ["intelligence","content"], description: "Specialized model tasks" },
-  { id: "gemini", ring: 1, size: 96, departments: ["talent","content"], description: "Analysis and screening" },
-  { id: "perplexity", ring: 2, size: 88, departments: ["growth","intelligence"], description: "Live web research" },
-  { id: "firecrawl", ring: 2, size: 88, departments: ["growth","talent","intelligence"], description: "Web intelligence" },
-  { id: "apify", ring: 2, size: 88, departments: ["growth","talent"], description: "Structured data extraction" },
-  { id: "resend", ring: 2, size: 82, departments: ["growth"], description: "Email delivery" },
+  { id: "firecrawl", ring: 2, size: 88, departments: ["growth","talent","intelligence"], description: "Reading web pages" },
+  { id: "apify", ring: 2, size: 88, departments: ["growth","talent"], description: "Company profiles" },
 ];
 
 const TABS = ["all", "talent", "growth", "content", "intelligence"] as const;
-const TAB_LABELS: Record<string, string> = { all: "Everything", talent: "Research", growth: "Leads", content: "Content", intelligence: "Signals" };
+const TAB_LABELS: Record<string, string> = { all: "All", talent: "Research", growth: "Leads", content: "Content", intelligence: "Signals" };
 const DEPT_COLORS: Record<string, string> = { talent: "#34d399", growth: "#60a5fa", content: "#a78bfa", intelligence: "#fbbf24" };
 
 const ORBIT_SECONDS = 150;
@@ -38,10 +35,10 @@ const RING_CONFIG = {
 };
 
 const DEPT_CONNECTIONS: Record<string, [string, string][]> = {
-  talent: [["claude","gemini"],["apify","firecrawl"],["gemini","apify"],["firecrawl","gpt4"]],
-  growth: [["firecrawl","claude"],["apify","resend"],["claude","resend"],["perplexity","apify"]],
-  intelligence: [["firecrawl","perplexity"],["perplexity","gpt4"],["gpt4","claude"]],
-  content: [["claude","gpt4"],["gemini","claude"],["gemini","resend"]],
+  talent: [["apify","firecrawl"],["firecrawl","gpt4"],["apify","claude"]],
+  growth: [["firecrawl","claude"],["claude","apify"]],
+  intelligence: [["firecrawl","gpt4"],["gpt4","claude"]],
+  content: [["claude","gpt4"]],
 };
 
 /**
@@ -182,10 +179,10 @@ const EcosystemSection = () => {
         >
           <span className="font-mono text-xs uppercase tracking-[0.15em] text-emerald-400 mb-4 block">UNDER THE HOOD</span>
           <h2 className="font-display font-black text-3xl md:text-5xl text-white leading-[1.1] mb-6">
-            The best AI for every job.<br />One place to run it all.
+            Several AI services.<br />One place to use them.
           </h2>
-          <p className="text-white/40 text-lg max-w-[600px] mx-auto leading-relaxed">
-            Your AI employees use the right model, research source and tool for each job. You give Agentory the work. Agentory handles what's underneath. No switching. No re-explaining. No data lost between tabs.
+          <p className="text-white/60 text-lg max-w-[600px] mx-auto leading-relaxed">
+            Your AI employees use different services to read pages, check companies and write drafts. You describe your company once, and work in one place.
           </p>
         </motion.div>
 
@@ -316,7 +313,7 @@ const EcosystemSection = () => {
                   style={{ background: "radial-gradient(circle, #0D2818 0%, #051208 100%)", animation: "breathe 3s ease-in-out infinite" }}>
                   <span className="font-display font-black text-[15px] text-emerald-400 tracking-tight">Agentory</span>
                 </div>
-                <span className="text-[10px] text-emerald-400/60 mt-1 font-mono">COMPANY CONTEXT</span>
+                <span className="text-[10px] text-emerald-400/80 mt-1 font-mono">COMPANY CONTEXT</span>
               </motion.div>
 
               {/* Orbital rings with tools — real logos */}
@@ -371,7 +368,7 @@ const EcosystemSection = () => {
                             }}>
                             <ToolLogoImage toolId={tool.id} size={logoSize} />
                           </div>
-                          <span className="text-[9px] text-white/50 mt-1 font-medium whitespace-nowrap text-center">{brand.label}</span>
+                          <span className="text-[9px] text-white/60 mt-1 font-medium whitespace-nowrap text-center">{brand.label}</span>
 
                           {/* Tooltip */}
                           <AnimatePresence>
@@ -382,8 +379,8 @@ const EcosystemSection = () => {
                                 className="absolute z-50 px-4 py-3 rounded-xl border shadow-2xl min-w-[200px]"
                                 style={{ bottom: tool.size + 28, left: "50%", transform: "translateX(-50%)", background: "#0d1117", borderColor: "rgba(255,255,255,0.08)" }}>
                                 <div className="text-sm font-bold text-white">{brand.label}</div>
-                                <div className="text-xs text-white/40 mt-0.5">{tool.description}</div>
-                                <div className="text-xs text-white/30 mt-1">{brand.sublabel}</div>
+                                <div className="text-xs text-white/60 mt-0.5">{tool.description}</div>
+                                <div className="text-xs text-white/60 mt-1">{brand.sublabel}</div>
                                 <div className="flex gap-1 mt-2 flex-wrap">
                                   {tool.departments.map(d => (
                                     <span key={d} className="text-[9px] px-2 py-0.5 rounded-full font-medium"
@@ -416,7 +413,7 @@ const EcosystemSection = () => {
                 style={{ background: "radial-gradient(circle, #0D2818 0%, #051208 100%)", boxShadow: "0 0 30px rgba(0,255,148,0.3)" }}>
                 <span className="font-display font-black text-[13px] text-emerald-400">Agentory</span>
               </div>
-              <span className="text-[10px] text-emerald-400/60 mt-1 font-mono">COMPANY CONTEXT</span>
+              <span className="text-[10px] text-emerald-400/80 mt-1 font-mono">COMPANY CONTEXT</span>
             </div>
             <div className="grid grid-cols-4 gap-3">
               {ORBITAL_TOOLS.map(tool => {
@@ -433,7 +430,7 @@ const EcosystemSection = () => {
                       style={{ background: "rgba(10,14,20,0.8)", border: `1.5px solid ${brand.bg}44` }}>
                       <ToolLogoImage toolId={tool.id} size={28} />
                     </div>
-                    <span className="text-[9px] text-white/50 font-medium text-center leading-tight">{brand.label}</span>
+                    <span className="text-[9px] text-white/60 font-medium text-center leading-tight">{brand.label}</span>
                   </motion.div>
                 );
               })}
@@ -448,14 +445,14 @@ const EcosystemSection = () => {
               className={`px-4 py-2 rounded-full text-xs font-semibold transition-all duration-300 whitespace-nowrap ${
                 activeTab === tab
                   ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                  : "bg-white/[0.03] text-white/30 border border-white/[0.06] hover:text-white/50"
+                  : "bg-white/[0.03] text-white/60 border border-white/[0.06] hover:text-white/50"
               }`}>
               {TAB_LABELS[tab]}
             </button>
           ))}
         </div>
         {activeTab !== "all" && (
-          <p className="text-center text-xs text-white/30 mb-4">
+          <p className="text-center text-xs text-white/60 mb-4">
             {ORBITAL_TOOLS.filter(t => t.departments.includes(activeTab)).length} of the tools behind this work
           </p>
         )}
@@ -463,9 +460,9 @@ const EcosystemSection = () => {
         {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-16 mb-16">
           {[
-            { num: "Many", label: "Models and sources behind your employees", sub: "Chosen per job, not by you" },
+            { num: "4", label: "Services behind your employees", sub: "You need no account with them" },
             { num: "1", label: "Company context", sub: "Shared by every AI employee" },
-            { num: "0", label: "Tools for you to manage", sub: "Everything runs from Agentory" },
+            { num: "0", label: "Messages sent for you", sub: "You send and post, when you choose" },
           ].map(s => (
             <motion.div key={s.label}
               initial={{ opacity: 0, y: 20 }}
@@ -475,7 +472,7 @@ const EcosystemSection = () => {
               className="text-center">
               <div className="font-display font-black text-4xl text-white tabular-nums">{s.num}</div>
               <div className="text-sm text-white/60 font-semibold mt-1">{s.label}</div>
-              <div className="text-xs text-white/30 mt-0.5">{s.sub}</div>
+              <div className="text-xs text-white/60 mt-0.5">{s.sub}</div>
             </motion.div>
           ))}
         </div>
@@ -486,7 +483,7 @@ const EcosystemSection = () => {
           viewport={SECTION_VIEWPORT}
           transition={{ duration: 0.5 }}
           className="text-center font-display font-bold text-xl md:text-2xl text-white/80 max-w-[560px] mx-auto leading-relaxed">
-          You bring the work.<br />Agentory brings the team, the tools<br />and the result.
+          You bring the questions.<br />Agentory shows what it found,<br />and where.
         </motion.p>
       </div>
     </section>
